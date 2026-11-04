@@ -799,6 +799,7 @@ function BrowserSessionPane({
   }, [floating, browserSessionId, floatVersion]);
   const floatAvailable = useFloatHostAvailable();
   const [draft, setDraft] = useState<string | null>(null);
+  const draftRevision = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const record = session.data;
   const generation = record?.generation;
@@ -879,11 +880,11 @@ function BrowserSessionPane({
     });
   };
   const navigate = useMutation({
-    mutationFn: (url: string) =>
+    mutationFn: ({ url }: { url: string; revision: number }) =>
       api.navigate(browserSessionId, browserAddressInput(url), generation),
-    onSuccess: (result) => {
+    onSuccess: (result, { revision }) => {
       apply(result.session);
-      setDraft(null);
+      if (draftRevision.current === revision) setDraft(null);
       setNotice(
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
@@ -892,7 +893,7 @@ function BrowserSessionPane({
             : null,
       );
     },
-    onError: (error, url) => setNotice(describeBrowserFailure(error, url)),
+    onError: (error, { url }) => setNotice(describeBrowserFailure(error, url)),
   });
   const history = useMutation({
     mutationFn: (
@@ -1388,7 +1389,7 @@ function BrowserSessionPane({
     event.preventDefault();
     if (!canDrive) return;
     const value = (draft ?? record?.url ?? '').trim();
-    navigate.mutate(value);
+    navigate.mutate({ url: value, revision: draftRevision.current });
   };
 
   const onViewport = (id: string) => {
@@ -1732,7 +1733,10 @@ function BrowserSessionPane({
               title={record?.url}
               value={draft ?? (blank ? '' : (record?.url ?? ''))}
               placeholder="Search or enter an address"
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                draftRevision.current += 1;
+                setDraft(event.target.value);
+              }}
               onFocus={(event) => {
                 setAddressFocused(true);
                 const input = event.currentTarget;
@@ -1743,6 +1747,7 @@ function BrowserSessionPane({
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   event.stopPropagation();
+                  draftRevision.current += 1;
                   setDraft(null);
                   event.currentTarget.blur();
                 }
