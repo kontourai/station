@@ -458,7 +458,7 @@ describe('BrowserPane honest states', () => {
           calls.filter((call) => call.path.endsWith('/screenshot')),
         ).toHaveLength(1),
       );
-      expect(await screen.findByText(/Screenshot taken/)).toBeTruthy();
+      expect(await screen.findByText(/Screenshot ready/)).toBeTruthy();
     },
   );
 
@@ -1236,7 +1236,7 @@ describe('BrowserPane session list (D6)', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(agent).getByRole('button', { name: 'Show all 9 kept entries' }),
+      within(agent).getByRole('button', { name: 'Show full history' }),
     ).toBeTruthy();
     expect(within(items[0]!).getByText('Showing in this pane.')).toBeTruthy();
     fireEvent.click(
@@ -1664,7 +1664,7 @@ describe('BrowserPane wave 2 fix round', () => {
     });
     await chooseFromMenu('Sessions');
     const show = await screen.findByRole('button', {
-      name: 'Show all 12 kept entries',
+      name: 'Show full history',
     });
     expect(calls.some((c) => c.path === `/api/browser/sessions/${OTHER}`)).toBe(
       false,
@@ -1708,7 +1708,7 @@ describe('BrowserPane wave 2 fix round', () => {
     });
     await chooseFromMenu('Sessions');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Show all 2 kept entries' }),
+      await screen.findByRole('button', { name: 'Show full history' }),
     );
     const error = await screen.findByRole('alert');
     expect(
@@ -1956,7 +1956,7 @@ describe('BrowserPane delta-review nits', () => {
     });
     await chooseFromMenu('Sessions');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Show all 2 kept entries' }),
+      await screen.findByRole('button', { name: 'Show full history' }),
     );
     expect(
       await screen.findByText(

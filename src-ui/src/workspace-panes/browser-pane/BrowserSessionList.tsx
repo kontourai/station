@@ -326,9 +326,7 @@ export function BrowserSessionList({
                       setExpanded(showFull ? null : session.browserSessionId)
                     }
                   >
-                    {showFull
-                      ? 'Show recent actions only'
-                      : `Show all ${kept} kept entries`}
+                    {showFull ? 'Show recent actions' : 'Show full history'}
                   </Button>
                 ) : null}
                 {current ? (

@@ -1048,7 +1048,6 @@ function DeviceStage({
     deviceId: session.deviceId,
   };
   const saveScreenshot = async () => {
-    setCaptureError(false);
     try {
       const shot = await capture.mutateAsync(target);
       if (!mounted.current || currentCaptureTarget.current !== captureTarget)
@@ -1069,6 +1068,7 @@ function DeviceStage({
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
+      setCaptureError(false);
     } catch {
       if (mounted.current && currentCaptureTarget.current === captureTarget)
         setCaptureError(true);
@@ -1278,7 +1278,23 @@ function DeviceStage({
           />
         ) : null}
         {captureError ? (
-          <ErrorState variant="compact" title="Screenshot could not be saved" />
+          <ErrorState
+            variant="compact"
+            title="Screenshot could not be saved"
+            action={
+              <Button
+                size="sm"
+                aria-label="Try again"
+                aria-busy={capture.isPending}
+                aria-disabled={capture.isPending}
+                onClick={() => {
+                  if (!capture.isPending) void saveScreenshot();
+                }}
+              >
+                {capture.isPending ? 'Trying again…' : 'Try again'}
+              </Button>
+            }
+          />
         ) : null}
       </div>
       {toolsView ? (
@@ -1516,9 +1532,8 @@ function DeviceToolbar({
     {
       kind: 'action',
       id: 'float',
-      label: floatAvailable
-        ? 'Float over chat'
-        : 'Float over chat (open a chat first)',
+      label: 'Float over chat',
+      hint: floatAvailable ? undefined : 'Open a chat first',
       glyph: <FloatGlyph />,
       disabled: !floatAvailable,
       onSelect: onFloat,

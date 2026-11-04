@@ -78,10 +78,10 @@ export function BrowserScreenshot({
         {copy === 'copied'
           ? 'Screenshot copied.'
           : copy === 'failed'
-            ? 'This browser would not copy the image. Save it instead.'
+            ? 'Copy failed. Try again or save the image.'
             : copyable
-              ? 'Screenshot taken.'
-              : 'Screenshot taken. Copying images isn’t available in this browser; save it instead.'}
+              ? 'Screenshot ready.'
+              : 'Screenshot ready. Copy is unavailable in this browser.'}
       </p>
       {url ? (
         <a

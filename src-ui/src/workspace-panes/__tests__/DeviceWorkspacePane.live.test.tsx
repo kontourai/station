@@ -710,27 +710,99 @@ describe('opening a device', () => {
     ).toBe(true);
   });
 
-  test('reports a screenshot refusal without downloading', async () => {
+  test('a screenshot refusal keeps Retry focused through a pending retry, a fresh refusal and recovery', async () => {
+    activeProject.slug = 'project-one';
     stubDeviceFetch({ inventory: readyInventory([ANDROID_DEVICE]) });
     const originalFetch = globalThis.fetch;
+    const pendingRetry = deferred<Response>();
+    const recoveredRetry = deferred<Response>();
+    const captures = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json({ success: false }, { status: 403 }))
+      .mockReturnValueOnce(pendingRetry.promise)
+      .mockReturnValueOnce(recoveredRetry.promise);
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
         String(input).includes('/capture')
-          ? Promise.resolve(Response.json({ success: false }, { status: 403 }))
+          ? captures()
           : originalFetch(input, init),
       ),
     );
+    const create = vi.fn(() => 'blob:recovered-device-screenshot');
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
     const download = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
-    renderInQueryClient(<DeviceWorkspacePane />);
-    await openFirst('Open Pixel 10 Pro XL');
-    await chooseDeviceMenuItem('Save screenshot');
-    expect(
-      await screen.findByText('Screenshot could not be saved'),
-    ).toBeTruthy();
-    expect(download).not.toHaveBeenCalled();
+    try {
+      renderInQueryClient(<DeviceWorkspacePane />);
+      await openFirst('Open Pixel 10 Pro XL');
+      await chooseDeviceMenuItem('Save screenshot');
+      expect(
+        await screen.findByText('Screenshot could not be saved'),
+      ).toBeTruthy();
+      expect(download).not.toHaveBeenCalled();
+      const retry = screen.getByRole('button', { name: 'Try again' });
+      act(() => retry.focus());
+      await click(retry);
+      await waitFor(() => expect(captures).toHaveBeenCalledTimes(2));
+      expect(screen.getByRole('button', { name: 'Try again' })).toBe(retry);
+      expect(document.activeElement).toBe(retry);
+      expect(retry.getAttribute('aria-busy')).toBe('true');
+      expect(retry.getAttribute('aria-disabled')).toBe('true');
+      expect(retry).toHaveProperty('disabled', false);
+      expect(retry.textContent).toBe('Trying again…');
+      await click(retry);
+      expect(captures).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        pendingRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+      });
+      await waitFor(() =>
+        expect(retry.getAttribute('aria-busy')).toBe('false'),
+      );
+      expect(document.activeElement).toBe(retry);
+      expect(retry.textContent).toBe('Try again');
+      expect(download).not.toHaveBeenCalled();
+      await click(retry);
+      await waitFor(() => expect(captures).toHaveBeenCalledTimes(3));
+      expect(document.activeElement).toBe(retry);
+      await act(async () => {
+        recoveredRetry.resolve(
+          Response.json({
+            success: true,
+            data: {
+              captureId: 'capture-recovered',
+              target: {
+                hostId: 'local',
+                platform: 'android',
+                deviceId: ANDROID_DEVICE.deviceId,
+              },
+              capturedAt: '2026-09-12T00:00:00.000Z',
+              width: 1,
+              height: 1,
+              mimeType: 'image/png',
+              pngBase64:
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDWQAAAAASUVORK5CYII=',
+            },
+          }),
+        );
+      });
+      await waitFor(() => expect(download).toHaveBeenCalledOnce());
+      expect(create).toHaveBeenCalledOnce();
+      expect(screen.queryByText('Screenshot could not be saved')).toBeNull();
+      expect(captures).toHaveBeenCalledTimes(3);
+    } finally {
+      await act(async () => {
+        pendingRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+        recoveredRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+      });
+    }
   });
 
   test('Open shows step 1 (open device), then step 2 (connect video) until the first frame', async () => {
@@ -991,7 +1063,7 @@ describe('the device toolbar', () => {
     expect(rows('Tools')).toEqual(['Apps', 'Device settings']);
     expect(rows('Session')).toEqual([
       'Recents',
-      'Float over chat (open a chat first)',
+      'Float over chat: Open a chat first',
       'Close',
     ]);
     // The rows that stop the device for everyone stand apart, last.
@@ -1341,7 +1413,7 @@ describe('the device toolbar', () => {
     // No chat can float it yet: the action says so rather than doing nothing.
     const { menu } = await openDeviceMenu();
     const disabled = within(menu).getByRole('menuitem', {
-      name: 'Float over chat (open a chat first)',
+      name: 'Float over chat: Open a chat first',
     });
     expect(disabled).toHaveProperty('disabled', true);
     expect(
