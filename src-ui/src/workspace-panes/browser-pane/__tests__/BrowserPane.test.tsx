@@ -123,12 +123,15 @@ function sessionView(
   };
 }
 
-type Route = (init: RequestInit & { url: string }) =>
+type RouteReply =
   | Response
   | {
       status?: number;
       body: unknown;
     };
+type Route = (
+  init: RequestInit & { url: string },
+) => RouteReply | Promise<RouteReply>;
 
 /** A fake Station: routes are `METHOD path` → response. */
 function fakeStation(routes: Record<string, Route>) {
@@ -145,7 +148,7 @@ function fakeStation(routes: Record<string, Route>) {
       return new Response(JSON.stringify({ success: false, code: 'nope' }), {
         status: 599,
       });
-    const answer = route({
+    const answer = await route({
       ...init,
       url: String(input),
     });
@@ -967,6 +970,52 @@ describe('BrowserPane address bar', () => {
       url: 'file:///etc/passwd',
       generation: 1,
     });
+  });
+
+  test('an older navigation keeps the next address draft and keyboard focus', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`POST /api/browser/sessions/${SESSION}/navigate`]: async () => {
+        await pending;
+        return {
+          body: {
+            success: true,
+            data: {
+              session: sessionView({ url: 'https://example.com/first' }),
+            },
+          },
+        };
+      },
+    });
+    const address = (await screen.findByLabelText(
+      'Address',
+    )) as HTMLInputElement;
+    await waitFor(() => expect(address.disabled).toBe(false));
+    act(() => address.focus());
+    fireEvent.change(address, {
+      target: { value: 'https://example.com/first' },
+    });
+    fireEvent.submit(address.closest('form')!);
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path.endsWith('/navigate')),
+      ).toHaveLength(1),
+    );
+    fireEvent.change(address, {
+      target: { value: 'https://example.com/next' },
+    });
+    await act(async () => finish());
+    await waitFor(() => expect(address.getAttribute('aria-busy')).toBeNull());
+    expect(address.value).toBe('https://example.com/next');
+    expect(document.activeElement).toBe(address);
+    expect(
+      calls.filter((call) => call.path.endsWith('/navigate')),
+    ).toHaveLength(1);
   });
 
   test('a successful navigation updates the address; a load error is reported', async () => {
