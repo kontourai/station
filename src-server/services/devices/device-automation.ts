@@ -56,6 +56,7 @@ interface DeviceAutomationHost {
 }
 interface DeviceAutomationDeps extends DeviceAutomationHost {
   surfaces: Pick<LiveSurfaceRegistry, 'get'>;
+  agentActionsEnabled?: () => boolean;
   artifacts?: DeviceArtifactStaging;
   projectRoot?: (projectId: string) => string | undefined;
   installApp?: (input: {
@@ -460,6 +461,8 @@ export class DeviceAutomation {
           if (!events.every((event) => supported.includes(event.kind)))
             return { ...refused('unsupported-input'), accepted: 0 };
           let accepted = 0;
+          let pointer: { x: number; y: number } | null = null;
+          let dragging = false;
           for (const event of events) {
             // Re-authorize each event through the registry so revocation between
             // events stops the batch without changing the producer's send fencing.
@@ -481,6 +484,45 @@ export class DeviceAutomation {
                 selected.lease.fence,
               );
               return { ...result, accepted };
+            }
+            if (
+              event.kind === 'pointer' &&
+              event.type !== 'wheel' &&
+              (event.button === undefined || event.button === 'left')
+            ) {
+              if (event.type === 'down') {
+                pointer = { x: event.x, y: event.y };
+                dragging = false;
+              } else if (
+                pointer &&
+                this.deps.agentActionsEnabled?.() === true
+              ) {
+                const viewport = selected.entry.producer.inputViewport?.();
+                const current = this.sessionServices(id);
+                const leaseCurrent = selected.entry.lease.isCurrent(
+                  selected.lease.fence,
+                  selected.agent,
+                ).ok;
+                if (
+                  viewport &&
+                  current?.session.surfaceId === selected.session.surfaceId &&
+                  this.deps.surfaces.get(selected.session.surfaceId) ===
+                    selected.entry &&
+                  leaseCurrent
+                ) {
+                  dragging ||= event.x !== pointer.x || event.y !== pointer.y;
+                  if (event.type === 'up' || dragging) {
+                    selected.entry.hub.publishAgentAction({
+                      generation: 0,
+                      kind: dragging ? 'drag' : 'click',
+                      point: { x: event.x, y: event.y },
+                      box: { x: event.x, y: event.y, width: 0, height: 0 },
+                      viewport: { x: 0, y: 0, ...viewport },
+                    });
+                  }
+                }
+              }
+              if (event.type === 'up') pointer = null;
             }
           }
           return { ok: true, accepted };

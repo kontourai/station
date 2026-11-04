@@ -5014,6 +5014,7 @@ export function configureRuntimeRoutes(
     if (agentDeviceSessions && agentDeviceSurfaces && deviceShareAccess) {
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
+        agentActionsEnabled: browserExperienceEnabled,
         projectRoot: (projectId) => {
           const project = context.projectService
             .listProjects()

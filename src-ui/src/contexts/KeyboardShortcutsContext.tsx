@@ -409,7 +409,8 @@ export function shouldIgnoreShortcut(
   const targetElement = target instanceof Element ? target : null;
   if (
     targetElement?.closest('[data-live-surface-keyboard]') &&
-    shortcut.id !== 'browser.screenshot'
+    shortcut.id !== 'browser.screenshot' &&
+    shortcut.id !== 'device.screenshot'
   )
     return true;
   const ownerDocument = targetElement?.ownerDocument ?? document;
@@ -682,8 +683,11 @@ export function KeyboardShortcutsProvider({
         event.shiftKey &&
         !event.altKey &&
         event.key.toLowerCase() === 's'
-      )
+      ) {
         handleKeyDown(event);
+        // A pending capture must not send the screenshot chord to the page.
+        event.preventDefault();
+      }
     };
     window.addEventListener('keydown', handlePageScreenshot, true);
     window.addEventListener('keydown', handleKeyDown);

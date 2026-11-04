@@ -1076,6 +1076,11 @@ function BrowserSessionPane({
       highlight: 'browser-project-settings',
       project: projectSlug,
     });
+  const openCaptureSetup = () =>
+    navigationStore.navigate('/settings', {
+      view: 'advanced',
+      highlight: 'feature-previews',
+    });
   const changeZoom = (direction: -1 | 0 | 1) => {
     if (!canDriveLive || zoom.isPending) return;
     const next =
@@ -1516,8 +1521,7 @@ function BrowserSessionPane({
       : `${record.viewport.width} × ${record.viewport.height}`
     : '';
   const errors = consoleState.unreadErrors;
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1547,7 +1551,26 @@ function BrowserSessionPane({
             onSelect: recording.toggle,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'annotation-setup',
+            label: 'Set up annotation…',
+            glyph: <EditGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     { kind: 'heading', id: 'view', label: 'View' },
     ...(experienceEnabled
       ? [
@@ -1816,6 +1839,13 @@ function BrowserSessionPane({
           releaseBlocked={pendingDialog !== undefined}
           onRelease={() => void control?.releaseControl()}
         />
+        <PaneOverflowMenu
+          label="Capture page"
+          triggerLabel="Capture"
+          items={captureItems}
+        >
+          <CameraGlyph />
+        </PaneOverflowMenu>
         <PaneOverflowMenu
           label={
             errors > 0

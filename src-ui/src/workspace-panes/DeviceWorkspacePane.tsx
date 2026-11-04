@@ -52,6 +52,12 @@ import {
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
+  activateShortcutScope,
+  type KeyboardShortcut,
+  useOptionalKeyboardShortcuts,
+} from '../contexts/KeyboardShortcutsContext';
+import { navigationStore } from '../contexts/navigation-store';
+import {
   type DeviceFloatSource,
   deviceFloatSourceKey,
 } from '../float-over-chat/floatSource';
@@ -975,6 +981,10 @@ function DeviceStage({
     previews.data?.some(
       (preview) => preview.id === 'walkthroughs' && preview.enabled,
     ) === true;
+  const experienceEnabled =
+    previews.data?.some(
+      (preview) => preview.id === 'browser-experience' && preview.enabled,
+    ) === true;
   const [pickingTask, setPickingTask] = useState(false);
   const [recording, setRecording] = useState<{
     taskId: string;
@@ -1127,6 +1137,8 @@ function DeviceStage({
           onScreenshot={() => void saveScreenshot()}
           screenshotPending={capture.isPending}
           canRecord={canRecord}
+          experienceEnabled={experienceEnabled}
+          hasProject={!!projectSlug}
           recordingActive={recordingActive}
           recordingPending={
             stopRecording.isPending ||
@@ -1337,6 +1349,8 @@ function DeviceToolbar({
   onScreenshot,
   screenshotPending,
   canRecord,
+  experienceEnabled,
+  hasProject,
   recordingActive,
   recordingPending,
   onRecord,
@@ -1364,6 +1378,8 @@ function DeviceToolbar({
   onScreenshot: () => void;
   screenshotPending: boolean;
   canRecord: boolean;
+  experienceEnabled: boolean;
+  hasProject: boolean;
   recordingActive: boolean;
   recordingPending: boolean;
   onRecord: () => void;
@@ -1408,6 +1424,124 @@ function DeviceToolbar({
     );
   };
   const ended = surface.status === 'unavailable' || surface.status === 'denied';
+  const shortcutStore = useOptionalKeyboardShortcuts();
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const update = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('.command-palette-overlay, .pane-menu')) return;
+      const pane = menuButtonRef.current?.closest('.device-pane__workspace');
+      setFocused(pane?.contains(target) === true);
+    };
+    document.addEventListener('focusin', update);
+    document.addEventListener('pointerdown', update);
+    return () => {
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('pointerdown', update);
+    };
+  }, [menuButtonRef]);
+  const holding = surface.lease?.holder;
+  const myControl =
+    holding?.kind === 'human' &&
+    holding.principal === surface.self?.principal &&
+    holding.device === surface.self?.device;
+  const rotate = () =>
+    sendInput([{ kind: 'rotate', orientation: NEXT_ORIENTATION[orientation] }]);
+  const commandActions = useRef<Record<string, () => void>>({});
+  commandActions.current = {
+    screenshot: onScreenshot,
+    home: () => press('home'),
+    back: () => press('back'),
+    recents: () => press('recents'),
+    rotate,
+    takeControl: () => void surface.claimControl(),
+    handBack: () => void surface.releaseControl(),
+    apps: () => onOpenTools('apps'),
+    settings: () => onOpenTools('settings'),
+    logs: () => onOpenTools('logs'),
+    record: recordingActive ? onStopRecording : onRecord,
+    float: onFloat,
+    close: onClose,
+    reconnect: onReconnect,
+  };
+  useEffect(() => {
+    if (!shortcutStore || !focused) return;
+    const deactivate = activateShortcutScope('scope:station/device');
+    const definitions: Array<[string, string, boolean]> = [
+      ['screenshot', 'Save Device screenshot', !live || screenshotPending],
+      ['home', 'Device Home', !inputReady],
+      ...(session.platform === 'android'
+        ? ([
+            ['back', 'Device Back', !inputReady],
+            ['recents', 'Device Recents', !inputReady],
+          ] satisfies Array<[string, string, boolean]>)
+        : []),
+      ['rotate', 'Rotate Device', !inputReady],
+      ['takeControl', 'Take Device control', !inputReady || myControl],
+      [
+        'handBack',
+        'Hand Device control back to agent',
+        !inputReady || !myControl,
+      ],
+      ['apps', 'Open Device apps', ended],
+      ['settings', 'Open Device settings', ended],
+      ...(deviceLoopEnabled
+        ? ([['logs', 'Open Device logs', ended]] satisfies Array<
+            [string, string, boolean]
+          >)
+        : []),
+      [
+        'record',
+        recordingActive ? 'Stop Device recording' : 'Record Device to Task',
+        recordingPending || (!recordingActive && (!canRecord || ended)),
+      ],
+      ['float', 'Float Device over chat', !floatAvailable],
+      ['close', 'Close Device view', false],
+      [
+        'reconnect',
+        'Reconnect Device',
+        !ended || reconnecting || surface.status === 'denied',
+      ],
+    ];
+    const releases = definitions
+      .filter(([id]) => id === 'screenshot' || experienceEnabled)
+      .map(([id, description, disabled]) => {
+        const shortcut: KeyboardShortcut = {
+          id: `device.${id}`,
+          key: id === 'screenshot' ? 's' : '',
+          modifiers: id === 'screenshot' ? ['cmd', 'shift'] : [],
+          description,
+          when: 'scope:station/device',
+          disabled,
+          handler: () => {
+            if (!disabled) commandActions.current[id]?.();
+          },
+        };
+        return shortcutStore.register(shortcut);
+      });
+    return () => {
+      for (const release of releases) release();
+      deactivate();
+    };
+  }, [
+    shortcutStore,
+    focused,
+    experienceEnabled,
+    live,
+    screenshotPending,
+    inputReady,
+    session.platform,
+    myControl,
+    ended,
+    deviceLoopEnabled,
+    recordingActive,
+    recordingPending,
+    canRecord,
+    floatAvailable,
+    reconnecting,
+    surface.status,
+  ]);
   const tools = (
     view: DeviceToolsView,
     label: string,
@@ -1420,8 +1554,7 @@ function DeviceToolbar({
     hint: toolsView === view ? 'Open' : undefined,
     onSelect: () => onOpenTools(view),
   });
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1441,7 +1574,23 @@ function DeviceToolbar({
             onSelect: recordingActive ? onStopRecording : onRecord,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: hasProject ? 'Feature previews' : 'Open a Project',
+            disabled: !hasProject,
+            onSelect: () =>
+              navigationStore.navigate('/settings', {
+                view: 'advanced',
+                highlight: 'feature-previews',
+              }),
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     { kind: 'heading', id: 'tools', label: 'Tools' },
     ...(deviceLoopEnabled ? [tools('logs', 'Logs', <TerminalGlyph />)] : []),
     tools('apps', 'Apps', <DashboardGlyph />),
@@ -1522,23 +1671,20 @@ function DeviceToolbar({
                 () => press('back'),
                 !inputReady,
               )
-            : iconButton(
-                'Rotate',
-                <RotateGlyph />,
-                () =>
-                  sendInput([
-                    {
-                      kind: 'rotate',
-                      orientation: NEXT_ORIENTATION[orientation],
-                    },
-                  ]),
-                !inputReady,
-              )}
+            : iconButton('Rotate', <RotateGlyph />, rotate, !inputReady)}
+          <PaneOverflowMenu
+            label="Capture device"
+            triggerLabel="Capture"
+            items={captureItems}
+            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+          >
+            <CameraGlyph />
+          </PaneOverflowMenu>
           <PaneOverflowMenu
             label={`More ${session.name} actions`}
             items={menuItems}
             triggerRef={menuButtonRef}
-            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+            triggerProps={{ tabIndex: -1 }}
           >
             <MoreGlyph />
           </PaneOverflowMenu>

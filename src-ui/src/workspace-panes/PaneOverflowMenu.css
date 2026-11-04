@@ -7,6 +7,12 @@
   z-index: var(--layer-surface-popover);
 }
 
+.pane-menu__trigger {
+  flex: 0 0 auto;
+  gap: var(--k-space-1);
+  min-height: 44px;
+}
+
 .pane-menu__backdrop,
 .pane-menu__backdrop:hover,
 .pane-menu__backdrop:focus,

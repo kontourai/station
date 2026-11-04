@@ -24,7 +24,8 @@ import {
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { CloseGlyph } from '../../components/icons/Glyph';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { DeviceReproductionPicker } from './DeviceReproductionPicker';
 import {
   axRectOnShownFrame,
@@ -321,6 +322,25 @@ export function DeviceToolsDrawer(props: DeviceToolsDrawerProps) {
 
         {view === 'apps' ? (
           <Section>
+            {!deviceLoopEnabled ? (
+              <Empty
+                label="Install and run apps"
+                description="Enable Device developer loop in Feature previews."
+                action={
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      navigationStore.navigate('/settings', {
+                        view: 'advanced',
+                        highlight: 'feature-previews',
+                      })
+                    }
+                  >
+                    Open feature previews
+                  </Button>
+                }
+              />
+            ) : null}
             <Row label="Foreground app">
               {data ? (
                 data.foregroundApp.state === 'read' ? (

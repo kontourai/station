@@ -67,6 +67,7 @@ function harness(
     taskCapture?: 'unbound' | 'mismatch';
     projectRoot?: string;
     operatorDevice?: boolean;
+    agentActions?: boolean;
   } = {},
 ) {
   const sessionId = `device-test-${Math.random()}`;
@@ -298,6 +299,7 @@ function harness(
   );
   const automation = new DeviceAutomation({
     artifacts,
+    agentActionsEnabled: () => options.agentActions === true,
     installApp,
     projectRoot: () => options.projectRoot,
     host,
@@ -863,6 +865,50 @@ test.each(['token', 'opt-in'] as const)(
       data: { reveals: unknown[] };
     };
     expect(after.data.reveals).toEqual([]);
+  },
+);
+
+test.each([true, false])(
+  'device tap geometry follows accepted input only when preview enabled=%s',
+  async (agentActions) => {
+    const h = harness('sdk-in-process', { agentActions });
+    const id = await h.open();
+    const entry = h.surfaces.get(h.sessions.get(id)!.surfaceId)!;
+    const input = () =>
+      h.run('device_input', {
+        deviceSessionId: id,
+        events: [
+          {
+            kind: 'pointer',
+            type: 'down',
+            x: 25,
+            y: 100,
+            pointerType: 'touch',
+          },
+          { kind: 'pointer', type: 'up', x: 25, y: 100, pointerType: 'touch' },
+        ],
+      });
+    expect(parsed(await input())).toMatchObject({ ok: true, accepted: 2 });
+    const actions = () =>
+      entry.hub.state(undefined, () => true).agentActions!.events;
+    expect(actions()).toEqual(
+      agentActions
+        ? [
+            expect.objectContaining({
+              generation: 0,
+              kind: 'click',
+              point: { x: 25, y: 100 },
+              viewport: { x: 0, y: 0, width: 100, height: 200 },
+            }),
+          ]
+        : [],
+    );
+    await h.take(id);
+    expect(parsed(await input())).toMatchObject({
+      ok: false,
+      code: 'human-controlling',
+    });
+    expect(actions()).toHaveLength(agentActions ? 1 : 0);
   },
 );
 

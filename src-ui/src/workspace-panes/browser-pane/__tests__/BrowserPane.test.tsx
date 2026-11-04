@@ -273,6 +273,28 @@ async function runRegisteredCommand(id: string) {
 }
 
 describe('BrowserPane honest states', () => {
+  test('Capture is discoverable and annotation setup opens the preview settings without enabling anything', async () => {
+    const navigate = vi.spyOn(navigationStore, 'navigate');
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    fireEvent.click(screen.getByRole('button', { name: 'Capture page' }));
+    const menu = screen.getByRole('menu', { name: 'Capture page' });
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Screenshot' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: /Set up annotation/ }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/settings', {
+      view: 'advanced',
+      highlight: 'feature-previews',
+    });
+    expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
+  });
+
   test('the driver chip loads the latest twenty session actions', async () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
       seq: i + 1,

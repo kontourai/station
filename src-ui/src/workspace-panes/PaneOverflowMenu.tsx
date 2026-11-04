@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import { useMenuFocus } from '../hooks/useMenuFocus';
@@ -114,6 +115,7 @@ export function PaneOverflowMenu({
   label,
   items,
   children,
+  triggerLabel,
   triggerRef: givenTriggerRef,
   triggerProps,
 }: {
@@ -122,6 +124,8 @@ export function PaneOverflowMenu({
   items: PaneMenuItem[];
   /** The trigger's glyph. */
   children: ReactNode;
+  /** A visible action label, such as Capture, instead of an icon-only trigger. */
+  triggerLabel?: string;
   /** The trigger, for a host that returns focus to it. */
   triggerRef?: RefObject<HTMLButtonElement | null>;
   /** Extra trigger attributes, e.g. a toolbar's roving `tabIndex`. */
@@ -256,21 +260,32 @@ export function PaneOverflowMenu({
     close();
     run();
   };
+  const buttonProps = {
+    ref: triggerRef,
+    'aria-label': label,
+    title: label,
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': open,
+    tabIndex: triggerProps?.tabIndex,
+    'aria-controls': open ? menuId : undefined,
+    onClick: () => (open ? close() : setOpen(true)),
+  };
 
   return (
     <>
-      <IconButton
-        ref={triggerRef}
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        tabIndex={triggerProps?.tabIndex}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {children}
-      </IconButton>
+      {triggerLabel ? (
+        <Button
+          {...buttonProps}
+          className="pane-menu__trigger"
+          size="sm"
+          variant="ghost"
+        >
+          {children}
+          {triggerLabel}
+        </Button>
+      ) : (
+        <IconButton {...buttonProps}>{children}</IconButton>
+      )}
       {open
         ? createPortal(
             <>
