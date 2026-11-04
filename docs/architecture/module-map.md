@@ -5434,6 +5434,18 @@ and read-only lease. A live surface is not a placement Surface or a second
 Project authorization system. Browser and Device callers supply their own
 view/input/control decisions; absent authority fails closed.
 
+**Agent feedback.** Device automation publishes accepted tap/swipe geometry in
+the producer's shown-pixel input space, including rotation, and publishes
+non-spatial keyboard/app activity without input text, URLs or app identifiers.
+Both require the Browser experience preview and the current surface/control
+fence. The hub retains at most twelve events per kind of feedback. The existing
+frames route negotiates `agentActions=2` for activity plus geometry; version 1
+keeps its old geometry-only payload. A viewer falls back to version 1 only when
+an older host explicitly refuses the newer action request. The UI expires
+geometry after 700 ms and activity after 2.5 seconds, using the server-relative
+age so reconnecting does not replay old feedback. The Device pane's menu and
+command palette share action records and retire their scope when focus leaves.
+
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
 adaptive delivery. Those rules are for images. An `h264` viewer (#4418) takes

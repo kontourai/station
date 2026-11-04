@@ -4692,7 +4692,7 @@ export function configureRuntimeRoutes(
         id: 'browser-experience',
         label: 'Browser experience',
         description:
-          'Try Browser zoom, appearance and agent action visualization.',
+          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
       })
     : undefined;
   const browserExperienceEnabled = () =>

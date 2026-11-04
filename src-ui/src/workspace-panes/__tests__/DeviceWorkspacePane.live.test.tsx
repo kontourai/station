@@ -637,7 +637,9 @@ describe('opening a device', () => {
 
   test('saves a screenshot from the selected device and Project', async () => {
     activeProject.slug = 'project-one';
-    stubDeviceFetch({ inventory: readyInventory([ANDROID_DEVICE]) });
+    const log = stubDeviceFetch({
+      inventory: readyInventory([ANDROID_DEVICE]),
+    });
     const originalFetch = globalThis.fetch;
     const capture = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -669,11 +671,36 @@ describe('opening a device', () => {
     const download = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
-    renderInQueryClient(<DeviceWorkspacePane />);
+    renderInQueryClient(
+      <KeyboardShortcutsProvider>
+        <DeviceWorkspacePane />
+      </KeyboardShortcutsProvider>,
+    );
     await openFirst('Open Pixel 10 Pro XL');
     await chooseDeviceMenuItem('Save screenshot');
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
     expect(create).toHaveBeenCalledOnce();
+    await waitFor(() => expect(log.streams.length).toBeGreaterThan(0));
+    const stream = log.streams.at(-1)!;
+    const surfaceId = decodeURIComponent(
+      new URL(stream.url).pathname.split('/').at(-2)!,
+    );
+    await stream.push(stateRecord(surfaceId, { inputChannel: 'connected' }));
+    await stream.push(frameRecord(surfaceId));
+    const keyboard = screen.getByRole('textbox', {
+      name: /Keyboard input for/,
+    });
+    act(() => keyboard.focus());
+    const mac = /Mac/.test(navigator.platform);
+    fireEvent.keyDown(keyboard, {
+      key: 's',
+      code: 'KeyS',
+      shiftKey: true,
+      metaKey: mac,
+      ctrlKey: !mac,
+    });
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    expect(log.inputs).toEqual([]);
     expect(
       capture.mock.calls.some(([url]) =>
         String(url).includes(

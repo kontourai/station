@@ -30,14 +30,28 @@ Advanced → Device hosts**. See
 3. Tap or type on the screen. While you hold control, Agents cannot send
    input. Use **Home**, and **Back** on Android or **Rotate** on iOS.
 
-Everything else is in **⋯**: **Save screenshot**, **Record to Task**, **Logs**,
-**Apps**, **Device settings**, **Recents** (Android), **Float over chat** and
+**Capture** offers **Save screenshot** and **Record to Task**. Recording setup
+opens Feature previews; it needs a Project, **Device developer loop** and
+**Walkthroughs**. **⋯** holds **Logs**, **Apps**, **Device settings**,
+**Recents** (Android), **Float over chat** and
 **Close**; managers also see **Power off** and **End for everyone**, last.
 
 - **Close** only closes your view. An unwatched session ends after ten
   minutes; the device keeps running.
 - **End for everyone** ends the session for every viewer. **Power off** stops
   the device. Only the operator can do either.
+
+Mod+Shift+S saves a screenshot while this pane has focus, including from its
+keyboard input. With **Browser experience** enabled, the command palette also
+offers this device's menu actions, hardware controls, Take control and Hand
+control back to agent. Commands follow current permissions and input liveness;
+focus another pane to leave this device's command scope. Tab leaves the streamed
+screen without sending a key to the device.
+
+The same preview shows accepted agent taps and swipes on the screen. Keyboard
+and app actions appear as brief status messages, without typed text, app IDs or
+URLs. These messages describe an accepted action, not proof the app applied it.
+Reduced motion removes the tap animation.
 
 ## Share a device and give Agents access
 
@@ -69,8 +83,8 @@ device before retrying. See
 
 ## Screenshots, recordings and logs
 
-- **⋯ → Save screenshot** downloads a PNG.
-- **⋯ → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
+- **Capture → Save screenshot** downloads a PNG.
+- **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
   **Device developer loop** and **Walkthroughs** previews.
 - **⋯ → Logs** samples recent logs for one running app.
 

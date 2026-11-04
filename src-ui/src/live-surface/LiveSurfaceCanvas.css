@@ -211,3 +211,13 @@
     opacity: 0;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-surface__agent-action {
+    transition: none;
+  }
+
+  .live-surface__agent-ping {
+    animation: none;
+  }
+}

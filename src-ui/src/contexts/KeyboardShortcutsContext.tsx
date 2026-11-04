@@ -684,6 +684,21 @@ export function KeyboardShortcutsProvider({
         !event.altKey &&
         event.key.toLowerCase() === 's'
       ) {
+        const screenshot = [...shortcutsRef.current.values()]
+          .map(resolveShortcut)
+          .find(
+            (shortcut) =>
+              (shortcut.id === 'browser.screenshot' ||
+                shortcut.id === 'device.screenshot') &&
+              effectiveChordSignature(shortcut) ===
+                effectiveChordSignature({
+                  key: 's',
+                  modifiers: ['cmd', 'shift'],
+                }) &&
+              (!shortcut.when || evaluateShortcutWhen(shortcut.when)) &&
+              !shouldIgnoreShortcut(shortcut, event),
+          );
+        if (!screenshot) return;
         handleKeyDown(event);
         // A pending capture must not send the screenshot chord to the page.
         event.preventDefault();

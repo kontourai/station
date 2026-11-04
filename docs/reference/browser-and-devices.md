@@ -37,8 +37,9 @@ replace those checks.
 Open a Browser pane for the Project and choose a session or open a URL. The
 [pane](../../src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx) provides
 tabs, back/forward/reload, the address bar and the driver chip; viewport
-presets, the session list and Browser settings are in **⋯**. Shared local
-servers and the Agent JavaScript permission are in **Settings → Advanced →
+presets, the session list and Browser settings are in **⋯**. Screenshots,
+annotation and recording are in **Capture** beside the address bar. Shared
+local servers and the Agent JavaScript permission are in **Settings → Advanced →
 Browser & devices**. A phone viewport preset
 emulates a browser viewport; it is not an iOS/Android device or app test. Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
@@ -384,7 +385,7 @@ session (a second request joins the one in flight), and offers **Save image**
 and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
 artifacts enabled, **Attach to chat** adds it to the active composer.
 
-With **Browser artifacts** enabled, **⋯ → Capture → Record** starts a
+With **Browser artifacts** enabled, **Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
@@ -499,6 +500,18 @@ separate acceptance work under #90. The epic must remain open until its remainin
 behavior and platform receipts exist.
 
 ### Browser experience preview
+
+The preview also enables Device commands and visible agent action feedback.
+Accepted taps and swipes use the same shown-pixel viewport as device input,
+including rotation. Keyboard and app actions use brief status messages with no
+typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
+status message proves the target app applied it. Geometry expires after 700 ms;
+status messages expire after 2.5 seconds and do not replay after reconnection.
+The frame query `agentActions=2` requests both bounded streams (twelve events
+each). Version 1 remains geometry-only for older viewers. New viewers fall back
+to version 1 on a typed refusal of the newer action query; other failures keep
+their normal denied, unavailable or reconnecting behavior. Turning the preview
+off suppresses both streams. Reduced motion disables the tap animation.
 
 Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
@@ -781,7 +794,7 @@ The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
 With **Device developer loop** and **Walkthroughs** enabled, use **Record to
-Task** (**⋯ → Record**) in the Device pane to select a Task and start a clip.
+Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
 frame currently refuses the recording. If no fresh image arrives, the clip uses

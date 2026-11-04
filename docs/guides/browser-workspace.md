@@ -53,14 +53,17 @@ Feature Preview is on. See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
 
-## The ⋯ menu
+## Capture and inspect a page
 
-Everything except tabs, navigation, the address bar and the driver chip is in
-**⋯**:
+Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
+**Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
+If annotation or recording is not enabled, its setup action opens Feature
+previews; enable **Browser artifacts**, then return to the same session.
+
+The **⋯** menu holds the less frequent controls:
 
 | Group | Items |
 | --- | --- |
-| Capture | **Screenshot** (Mod+Shift+S), **Annotate**, **Record** |
 | View | **Zoom**, **Appearance**, **Viewport**, **Rotate viewport** |
 | Inspect | **Console**, **Network** |
 | Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…** |
@@ -93,7 +96,7 @@ cover storage and limits.
 
 ## Record a Task walkthrough
 
-Choose **⋯ → Record**, then **Stop recording**. If the chat is a Task's lead
+Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
 `browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
