@@ -245,7 +245,11 @@ export function createLiveSurfaceRoutes(
         KNOWN_FRAMES_QUERY_KEYS.has(refusedKey) ? refusedKey : 'unknown',
       );
     const agentActions = c.req.query(AGENT_ACTIONS_QUERY_KEY);
-    if (agentActions !== undefined && agentActions !== '1')
+    if (
+      agentActions !== undefined &&
+      agentActions !== '1' &&
+      agentActions !== '2'
+    )
       return failure(c, 'invalid-request', 400, AGENT_ACTIONS_QUERY_KEY);
     const parsed = parseLiveSurfaceStreamParams({
       maxFps: c.req.query('maxFps'),
@@ -263,9 +267,10 @@ export function createLiveSurfaceRoutes(
       parsed.params,
       { principal: human.principal, device: human.device },
       {
-        ...(agentActions === '1'
+        ...(agentActions === '1' || agentActions === '2'
           ? { agentActions: () => options.agentActionsEnabled?.() === true }
           : {}),
+        agentActivity: agentActions === '2',
         codec:
           codec === 'h264' &&
           entry.hub.producer.capabilities.codecs.includes('h264')

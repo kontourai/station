@@ -31,9 +31,9 @@ export const DEVICE_HOST_FAILURE_COPY: Record<
   DeviceOutcomeCopy
 > = {
   'not-configured': {
-    title: 'Set up devices to start a simulator',
+    title: 'Set up a simulator or emulator',
     description:
-      'Choose Set up devices, or set Device helper URL in Settings › Advanced › Host options and restart Station.',
+      'Connect an iOS simulator or Android emulator on this computer or a device host.',
   },
   'invalid-configuration': {
     title: 'Device helper address refused',

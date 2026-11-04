@@ -1062,6 +1062,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
             />
           </div>
         ) : null}
+        {props.agentActionsEnabled && surface.agentActivity ? (
+          <p className="live-surface__agent-activity" role="status">
+            {
+              {
+                key: 'Agent sent a key',
+                text: 'Agent sent text',
+                button: 'Agent pressed a device button',
+                rotate: 'Agent requested rotation',
+                'install-app': 'Agent installed an app',
+                launch: 'Agent launched an app',
+                terminate: 'Agent stopped an app',
+                'open-url': 'Agent requested a link',
+              }[surface.agentActivity.activity.kind]
+            }
+          </p>
+        ) : null}
         {statusText ? (
           <p className="live-surface__status" role="status">
             {statusText}

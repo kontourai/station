@@ -53,7 +53,6 @@ import {
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   activateShortcutScope,
-  type KeyboardShortcut,
   useOptionalKeyboardShortcuts,
 } from '../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../contexts/navigation-store';
@@ -1448,100 +1447,6 @@ function DeviceToolbar({
     holding.device === surface.self?.device;
   const rotate = () =>
     sendInput([{ kind: 'rotate', orientation: NEXT_ORIENTATION[orientation] }]);
-  const commandActions = useRef<Record<string, () => void>>({});
-  commandActions.current = {
-    screenshot: onScreenshot,
-    home: () => press('home'),
-    back: () => press('back'),
-    recents: () => press('recents'),
-    rotate,
-    takeControl: () => void surface.claimControl(),
-    handBack: () => void surface.releaseControl(),
-    apps: () => onOpenTools('apps'),
-    settings: () => onOpenTools('settings'),
-    logs: () => onOpenTools('logs'),
-    record: recordingActive ? onStopRecording : onRecord,
-    float: onFloat,
-    close: onClose,
-    reconnect: onReconnect,
-  };
-  useEffect(() => {
-    if (!shortcutStore || !focused) return;
-    const deactivate = activateShortcutScope('scope:station/device');
-    const definitions: Array<[string, string, boolean]> = [
-      ['screenshot', 'Save Device screenshot', !live || screenshotPending],
-      ['home', 'Device Home', !inputReady],
-      ...(session.platform === 'android'
-        ? ([
-            ['back', 'Device Back', !inputReady],
-            ['recents', 'Device Recents', !inputReady],
-          ] satisfies Array<[string, string, boolean]>)
-        : []),
-      ['rotate', 'Rotate Device', !inputReady],
-      ['takeControl', 'Take Device control', !inputReady || myControl],
-      [
-        'handBack',
-        'Hand Device control back to agent',
-        !inputReady || !myControl,
-      ],
-      ['apps', 'Open Device apps', ended],
-      ['settings', 'Open Device settings', ended],
-      ...(deviceLoopEnabled
-        ? ([['logs', 'Open Device logs', ended]] satisfies Array<
-            [string, string, boolean]
-          >)
-        : []),
-      [
-        'record',
-        recordingActive ? 'Stop Device recording' : 'Record Device to Task',
-        recordingPending || (!recordingActive && (!canRecord || ended)),
-      ],
-      ['float', 'Float Device over chat', !floatAvailable],
-      ['close', 'Close Device view', false],
-      [
-        'reconnect',
-        'Reconnect Device',
-        !ended || reconnecting || surface.status === 'denied',
-      ],
-    ];
-    const releases = definitions
-      .filter(([id]) => id === 'screenshot' || experienceEnabled)
-      .map(([id, description, disabled]) => {
-        const shortcut: KeyboardShortcut = {
-          id: `device.${id}`,
-          key: id === 'screenshot' ? 's' : '',
-          modifiers: id === 'screenshot' ? ['cmd', 'shift'] : [],
-          description,
-          when: 'scope:station/device',
-          disabled,
-          handler: () => {
-            if (!disabled) commandActions.current[id]?.();
-          },
-        };
-        return shortcutStore.register(shortcut);
-      });
-    return () => {
-      for (const release of releases) release();
-      deactivate();
-    };
-  }, [
-    shortcutStore,
-    focused,
-    experienceEnabled,
-    live,
-    screenshotPending,
-    inputReady,
-    session.platform,
-    myControl,
-    ended,
-    deviceLoopEnabled,
-    recordingActive,
-    recordingPending,
-    canRecord,
-    floatAvailable,
-    reconnecting,
-    surface.status,
-  ]);
   const tools = (
     view: DeviceToolsView,
     label: string,
@@ -1648,6 +1553,92 @@ function DeviceToolbar({
         ]
       : []),
   ];
+  const commands = [
+    ...captureItems,
+    ...menuItems,
+    {
+      kind: 'action' as const,
+      id: 'home',
+      label: 'Home',
+      disabled: !inputReady,
+      onSelect: () => press('home'),
+    },
+    ...(session.platform === 'android'
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'back',
+            label: 'Back',
+            disabled: !inputReady,
+            onSelect: () => press('back'),
+          },
+        ]
+      : []),
+    {
+      kind: 'action' as const,
+      id: 'rotate',
+      label: 'Rotate',
+      disabled: !inputReady,
+      onSelect: rotate,
+    },
+    {
+      kind: 'action' as const,
+      id: 'takeControl',
+      label: 'Take control',
+      disabled: !inputReady || myControl,
+      onSelect: () => void surface.claimControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'handBack',
+      label: 'Hand control back to agent',
+      disabled: !inputReady || !myControl,
+      onSelect: () => void surface.releaseControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'reconnect',
+      label: 'Reconnect',
+      disabled: !ended || reconnecting || surface.status === 'denied',
+      onSelect: onReconnect,
+    },
+  ].filter(
+    (item): item is Extract<PaneMenuItem, { kind: 'action' | 'danger' }> =>
+      item.kind === 'action' || item.kind === 'danger',
+  );
+  const commandActions = useRef(commands);
+  commandActions.current = commands;
+  const commandSignature = JSON.stringify(
+    commands.map(({ id, label, disabled }) => [id, label, disabled]),
+  );
+  // Metadata controls registration; each handler reads the current menu action.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: commandSignature tracks observable registry metadata.
+  useEffect(() => {
+    if (!shortcutStore || !focused) return;
+    const deactivate = activateShortcutScope('scope:station/device');
+    const releases = commandActions.current
+      .filter(({ id }) => id === 'screenshot' || experienceEnabled)
+      .map(({ id, label, disabled }) =>
+        shortcutStore.register({
+          id: `device.${id}`,
+          key: id === 'screenshot' ? 's' : '',
+          modifiers: id === 'screenshot' ? ['cmd', 'shift'] : [],
+          description: `Device: ${label}`,
+          when: 'scope:station/device',
+          disabled,
+          handler: () => {
+            const current = commandActions.current.find(
+              (command) => command.id === id,
+            );
+            if (current && !current.disabled) current.onSelect();
+          },
+        }),
+      );
+    return () => {
+      for (const release of releases) release();
+      deactivate();
+    };
+  }, [shortcutStore, focused, experienceEnabled, commandSignature]);
   return (
     <>
       <div className="device-pane__toolbar">

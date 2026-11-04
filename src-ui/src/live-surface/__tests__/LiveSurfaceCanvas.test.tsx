@@ -291,6 +291,51 @@ describe('LiveSurfaceCanvas', () => {
     await stream.push({ ...frame, header: { ...frame.header, rotation: 90 } });
     expect(onFrameSize).toHaveBeenLastCalledWith({ width: 800, height: 1280 });
   });
+  test.each([true, false])(
+    'non-spatial agent activity is transient and preview enabled=%s',
+    async (enabled) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const h = harness();
+      const view = render(
+        <LiveSurfaceCanvas
+          apiBase={API}
+          surfaceId={SURFACE}
+          label="Device"
+          transport={h.transport as never}
+          agentActionsEnabled={enabled}
+          now={() => 1000}
+        />,
+      );
+      try {
+        await flush();
+        const stream = h.streams.at(-1)!;
+        const record = stateRecord(lease(0));
+        if (record.kind !== 'state') throw new Error('Expected state');
+        record.state.agentActivity = {
+          now: 1000,
+          events: [{ seq: 1, at: 1000, generation: 0, kind: 'text' }],
+        };
+        await stream.push(record);
+        if (enabled) {
+          expect(screen.getByText('Agent sent text').getAttribute('role')).toBe(
+            'status',
+          );
+          act(() => vi.advanceTimersByTime(2500));
+        }
+        expect(screen.queryByText('Agent sent text')).toBeNull();
+        record.state.agentActivity = {
+          now: 5000,
+          events: [{ seq: 2, at: 0, generation: 0, kind: 'text' }],
+        };
+        await stream.push(record);
+        expect(screen.queryByText('Agent sent text')).toBeNull();
+      } finally {
+        view.unmount();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   test('agent geometry is placed against the shown viewport, including letterboxing', async () => {
     const h = harness();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(

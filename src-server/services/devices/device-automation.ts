@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DeviceAppAction } from '@kontourai/station-contracts/device-tools';
-import type { LiveSurfaceInput } from '@kontourai/station-contracts/live-surface';
+import type {
+  LiveSurfaceAgentActivity,
+  LiveSurfaceInput,
+} from '@kontourai/station-contracts/live-surface';
 import type {
   DeviceAgentReveal,
   MobileDeviceSummary,
@@ -345,6 +348,14 @@ export class DeviceAutomation {
                 ? 'failed'
                 : 'success',
           );
+          if (
+            state.ok !== false &&
+            (action === 'install-app' ||
+              action === 'launch' ||
+              action === 'terminate' ||
+              action === 'open-url')
+          )
+            this.publishActivity(selected, action);
         }
         return result;
       } catch (error) {
@@ -421,6 +432,23 @@ export class DeviceAutomation {
       context,
       lease: claim.lease,
     };
+  }
+
+  private publishActivity(
+    selected: Extract<
+      Awaited<ReturnType<DeviceAutomation['claim']>>,
+      { ok: true }
+    >,
+    kind: LiveSurfaceAgentActivity['kind'],
+  ): void {
+    if (
+      this.deps.agentActionsEnabled?.() !== true ||
+      selected.entry.signal.aborted ||
+      this.deps.surfaces.get(selected.session.surfaceId) !== selected.entry ||
+      !selected.entry.lease.isCurrent(selected.lease.fence, selected.agent).ok
+    )
+      return;
+    selected.entry.hub.publishAgentActivity({ generation: 0, kind });
   }
 
   private async withInputBatch<T>(
@@ -512,17 +540,30 @@ export class DeviceAutomation {
                 ) {
                   dragging ||= event.x !== pointer.x || event.y !== pointer.y;
                   if (event.type === 'up' || dragging) {
+                    const point = {
+                      x: Math.max(0, Math.min(event.x, viewport.width)),
+                      y: Math.max(0, Math.min(event.y, viewport.height)),
+                    };
                     selected.entry.hub.publishAgentAction({
+                      // Device sessions have unique surfaces, never Browser-style navigation generations.
                       generation: 0,
                       kind: dragging ? 'drag' : 'click',
-                      point: { x: event.x, y: event.y },
-                      box: { x: event.x, y: event.y, width: 0, height: 0 },
+                      point,
+                      box: { ...point, width: 0, height: 0 },
                       viewport: { x: 0, y: 0, ...viewport },
                     });
                   }
                 }
               }
               if (event.type === 'up') pointer = null;
+            } else if (
+              event.kind !== 'pointer' &&
+              !(event.kind === 'key' && event.type === 'up')
+            ) {
+              this.publishActivity(
+                selected,
+                event.kind === 'device-button' ? 'button' : event.kind,
+              );
             }
           }
           return { ok: true, accepted };

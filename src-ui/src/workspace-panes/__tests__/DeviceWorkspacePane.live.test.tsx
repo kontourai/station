@@ -287,7 +287,7 @@ describe('opening a device', () => {
     const cursor = await screen.findByTestId('agent-cursor');
     expect(cursor.style.left).toBe('25%');
     expect(cursor.style.top).toBe('25%');
-    expect(new URL(stream.url).searchParams.get('agentActions')).toBe('1');
+    expect(new URL(stream.url).searchParams.get('agentActions')).toBe('2');
   });
 
   test('a closed Device pane requests its host-qualified source as a float when the preview is on', async () => {
@@ -352,7 +352,7 @@ describe('opening a device', () => {
       expect(
         log.streams.some(
           (stream) =>
-            new URL(stream.url).searchParams.get('agentActions') === '1',
+            new URL(stream.url).searchParams.get('agentActions') === '2',
         ),
       ).toBe(true),
     );
