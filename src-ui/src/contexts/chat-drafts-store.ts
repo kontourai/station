@@ -8,7 +8,7 @@ import { isRecord } from '../utils/isRecord';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
 const MAX_DRAFTS = 20;
-const MAX_DRAFT_LENGTH = 20_000;
+export const CHAT_DRAFT_MAX_CHARS = 20_000;
 const MAX_STASHED_IMAGES = 5;
 
 interface StoredDraft {
@@ -52,7 +52,7 @@ function draftsWithText(
       ...drafts,
       [key]: {
         quotes: drafts[key]?.quotes,
-        text: text.slice(0, MAX_DRAFT_LENGTH),
+        text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
         updatedAt: Date.now(),
       },
     })
@@ -87,7 +87,7 @@ function readSessionDrafts(value: unknown): StoredDrafts {
     )
       continue;
     result[sessionId] = {
-      text: candidateValue.text.slice(0, MAX_DRAFT_LENGTH),
+      text: candidateValue.text.slice(0, CHAT_DRAFT_MAX_CHARS),
       ...(Array.isArray(candidateValue.quotes)
         ? {
             quotes: candidateValue.quotes
@@ -318,7 +318,7 @@ export const chatDraftsStore = {
     const draft: PortableDraft = {
       id,
       name: name.trim() || text.trim().slice(0, 48) || 'Untitled draft',
-      text: text.slice(0, MAX_DRAFT_LENGTH),
+      text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
       createdAt,
       attachments: [...files],
       ...(quotes.length

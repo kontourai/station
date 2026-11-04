@@ -5,12 +5,23 @@ export type FileIntakeScope = ApiRequestScope & { isCurrent: () => boolean };
 export interface FileIntakeResult {
   added: number;
   errors: string[];
+  usedTextAlternative?: true;
+}
+/** An artifact owner can keep its description in the draft for image-only engines. */
+interface FileIntakeTextAlternative {
+  files: File[];
+  text: string;
 }
 export interface FileIntakeOperation {
   requestScope: FileIntakeScope;
+  /** After commit, closing the artifact editor must not cancel its saved files. */
+  stagingScope?: FileIntakeScope;
   signal: AbortSignal;
   isCurrent?: () => boolean;
   allOrNothing?: boolean;
+  textAlternative?: FileIntakeTextAlternative;
+  /** Chosen by the receiving composer, committed with its attachments. */
+  draftText?: string;
 }
 type Receiver = {
   apiBase: string;
@@ -22,9 +33,11 @@ type Receiver = {
 };
 type Pending = {
   scope: FileIntakeScope;
+  stagingScope?: FileIntakeScope;
   sessionId: string;
   files: File[];
   allOrNothing: boolean;
+  textAlternative?: FileIntakeTextAlternative;
   controller: AbortController;
   claimed?: Receiver;
   timer: ReturnType<typeof setTimeout>;
@@ -76,8 +89,10 @@ function drain() {
       .then(() =>
         receiver.receive(request.files, {
           requestScope: request.scope,
+          stagingScope: request.stagingScope,
           signal: request.controller.signal,
           allOrNothing: request.allOrNothing,
+          textAlternative: request.textAlternative,
         }),
       )
       .then(
@@ -136,7 +151,11 @@ export function requestConversationFileIntake(
   sessionId: string,
   files: File[],
   activate: () => void,
-  options: { allOrNothing?: boolean } = {},
+  options: {
+    allOrNothing?: boolean;
+    textAlternative?: FileIntakeTextAlternative;
+    stagingScope?: FileIntakeScope;
+  } = {},
 ): Promise<FileIntakeResult> {
   if (!scope.isCurrent())
     return Promise.reject(
@@ -146,6 +165,25 @@ export function requestConversationFileIntake(
     return Promise.reject(
       new Error(`Choose between one and ${CHAT_ATTACHMENT_MAX_COUNT} files.`),
     );
+  const alternative = options.textAlternative;
+  const images = files.filter((file) => file.type.startsWith('image/'));
+  if (
+    alternative &&
+    (!alternative.text.trim() ||
+      !alternative.files.length ||
+      alternative.files.length !== images.length ||
+      !alternative.files.every((file, index) => file === images[index]))
+  )
+    return Promise.reject(new Error('The artifact alternative is incomplete.'));
+  if (
+    options.stagingScope &&
+    (options.stagingScope.apiBase !== scope.apiBase ||
+      options.stagingScope.authorityKey !== scope.authorityKey ||
+      !options.stagingScope.isCurrent())
+  )
+    return Promise.reject(
+      new Error('Station access changed before file intake.'),
+    );
   if (pending.size >= 8)
     return Promise.reject(
       new Error('Finish the pending file drops before adding more.'),
@@ -153,9 +191,11 @@ export function requestConversationFileIntake(
   return new Promise((resolve, reject) => {
     const request: Pending = {
       scope,
+      stagingScope: options.stagingScope,
       sessionId,
       files: [...files],
-      allOrNothing: options.allOrNothing === true,
+      allOrNothing: options.allOrNothing === true || alternative !== undefined,
+      textAlternative: alternative,
       controller: new AbortController(),
       resolve,
       reject,

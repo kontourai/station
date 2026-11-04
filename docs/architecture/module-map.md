@@ -5406,7 +5406,13 @@ which retains bounded, redacted request metadata in memory per generation.
 an optional target PNG crop after checking page identity. The Browser pane's
 annotation overlay maps pointer positions to the target viewport; its file
 intake passes the image and JSON description to the selected conversation's
-existing attachment staging owner. A person can capture a bounded WebM through
+existing attachment staging owner. For image-only engines, the receiver commits
+the same parsed provenance as labeled draft data with the images, preserving
+current text and refusing a stale target, authority, capability or oversized
+saved draft. `useChatInput.browserIntake.test.tsx` exercises that real receiver,
+file conversion and staging service, including cancellation and upload retry.
+Closing the artifact editor after commit does not invalidate draft-owned uploads.
+A person can capture a bounded WebM through
 `browser-human-recording.ts`, save it locally, or stage four sampled frames with untrusted provenance in chat. A Task-bound person recording pins the workspace at start and can publish through the Task clip store after rechecks. Human and Task Browser capture share a runtime recording limiter. The separate Task recorder described below accepts a bound Agent call.
 
 **Evidence and limits.** Synthetic tests include `chromium-acquisition.test.ts`,

@@ -17,6 +17,9 @@ Limits, refusal codes, the single-frame API and evidence live in the
 4. Open **Device** and follow setup to turn on Station's device helper.
    Restart Station if you change its PATH.
 
+A newly created simulator must be booted once in Xcode before the current device
+helper lists it. After that first boot, Station can start it from the picker.
+
 To use another machine as a device host, add it under **Settings →
 Advanced → Device hosts**. See
 [host setup details](../reference/browser-and-devices.md#configure-a-device-host).

@@ -27,7 +27,10 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import {
+  CHAT_DRAFT_MAX_CHARS,
+  chatDraftsStore,
+} from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
@@ -778,13 +781,29 @@ export function useChatInput({
   }, [sessionId, clearDraft, clearInput, onInputCleared]);
 
   const handleAddAttachments = useCallback(
-    (files: FileAttachment[]) => {
+    (files: FileAttachment[], draftText?: string) => {
       if (!sessionId) return;
-      const existing =
-        activeChatsStore.getSnapshot()[sessionId]?.attachments ?? [];
-      updateChat(sessionId, { attachments: [...existing, ...files] });
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current)
+        throw new Error('The target chat closed before file intake.');
+      const input =
+        draftText === undefined
+          ? undefined
+          : [current.input, sanitizeChatInput(draftText)]
+              .filter(Boolean)
+              .join('\n\n');
+      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+        throw new Error('The capture description does not fit in this draft.');
+      updateChat(sessionId, {
+        attachments: [...(current.attachments ?? []), ...files],
+        ...(input === undefined ? {} : { input }),
+      });
+      if (input !== undefined) {
+        pendingDraftRef.current = { sessionId, text: input };
+        flushDraft();
+      }
     },
-    [sessionId, updateChat],
+    [sessionId, updateChat, flushDraft],
   );
 
   // Only when nothing at all can be attached: the paperclip then explains
@@ -844,8 +863,18 @@ export function useChatInput({
 
   stageFilesRef.current = stageFiles;
 
-  const intakeOwner = useRef({ apiBase, sessionId, isChatVisible });
-  intakeOwner.current = { apiBase, sessionId, isChatVisible };
+  const intakeOwner = useRef({
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  });
+  intakeOwner.current = {
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  };
   const intake = useRef(selectFilesWithResult);
   intake.current = selectFilesWithResult;
   const intakePhase = activeChatState
@@ -869,24 +898,39 @@ export function useChatInput({
           sessionId,
           receive: async (files, operation) => {
             const target = activeChatsStore.getSnapshot()[sessionId];
+            const capabilities = intakeOwner.current.attachmentCapabilities;
+            const alternative =
+              capabilities.images && !capabilities.files
+                ? operation.textAlternative
+                : undefined;
             if (
               !target ||
               conversationOpenPhase(target) !== 'writable' ||
               !operation.requestScope.isCurrent()
             )
               throw new Error('This chat cannot currently accept attachments.');
-            return intake.current(files, {
+            const result = await intake.current(alternative?.files ?? files, {
               ...operation,
+              draftText: alternative?.text,
               isCurrent: () =>
                 operation.requestScope.isCurrent() &&
                 intakeOwner.current.apiBase === apiBase &&
                 intakeOwner.current.sessionId === sessionId &&
                 intakeOwner.current.isChatVisible &&
+                intakeOwner.current.attachmentCapabilities.images ===
+                  capabilities.images &&
+                intakeOwner.current.attachmentCapabilities.files ===
+                  capabilities.files &&
                 Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
                 conversationOpenPhase(
                   activeChatsStore.getSnapshot()[sessionId]!,
                 ) === 'writable',
             });
+            return alternative &&
+              !result.errors.length &&
+              result.added === alternative.files.length
+              ? { ...result, usedTextAlternative: true }
+              : result;
           },
         });
       },

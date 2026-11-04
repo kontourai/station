@@ -112,7 +112,7 @@ export function useComposerAttachments(options: {
   getCurrentStages?: () => ComposerAttachmentStageSnapshot[];
   stages: ComposerAttachmentStageSnapshot[];
   capabilities: ComposerAttachmentCapabilities;
-  onAddAttachments: (attachments: FileAttachment[]) => void;
+  onAddAttachments: (attachments: FileAttachment[], draftText?: string) => void;
   onReplaceAttachment?: (attachment: FileAttachment) => void;
   onStagesChange: (stages: ComposerAttachmentStageSnapshot[]) => void;
 }) {
@@ -360,6 +360,7 @@ export function useComposerAttachments(options: {
         owned.generation.current === epoch &&
         !operation?.signal.aborted &&
         operation?.isCurrent?.() !== false &&
+        operation?.stagingScope?.isCurrent?.() !== false &&
         scope?.isCurrent?.() !== false;
       if (!current())
         return {
@@ -404,12 +405,24 @@ export function useComposerAttachments(options: {
         return { added: 0, errors: [message] };
       }
       if (result.attachments.length) {
+        // The composer commits its current draft and files together, before
+        // staging starts. A refused draft must leave no partial attachment.
+        try {
+          if (operation?.draftText === undefined)
+            options.onAddAttachments(result.attachments);
+          else
+            options.onAddAttachments(result.attachments, operation.draftText);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'File intake failed.';
+          setError(message);
+          return { added: 0, errors: [message] };
+        }
         replaceStages([
           ...currentStages(),
           ...result.attachments.map(snapshotFor),
         ]);
-        options.onAddAttachments(result.attachments);
-        enqueue(result.attachments, scope);
+        enqueue(result.attachments, operation?.stagingScope ?? scope);
       }
       setError(result.errors[0] ?? null);
       return { added: result.attachments.length, errors: result.errors };

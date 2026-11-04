@@ -374,16 +374,25 @@ pointer. Changing zoom during capture refuses the annotation. Opening annotation
 can be made. Select is refused if the page scrolls away from the captured viewport. Attach sends an image and a JSON description to the active chat's
 composer. A selected element supplies its target PNG crop; marks also include
 the viewport screenshot captured on opening. Marks are described in JSON, not
-burned into the image. The files must be supported by the conversation's engine. The
-description and image can expose page content; attaching is an explicit share.
+burned into the image. The conversation must accept images. File-capable engines
+receive the JSON attachment. For image-only engines, the same parsed JSON is
+indented as labeled, untrusted data in the current draft, with reserved event
+markers escaped as JSON data. The combined draft must fit its 20,000-character
+saved-draft limit; refusal adds neither images nor text. Intake commits against
+current chat, authority and capabilities, preserving intervening typing. It never
+sends the draft. Cancelling before commit adds nothing; after commit, uploads
+belong to the draft under the original Station authority. A failed upload retains
+the draft and attachment for explicit retry. The description and image can
+expose page content; attaching is an explicit share.
 The picker redacts URL credentials, queries and fragments in URL-bearing attributes and known secret patterns in `data-*` values. This is a
 bounded heuristic, not a guarantee that an image or excerpt contains no secrets.
 
-**Screenshot** (in **⋯**) captures the page's viewport as PNG (JPEG over
+**Capture → Screenshot** captures the page's viewport as PNG (JPEG over
 16 MiB, refused beyond that) with view standing, one capture at a time per
 session (a second request joins the one in flight), and offers **Save image**
 and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
-artifacts enabled, **Attach to chat** adds it to the active composer.
+artifacts enabled, **Attach to chat** adds it and its provenance through the same
+intake path.
 
 With **Browser artifacts** enabled, **Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
@@ -392,7 +401,7 @@ at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured
 clip is limited to 16 MiB. Human and Task Browser recording share a limit of four active recordings, with at most two for one owner; completed clips do not occupy those slots. FFmpeg must already be available through Station's
 media-tools resolver. A missing tool refuses the recording; downloading one
 requires the operator's separate consent. The clip may contain sensitive page
-content. **Attach frames to chat** stages four time-sampled JPEGs and a provenance JSON file in the active conversation. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
+content. **Attach frames to chat** stages four time-sampled JPEGs with provenance through the same intake path. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
 
 The server rechecks Browser view authority, preview state and session generation
 periodically while capturing, on stop and before returning a clip. Navigation can continue while the Browser generation remains the same. Closing the Browser surface or

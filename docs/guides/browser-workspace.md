@@ -79,6 +79,10 @@ experience**. See [Browser shortcuts](keyboard-shortcuts.md#browser-shortcuts).
 - **Annotate** lets you select an element or draw boxes and marks, then
   attach an image and a JSON description to the chat. Attaching shares what
   is on the page.
+- Chats that accept images but not files receive the same capture context as
+  labeled data in the draft, alongside the images. Your existing draft stays;
+  review the data before sending. If the combined draft exceeds the saved-draft
+  limit, nothing is attached; save the image or use a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and
