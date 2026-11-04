@@ -28,7 +28,13 @@
 
     "src-ui/src/components/chat-dock/inbox-dismissals.tsx",
 
-    "src-ui/src/__tests__/inbox-dismissal.test.tsx"
+    "src-ui/src/__tests__/inbox-dismissal.test.tsx",
+
+    "src-ui/src/workspace-panes/DeviceWorkspacePane.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx",
+
+    "src-ui/src/live-surface/LiveSurfaceCanvas.tsx"
   ],
 
   "checks": [

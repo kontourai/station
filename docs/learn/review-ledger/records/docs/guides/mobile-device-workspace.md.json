@@ -130,7 +130,17 @@
 
     "src-ui/src/float-over-chat/AgentDeviceReveal.tsx",
 
-    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx"
+    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx",
+
+    "src-ui/src/live-surface/LiveSurfaceCanvas.css",
+
+    "src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx",
+
+    "src-ui/src/workspace-panes/deviceOutcome.ts",
+
+    "src-ui/src/workspace-panes/PaneOverflowMenu.tsx",
+
+    "src-ui/src/workspace-panes/PaneOverflowMenu.css"
   ],
 
   "checks": [

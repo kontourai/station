@@ -136,7 +136,21 @@
 
     "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx",
 
-    "src-ui/src/workspace-panes/PaneOverflowMenu.tsx"
+    "src-ui/src/workspace-panes/PaneOverflowMenu.tsx",
+
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "src-ui/src/hooks/useComposerAttachments.ts",
+
+    "src-ui/src/contexts/chat-drafts-store.ts",
+
+    "src-ui/src/lib/conversation-file-intake.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/useBrowserArtifactIntake.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx",
+
+    "src-ui/src/views/settings/BrowserLocalTargetsPanel.tsx"
   ],
 
   "checks": [
