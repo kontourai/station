@@ -1763,7 +1763,10 @@ function BrowserSessionPane({
               onFocus={(event) => {
                 setAddressFocused(true);
                 const input = event.currentTarget;
-                requestAnimationFrame(() => input.select());
+                requestAnimationFrame(() => {
+                  if (input.ownerDocument.activeElement === input)
+                    input.select();
+                });
               }}
               onBlur={() => setAddressFocused(false)}
               onKeyDown={(event) => {
