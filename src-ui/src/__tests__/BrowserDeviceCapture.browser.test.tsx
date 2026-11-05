@@ -56,8 +56,8 @@ import type {
 import {
   type Browser,
   type BrowserContext,
-  chromium,
   type ConsoleMessage,
+  chromium,
   type Locator,
   type Page,
 } from '@playwright/test';
@@ -1348,7 +1348,9 @@ test('Capture and Retry: widths and themes', async () => {
             if (text.length > 8_192 || focusMessages >= 129)
               throw new Error('Passive focus observation exceeded its bound');
             focusMessages += 1;
-            const observation: unknown = JSON.parse(text.slice(focusPrefix.length));
+            const observation: unknown = JSON.parse(
+              text.slice(focusPrefix.length),
+            );
             record('passive-focus', { context: contextLabel, observation });
           } catch {
             errors.push('Passive focus observation collection failed');
@@ -1377,8 +1379,17 @@ test('Capture and Retry: widths and themes', async () => {
               'Back',
             ]);
             const knownTags = new Set([
-              'INPUT', 'BUTTON', 'TEXTAREA', 'A', 'BODY', 'HTML',
-              'DIV', 'SECTION', 'MAIN', 'NAV', 'SPAN',
+              'INPUT',
+              'BUTTON',
+              'TEXTAREA',
+              'A',
+              'BODY',
+              'HTML',
+              'DIV',
+              'SECTION',
+              'MAIN',
+              'NAV',
+              'SPAN',
             ]);
             let observed = 0;
             let omitted = 0;
@@ -1388,8 +1399,12 @@ test('Capture and Retry: widths and themes', async () => {
               const label = target.getAttribute('aria-label');
               return {
                 tag: knownTags.has(target.tagName) ? target.tagName : 'OTHER',
-                ariaLabel: label === null
-                  ? null : knownLabels.has(label) ? label : '[redacted]',
+                ariaLabel:
+                  label === null
+                    ? null
+                    : knownLabels.has(label)
+                      ? label
+                      : '[redacted]',
               };
             };
             const observe = (event: FocusEvent) => {
@@ -1398,9 +1413,12 @@ test('Capture and Retry: widths and themes', async () => {
                 return;
               }
               observed += 1;
-              const rawStack = new Error('Passive focus observation').stack ?? '';
+              const rawStack =
+                new Error('Passive focus observation').stack ?? '';
               const moduleFrames: Array<{
-                module: string; line: number; column: number;
+                module: string;
+                line: number;
+                column: number;
               }> = [];
               for (const frame of rawStack.slice(0, 16_384).split('\n')) {
                 const match = /\/([^/\s()]+\.js):(\d+):(\d+)\)?$/.exec(frame);
@@ -1413,37 +1431,49 @@ test('Capture and Retry: widths and themes', async () => {
                 if (moduleFrames.length === 8) break;
               }
               if (!moduleFrames.length) withoutModuleFrames += 1;
-              console.debug(prefix + JSON.stringify({
-                kind: event.type,
-                sequence: observed,
-                timestamp: performance.now(),
-                eventTimestamp: event.timeStamp,
-                target: identityOf(event.target),
-                relatedTarget: identityOf(event.relatedTarget),
-                moduleFrames,
-                stackTruncated: rawStack.length > 16_384,
-                attribution: moduleFrames.length
-                  ? 'module-frames-observed-not-cause-verdict'
-                  : 'unavailable-no-recognized-module-frame',
-              }));
+              console.debug(
+                prefix +
+                  JSON.stringify({
+                    kind: event.type,
+                    sequence: observed,
+                    timestamp: performance.now(),
+                    eventTimestamp: event.timeStamp,
+                    target: identityOf(event.target),
+                    relatedTarget: identityOf(event.relatedTarget),
+                    moduleFrames,
+                    stackTruncated: rawStack.length > 16_384,
+                    attribution: moduleFrames.length
+                      ? 'module-frames-observed-not-cause-verdict'
+                      : 'unavailable-no-recognized-module-frame',
+                  }),
+              );
             };
             document.addEventListener('focusin', observe, {
-              capture: true, passive: true,
+              capture: true,
+              passive: true,
             });
             document.addEventListener('focusout', observe, {
-              capture: true, passive: true,
+              capture: true,
+              passive: true,
             });
-            window.addEventListener('browser-device-fixture-dispose', () => {
-              document.removeEventListener('focusin', observe, true);
-              document.removeEventListener('focusout', observe, true);
-              console.debug(prefix + JSON.stringify({
-                kind: 'passive-focus-closed',
-                timestamp: performance.now(),
-                observed,
-                omitted,
-                withoutModuleFrames,
-              }));
-            }, { once: true });
+            window.addEventListener(
+              'browser-device-fixture-dispose',
+              () => {
+                document.removeEventListener('focusin', observe, true);
+                document.removeEventListener('focusout', observe, true);
+                console.debug(
+                  prefix +
+                    JSON.stringify({
+                      kind: 'passive-focus-closed',
+                      timestamp: performance.now(),
+                      observed,
+                      omitted,
+                      withoutModuleFrames,
+                    }),
+                );
+              },
+              { once: true },
+            );
           },
           {
             prefix: focusPrefix,
@@ -1715,7 +1745,9 @@ test('Capture and Retry: widths and themes', async () => {
         await page.getByText('Open a chat first', { exact: true }).waitFor();
         await shot('device-more-menu');
         await page.keyboard.press('Escape');
-        await tabTo(page, home);
+        expect(await focused(deviceMore)).toBe(true);
+        await page.keyboard.press('Home');
+        expect(await focused(home)).toBe(true);
         await keyTo(page, deviceCapture, 'ArrowRight');
         await geometry(deviceCapture, page, `${label}:deviceCapture`, record);
         await page.keyboard.press('Space');
