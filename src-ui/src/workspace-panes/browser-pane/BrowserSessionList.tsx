@@ -309,14 +309,6 @@ export function BrowserSessionList({
                     ? `Last driven by ${describeBrowserActor(driver)}.`
                     : 'Nobody has driven it yet.'}
                 </p>
-                {showFull ? (
-                  <FullHistory apiBase={apiBase} api={api} session={session} />
-                ) : session.history.entries.length > 0 ? (
-                  <ActionList
-                    entries={session.history.entries}
-                    label={`Recent actions in ${session.url}`}
-                  />
-                ) : null}
                 {kept > session.history.entries.length ? (
                   <Button
                     size="sm"
@@ -328,6 +320,14 @@ export function BrowserSessionList({
                   >
                     {showFull ? 'Show recent actions' : 'Show full history'}
                   </Button>
+                ) : null}
+                {showFull ? (
+                  <FullHistory apiBase={apiBase} api={api} session={session} />
+                ) : session.history.entries.length > 0 ? (
+                  <ActionList
+                    entries={session.history.entries}
+                    label={`Recent actions in ${session.url}`}
+                  />
                 ) : null}
                 {current ? (
                   <p className="browser-pane__hint">Showing in this pane.</p>
