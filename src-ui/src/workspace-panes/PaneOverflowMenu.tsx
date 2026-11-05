@@ -134,7 +134,10 @@ export function PaneOverflowMenu({
   const [open, setOpen] = useState(false);
   /** A `list` row's id while its choices are shown in place. */
   const [listId, setListId] = useState<string | null>(null);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [style, setStyle] = useState<CSSProperties>({
+    position: 'fixed',
+    visibility: 'hidden',
+  });
   const ownTriggerRef = useRef<HTMLButtonElement>(null);
   const triggerRef = givenTriggerRef ?? ownTriggerRef;
   const close = () => {
@@ -174,7 +177,7 @@ export function PaneOverflowMenu({
   // biome-ignore lint/correctness/useExhaustiveDependencies: listId changes the menu's height.
   useLayoutEffect(() => {
     if (!open) {
-      setStyle({ visibility: 'hidden' });
+      setStyle({ position: 'fixed', visibility: 'hidden' });
       return;
     }
     const trigger = triggerRef.current?.getBoundingClientRect();
@@ -223,7 +226,13 @@ export function PaneOverflowMenu({
     const height = Math.max(chromeHeight, Math.min(menu.height, maxHeight));
     setStyle({
       position: 'fixed',
-      right: Math.max(EDGE_PX, window.innerWidth - trigger.right),
+      right: Math.max(
+        EDGE_PX,
+        Math.min(
+          window.innerWidth - trigger.right,
+          window.innerWidth - menu.width - EDGE_PX,
+        ),
+      ),
       top: Math.max(
         viewportTop,
         Math.min(
