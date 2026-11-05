@@ -1708,6 +1708,85 @@ test('Capture and Retry: widths and themes', async () => {
         await page
           .getByText('3 older entries are no longer kept.', { exact: true })
           .waitFor();
+        const recentActions = page.getByRole('button', {
+          name: 'Show recent actions',
+          exact: true,
+        });
+        const readHistoryVisibility = () =>
+          recentActions.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            const outline =
+              style.outlineStyle === 'none'
+                ? 0
+                : Math.max(
+                    0,
+                    (Number.parseFloat(style.outlineWidth) || 0) +
+                      (Number.parseFloat(style.outlineOffset) || 0),
+                  );
+            const clips = [];
+            for (
+              let ancestor = element.parentElement;
+              ancestor;
+              ancestor = ancestor.parentElement
+            ) {
+              const css = getComputedStyle(ancestor);
+              const x = /^(auto|scroll|hidden|clip)$/.test(css.overflowX);
+              const y = /^(auto|scroll|hidden|clip)$/.test(css.overflowY);
+              if (!x && !y) continue;
+              const box = ancestor.getBoundingClientRect();
+              const left = box.left + ancestor.clientLeft;
+              const top = box.top + ancestor.clientTop;
+              clips.push({
+                tag: ancestor.tagName,
+                className: ancestor.getAttribute('class'),
+                x,
+                y,
+                left,
+                top,
+                right: left + ancestor.clientWidth,
+                bottom: top + ancestor.clientHeight,
+                scrollTop: ancestor.scrollTop,
+              });
+            }
+            return {
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+              outline,
+              active: document.activeElement === element,
+              focusVisible: element.matches(':focus-visible'),
+              clips,
+            };
+          });
+        record('history-control-visibility-before-settlement', {
+          label,
+          ...(await readHistoryVisibility()),
+        });
+        await geometry(recentActions, page, `${label}:history-toggle`, record);
+        const historyVisibility = await readHistoryVisibility();
+        record('history-control-visibility', { label, ...historyVisibility });
+        expect(historyVisibility.active).toBe(true);
+        expect(historyVisibility.focusVisible).toBe(true);
+        for (const clip of historyVisibility.clips) {
+          if (clip.x) {
+            expect(
+              historyVisibility.left - historyVisibility.outline,
+            ).toBeGreaterThanOrEqual(clip.left - 1);
+            expect(
+              historyVisibility.right + historyVisibility.outline,
+            ).toBeLessThanOrEqual(clip.right + 1);
+          }
+          if (clip.y) {
+            expect(
+              historyVisibility.top - historyVisibility.outline,
+            ).toBeGreaterThanOrEqual(clip.top - 1);
+            expect(
+              historyVisibility.bottom + historyVisibility.outline,
+            ).toBeLessThanOrEqual(clip.bottom + 1);
+          }
+        }
         await shot('browser-history');
         await tabTo(
           page,
