@@ -1780,7 +1780,13 @@ test('Capture and Retry: widths and themes', async () => {
         await expect.poll(() => captureCount).toBe(2);
         await expect.poll(() => retry.getAttribute('aria-busy')).toBe('true');
         expect(await retry.getAttribute('aria-disabled')).toBe('true');
-        expect(await retry.isEnabled()).toBe(true);
+        expect(
+          await retry.evaluate(
+            (element) =>
+              element instanceof HTMLButtonElement &&
+              !element.matches(':disabled'),
+          ),
+        ).toBe(true);
         expect(await focused(retry)).toBe(true);
         if (comprehensive) {
           await page.keyboard.press('Enter');
