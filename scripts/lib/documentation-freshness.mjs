@@ -331,9 +331,124 @@ export function appendOnlyNoteProblems(root, mergeBase, { from, to }) {
   return problems;
 }
 
+const explanationCommit = (value) =>
+  typeof value === 'string' && /^[a-f0-9]{40}$/.test(value) ? value : null;
+
+// Allow repo coordinates, not prose, absolute paths or private endpoints.
+// This uses the privacy vocabulary of public-docs-hygiene without importing
+// its publication/build graph into the ordinary checker.
+function explanationCoordinate(value) {
+  if (
+    typeof value !== 'string' ||
+    !/^[a-zA-Z0-9_./#:@~-]+$/.test(value) ||
+    value.startsWith('/') ||
+    value.split('#')[0].includes(':') ||
+    value.split('/').includes('..') ||
+    /\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|home\.arpa)(?![a-z0-9-]|\.[a-z0-9-])|(?:[a-z0-9-]+\.)?ts\.net|desktop-win)\b|brian(?:[-_.\s\u2013]|%20|%2d)*media|\b(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d/i.test(
+      value,
+    ) ||
+    /@[a-z0-9.-]+\.(?:com|net|org)\b/i.test(value) ||
+    /(?:^|[^\da-f])(?:::1|(?:fc|fd)[\da-f]{2}:[\da-f:]*|fe[89ab][\da-f]:[\da-f:]*)(?=$|[^\da-f])/i.test(
+      value,
+    )
+  )
+    return '[redacted]';
+  return value;
+}
+
+function explanationNote(note) {
+  const name = typeof note.file === 'string' ? note.file.split('/').at(-1) : '';
+  const noteId = /^\d{8}T\d{6}\.\d{3}Z-[a-f0-9]{12}\.json$/.test(name)
+    ? name
+    : null;
+  const contextRevision = explanationCommit(note.revision);
+  return { noteId, contextRevision, redacted: !noteId || !contextRevision };
+}
+
+function freshnessExplanation(mode, modeReason) {
+  return {
+    schemaVersion: 1,
+    context: {
+      selectedMode: MODES.has(mode) ? mode : null,
+      effectiveMode: MODES.has(mode) ? mode : null,
+      modeReason,
+      head: { status: 'not-observed', commit: null, site: 'not-observed' },
+      declaredBase: { source: 'not-consulted', display: null, redacted: false },
+      resolvedBaseObservation: {
+        status: 'not-read-for-mode-or-layout',
+        commit: null,
+        site: 'not-observed',
+      },
+      mergeBase: { status: 'not-computed', commit: null, site: 'not-observed' },
+      baseLedgerRead: {
+        source: 'not-read',
+        knownCommit: null,
+        atomicWithResolvedBaseObservation: false,
+      },
+      atomicSnapshot: false,
+    },
+    coverage: {
+      status:
+        modeReason === 'supplied-policy'
+          ? 'supplied-policy-unobserved'
+          : 'not-applicable-mode-or-layout',
+      entries: [],
+    },
+    problems: [],
+  };
+}
+
+const explanationRules = {
+  stale: 'Recorded inputs require review.',
+  'record-removed': 'A removed record still owns changed sources.',
+  'unreviewed-drop': 'Changed source citations were dropped without review.',
+  'archive-changed': 'A retained note archive changed.',
+  'archive-unbacked': 'An added archive lacks the required baseline backing.',
+  'note-removed': 'An append-only note was removed.',
+  'append-only-unverified': 'Append-only history could not be verified.',
+  baseline: 'The coverage baseline advance was refused.',
+};
+
+function explanationProblem(entry, origin, coverage) {
+  const path = explanationCoordinate(entry.path);
+  const changed = entry.changed?.map(explanationCoordinate);
+  const rule = Object.hasOwn(explanationRules, entry.rule)
+    ? entry.rule
+    : 'error';
+  const kind = ['review', 'capture', 'note', 'baseline'].includes(entry.kind)
+    ? entry.kind
+    : 'error';
+  const rejected =
+    coverage?.entries.find((item) => item.kind === kind && item.path === path)
+      ?.rejected ?? [];
+  const problemPresent = Object.hasOwn(entry, 'problem');
+  return {
+    kind,
+    path,
+    changed,
+    rule,
+    origin,
+    problemPresent,
+    redacted:
+      path !== entry.path ||
+      changed?.some((item, index) => item !== entry.changed[index]) ||
+      rule !== entry.rule,
+    problem: {
+      code: rule,
+      summary:
+        explanationRules[rule] ?? 'Documentation freshness reported a problem.',
+      noteIds: rejected.map((note) => note.noteId).filter(Boolean),
+      contextRevisions: rejected
+        .map((note) => note.contextRevision)
+        .filter(Boolean),
+      detailState: problemPresent ? 'detail-redacted' : 'no-problem',
+    },
+  };
+}
+
 /**
  * Resolve the freshness policy for a checkout.
- * @param {{ root?: string, env?: NodeJS.ProcessEnv, ledger?: { records: any[] }, media?: { captures: any[] } }} [input]
+ * @param {{ root?: string, env?: NodeJS.ProcessEnv, ledger?: { records: any[] }, media?: { captures: any[] }, explain?: boolean }} [input]
  * `ledger` and `media` are the compiled working-tree state from
  * `readReviewState`; they are read when omitted.
  */
@@ -342,22 +457,56 @@ export function resolveDocumentationFreshness({
   env = process.env,
   ledger,
   media,
+  explain = false,
 } = {}) {
   const { mode, reason } = documentationFreshnessMode(env);
-  if (mode !== 'scoped') return { mode, reason };
-  if (git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true')
+  const explanation = explain
+    ? freshnessExplanation(
+        mode,
+        reason.startsWith(`${DOCS_FRESHNESS_MODE_ENV}=`)
+          ? 'explicit-mode'
+          : mode === 'advisory'
+            ? 'non-pr-event'
+            : 'default-local-or-pr',
+      )
+    : undefined;
+  if (mode !== 'scoped')
+    return { mode, reason, ...(explanation ? { explanation } : {}) };
+  if (git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true') {
+    if (explanation) {
+      explanation.context.effectiveMode = 'advisory';
+      explanation.context.modeReason = 'shallow-fallback';
+    }
     return {
       mode: 'advisory',
       reason: 'shallow checkout: report review history, do not judge scope',
+      ...(explanation ? { explanation } : {}),
     };
+  }
   const base =
     env[DOCS_FRESHNESS_BASE_ENV] || env[CI_FAST_BASE_ENV] || 'origin/main';
+  if (explanation)
+    explanation.context.declaredBase = {
+      source: env[DOCS_FRESHNESS_BASE_ENV]
+        ? DOCS_FRESHNESS_BASE_ENV
+        : env[CI_FAST_BASE_ENV]
+          ? CI_FAST_BASE_ENV
+          : 'default',
+      display:
+        base === 'origin/main' || explanationCommit(base) ? base : '[redacted]',
+      redacted: base !== 'origin/main' && !explanationCommit(base),
+    };
   if (base.startsWith('-'))
     throw new Error('Documentation freshness base must be a Git ref');
   let selection;
   try {
     selection = collectDocumentationChanges(root, base);
   } catch (error) {
+    if (explanation) {
+      explanation.context.effectiveMode = 'strict';
+      explanation.context.modeReason = 'scope-unavailable';
+      explanation.coverage.status = 'unavailable';
+    }
     const detail = String(error?.stderr || error?.message || error)
       .trim()
       .split('\n')[0];
@@ -370,6 +519,7 @@ export function resolveDocumentationFreshness({
         mode: 'strict',
         reason: strictReason,
         appendOnly: 'not-applicable',
+        ...(explanation ? { explanation } : {}),
       };
     // Strict cannot see a deleted note, so without a merge base the
     // append-only guard is unverified. A PR must not pass on that.
@@ -378,6 +528,7 @@ export function resolveDocumentationFreshness({
         mode: 'strict',
         reason: strictReason,
         appendOnly: 'NOT_VERIFIED',
+        ...(explanation ? { explanation } : {}),
         sourceDrops: [
           {
             kind: 'note',
@@ -393,6 +544,7 @@ export function resolveDocumentationFreshness({
       mode: 'strict',
       reason: strictReason,
       appendOnly: 'NOT_VERIFIED',
+      ...(explanation ? { explanation } : {}),
     };
   }
   const current = ledger
@@ -449,6 +601,18 @@ export function resolveDocumentationFreshness({
       .filter(Boolean),
   );
   const head = git(root, ['rev-parse', 'HEAD']).trim();
+  if (explanation) {
+    explanation.context.head = {
+      status: 'observed',
+      commit: explanationCommit(head),
+      site: 'scoped-range-head-read',
+    };
+    explanation.context.mergeBase = {
+      status: 'observed',
+      commit: explanationCommit(selection.mergeBase),
+      site: 'collectDocumentationChanges',
+    };
+  }
   // One log of the range, not one per note and input: each spawn costs more
   // than the walk on a busy host. Unlike a path-limited log this keeps commits
   // on simplified-away side branches, which only adds candidates to recheck.
@@ -506,6 +670,25 @@ export function resolveDocumentationFreshness({
       baseCommit === selection.mergeBase
         ? previous
         : readReviewStateAt(root, base);
+    if (explanation) {
+      explanation.coverage.status = 'evaluated-scoped-v3';
+      explanation.context.resolvedBaseObservation = {
+        status: 'observed',
+        commit: explanationCommit(baseCommit),
+        site: 'base-state-choice',
+      };
+      explanation.context.baseLedgerRead = {
+        source:
+          baseCommit === selection.mergeBase
+            ? 'merge-base-state-reuse'
+            : 'symbolic-base-read',
+        knownCommit:
+          baseCommit === selection.mergeBase
+            ? explanationCommit(selection.mergeBase)
+            : null,
+        atomicWithResolvedBaseObservation: false,
+      };
+    }
     appendOnlyProblems.push(
       ...appendOnlyNoteProblems(root, selection.mergeBase, {
         from: previous.ledger?.coverageBaseline,
@@ -536,58 +719,182 @@ export function resolveDocumentationFreshness({
         for (const input of dependencies)
           if (dirty.has(bindingFile(input)) && !touched.includes(input))
             touched.push(input);
+        const entryExplanation = explanation
+          ? {
+              kind,
+              path: explanationCoordinate(path),
+              redacted: explanationCoordinate(path) !== path,
+              storedCandidates: [],
+              inputs: [],
+              rejected: [],
+            }
+          : undefined;
+        if (entryExplanation)
+          explanation.coverage.entries.push(entryExplanation);
+        const earlierOrigins = explanation ? new Map() : undefined;
+        const oldNotes = old?.notes ?? [];
         const earlier = new Set(
-          [...(old?.notes ?? []), ...(landed.get(path)?.notes ?? [])].map(
-            (note) => note.file,
+          [...oldNotes, ...(landed.get(path)?.notes ?? [])].map(
+            (note, index) => {
+              if (earlierOrigins) {
+                if (!earlierOrigins.has(note.file))
+                  earlierOrigins.set(note.file, new Set());
+                earlierOrigins
+                  .get(note.file)
+                  .add(index < oldNotes.length ? 'merge-base' : 'base-branch');
+              }
+              return note.file;
+            },
           ),
         );
-        const added = (entry.notes ?? []).filter(
-          (note) => !earlier.has(note.file),
-        );
+        const added = (entry.notes ?? []).filter((note, ordinal) => {
+          const eligible = !earlier.has(note.file);
+          if (entryExplanation)
+            entryExplanation.storedCandidates.push({
+              ordinal,
+              ...explanationNote(note),
+              excludedBy: [...(earlierOrigins.get(note.file) ?? [])],
+              eligible,
+            });
+          return eligible;
+        });
         const rewrittenNotes = new Map();
-        const uncovered = touched.filter(
-          (input) =>
-            !added.some((note) => {
-              if (
-                !note.inputs?.includes(input) ||
-                dirty.has(bindingFile(input))
-              )
-                return false;
-              // Do not let an old note approve a later edit on this PR. Excluding
-              // the base branch keeps another landed PR from invalidating this note.
-              const introduced = noteIntroduction(note.file);
-              const validRevision = introduced
-                ? rangeCommits.has(note.revision)
-                : note.revision === head;
-              if (!introduced && validRevision) return true;
-              const after = reachableAfter(introduced || head);
-              const later = commitsTouching(bindingFile(input)).filter(
-                (commit) => after.has(commit),
-              );
-              const changedLater = later.some(
-                (commit) =>
-                  touchedReviewInputs(
-                    [input],
-                    new Set([bindingFile(input)]),
-                    `${commit}^`,
-                    commit,
-                  ).length,
-              );
-              if (changedLater) return false;
-              if (!validRevision) {
-                if (!rangeCommits.has(note.revision)) {
-                  if (!rewrittenNotes.has(note.file))
-                    rewrittenNotes.set(note.file, { note, inputs: new Set() });
-                  rewrittenNotes.get(note.file).inputs.add(input);
+        const uncovered = touched.filter((input) => {
+          const inputExplanation = entryExplanation
+            ? {
+                binding: explanationCoordinate(input),
+                redacted: explanationCoordinate(input) !== input,
+                covered: false,
+                acceptedAddedOrdinal: null,
+                visited: [],
+              }
+            : undefined;
+          if (inputExplanation) entryExplanation.inputs.push(inputExplanation);
+          const covered = added.some((note, addedOrdinal) => {
+            const observation = inputExplanation
+              ? {
+                  addedOrdinal,
+                  outcome: null,
+                  facts: {
+                    coversInput: 'not-evaluated',
+                    dirtyBinding: 'not-evaluated',
+                    introduced: 'not-evaluated',
+                    validityTest: 'not-evaluated',
+                    contextValid: 'not-evaluated',
+                    laterTouches: 'not-evaluated',
+                    comparatorVisits: 'not-evaluated',
+                    changedLater: 'not-evaluated',
+                    firstChangedCommit: null,
+                    rangeMembershipAtRejection: 'not-evaluated',
+                  },
                 }
-                return false;
+              : undefined;
+            if (observation) inputExplanation.visited.push(observation);
+            const coversInput = note.inputs?.includes(input);
+            if (observation)
+              observation.facts.coversInput = coversInput ?? 'not-present';
+            if (!coversInput) {
+              if (observation) observation.outcome = 'input-not-covered';
+              return false;
+            }
+            const dirtyBinding = dirty.has(bindingFile(input));
+            if (observation) observation.facts.dirtyBinding = dirtyBinding;
+            if (dirtyBinding) {
+              if (observation) observation.outcome = 'dirty-binding';
+              return false;
+            }
+            // Do not let an old note approve a later edit on this PR. Excluding
+            // the base branch keeps another landed PR from invalidating this note.
+            const introduced = noteIntroduction(note.file);
+            const validRevision = introduced
+              ? rangeCommits.has(note.revision)
+              : note.revision === head;
+            if (observation) {
+              observation.facts.introduced = explanationCommit(introduced);
+              observation.facts.validityTest = introduced
+                ? 'range-membership'
+                : 'head-equality';
+              observation.facts.contextValid = validRevision;
+            }
+            if (!introduced && validRevision) {
+              if (observation) {
+                observation.outcome = 'accepted-uncommitted-at-head';
+                inputExplanation.acceptedAddedOrdinal = addedOrdinal;
               }
               return true;
-            }),
-        );
+            }
+            const after = reachableAfter(introduced || head);
+            const later = commitsTouching(bindingFile(input)).filter((commit) =>
+              after.has(commit),
+            );
+            if (observation) {
+              observation.facts.laterTouches = later.length;
+              observation.facts.comparatorVisits = 0;
+            }
+            const changedLater = later.some((commit) => {
+              const changes = touchedReviewInputs(
+                [input],
+                new Set([bindingFile(input)]),
+                `${commit}^`,
+                commit,
+              ).length;
+              if (observation) {
+                observation.facts.comparatorVisits += 1;
+                if (changes)
+                  observation.facts.firstChangedCommit =
+                    explanationCommit(commit);
+              }
+              return changes;
+            });
+            if (observation) observation.facts.changedLater = changedLater;
+            if (changedLater) {
+              if (observation) observation.outcome = 'later-input-change';
+              return false;
+            }
+            if (!validRevision) {
+              const inRange = rangeCommits.has(note.revision);
+              if (observation) {
+                observation.facts.rangeMembershipAtRejection = inRange;
+                observation.outcome = inRange
+                  ? 'unintroduced-context-not-head'
+                  : 'context-outside-range';
+              }
+              if (!inRange) {
+                if (!rewrittenNotes.has(note.file))
+                  rewrittenNotes.set(note.file, { note, inputs: new Set() });
+                rewrittenNotes.get(note.file).inputs.add(input);
+              }
+              return false;
+            }
+            if (observation) {
+              observation.outcome = 'accepted';
+              inputExplanation.acceptedAddedOrdinal = addedOrdinal;
+            }
+            return true;
+          });
+          if (inputExplanation) {
+            inputExplanation.covered = covered;
+            inputExplanation.status = !added.length
+              ? 'uncovered-no-added-note'
+              : covered
+                ? 'covered'
+                : 'uncovered';
+            inputExplanation.unvisitedAddedSuffix = {
+              startOrdinal: inputExplanation.visited.length,
+              count: added.length - inputExplanation.visited.length,
+              status:
+                added.length > inputExplanation.visited.length
+                  ? 'unevaluated-short-circuit'
+                  : 'none',
+            };
+          }
+          return !covered;
+        });
         const rejected = [...rewrittenNotes.values()]
           .filter(({ inputs }) => uncovered.some((input) => inputs.has(input)))
           .map(({ note }) => note);
+        if (entryExplanation)
+          entryExplanation.rejected = rejected.map(explanationNote);
         if (uncovered.length)
           noteCoverage.push({
             kind,
@@ -633,6 +940,7 @@ export function resolveDocumentationFreshness({
         ),
       ),
     ],
+    ...(explanation ? { explanation } : {}),
   };
 }
 
@@ -695,17 +1003,19 @@ export function createRepositorySnapshot(root) {
  * Check every recorded review and capture in a checkout under one policy.
  * Returns the blocking and advisory stale entries; throws only through
  * `assertDocumentationFresh`, so callers can report all of them at once.
- * @param {{ root?: string, env?: NodeJS.ProcessEnv, policy?: ReturnType<typeof resolveDocumentationFreshness> }} [input]
+ * @param {{ root?: string, env?: NodeJS.ProcessEnv, policy?: ReturnType<typeof resolveDocumentationFreshness>, explain?: boolean }} [input]
  */
 export async function checkDocumentationFreshness({
   root = process.cwd(),
   env = process.env,
   policy,
+  explain = false,
 } = {}) {
   const { tracked, read } = createRepositorySnapshot(root);
   let { ledger, media } = readReviewState(root, { history: false });
   const resolved =
-    policy ?? resolveDocumentationFreshness({ root, env, ledger, media });
+    policy ??
+    resolveDocumentationFreshness({ root, env, ledger, media, explain });
   if (resolved.mode !== 'scoped') ({ ledger, media } = readReviewState(root));
   if (resolved.mode === 'strict' && ledger.historyUnavailable)
     throw new Error(
@@ -766,19 +1076,41 @@ export async function checkDocumentationFreshness({
     ...(resolved.sourceDrops ?? []),
     ...(baselineProblem ? [baselineProblem] : []),
   ];
+  const advisory = stale.filter(
+    (entry) =>
+      !blocking.some(
+        (problem) => problem.kind === entry.kind && problem.path === entry.path,
+      ),
+  );
+  const explanation = explain
+    ? policy
+      ? freshnessExplanation(resolved.mode, 'supplied-policy')
+      : resolved.explanation
+    : undefined;
+  if (explanation)
+    explanation.problems = [...blocking, ...advisory].map((entry) =>
+      explanationProblem(
+        entry,
+        entry === baselineProblem
+          ? 'baseline'
+          : stale.includes(entry)
+            ? 'compiled-staleness'
+            : entry.rule === 'stale'
+              ? 'note-coverage'
+              : entry.kind === 'note'
+                ? 'append-only'
+                : 'source-drop',
+        explanation.coverage,
+      ),
+    );
   return {
     policy: resolved,
     reviews,
     captures,
     blocking,
     historyUnavailable: ledger.historyUnavailable,
-    advisory: stale.filter(
-      (entry) =>
-        !blocking.some(
-          (problem) =>
-            problem.kind === entry.kind && problem.path === entry.path,
-        ),
-    ),
+    advisory,
+    ...(explanation ? { explanation } : {}),
   };
 }
 

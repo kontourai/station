@@ -257,6 +257,64 @@ type Entry = {
   rule: string;
 };
 
+type Explanation = {
+  schemaVersion: number;
+  status?: string;
+  redacted?: boolean;
+  context: {
+    selectedMode: string | null;
+    effectiveMode: string | null;
+    modeReason: string;
+    head: { status: string; commit: string | null; site: string };
+    declaredBase: { source: string; display: string | null; redacted: boolean };
+    resolvedBaseObservation: { status: string; commit: string | null };
+    mergeBase: { status: string; commit: string | null };
+    baseLedgerRead: { source: string; knownCommit: string | null };
+    atomicSnapshot: boolean;
+  };
+  coverage: {
+    status: string;
+    entries: {
+      kind: string;
+      path: string;
+      storedCandidates: {
+        ordinal: number;
+        noteId: string | null;
+        contextRevision: string | null;
+        excludedBy: string[];
+        eligible: boolean;
+      }[];
+      inputs: {
+        binding: string;
+        covered: boolean;
+        status: string;
+        acceptedAddedOrdinal: number | null;
+        visited: {
+          addedOrdinal: number;
+          outcome: string;
+          facts: Record<string, string | number | boolean | null>;
+        }[];
+        unvisitedAddedSuffix: {
+          startOrdinal: number;
+          count: number;
+          status: string;
+        };
+      }[];
+    }[];
+  };
+  problems: (Entry & {
+    origin: string;
+    problemPresent: boolean;
+    problem: {
+      code: string;
+      summary: string;
+      noteIds: string[];
+      contextRevisions: string[];
+      detailState: string;
+    };
+  })[];
+};
+
 /** The last stdout line as JSON: the CLIs' `--json` result. */
 const lastJson = (stdout: string) => {
   const line = stdout.trim().split('\n').at(-1);
@@ -267,11 +325,15 @@ const lastJson = (stdout: string) => {
  * The check's machine-readable result (#2927): tests assert its mode, rules
  * and entries, never the wording of the human report.
  */
-export function check(root: string, env: Record<string, string>) {
+export function check(
+  root: string,
+  env: Record<string, string>,
+  explain = false,
+) {
   const result = run(
     root,
     'check-documentation-freshness.mjs',
-    ['--json'],
+    explain ? ['--json', '--explain'] : ['--json'],
     env,
   );
   const parsed = lastJson(result.stdout);
@@ -280,7 +342,14 @@ export function check(root: string, env: Record<string, string>) {
     mode: parsed.mode as string | undefined,
     blocking: (parsed.blocking ?? []) as Entry[],
     advisory: (parsed.advisory ?? []) as Entry[],
-    error: parsed.error as { code: string } | undefined,
+    error: parsed.error as
+      | { code: string; message?: string; file?: string }
+      | undefined,
+    explanation: parsed.explanation as Explanation | undefined,
+    historyUnavailable: parsed.historyUnavailable as string | undefined,
+    appendOnly: parsed.appendOnly as string | undefined,
+    stdout: result.stdout,
+    stderr: result.stderr,
   };
 }
 export const stale = (kind: string, path: string, changed: string[]) => ({
