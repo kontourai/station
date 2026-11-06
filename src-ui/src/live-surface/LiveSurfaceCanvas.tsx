@@ -598,11 +598,13 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     new Map<string, Extract<LiveSurfaceInput, { kind: 'key' }>>(),
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target identity changes retire held and deferred keys before new-target input.
   useLayoutEffect(() => {
     pendingModifiersRef.current.clear();
     heldKeysRef.current.clear();
   }, [props.apiBase, props.surfaceId, props.projectSlug]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connection and lease changes retire deferred modifiers even when holding stays true.
   useLayoutEffect(() => {
     pendingModifiersRef.current.clear();
     if (!holding) heldKeysRef.current.clear();
