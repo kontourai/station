@@ -936,7 +936,8 @@ test('key, text and app activity reach the stream without private payloads or fa
       }),
     ),
   ).toMatchObject({ ok: true });
-  const activity = entry.hub.state(undefined, () => true, true).agentActivity!;
+  const activity = entry.hub.state(undefined, () => true, false, true)
+    .agentActivity!;
   expect(activity.events.map((event) => event.kind)).toEqual([
     'text',
     'key',
@@ -957,7 +958,7 @@ test('key, text and app activity reach the stream without private payloads or fa
     events: [{ kind: 'text', text: 'refused' }],
   });
   expect(
-    entry.hub.state(undefined, () => true, true).agentActivity!.events,
+    entry.hub.state(undefined, () => true, false, true).agentActivity!.events,
   ).toHaveLength(3);
 });
 

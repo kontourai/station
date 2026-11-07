@@ -87,7 +87,7 @@ describe('live surface hub', () => {
     expect(hub.state(undefined, () => true)).not.toHaveProperty(
       'agentActivity',
     );
-    expect(hub.state(undefined, () => false, true)).not.toHaveProperty(
+    expect(hub.state(undefined, () => false, false, true)).not.toHaveProperty(
       'agentActivity',
     );
     opted.close();

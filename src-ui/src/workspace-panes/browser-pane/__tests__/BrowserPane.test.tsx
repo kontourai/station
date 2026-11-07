@@ -1038,6 +1038,7 @@ describe('BrowserPane address bar', () => {
         calls.filter((call) => call.path.endsWith('/navigate')),
       ).toHaveLength(1),
     );
+    act(() => address.focus());
     fireEvent.change(address, {
       target: { value: 'https://example.com/next' },
     });
@@ -1851,6 +1852,7 @@ describe('BrowserPane wave 2 fix round', () => {
     const { calls } = renderPane(
       {
         'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        'GET /api/browser/projects/alpha/local-targets': ok([]),
         'GET /api/browser/sessions?projectSlug=alpha': () =>
           failing ? refuse(500, 'internal')() : retryResponse,
       },
@@ -2363,7 +2365,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     expect(within(list).queryByText('Fit to this pane')).toBeNull();
   });
 
-  test('on a coarse pointer the ⋯ menu shows no keyboard shortcut hints', async () => {
+  test('on a coarse pointer Capture and ⋯ show no keyboard shortcut hints', async () => {
     const coarse = (matches: boolean) =>
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2386,20 +2388,29 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
         });
         await screen.findByTestId('live-canvas');
         fireEvent.click(
+          await screen.findByRole('button', { name: 'Capture page' }),
+        );
+        const capture = await screen.findByRole('menu', {
+          name: 'Capture page',
+        });
+        const shot = within(capture).getByRole('menuitem', {
+          name: /^Screenshot/,
+        });
+        // Fine pointer: the chord is shown and announced; touch: neither.
+        expect(within(capture).queryByText('Ctrl+Shift+S') !== null).toBe(
+          !touch,
+        );
+        expect(shot.getAttribute('aria-keyshortcuts')).toBe(
+          touch ? null : 'Control+Shift+S',
+        );
+        fireEvent.keyDown(document, { key: 'Escape' });
+        fireEvent.click(
           await screen.findByRole('button', { name: 'More browser actions' }),
         );
         const menu = await screen.findByRole('menu', {
           name: 'More browser actions',
         });
-        const shot = within(menu).getByRole('menuitem', {
-          name: /^Screenshot/,
-        });
-        // Fine pointer: the chord is shown and announced; touch: neither.
-        expect(within(menu).queryByText('Ctrl+Shift+S') !== null).toBe(!touch);
         expect(within(menu).queryByText('Ctrl+Shift+R') !== null).toBe(!touch);
-        expect(shot.getAttribute('aria-keyshortcuts')).toBe(
-          touch ? null : 'Control+Shift+S',
-        );
         cleanup();
       }
     } finally {
