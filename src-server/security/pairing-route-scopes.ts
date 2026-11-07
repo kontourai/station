@@ -4317,6 +4317,16 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/integrations/:serverId/ui/:toolName/initial-result',
     },
+    { method: 'POST', path: '/api/knowledge/memory/root' },
+    { method: 'GET', path: '/api/knowledge/memory/erasure-preview' },
+    { method: 'POST', path: '/api/knowledge/memory/proposals' },
+    { method: 'GET', path: '/api/knowledge/memory/proposals' },
+    { method: 'GET', path: '/api/knowledge/memory/queue' },
+    { method: 'POST', path: '/api/knowledge/memory/queue/:itemId/open' },
+    { method: 'POST', path: '/api/knowledge/memory/queue/:itemId/decision' },
+    { method: 'GET', path: '/api/knowledge/memory/recall' },
+    { method: 'GET', path: '/api/knowledge/memory/brief' },
+    { method: 'GET', path: '/api/knowledge/memory/measurement' },
     { method: 'GET', path: '/api/knowledge/adapters' },
     { method: 'POST', path: '/api/knowledge/index/rebuild' },
     { method: 'POST', path: '/api/knowledge/index/search' },
@@ -5214,6 +5224,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // discloses strictly less than the `/config/app` read already at this
     // same tier, which returns the stored values themselves.
     { method: 'GET', path: '/api/settings/registry' },
+    // #4516: the managed policy this server loaded — organization, support
+    // link, locked setting PATHS, effective limits and a fingerprint. No
+    // setting value and no secret; every user on the machine can already
+    // read the policy file itself.
+    { method: 'GET', path: '/api/settings/managed-policy' },
     { method: 'GET', path: '/api/feature-previews' },
     { method: 'PUT', path: '/api/feature-previews/:id' },
     { method: 'GET', path: '/bedrock/models' },
