@@ -365,6 +365,150 @@ function explanationNote(note) {
   return { noteId, contextRevision, redacted: !noteId || !contextRevision };
 }
 
+/**
+ * @typedef {ReturnType<typeof readReviewState>['ledger']['coverageBaseline']} DocumentationCoverageBaseline
+ * @typedef {ReturnType<typeof explanationNote>} DocumentationExplanationNote
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessProblem
+ * @property {'review' | 'capture' | 'note'} kind
+ * @property {string} path
+ * @property {string[]} inputs
+ * @property {string[]} changed
+ * @property {string} rule
+ * @property {string} [problem]
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessPolicy
+ * @property {'scoped' | 'advisory' | 'strict'} mode
+ * @property {string} reason
+ * @property {string} [base]
+ * @property {string} [mergeBase]
+ * @property {Set<string>} [changedPaths]
+ * @property {Set<string>} [historyEntries]
+ * @property {{ from: DocumentationCoverageBaseline, to: DocumentationCoverageBaseline }} [baselineChange]
+ * @property {{ review: Set<string>, capture: Set<string> }} [changedEntries]
+ * @property {'verified' | 'not-applicable' | 'NOT_VERIFIED'} [appendOnly]
+ * @property {DocumentationFreshnessProblem[]} [sourceDrops]
+ * @property {DocumentationFreshnessExplanation} [explanation]
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessVisitFacts
+ * @property {boolean | 'not-evaluated' | 'not-present'} coversInput
+ * @property {boolean | 'not-evaluated'} dirtyBinding
+ * @property {string | null} introduced
+ * @property {'not-evaluated' | 'range-membership' | 'head-equality'} validityTest
+ * @property {boolean | 'not-evaluated'} contextValid
+ * @property {number | 'not-evaluated'} laterTouches
+ * @property {number | 'not-evaluated'} comparatorVisits
+ * @property {boolean | 'not-evaluated'} changedLater
+ * @property {string | null} firstChangedCommit
+ * @property {boolean | 'not-evaluated'} rangeMembershipAtRejection
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessVisit
+ * @property {number} addedOrdinal
+ * @property {null | 'input-not-covered' | 'dirty-binding' | 'accepted-uncommitted-at-head' | 'later-input-change' | 'unintroduced-context-not-head' | 'context-outside-range' | 'accepted'} outcome
+ * @property {DocumentationFreshnessVisitFacts} facts
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessCoverageInput
+ * @property {string} binding
+ * @property {boolean} redacted
+ * @property {boolean} covered
+ * @property {number | null} acceptedAddedOrdinal
+ * @property {DocumentationFreshnessVisit[]} visited
+ * @property {'uncovered-no-added-note' | 'covered' | 'uncovered'} [status]
+ * @property {{ startOrdinal: number, count: number, status: 'unevaluated-short-circuit' | 'none' }} [unvisitedAddedSuffix]
+ */
+
+/**
+ * @typedef {DocumentationExplanationNote & {
+ *   ordinal: number,
+ *   excludedBy: ('merge-base' | 'base-branch')[],
+ *   eligible: boolean
+ * }} DocumentationFreshnessStoredCandidate
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessCoverageEntry
+ * @property {'review' | 'capture'} kind
+ * @property {string} path
+ * @property {boolean} redacted
+ * @property {DocumentationFreshnessStoredCandidate[]} storedCandidates
+ * @property {DocumentationFreshnessCoverageInput[]} inputs
+ * @property {DocumentationExplanationNote[]} rejected
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessExplanationProblem
+ * @property {'review' | 'capture' | 'note' | 'baseline' | 'error'} kind
+ * @property {string} path
+ * @property {string[] | undefined} changed
+ * @property {keyof typeof explanationRules | 'error'} rule
+ * @property {'baseline' | 'compiled-staleness' | 'note-coverage' | 'append-only' | 'source-drop'} origin
+ * @property {boolean} problemPresent
+ * @property {boolean} redacted
+ * @property {{
+ *   code: keyof typeof explanationRules | 'error',
+ *   summary: string,
+ *   noteIds: string[],
+ *   contextRevisions: string[],
+ *   detailState: 'detail-redacted' | 'no-problem'
+ * }} problem
+ */
+
+/**
+ * @typedef {object} DocumentationFreshnessExplanation
+ * @property {1} schemaVersion
+ * @property {{
+ *   selectedMode: 'scoped' | 'advisory' | 'strict' | null,
+ *   effectiveMode: 'scoped' | 'advisory' | 'strict' | null,
+ *   modeReason: string,
+ *   head: {
+ *     status: 'not-observed' | 'observed',
+ *     commit: string | null,
+ *     site: 'not-observed' | 'scoped-range-head-read'
+ *   },
+ *   declaredBase: {
+ *     source: 'not-consulted' | 'STATION_DOCS_FRESHNESS_BASE' | 'STATION_CI_FAST_BASE' | 'default',
+ *     display: string | null,
+ *     redacted: boolean
+ *   },
+ *   resolvedBaseObservation: {
+ *     status: 'not-read-for-mode-or-layout' | 'observed',
+ *     commit: string | null,
+ *     site: 'not-observed' | 'base-state-choice'
+ *   },
+ *   mergeBase: {
+ *     status: 'not-computed' | 'observed',
+ *     commit: string | null,
+ *     site: 'not-observed' | 'collectDocumentationChanges'
+ *   },
+ *   baseLedgerRead: {
+ *     source: 'not-read' | 'merge-base-state-reuse' | 'symbolic-base-read',
+ *     knownCommit: string | null,
+ *     atomicWithResolvedBaseObservation: false
+ *   },
+ *   atomicSnapshot: false
+ * }} context
+ * @property {{
+ *   status: 'supplied-policy-unobserved' | 'not-applicable-mode-or-layout' | 'unavailable' | 'evaluated-scoped-v3',
+ *   entries: DocumentationFreshnessCoverageEntry[]
+ * }} coverage
+ * @property {DocumentationFreshnessExplanationProblem[]} problems
+ */
+
+/**
+ * @param {string} mode
+ * @param {string} modeReason
+ * @returns {DocumentationFreshnessExplanation}
+ */
 function freshnessExplanation(mode, modeReason) {
   return {
     schemaVersion: 1,
@@ -449,6 +593,7 @@ function explanationProblem(entry, origin, coverage) {
 /**
  * Resolve the freshness policy for a checkout.
  * @param {{ root?: string, env?: NodeJS.ProcessEnv, ledger?: { records: any[] }, media?: { captures: any[] }, explain?: boolean }} [input]
+ * @returns {DocumentationFreshnessPolicy}
  * `ledger` and `media` are the compiled working-tree state from
  * `readReviewState`; they are read when omitted.
  */
@@ -719,6 +864,7 @@ export function resolveDocumentationFreshness({
         for (const input of dependencies)
           if (dirty.has(bindingFile(input)) && !touched.includes(input))
             touched.push(input);
+        /** @type {DocumentationFreshnessCoverageEntry | undefined} */
         const entryExplanation = explanation
           ? {
               kind,
@@ -760,6 +906,7 @@ export function resolveDocumentationFreshness({
         });
         const rewrittenNotes = new Map();
         const uncovered = touched.filter((input) => {
+          /** @type {DocumentationFreshnessCoverageInput | undefined} */
           const inputExplanation = entryExplanation
             ? {
                 binding: explanationCoordinate(input),
@@ -771,6 +918,7 @@ export function resolveDocumentationFreshness({
             : undefined;
           if (inputExplanation) entryExplanation.inputs.push(inputExplanation);
           const covered = added.some((note, addedOrdinal) => {
+            /** @type {DocumentationFreshnessVisit | undefined} */
             const observation = inputExplanation
               ? {
                   addedOrdinal,

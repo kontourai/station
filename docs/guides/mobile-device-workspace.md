@@ -54,7 +54,7 @@ screen without sending a key to the device.
 The same preview shows accepted agent taps and swipes on the screen. Keyboard
 and app actions appear as brief status messages, without typed text, app IDs or
 URLs. These messages describe an accepted action, not proof the app applied it.
-Reduced motion removes the tap animation.
+With reduced motion enabled, tap feedback uses a near-instant animation.
 
 ## Share a device and give Agents access
 
