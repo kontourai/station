@@ -34,7 +34,9 @@
 
     "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx",
 
-    "src-ui/src/live-surface/LiveSurfaceCanvas.tsx"
+    "src-ui/src/live-surface/LiveSurfaceCanvas.tsx",
+
+    "src-ui/src/__tests__/shortcuts-cheatsheet-layout.browser.test.tsx"
   ],
 
   "checks": [

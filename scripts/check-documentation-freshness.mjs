@@ -42,6 +42,16 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(
       JSON.stringify({
         mode: result.policy.mode,
+        // Preserve scoped-base diagnostics without exposing private coordinates in explanation output.
+        reason: explain
+          ? result.explanation.context.modeReason
+          : result.policy.reason,
+        base: explain
+          ? result.explanation.context.declaredBase.display
+          : result.policy.base ?? null,
+        mergeBase: explain
+          ? result.explanation.context.mergeBase.commit
+          : result.policy.mergeBase ?? null,
         historyUnavailable:
           explain && result.historyUnavailable !== undefined
             ? 'History unavailable; details redacted.'

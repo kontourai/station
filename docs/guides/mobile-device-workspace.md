@@ -59,6 +59,10 @@ The same preview shows accepted agent taps and swipes on the screen. Keyboard
 and app actions appear as brief status messages, without typed text, app IDs or
 URLs. These messages describe an accepted action, not proof the app applied it.
 With reduced motion enabled, tap feedback uses a near-instant animation.
+On a phone, **Device settings** fills the Device pane. Press Escape or use Close
+to return focus to the **⋯** button. On a wide screen the drawer sits beside
+the device when there is room. Location distinguishes a position reported by
+the device from the last position set in Station.
 
 ## Share a device and give Agents access
 
@@ -67,7 +71,9 @@ Devices belong to the operator. In **Settings → Advanced → Browser & devices
 
 - share a device with a Project, so that Project's admins and owners can view
   and drive it;
-- turn on agent device access, so bound Agents can use the `device_*` tools.
+- turn on agent device access, so bound Agents can use the `device_*` tools
+  (except a session whose network Station restricts, which is never given
+  them: a device has its own network, outside that session's sandbox).
 
 Turning agent access off also revokes Agents' current access. See
 [Agent tools](../reference/browser-and-devices.md#view-control-and-end-a-session)
