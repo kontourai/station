@@ -48,10 +48,10 @@ export async function main(argv = process.argv.slice(2)) {
           : result.policy.reason,
         base: explain
           ? result.explanation.context.declaredBase.display
-          : result.policy.base ?? null,
+          : (result.policy.base ?? null),
         mergeBase: explain
           ? result.explanation.context.mergeBase.commit
-          : result.policy.mergeBase ?? null,
+          : (result.policy.mergeBase ?? null),
         historyUnavailable:
           explain && result.historyUnavailable !== undefined
             ? 'History unavailable; details redacted.'
