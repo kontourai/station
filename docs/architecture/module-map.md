@@ -293,6 +293,22 @@ operator may grant or remove `access:devices`. CLI and Paired devices UI use the
 same authenticated principal. See the [CLI reference](../reference/cli.md#environment)
 and [threat model](../security/remote-access-threat-model.md).
 
+[RoutePublications](../../src-server/services/connections/route-publications.ts)
+owns the default-off `dynamic-route-publications` preview's live app/approval
+origin split and persisted operator override/legacy environment precedence.
+It reads existing host Serve mappings, not browser-provisioned infrastructure.
+LAN TXT `appOrigin` is an untrusted connection hint, not approval or saved-route
+merge authority. See the [route design](../design/station-routes.md#dynamic-https-publications-preview)
+and [HTTPS deployment guide](../guides/deployment.md#reaching-the-consent-origin-over-https)
+for failure behavior and physical-device verification limits.
+
+[Native route authorization](../../src-desktop/src/native_route_authorization.rs)
+owns `station_profile_refresh_routes`: authenticated canonical-anchor discovery,
+credential-free candidate proof and temporary same-Station HTTPS admission.
+The credential dispatcher in [lib.rs](../../src-desktop/src/lib.rs) enforces
+binding epoch, profile revision, exact origin and expiry before scoped credential
+use and pooled-agent reuse; the saved canonical credential binding is unchanged.
+
 Operator passkeys are a separate operator identity (#3257). The
 [enrollment service](../../src-server/services/identity/operator-passkey-enrollment.ts)
 owns the confirm-by-code request and the single-use WebAuthn ceremony, and the
@@ -1840,11 +1856,16 @@ otherwise the send takes the live path. Inbox ids are canonical conversation
 ids (`conversationOf`). The entry is a
 [`@kontourai/monument`](../../packages/monument/CONTEXT.md) inbox entry on
 `EventStore`'s connection: idempotent by `clientTurnId` with a digest of the
-sender and input, FIFO, one `placing` at a time. Placement runs after a turn
+sender and input, one `placing` at a time. An in-flight or unconfirmed
+entry takes precedence, then steers, then follow-ups. Submission order is the
+default. The sender can swap adjacent waiting follow-ups, or edit the text
+in place while the observed text still matches. Placement runs after a turn
 or Session-state event on the conversation, after each submit, at startup,
 and on bounded re-checks (the schedule, then two-minute checks up to 30 while
 entries wait, reset when a new message is accepted, and after a drive that
-failed mid-placement). A follow-up is a start, never a steer. Before each start it re-checks
+failed mid-placement). An explicit promotion atomically withdraws a waiting
+follow-up and admits a steer to the observed open turn. Otherwise, placement
+starts the next turn. Before each start it re-checks
 the sender with the live continuation's rule (`mayContinue`) and the sending
 device's or personal access token's route scope (`deviceMaySendChat`, one
 by-id lookup in the pairing service, `credentialHoldsScope`, which for an
@@ -6200,8 +6221,10 @@ requires a clean committed baseline, owns child processes through the shared
 process helper, records exact replacement bytes, and verifies baseline,
 intended caught failure and restored pass. Restoration refuses to overwrite
 intervening edits. A nonzero exit from missing prerequisites or empty selection
-is not a caught behavioral defect. The existing E2E runner still owns the app,
-home and ports; these tools do not create a second app-lifecycle authority.
+is not a caught behavioral defect. The mutation runner retains the canonical
+E2E runner's ownership of the Station app, home and ports. The opt-in UI-only
+profiling lane separately owns a production UI preview and browser process
+trees; it does not start a Station server or use a Station home.
 
 Policy known-bad/control tests, factory-to-caller checks, profile-schema tests
 and mutation verdict/restoration tests exercise the named contracts. Preserve

@@ -1982,6 +1982,21 @@ production support. See the [hook](../../packages/sdk/src/hooks/operations.ts),
 
 ## Query Hooks
 
+
+### Third-party history
+
+The `@kontourai/station-sdk/external-session-history-query` subpath exports
+`useExternalSessionHistoryQuery(scope, offset, search, provider?)` and
+`useExternalSessionTranscriptQuery(scope, id, cursor, fromStart)`. Both use the
+selected Station's request authority and stop when their last observer closes.
+The catalog and transcript load on demand.
+
+`useImportExternalSessionHistory(scope)` accepts a catalog ID and an
+`AbortSignal` and a client operation ID. It saves bounded batches and returns the saved thread ID.
+Canceling leaves any committed messages available and a later request can
+resume from the saved cursor. Use the Station's **Third-party history** preview
+availability before mounting these queries.
+
 ### Unified search (backend and SDK slice)
 
 `searchStation(apiBase, request, { requestScope, signal? })` queries `POST /api/search` with the
@@ -5752,6 +5767,17 @@ absent carriers remain unknown, including legacy metadata without a declaration.
 Display notes have a separate 50-note capacity
 and seven-day retention, pruned on submission. See [inbox kinds and crash outcomes](session-api.md#submit-steer-follow-up-or-display-input).
 
+The queue uses `updateConversationQueue(apiBase,
+conversationId, action)` to edit or move queued follow-ups from the same
+sender or steer an attachment-free queued follow-up. The inbox read reports
+this capability to `listConversationInbox` callers through `onQueueControls`.
+An edit names the original
+message and replacement text and keeps the queue position. A move names the observed
+neighbor and direction. A steer names the source, a fresh UUID, the original
+message and the running turn token from `onQueueControls`. Station cancels the source and accepts the
+steer in one transaction. If the queue or conversation has changed, refresh
+before acting again.
+
 `ProjectTaskRoomProtocolError` remains a plain `Error` subclass. Its
 HTTP/envelope failure form carries `status`, `code`, `details` and
 `retryAfterMs`; its payload-validation form carries only the protocol message.
@@ -6486,6 +6512,20 @@ repository owner; GitLab omits it. A conflict indicator matches the local branch
 and compares these owners case-insensitively when both are present. If either
 owner is absent, it matches on branch alone; the upstream branch name is never
 a substitute for the local branch.
+
+Set `config.list` to `OPEN`, `MERGED`, `CLOSED` or `ALL` to request the
+checkout and its first pull request page together. On supporting hosts the
+available context includes a `pullRequests` result, which can report that the
+forge read failed while the checkout context remains available. Older hosts
+omit this field. The SDK caches each requested state separately and seeds the
+checkout-only cache from a fresh bundled response. After the app restores a
+saved list, the query's `isLastKnown` flag stays set until the server returns
+a new answer. Background refreshes of a live result keep that flag clear.
+GitHub returns a `nextCursor` when more rows are available. Pass those opaque
+cursors to `useCheckoutPullRequestPages` with the same checkout and state.
+Subsequent pages have independent memory-only query keys. Pass a stable
+checkout identity as the optional fourth argument to segregate pages when
+the same working directory resolves to a different repository.
 
 ## Conversation pull-request links
 
