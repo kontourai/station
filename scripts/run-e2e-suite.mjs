@@ -2195,10 +2195,9 @@ export async function seedE2EEngineChoice(
  * `config-loader-app.ts` writes `firstRun.status: "pending"` exactly once, when
  * a home is CREATED, and every ordinary suite runs against a throwaway home it
  * just created. Home no longer opens anything for a `pending` home (the wizard
- * is gone), but the record still gates one thing: Starter Work launches
- * require `completed`. An ordinary suite exercises an ESTABLISHED Station, so
- * it records that, the same seed as `seedE2EEngineChoice` and for the same
- * reason.
+ * is gone) and nothing else reads the record. An ordinary suite still
+ * exercises an ESTABLISHED Station, so it records the decision, the same seed
+ * as `seedE2EEngineChoice` and for the same reason.
  *
  * It is recorded through `POST /config/first-run`, the one route allowed to
  * write the fact, so the server stamps its own observation and the transition

@@ -604,8 +604,8 @@ true now and offers it; it opens nothing.
 
 **What the record still is.** `AppConfig.firstRun.status` is still written
 `pending` when a home is created and still moves only through
-`POST /config/first-run`. Home no longer reads it, and nothing in Home writes
-it. Starter Work launches still require `completed`
+`POST /config/first-run`. Nothing reads or writes it any more: Home does
+not, and a Starter Work launch no longer waits for it
 ([starter work](../guides/starter-work.md)).
 
 ## 5. Capability passthrough to External agents

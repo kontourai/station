@@ -1888,13 +1888,13 @@ DELETE /api/starter-work/:starterId/binding
 
 Starter Work links a bounded onboarding catalog to real Work owners. The catalog
 offers `start-task` and `continue-session`. The five accepted endpoint IDs remain `start-task`, `continue-session`, `inspect-approval`, `inspect-receipt`,
-and `run-scheduled-check`. Binding/launch and inspection candidates require the
-home's completed first-run decision. Catalog/status reads describe readiness
+and `run-scheduled-check`. Binding, launch and inspection candidates check only the
+Agent's readiness, and need no first-run decision. Catalog/status reads describe readiness
 and correlation; they do not make a browser checklist authoritative.
 
 The [routes](../../src-server/routes/starter-work.ts) return
 `{success: true, data}` for successful reads/actions. Unknown starters return 404;
-invalid targets, prerequisites, or conflicting correlation return 409; unavailable
+invalid targets, an unavailable inspection or scheduled-check owner, or conflicting correlation return 409; unavailable
 owner/storage paths return 503. Launch results with state `started`, `continued`,
 or `opened` use 201; other typed dispositions use 200. Always inspect the data:
 HTTP status alone does not prove useful-work completion.

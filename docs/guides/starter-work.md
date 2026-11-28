@@ -20,7 +20,7 @@ recommendation when it is available. Add documents and connected tools after
 creation in **Files & connections**. Saved creation requests retain their
 original destination and starter, including earlier requests that open Sources
 or Tools. Creating a Project or choosing a layout does not dispatch a Task.
-All Starter launch routes require the home’s first-run status to be completed.
+A Starter launch checks only that its Agent is ready. There is no separate setup to finish first.
 
 The technical behavior below accompanies the shorter
 [user instructions](../user/getting-started.md#start-your-first-task).
