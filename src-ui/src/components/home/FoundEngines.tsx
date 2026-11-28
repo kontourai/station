@@ -13,10 +13,10 @@ import { useConfig } from '../../contexts/ConfigContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { ConnectionIcon } from '../acp-connections/ConnectionIcon';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
+import { AgentIcon } from '../icons/AgentIcon';
 import { ErrorState, SkeletonBlock } from '../state';
 import {
   buildFoundEngines,
@@ -95,7 +95,7 @@ function FoundEngineRow({
   return (
     <li className="home-found__row" data-step={row.step}>
       <span className="home-found__icon" aria-hidden="true">
-        <ConnectionIcon name={row.name} id={row.id} size={24} />
+        <AgentIcon agent={{ name: row.name, slug: row.id }} size={24} />
       </span>
       <div className="home-found__main">
         <div className="home-found__title">
