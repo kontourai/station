@@ -19,7 +19,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../__test-utils__/read-json.js';
 import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import { requiredPairingScope } from '../../security/pairing-route-scopes.js';
-import { isRuntimeRequestPrincipalCurrent } from '../../security/runtime-request-security.js';
+import {
+  isRuntimeRequestPrincipalCurrent,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../security/runtime-request-security.js';
 import type { BrowserProjectAuthorizer } from '../../services/browser/browser-access.js';
 import {
   DeviceHostBusyError,
@@ -216,6 +219,18 @@ function harness(
     { id: 'p-alpha', slug: 'alpha' },
     { id: 'p-beta', slug: 'beta' },
   ];
+  // Station's own agent caller: authenticated as the internal principal,
+  // which the operator authorizer admits as the operator.
+  app.use('/api/mobile-devices/*', async (c, next) => {
+    if (c.req.header('x-test-station-agent') === '1')
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-token',
+        authority: undefined,
+        source: 'bearer',
+      } as never);
+    await next();
+  });
   app.route(
     '/api/mobile-devices',
     createDeviceToolchainRoutes({
@@ -605,6 +620,57 @@ describe('device toolchain routes: consent', () => {
       ).status,
     ).toBe(400);
     expect(h.service.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('device toolchain routes: Station agent callers', () => {
+  test('cannot install device tools or turn agent access on, even as the operator', async () => {
+    const h = harness();
+    const asAgent = { 'x-test-station-agent': '1' };
+    for (const [path, body] of [
+      ['/toolchain/hub', { enabled: true, consent: true }],
+      ['/toolchain/update', { tool: 'expo-device-hub' }],
+      ['/toolchain/agent-access', { enabled: true, consent: true }],
+    ] as const) {
+      const response = await h.request('POST', path, 'operator', body, asAgent);
+      expect(response.status, path).toBe(403);
+    }
+    expect(h.service.enableHub).not.toHaveBeenCalled();
+    expect(h.service.update).not.toHaveBeenCalled();
+    expect(h.service.setAgentAccess).not.toHaveBeenCalled();
+
+    // The same requests from the operator in person still go through.
+    expect(
+      (
+        await h.request('POST', '/toolchain/hub', 'operator', {
+          enabled: true,
+          consent: true,
+        })
+      ).status,
+    ).toBe(202);
+    expect(
+      (
+        await h.request('POST', '/toolchain/update', 'operator', {
+          tool: 'expo-device-hub',
+        })
+      ).status,
+    ).toBe(202);
+    expect(h.service.enableHub).toHaveBeenCalledWith({ consent: true });
+    expect(h.service.update).toHaveBeenCalledWith('expo-device-hub');
+  });
+
+  test('may still turn the hub off', async () => {
+    const h = harness();
+    const response = await h.request(
+      'POST',
+      '/toolchain/hub',
+      'operator',
+      { enabled: false },
+      { 'x-test-station-agent': '1' },
+    );
+    expect(await readJson(response)).not.toMatchObject({
+      code: 'person-approval-required',
+    });
   });
 });
 
