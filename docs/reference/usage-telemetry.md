@@ -48,8 +48,8 @@ are excluded from first run. Their separate controls, existing built-in choices,
 connection details and local history live in the collapsed **Advanced** section.
 Advanced retains independent choices and the same three option labels. Importing a `full` setting does not acknowledge unseen details. Settings requires an explicit Detailed choice bound to the displayed revision before it creates that acknowledgement; a changed revision requires choosing Detailed again.
 
-**Share anonymous counts** confirms Lite. **Turn off** saves Off with one
-click. Detailed sharing has its own confirmation. **Not now**, close, Escape
+Lite is preselected, and **Share anonymous counts** confirms it. Choosing
+**Don't share** changes the button to **Turn off**, which saves Off. Detailed sharing has its own confirmation. **Not now**, close, Escape
 and backdrop dismissal defer the decision without saving a choice. Viewing
 Privacy & sharing also leaves the choice unchanged. A usage-sharing-only save
 applies without waiting for Agent configuration or nearby discovery. Resetting
