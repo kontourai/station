@@ -950,7 +950,7 @@ work; with none, it settles `unresolved` everywhere at once. A settled call with
 the live record is not seeded from history. Reduced motion disables the highlight and
 makes pill size changes immediate.
 
-On a phone, a settled answer folds its tool activity into a summary. Every call from
+On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
 stay visible. Opening the row lists the calls with that narration in its
@@ -1278,8 +1278,11 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   Other ACP engines, including Antigravity, use Station's approval modes for
   the requests they send while keeping their own tool rules. If the host
   has no request-mode support, the chip shows **Approval: Set by engine**.
-  Signed-in users can save personal approval defaults for Codex, Claude, and
-  Muse where the selected Station permits personal defaults.
+  Signed-in users can set an account-wide approval default for new chats on
+  engines with a Station approval knob, including OpenCode and ACP engines
+  whose requests Station answers. The precedence is chat choice, Agent default,
+  Project default, account engine override, account-wide default, Station default,
+  then engine settings. Managed ceilings and device grants still apply.
   Codex's Default likewise names the engine's own settings
   ("Default — Codex's own settings"), and its description states what
   an unconfigured Codex does there, as a bound on which commands run unasked:
