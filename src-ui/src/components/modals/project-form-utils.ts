@@ -78,3 +78,43 @@ export function inferProjectNameFromPath(value: string): string {
     .map(titleCaseSegment)
     .join(' ');
 }
+
+/**
+ * Whether a typed clone source has the shape Station accepts, so a typo is
+ * caught before any request. This mirrors the three forms the server's own
+ * check admits (an `https://` or `ssh://` URL with a host and a repository
+ * path, an scp-style `user@host:owner/repo`, an absolute path to a local
+ * mirror) and nothing more: a source that passes can still be refused by the
+ * server or fail to clone, and the form shows that reason when it does.
+ */
+export function looksLikeGitUrl(value: string): boolean {
+  const source = value.trim();
+  if (!source) return false;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters never belong in a repository source.
+  if (/[\u0000-\u001f\u007f]/.test(source)) return false;
+  if (/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(source)) return true;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) {
+    let url: URL;
+    try {
+      url = new URL(source);
+    } catch {
+      return false;
+    }
+    if (!['https:', 'ssh:'].includes(url.protocol)) return false;
+    if (url.password || url.search || url.hash) return false;
+    if (url.protocol === 'https:' && url.username) return false;
+    return Boolean(url.hostname) && url.pathname !== '/' && url.pathname !== '';
+  }
+  return /^(?:[a-zA-Z0-9._-]+@)?[a-zA-Z0-9.-]+:[a-zA-Z0-9._/-]+$/.test(source);
+}
+
+/** The repository's own name from a clone source, spelled like a folder's. */
+export function inferProjectNameFromRepositoryUrl(value: string): string {
+  const leaf = value
+    .trim()
+    .replace(/[\\/]+$/, '')
+    .split(/[/:\\]/)
+    .filter(Boolean)
+    .pop();
+  return leaf ? inferProjectNameFromPath(leaf.replace(/\.git$/i, '')) : '';
+}
