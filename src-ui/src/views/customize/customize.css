@@ -29,8 +29,7 @@
   text-transform: uppercase;
 }
 
-.customize-nav__list,
-.customize-landing__list {
+.customize-nav__list {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
@@ -39,8 +38,7 @@
   list-style: none;
 }
 
-.customize-nav__item,
-.customize-landing__item {
+.customize-nav__item {
   display: flex;
   align-items: center;
   gap: var(--k-space-3);
@@ -51,13 +49,11 @@
   text-decoration: none;
 }
 
-.customize-nav__item:hover,
-.customize-landing__item:hover {
+.customize-nav__item:hover {
   background: var(--k-panel-raised);
 }
 
-.customize-nav__item:focus-visible,
-.customize-landing__item:focus-visible {
+.customize-nav__item:focus-visible {
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-focus-ring-offset);
 }
@@ -67,8 +63,7 @@
   color: var(--k-action);
 }
 
-.customize-nav__item > svg,
-.customize-landing__item > svg {
+.customize-nav__item > svg {
   flex: none;
   color: var(--k-text-muted);
 }
@@ -120,20 +115,215 @@
   font-weight: 400;
 }
 
-.customize-landing__list {
+.customize-landing__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customize-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  min-width: 0;
+  padding: var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-  padding: var(--k-space-1);
 }
 
-.customize-landing__item {
-  min-height: var(--touch-target-min, 2.5rem);
+.customize-card--attention {
+  border-color: var(--k-caution);
 }
 
-.customize-landing__chevron {
+.customize-card__icon {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
   color: var(--k-text-muted);
+}
+
+.customize-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.customize-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.customize-card__title a {
+  color: var(--k-text);
+  text-decoration: none;
+}
+
+.customize-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding: 0 var(--k-space-2);
+  border-radius: var(--k-radius-pill, 999px);
+  background: var(--k-caution-soft);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+}
+
+.customize-card__summary,
+.customize-card__actions {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.customize-card__problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customize-card__problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+
+.customize-card__problem > svg {
+  flex: none;
+  color: var(--k-caution);
+}
+
+.customize-card__actions a,
+.customize-card__problem a,
+.customize-default__change {
+  color: var(--k-action);
+}
+
+.customize-card a:focus-visible,
+.customize-default__change:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+.customize-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.customize-banner--attention {
+  border-color: var(--k-caution);
+  background: var(--k-caution-soft);
+}
+
+.customize-banner--attention > svg {
+  flex: none;
+  color: var(--k-caution);
+}
+
+.customize-banner--ready {
+  align-items: center;
+  border-color: var(--k-positive);
+  background: var(--k-positive-soft);
+}
+
+.customize-banner--ready > svg {
+  flex: none;
+  color: var(--k-positive);
+}
+
+.customize-banner__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.customize-banner__title {
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.customize-banner__text {
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+
+.customize-default {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.customize-default__line {
+  margin: 0;
+}
+
+.customize-default__line strong {
+  color: var(--k-text);
+}
+
+.customize-default__change {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  /* A way in on a phone, so it gets the touch floor there. */
+  min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
+}
+
+.customize-default__choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-2);
+}
+
+.customize-default__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--k-caution);
+}
+
+@media (max-width: 640px) {
+  .customize-landing__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .customize-banner--ready {
+    flex-wrap: wrap;
+  }
 }
 
 .customize-landing__note {
