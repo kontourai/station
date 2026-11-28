@@ -117,7 +117,7 @@
 
 .customize-landing__cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--k-space-3);
   margin: 0;
   padding: 0;
@@ -187,7 +187,7 @@
 }
 
 .customize-card__summary,
-.customize-card__actions {
+.customize-card__next {
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -216,7 +216,7 @@
   color: var(--k-caution);
 }
 
-.customize-card__actions a,
+.customize-card__next a,
 .customize-card__problem a,
 .customize-default__change {
   color: var(--k-action);
@@ -248,6 +248,7 @@
 }
 
 .customize-banner--ready {
+  flex-wrap: wrap;
   align-items: center;
   border-color: var(--k-positive);
   background: var(--k-positive-soft);
@@ -318,16 +319,6 @@
   flex-basis: 100%;
   margin: 0;
   color: var(--k-caution);
-}
-
-@media (max-width: 640px) {
-  .customize-landing__cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .customize-banner--ready {
-    flex-wrap: wrap;
-  }
 }
 
 .customize-landing__note {

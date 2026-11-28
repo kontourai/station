@@ -17,7 +17,7 @@ import { resolveAgentExecution } from '../../utils/execution';
  * and asks it to point at the item where the person finishes.
  */
 const SET_UP_PROMPT =
-  'I want to set something up in Station. Use system_status, list_providers and list_integrations to see what is already set up, then ask me what I want to set up. You cannot save keys or create providers yourself, so walk me through finishing it in Customize and tell me which item to open.';
+  "Check setup with system_status and list_providers, then ask what I want to set up. You can't save keys or add providers; say where.";
 
 /**
  * "Ask Station to set something up": starts a chat with the prompt above, on

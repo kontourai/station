@@ -460,9 +460,7 @@ describe('Ask Station to set something up', () => {
     ];
     expect(slug).toBe('claude');
     expect(prompt).toContain('list_providers');
-    expect(prompt).toContain(
-      'You cannot save keys or create providers yourself',
-    );
+    expect(prompt).toContain("You can't save keys or add providers");
   });
 
   test('with no Agent able to start a chat, opens Engines instead of doing nothing', () => {

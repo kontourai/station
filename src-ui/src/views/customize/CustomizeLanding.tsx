@@ -121,7 +121,7 @@ function CustomizeCard({
             ))}
           </ul>
         ) : (
-          <p className="customize-card__actions">
+          <p className="customize-card__next">
             <InlineLink to={item.route}>Open</InlineLink>
             {next ? (
               <>
