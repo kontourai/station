@@ -1028,7 +1028,7 @@ the install prompt shows them. It cannot pre-grant:
 | Brand | Typography within the token contract | new (not in the allowlist) | — |
 | Brand | Splash | new | — |
 | Brand | Copy | needs a hook (small catalog, many literal "Station" strings) | [catalog.en-US.ts](../../src-ui/src/i18n/catalog.en-US.ts) |
-| Setup | Onboarding steps and copy | needs a hook (code-defined steps) | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
+| Setup | Onboarding steps and copy | none to hook: first run is Home itself, with no steps. Only the unpaired phone sample keeps a labelled walkthrough | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
 | Setup | Welcome message | exists, unused by any view | `branding.getWelcomeMessage` |
 | Setup | Empty states, help and docs links | needs a hook | e.g. [ChatEmptyState.tsx](../../src-ui/src/components/chat/ChatEmptyState.tsx) |
 | Setup | Sign-in providers and pairing policy (configuration only) | exists as operator deployment configuration; needs a manifest hook | [deployment authentication](../guides/deployment-authentication.md) |
