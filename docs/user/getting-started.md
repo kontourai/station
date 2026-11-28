@@ -891,7 +891,7 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Sheet gestures preview** enabled in Settings → Advanced →
+**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
 Developer tools, swipe left to reveal labelled actions; the row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
@@ -1387,12 +1387,20 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-Choose **Open chat** on a subagent card or a background task to read its
+While agents run, the status above the composer says how many, with each
+engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
+as a sheet on a phone that you can drag up to full height. **This chat** lists
+the agents this chat started, running and finished, with their model, latest
+activity and time; **All chats** lists every chat's. Tap an agent to read it,
+or use its round stop button to stop it.
+
+Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading
-position. Escape returns one level. On a phone, the title names the subagent;
-use the back button or swipe from the left edge. The reader opens on the
+position. Escape returns one level. On a phone, the title names the subagent
+and the line under it names the parent chat; use the back button or swipe
+from the left edge. The reader opens on the
 latest messages; earlier ones load as you scroll up. A running child that
 accepts instructions has a message composer. When its active turn accepts
 images, use the paperclip or paste a screenshot, then choose **Send**.
@@ -1814,8 +1822,8 @@ failure notification, so Mark done on the page clears both.
 In the bell panel, tap a notification to open its destination. **Mark done**
 is visible on failed sessions. Use **⋯** to find **Snooze** and **Dismiss**
 where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones with the Sheet gestures preview,
-drag the handle to resize and swipe a row to reveal its available actions.
+with the Attention snooze preview. On phones, drag the panel's handle to resize
+it; with the Swipe actions preview, swipe a row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

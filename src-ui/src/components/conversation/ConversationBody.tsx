@@ -960,6 +960,7 @@ function LiveConversationBody({
     onRecoveryFocus: focusRecoveredComposer,
     catchingUp: streamCatchingUp,
     apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
   });
   /*
    * One transitional state for the whole conversation, from the two things

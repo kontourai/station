@@ -21,6 +21,7 @@ import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
 } from '../../types';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import {
@@ -477,7 +478,12 @@ export function ChildWorkInstructionPanel({
     !pending;
   const identity = composer && (
     <span className="child-instructions__identity">
-      {[composer.run.engineLabel, composer.run.model ?? 'Model not reported']
+      {[
+        composer.run.engineLabel,
+        composer.run.model
+          ? modelIdentityLabel(composer.run.model)
+          : 'Model not reported',
+      ]
         .filter(Boolean)
         .join(' · ')}
     </span>

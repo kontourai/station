@@ -55,12 +55,6 @@
       "evidence": "src-ui/src/__tests__/ApprovalModeChip.test.tsx drives the sheet's radio rows, the full-access confirm step, and back-out; src-ui/src/__tests__/ChatInputArea.test.tsx opens it from the composer"
     },
     {
-      "path": "src-ui/src/components/chat-dock/BackgroundTasksSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/BackgroundTasksSheet.test.tsx covers the shared responsive dialog, named close action, running rows, expandable finished actions, and empty state"
-    },
-    {
       "path": "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
@@ -204,6 +198,12 @@
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",
       "strategy": "covered",
       "evidence": "tests/schedule-runs.spec.ts"
+    },
+    {
+      "path": "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/components/status/__tests__/ChatAgentsSheet.test.tsx covers the Agents dialog hosting the Agents pane and closing once a subagent opens over the chat"
     },
     {
       "path": "src-ui/src/components/usage-stats/UsageDrillDownModal.tsx",
