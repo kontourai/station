@@ -471,12 +471,10 @@ runs its own agent loop.
 
 1. Open **Customize**.
 2. Under **Providers** choose a detected service or **Add model connection**;
-   under **Engines** choose a detected engine or **Add engine**. During
-   first run, a detected Engine can be ticked to connect it and create its
-   External agent in the same confirmed action. An engine that is starting for
-   the first time can be reported as still starting rather than failed: its
-   Agent is added if it connects while Station is running; otherwise set it up
-   again later.
+   under **Engines** choose a detected engine or **Add engine**. On first
+   run, Home lists the engines Station found, and a found engine that is not
+   connected shows **Add**. Nothing is connected until you choose it; **Add**
+   connects the Engine and creates its External agent in one action.
 3. Follow its setup action until it reports **Ready**.
 
 For OpenAI's model service, supply its API key. A custom server may use another
@@ -780,9 +778,7 @@ restarted; the dialog says why. On Grok Build, if you changed a file since that
 message that the rewind would restore, nothing is rewound and the dialog names
 the file.
 
-The usage disclosure ends after your usage decision. **Open setup** on the
-**Finish setup** card opens optional preferences after the work entry; it is not
-a prerequisite for a chat.
+The usage disclosure ends after your usage decision.
 Closing preparation prevents a late response from starting work. The request stays
 in the Home field while that Home view remains mounted and through the temporary
 setup-return flow; changing Stations or authorization ends that flow.
@@ -799,11 +795,19 @@ Privacy & sharing**. **Not now** returns you to Home. Recent work shows this
 Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
-At the end of first-run setup, choose **Start your first chat**. Station saves
-any personalization answers you selected, then opens New Chat. Unanswered
-questions add no profile. If saving those answers fails, setup stays open so
-you can retry. Closing setup or navigating back during that save cancels the
-next navigation; answers that already saved remain saved.
+On a new Station, Home is the whole first run: there is no wizard, setup card or
+tour. Under the message field it lists the coding engines Station found on the
+computer it runs on, each with the one step it needs. **Sign in** appears for
+an engine that is installed but signed out. **Add** appears for one Station
+found but has not connected. Claude Code and Codex also show the share of the
+week's allowance left, when your provider reports it. An engine whose sign-in
+Station cannot check says **Sign-in not checked** and is never shown as signed
+in. Nothing found is changed until you choose its step. **Add a project** and
+**Connect something else** go on from there.
+
+**About you** is optional and lives in **Settings**. Station adds what you pick
+to the context of chats on its own engine. Unanswered questions add no profile,
+and external engines build their own context.
 
 Opening the composer or changing a chip starts no conversation or engine;
 **Start** opens the conversation and submits the message once. With no
@@ -823,9 +827,6 @@ keeps it. On a phone the draft opens full screen; closing it, or starting the
 chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
-
-At the end of first-run setup, **Take the tour** and **Connect another device**
-are optional alternatives to **Start your first chat**. Both save the same selected answers before opening their next step. If your organization's policy allows only this computer to connect, **Connect another device** is turned off and shows the policy's message, with a **Get help** link when the policy has one.
 
 On a phone, the dock starts at **Chats** unless you open a specific
 conversation. A conversation opens full screen. **Restore chat size** in the

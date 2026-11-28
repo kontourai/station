@@ -481,6 +481,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Use the built-in assistant',
       'default assistant': 'Set the default assistant',
       'credential entry': 'Remove this credential entry',
+      'Take the tour': 'Take the tour',
+      'Set up Station': 'Set up Station',
+      'Choose your AI': '1 · Choose your AI',
       'model connection': 'Add model connection',
       'Connect through': 'Connect through',
       'Pair a device': 'Pair a device',
@@ -517,6 +520,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Built-in Assistants',
       'default assistant': 'two default assistants',
       'credential entry': 'Credential entries',
+      'Take the tour': 'then take the tour again',
+      'Set up Station': 'Set up Station now',
+      'Choose your AI': '2 · choose your ai',
       'model connection': 'Open model connections',
       'Connect through': 'connect through a proxy',
       'Pair a device': 'choose Pair phone',
@@ -547,6 +553,9 @@ describe('noun-consistency-gate', () => {
     };
     /** Retired by a slice that removed every use, so enforced now. */
     const ACTIVE = [
+      'Take the tour',
+      'Set up Station',
+      'Choose your AI',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',

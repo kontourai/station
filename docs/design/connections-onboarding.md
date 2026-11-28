@@ -58,8 +58,8 @@ decisions. The full picker and configuration editors are optional customization.
 
 The usage disclosure is a separate decision. The automatic Home path returns to
 work after that choice; it does not proceed into engine or personalization
-questions or mark the optional setup run complete. **Open setup** on the
-**Finish setup** card opens that run explicitly after the work entry.
+questions. There is no setup run to open afterwards: Home lists what Station
+found (section 4.1), and About you is an optional section in Settings.
 
 New chat opens the start composer (Run setup, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
@@ -564,83 +564,49 @@ The Connections hub answers four plain questions: **which computers can I use**,
   setup detail where it helps.
 - **Knowledge stays** as the remaining capability tier.
 
-### 4.1 The first-run gate: a durable fact about the home, on a surface of its own
+### 4.1 First run is Home: a detected engine is a suggestion
 
-The guided first run — "which of the agent CLIs on this machine do you use", then
-the two "About you" questions — is gated on **one persisted field**,
-`AppConfig.firstRun.status` in `<STATION_HOME>/config/app.json`, and rendered as
-a dialog **on Home**.
+First run has no wizard, launcher card, "Set up Station" card or coachmark tour.
+Home is the first-run surface. Under the message field it lists what Station
+found on the computer it runs on, with the one step each row needs: **Sign in**
+for an installed engine that is signed out, **Add** for one that is detected but
+not connected, or a plain state. Two plain links go on: **Add a project** and
+**Connect something else**. Customize › Engines is where setup lives afterwards.
+See [the first-run design](first-release-first-run.md).
 
-**Why not readiness.** The run used to activate from `sawSetupLauncher`: only a
-session that had SEEN the connect launcher counted as a first run. The
-launcher's own visibility is `shouldShowSetupBanner(status)`, and
-`setupBannerVariant` returns `hidden` as soon as **any** external engine reports
-`ready` — so on a machine with `claude` or `codex` installed the launcher never
-appeared and the entire guided run never ran (proved twice at runtime against
-fresh homes). `/api/system/status` also flaps between `cannot_verify` and
-`ready` under load, so a page load that landed in the `cannot_verify` window did
-start the run: about ten seconds in, as a bottom-right notice-layer card, on
-whatever route the user happened to be on, above modal scrims and the command
-palette. A readiness probe is not a fact about a home, and it cannot be made
-into one.
+**The principle kept: a detected engine is a suggestion, and nothing is written
+until the person explicitly adds it.** The detection rule in section 1 still
+holds: observing the computer never writes. The retired wizard broke the
+principle in its own way. It pre-ticked every detected engine ("Connect and set
+up 8") and wrote one Agent per engine as a batch, so a person who only meant to
+continue left with eight Agents they never chose, and "Set up" meant a
+housekeeping step nobody could reason about. It also dead-ended: the batch
+stayed on its first step after a partial failure, and "Continue without them"
+closed it. Home writes nothing on render. **Add** is the one explicit act: it
+connects the detected engine and creates its Agent through the same find-or-create
+route as the New Chat picker's per-row Enable, so a second device or a second
+choice adds no duplicate.
 
-**The states, and what each means.**
+**A row never claims more than Station verified.** **Signed in** appears only
+when the engine's own sign-in check says so (its met `<command>-auth`
+prerequisite). An engine that is ready but has no sign-in check Station can run
+reads **Sign-in not checked**, with the reason, and is never shown as signed in.
+The share of the week's allowance left is shown only for Claude Code and Codex,
+and only when the provider reports a week-long window.
 
-| `firstRun` | Means | Home |
-| --- | --- | --- |
-| absent | This home's config predates the field — it has already been in use | Nothing |
-| `pending` | The home was created and nobody has answered yet | Card opens setup on request |
-| `skipped` | Offered, and deferred with "Not now" | Card only |
-| `completed` | Answered | Nothing |
+**Why the old gate is gone.** The guided run activated from `sawSetupLauncher`,
+then from `AppConfig.firstRun.status`, and rendered as a dialog and then a
+tour that followed the person between pages: it stayed on step 1 after
+"Set up 8", and the tour redirected Home to Notifications until it was skipped.
+A readiness probe is not a fact about a home, and a first-run surface that opens
+itself over the page cannot be made to stay out of the way. Home reads what is
+true now and offers it; it opens nothing.
 
-`pending` is written in exactly one place: the branch of `loadAppConfigFile` that
-runs when there is no `config/app.json` at all, i.e. for a home being created
-right now. It is deliberately **not** back-filled onto an existing home — that
-would claim a Station already in use had never been set up, and re-run the
-chapter on every upgrade. `resolveFirstRunOffer`
-(`src-ui/src/components/first-run/first-run-gate.ts`) is the single read, and it
-fails closed for absent and for any status this build does not recognise.
-
-**Placement.** `FirstRunHomeChapter` is mounted by `HomeView`, so it cannot
-render on another route and cannot outlive the route the user left. It renders
-through the shared `Dialog`, the same title, spacing and scrim as Station's
-other dialogs, at `--layer-dialog` with `ResponsiveDialogSurface`'s focus trap
-and Escape handling — never the notice layer, and never its own panel or
-placement CSS. Its controls are the
-shared `Checkbox` and `editor-btn`/`editor-btn--primary`; the amber primary and
-the raw OS checkboxes are gone. A row Station cannot act on renders as a state
-and a reason rather than as a disabled control, so the reason stays in the
-document instead of behind a skipped tab stop.
-
-**Ordering.** Home leaves setup and usage sharing available as separate
-actions. The connect launcher offers help when the Station needs an engine
-connection. Opening setup or dismissing usage sharing leaves the saved
-connection and Home layout intact.
-
-**Enabling the engines.** Every ticked row goes through the one server path the
-New Chat picker's per-row Enable uses: `POST /api/agents/materialize-engine`
-with the engine's connection id and nothing else (archive#3627). The chapter
-builds no draft and invents no name — it used to, and "Set up 2" then produced
-rows the picker's own Enable could not recognise as the same thing. Because the
-endpoint is find-or-create, a second confirm or a second device adds no
-duplicate, and its `created` flag is what lets the report distinguish "set up as
-X" from "already set up as X" without a second read.
-
-**Ending it.** "Not now" writes `skipped` and Home keeps offering the chapter
-from a card in the page (not a floating one) until it is completed. Completing
-writes `completed` and hands off to the tour, which `FirstRunFlow` still owns —
-the tour is the one genuinely cross-route part of the guided run, because it
-anchors coachmarks over real surfaces, and it is only ever entered on request.
-
-**Completion is derived from the outcome, never from reaching the end.** A batch
-in which any selected engine FAILED to materialise is not offered a plain
-"Continue": the report's two exits are "Retry" — which re-plans only the
-engines that failed — and "Continue without them", which writes `skipped` and
-leaves the Home card offering the run again. `completed` is written only when
-every selected engine was materialised (or none was selected); a warned
-materialisation counts, because the Agent saved and the user now has it. The
-questions are not even reachable from a failed batch, so the code path that
-writes `completed` cannot be entered over engines that do not exist.
+**What the record still is.** `AppConfig.firstRun.status` is still written
+`pending` when a home is created and still moves only through
+`POST /config/first-run`. Home no longer reads it, and nothing in Home writes
+it. Starter Work launches still require `completed`
+([starter work](../guides/starter-work.md)).
 
 ## 5. Capability passthrough to External agents
 
