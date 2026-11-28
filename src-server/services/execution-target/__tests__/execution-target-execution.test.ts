@@ -1781,16 +1781,14 @@ describe('executeForegroundMessage', () => {
   test('reuses the exact conversation worktree for a child without provisioning or taking cleanup ownership', async () => {
     const repoPath = createRepo();
     const deps = dependencies();
-    const worktree: WorktreeSessionMetadata = {
-      mode: 'worktree',
-      path: repoPath,
-      branch: 'station/session/conversation-existing',
+    const service = new WorktreeProvisioningService();
+    const worktree = await service.provision({
       repoPath,
-      baseRef: 'HEAD',
-      cleanupPolicy: 'preserve',
-      preserveOnFailure: true,
-      createdAt: '2026-08-24T00:00:00.000Z',
-    };
+      threadId: 'conversation:existing',
+      providerKind: 'station-agent',
+      isolation: { mode: 'worktree' },
+    });
+    if (!worktree) throw new Error('The test worktree was not provisioned.');
     deps.getProject = vi.fn(async () => ({
       workingDirectory: repoPath,
       defaultWorkspaceIsolation: 'worktree' as const,
@@ -1844,6 +1842,7 @@ describe('executeForegroundMessage', () => {
         }),
       );
     } finally {
+      await service.discardUnstarted(worktree);
       rmSync(repoPath, { recursive: true, force: true });
     }
   });

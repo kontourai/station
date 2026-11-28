@@ -130,7 +130,7 @@ import {
   tenantExecutionContextOutcomes,
   turnProvenanceProjections,
 } from '../../../telemetry/metrics.js';
-import { execGitSync } from '../../../utils/git-exec.js';
+import { execGit, execGitSync } from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { LOG_BINDING_KEYS } from '../../../utils/logger-correlation.js';
 import { AgentPolicyService } from '../../agents/agent-policy-service.js';
@@ -20368,6 +20368,43 @@ describe('OrchestrationService', () => {
       /bound to project 'missing-project', which this Station does not have/,
     );
     expect(claude.startSession).not.toHaveBeenCalled();
+  });
+
+  test('refuses a worktree start without a provisioned cwd and preserves the base checkout', async () => {
+    const projectDir = join(tmp, 'worktree-required');
+    mkdirSync(projectDir);
+    const git = async (...args: string[]) =>
+      (await execGit(args, { cwd: projectDir })).stdout;
+    await git('init', '--quiet');
+    await git('-c', 'user.name=Station Test', '-c', 'user.email=test@example.com',
+      'commit', '--allow-empty', '-m', 'base');
+    const head = await git('rev-parse', 'HEAD');
+    const status = await git('status', '--porcelain');
+    configuredProjects.push({
+      slug: 'worktree-required',
+      workingDirectory: projectDir,
+    });
+
+    const outcome = await service.sessionCommands.execute(
+      {
+        type: 'start-session',
+        input: {
+          threadId: 'worktree-required-thread',
+          provider: 'claude',
+          workspaceIsolation: { mode: 'worktree' },
+          metadata: { projectSlug: 'worktree-required' },
+        },
+      },
+      {},
+    );
+
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({
+      status: 'rejected',
+      code: 'worktree_unavailable',
+    });
+    expect(await git('rev-parse', 'HEAD')).toBe(head);
+    expect(await git('status', '--porcelain')).toBe(status);
   });
 
   test('startSession keeps an explicit cwd inside the bound project (#686)', async () => {

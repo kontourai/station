@@ -1,6 +1,7 @@
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -545,6 +546,49 @@ describe('WorktreeProvisioningService', () => {
       policy: 'cleanup',
       terminal_state: 'completed',
     });
+  });
+
+  test('cancellation during checkout removes the new worktree and branch', async () => {
+    const repoPath = createRepo();
+    const worktreeBaseDir = join(
+      repoPath,
+      '..',
+      `${basename(repoPath)}-cancelled`,
+    );
+    tmpRoots.push(worktreeBaseDir);
+    const head = git(repoPath, ['rev-parse', 'HEAD']);
+    const status = git(repoPath, ['status', '--porcelain']);
+    const worktrees = git(repoPath, ['worktree', 'list', '--porcelain']);
+    const branches = git(repoPath, ['branch', '--list']);
+    const cancel = new AbortController();
+    const stopped = new Error('Stopped during checkout');
+    const service = new WorktreeProvisioningService({
+      run: (args, options) => {
+        const run = runRealGit(args, options);
+        if (args.includes('worktree') && args.includes('add'))
+          cancel.abort(stopped);
+        return run;
+      },
+    });
+
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'cancel-during-checkout',
+        providerKind: 'codex',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir, cleanupPolicy: 'preserve' },
+        },
+        signal: cancel.signal,
+      }),
+    ).rejects.toBe(stopped);
+
+    expect(readdirSync(worktreeBaseDir)).toEqual([]);
+    expect(git(repoPath, ['worktree', 'list', '--porcelain'])).toBe(worktrees);
+    expect(git(repoPath, ['branch', '--list'])).toBe(branches);
+    expect(git(repoPath, ['rev-parse', 'HEAD'])).toBe(head);
+    expect(git(repoPath, ['status', '--porcelain'])).toBe(status);
   });
 
   test('preserves failed worktrees when policy requires it', async () => {

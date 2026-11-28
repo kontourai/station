@@ -186,6 +186,10 @@ import {
 import type { TaskDispatchAgentStart } from '../services/projects/task-dispatcher.js';
 import type { TaskRoomInvocationAdmission } from '../services/projects/task-room-work-module.js';
 import {
+  WorktreeProvisioningService,
+  WorktreeUnavailableError,
+} from '../services/projects/worktree-provisioning-service.js';
+import {
   fetchRemoteStation,
   isRemoteStationTarget,
   type RemoteStationForwarder,
@@ -3618,6 +3622,11 @@ function assertSessionBinding(
       'The requested session belongs to a different environment, user, or delegation target',
     );
   }
+  if (
+    record(metadata?.workspaceIsolation).mode === 'worktree' &&
+    !metadata?.worktree
+  )
+    throw new WorktreeUnavailableError();
 }
 
 function delegationTargetBinding(
@@ -6282,20 +6291,8 @@ export async function delegateTask(
       input.target,
       resolverDependencies,
     );
-    // #484 receiver placement: a portable intent that resolves to worktree
-    // isolation refuses HERE — before any session exists, before any
-    // filesystem provisioning, and before any provider effect. This
-    // delegation path has no worktree provisioning owner (only the
-    // foreground execution path provisions, via `provisionProjectWorktree`),
-    // and the admitted coordinate names the shared repo path, so starting
-    // there would silently ignore the receiver operator's worktree policy
-    // while provisioning elsewhere would re-target the admission-bound
-    // checkout the effect guards verify. Full portable worktree support
-    // needs a later slice that provisions through the admission owners;
-    // until then the unsupported mode refuses with the existing typed
-    // `receiver_execution_unavailable` (same 403 + peer-hop mapping, no new
-    // code), never falls back to shared. `resolveTarget` above performed
-    // only handshake/agent reads — no effect to undo.
+    // Portable receiver admission binds the exact checkout. This path
+    // cannot move execution to a newly provisioned worktree.
     if (
       portableIntent &&
       receiverAdmission &&
@@ -6342,6 +6339,8 @@ export async function delegateTask(
           path: resolved.workspace.cwd,
         }
       : undefined;
+    let discardUnstartedWorktree: (() => Promise<void>) | undefined;
+    let releaseWorktreeStart: (() => void) | undefined;
     const create = async (sessionId: string): Promise<DelegatedTaskHandle> => {
       const resolvedCwd = resolved.workspace?.cwd;
       // #484 phase A: the server-minted admitted coordinate for the provider
@@ -6517,6 +6516,60 @@ export async function delegateTask(
         // check — and only "when checked": nothing fences later writers.
         if (preparedWorkspace)
           preparationReceipt = await checkPreparedCheckout();
+        const workspace = resolved.workspace;
+        let startCwd = resolvedCwd;
+        let startSignal = group?.signal;
+        let worktree: Awaited<
+          ReturnType<WorktreeProvisioningService['provision']>
+        > = null;
+        let executionWorkspace:
+          | Awaited<ReturnType<typeof captureExecutionWorkspaceBinding>>
+          | undefined;
+        if (
+          workspace?.kind === 'project' &&
+          workspace.workspaceIsolation.mode === 'worktree'
+        ) {
+          if (receiverEffectAdmission || input.taskRoomInvocationAdmission)
+            throw new WorktreeUnavailableError();
+          if (!startSignal && readAuthority.userId) {
+            const cancel = orchestrationService.registerWorktreeStartCancel?.(
+              sessionId,
+              readAuthority.userId,
+              readAuthority.tenantExecutionContext,
+              input.clientTurnId,
+            );
+            startSignal = cancel?.signal;
+            releaseWorktreeStart = cancel?.release;
+          }
+          const provisioner = new WorktreeProvisioningService();
+          try {
+            worktree = await provisioner.provision({
+              repoPath: workspace.cwd,
+              threadId: sessionId,
+              providerKind: resolved.provider,
+              isolation: workspace.workspaceIsolation,
+              signal: startSignal,
+            });
+            if (!worktree) throw new WorktreeUnavailableError();
+            const created = worktree;
+            discardUnstartedWorktree = () =>
+              provisioner.discardUnstarted(created);
+            startSignal?.throwIfAborted();
+            executionWorkspace = await captureExecutionWorkspaceBinding({
+              threadId: sessionId,
+              ownerThreadId: sessionId,
+              projectSlug: workspace.projectSlug,
+              cwd: worktree.path,
+              worktree,
+            });
+            startCwd = worktree.path;
+          } catch (cause) {
+            if (startSignal?.aborted && cause === startSignal.reason)
+              throw cause;
+            throw new WorktreeUnavailableError(cause);
+          }
+        }
+        startSignal?.throwIfAborted();
         // #485: from this point the invocation may happen — classification
         // below (and in the outer catch) flips to `unresolved`.
         attemptStartInvoked = true;
@@ -6531,8 +6584,8 @@ export async function delegateTask(
               provider: resolved.provider,
               // Durable Tasks must retain the native transcript their resume cursor names.
               persistSession: true,
-              ...(group ? { signal: group.signal } : {}),
-              ...(resolvedCwd ? { cwd: resolvedCwd } : {}),
+              ...(startSignal ? { signal: startSignal } : {}),
+              ...(startCwd ? { cwd: startCwd } : {}),
               ...(resolved.workspace?.kind === 'project'
                 ? { workspaceIsolation: resolved.workspace.workspaceIsolation }
                 : {}),
@@ -6561,6 +6614,7 @@ export async function delegateTask(
                 environmentId: target.environmentId,
                 environmentName: target.environmentName,
                 taskId: sessionId,
+                ...(worktree ? { worktree } : {}),
                 ...(project?.slug ? { projectSlug: project.slug } : {}),
                 // Preserve the resolved creation policy for continuation. The
                 // current Project default cannot certify an earlier launch.
@@ -6611,10 +6665,15 @@ export async function delegateTask(
               environmentId: target.environmentId,
             },
             resourceAdmissionIntent: 'delegated_background',
-            ...(group
+            ...(executionWorkspace ? { executionWorkspace } : {}),
+            ...(group || worktree
               ? {
-                  beforeProviderStart: (threadId: string) =>
-                    assertGroupDispatch(threadId, input.clientTurnId),
+                  beforeProviderStart: (threadId: string) => {
+                    if (group)
+                      assertGroupDispatch(threadId, input.clientTurnId);
+                    discardUnstartedWorktree = undefined;
+                    releaseWorktreeStart?.();
+                  },
                 }
               : {}),
             // #3323: stamped beside `delegation` after the reserved-key strip.
@@ -6650,6 +6709,8 @@ export async function delegateTask(
               : {}),
           },
         );
+        if (started.status === 'accepted' || started.status === 'indeterminate')
+          discardUnstartedWorktree = undefined;
         await recordCreateRequestStartResult(sessionId, started.status);
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
@@ -6868,8 +6929,24 @@ export async function delegateTask(
       input,
       readAuthority,
       attemptClaim?.taskId,
-      create,
-      async (id) => orchestrationService.hasSessionStartRecord(id),
+      async (id) => {
+        try {
+          return await create(id);
+        } catch (error) {
+          try {
+            await discardUnstartedWorktree?.();
+          } catch (cause) {
+            throw new AggregateError(
+              [error, cause],
+              'Could not remove the unstarted worktree.',
+            );
+          }
+          throw error;
+        } finally {
+          releaseWorktreeStart?.();
+        }
+      },
+      (id) => orchestrationService.hasSessionStartRecord(id),
     );
   } catch (attemptError) {
     // This local service's rejection must identify this exact command/thread;
@@ -7186,6 +7263,20 @@ export async function executeExecutionTargetMessage(
     acpApprovalControl: (connectionId) =>
       // A service without ACP connections (or a narrowed test double) answers none.
       orchestrationService.acpApprovalControlOf?.(connectionId),
+    ...(input.userId && !input.automaticBackground && !input.ephemeral
+      ? {
+          registerWorktreeStartCancel: (
+            threadId: string,
+            clientTurnId: string | undefined,
+          ) =>
+            orchestrationService.registerWorktreeStartCancel?.(
+              threadId,
+              input.userId!,
+              readAuthority.tenantExecutionContext,
+              clientTurnId,
+            ),
+        }
+      : {}),
     ...(admission
       ? {
           admitWorktreeProvisioning: (

@@ -388,6 +388,7 @@ import {
   TASK_BRIEF_MAX_CHARS,
   TASK_BRIEF_VERSION,
 } from '../projects/task-brief.js';
+import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
@@ -706,6 +707,7 @@ interface EngineStartTarget {
 
 interface EngineStartCancel extends EngineStartTarget {
   controller: AbortController;
+  provisioningWorktree?: true;
   /** A fresh start's owner; absent when a Session record answers for it. */
   owner?: PendingStartOwner;
 }
@@ -2278,6 +2280,7 @@ async function resolveStartSessionCwd(
    * a session with no recorded folder keeps the home default.
    */
   noProjectChatFolder?: () => Promise<string | undefined>,
+  worktreeCwd?: string,
 ): Promise<ProviderSessionStartInput> {
   const rawProjectSlug = input.metadata?.projectSlug;
   const projectSlug =
@@ -2341,7 +2344,22 @@ async function resolveStartSessionCwd(
       suppliedCwd = canonicalPath(suppliedCwd);
   }
 
-  const cwd = suppliedCwd ?? projectCwd;
+  let cwd: string | undefined;
+  if (input.workspaceIsolation?.mode === 'worktree') {
+    cwd = worktreeCwd;
+    if (
+      !cwd ||
+      cwd !== suppliedCwd ||
+      !existsSync(cwd) ||
+      (projectCwd &&
+        (cwd === projectCwd ||
+          (existsSync(projectCwd) &&
+            canonicalPath(cwd) === canonicalPath(projectCwd))))
+    )
+      throw new WorktreeUnavailableError();
+  } else {
+    cwd = suppliedCwd ?? projectCwd;
+  }
   if (!cwd) {
     // archive#1023: never inherit the server process's cwd — on a desktop install
     // that happened to be $HOME, but from a dev checkout or a service it is
@@ -9669,9 +9687,11 @@ export class OrchestrationService {
             confinementPlan: _untrustedConfinementPlan,
             ...publicStartInput
           } = input as ProviderSessionStartInput;
-          const admittedStartWorkspace =
+          const admittedWorktree =
             internal?.foregroundInvocationAdmission?.provisionedWorkspace ??
-            readExecutionWorkspaceBinding(internal?.executionWorkspace) ??
+            readExecutionWorkspaceBinding(internal?.executionWorkspace);
+          const admittedStartWorkspace =
+            admittedWorktree ??
             internal?.receiverExecutionAdmission?.admitted ??
             (await this.retainedSessionAdmittedWorkspace(publicStartInput)) ??
             (await this.adoptedChildAdmittedWorkspace(publicStartInput));
@@ -9696,6 +9716,7 @@ export class OrchestrationService {
             admittedStartWorkspace,
             this.options.resolveProjectSessionDirectory,
             () => this.noProjectChatFolder(publicStartInput.threadId),
+            admittedWorktree?.cwd,
           );
           // Station #90 lane D (D5): record the Project's local id beside its
           // slug, from this Station's own project list, never from input.
@@ -10264,6 +10285,7 @@ export class OrchestrationService {
       },
       publicSession: publicProviderSession,
       isRejectedError: (error) =>
+        error instanceof WorktreeUnavailableError ||
         error instanceof ModelLaunchPlanUnavailableError ||
         // The adapter settled the start itself: the engine refused it and
         // nothing of it is left to inspect.
@@ -12390,6 +12412,16 @@ export class OrchestrationService {
           // pending cancel below still covers a start already past
           // admission, so the answer stays `pending-turn-start`.
           pendingStart?.controller.abort(new EngineStartCancelledError());
+          if (pendingStart?.provisioningWorktree) {
+            this.persistReceipt(receipt);
+            return {
+              receipt,
+              result: {
+                outcome: 'pending-turn-start',
+                threadId: command.threadId,
+              },
+            };
+          }
           // archive#3493 residual 1: mid-materialisation there IS work to
           // cancel — the turn that triggered the start is about to be
           // announced, and the dormant branch would answer `no-active-turn`
@@ -14354,13 +14386,23 @@ export class OrchestrationService {
   ): Promise<{ projectSlug: string; cwd: string } | undefined> {
     const store = this.options.eventStore;
     const resolveDirectory = this.options.resolveProjectSessionDirectory;
-    if (!store || !resolveDirectory) return undefined;
+    if (!store) return undefined;
     const conversationId =
       store.conversationForSession(threadId)?.conversationId ?? threadId;
     const metadata = this.firstStartedMetadataOfThread(conversationId);
     const localProjectId = metadata?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
     const projectSlug = metadata?.projectSlug;
     const cwd = store.readSessionByThread(conversationId)?.cwd;
+    const isolation = metadata?.workspaceIsolation;
+    if (
+      typeof isolation === 'object' &&
+      isolation !== null &&
+      'mode' in isolation &&
+      isolation.mode === 'worktree' &&
+      !metadata?.worktree
+    )
+      throw new WorktreeUnavailableError();
+    if (!resolveDirectory) return undefined;
     if (
       metadata?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] === true &&
       typeof projectSlug === 'string'
@@ -19025,11 +19067,29 @@ export class OrchestrationService {
     );
   }
 
+  registerWorktreeStartCancel(
+    threadId: string,
+    userId: string,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    clientTurnId: string | undefined,
+  ): { signal: AbortSignal; release: () => void } {
+    if (this.engineStartCancels.has(threadId))
+      throw new WorktreeUnavailableError(
+        new Error('A start is already pending for this Session.'),
+      );
+    return this.registerEngineStartCancel(
+      threadId,
+      undefined,
+      { userId, tenantExecutionContext },
+      { clientTurnId, provisioningWorktree: true },
+    );
+  }
+
   private registerEngineStartCancel(
     threadId: string,
     signal: AbortSignal | undefined,
     owner?: PendingStartOwner,
-    target: EngineStartTarget = {},
+    target: EngineStartTarget & { provisioningWorktree?: true } = {},
   ): { signal: AbortSignal; release: () => void } {
     const cancel: EngineStartCancel = {
       ...target,

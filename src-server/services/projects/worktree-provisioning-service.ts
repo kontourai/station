@@ -39,11 +39,26 @@ import {
 
 export type WorktreeTerminalState = 'completed' | 'failed' | 'cancelled';
 
+export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
+
+export class WorktreeUnavailableError extends Error {
+  readonly code = WORKTREE_UNAVAILABLE_CODE;
+
+  constructor(cause?: unknown) {
+    super(
+      `${WORKTREE_UNAVAILABLE_CODE}: ${cause instanceof Error ? cause.message : 'The Project worktree is unavailable.'}`,
+      { cause },
+    );
+    this.name = 'WorktreeUnavailableError';
+  }
+}
+
 export interface WorktreeProvisionRequest {
   repoPath: string;
   threadId: string;
   providerKind: EngineId;
   isolation?: WorkspaceIsolationConfig;
+  signal?: AbortSignal;
 }
 
 /** #4507: provisioning a Task-owned worktree, one per Task. */
@@ -1659,7 +1674,14 @@ export class WorktreeProvisioningService {
         repoPath: request.repoPath,
         ownerKey: request.threadId,
         policy: validateWorktreePolicy(request.isolation.policy),
+        signal: request.signal,
       });
+      // Let Git finish and settle its registration before compensating
+      // cancellation. Killing worktree add can leave half-written Git state.
+      if (request.signal?.aborted) {
+        await this.discardUnstarted(metadata);
+        request.signal.throwIfAborted();
+      }
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
         provider_kind: request.providerKind,
@@ -1678,6 +1700,17 @@ export class WorktreeProvisioningService {
         provider_kind: request.providerKind,
       });
     }
+  }
+
+  async discardUnstarted(metadata: WorktreeSessionMetadata): Promise<void> {
+    await this.cleanup({
+      metadata: {
+        ...metadata,
+        cleanupPolicy: 'cleanup',
+        preserveOnFailure: false,
+      },
+      terminalState: 'cancelled',
+    });
   }
 
   async preserve(request: WorktreeCleanupRequest): Promise<'preserved'> {
@@ -1964,8 +1997,10 @@ export class WorktreeProvisioningService {
      * --force` reuses that one registration instead of refusing it.
      */
     reuseOwnMissingPath?: boolean;
+    signal?: AbortSignal;
   }): Promise<WorktreeSessionMetadata> {
-    const policy = request.policy;
+    const { policy, signal } = request;
+    signal?.throwIfAborted();
     // The Project's folder is member-writable: a `.git` file there can name
     // any repository on this computer, and provisioning would branch and
     // check out whichever one git finds. Only the folder's own repository
@@ -2067,6 +2102,7 @@ export class WorktreeProvisioningService {
           'The repository changed while Station was preparing the worktree',
         );
       }
+      signal?.throwIfAborted();
       try {
         await this.git.run(
           reattach
