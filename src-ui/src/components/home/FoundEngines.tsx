@@ -6,7 +6,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -36,7 +36,6 @@ export function useFoundEngines(enabled = true) {
     ? buildFoundEngines({
         connections: connections.data,
         detected: status?.externalEngines ?? [],
-        hostName,
       })
     : [];
   return {
@@ -73,19 +72,26 @@ function AllowanceLeft({
     usage.data?.status === 'ok'
       ? weeklyAllowanceLeft(usage.data.windows)
       : undefined;
+  // The allowance is read with the subscription sign-in credential (an API
+  // key cannot answer it), so a successful read is what names the subscription.
   return left === undefined ? null : (
-    <p className="home-found__detail">{left}% of this week left</p>
+    <p className="home-found__detail">
+      Signed in with your {row.subscription} subscription · {left}% of this week
+      left
+    </p>
   );
 }
 
 function FoundEngineRow({
   row,
+  hostName,
   isDefault,
   onSignIn,
   onAdd,
   adding,
 }: {
   row: FoundEngine;
+  hostName: string;
   isDefault: boolean;
   onSignIn: () => void;
   onAdd: () => void;
@@ -109,6 +115,11 @@ function FoundEngineRow({
         ) : row.detail ? (
           <p className="home-found__detail">{row.detail}</p>
         ) : null}
+        {row.signInCommand && (
+          <p className="home-found__detail">
+            To sign in, run <code>{row.signInCommand}</code> on {hostName}.
+          </p>
+        )}
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
@@ -168,6 +179,11 @@ export function FoundEngines({
   )?.execution?.agentConnectionId;
 
   const { rows } = found;
+  // The plain ways on, in order; a further link slots in here.
+  const links = [
+    { label: 'Add a project', onSelect: onAddProject },
+    { label: 'Connect something else', onSelect: onConnectElse },
+  ];
   return (
     <section
       className="home-found"
@@ -189,6 +205,7 @@ export function FoundEngines({
             <FoundEngineRow
               key={`${row.step === 'add' ? 'add' : 'connection'}:${row.id}`}
               row={row}
+              hostName={found.hostName}
               isDefault={row.step !== 'add' && row.id === defaultConnectionId}
               onSignIn={() => setSigningIn(row)}
               adding={addingId === row.id}
@@ -211,12 +228,18 @@ export function FoundEngines({
       ) : null}
       {addError && <p role="alert">{addError}</p>}
       <nav className="home-found__links" aria-label="Next steps">
-        <Button variant="link" onClick={onAddProject}>
-          Add a project
-        </Button>
-        <Button variant="link" onClick={onConnectElse}>
-          Connect something else
-        </Button>
+        {links.map((link, index) => (
+          <Fragment key={link.label}>
+            {index > 0 && (
+              <span className="home-found__dot" aria-hidden="true">
+                ·
+              </span>
+            )}
+            <Button variant="link" onClick={link.onSelect}>
+              {link.label}
+            </Button>
+          </Fragment>
+        ))}
       </nav>
       {signingIn && (
         <Dialog

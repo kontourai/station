@@ -17,6 +17,14 @@
       "route": "/settings?view=account-preferences&highlight=chat-default-send-mode"
     },
     {
+      "id": "about-you",
+      "label": "About you",
+      "help": "Optional. Added to the context of chats on Station’s own engine.",
+      "scope": "station",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=about-you"
+    },
+    {
       "id": "personal-codex-approval",
       "label": "New Codex chats",
       "scope": "account",

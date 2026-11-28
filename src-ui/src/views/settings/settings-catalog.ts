@@ -1057,6 +1057,9 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'deployed-build': 'informational',
   'message-context': 'temporary',
   'mobile-pairing': 'informational',
+  // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
+  // sits on the account preferences page until Settings › Account exists.
+  'about-you': 'station',
 };
 
 /**
@@ -1142,10 +1145,10 @@ function scopeForEntry(
   section: SettingsSectionId,
   configKeys: readonly string[] | undefined,
 ): NonNullable<SettingsCatalogEntry['scope']> {
-  if (section === 'account-preferences' || id === 'smooth-answer-reveal')
-    return 'account';
   const override = SETTING_SCOPE_OVERRIDES[id];
   if (override) return override;
+  if (section === 'account-preferences' || id === 'smooth-answer-reveal')
+    return 'account';
   const declaredKey = configKeys?.[0];
   const declared = declaredKey
     ? SCOPE_BY_CONFIG_KEY.get(declaredKey)

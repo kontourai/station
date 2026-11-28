@@ -124,7 +124,6 @@ describe('buildFoundEngines', () => {
     buildFoundEngines({
       connections,
       detected: found,
-      hostName: 'Studio Mac',
     });
 
   test('ready: a verified sign-in is Signed in, and only Claude Code and Codex carry an allowance', () => {
@@ -152,9 +151,43 @@ describe('buildFoundEngines', () => {
   test('a sign-in sheet is offered only where the sign-in routes serve the engine', () => {
     const [claude] = rows([SIGNED_OUT_CLAUDE]);
     const [goose] = rows([SIGNED_OUT_ACP]);
-    // Claude Code and Codex are native adapters: no sheet for their default account.
+    // Claude Code and Codex are native adapters: no sheet for their default
+    // account, so the row gives the engine's own command instead.
     expect(claude.signInSheet).toBeUndefined();
+    expect(claude.signInCommand).toBe('claude auth login');
     expect(goose).toMatchObject({ step: 'sign-in-needed', signInSheet: true });
+    expect(goose.signInCommand).toBeUndefined();
+  });
+
+  test('Codex gives its own sign-in command', () => {
+    const [codex] = rows([
+      connection({
+        id: 'codex',
+        name: 'Codex',
+        status: 'error',
+        prerequisites: [
+          prerequisite('codex-cli', 'installed'),
+          prerequisite('codex-auth', 'missing'),
+        ],
+      }),
+    ]);
+    expect(codex.signInCommand).toBe('codex login');
+  });
+
+  test('only Claude Code and Codex read Signed in: another verified engine is ready, with no pill', () => {
+    const [other] = rows([
+      connection({
+        id: 'goose',
+        name: 'Goose',
+        type: 'acp',
+        prerequisites: [
+          prerequisite('goose-cli', 'installed'),
+          prerequisite('goose-auth', 'installed'),
+        ],
+      }),
+    ]);
+    expect(other.step).toBe('ready');
+    expect(other.allowanceEngine).toBeUndefined();
   });
 
   test('not checked: a ready engine with no sign-in check is never shown as signed in', () => {
@@ -175,7 +208,7 @@ describe('buildFoundEngines', () => {
     expect(result[1]).toMatchObject({
       id: 'kiro',
       registryEntryId: 'kiro',
-      detail: expect.stringContaining('Studio Mac'),
+      detail: 'Installed. Not added yet, so it can’t run chats.',
     });
   });
 
@@ -227,7 +260,7 @@ describe('buildFoundEngines', () => {
 describe('foundEnginesLede', () => {
   const lede = (...connections: AgentConnectionView[]) =>
     foundEnginesLede(
-      buildFoundEngines({ connections, detected: [], hostName: 'Studio Mac' }),
+      buildFoundEngines({ connections, detected: [] }),
       'Studio Mac',
     );
 
@@ -240,6 +273,42 @@ describe('foundEnginesLede', () => {
   test('says how many need a sign-in when one does', () => {
     expect(lede(SIGNED_IN_CODEX, SIGNED_OUT_CLAUDE, UNCHECKED_OPENCODE)).toBe(
       'Station found three coding engines on Studio Mac. One needs you to sign in.',
+    );
+  });
+
+  test('with nothing able to run and an Add row, the lede points at Add', () => {
+    const rowsWithAdd = buildFoundEngines({
+      connections: [SIGNED_OUT_ACP],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    // One needs a sign-in, so that is what is said while it is the open step.
+    expect(foundEnginesLede(rowsWithAdd, 'Studio Mac')).toContain(
+      'One needs you to sign in.',
+    );
+    const onlyAdd = buildFoundEngines({
+      connections: [],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    expect(foundEnginesLede(onlyAdd, 'Studio Mac')).toBe(
+      'Station found one coding engine on Studio Mac. Add one to start.',
+    );
+  });
+
+  test('with nothing able to run and no Add row, the lede does not promise one', () => {
+    const off = buildFoundEngines({
+      connections: [
+        connection({
+          id: 'codex',
+          name: 'Codex',
+          enabled: false,
+          status: 'disabled' as never,
+          prerequisites: [prerequisite('codex-cli', 'installed')],
+        }),
+      ],
+      detected: [],
+    });
+    expect(foundEnginesLede(off, 'Studio Mac')).toBe(
+      'Station found one coding engine on Studio Mac. None of them can run chats yet.',
     );
   });
 

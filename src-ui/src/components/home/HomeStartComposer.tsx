@@ -40,7 +40,10 @@ import {
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import { StartStationControl } from '../chat-start/StartStationControl';
+import {
+  StartStationControl,
+  useStartStationChoice,
+} from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
   appendDictation,
@@ -563,6 +566,14 @@ export function HomeStartComposer({
     !modelsFetching &&
     (agent ? agentRunnability(agent).runnable : noAgentToOffer);
 
+  const { choosable: stationChoosable } = useStartStationChoice({
+    environmentId: agent
+      ? start.modelChoiceFor(agent)?.environmentId
+      : undefined,
+    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
+    canChoose: Boolean(agent),
+    projectSelected: Boolean(viewModel.selectedProject),
+  });
   const firstHeading = firstSession
     ? 'Start your first conversation'
     : undefined;
@@ -573,6 +584,8 @@ export function HomeStartComposer({
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
         lede={firstSession ? lede : undefined}
+        firstRun={firstSession}
+        hideLocation={firstSession && !stationChoosable}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {
@@ -592,6 +605,7 @@ export function HomeStartComposer({
             defaultEnvironment={viewModel.selectedProject?.defaultEnvironment}
             canChoose={Boolean(agent)}
             projectSelected={Boolean(viewModel.selectedProject)}
+            hideWhenFixed={firstSession}
             disabled={
               pending ||
               contextPending ||

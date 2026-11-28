@@ -215,8 +215,13 @@ describe('Home — what Station found', () => {
     expect(rows[0].textContent).toContain('Claude Code');
     expect(rows[0].textContent).toContain('Default for new chats');
     expect(rows[0].textContent).toContain('Signed in');
-    expect(rows[0].textContent).toContain('62% of this week left');
+    expect(rows[0].textContent).toContain(
+      'Signed in with your Claude subscription · 62% of this week left',
+    );
     expect(rows[1].textContent).toContain('Codex');
+    expect(rows[1].textContent).toContain(
+      'Signed in with your ChatGPT subscription',
+    );
     expect(rows[1].textContent).not.toContain('Default for new chats');
     // No Sign in button on a signed-in row.
     expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
@@ -250,6 +255,38 @@ describe('Home — what Station found', () => {
     );
     expect(row.textContent).not.toContain('Signed in');
     expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
+    // The row's one step is the engine's own command, on the named machine.
+    expect(row.textContent).toContain(
+      'To sign in, run codex login on Studio Mac.',
+    );
+    expect(row.querySelector('code')?.textContent).toBe('codex login');
+    // No claim to re-check: the read may serve a cached sign-in answer.
+    expect(screen.queryByRole('button', { name: /check again/i })).toBeNull();
+  });
+
+  test('an allowance that cannot be read leaves only the Signed in pill, with no subscription claim', () => {
+    sdk.connections = [CLAUDE_SIGNED_IN];
+    sdk.usageWindows = undefined;
+    render(<Harness />);
+    const row = screen.getByRole('listitem');
+    expect(row.textContent).toContain('Signed in');
+    expect(row.textContent).not.toContain('subscription');
+  });
+
+  test('only Claude Code and Codex read Signed in', () => {
+    sdk.connections = [
+      engine({
+        id: 'goose',
+        name: 'Goose',
+        type: 'acp',
+        prerequisites: [
+          prerequisite('goose-cli', 'installed'),
+          prerequisite('goose-auth', 'installed'),
+        ],
+      }),
+    ];
+    render(<Harness />);
+    expect(screen.getByRole('listitem').textContent).not.toContain('Signed in');
   });
 
   test('not checked: an engine Station cannot check says so, with the reason, and offers no sign-in', () => {
@@ -283,6 +320,9 @@ describe('Home — what Station found', () => {
     render(<Harness />);
 
     expect(sdk.add).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Installed. Not added yet, so it can’t run chats.'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     expect(sdk.add).toHaveBeenCalledTimes(1);
     expect(sdk.add.mock.calls[0][0]).toBe('kiro');
@@ -312,6 +352,10 @@ describe('Home — what Station found', () => {
       <Harness onAddProject={onAddProject} onConnectElse={onConnectElse} />,
     );
 
+    // A middot sits between the links (hidden from assistive technology).
+    expect(
+      screen.getByRole('navigation', { name: 'Next steps' }).textContent,
+    ).toBe('Add a project·Connect something else');
     fireEvent.click(screen.getByRole('button', { name: 'Add a project' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Connect something else' }),

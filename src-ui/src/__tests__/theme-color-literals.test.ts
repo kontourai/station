@@ -37,13 +37,11 @@ function findAll(css: string, pattern: RegExp): string[] {
 const CLEANED = [
   'index.css',
   'components/EnginePicker.css',
-  'components/OnboardingGate.css',
   'components/PathAutocomplete.css',
   'components/acp-connections/ACPConnections.css',
   'components/chat/ConversationHandoff.css',
   'components/chat/chat.css',
   'components/editor-controls.css',
-  'components/first-run/FirstRunHomeChapter.css',
   'components/modals/FolderBrowserModal.css',
   'components/modals/NewProjectModal.css',
   'components/voice/VoiceOrb.css',
@@ -95,7 +93,6 @@ describe('theme color literals', () => {
   });
 
   test.each([
-    'components/OnboardingGate.css',
     'components/EnginePicker.css',
     'views/skills-view.css',
   ])('%s carries no raw color at all', (relative) => {

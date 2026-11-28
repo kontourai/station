@@ -25,8 +25,10 @@ import {
 } from '../../views/connections-hub/connection-health';
 
 type FoundEngineStep =
-  /** Sign-in verified by the engine's own check. */
+  /** Claude Code or Codex, sign-in verified by the engine's own check. */
   | 'signed-in'
+  /** Another engine whose sign-in check is met: ready, with no pill. */
+  | 'ready'
   /** Installed, and the engine's check says it is not signed in. */
   | 'sign-in-needed'
   /** Ready to run, but Station has no way to check the sign-in. */
@@ -53,6 +55,13 @@ export interface FoundEngine {
    * run as native adapters and have none for their default account.
    */
   signInSheet?: boolean;
+  /**
+   * The engine's own terminal command, for a signed-out engine that has no
+   * sign-in sheet (Claude Code, Codex). Slice 1.9 replaces it with a button.
+   */
+  signInCommand?: string;
+  /** Whose subscription a successful allowance read proves. */
+  subscription?: 'Claude' | 'ChatGPT';
 }
 
 /**
@@ -73,6 +82,9 @@ export function engineSignInVerified(
   );
 }
 
+const SIGN_IN_COMMANDS = { claude: 'claude auth login', codex: 'codex login' };
+const SUBSCRIPTIONS = { claude: 'Claude', codex: 'ChatGPT' } as const;
+
 /** The fixed order new chats use: Claude Code, Codex, then the rest by name. */
 const ENGINE_ORDER = ['claude', 'codex'];
 
@@ -88,23 +100,29 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
     id: connection.id,
     name: connection.name,
     ...(engineId === 'claude' || engineId === 'codex'
-      ? { allowanceEngine: engineId }
+      ? { allowanceEngine: engineId, subscription: SUBSCRIPTIONS[engineId] }
       : {}),
   } satisfies Omit<FoundEngine, 'step'> as Omit<FoundEngine, 'step'>;
   if (health.verdict === 'ready') {
-    return engineSignInVerified(connection)
-      ? { ...base, step: 'signed-in' }
-      : {
-          ...base,
-          step: 'sign-in-not-checked',
-          detail: `Installed. Station can’t check ${connection.name}’s sign-in; if a chat fails, it will say why.`,
-        };
+    if (engineSignInVerified(connection))
+      return base.allowanceEngine
+        ? { ...base, step: 'signed-in' }
+        : { ...base, step: 'ready', detail: 'Ready to run chats.' };
+    return {
+      ...base,
+      step: 'sign-in-not-checked',
+      detail: `Installed. Station can’t check ${connection.name}’s sign-in; if a chat fails, it will say why.`,
+    };
   }
   if (health.label === 'Sign in required')
     return {
       ...base,
       step: 'sign-in-needed',
-      ...(connection.type === 'acp' ? { signInSheet: true } : {}),
+      ...(connection.type === 'acp'
+        ? { signInSheet: true }
+        : base.allowanceEngine
+          ? { signInCommand: SIGN_IN_COMMANDS[base.allowanceEngine] }
+          : {}),
       detail: 'Installed. Not signed in yet, so it can’t run chats.',
     };
   return {
@@ -121,11 +139,9 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
 export function buildFoundEngines({
   connections,
   detected,
-  hostName,
 }: {
   connections: readonly AgentConnectionView[];
   detected: readonly ExternalEngineReadinessProjection[];
-  hostName: string;
 }): FoundEngine[] {
   const rows: FoundEngine[] = connections
     .filter(
@@ -146,7 +162,7 @@ export function buildFoundEngines({
       name: entry.name,
       step: 'add',
       registryEntryId: entry.registryEntryId,
-      detail: `Found on ${hostName}. Station adds it only when you choose Add.`,
+      detail: 'Installed. Not added yet, so it can’t run chats.',
     });
   }
   return rows.sort((a, b) => {
@@ -185,7 +201,10 @@ export function foundEnginesLede(
   const found = `Station found ${count(rows.length)} coding ${
     rows.length === 1 ? 'engine' : 'engines'
   } on ${hostName}`;
-  const signedIn = rows.filter((row) => row.step === 'signed-in').length;
+  const signedIn = rows.filter(
+    (row) => row.step === 'signed-in' || row.step === 'ready',
+  ).length;
+  const addable = rows.filter((row) => row.step === 'add').length;
   const needsSignIn = rows.filter(
     (row) => row.step === 'sign-in-needed',
   ).length;
@@ -202,7 +221,10 @@ export function foundEnginesLede(
       rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
     }signed in. You can start right away.`;
   if (runnable > 0) return `${found}. You can start right away.`;
-  return `${found}. Add one to start.`;
+  // Only what a person can do is promised: Add exists only for a row that has it.
+  return addable > 0
+    ? `${found}. Add one to start.`
+    : `${found}. None of them can run chats yet.`;
 }
 
 /**

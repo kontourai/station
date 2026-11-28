@@ -75,3 +75,9 @@
   color: var(--k-negative);
   font-size: var(--k-text-sm);
 }
+.about-you__status {
+  min-height: var(--k-space-4);
+  margin: 0 0 var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
