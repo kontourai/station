@@ -69,6 +69,17 @@ const SIGNED_OUT_CLAUDE = connection({
     prerequisite('claude-auth', 'missing'),
   ],
 });
+// An engine reached as a local command, signed out by its own check.
+const SIGNED_OUT_ACP = connection({
+  id: 'goose',
+  name: 'Goose',
+  type: 'acp',
+  status: 'error',
+  prerequisites: [
+    prerequisite('goose-cli', 'installed'),
+    prerequisite('goose-auth', 'missing'),
+  ],
+});
 // Ready to run, with no sign-in check Station can make.
 const UNCHECKED_OPENCODE = connection({
   id: 'opencode',
@@ -130,12 +141,20 @@ describe('buildFoundEngines', () => {
     });
   });
 
-  test('needs sign-in: an engine whose own check says signed out offers Sign in, and is not signed in', () => {
+  test('needs sign-in: an engine whose own check says signed out is not signed in, and says so', () => {
     const [claude] = rows([SIGNED_OUT_CLAUDE]);
     expect(claude).toMatchObject({
       step: 'sign-in-needed',
       detail: 'Installed. Not signed in yet, so it can’t run chats.',
     });
+  });
+
+  test('a sign-in sheet is offered only where the sign-in routes serve the engine', () => {
+    const [claude] = rows([SIGNED_OUT_CLAUDE]);
+    const [goose] = rows([SIGNED_OUT_ACP]);
+    // Claude Code and Codex are native adapters: no sheet for their default account.
+    expect(claude.signInSheet).toBeUndefined();
+    expect(goose).toMatchObject({ step: 'sign-in-needed', signInSheet: true });
   });
 
   test('not checked: a ready engine with no sign-in check is never shown as signed in', () => {

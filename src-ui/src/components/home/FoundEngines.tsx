@@ -119,7 +119,7 @@ function FoundEngineRow({
         {row.step === 'sign-in-not-checked' && (
           <span className="home-found__pill">Sign-in not checked</span>
         )}
-        {row.step === 'sign-in-needed' && (
+        {row.step === 'sign-in-needed' && row.signInSheet && (
           <Button
             size="sm"
             onClick={onSignIn}

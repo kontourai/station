@@ -47,6 +47,12 @@ export interface FoundEngine {
   registryEntryId?: string;
   /** Engines with a sign-in check and an allowance meter. */
   allowanceEngine?: 'claude' | 'codex';
+  /**
+   * The engine has a sign-in sheet Station can open: the sign-in routes serve
+   * engines reached as local commands (ACP connections). Claude Code and Codex
+   * run as native adapters and have none for their default account.
+   */
+  signInSheet?: boolean;
 }
 
 /**
@@ -98,6 +104,7 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
     return {
       ...base,
       step: 'sign-in-needed',
+      ...(connection.type === 'acp' ? { signInSheet: true } : {}),
       detail: 'Installed. Not signed in yet, so it can’t run chats.',
     };
   return {

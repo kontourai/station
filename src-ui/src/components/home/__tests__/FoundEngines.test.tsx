@@ -127,6 +127,16 @@ const CODEX_SIGNED_OUT = engine({
     prerequisite('codex-auth', 'missing'),
   ],
 });
+const GOOSE_SIGNED_OUT = engine({
+  id: 'goose',
+  name: 'Goose',
+  type: 'acp',
+  status: 'error',
+  prerequisites: [
+    prerequisite('goose-cli', 'installed'),
+    prerequisite('goose-auth', 'missing'),
+  ],
+});
 const OPENCODE_UNCHECKED = engine({
   id: 'opencode',
   name: 'OpenCode',
@@ -212,21 +222,34 @@ describe('Home — what Station found', () => {
     expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
   });
 
-  test('needs sign-in: the row offers Sign in, opens the engine’s sign-in sheet, and the lede says one needs you', () => {
-    sdk.connections = [CLAUDE_SIGNED_IN, CODEX_SIGNED_OUT, OPENCODE_UNCHECKED];
+  test('needs sign-in: an engine with a sign-in sheet offers Sign in, opens that sheet, and the lede says one needs you', () => {
+    sdk.connections = [CLAUDE_SIGNED_IN, GOOSE_SIGNED_OUT, OPENCODE_UNCHECKED];
     render(<Harness />);
 
     expect(screen.getByTestId('lede').textContent).toBe(
       'Station found three coding engines on Studio Mac. One needs you to sign in.',
     );
     expect(screen.queryByTestId('sign-in-sheet')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Goose' }));
     expect(screen.getByTestId('sign-in-sheet').textContent).toBe(
-      'Sign-in sheet for codex',
+      'Sign-in sheet for goose',
     );
     expect(screen.getByRole('dialog').textContent).toContain(
-      'Sign in to Codex',
+      'Sign in to Goose',
     );
+  });
+
+  test('needs sign-in, no sheet: a native engine says it is not signed in and offers no button that would open nothing', () => {
+    sdk.connections = [CODEX_SIGNED_OUT];
+    render(<Harness />);
+
+    const row = screen.getByRole('listitem');
+    expect(row.textContent).toContain('Codex');
+    expect(row.textContent).toContain(
+      'Installed. Not signed in yet, so it can’t run chats.',
+    );
+    expect(row.textContent).not.toContain('Signed in');
+    expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
   });
 
   test('not checked: an engine Station cannot check says so, with the reason, and offers no sign-in', () => {
