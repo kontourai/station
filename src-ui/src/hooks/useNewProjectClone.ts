@@ -58,7 +58,11 @@ export function useNewProjectClone({
   });
   const { clear, record } = acquisition;
   const [malformed, setMalformed] = useState(false);
-  const [creating, setCreating] = useState(false);
+  // The clone Create started. It is the attempt only while that operation is
+  // the retained one: a failure or a change of source forgets the operation,
+  // which ends the attempt without anything having to say so.
+  const [creatingId, setCreatingId] = useState('');
+  const creating = creatingId !== '' && creatingId === acquisition.requestId;
   const recoveryKey = JSON.stringify([
     scope.apiBase,
     scope.draftRecoveryKey ?? scope.authorityKey,
@@ -137,13 +141,10 @@ export function useNewProjectClone({
     return null;
   })();
 
-  // A failure ends the attempt Create started; a finished clone continues it.
-  useEffect(() => {
-    if (failure) setCreating(false);
-  }, [failure]);
+  // A finished clone continues the attempt Create started.
   useEffect(() => {
     if (!creating || !adopted) return;
-    setCreating(false);
+    setCreatingId('');
     createProject();
   }, [adopted, creating, createProject]);
 
@@ -164,15 +165,18 @@ export function useNewProjectClone({
       return;
     }
     setMalformed(false);
-    setCreating(true);
-    if (acquisition.requestId && acquisition.acquire.isError)
+    if (acquisition.requestId && acquisition.acquire.isError) {
+      setCreatingId(acquisition.requestId);
       acquisition.retry();
-    else
-      acquisition.begin({
-        sourceUrl: draft.cloneUrl,
-        sourceRef: draft.cloneRef,
-        subdirectory: draft.cloneSubdirectory,
-      });
+    } else {
+      setCreatingId(
+        acquisition.begin({
+          sourceUrl: draft.cloneUrl,
+          sourceRef: draft.cloneRef,
+          subdirectory: draft.cloneSubdirectory,
+        }),
+      );
+    }
   }
 
   /** A change to the source ends any clone and failure that were about the old one. */
@@ -186,7 +190,7 @@ export function useNewProjectClone({
     if (next.subdirectory !== undefined)
       setCloneSubdirectory(next.subdirectory);
     setMalformed(false);
-    setCreating(false);
+    setCreatingId('');
     clear();
     if (draft.repositoryAcquisition) {
       setRepositoryAcquisition(null);

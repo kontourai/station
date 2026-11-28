@@ -223,7 +223,7 @@ export function useRepositoryAcquisition({
     sourceUrl: string;
     sourceRef?: string;
     subdirectory?: string;
-  }) {
+  }): string {
     cancel.reset();
     setSourceFailure('');
     setFailedRecord(null);
@@ -248,6 +248,7 @@ export function useRepositoryAcquisition({
     };
     lastRequest.current = request;
     acquire.mutate({ request, retry: false });
+    return id;
   }
   /** Asks the server to run the retained operation again, keeping its id. */
   function retry() {
