@@ -363,6 +363,17 @@ export type DelegationProvenance =
   | 'direct-claim';
 
 /**
+ * The approval level a delegated Session inherited from the chat that
+ * delegated it, stamped on its start by `prepareStart` (an `ApprovalMode`
+ * other than `connection-default`). It is a start default, never a recorded
+ * decision and never a full-access grant: a respawn and a continuation in
+ * the same conversation start from it again, below any recorded decision.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
+  'stationDelegationApprovalDefault';
+
+/**
  * Complete set of orchestration evidence fields a public caller may never
  * provide. Keep this list aligned with session-summary model projections:
  * launch plan, typed receipt, requested/effective selector and options, and
@@ -400,6 +411,7 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
+  DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
 ] as const;
 
 /**
