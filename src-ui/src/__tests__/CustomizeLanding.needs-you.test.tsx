@@ -28,7 +28,7 @@ const state = vi.hoisted(() => ({
   engines: [] as unknown[] | undefined,
   enginesFailed: false,
   models: [] as unknown[],
-  tools: [] as unknown[],
+  tools: [] as unknown[] | undefined,
   knowledge: undefined as unknown,
   config: undefined as Record<string, unknown> | undefined,
   quiet: false,
@@ -58,7 +58,10 @@ vi.mock('@kontourai/station-sdk', () => ({
           isError: false,
           refetch: state.refetchEngines,
         },
-  useIntegrationsQuery: () => ({ data: state.tools, isSuccess: true }),
+  useIntegrationsQuery: () => ({
+    data: state.tools,
+    isSuccess: state.tools !== undefined,
+  }),
   useGlobalKnowledgeStatusQuery: () => ({ data: state.knowledge }),
   useRecordNewChatDefaultMutation: () => ({
     mutate: state.record,
@@ -373,6 +376,13 @@ describe('before every read has answered', () => {
   test('never claims readiness while the engines read is pending', () => {
     freshStation();
     state.engines = undefined;
+    render(<CustomizeLanding />);
+    expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
+  });
+
+  test('never claims readiness while the tool servers read is pending', () => {
+    freshStation();
+    state.tools = undefined;
     render(<CustomizeLanding />);
     expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
   });
