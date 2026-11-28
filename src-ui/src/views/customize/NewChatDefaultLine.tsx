@@ -52,18 +52,20 @@ export function NewChatDefaultLine() {
   return (
     <div className="customize-default">
       <p className="customize-default__line">
-        {current ? (
-          <>
-            New chats start on <strong>{current.name}</strong>
-            {!canStart
-              ? ", which can't start right now."
-              : stored.reason === 'first-signed-in'
-                ? ' because it was signed in first.'
-                : '.'}
-          </>
-        ) : (
-          'The Agent new chats start on is no longer here.'
-        )}{' '}
+        <span>
+          {current ? (
+            <>
+              New chats start on <strong>{current.name}</strong>
+              {!canStart
+                ? ", which can't start right now."
+                : stored.reason === 'first-signed-in'
+                  ? ' because it was signed in first.'
+                  : '.'}
+            </>
+          ) : (
+            'The Agent new chats start on is no longer here.'
+          )}
+        </span>
         {choices.length > 0 && !choosing ? (
           <button
             type="button"

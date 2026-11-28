@@ -285,6 +285,10 @@
 }
 
 .customize-default__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--k-space-2);
   margin: 0;
 }
 
