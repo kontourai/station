@@ -8,11 +8,13 @@
  * sidebar dot reads, and a fresh Station is driven into "Nothing needs you".
  */
 
+import { resolve } from 'node:path';
 import {
   agentId,
   engineConnectionId,
   engineId,
 } from '@kontourai/station-contracts/agent-identity';
+import { chromium } from '@playwright/test';
 import {
   cleanup,
   fireEvent,
@@ -21,6 +23,12 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  assertNoImportsSurvive,
+  chromiumIsInstalled,
+  chromiumRequired,
+  resolveCssImports,
+} from '../../../tests/helpers/css-cascade-fixture';
 
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
@@ -813,3 +821,81 @@ describe('what the cards and the default line say about engines and models', () 
     );
   });
 });
+
+const REPO_ROOT = resolve(import.meta.dirname, '../../../');
+const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
+if (chromiumRequired() && !chromiumAvailable)
+  throw new Error('Chromium is required for this run and is not installed');
+
+// jsdom evaluates no media query and computes no layout: put the rendered
+// landing into Chromium with the cascade-resolved stylesheets and measure.
+describe.skipIf(!chromiumAvailable)(
+  'the card actions on a phone, in a real engine',
+  () => {
+    test('every link and button is at least 44px tall and wide, and Change is hit at 44px', async () => {
+      freshStation();
+      state.tools = [
+        {
+          id: 'example-tools',
+          displayName: 'Example tools',
+          probe: { ok: false, toolCount: 0, checkedAt: CHECKED },
+        },
+      ];
+      state.models = [refusedProvider()];
+      const css = ['../index.css', '../views/customize/customize.css']
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n');
+      assertNoImportsSurvive(css);
+      const { container } = render(<CustomizeLanding />);
+      const markup = container.innerHTML;
+      const browser = await chromium.launch();
+      try {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+        });
+        const page = await context.newPage();
+        await page.setContent(`<style>${css}</style>${markup}`);
+        const measured = await page.evaluate(() => {
+          const targets = [
+            ...document.querySelectorAll(
+              '.customize-landing a, .customize-landing button:not(.customize-default__change)',
+            ),
+          ].map((element) => {
+            const box = element.getBoundingClientRect();
+            return {
+              name: (element.textContent ?? '').trim(),
+              height: box.height,
+              width: box.width,
+            };
+          });
+          const change = document.querySelector<HTMLElement>(
+            '.customize-default__change',
+          );
+          if (!change) throw new Error('Change did not render');
+          const box = change.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          const middle = box.top + box.height / 2;
+          const hit = (y: number) => document.elementFromPoint(x, y) === change;
+          let reach = 0;
+          while (hit(middle - reach - 1) && reach < 60) reach += 1;
+          let below = 0;
+          while (hit(middle + below + 1) && below < 60) below += 1;
+          return { targets, changeHeight: reach + below + 1 };
+        });
+        expect(measured.targets.length).toBeGreaterThan(8);
+        for (const target of measured.targets) {
+          expect(target.height, `${target.name} height`).toBeGreaterThanOrEqual(
+            44,
+          );
+          expect(target.width, `${target.name} width`).toBeGreaterThanOrEqual(
+            44,
+          );
+        }
+        expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
+      } finally {
+        await browser.close();
+      }
+    }, 120_000);
+  },
+);

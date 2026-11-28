@@ -72,14 +72,20 @@ A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
 The Customize landing shows one card per item with what is there, and a banner on top.
-The banner is either "N things need you", naming each problem, or "Ready to go. Nothing
-needs you." with **Start a chat** once an Agent can start one. A line under it reads
-"New chats start on …" with the Agent Station recorded as the default for new chats, why
-(signed in first, or chosen), and **Change**. A remembered or recent Agent can still outrank it
-in a chat's composer. A card that has a problem shows it with its fix; the others show **Open**
-and one next step. **Ask Station to set something up** starts a chat with Station's
-Assistant (or the first Agent that can start one) that reads what is set up and walks you to the
-item where you finish; it cannot save a key or add a provider for you.
+The banner is "N things need you", naming each problem; or "Ready to go. Nothing needs you." with
+**Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
+can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**.
+That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
+that with **Retry** beside whatever is already known. A line under it reads
+"New chats start on …" with the Agent Station recorded as the default for new chats (and its model when
+it records one), why (signed in first, or chosen), and **Change**. A remembered or recent Agent can
+still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
+(an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
+and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page. Cards
+without a problem show **Open** and one next step. **Ask Station to set something up** opens a new chat
+with a request written in the composer for you to send; nothing is sent until you press Send. Station's
+Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
+provider, a key or a tool server, which it cannot add for you.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark only for a failure Station recorded: an engine whose required sign-in or install

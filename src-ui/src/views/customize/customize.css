@@ -179,6 +179,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
   color: var(--k-text);
   text-decoration: none;
 }
@@ -249,6 +250,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
 }
 
 .customize-card__fix {
@@ -321,7 +323,9 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
   color: var(--k-action);
+  font-size: var(--k-text-sm);
 }
 
 .customize-banner--ready > svg {
@@ -376,7 +380,8 @@
 .customize-default__change::after {
   content: "";
   position: absolute;
-  inset: min(0px, calc((var(--touch-target-min, 0px) - 1.5em) / -2)) -0.5rem;
+  inset: -0.75rem -0.5rem;
+  inset: min(0px, calc((var(--touch-target-min, 0px) - 1lh) / -2)) -0.5rem;
 }
 
 .customize-default__choose {
