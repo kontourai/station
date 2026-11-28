@@ -1,0 +1,165 @@
+import type { UserProfileSettings } from '@kontourai/station-contracts/user-profile';
+import {
+  buildUserProfileContextBlock,
+  USER_PROFILE_COMFORT_LABELS,
+  USER_PROFILE_COMFORT_LEVELS,
+  USER_PROFILE_ENGINE_REACH_NOTE,
+  USER_PROFILE_ROLE_LABELS,
+  USER_PROFILE_ROLES,
+  type UserProfileComfort,
+  type UserProfileRole,
+} from '@kontourai/station-contracts/user-profile';
+import { useState } from 'react';
+import { Button } from '../../components/Button';
+import { useConfig, useConfigActions } from '../../contexts/ConfigContext';
+import { describeStationFailure } from '../../utils/stationFailure';
+import './AboutYouSettings.css';
+import { settingsRow } from './settings-catalog';
+
+/**
+ * About you — two optional questions whose answers Station adds to the context
+ * of chats that run on its own engine. It used to be a step of the first-run
+ * wizard; it lives in Settings now, and nothing asks for it.
+ *
+ * The honesty rules hold where they always did: nothing is preselected,
+ * unanswered questions write nothing, the preview is the exact block the
+ * server injects, and the reach (Station's own engine only) is stated.
+ */
+export function AboutYouSettings() {
+  const config = useConfig();
+  const { updateConfig } = useConfigActions();
+  const initial = config?.userProfile;
+  const [role, setRole] = useState<UserProfileRole | undefined>(initial?.role);
+  const [comfort, setComfort] = useState<UserProfileComfort | undefined>(
+    initial?.comfort,
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const row = settingsRow('about-you');
+  const preview = buildUserProfileContextBlock({ role, comfort });
+  const profile: UserProfileSettings | undefined = preview
+    ? {
+        ...(role ? { role } : {}),
+        ...(comfort ? { comfort } : {}),
+      }
+    : undefined;
+  const dirty = role !== initial?.role || comfort !== initial?.comfort;
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await updateConfig({ userProfile: profile });
+      setSaved(true);
+    } catch (failure) {
+      setError(
+        `Station could not save your answers: ${describeStationFailure(failure).body}`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <fieldset
+      className="about-you"
+      id={row.id}
+      data-catalog-id={row['data-catalog-id']}
+      disabled={saving}
+    >
+      <legend className="about-you__title">{row.title}</legend>
+      <p className="about-you__lede">
+        Optional. Station adds what you pick to the context of chats on its own
+        engine. Leave these unanswered and it adds nothing.
+      </p>
+      <div
+        className="about-you__group"
+        role="radiogroup"
+        aria-label="What do you do?"
+      >
+        <p className="about-you__legend">What do you do?</p>
+        <div className="about-you__options">
+          {USER_PROFILE_ROLES.map((value) => (
+            <label className="about-you__option" key={value}>
+              <input
+                type="radio"
+                name="about-you-role"
+                value={value}
+                checked={role === value}
+                onChange={() => {
+                  setRole(value);
+                  setSaved(false);
+                }}
+              />
+              <span>{USER_PROFILE_ROLE_LABELS[value]}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div
+        className="about-you__group"
+        role="radiogroup"
+        aria-label="How much technical detail do you want back?"
+      >
+        <p className="about-you__legend">
+          How much technical detail do you want back?
+        </p>
+        <div className="about-you__options">
+          {USER_PROFILE_COMFORT_LEVELS.map((value) => (
+            <label className="about-you__option" key={value}>
+              <input
+                type="radio"
+                name="about-you-comfort"
+                value={value}
+                checked={comfort === value}
+                onChange={() => {
+                  setComfort(value);
+                  setSaved(false);
+                }}
+              />
+              <span>{USER_PROFILE_COMFORT_LABELS[value]}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      {preview ? (
+        <div className="about-you__preview">
+          <p className="about-you__preview-label">
+            Exactly what Station will add:
+          </p>
+          <pre
+            className="about-you__preview-block"
+            data-testid="about-you-preview"
+          >
+            {preview}
+          </pre>
+        </div>
+      ) : (
+        <p
+          className="about-you__preview-empty"
+          data-testid="about-you-preview-empty"
+        >
+          Nothing selected, so Station adds nothing to your chats.
+        </p>
+      )}
+      <p className="about-you__reach">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
+      {error ? (
+        <p role="alert" className="about-you__error">
+          {error} Nothing was saved.
+        </p>
+      ) : null}
+      {saved ? <p role="status">Saved.</p> : null}
+      <Button
+        variant="primary"
+        disabled={!dirty}
+        pending={saving}
+        onClick={() => void save()}
+      >
+        Save
+      </Button>
+    </fieldset>
+  );
+}

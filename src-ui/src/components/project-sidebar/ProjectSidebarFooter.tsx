@@ -73,9 +73,6 @@ export function ProjectSidebarFooter({
       aria-current={action.current ? 'page' : undefined}
       aria-label={action.label}
       title={action.label}
-      data-first-run-anchor={
-        action.key === 'customize' ? 'customize' : undefined
-      }
       onClick={action.onSelect}
     >
       {action.icon}

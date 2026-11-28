@@ -399,6 +399,10 @@
   font-size: var(--k-text-2xl);
   line-height: var(--k-leading-tight);
 }
+.home-view__welcome .start-composer__lede {
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text-muted);
+}
 /* #3628: the person's coordinator, pinned under the start form. */
 .home-view__coordinator {
   grid-column: 1 / -1;

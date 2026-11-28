@@ -523,15 +523,6 @@ describe('the quiet sidebar preview', () => {
     trigger.remove();
   });
 
-  test('the Customize row is the first-run tour anchor, as the old footer control was', async () => {
-    renderSidebar();
-    const customize = await screen.findByRole('button', { name: 'Customize' });
-    expect(customize.getAttribute('data-first-run-anchor')).toBe('customize');
-    expect(
-      document.querySelectorAll('[data-first-run-anchor="customize"]'),
-    ).toHaveLength(1);
-  });
-
   test('with the Apps library preview also on, Discover is the only add path', async () => {
     state.previews = [...QUIET_ON, { id: 'apps-library', enabled: true }];
     renderSidebar();

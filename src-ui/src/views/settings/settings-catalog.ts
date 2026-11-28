@@ -198,6 +198,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat', 'send', 'queue', 'steer', 'follow-up'],
   },
   {
+    id: 'about-you',
+    title: 'About you',
+    help: 'Optional. Added to the context of chats on Station’s own engine.',
+    section: 'account-preferences',
+    keywords: ['profile', 'role', 'technical detail', 'comfort', 'context'],
+  },
+  {
     id: 'personal-codex-approval',
     title: 'New Codex chats',
     section: 'account-preferences',

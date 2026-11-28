@@ -190,10 +190,13 @@ export function reloadHeldHomeDraftsForTests() {
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
+  lede,
   projectSlug,
 }: {
   compact?: boolean;
   firstSession?: boolean;
+  /** What Station found, in one sentence under the first-run heading. */
+  lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
 }) {
@@ -569,6 +572,7 @@ export function HomeStartComposer({
         compact={compact}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
+        lede={firstSession ? lede : undefined}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {

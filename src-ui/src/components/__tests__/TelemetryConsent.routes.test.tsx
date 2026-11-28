@@ -74,18 +74,9 @@ vi.mock('../../contexts/ConfigContext', () => ({
     recordFirstRunDecision: vi.fn().mockResolvedValue(undefined),
   }),
 }));
-vi.mock('../../contexts/onboarding-setup-store', () => ({
-  useOnboardingSetupState: () => ({ launcherWouldShow: false }),
-  firstRunChapterPresence: { set: vi.fn() },
-}));
 vi.mock('../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ isFetching: false }),
 }));
-vi.mock('../first-run/EnginesStep', () => ({
-  useFirstRunEngineOptions: () => ({ options: [], settled: true }),
-  FirstRunEnginesChapter: () => null,
-}));
-vi.mock('../first-run/AboutYouStep', () => ({ AboutYouStep: () => null }));
 vi.mock('../../../../src-server/telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
   usageTelemetryOutcomes: { add: vi.fn() },

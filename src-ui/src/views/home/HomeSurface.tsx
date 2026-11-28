@@ -2,6 +2,10 @@ import {
   HomeActionSection,
   HomeContinueCard,
 } from '../../components/home/HomeActionSection';
+import {
+  FoundEngines,
+  useFoundEngines,
+} from '../../components/home/FoundEngines';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
@@ -77,11 +81,21 @@ export function HomeSurface({
   const heatRows = buildHeatRows(visible, lanes.now);
   const openProject = projectOpener(model, onNavigate);
   const hasWork = model.workItems.length > 0;
+  // First run: what Station found on the computer stands where the action
+  // cards do, and its lede sits under the heading. Read only on a first
+  // session, so a Home with work asks nothing about engines.
+  const found = useFoundEngines(model.firstSession);
 
   // The skeleton stands where the cards will stand. It used to sit under the
   // start form, which put a 150px placeholder above the work it had nothing
   // to do with (Q3).
-  const actions = model.actionsLoading ? (
+  const actions = model.firstSession ? (
+    <FoundEngines
+      found={found}
+      onAddProject={() => onNavigate({ type: 'project-new' })}
+      onConnectElse={() => onNavigate({ type: 'connections-engines' })}
+    />
+  ) : model.actionsLoading ? (
     <SkeletonBlock count={1} label="Finding available ways to help" />
   ) : (
     <HomeActionSection
@@ -195,6 +209,7 @@ export function HomeSurface({
         <HomeStartComposer
           compact={hasWork}
           firstSession={model.firstSession}
+          lede={found.lede}
         />
       </div>
       {hasWork ? (

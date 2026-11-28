@@ -1,0 +1,212 @@
+/**
+ * found-engines — what Station found on the computer, as the rows Home lists.
+ *
+ * Two evidence sources, never merged into one guess:
+ *
+ * - The engine connections Station already has (`AgentConnectionView`): their
+ *   readiness is the one derivation Customize reads (`deriveConnectionHealth`),
+ *   and a sign-in counts as verified only on the engine's own sign-in check
+ *   (a met `<command>-auth` prerequisite). An engine with no such check is
+ *   `sign-in-not-checked`, never "Signed in".
+ * - The status projection's detected-but-not-connected engines
+ *   (`ExternalEngineReadinessProjection`). Those are suggestions: nothing is
+ *   written until the person chooses Add.
+ */
+
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type {
+  AgentConnectionView,
+  ConnectionConfig,
+} from '@kontourai/station-contracts/tool';
+import { connectionEngineId } from '../../utils/execution';
+import {
+  deriveConnectionHealth,
+  engineHealthInput,
+} from '../../views/connections-hub/connection-health';
+
+type FoundEngineStep =
+  /** Sign-in verified by the engine's own check. */
+  | 'signed-in'
+  /** Installed, and the engine's check says it is not signed in. */
+  | 'sign-in-needed'
+  /** Ready to run, but Station has no way to check the sign-in. */
+  | 'sign-in-not-checked'
+  /** Detected, not connected: a suggestion until the person adds it. */
+  | 'add'
+  /** Found, with a state the row can only describe (off, failing, …). */
+  | 'other';
+
+export interface FoundEngine {
+  /** Connection id, or the registry entry id for an `add` row. */
+  id: string;
+  name: string;
+  step: FoundEngineStep;
+  /** The sentence under the name, when the state has one. */
+  detail?: string;
+  /** `add` rows only: what the explicit add connects. */
+  registryEntryId?: string;
+  /** Engines with a sign-in check and an allowance meter. */
+  allowanceEngine?: 'claude' | 'codex';
+}
+
+/**
+ * Station has verified this engine connection's sign-in: its login
+ * prerequisite (`<command>-auth`, written by the engine's sign-in check) is
+ * met. A login Station cannot check is written as errored, never met, and an
+ * engine with no such row has no check at all.
+ */
+export function engineSignInVerified(
+  connection: Pick<ConnectionConfig, 'prerequisites'> | undefined,
+): boolean {
+  return Boolean(
+    connection?.prerequisites?.some(
+      (prerequisite) =>
+        prerequisite.id.endsWith('-auth') &&
+        prerequisite.status === 'installed',
+    ),
+  );
+}
+
+/** The fixed order new chats use: Claude Code, Codex, then the rest by name. */
+const ENGINE_ORDER = ['claude', 'codex'];
+
+function orderKey(engine: FoundEngine): [number, string] {
+  const index = ENGINE_ORDER.indexOf(engine.id);
+  return [index === -1 ? ENGINE_ORDER.length : index, engine.name];
+}
+
+function fromConnection(connection: AgentConnectionView): FoundEngine {
+  const health = deriveConnectionHealth(engineHealthInput(connection));
+  const engineId = connectionEngineId(connection);
+  const base = {
+    id: connection.id,
+    name: connection.name,
+    ...(engineId === 'claude' || engineId === 'codex'
+      ? { allowanceEngine: engineId }
+      : {}),
+  } satisfies Omit<FoundEngine, 'step'> as Omit<FoundEngine, 'step'>;
+  if (health.verdict === 'ready') {
+    return engineSignInVerified(connection)
+      ? { ...base, step: 'signed-in' }
+      : {
+          ...base,
+          step: 'sign-in-not-checked',
+          detail: `Installed. Station can’t check ${connection.name}’s sign-in; if a chat fails, it will say why.`,
+        };
+  }
+  if (health.label === 'Sign in required')
+    return {
+      ...base,
+      step: 'sign-in-needed',
+      detail: 'Installed. Not signed in yet, so it can’t run chats.',
+    };
+  return {
+    ...base,
+    step: 'other',
+    ...(health.reason ? { detail: health.reason } : {}),
+  };
+}
+
+/**
+ * The engines Station found, in the new-chat order. Engines it has not added
+ * yet (`available` connections) come only from the detected registry entries.
+ */
+export function buildFoundEngines({
+  connections,
+  detected,
+  hostName,
+}: {
+  connections: readonly AgentConnectionView[];
+  detected: readonly ExternalEngineReadinessProjection[];
+  hostName: string;
+}): FoundEngine[] {
+  const rows: FoundEngine[] = connections
+    .filter(
+      (connection) =>
+        connection.setup.state !== 'available' &&
+        connectionEngineId(connection) !== 'station',
+    )
+    .map(fromConnection);
+  for (const entry of detected) {
+    if (
+      !entry.detected ||
+      entry.reason !== 'not_connected' ||
+      !entry.registryEntryId
+    )
+      continue;
+    rows.push({
+      id: entry.registryEntryId,
+      name: entry.name,
+      step: 'add',
+      registryEntryId: entry.registryEntryId,
+      detail: `Found on ${hostName}. Station adds it only when you choose Add.`,
+    });
+  }
+  return rows.sort((a, b) => {
+    const [ai, an] = orderKey(a);
+    const [bi, bn] = orderKey(b);
+    return ai - bi || an.localeCompare(bn);
+  });
+}
+
+const NUMBER_WORDS = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+];
+
+function count(total: number): string {
+  return NUMBER_WORDS[total] ?? String(total);
+}
+
+/**
+ * The sentence under Home's heading. It names the computer Station runs on, so
+ * a phone reading this Home is told which machine was searched.
+ */
+export function foundEnginesLede(
+  rows: readonly FoundEngine[],
+  hostName: string,
+): string | undefined {
+  if (rows.length === 0) return undefined;
+  const found = `Station found ${count(rows.length)} coding ${
+    rows.length === 1 ? 'engine' : 'engines'
+  } on ${hostName}`;
+  const signedIn = rows.filter((row) => row.step === 'signed-in').length;
+  const needsSignIn = rows.filter(
+    (row) => row.step === 'sign-in-needed',
+  ).length;
+  const runnable =
+    signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  if (needsSignIn > 0) {
+    const lead = count(needsSignIn);
+    return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
+      needsSignIn === 1 ? 'needs' : 'need'
+    } you to sign in.`;
+  }
+  if (signedIn === rows.length)
+    return `${found}, ${
+      rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
+    }signed in. You can start right away.`;
+  if (runnable > 0) return `${found}. You can start right away.`;
+  return `${found}. Add one to start.`;
+}
+
+/**
+ * The share of the weekly allowance left, from the weekly window of a
+ * provider-reported allowance. `undefined` when the provider reported no
+ * weekly window, so no number is claimed.
+ */
+export function weeklyAllowanceLeft(
+  windows: readonly { usedPercent: number; durationSeconds?: number }[],
+): number | undefined {
+  const weekly = windows.find((window) => window.durationSeconds === 604_800);
+  if (!weekly) return undefined;
+  return Math.min(100, Math.max(0, Math.round(100 - weekly.usedPercent)));
+}

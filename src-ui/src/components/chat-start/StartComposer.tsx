@@ -279,6 +279,7 @@ export function StartComposer({
   layout = 'hero',
   heading,
   headingLevel = 2,
+  lede,
   agent,
   onOpenAgents,
   onOpenModel,
@@ -312,6 +313,8 @@ export function StartComposer({
   layout?: 'hero' | 'draft';
   heading?: string;
   headingLevel?: 1 | 2;
+  /** One sentence under the heading: what Station found on first run. */
+  lede?: string;
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
@@ -457,6 +460,7 @@ export function StartComposer({
             </Button>
           )}
       </div>
+      {lede && <p className="start-composer__lede">{lede}</p>}
       <div
         className={`start-composer__box${drop.isDraggingFiles ? ' start-composer__box--file-drag' : ''}`}
       >

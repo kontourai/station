@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect } from 'react';
 import { selectGlobalContextAgents } from '../components/agent-selection-policy';
+import { engineSignInVerified } from '../components/home/found-engines';
 import { firstSignedInEngine } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { canAgentStartChat } from '../utils/execution';
@@ -21,24 +22,6 @@ let attempted = false;
 /** Test seam: a fresh page load. */
 export function resetRecordNewChatDefaultForTests() {
   attempted = false;
-}
-
-/**
- * Station has verified this engine connection's sign-in: its login
- * prerequisite (`<command>-auth`, written by the engine's sign-in check) is
- * met. A login Station cannot check is written as errored (optional or
- * required), never met, and an engine with no such row has no check at all.
- */
-function engineSignInVerified(
-  connection: Pick<ConnectionConfig, 'prerequisites'> | undefined,
-): boolean {
-  return Boolean(
-    connection?.prerequisites?.some(
-      (prerequisite) =>
-        prerequisite.id.endsWith('-auth') &&
-        prerequisite.status === 'installed',
-    ),
-  );
 }
 
 /**

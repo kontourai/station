@@ -1,0 +1,238 @@
+import {
+  useConnectAndMaterializeEngineMutation,
+  useEngineConnectionsQuery,
+} from '@kontourai/station-sdk';
+import {
+  useEngineAccountsQuery,
+  useEngineAccountUsageQuery,
+} from '@kontourai/station-sdk/engine-accounts';
+import { useState } from 'react';
+import { useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useConfig } from '../../contexts/ConfigContext';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { ConnectionIcon } from '../acp-connections/ConnectionIcon';
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
+import { ErrorState, SkeletonBlock } from '../state';
+import {
+  buildFoundEngines,
+  type FoundEngine,
+  foundEnginesLede,
+  weeklyAllowanceLeft,
+} from './found-engines';
+import './FoundEngines.css';
+
+/** What Station found, read once for the lede and the list beside it. */
+export function useFoundEngines(enabled = true) {
+  const connections = useEngineConnectionsQuery({ enabled });
+  const { data: status } = useSystemStatus();
+  const presentation = useDevicePresentation();
+  const hostName = presentation?.hostName || 'this computer';
+  const rows = connections.data
+    ? buildFoundEngines({
+        connections: connections.data,
+        detected: status?.externalEngines ?? [],
+        hostName,
+      })
+    : [];
+  return {
+    rows,
+    hostName,
+    loading: connections.isLoading,
+    error: connections.isError,
+    refetch: () => void connections.refetch(),
+    lede: foundEnginesLede(rows, hostName),
+  };
+}
+
+/**
+ * The share of the week's allowance left, for the two engines that report one.
+ * The provider-reported allowance needs credential-management access, so a
+ * viewer without it, or a provider that reports no weekly window, shows no
+ * number rather than a guess.
+ */
+function AllowanceLeft({
+  row,
+  scope,
+}: {
+  row: FoundEngine;
+  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
+  const accounts = useEngineAccountsQuery(row.id, scope, true);
+  const usage = useEngineAccountUsageQuery(
+    row.id,
+    accounts.data?.activeProfileRef ?? null,
+    scope,
+    accounts.isSuccess,
+  );
+  const left =
+    usage.data?.status === 'ok'
+      ? weeklyAllowanceLeft(usage.data.windows)
+      : undefined;
+  return left === undefined ? null : (
+    <p className="home-found__detail">{left}% of this week left</p>
+  );
+}
+
+function FoundEngineRow({
+  row,
+  isDefault,
+  onSignIn,
+  onAdd,
+  adding,
+}: {
+  row: FoundEngine;
+  isDefault: boolean;
+  onSignIn: () => void;
+  onAdd: () => void;
+  adding: boolean;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  return (
+    <li className="home-found__row" data-step={row.step}>
+      <span className="home-found__icon" aria-hidden="true">
+        <ConnectionIcon name={row.name} id={row.id} size={24} />
+      </span>
+      <div className="home-found__main">
+        <div className="home-found__title">
+          <strong>{row.name}</strong>
+          {isDefault && (
+            <span className="home-found__tag">Default for new chats</span>
+          )}
+        </div>
+        {row.step === 'signed-in' && row.allowanceEngine && scope ? (
+          <AllowanceLeft row={row} scope={scope} />
+        ) : row.detail ? (
+          <p className="home-found__detail">{row.detail}</p>
+        ) : null}
+      </div>
+      <div className="home-found__state">
+        {row.step === 'signed-in' && (
+          <span className="home-found__pill home-found__pill--ok">
+            Signed in
+          </span>
+        )}
+        {row.step === 'sign-in-not-checked' && (
+          <span className="home-found__pill">Sign-in not checked</span>
+        )}
+        {row.step === 'sign-in-needed' && (
+          <Button
+            size="sm"
+            onClick={onSignIn}
+            aria-label={`Sign in to ${row.name}`}
+          >
+            Sign in
+          </Button>
+        )}
+        {row.step === 'add' && (
+          <Button
+            size="sm"
+            onClick={onAdd}
+            pending={adding}
+            aria-label={`Add ${row.name}`}
+          >
+            Add
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * What Station found on the computer, with the one step each row needs, and
+ * three plain ways on. It replaces the setup wizard, the launcher card and the
+ * tour: nothing found is configured until the person adds it.
+ */
+export function FoundEngines({
+  found,
+  onAddProject,
+  onConnectElse,
+}: {
+  found: ReturnType<typeof useFoundEngines>;
+  onAddProject: () => void;
+  onConnectElse: () => void;
+}) {
+  const config = useConfig();
+  const agents = useAgents();
+  const add = useConnectAndMaterializeEngineMutation();
+  const [signingIn, setSigningIn] = useState<FoundEngine | null>(null);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const defaultConnectionId = agents.find(
+    (agent) => agent.slug === config?.newChatDefault?.agent,
+  )?.execution?.agentConnectionId;
+
+  const { rows } = found;
+  return (
+    <section
+      className="home-found"
+      aria-label="What Station found"
+      data-testid="home-found-engines"
+    >
+      {found.loading ? (
+        <SkeletonBlock count={2} label="Looking for coding engines" />
+      ) : found.error ? (
+        <ErrorState
+          variant="compact"
+          title="Station could not look for engines"
+          description="Try again, or open Customize."
+          action={<Button onClick={found.refetch}>Retry</Button>}
+        />
+      ) : rows.length > 0 ? (
+        <ul className="home-found__list">
+          {rows.map((row) => (
+            <FoundEngineRow
+              key={`${row.step === 'add' ? 'add' : 'connection'}:${row.id}`}
+              row={row}
+              isDefault={row.step !== 'add' && row.id === defaultConnectionId}
+              onSignIn={() => setSigningIn(row)}
+              adding={addingId === row.id}
+              onAdd={() => {
+                if (!row.registryEntryId || addingId) return;
+                setAddingId(row.id);
+                setAddError(null);
+                add.mutate(row.registryEntryId, {
+                  onSuccess: () => found.refetch(),
+                  onError: (error) =>
+                    setAddError(
+                      `${row.name} could not be added. ${describeStationFailure(error).body}`,
+                    ),
+                  onSettled: () => setAddingId(null),
+                });
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {addError && <p role="alert">{addError}</p>}
+      <nav className="home-found__links" aria-label="Next steps">
+        <Button variant="link" onClick={onAddProject}>
+          Add a project
+        </Button>
+        <Button variant="link" onClick={onConnectElse}>
+          Connect something else
+        </Button>
+      </nav>
+      {signingIn && (
+        <Dialog
+          title={`Sign in to ${signingIn.name}`}
+          closeLabel={`Close sign in to ${signingIn.name}`}
+          onClose={() => setSigningIn(null)}
+        >
+          <EngineSignInPanel
+            connectionId={signingIn.id}
+            onSignedIn={() => {
+              found.refetch();
+              setSigningIn(null);
+            }}
+          />
+        </Dialog>
+      )}
+    </section>
+  );
+}
