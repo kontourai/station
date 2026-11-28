@@ -1,0 +1,236 @@
+/* ═══ One automation's page ═══
+   Cards are PageSections; this draws what is inside them and the two-column
+   frame (the page's own column, then Who runs it). */
+
+.automation-page__title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-3);
+}
+
+/* Console Kit's `.status` is a tone block; beside a title it stays compact. */
+.automation-page__status {
+  display: inline-flex;
+  min-width: 0;
+  font-size: var(--k-text-sm);
+}
+
+.automation-page__paused {
+  margin-bottom: var(--k-space-4);
+}
+
+.automation-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: var(--k-space-4);
+  align-items: start;
+}
+
+.automation-page__main {
+  display: grid;
+  gap: var(--k-space-4);
+  min-width: 0;
+}
+
+.automation-page__when {
+  margin: 0;
+  font-weight: 600;
+}
+
+.automation-page__muted {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+p.automation-page__muted {
+  margin: var(--k-space-2) 0 0;
+}
+
+.automation-page__next {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--k-space-2);
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automation-page__next li {
+  min-width: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+}
+
+.automation-page__prompt {
+  margin: 0;
+  padding: var(--k-space-3) var(--k-space-4);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ── Runs ── */
+
+.automation-page__strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding-bottom: var(--k-space-3);
+}
+
+.automation-strip--page .automations-strip__cell {
+  width: 1.25rem;
+  height: 1.75rem;
+}
+
+.automation-page__runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--k-line);
+}
+
+.automation-page__run {
+  display: grid;
+  grid-template-columns: 1.5rem 10rem minmax(0, 1fr) 4.5rem 7rem;
+  align-items: baseline;
+  column-gap: var(--k-space-3);
+  padding: var(--k-space-3) 0;
+  border-bottom: 1px solid var(--k-line);
+}
+
+.automation-page__run:last-child {
+  border-bottom: none;
+}
+
+.automation-page__run:focus-visible {
+  outline: 2px solid var(--k-action);
+  outline-offset: 2px;
+}
+
+.automation-page__run-glyph {
+  display: inline-flex;
+  align-self: center;
+}
+
+.automation-page__run--worked .automation-page__run-glyph {
+  color: var(--k-positive);
+}
+
+.automation-page__run--failed .automation-page__run-glyph {
+  color: var(--k-negative);
+}
+
+.automation-page__run--skipped .automation-page__run-glyph,
+.automation-page__run--unknown .automation-page__run-glyph {
+  color: var(--k-text-muted);
+}
+
+.automation-page__run-what {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.automation-page__run-length {
+  color: var(--k-text-muted);
+  text-align: right;
+}
+
+.automation-page__run-link {
+  text-align: right;
+}
+
+/* ── Who runs it ── */
+
+.automation-page__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+}
+
+.automation-page__facts dt {
+  color: var(--k-text-muted);
+}
+
+.automation-page__facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.automation-page__flag {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--k-negative);
+  font-size: var(--k-text-sm);
+}
+
+.automation-page__limits {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: var(--k-space-4) 0 0;
+  padding: var(--k-space-4) 0 0;
+  border-top: 1px solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  list-style: none;
+}
+
+/* ── Delete ── */
+
+.delete-automation__hint {
+  margin: var(--k-space-2) 0 0;
+  color: var(--k-text-muted);
+}
+
+/* Pause instead leads the footer; Cancel and Delete stay at its end. */
+.delete-automation__pause {
+  margin-inline-end: auto;
+}
+
+@media (max-width: 760px) {
+  .automation-page__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .automation-page__next {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .automation-strip--page .automations-strip__cell {
+    width: 0.875rem;
+    height: 1.5rem;
+  }
+
+  /* A run reads as a card: when and outcome on the first line, the reason
+     and the link below it. */
+  .automation-page__run {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    row-gap: var(--k-space-1);
+  }
+
+  .automation-page__run-what {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .automation-page__run-length {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .automation-page__run-link {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    text-align: left;
+  }
+}

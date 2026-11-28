@@ -110,6 +110,7 @@ function sectionLabel(view: NavigationView): string | null {
     case 'developer':
       return 'Developer';
     case 'schedule':
+    case 'automation':
       return 'Automations';
     case 'settings':
       return 'Settings';
@@ -129,6 +130,7 @@ function sectionRootView(view: NavigationView): NavigationView {
   const t = view.type;
   if (t.startsWith('agent')) return { type: 'agents' };
   if (t === 'connections-computers') return view;
+  if (t === 'automation') return { type: 'schedule' };
   if (t.startsWith('connections')) return { type: 'customize' };
   if (t === 'registry')
     return view.tab === 'skills' || view.tab === 'integrations'

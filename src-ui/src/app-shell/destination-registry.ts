@@ -508,7 +508,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     icon: 'schedule',
     managementGroup: 'schedule',
     palette: { order: 70 },
-    managementViewTypes: ['schedule'],
+    managementViewTypes: ['schedule', 'automation'],
     view: { type: 'schedule' },
   },
   {

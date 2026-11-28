@@ -652,6 +652,8 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
+  /** One automation's own page: `/automations/<name>`, `name` its slug. */
+  | { type: 'automation'; name: string }
   | { type: 'settings' }
   | { type: 'appearance' }
   | { type: 'profile' }
