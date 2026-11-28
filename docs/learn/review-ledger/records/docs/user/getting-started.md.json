@@ -68,8 +68,11 @@
 
     "src-ui/src/components/chat/composer-mentions.ts",
 
+    "src-ui/src/components/first-run/AboutYouStep.tsx",
 
+    "src-ui/src/components/first-run/FirstRunFlow.tsx",
 
+    "src-ui/src/components/first-run/FirstRunHomeChapter.tsx",
 
     "src-ui/src/components/header/Header.tsx",
 
