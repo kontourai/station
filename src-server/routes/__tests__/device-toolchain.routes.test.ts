@@ -20,6 +20,7 @@ import { readJson } from '../../__test-utils__/read-json.js';
 import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import { requiredPairingScope } from '../../security/pairing-route-scopes.js';
 import {
+  getRuntimeAuthenticatedRequestPrincipal,
   isRuntimeRequestPrincipalCurrent,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../security/runtime-request-security.js';
@@ -249,7 +250,10 @@ function harness(
       },
       shares,
       listProjects: () => projects,
+      // Station's internal caller holds the per-boot token, which stays
+      // current for the life of the process.
       isRequestPrincipalCurrent: (request) =>
+        getRuntimeAuthenticatedRequestPrincipal(request)?.kind === 'internal' ||
         isRuntimeRequestPrincipalCurrent(request, security),
       remoteHubs,
       ...(options.streamLimits ? { streamLimits: options.streamLimits } : {}),
