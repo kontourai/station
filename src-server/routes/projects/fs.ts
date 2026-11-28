@@ -17,6 +17,14 @@ const logger = createLogger({ name: 'fs-routes' });
  */
 const WINDOWS_DRIVES_PATH = '\\';
 
+/**
+ * How many folders in one listing are checked for a Git marker, and how many
+ * checks run at once. A listing wider than the cap leaves the rest unmarked,
+ * which the client reads as "not known", never as "not a repository".
+ */
+const GIT_MARKER_CHECK_LIMIT = 500;
+const GIT_MARKER_CHECK_CONCURRENCY = 32;
+
 const DRIVE_ROOT_PATTERN = /^[A-Za-z]:\\?$/;
 const DRIVE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -75,6 +83,47 @@ async function listWindowsDrives(): Promise<string[]> {
   return drives.filter((letter): letter is string => letter !== null);
 }
 
+/** Whether `folder` holds a `.git` directory, or the file a worktree has. */
+async function hasGitMarker(
+  pathTools: typeof posix,
+  folder: string,
+): Promise<boolean> {
+  try {
+    await stat(pathTools.join(folder, '.git'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Marks which of the first folders in a listing are Git repositories. */
+async function markGitRepositories<T extends { path: string }>(
+  pathTools: typeof posix,
+  directories: T[],
+): Promise<Array<T & { isGitRepository?: boolean }>> {
+  const marked: Array<T & { isGitRepository?: boolean }> = [...directories];
+  const limit = Math.min(directories.length, GIT_MARKER_CHECK_LIMIT);
+  let next = 0;
+  const worker = async () => {
+    while (next < limit) {
+      const index = next++;
+      const entry = directories[index];
+      if (!entry) continue;
+      marked[index] = {
+        ...entry,
+        isGitRepository: await hasGitMarker(pathTools, entry.path),
+      };
+    }
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(GIT_MARKER_CHECK_CONCURRENCY, limit) },
+      worker,
+    ),
+  );
+  return marked;
+}
+
 export function createFsRoutes(options: { platform?: string } = {}) {
   const platform = options.platform ?? process.platform;
   const isWindows = platform === 'win32';
@@ -130,7 +179,7 @@ export function createFsRoutes(options: { platform?: string } = {}) {
           path: resolvedPath,
           parent: browseParentOf(platform, resolvedPath),
           selectable: true,
-          entries: directories,
+          entries: await markGitRepositories(pathTools, directories),
         },
       });
     } catch (error: unknown) {

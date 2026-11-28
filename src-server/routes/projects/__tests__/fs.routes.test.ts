@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
@@ -212,7 +212,12 @@ describe('FS Routes', () => {
     // Directories only, and the entry carries its full backslash-canonical
     // path so the picker never joins separators itself.
     expect(body.data.entries).toEqual([
-      { name: 'Projects', path: 'C:\\Projects', isDirectory: true },
+      {
+        name: 'Projects',
+        path: 'C:\\Projects',
+        isDirectory: true,
+        isGitRepository: false,
+      },
     ]);
   });
 
@@ -230,7 +235,68 @@ describe('FS Routes', () => {
     expect(body.data.path).toBe('C:\\Projects');
     expect(body.data.parent).toBe('C:\\');
     expect(body.data.entries).toEqual([
-      { name: 'app', path: 'C:\\Projects\\app', isDirectory: true },
+      {
+        name: 'app',
+        path: 'C:\\Projects\\app',
+        isDirectory: true,
+        isGitRepository: false,
+      },
     ]);
+  });
+
+  test('GET /browse marks which folders are Git repositories, for a real folder and a worktree file', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'station-browse-git-'));
+    try {
+      mkdirSync(join(parent, 'a-repo', '.git'), { recursive: true });
+      mkdirSync(join(parent, 'a-worktree'));
+      writeFileSync(join(parent, 'a-worktree', '.git'), 'gitdir: elsewhere\n');
+      mkdirSync(join(parent, 'a-plain-folder'));
+      const body = await json(
+        await createFsRoutes().request(
+          `/browse?path=${encodeURIComponent(parent)}`,
+        ),
+      );
+      const marked = Object.fromEntries(
+        body.data.entries.map(
+          (entry: { name: string; isGitRepository?: boolean }) => [
+            entry.name,
+            entry.isGitRepository,
+          ],
+        ),
+      );
+      expect(marked).toEqual({
+        'a-plain-folder': false,
+        'a-repo': true,
+        'a-worktree': true,
+      });
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  test('GET /browse leaves folders past the check limit unmarked, never marked as not Git', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'station-browse-wide-'));
+    try {
+      for (let index = 0; index < 505; index += 1) {
+        mkdirSync(join(parent, `d${String(index).padStart(3, '0')}`));
+      }
+      const body = await json(
+        await createFsRoutes().request(
+          `/browse?path=${encodeURIComponent(parent)}`,
+        ),
+      );
+      const entries = body.data.entries as Array<{
+        isGitRepository?: boolean;
+      }>;
+      expect(entries).toHaveLength(505);
+      expect(
+        entries.filter((entry) => entry.isGitRepository === false),
+      ).toHaveLength(500);
+      expect(
+        entries.filter((entry) => !('isGitRepository' in entry)),
+      ).toHaveLength(5);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
   });
 });

@@ -26,6 +26,12 @@ export interface FileSystemBrowseEntry {
    * listing's `path`.
    */
   path?: string;
+  /**
+   * Whether this folder is a Git repository. Absent when the server did not
+   * check it (older servers, or a folder past the first few hundred of a very
+   * wide listing): absent means unknown, never "not a repository".
+   */
+  isGitRepository?: boolean;
 }
 
 export interface FileSystemBrowseResult {

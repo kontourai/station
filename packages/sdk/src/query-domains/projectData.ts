@@ -172,6 +172,13 @@ export interface ReposResult {
   /** True when the workspace directory is itself a git repository root. */
   workspaceIsRepo: boolean;
   repos: DiscoveredRepo[];
+  /**
+   * What the New Project form shows for a folder that is a repository root:
+   * its branch and how many files differ from the last commit. Only answered
+   * for a folder named without a Project; absent for a Project read, for a
+   * folder that is not a repository root, and when git could not be read.
+   */
+  workspaceStatus?: { branch: string; uncommittedChanges: number };
 }
 
 /** Server answer to a branch checkout: the branch HEAD now names. */
