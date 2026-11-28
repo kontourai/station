@@ -879,3 +879,113 @@ describe('fatigue and retry settlement', () => {
     expect(jobs.value[0]!.enabled).toBe(true);
   });
 });
+
+describe('the reason an automation paused itself', () => {
+  const threshold = AUTOMATION_RUN_POLICY.fatigueFailureThreshold;
+
+  async function pausedDigest(
+    h: ReturnType<typeof harness>,
+    failures: ReadonlyArray<'failed' | 'indeterminate'> = Array(threshold).fill(
+      'failed',
+    ),
+  ) {
+    await h.scheduler.addJob({
+      name: 'digest',
+      schedule: { kind: 'every', everyMs: 60 * 60_000 },
+      prompt: 'Summarize',
+      target: TARGET,
+      createdBy: CREATOR,
+    });
+    h.outcomes.push(...failures);
+    for (let run = 0; run < failures.length; run += 1)
+      await h.scheduler.runJob('digest');
+    await vi.waitFor(() => expect(h.fatigueBells()).toHaveLength(1));
+  }
+
+  test('five failed runs store the failure they shared, and turning it back on clears it', async () => {
+    const h = harness();
+    await pausedDigest(h);
+
+    expect(await h.job()).toMatchObject({
+      enabled: false,
+      pausedItself: {
+        failures: threshold,
+        reason: 'The run’s turn stopped.',
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    const resumed = await h.job();
+    expect(resumed.enabled).toBe(true);
+    expect(resumed.pausedItself).toBeUndefined();
+  });
+
+  test('a pause after the resume stores its own reason, not the earlier one', async () => {
+    const h = harness();
+    await pausedDigest(h);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    h.outcomes.push(...Array(threshold).fill('indeterminate'));
+    for (let run = 0; run < threshold; run += 1)
+      await h.scheduler.runJob('digest');
+    await vi.waitFor(() => expect(h.fatigueBells()).toHaveLength(2));
+
+    const paused = (await h.job()).pausedItself;
+    expect(paused).toMatchObject({ failures: threshold, reason: 'unknown' });
+  });
+
+  test('runs that failed for different reasons store no reason', async () => {
+    const h = harness();
+    await pausedDigest(h, [
+      'failed',
+      'failed',
+      'failed',
+      'failed',
+      'indeterminate',
+    ]);
+
+    const paused = (await h.job()).pausedItself;
+    expect(paused).toMatchObject({ failures: threshold });
+    expect(paused).not.toHaveProperty('reason');
+  });
+
+  test('a ledger created before reasons were kept gains the column and keeps its pause', async () => {
+    const root = makeTempDir('station-automation-old-pause-');
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(`${root}/scheduler.sqlite`);
+    try {
+      db.exec(`CREATE TABLE scheduler_fatigue_announcements (
+        id TEXT PRIMARY KEY, job_id TEXT NOT NULL, job_name TEXT NOT NULL,
+        failures INTEGER NOT NULL, created_at TEXT NOT NULL,
+        delivered_at TEXT, lease_until_ms INTEGER, lease_token TEXT)`);
+      db.exec(`INSERT INTO scheduler_fatigue_announcements
+        (id, job_id, job_name, failures, created_at)
+        VALUES ('old', 'job-1', 'digest', 5, '2026-01-01T00:00:00.000Z')`);
+    } finally {
+      db.close();
+    }
+    const ledger = createSchedulerLedger({ directory: root });
+    try {
+      expect(ledger.owedFatigueAnnouncements()).toMatchObject({
+        kind: 'available',
+        value: [{ id: 'old', failures: 5 }],
+      });
+    } finally {
+      ledger.close();
+    }
+    const after = new DatabaseSync(`${root}/scheduler.sqlite`);
+    try {
+      const columns = (
+        after
+          .prepare('PRAGMA table_info(scheduler_fatigue_announcements)')
+          .all() as Array<{ name: string }>
+      ).map((column) => column.name);
+      expect(columns).toContain('reason');
+    } finally {
+      after.close();
+    }
+  });
+});
