@@ -192,8 +192,8 @@ On a phone: A bottom sheet.
 
 ### `customize-20` Customize landing on a fresh install
 
-1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. _(copy; slice 1.3)_
-2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. _(server work, backend check first; slice 1.3)_
+1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. Amended while building: when no Agent can start a chat and nothing needs you, the banner reads "Nothing can start a chat yet. Sign in to an engine, or add a provider so Station's own engine can run." with Open Engines and Add a provider. It is not a problem, so it raises no dot. _(copy; slice 1.3)_
+2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. Amended while building: the line names the stored Agent, with its model when the Agent records one; see `navigation-08` change 3. _(server work, backend check first; slice 1.3)_
 3. **The six Customize items as cards, each saying what is there and the one next step.** The next steps are New agent, Browse skills, Add a provider, Add tool server and Set up search. There is no pre-checked list to opt out of. _(layout; slice 1.3)_
 4. **The Customize list shows no attention dots.** Nothing needs the user. _(layout; slice 1.3)_
 

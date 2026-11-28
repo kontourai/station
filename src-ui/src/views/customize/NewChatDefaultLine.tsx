@@ -15,6 +15,7 @@ import {
 } from '../../components/modals/new-chat-modal-utils';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
 import { log } from '../../utils/logger';
 
 /**
@@ -30,6 +31,7 @@ export function NewChatDefaultLine() {
   const agents = useAgents();
   const agentsLoaded = useAgentsLoaded();
   const { data: agentConnections = [] } = useEngineConnectionsQuery();
+  const { resolveModelLabel } = useCatalogModelLabel();
   const [choosing, setChoosing] = useState(false);
   const record = useRecordNewChatDefaultMutation({
     onSuccess: () => setChoosing(false),
@@ -48,24 +50,30 @@ export function NewChatDefaultLine() {
   const rowSlug = newChatDefaultRow(global, stored.agent);
   const current = global.find((agent) => agent.slug === rowSlug);
   const canStart = choices.some((agent) => agent.slug === current?.slug);
+  // The model, named as the composer chip names it, only when the Agent
+  // records one; the engine's own default is not a model worth naming.
+  const modelId = current?.execution?.modelId;
+  const modelLabel = modelId ? resolveModelLabel(modelId) : null;
+  const named =
+    current && modelLabel && modelLabel !== 'Default'
+      ? `${current.name} · ${modelLabel}`
+      : current?.name;
 
   return (
     <div className="customize-default">
       <p className="customize-default__line">
-        <span>
-          {current ? (
-            <>
-              New chats start on <strong>{current.name}</strong>
-              {!canStart
-                ? ", which can't start right now."
-                : stored.reason === 'first-signed-in'
-                  ? ' because it was signed in first.'
-                  : '.'}
-            </>
-          ) : (
-            'The Agent new chats start on is no longer here.'
-          )}
-        </span>
+        {current ? (
+          <>
+            New chats start on <strong>{named}</strong>
+            {!canStart
+              ? ", which can't start right now."
+              : stored.reason === 'first-signed-in'
+                ? ' because it was signed in first.'
+                : '.'}
+          </>
+        ) : (
+          'The Agent new chats start on is no longer here.'
+        )}{' '}
         {choices.length > 0 && !choosing ? (
           <button
             type="button"

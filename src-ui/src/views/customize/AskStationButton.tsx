@@ -1,35 +1,43 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { selectHelpPromptTarget } from '../../components/agent-selection-policy';
 import { Button } from '../../components/Button';
 import { MessageGlyph } from '../../components/icons/Glyph';
+import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
 import { PageFrameActions } from '../../components/page-frame';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
-import { useNavigation } from '../../contexts/NavigationContext';
-import { useLaunchChat } from '../../hooks/useActiveChatSessions';
-import { resolveAgentExecution } from '../../utils/execution';
+import {
+  useNavigation,
+  useNavigationActions,
+} from '../../contexts/NavigationContext';
+import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 
 /**
- * What the chat starts with. The Station Assistant reads what is set up with
- * the same tools the header's Ask Station prompts use. It cannot save a key or
- * create a provider (those are a person's to complete), so the prompt says so
- * and asks it to point at the item where the person finishes.
+ * The person's own request, written into the composer. It is a draft: nothing
+ * runs until they press Send. The Station Assistant reads what is set up with
+ * the same tools the header's Ask Station prompts use, does what its tools
+ * allow, and for a provider, a key or a tool server (which only a person can
+ * complete) opens that page.
  */
-const SET_UP_PROMPT =
-  "Check setup with system_status and list_providers, then ask what I want to set up. You can't save keys or add providers; say where.";
+const SET_UP = {
+  prompt:
+    'Help me set something up. Check what is set up with system_status and list_providers, then ask what I want. Do what your tools allow. For a provider, a key or a tool server, open its page with navigate_to so I can finish it myself.',
+};
+
+/** Frames to wait for a dock that was just opened to start listening. */
+const DOCK_OPEN_FRAMES = 90;
 
 /**
- * "Ask Station to set something up": starts a chat with the prompt above, on
- * the same Agent the header's Ask Station prompts start on. With no Agent
- * that can start a chat, it opens Engines, where one is added, exactly as the
- * header does.
+ * "Ask Station to set something up": opens a new chat on the Agent that
+ * answers the header's Ask Station prompts, with the request above in the
+ * composer, and sends nothing. With no Agent that can start a chat it opens
+ * Engines, where one is added, exactly as the header does.
  */
 export function AskStationButton() {
-  const { apiBase } = useApiBase();
   const { navigate } = useNavigation();
+  const { setDockState } = useNavigationActions();
   const agents = useAgents();
-  const launchChat = useLaunchChat(apiBase);
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -45,27 +53,28 @@ export function AskStationButton() {
       });
       return;
     }
-    void launchChat(
-      target.slug,
-      target.name,
-      SET_UP_PROMPT,
-      undefined,
-      undefined,
-      resolveAgentExecution(target),
-    ).then(
-      () =>
-        telemetry.track('ui.chat.entry', {
-          source: 'customize-ask',
-          outcome: 'launched',
-          projectScoped: 0,
-        }),
-      () =>
-        telemetry.track('ui.chat.entry', {
-          source: 'customize-ask',
-          outcome: 'send-failed',
-          projectScoped: 0,
-        }),
-    );
+    const intent = {
+      initialPrompt: SET_UP.prompt,
+      selection: { context: GLOBAL_CONTEXT, agentSlug: target.slug },
+    };
+    // A draft, never a start: no `startWithDefault`, so the dock opens its
+    // composer with the text and the Agent chosen and waits for Send.
+    const open = () => dispatchNewChatIntent(intent);
+    if (!open()) {
+      // No dock was listening: show one, then hand it the draft once it is.
+      showChatPageOrDock(() => setDockState(true));
+      let frames = 0;
+      const retry = () => {
+        if (open() || ++frames >= DOCK_OPEN_FRAMES) return;
+        requestAnimationFrame(retry);
+      };
+      requestAnimationFrame(retry);
+    }
+    telemetry.track('ui.chat.entry', {
+      source: 'customize-ask',
+      outcome: 'draft-opened',
+      projectScoped: 0,
+    });
   };
 
   return (

@@ -28,12 +28,20 @@ const state = vi.hoisted(() => ({
   engines: [] as unknown[] | undefined,
   enginesFailed: false,
   models: [] as unknown[],
+  modelsFailed: false,
+  acp: [] as Array<{ id: string }>,
+  catalog: [] as unknown[],
+  checking: { engine: false, provider: false, tool: false },
   tools: [] as unknown[] | undefined,
   knowledge: undefined as unknown,
   config: undefined as Record<string, unknown> | undefined,
   quiet: false,
   record: vi.fn(),
   refetchEngines: vi.fn(),
+  refetchModels: vi.fn(),
+  reconnectEngine: vi.fn(),
+  testProvider: vi.fn(),
+  reconnectTool: vi.fn(),
 }));
 const navigate = vi.hoisted(() => vi.fn());
 const setDockState = vi.hoisted(() => vi.fn());
@@ -43,7 +51,39 @@ const newChatIntent = vi.hoisted(() => vi.fn(() => true));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: state.agents }),
   useSkillsQuery: () => ({ data: [] }),
-  useModelConnectionsQuery: () => ({ data: state.models, isSuccess: true }),
+  useModelConnectionsQuery: () =>
+    state.modelsFailed
+      ? {
+          data: undefined,
+          isError: true,
+          isSuccess: false,
+          refetch: state.refetchModels,
+        }
+      : {
+          data: state.models,
+          isSuccess: true,
+          isError: false,
+          refetch: state.refetchModels,
+        },
+  useModelPickerCatalogQuery: () => ({
+    data: { agentConnections: state.catalog, modelConnections: [] },
+    isLoading: false,
+  }),
+  useReconnectACPConnectionMutation: () => ({
+    mutate: state.reconnectEngine,
+    isPending: state.checking.engine,
+    isError: false,
+  }),
+  useTestModelConnectionMutation: () => ({
+    mutate: state.testProvider,
+    isPending: state.checking.provider,
+    isError: false,
+  }),
+  useReconnectIntegrationMutation: () => ({
+    mutate: state.reconnectTool,
+    isPending: state.checking.tool,
+    isError: false,
+  }),
   useEngineConnectionsQuery: () =>
     state.enginesFailed
       ? {
@@ -61,6 +101,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useIntegrationsQuery: () => ({
     data: state.tools,
     isSuccess: state.tools !== undefined,
+    isError: false,
   }),
   useGlobalKnowledgeStatusQuery: () => ({ data: state.knowledge }),
   useRecordNewChatDefaultMutation: () => ({
@@ -70,7 +111,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useSshEnvironmentsQuery: () => ({ data: [] }),
   sshEnvironmentsToKnownEnvironments: () => [],
-  useACPConnectionsQuery: () => ({ data: [] }),
+  useACPConnectionsQuery: () => ({ data: state.acp }),
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   useACPConnectionProbeStatusesQuery: () => ({ data: [] }),
   useACPPublicRegistrySourceQuery: () => ({ data: undefined }),
@@ -115,6 +156,7 @@ vi.mock('../lib/newChatIntent', () => ({
 vi.mock('../app-shell/chat-placement', () => ({ showChatPageOrDock: vi.fn() }));
 
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
+import { CustomizeNav } from '../views/customize/CustomizeNav';
 
 const CHECKED = '2026-11-20T10:00:00.000Z';
 
@@ -221,12 +263,20 @@ beforeEach(() => {
   state.engines = [];
   state.enginesFailed = false;
   state.models = [];
+  state.modelsFailed = false;
+  state.acp = [];
+  state.catalog = [];
+  state.checking = { engine: false, provider: false, tool: false };
   state.tools = [];
   state.knowledge = undefined;
   state.config = undefined;
   state.quiet = false;
   state.record.mockReset();
   state.refetchEngines.mockReset();
+  state.refetchModels.mockReset();
+  state.reconnectEngine.mockReset();
+  state.testProvider.mockReset();
+  state.reconnectTool.mockReset();
   navigate.mockReset();
   launchChat.mockClear();
   newChatIntent.mockClear();
@@ -241,7 +291,7 @@ describe('a fresh Station', () => {
     expect(screen.getByText('Ready to go. Nothing needs you.')).toBeTruthy();
     expect(
       screen.getByText(
-        /Claude Code, Codex signed in\. You can start a chat now\./,
+        /Station found Claude Code and Codex, both signed in\. You can start a chat now\./,
       ),
     ).toBeTruthy();
     expect(markedCards()).toEqual([]);
@@ -258,10 +308,8 @@ describe('a fresh Station', () => {
     expect(step('Browse skills')).toBe('/registry/skills');
     expect(step('Add a provider')).toBe('/customize/providers/new');
     expect(step('Add tool server')).toBe('/customize/tools/new');
-    expect(step('Set up search')).toBe('/settings?view=knowledge');
-    expect(
-      screen.getByText('2 engines · Claude Code and Codex signed in'),
-    ).toBeTruthy();
+    expect(step('Set up search')).toBe('/customize/knowledge');
+    expect(screen.getByText('Claude Code and Codex signed in')).toBeTruthy();
     expect(screen.getByText('No providers added yet')).toBeTruthy();
   });
 
@@ -323,9 +371,9 @@ describe('recorded readiness failures', () => {
 
     expect(markedCards()).toEqual(['Engines', 'Providers', 'Tools']);
     const fix = (name: RegExp) => screen.getByRole('link', { name });
-    expect(fix(/^Reconnect, Cursor couldn't start/).getAttribute('href')).toBe(
-      '/customize/engines/cursor',
-    );
+    expect(
+      fix(/^Retry check, Cursor couldn't start/).getAttribute('href'),
+    ).toBe('/customize/engines/cursor');
     expect(
       fix(/^Check connection, Z\.AI|^Fix and test again, Z\.AI/).getAttribute(
         'href',
@@ -396,10 +444,56 @@ describe('before every read has answered', () => {
     expect(state.refetchEngines).toHaveBeenCalled();
   });
 
-  test('makes no readiness claim when nothing can start a chat', () => {
+  test('a bare machine says nothing can start a chat, as a neutral notice with no mark', () => {
     state.engines = [];
     state.agents = [];
+    const { container } = render(<CustomizeLanding />);
+    expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
+    const banner = screen.getByRole('region', {
+      name: 'Nothing can start a chat yet.',
+    });
+    expect(
+      within(banner).getByText(
+        "Sign in to an engine, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+    expect(banner.className).toContain('customize-banner--neutral');
+    expect(markedCards()).toEqual([]);
+    expect(container.querySelector('.customize-item__dot')).toBeNull();
+    fireEvent.click(
+      within(banner).getByRole('button', { name: 'Open Engines' }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/customize/engines');
+    expect(
+      within(banner)
+        .getByRole('link', { name: 'Add a provider' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers/new');
+  });
+
+  test('says nothing about starting a chat while the reads are still settling', () => {
+    state.engines = undefined;
     render(<CustomizeLanding />);
+    expect(screen.queryByText('Nothing can start a chat yet.')).toBeNull();
+  });
+
+  test('a recorded problem and a failed read show together, with Retry', () => {
+    freshStation();
+    state.engines = [
+      engine('claude', 'Claude Code'),
+      engine('cursor', 'Cursor', {
+        status: 'error',
+        setup: { state: 'configured', detected: true, configured: true },
+      }),
+    ];
+    state.modelsFailed = true;
+    render(<CustomizeLanding />);
+    expect(
+      screen.getByRole('region', { name: '1 thing needs you' }),
+    ).toBeTruthy();
+    expect(screen.getByText("Couldn't check everything")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.refetchModels).toHaveBeenCalled();
     expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
   });
 });
@@ -455,30 +549,267 @@ describe('New chats start on …', () => {
   });
 });
 
-describe('Ask Station to set something up', () => {
-  test('starts a chat on the Agent that answers Ask Station prompts, with a prompt that does not promise what it cannot do', () => {
+describe('every recorded failure, through the banner, the card and the roll-up', () => {
+  /** The nav's marked items: the roll-up the sidebar dot also reads. */
+  function navMarks(): string[] {
+    const nav = screen.getByRole('navigation', { name: 'Customize' });
+    return within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.textContent?.includes('needs attention'))
+      .map(
+        (link) => link.querySelector('.customize-item__label')!.textContent!,
+      );
+  }
+
+  const failedSmoke = {
+    evidenceVersion: 1,
+    level: 'prerequisite-ready',
+    observedAt: CHECKED,
+    freshness: 'fresh',
+    summary: '',
+    smoke: { status: 'failed', freshness: 'fresh', turnLimit: 1 },
+  };
+
+  test.each([
+    [
+      'a fresh failed engine check',
+      () => {
+        state.engines = [
+          engine('claude', 'Claude Code', { readinessEvidence: failedSmoke }),
+        ];
+      },
+      'Claude Code failed its last check',
+      'Engines',
+      /^Retry check, Claude Code failed its last check/,
+    ],
+    [
+      'a provider unreachable past its retry window',
+      () => {
+        state.models = [
+          {
+            ...refusedProvider(),
+            readinessEvidence: {
+              ...refusedProvider().readinessEvidence,
+              check: { status: 'unreachable', checkedAt: CHECKED },
+            },
+          },
+        ];
+      },
+      "Z.AI can't be reached",
+      'Providers',
+      /^Fix and test again, Z\.AI can't be reached/,
+    ],
+    [
+      'a tool server that needs a client ID',
+      () => {
+        state.tools = [
+          {
+            id: 'linear',
+            displayName: 'Linear',
+            probe: {
+              ok: false,
+              toolCount: 0,
+              checkedAt: CHECKED,
+              authorization: {
+                state: 'client-id-required',
+                reason: 'No client is registered.',
+              },
+            },
+          },
+        ];
+      },
+      'Linear needs setup',
+      'Tools',
+      /^Set up, Linear needs setup/,
+    ],
+  ])('%s', (_name, arrange, words, item, fixName) => {
     freshStation();
-    render(<CustomizeLanding />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Ask Station to set something up' }),
+    arrange();
+    render(
+      <>
+        <CustomizeNav activeId="customize" />
+        <CustomizeLanding />
+      </>,
     );
-    expect(launchChat).toHaveBeenCalledTimes(1);
-    const [slug, , prompt] = launchChat.mock.calls[0] as unknown as [
-      string,
-      string,
-      string,
-    ];
-    expect(slug).toBe('claude');
-    expect(prompt).toContain('list_providers');
-    expect(prompt).toContain("You can't save keys or add providers");
+    const banner = screen.getByRole('region', { name: '1 thing needs you' });
+    expect(within(banner).getByText(new RegExp(words))).toBeTruthy();
+    expect(markedCards()).toEqual([item]);
+    expect(screen.getByRole('link', { name: fixName })).toBeTruthy();
+    expect(navMarks()).toEqual([item]);
   });
 
-  test('with no Agent able to start a chat, opens Engines instead of doing nothing', () => {
+  test('a provider still inside its retry window is not a problem', () => {
+    freshStation();
+    state.models = [
+      {
+        ...refusedProvider(),
+        readinessEvidence: {
+          ...refusedProvider().readinessEvidence,
+          check: { status: 'unreachable', checkedAt: CHECKED, retrying: true },
+        },
+      },
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.getByText('Ready to go. Nothing needs you.')).toBeTruthy();
+    expect(markedCards()).toEqual([]);
+  });
+});
+
+describe('fixes that need no input run on the card', () => {
+  const cursor = () =>
+    engine('cursor', 'Cursor', {
+      status: 'error',
+      setup: { state: 'configured', detected: true, configured: true },
+    });
+
+  test('Retry check on an added ACP engine runs its check, and says Checking… meanwhile', () => {
+    freshStation();
+    state.engines = [engine('claude', 'Claude Code'), cursor()];
+    state.acp = [{ id: 'cursor' }];
+    const { unmount } = render(<CustomizeLanding />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Retry check, Cursor couldn't start",
+      }),
+    );
+    expect(state.reconnectEngine).toHaveBeenCalledWith('cursor');
+    expect(navigate).not.toHaveBeenCalled();
+    unmount();
+    state.checking.engine = true;
+    render(<CustomizeLanding />);
+    const checking = screen.getByRole('button', { name: 'Checking…' });
+    expect(checking.textContent).toBe('Checking…');
+    expect((checking as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('an engine that is not an ACP connection opens its own page for the check', () => {
+    freshStation();
+    state.engines = [engine('claude', 'Claude Code'), cursor()];
     render(<CustomizeLanding />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Ask Station to set something up' }),
+      screen.getByRole('link', { name: "Retry check, Cursor couldn't start" }),
     );
-    expect(launchChat).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/customize/engines');
+    expect(navigate).toHaveBeenCalledWith('/customize/engines/cursor');
+    expect(state.reconnectEngine).not.toHaveBeenCalled();
+  });
+
+  test('Check connection on a tool server runs its probe', () => {
+    freshStation();
+    state.tools = [
+      {
+        id: 'example-tools',
+        displayName: 'Example tools',
+        probe: { ok: false, toolCount: 0, checkedAt: CHECKED },
+      },
+    ];
+    render(<CustomizeLanding />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Check connection, Example tools couldn't connect",
+      }),
+    );
+    expect(state.reconnectTool).toHaveBeenCalledWith('example-tools');
+  });
+
+  test('Reconnect on a provider runs its connection test', () => {
+    freshStation();
+    state.models = [
+      {
+        id: 'example-api',
+        kind: 'model',
+        type: 'anthropic',
+        name: 'Example API',
+        enabled: true,
+        status: 'error',
+        capabilities: ['llm'],
+        config: {},
+        prerequisites: [],
+      },
+    ];
+    render(<CustomizeLanding />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Reconnect, Example API can't be reached",
+      }),
+    );
+    expect(state.testProvider).toHaveBeenCalledWith('example-api');
+  });
+
+  test('a fix that needs a key or a sign-in opens that connection page', () => {
+    freshStation();
+    state.models = [
+      {
+        id: 'example-api',
+        kind: 'model',
+        type: 'anthropic',
+        name: 'Example API',
+        enabled: true,
+        status: 'missing_prerequisites',
+        capabilities: ['llm'],
+        config: {},
+        prerequisites: [
+          {
+            id: 'anthropic-api-key',
+            name: 'Anthropic API Key',
+            description: 'API key',
+            status: 'missing',
+            category: 'required',
+          },
+        ],
+      },
+    ];
+    render(<CustomizeLanding />);
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Add key, Example API needs an API key',
+      }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/customize/providers/example-api');
+    expect(state.testProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the cards and the default line say about engines and models', () => {
+  test('the Engines card names what can run and what was not checked', () => {
+    freshStation();
+    state.engines = [
+      engine('claude', 'Claude Code'),
+      engine('codex', 'Codex'),
+      engine('opencode', 'OpenCode', {
+        prerequisites: [
+          {
+            id: 'opencode-auth',
+            name: 'OpenCode login',
+            description: 'OpenCode sign-in is not checked.',
+            status: 'error',
+            category: 'optional',
+          },
+        ],
+      }),
+    ];
+    render(<CustomizeLanding />);
+    expect(
+      screen.getByText(
+        'Claude Code and Codex signed in · OpenCode not checked',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('the default line names the Agent with its model when it records one', () => {
+    freshStation();
+    state.agents = [
+      {
+        ...engineAgent('claude', 'Claude Code'),
+        execution: {
+          agentConnectionId: engineConnectionId('claude'),
+          modelId: 'claude-opus-5',
+        },
+      },
+      engineAgent('codex', 'Codex'),
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.getByText(/New chats start on/).textContent).toContain(
+      'New chats start on Claude Code · Opus 5 because it was signed in first.',
+    );
   });
 });

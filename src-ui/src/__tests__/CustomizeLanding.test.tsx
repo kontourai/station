@@ -36,7 +36,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   useIntegrationsQuery: () => read,
   useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
   useRecordNewChatDefaultMutation: () => ({ mutate: vi.fn() }),
+  useModelPickerCatalogQuery: () => ({ data: undefined, isLoading: false }),
+  useACPConnectionsQuery: () => ({ data: [] }),
+  useReconnectACPConnectionMutation: () => ({ mutate: vi.fn() }),
+  useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
+  useTestModelConnectionMutation: () => ({ mutate: vi.fn() }),
   telemetry: { track: vi.fn() },
+}));
+vi.mock('../hooks/useManagedEngines', () => ({
+  useManagedEngineStateFor: () => () => null,
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],

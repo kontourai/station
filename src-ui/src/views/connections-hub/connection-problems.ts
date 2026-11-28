@@ -12,10 +12,17 @@ import type { ConnectionHealth } from './connection-health';
 export interface ConnectionProblem {
   /** Stable across renders: the item and the subject. */
   key: string;
-  /** What is wrong, as a clause: "Z.AI failed its last check". */
+  /** What is wrong, as a clause: "Example API needs an API key". */
   words: string;
-  /** The fix, in the resolver's own label, and where it is done. */
-  fix: { label: string; route: string };
+  /**
+   * The fix, labelled as the button on the connection's own page, and where
+   * it opens. `check` is set when the fix needs no input: the card runs it.
+   */
+  fix: {
+    label: string;
+    route: string;
+    check?: { kind: 'engine' | 'provider' | 'tool'; id: string };
+  };
 }
 
 type SubjectKind = 'engine' | 'provider';
@@ -49,6 +56,36 @@ const PROBLEM_WORDS: Record<
 };
 
 /**
+ * The fix's label and whether it runs on the card. An engine's repair for a
+ * failed check or a failed start is "Retry check", as on its own page; a
+ * provider's "Reconnect" runs its connection test. Anything else (a key, a
+ * sign-in, an install) needs the person, so it opens the connection's page
+ * under the label that page uses.
+ */
+function problemFix(
+  health: ConnectionHealth,
+  subject: { kind: SubjectKind; id: string; route: string },
+): ConnectionProblem['fix'] {
+  const label = health.action?.label ?? 'Open';
+  if (
+    subject.kind === 'engine' &&
+    (label === 'Check connection' || label === 'Reconnect')
+  )
+    return {
+      label: 'Retry check',
+      route: subject.route,
+      check: { kind: 'engine', id: subject.id },
+    };
+  if (subject.kind === 'provider' && label === 'Reconnect')
+    return {
+      label,
+      route: subject.route,
+      check: { kind: 'provider', id: subject.id },
+    };
+  return { label, route: subject.route };
+}
+
+/**
  * The problem a connection raises, or null when it raises none. The words come
  * from the verdict's label; the fix is its action and the connection's own
  * page.
@@ -64,9 +101,6 @@ export function connectionProblem(
     words: words
       ? words(subject.name, subject.kind)
       : `${subject.name} needs you`,
-    fix: {
-      label: health.action?.label ?? 'Open',
-      route: subject.route,
-    },
+    fix: problemFix(health, subject),
   };
 }

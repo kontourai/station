@@ -96,7 +96,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-6);
-  max-width: 48rem;
+}
+
+/* The banner and the default line read as one block. */
+.customize-landing__status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
 }
 
 .customize-landing__heading {
@@ -170,6 +176,9 @@
 }
 
 .customize-card__title a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
   color: var(--k-text);
   text-decoration: none;
 }
@@ -186,8 +195,19 @@
   font-weight: 500;
 }
 
-.customize-card__summary,
+.customize-card__summary {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* Each action is its own flex item, so a 44px touch area on a phone does not
+   stretch a line of text. */
 .customize-card__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--k-space-2);
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -206,7 +226,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-1) var(--k-space-2);
+  gap: 0 var(--k-space-2);
   color: var(--k-text);
   font-size: var(--k-text-sm);
 }
@@ -218,11 +238,41 @@
 
 .customize-card__next a,
 .customize-card__problem a,
+.customize-card__fix,
 .customize-default__change {
   color: var(--k-action);
 }
 
+.customize-card__next a,
+.customize-card__problem a,
+.customize-card__fix {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.customize-card__fix {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.customize-card__fix:disabled {
+  color: var(--k-text-muted);
+  cursor: progress;
+  text-decoration: none;
+}
+
+.customize-card__fix-error {
+  color: var(--k-caution);
+}
+
 .customize-card a:focus-visible,
+.customize-card__fix:focus-visible,
+.customize-banner a:focus-visible,
 .customize-default__change:focus-visible {
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-focus-ring-offset);
@@ -252,6 +302,26 @@
   align-items: center;
   border-color: var(--k-positive);
   background: var(--k-positive-soft);
+}
+
+.customize-banner--neutral {
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--k-panel);
+}
+
+.customize-banner__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+
+.customize-banner__buttons a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  color: var(--k-action);
 }
 
 .customize-banner--ready > svg {
@@ -286,10 +356,6 @@
 }
 
 .customize-default__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--k-space-2);
   margin: 0;
 }
 
@@ -298,14 +364,19 @@
 }
 
 .customize-default__change {
+  position: relative;
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
   cursor: pointer;
-  /* A way in on a phone, so it gets the touch floor there. */
-  min-block-size: var(--touch-target-min, 0px);
-  min-inline-size: var(--touch-target-min, 0px);
+}
+
+/* The touch area reaches 44px on a phone without changing the line's height. */
+.customize-default__change::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--touch-target-min, 0px) - 1.5em) / -2)) -0.5rem;
 }
 
 .customize-default__choose {

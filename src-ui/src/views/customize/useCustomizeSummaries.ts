@@ -7,6 +7,11 @@ import {
   useModelConnectionsQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
+import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import {
+  deriveConnectionHealth,
+  engineHealthInput,
+} from '../connections-hub/connection-health';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -30,17 +35,54 @@ function signInVerified(engine: Pick<ConnectionConfig, 'prerequisites'>) {
   );
 }
 
+/** The sign-in check could not run: the optional login row is errored. */
+function loginNotChecked(engine: Pick<ConnectionConfig, 'prerequisites'>) {
+  return (engine.prerequisites ?? []).some(
+    (prerequisite) =>
+      prerequisite.id.endsWith('-auth') &&
+      prerequisite.category === 'optional' &&
+      prerequisite.status === 'error',
+  );
+}
+
 /**
- * The names of the engines Station has verified a sign-in for, in the order
- * the list gives them. Shared by the engines card and the ready banner so they
- * say the same thing.
+ * Which added engines can run, from the same readiness derivation the dots and
+ * rows read. "Signed in" is a login Station verified; "ready" is an engine
+ * that can run with no login to check; "not checked" is an enabled engine
+ * whose login Station could not check (it is not a failure). Engines off,
+ * refused by policy or failing are none of these. Null while the read is
+ * pending.
  */
-export function useSignedInEngineNames(): string[] | null {
+export function useEngineStates(): {
+  signedIn: string[];
+  ready: string[];
+  notChecked: string[];
+} | null {
   const { data } = useEngineConnectionsQuery();
+  const managedStateFor = useManagedEngineStateFor();
   if (!data) return null;
-  return data
-    .filter((engine) => engine.enabled && signInVerified(engine))
-    .map((engine) => engine.name);
+  const states = {
+    signedIn: [] as string[],
+    ready: [] as string[],
+    notChecked: [] as string[],
+  };
+  for (const engine of data) {
+    if (engine.setup?.state === 'available' || !engine.enabled) continue;
+    const health = deriveConnectionHealth(engineHealthInput(engine), {
+      policyDisallowed: managedStateFor(engine)?.disallowed === true,
+    });
+    if (health.needsAttention || health.verdict === 'off') continue;
+    const ready = health.verdict === 'ready';
+    if (ready && signInVerified(engine)) states.signedIn.push(engine.name);
+    else if (loginNotChecked(engine)) states.notChecked.push(engine.name);
+    else if (ready) states.ready.push(engine.name);
+  }
+  return states;
+}
+
+/** The engines whose sign-in Station verified; the ready banner names them. */
+export function useSignedInEngineNames(): string[] | null {
+  return useEngineStates()?.signedIn ?? null;
 }
 
 /**
@@ -57,7 +99,7 @@ export function useCustomizeSummaries(): Readonly<
   const { data: models } = useModelConnectionsQuery();
   const tools = useIntegrationsQuery().data;
   const { data: knowledge } = useGlobalKnowledgeStatusQuery();
-  const signedIn = useSignedInEngineNames();
+  const engineStates = useEngineStates();
 
   const added = tools?.filter((tool) => !tool.builtin).length ?? 0;
   const builtIn = (tools?.length ?? 0) - added;
@@ -68,13 +110,21 @@ export function useCustomizeSummaries(): Readonly<
       : null,
     engines: engines
       ? [
-          plural(engines.length, 'engine', 'engines'),
-          signedIn && signedIn.length > 0
-            ? `${nameList(signedIn)} signed in`
+          engineStates?.signedIn.length
+            ? `${nameList(engineStates.signedIn)} signed in`
+            : null,
+          engineStates?.ready.length
+            ? `${nameList(engineStates.ready)} ready`
+            : null,
+          engineStates?.notChecked.length
+            ? `${nameList(engineStates.notChecked)} not checked`
             : null,
         ]
           .filter(Boolean)
-          .join(' · ')
+          .join(' · ') ||
+        (engines.length === 0
+          ? 'No engines added yet'
+          : 'No engine is signed in')
       : null,
     providers: models
       ? models.length === 0

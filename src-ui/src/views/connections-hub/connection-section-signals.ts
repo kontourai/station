@@ -78,7 +78,11 @@ function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
   return {
     key,
     words: `${name} couldn't connect`,
-    fix: { label: 'Check connection', route },
+    fix: {
+      label: 'Check connection',
+      route,
+      check: { kind: 'tool', id: item.id },
+    },
   };
 }
 
