@@ -240,20 +240,91 @@ describe('the Customize list', () => {
     expect(attentionItems()).toEqual([]);
   });
 
-  test('knowledge with no store needs attention', () => {
+  test('knowledge records no readiness, so it never marks, even with no store', () => {
     state.knowledge = {
       vectorDb: null,
       embedding: null,
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     };
     renderNav();
-    expect(attentionItems()).toEqual(['Knowledge']);
+    expect(attentionItems()).toEqual([]);
   });
 
-  test('a disabled engine in the engine list needs attention', () => {
+  test('an engine turned off on purpose marks nothing', () => {
     state.engines = [engine('codex', 'Codex', { enabled: false })];
     renderNav();
+    expect(attentionItems()).toEqual([]);
+  });
+
+  test('a model connection turned off on purpose marks nothing', () => {
+    state.connections = [
+      {
+        id: 'anthropic-1',
+        kind: 'model',
+        type: 'anthropic',
+        name: 'Anthropic',
+        enabled: false,
+        status: 'disabled',
+        capabilities: ['llm'],
+        config: {},
+        prerequisites: [],
+      },
+    ];
+    renderNav();
+    expect(attentionItems()).toEqual([]);
+  });
+
+  test('a tool server turned off on purpose marks nothing, whatever its last probe said', () => {
+    state.tools = [
+      {
+        id: 'audit-echo',
+        enabled: false,
+        connected: false,
+        probe: { ok: false, toolCount: 0 },
+      },
+    ];
+    renderNav();
+    expect(attentionItems()).toEqual([]);
+  });
+
+  test('an added engine whose sign-in is unmet marks Engines', () => {
+    state.engines = [
+      engine('muse', 'Muse Code', {
+        status: 'missing_prerequisites',
+        setup: { state: 'configured', detected: true, configured: true },
+        prerequisites: [
+          {
+            id: 'muse-auth',
+            name: 'Muse Code login',
+            description: 'Sign in to Muse Code.',
+            status: 'missing',
+            category: 'required',
+          },
+        ],
+      }),
+    ];
+    renderNav();
     expect(attentionItems()).toEqual(['Engines']);
+  });
+
+  test('an added engine nothing has checked yet is resting, not a failure', () => {
+    state.engines = [
+      engine('muse', 'Muse Code', {
+        status: 'missing_prerequisites',
+        setup: { state: 'configured', detected: true, configured: true },
+        prerequisites: [
+          {
+            id: 'muse-auth',
+            name: 'Muse Code login',
+            description: 'Muse Code sign-in could not be checked.',
+            status: 'error',
+            category: 'optional',
+          },
+        ],
+      }),
+    ];
+    renderNav();
+    expect(attentionItems()).toEqual([]);
   });
 
   test('a never-probed tool server marks nothing', () => {

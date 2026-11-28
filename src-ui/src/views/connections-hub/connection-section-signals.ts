@@ -1,18 +1,26 @@
 /**
- * The two facts the Customize list renders about each connection-backed item
- * — how many things it holds, and whether it needs attention — derived ONCE
- * (lane design P5).
+ * The facts the Customize page renders about each connection-backed item —
+ * how many things it holds, and which of them need you — derived ONCE (lane
+ * design P5).
  *
  * There used to be two attention derivations: the old section rail's, and
  * the retired `/connections` resolver's, which read `/api/connections` raw
  * and ignored Knowledge entirely. So the rail could show a warn dot on
  * Knowledge while the resolver sent the user to Models. Anything that says
  * which item needs attention asks this one derivation.
+ *
+ * What raises a dot is only a failure Station recorded (see
+ * `ConnectionHealth.needsAttention`): an engine that cannot start or whose
+ * sign-in or install is unmet, a provider whose check failed or whose key is
+ * missing, a tool server whose last probe failed. Turned off on purpose,
+ * found but not connected, saved but untested and a search model not set up
+ * are resting states and raise nothing. Agents and Skills record no
+ * readiness, and Knowledge records none either, so they never raise one.
  */
 
+import type { IntegrationViewModel } from '@kontourai/station-sdk';
 import {
   useEngineConnectionsQuery,
-  useGlobalKnowledgeStatusQuery,
   useIntegrationsQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
@@ -24,12 +32,54 @@ import {
   engineHealthInput,
   modelHealthInput,
 } from './connection-health';
+import {
+  type ConnectionProblem,
+  connectionProblem,
+} from './connection-problems';
 import type { ConnectionSectionId } from './connection-sections';
 
 interface ConnectionSectionSignals {
   /** Null where a number would not mean anything to a reader. */
   count: (id: ConnectionSectionId) => number | null;
+  /** The recorded failures behind an item's dot; empty means no dot. */
+  problems: (id: ConnectionSectionId) => ConnectionProblem[];
   needsAttention: (id: ConnectionSectionId) => boolean;
+}
+
+/**
+ * A tool server's last probe failed. A server that is off was turned off on
+ * purpose, and a probe that never ran is not a failure. Whether the failure
+ * is a sign-in is the probe's own authorization record.
+ */
+function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
+  const probe = item.probe;
+  if (item.enabled === false || !probe || probe.ok) return null;
+  const name = item.displayName ?? item.id;
+  const route = `/customize/tools/${encodeURIComponent(item.id)}`;
+  const state = probe.authorization?.state;
+  const key = `tool:${item.id}`;
+  if (
+    state === 'never-authorized' ||
+    state === 'awaiting-operator-consent' ||
+    state === 'authorization-failed' ||
+    state === 'token-expired-refresh-failed'
+  )
+    return {
+      key,
+      words: `${name} needs sign-in`,
+      fix: { label: 'Sign in', route },
+    };
+  if (state === 'client-id-required')
+    return {
+      key,
+      words: `${name} needs setup`,
+      fix: { label: 'Set up', route },
+    };
+  return {
+    key,
+    words: `${name} couldn't connect`,
+    fix: { label: 'Check connection', route },
+  };
 }
 
 export function useConnectionSectionSignals(): ConnectionSectionSignals {
@@ -38,7 +88,6 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
   const toolsQuery = useIntegrationsQuery();
   const engines = enginesQuery.data ?? [];
   const tools = toolsQuery.data ?? [];
-  const { data: knowledge } = useGlobalKnowledgeStatusQuery();
   const managedStateFor = useManagedEngineStateFor();
 
   /**
@@ -72,35 +121,50 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
     return null;
   };
 
-  const needsAttention = (id: ConnectionSectionId): boolean => {
-    // A store with no embedding model is a resting state (semantic search
-    // off): the Knowledge page says so.
-    if (id === 'knowledge') return Boolean(knowledge && !knowledge.vectorDb);
+  const problems = (id: ConnectionSectionId): ConnectionProblem[] => {
+    // Knowledge records no readiness: a store with no search model is a
+    // resting state the page itself explains, so it never raises a problem.
+    if (id === 'knowledge') return [];
     // CI-R3: `connected` is "an agent session currently holds a client",
     // which is false for every tool server — including the built-ins — until
     // a turn runs, so deriving attention from it put a warn dot on a healthy
     // section forever. A probe that FAILED is the observation that means
     // attention; never-probed is not a failure.
-    if (id === 'tools')
-      return tools.some((item) => item.probe && !item.probe.ok);
-    // The same verdict its list row shows, and its own attention rule
-    // (`ConnectionHealth.needsAttention`): an engine marks whenever it is not
-    // dispatchable, including under managed policy; a model connection only
-    // for something the reader must fix. Engines the list does not show
-    // (supported, never added) claim nothing here either.
+    if (id === 'tools') return tools.flatMap((item) => toolProblem(item) ?? []);
     if (id === 'providers')
-      return models.some(
-        (item) => deriveConnectionHealth(modelHealthInput(item)).needsAttention,
+      return models.flatMap(
+        (item) =>
+          connectionProblem(deriveConnectionHealth(modelHealthInput(item)), {
+            kind: 'provider',
+            id: item.id,
+            name: item.name,
+            route: `/customize/providers/${encodeURIComponent(item.id)}`,
+          }) ?? [],
       );
+    // Engines the list does not show (supported, never added) claim nothing
+    // here either. A managed policy that refuses an engine is not something
+    // the reader can fix, so it is never a problem.
     return engines
       .filter((engine) => engine.setup?.state !== 'available')
-      .some(
+      .flatMap(
         (engine) =>
-          deriveConnectionHealth(engineHealthInput(engine), {
-            policyDisallowed: managedStateFor(engine)?.disallowed === true,
-          }).needsAttention,
+          connectionProblem(
+            deriveConnectionHealth(engineHealthInput(engine), {
+              policyDisallowed: managedStateFor(engine)?.disallowed === true,
+            }),
+            {
+              kind: 'engine',
+              id: engine.id,
+              name: engine.name,
+              route: `/customize/engines/${encodeURIComponent(engine.id)}`,
+            },
+          ) ?? [],
       );
   };
 
-  return { count, needsAttention };
+  return {
+    count,
+    problems,
+    needsAttention: (id) => problems(id).length > 0,
+  };
 }
