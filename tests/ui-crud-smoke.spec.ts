@@ -92,7 +92,9 @@ test.describe('UI CRUD Smoke', () => {
       ).toHaveCount(0);
 
       await page.getByPlaceholder('My Project').fill(projectName);
-      await page.getByRole('button', { name: 'Create', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Create project', exact: true })
+        .click();
 
       await page.waitForURL(new RegExp(`/projects/${projectSlug}$`), {
         timeout: 10_000,

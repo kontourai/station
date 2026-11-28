@@ -7583,61 +7583,15 @@ const SCREENS: Screen[] = [
   })(),
   {
     name: 'overlay-new-project-layout-control',
-    title: 'Overlay — New Project scrolled to layout choices',
+    title: 'Overlay — New Project with More options open',
     path: '/',
     viewport: DESKTOP,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
       await page.locator('[data-new-project-trigger]').click();
       await expect(newProjectOverlay(page)).toBeVisible();
-      await page.getByText('More options', { exact: true }).click();
-      await page.mouse.move(700, 650);
-      await page.mouse.wheel(0, 700);
-      const starter = page.getByRole('button', {
-        name: /Start without a layout/,
-      });
-      await starter.click();
-      await expect(starter).toHaveAttribute('aria-pressed', 'true');
-      // Where the wheel scroll and the click's scroll-into-view stop varies
-      // run to run, and with it which controls are on screen (the identity
-      // icon's visible initials flickered in and out of axe's view). Pin the
-      // modal's scroller to its exact end, where the layout choices sit, and
-      // then wait for it to settle.
-      await starter.evaluate((element) => {
-        for (
-          let node = element.parentElement;
-          node;
-          node = node.parentElement
-        ) {
-          const { overflowY } = getComputedStyle(node);
-          if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            node.scrollHeight > node.clientHeight
-          ) {
-            node.scrollTop = node.scrollHeight;
-            return;
-          }
-        }
-        // On a tall viewport the open form can fit without scrolling.
-      });
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () =>
-                new Promise<boolean>((settled) => {
-                  const positions = () =>
-                    Array.from(document.querySelectorAll('*'))
-                      .filter((el) => el.scrollTop > 0)
-                      .map((el) => el.scrollTop)
-                      .join(',');
-                  const before = positions();
-                  setTimeout(() => settled(positions() === before), 200);
-                }),
-            ),
-          { timeout: 10_000 },
-        )
-        .toBe(true);
+      await page.getByText('More options').click();
+      await expect(page.getByLabel('Runs on')).toBeVisible();
     },
   },
   {

@@ -545,8 +545,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     const projectFolder = testInfo.outputPath('project-workspace');
     mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
     execFileSync('git', ['init', '--initial-branch=main', projectFolder], {
@@ -563,7 +562,9 @@ test('phone first run recovers from no provider to a real streamed reply', async
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
     await expect(page).toHaveURL(
       /\/projects\/mobile-dogfood\/layouts\/coding$/,
     );

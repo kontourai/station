@@ -451,7 +451,10 @@ test.describe('core journey accessibility gate', () => {
       .poll(async () => (await close.boundingBox())?.width ?? 0)
       .toBe(44);
     await name.fill('Contrast proof');
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
 
     // `.editor-btn` animates `color` and `background-color`, so a measurement
     // taken right after the `data-theme` flip reads the PREVIOUS theme's

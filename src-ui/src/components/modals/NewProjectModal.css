@@ -228,10 +228,22 @@
        paint the Starter-layout card through the footer. Bind the panel to the
        overlay's definite content height; min-height:0 then lets the form's
        plain wrapper become the one bounded scrollport. */
-    height: min(100%, 40rem);
+    height: min(100%, 52rem);
     min-height: 0;
     overflow: hidden;
     padding: 1.1rem;
+  }
+
+  /* On a phone it is a sheet from the bottom edge. */
+  .new-project-modal__overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .new-project-modal.responsive-surface-panel {
+    width: 100%;
+    border-bottom-width: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
   }
 
   .new-project-modal__header {
@@ -240,13 +252,8 @@
 }
 
 @media (max-width: 380px) {
-  .new-project-modal__overlay {
-    padding: 0.5rem;
-  }
-
   .new-project-modal {
     padding: 0.85rem;
-    border-radius: 14px;
   }
 }
 
@@ -294,6 +301,11 @@
 
 .new-project-modal__options-hint {
   font-weight: 400;
+}
+
+.new-project-modal__actions .button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .new-project-modal__hint {
@@ -350,6 +362,34 @@
     flex-wrap: wrap;
   }
   .new-project-modal__hint {
-    flex: 1 1 10rem;
+    flex: 1 1 6rem;
+    min-inline-size: 0;
   }
+}
+
+/* A failed clone is a block of its own beside the URL: left-aligned, with its
+   icon beside the title, in the error tokens. */
+.new-project-modal__clone-failure {
+  border: 1px solid var(--error-border);
+  border-radius: var(--k-radius-md);
+  background: var(--error-bg);
+}
+.new-project-modal__clone-failure .empty {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--k-space-2);
+  align-items: center;
+  justify-items: start;
+  border: 0;
+  text-align: start;
+}
+.new-project-modal__clone-failure .empty__label {
+  font-weight: 600;
+}
+.new-project-modal__clone-failure .empty__description,
+.new-project-modal__clone-failure .empty__action {
+  grid-column: 2;
+}
+.new-project-modal__url-input[aria-invalid="true"] {
+  border-color: var(--error-border);
 }

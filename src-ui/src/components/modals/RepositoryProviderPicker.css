@@ -10,14 +10,16 @@
 .repository-provider-picker__label {
   margin-inline-end: auto;
   color: var(--k-text);
+  white-space: nowrap;
 }
 
 .repository-provider-picker .button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--k-space-2);
+  gap: var(--k-space-1);
   min-block-size: 44px;
+  padding-inline: var(--k-space-3);
 }
 
 .repository-provider-picker .button[aria-pressed="true"] {
