@@ -296,7 +296,7 @@ export function AutomationPage({ name }: { name: string }) {
         ? '/customize/providers'
         : fixRoute === 'edit'
           ? `/agents/${encodeURIComponent(agent?.slug ?? '')}`
-          : fix.unavailableFix?.target && fixRoute === 'engines'
+          : fix.unavailableFix?.target
             ? `/customize/engines/${encodeURIComponent(fix.unavailableFix.target)}`
             : '/customize/engines'
       : undefined;
@@ -372,24 +372,29 @@ export function AutomationPage({ name }: { name: string }) {
       {notice && <p role="alert">{notice}</p>}
 
       {job.pausedItself && (
-        <ErrorState
-          className="automation-page__paused"
-          title={`Paused itself after ${job.pausedItself.failures} runs in a row that didn't work`}
-          description={
-            job.pausedItself.reason
-              ? `Every one ended the same way: ${job.pausedItself.reason}`
-              : 'They ended in different ways. Each run below says why.'
-          }
-          action={
-            fixPath && fixText ? (
-              <Button variant="primary" onClick={() => navigate(fixPath)}>
-                {fixText === 'Set up' && agent?.engineDisplayName
-                  ? `Set up ${agent.engineDisplayName}`
-                  : fixText}
-              </Button>
-            ) : undefined
-          }
-        />
+        <section className="automation-page__paused" aria-label="Why it paused">
+          <span className="automation-page__paused-glyph" aria-hidden="true">
+            <WarningGlyph />
+          </span>
+          <div className="automation-page__paused-text">
+            <strong>
+              {`Paused itself after ${job.pausedItself.failures} runs in a row that didn't work`}
+            </strong>
+            <p>
+              {job.pausedItself.reason
+                ? `Every one ended the same way: ${job.pausedItself.reason}`
+                : 'They ended in different ways. Each run below says why.'}
+            </p>
+          </div>
+          {fixPath && fixText ? (
+            <Button variant="primary" onClick={() => navigate(fixPath)}>
+              {(fixText === 'Set up' || fixText === 'Enable') &&
+              agent?.engineDisplayName
+                ? `${fixText} ${agent.engineDisplayName}`
+                : fixText}
+            </Button>
+          ) : null}
+        </section>
       )}
 
       <div className="automation-page__grid">
@@ -406,7 +411,21 @@ export function AutomationPage({ name }: { name: string }) {
             ) : finished ? null : upcoming.length > 0 ? (
               <ol className="automation-page__next" aria-label="Next runs">
                 {upcoming.map((time) => (
-                  <li key={time}>{runMoment(time)}</li>
+                  <li key={time} aria-label={runMoment(time)}>
+                    <span className="automation-page__next-day">
+                      {new Date(time).toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </span>
+                    <span className="automation-page__muted">
+                      {new Date(time).toLocaleTimeString(undefined, {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </li>
                 ))}
               </ol>
             ) : null}

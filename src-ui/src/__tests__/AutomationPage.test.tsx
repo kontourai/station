@@ -434,6 +434,23 @@ describe('when Station paused the automation itself', () => {
     expect(who.getByText('Codex isn’t signed in.')).toBeTruthy();
   });
 
+  test('an engine that was turned off offers to enable it, in Customize', () => {
+    pausedItself();
+    state.agents = [
+      {
+        slug: 'helper',
+        name: 'Codex',
+        engineDisplayName: 'Codex',
+        available: false,
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      },
+    ];
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Codex' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+  });
+
   test('offers no step when the agent can run, only Resume', () => {
     pausedItself();
     render(<AutomationPage name="digest" />);
