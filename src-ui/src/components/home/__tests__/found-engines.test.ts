@@ -26,7 +26,10 @@ function prerequisite(
 
 /** An engine in the shape `/api/connections/agents` returns. */
 function connection(
-  overrides: Partial<AgentConnectionView> & { id: string; name: string },
+  overrides: Partial<Omit<AgentConnectionView, 'id'>> & {
+    id: string;
+    name: string;
+  },
 ): AgentConnectionView {
   return {
     kind: 'agent',

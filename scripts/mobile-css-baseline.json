@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 103,
+  "pageLocalMediaQueryCeiling": 101,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -12,10 +12,6 @@
     "src-ui/src/components/InfoTip.css": {
       "count": 1,
       "reason": "The shared info-tip trigger shrinks its glyph box at 768px so the tip does not crowd the label it annotates."
-    },
-    "src-ui/src/components/OnboardingGate.css": {
-      "count": 1,
-      "reason": "The setup launcher is fixed shell chrome; on a short viewport it is bounded against the live toolbar and dock heights."
     },
     "src-ui/src/components/PathAutocomplete.css": {
       "count": 1,
@@ -44,6 +40,10 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/home/FoundEngines.css": {
+      "count": 1,
+      "reason": "First-run Home rows: the step wraps under the engine's text on a phone."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
@@ -85,17 +85,9 @@
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
     },
-    "src-ui/src/components/first-run/AboutYouStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own option touch floor."
-    },
     "src-ui/src/components/first-run/Coachmark.css": {
       "count": 1,
       "reason": "First-run coachmark: its own action touch floors."
-    },
-    "src-ui/src/components/first-run/EnginesStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own row touch floor and centring."
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,

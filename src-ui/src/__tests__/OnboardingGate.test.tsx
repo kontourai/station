@@ -493,7 +493,6 @@ import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   openConnectionsModal,
 } from '../lib/connectionModalEvents';
-import { deviceSettingsStore } from '../lib/device-settings-store';
 
 function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
   return {

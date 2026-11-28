@@ -72,8 +72,7 @@ export function AboutYouSettings() {
     >
       <legend className="about-you__title">{row.title}</legend>
       <p className="about-you__lede">
-        Optional. Station adds what you pick to the context of chats on its own
-        engine. Leave these unanswered and it adds nothing.
+        Optional. What you pick is added to chats on Station’s own engine.
       </p>
       <div
         className="about-you__group"

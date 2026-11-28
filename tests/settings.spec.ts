@@ -1,13 +1,9 @@
 import { expect } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  openHeaderSettings,
-} from './helpers/orchestration';
+import { openHeaderSettings } from './helpers/orchestration';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await dismissSetupLauncher(page);
   // archive#1009 targeted the gear's accessible name directly. #1552 D1 moved
   // that command into the account control's menu, and no Settings gear is
   // left in the header or the sidebar footer — so the route, not the control,
@@ -785,7 +781,6 @@ test.describe('Settings', () => {
 test('Save remains clickable above an open resized dock', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/settings?dock=open');
-  await dismissSetupLauncher(page);
   await openAgentDefaults(page);
   const prompt = page.locator('#systemPrompt');
   await prompt.fill(`${await prompt.inputValue()}\nDock occlusion check`);

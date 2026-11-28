@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -36,7 +35,6 @@ async function openProviderPickerOnAPhone(page: Page) {
     }
   }, PHONE_SAFE_AREA_BOTTOM_PX);
   await page.goto('/customize/providers/new');
-  await dismissSetupLauncher(page);
   await expect(page.locator('.provider-picker-modal')).toBeVisible({
     timeout: 30_000,
   });

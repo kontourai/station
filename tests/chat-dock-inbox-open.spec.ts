@@ -8,7 +8,6 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationSse,
   seedActiveChats,
 } from './helpers/orchestration';
@@ -180,7 +179,6 @@ for (const viewport of [
       );
     const initialReads = waitForReads();
     await page.goto(`/?chat=${THREAD_ID}&dock=open&maximize=true`);
-    await dismissSetupLauncher(page);
     await initialReads;
     const inbox =
       viewport.width === 390
@@ -364,7 +362,6 @@ for (const [mode, width, theme, decision] of [
       (response) => new URL(response.url()).pathname === inspectionPath,
     );
     await page.goto('/?dock=open&maximize=true');
-    await dismissSetupLauncher(page);
     const inbox =
       width === 390
         ? page.getByRole('region', { name: 'Chats', exact: true })
@@ -487,7 +484,6 @@ test('an inbox row for a stored conversation with no open chat opens its transcr
   await mockStoredTurnDirectory(page);
 
   await page.goto('/?dock=open&maximize=true');
-  await dismissSetupLauncher(page);
   // With no chat open, the phone dock opens on its Inbox.
   const inbox = page.getByRole('region', { name: 'Chats', exact: true });
   await expect(inbox).toBeVisible();
@@ -513,7 +509,6 @@ test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
   await storeConversation(page);
 
   await page.goto('/?dock=open&maximize=true');
-  await dismissSetupLauncher(page);
   const inbox = page.locator('#chat-dock').getByRole('complementary', {
     name: 'Chats',
     exact: true,
@@ -572,7 +567,6 @@ test('This chat opens on the roomier side of the actual dock header', async ({
   await installMockOrchestrationSse(page);
   await storeConversation(page);
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
 
   const dock = page.locator('#chat-dock');
   await dock.getByRole('button', { name: /^Station session\b/i }).click();
@@ -649,7 +643,6 @@ for (const theme of ['light', 'dark'] as const) {
         );
       });
       await page.goto('/?dock=open&maximize=true');
-      await dismissSetupLauncher(page);
       await page
         .locator('.station-startup')
         .first()

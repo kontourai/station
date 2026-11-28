@@ -21,10 +21,7 @@ import {
   transcriptLocator,
 } from './helpers/daily-driver-shell';
 import { test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  waitForMockOrchestrationSse,
-} from './helpers/orchestration';
+import { waitForMockOrchestrationSse } from './helpers/orchestration';
 
 /**
  * Daily-driver qualification scenario producer (archive#3307).
@@ -278,7 +275,6 @@ async function openSiblingConversation(page: Page, title: string) {
 
 async function openScenarioChat(page: Page, conversationId: string) {
   await page.goto(`/?dock=open&maximize=true&chat=${conversationId}`);
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
 }
 

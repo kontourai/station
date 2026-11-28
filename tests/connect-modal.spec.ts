@@ -30,7 +30,6 @@ import {
 } from '../src-server/services/ssh/device-pairing-service';
 import { requireE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 /**
@@ -459,7 +458,6 @@ test.describe('Connection Manager Modal', () => {
         hasText: 'Loading connection recovery…',
       }),
     ).toHaveCount(0, { timeout: 10_000 });
-    await dismissSetupLauncher(page);
   });
 
   test('the chip chooser opens the connection manager', async ({ page }) => {
@@ -894,7 +892,6 @@ test.describe('Connection Manager Modal', () => {
     });
     await page.reload();
     await expect(page.locator('body')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('status').filter({
         hasText: 'Loading connection recovery…',

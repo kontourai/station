@@ -2190,34 +2190,24 @@ export async function seedE2EEngineChoice(
 }
 
 /**
- * Record the guided first run as already decided, for every suite but its own.
+ * Record the home's first-run decision as made, for every suite but its own.
  *
  * `config-loader-app.ts` writes `firstRun.status: "pending"` exactly once, when
- * a home is CREATED — and every ordinary suite runs against a throwaway home it
- * just created. `resolveFirstRunOffer` reads `pending` as `autoOpen`, so
- * `FirstRunHomeChapter` mounts inside Home as a `ResponsiveDialogSurface`: a
- * focus-trapping modal at `--layer-dialog` with its own scrim, over the first
- * screen every one of these specs lands on.
+ * a home is CREATED, and every ordinary suite runs against a throwaway home it
+ * just created. Home no longer opens anything for a `pending` home (the wizard
+ * is gone), but the record still gates one thing: Starter Work launches
+ * require `completed`. An ordinary suite exercises an ESTABLISHED Station, so
+ * it records that, the same seed as `seedE2EEngineChoice` and for the same
+ * reason.
  *
- * That is correct product behaviour and the wrong precondition for this bucket.
- * It cost 54 of 134 failures in the 2026-08-23 product baseline, and it cost
- * them in a shape that reads like a stale locator rather than an unseeded
- * state: Playwright reports the intended element as visible, enabled and
- * stable, then names `first-run-chapter__overlay` (or the surface's own
- * `responsive-dialog-header`) as the subtree intercepting the click, and the
- * action retries until the test times out. Specs asserting `dialog` count 0
- * after an Escape saw 1 — the chapter, still open behind the dialog they closed.
- *
- * So this is the same seed as `seedE2EEngineChoice` and for the same stated
- * reason: an ordinary suite exercises an ESTABLISHED Station. It is recorded
- * through `POST /config/first-run`, the one route allowed to write the fact, so
- * the server stamps its own observation and the transition rule in
- * `describeFirstRunTransitionViolation` still arbitrates it. The dedicated
- * Clean-install buckets never call this and keep the real `pending` home,
- * which is where their own first-run behaviour is proven.
+ * It is recorded through `POST /config/first-run`, the one route allowed to
+ * write the fact, so the server stamps its own observation and the transition
+ * rule in `describeFirstRunTransitionViolation` still arbitrates it. The
+ * dedicated Clean-install buckets never call this and keep the real `pending`
+ * home, which is where their own first-run behaviour is proven.
  *
  * It fails loudly. A suite that could not establish this precondition would
- * otherwise produce exactly the timeouts above, one bucket later.
+ * otherwise fail one bucket later with a prerequisite error.
  */
 export async function seedE2EFirstRunDecision(
   baseUrl,
@@ -2248,24 +2238,15 @@ export async function seedE2EFirstRunDecision(
 /**
  * Acknowledge the usage-telemetry disclosure, for every suite but its own.
  *
- * This is the second half of `seedE2EFirstRunDecision`, and it exists because
- * of it. `shouldRenderUsageTelemetryDisclosure`
- * (`onboarding-setup-store.ts:235-245`) withholds the STANDALONE disclosure
- * modal while a home is `pending` — on a fresh home its content is the first
- * STEP of the first-run chapter instead, so at most one overlay reaches the
- * first screen. Settling first run therefore UNMASKS the disclosure: the
- * chapter's scrim is replaced by `station-dialog__overlay`, and the ordinary
- * suites go on failing with the same "subtree intercepts pointer events" shape
- * one modal later. Verified live in exactly that way before this was added.
- *
- * `STATION_E2E_SYSTEM_STATUS_READY=1` is what makes this reachable rather than
- * hypothetical: it keeps the setup launcher away, which is the other condition
- * the disclosure waits on.
+ * An unacknowledged disclosure is offered on Home and on every route, so an
+ * ordinary suite that lands on a fresh home would otherwise meet it over the
+ * surface it measures. `STATION_E2E_SYSTEM_STATUS_READY=1` keeps the setup
+ * guidance away, which is the other condition the disclosure waits on.
  *
  * Acknowledged through the product's own route so the service records it the
  * way the modal's "I understand" does, rather than by writing the home. The
- * Clean-install buckets never call this: there the disclosure is a step of
- * the chapter, and proving it is their job.
+ * Clean-install buckets never call this: there the disclosure is part of the
+ * first run, and proving it is their job.
  */
 export async function seedE2EUsageTelemetryDisclosure(
   baseUrl,

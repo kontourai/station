@@ -14,7 +14,6 @@ import {
   installE2EMockedStationConnection,
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
 
 const STATUS_READY = JSON.stringify({
@@ -215,7 +214,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     // The collapsed, empty bar offers the one New chat action, icon-only,
     // and no second "Start a chat" wording (owner, 2026-10).
@@ -261,7 +259,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.goto('/?dock=open');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     // The bar's inbox toggle is a pressed/unpressed button named for what
     // it does: "Hide chats" while open, "Show chats" (with what is waiting)
     // while hidden.
@@ -316,7 +313,6 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=right');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--right/);
     await expect(
@@ -338,7 +334,6 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=left');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const appMain = page.locator('.app__main');
     const dock = page.locator('.chat-dock');
@@ -386,7 +381,6 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=right');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const dock = page.locator('.chat-dock');
     await expect(dock).toHaveClass(/chat-dock--right/);
@@ -484,7 +478,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
 
     await dragDockTo(page, 'left');
@@ -533,7 +526,6 @@ test.describe('Dock Mode Preference', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--bottom/);
 
     await page.locator('.chat-dock__header').hover();
@@ -559,7 +551,6 @@ test.describe('Dock Mode Preference', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
 
     const handle = page.getByRole('button', { name: 'Move the dock' });
@@ -586,7 +577,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
@@ -631,7 +621,6 @@ test.describe('Dock Mode — Mobile', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     // archive#972 collapsed the mobile chat chrome to the one-row
     // ChatDockMobileHeader, and New/Open/history moved into the header's
@@ -695,7 +684,6 @@ test.describe('Dock Mode — Mobile', () => {
     });
     await page.goto('/projects/dev/layouts/code');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const chatDock = page.locator('.chat-dock');
     await expect(chatDock).toHaveClass(/chat-dock--bottom/);
@@ -736,7 +724,6 @@ test.describe('Dock Mode — Mobile', () => {
     page,
   }) => {
     await page.goto('/');
-    await dismissSetupLauncher(page);
     // The dock is mounted, so the absences below are the phone's policy and
     // not a shell that has not rendered yet.
     await expect(page.getByTestId('chat-dock-mobile-header')).toBeVisible();

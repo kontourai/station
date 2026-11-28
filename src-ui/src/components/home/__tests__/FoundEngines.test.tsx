@@ -93,7 +93,10 @@ function prerequisite(
   return { id, name: id, description: id, status, category: 'required' };
 }
 function engine(
-  overrides: Partial<AgentConnectionView> & { id: string; name: string },
+  overrides: Partial<Omit<AgentConnectionView, 'id'>> & {
+    id: string;
+    name: string;
+  },
 ): AgentConnectionView {
   return {
     kind: 'agent',

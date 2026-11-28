@@ -7,7 +7,6 @@ import type {
 } from '@kontourai/station-contracts/environment-security';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = 'env-e2e-stable-301';
@@ -556,7 +555,6 @@ for (const fixture of [
     await page.goto('/');
     await expect(page.locator('body')).toBeVisible();
     await expect(page.getByTestId('app-toolbar-connection')).toBeVisible();
-    await dismissSetupLauncher(page);
     const activeBeforeSetup = await page.evaluate(() =>
       localStorage.getItem('station-connect-connections-active'),
     );
@@ -831,7 +829,6 @@ for (const fixture of [
       };
     });
     expect(activeAfterReload.activeName).toBe('Phone Station');
-    await dismissSetupLauncher(page);
     await openConnections(page);
     await expect(
       connectionsCard.getByText('Phone Station', { exact: true }),

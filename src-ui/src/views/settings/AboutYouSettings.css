@@ -11,103 +11,67 @@
   font-weight: 600;
 }
 .about-you__lede {
-  margin: 0 0 var(--space-3, 12px);
-  color: var(--color-text-secondary);
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.about-you__error {
-  margin: 0 0 var(--space-3, 12px);
-  padding: var(--space-2, 8px);
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--error-border);
-  color: var(--error-text);
-  font-size: var(--k-text-sm);
-  line-height: 1.5;
-}
-
 .about-you__group {
-  margin: 0 0 var(--space-4, 16px);
+  margin: 0 0 var(--k-space-4);
   padding: 0;
   border: 0;
 }
-
 .about-you__legend {
-  padding: 0;
-  margin-bottom: var(--space-2, 8px);
-  font-size: var(--text-md);
+  margin: 0 0 var(--k-space-2);
   font-weight: 600;
 }
-
 .about-you__options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
-
 .about-you__option {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1, 6px);
-  padding: var(--space-1, 6px) var(--space-2, 10px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm, 6px);
-  font-size: var(--text-md);
+  gap: var(--k-space-2);
+  min-height: 44px;
+  padding: 0 var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
   cursor: pointer;
-  transition-property: border-color, background-color;
-  transition-duration: var(--motion-fast);
-  transition-timing-function: var(--ease-standard);
 }
-
-.about-you__option:hover {
-  border-color: var(--border-secondary);
-}
-
 .about-you__option:focus-within {
-  border-color: var(--color-accent, var(--color-primary));
+  border-color: var(--k-accent);
 }
-
 .about-you__preview {
-  margin-bottom: var(--space-3, 12px);
+  margin-bottom: var(--k-space-3);
 }
-
 .about-you__preview-label {
+  margin: 0 0 var(--k-space-1);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-1, 4px);
 }
-
 .about-you__preview-block {
   margin: 0;
-  padding: var(--space-2, 8px);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-surface-sunken, var(--color-surface));
-  border: 1px solid var(--color-border);
-  font-family: var(--font-mono, monospace);
+  padding: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel);
+  font-family: var(--k-font-mono, monospace);
   font-size: var(--k-text-sm);
-  line-height: 1.5;
   white-space: pre-wrap;
   overflow-x: auto;
 }
-
-.about-you__preview-empty {
-  margin: 0 0 var(--space-3, 12px);
-  font-size: var(--k-text-sm);
-  color: var(--color-text-secondary);
-}
-
+.about-you__preview-empty,
 .about-you__reach {
-  margin: 0 0 var(--space-4, 16px);
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
 }
-
-/* Mobile touch floor (index.css `.tap-target` / `--bp-mobile`): the first-run
-   controls are the very first thing a phone user taps, so they meet the 44px
-   target rather than inheriting a desktop-sized hit area. The buttons are
-   `editor-btn`s now and carry their own. */
-@media (max-width: 768px) {
-  .about-you__option {
-    min-height: 44px;
-  }
+.about-you__error {
+  margin: 0 0 var(--k-space-3);
+  padding: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-negative);
+  border-radius: var(--k-radius-sm);
+  color: var(--k-negative);
+  font-size: var(--k-text-sm);
 }

@@ -45,9 +45,9 @@ test('fresh Station completes real Work', async ({
     ollamaServer = ollama.server;
 
     await page.goto(baseURL);
-    await expect(page.getByTestId('setup-launcher')).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible({ timeout: 20_000 });
 
     await expect(readData<unknown[]>('/api/projects')).resolves.toEqual([]);
     await expect(readData<unknown[]>('/api/tasks')).resolves.toEqual([]);
@@ -58,9 +58,9 @@ test('fresh Station completes real Work', async ({
       readData<RunSummary[]>('/api/runs?source=schedule'),
     ).resolves.toEqual([]);
 
-    await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-    await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-    await expect(page.getByTestId('first-run-engines')).toHaveCount(0);
+    // Home is the whole first run: no launcher, setup card or dialog.
+    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Home's start composer is the one way to start a chat (#3371); the
@@ -87,6 +87,9 @@ test('fresh Station completes real Work', async ({
     await page.getByLabel('Base URL').fill(ollama.origin);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
+    const connectionId = decodeURIComponent(
+      new URL(page.url()).pathname.split('/').pop() ?? '',
+    );
     await page.getByRole('button', { name: 'Test connection' }).click();
     await expect(page.getByText('Connection healthy')).toBeVisible();
 
@@ -100,34 +103,19 @@ test('fresh Station completes real Work', async ({
       })
       .toBe(true);
 
-    await page.goto(baseURL);
-    await page.getByRole('button', { name: 'Open setup' }).click();
-    const resumedEngines = page.getByTestId('first-run-engines');
-    await expect(resumedEngines).toBeVisible({ timeout: 20_000 });
-    await resumedEngines.getByRole('button', { name: 'Continue' }).click();
-    await page
-      .getByTestId('engine-picker')
-      .getByRole('button', { name: 'Use this engine', exact: true })
-      .click();
-    await page
-      .getByTestId('first-run-about-you')
-      .getByRole('button', { name: 'Start your first chat' })
-      .click();
-    await expect
-      .poll(async () => {
-        const config = await readData<{
-          firstRun?: { status?: string };
-        }>('/config/app');
-        return config.firstRun?.status;
-      })
-      .toBe('completed');
-    const completedConfig = await readData<{ telemetryEnabled?: boolean }>(
+    // Station's own agent runs on that connection. The wizard step that asked
+    // is gone; the choice is the same saved setting Settings writes.
+    const saved = await authenticatedRequest.put('/config/app', {
+      data: { builtinAgentEngineConnectionId: connectionId },
+    });
+    expect(saved.ok(), 'PUT /config/app').toBe(true);
+    const savedConfig = await readData<{ telemetryEnabled?: boolean }>(
       '/config/app',
     );
-    expect(completedConfig.telemetryEnabled).not.toBe(true);
-    const newChat = page.getByRole('region', { name: 'New chat', exact: true });
-    await expect(newChat).toBeVisible();
-    const draft = newChat.getByRole('form', { name: 'Start work' });
+    expect(savedConfig.telemetryEnabled).not.toBe(true);
+    await page.goto(baseURL);
+    const draft = page.getByRole('form', { name: 'Start work' });
+    await expect(draft).toBeVisible();
     // Engine selection saves configuration before deferred activation settles.
     // Prove its authoritative readiness before exercising the first dispatch.
     await expect

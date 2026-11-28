@@ -5,7 +5,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { FOCUSABLE_SELECTOR } from '../../src-ui/src/utils/focusable';
 import { mockEmptyKnowledgeRegistry } from '../helpers/knowledge-setup';
-import { dismissSetupLauncher } from '../helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from '../helpers/touch-target';
 
 /**
@@ -117,7 +116,6 @@ test.describe('Android — Mobile Layout', () => {
   }) => {
     await page.goto('/');
     await expect(page.locator('.app-toolbar')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
 
     // Per-ELEMENT, not `documentElement.scrollWidth > clientWidth`. The two
     // measure different things: a row that clips its overflowing child leaves
@@ -308,7 +306,6 @@ test.describe('Android — Mobile Layout', () => {
   }) => {
     await page.goto('/');
     // Same first-run backdrop that made this spec's siblings intermittent.
-    await dismissSetupLauncher(page);
     const toggle = page.getByRole('button', { name: 'Toggle menu' });
     await expect(toggle).toBeVisible();
     // The toolbar brand only shows on phones (index.css hides it on desktop),
@@ -373,7 +370,6 @@ test.describe('Android — Mobile Layout', () => {
     // Anchor on the rendered shell: an unrendered page has no controls, so
     // it would sweep clean.
     await expect(page.locator('.app-toolbar')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
     const { candidates, tooSmall } = await page.evaluate((minimumTarget) => {
       const buttons = Array.from(
         document.querySelectorAll<HTMLElement>(
@@ -475,7 +471,6 @@ test.describe('Android — Mobile Layout', () => {
     // which would float the footer above an invisible dock.
     await page.goto('/');
     await page.waitForTimeout(2000);
-    await dismissSetupLauncher(page);
     const toggle = page.locator('.app-toolbar__sidebar-toggle');
     await expect(toggle).toBeVisible();
 

@@ -18,7 +18,6 @@ import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
   DEV_CONFIG,
-  dismissSetupLauncher,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
@@ -615,7 +614,6 @@ async function holdLookup(page: Page) {
 
 async function openFirstChat(page: Page) {
   await page.goto('/?dock=open&chat=conv-1');
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),

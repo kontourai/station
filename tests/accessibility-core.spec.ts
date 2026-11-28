@@ -96,7 +96,7 @@ test.describe('core journey accessibility gate', () => {
     page,
   }) => {
     // #1046: same measurement artifact the surface loop below documents —
-    // the setup launcher renders over `/`'s own `.route-transition`-wrapped
+    // the first-run Home is `/`'s own `.route-transition`-wrapped
     // HomeView, whose `route-enter` entrance starts at `opacity: 0`. Landing
     // an axe scan mid-entrance intermittently flagged real, passing token
     // pairs (`.home-view__eyebrow`'s --text-muted-on-bg-primary was 5.16:1
@@ -105,12 +105,11 @@ test.describe('core journey accessibility gate', () => {
     // motion here removes the artifact the same way it does for the
     // surface-loop tests; it weakens no assertion and allowlists nothing.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      localStorage.removeItem('station:onboarding-setup-dismissed');
-    });
     await mockCoreApp(page, true);
     await page.goto('/');
-    await expect(page.getByTestId('setup-launcher')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible();
     await expectNoBlockingAccessibilityViolations(page, 'first-run');
   });
 

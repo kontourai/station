@@ -1556,7 +1556,9 @@ describe('HomeView', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Connect something else' }),
     );
-    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'connections-engines' });
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      type: 'connections-engines',
+    });
   });
 
   test('a fresh home never opens a dialog or leaves Home on its own', () => {

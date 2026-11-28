@@ -2,7 +2,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { openDesktopBackgroundTasks } from './helpers/chat-inventory';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationSse,
@@ -204,7 +203,6 @@ test.describe('Agents pane child work (#2459)', () => {
     // the pane alone keeps the read model fresh, and on a wide screen the
     // Coding layout's Chat is its centre, not a dock (#928 coding stack).
     await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
@@ -355,7 +353,6 @@ test.describe('Agents pane child work (#2459)', () => {
 
     // The scope is remembered on this device.
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     // The region keeps the Agents pane it showed; open it only if it did not.
     const agentsPane = page.locator('.agents-pane');
@@ -379,7 +376,6 @@ test.describe('Agents pane child work (#2459)', () => {
   }, testInfo) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
@@ -584,7 +580,6 @@ test.describe('Agents pane child work (#2459)', () => {
           await page.goto(
             `/projects/dev/layouts/code?chat=${encodeURIComponent(CONVERSATION_ID)}`,
           );
-          await dismissSetupLauncher(page);
           await waitForMockOrchestrationSse(page);
           await expect(page.locator('html')).toHaveAttribute(
             'data-theme',

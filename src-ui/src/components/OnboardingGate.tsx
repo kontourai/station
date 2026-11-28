@@ -54,7 +54,9 @@ import {
   probeServerConnection,
 } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
+import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
+import { primeNativeNotifications } from '../platform/native/notify';
 import { invokeTauri } from '../platform/native/tauriInvoke';
 import {
   nativeProfileBootstrapRecoveryError,
@@ -66,9 +68,6 @@ import {
   useBundledServerStatus,
 } from '../platform/useBundledServerStatus';
 import { Button } from './Button';
-import './OnboardingGate.css';
-import { triggerHaptic } from '../platform/native/haptics';
-import { primeNativeNotifications } from '../platform/native/notify';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
 

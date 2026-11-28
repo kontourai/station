@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { DEMO_LAYOUT_PREVIEW } from './fixtures/plugin-preview';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
@@ -491,7 +490,6 @@ test.describe('Catalogue pages', () => {
     await mockRegistry(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/apps/discover');
-    await dismissSetupLauncher(page);
     const moreFilters = page.getByRole('button', { name: /^More filters/ });
     await expect(moreFilters).toBeVisible({ timeout: 15_000 });
     const controls = page.locator(
@@ -549,7 +547,6 @@ test('catalogue pages keep every card inside a phone width', async ({
     ['/registry/layouts', 'Browse layouts'],
   ] as const) {
     await page.goto(path);
-    await dismissSetupLauncher(page);
     await catalogueHeading(page, title);
     // No tab strip is left to crowd a phone: each catalogue is its own page.
     await expect(page.getByRole('tablist')).toHaveCount(0);
