@@ -12,7 +12,7 @@ import {
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useNewProjectDraft } from './useNewProjectDraft';
-import { useNewProjectStarter } from './useNewProjectStarter';
+import { useNewProjectFolderDetection } from './useNewProjectFolderDetection';
 import { useNewProjectSubmit } from './useNewProjectSubmit';
 
 interface ProjectsQueryResult {
@@ -79,11 +79,11 @@ export function useNewProjectModalState(
   const draft = useNewProjectDraft(isOpen, partition, authority);
   // Local artwork discovery reads the folder's own files, so it stays on the
   // deliberate "the user finished a folder path" signal. Repo discovery owns
-  // its own, wider gate (`useNewProjectStarter`), because its answer is what
-  // the starter recommendation is made of.
+  // its own, wider gate (`useNewProjectFolderDetection`), because its answer
+  // is the detection line shown under the folder field.
   const directoryLikelyExists = draft.directory.trim().endsWith('/');
-  const starter = useNewProjectStarter({
-    isOpen,
+  const folder = useNewProjectFolderDetection({
+    enabled: isOpen && draft.source === 'folder',
     normalizedDirectory: draft.normalizedDirectory,
     partition,
   });
@@ -138,7 +138,6 @@ export function useNewProjectModalState(
     continuationId: draft.continuationId,
     derivedSlug: draft.derivedSlug,
     normalizedDirectory: draft.normalizedDirectory,
-    starterLayoutId: starter.selectedLayoutId,
     startIntent: draft.startIntent,
     verifySlugAvailability,
     onComplete: async (slug, layoutSlug, intent) => {
@@ -180,6 +179,7 @@ export function useNewProjectModalState(
     restoredRequest.current = marker;
     draft.setName(pending.draft.name);
     draft.setStartIntent(pending.startIntent ?? 'workspace');
+    draft.setSource(pending.draft.workingDirectory ? 'folder' : 'empty');
     draft.setNameTouched(true);
     draft.setIcon(pending.draft.icon ?? '');
     draft.setIconDisabled(pending.draft.iconDisabled ?? false);
@@ -188,8 +188,7 @@ export function useNewProjectModalState(
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
-    starter.selectLayout(pending.starterLayoutId);
-  }, [isOpen, pending, partition, draft, starter]);
+  }, [isOpen, pending, partition, draft]);
 
-  return { apiBase, draft, iconCandidates, nameAdvisory, starter, submission };
+  return { apiBase, draft, folder, iconCandidates, nameAdvisory, submission };
 }

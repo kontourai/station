@@ -161,6 +161,8 @@ export function PathAutocomplete({
   autoFocus = true,
   suggestionsInitiallyOpen = true,
   browsable = false,
+  browseLabel,
+  gitTags = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
 }: {
@@ -180,6 +182,14 @@ export function PathAutocomplete({
    * callers are unaffected until they adopt it.
    */
   browsable?: boolean;
+  /** Words on the Browse button instead of its folder icon (still opens the browser). */
+  browseLabel?: string;
+  /**
+   * Tag a suggestion "Git" when the server marked it a Git repository, and
+   * leave every other suggestion untagged, instead of the generic
+   * "match" and "folder" tags that say nothing about the folder.
+   */
+  gitTags?: boolean;
   /** Set when the host has a field-level error to bind to this input. */
   'aria-invalid'?: boolean | undefined;
   'aria-describedby'?: string | undefined;
@@ -263,10 +273,17 @@ export function PathAutocomplete({
       const exactPath = normalizedValue;
       if (exactPath && !seen.has(exactPath)) {
         seen.add(exactPath);
+        const exactEntry = (data?.entries ?? []).find(
+          (entry) => entry.isDirectory && entry.name.toLowerCase() === prefix,
+        );
         items.push({
           path: exactPath,
           label: getPathLabel(exactPath),
-          badge: 'folder',
+          badge: gitTags
+            ? exactEntry?.isGitRepository
+              ? 'Git'
+              : ''
+            : 'folder',
           variant: 'exact',
         });
       }
@@ -287,7 +304,13 @@ export function PathAutocomplete({
       items.push({
         path,
         label: entry.name,
-        badge: entry.name.toLowerCase() === prefix ? 'folder' : 'match',
+        badge: gitTags
+          ? entry.isGitRepository
+            ? 'Git'
+            : ''
+          : entry.name.toLowerCase() === prefix
+            ? 'folder'
+            : 'match',
         variant: 'directory',
       });
     }
@@ -308,6 +331,7 @@ export function PathAutocomplete({
     browsePath,
     data?.entries,
     endsWithSlash,
+    gitTags,
     normalizedValue,
     prefix,
     shouldSuggest,
@@ -563,13 +587,15 @@ export function PathAutocomplete({
         {browsable && (
           <button
             type="button"
-            className="path-autocomplete__browse-btn"
+            className={`path-autocomplete__browse-btn${
+              browseLabel ? ' path-autocomplete__browse-btn--labelled' : ''
+            }`}
             onClick={openBrowser}
             disabled={disabled}
-            title="Browse for a folder"
-            aria-label="Browse for a folder"
+            title={browseLabel ? undefined : 'Browse for a folder'}
+            aria-label={browseLabel ? undefined : 'Browse for a folder'}
           >
-            <FolderGlyph />
+            {browseLabel ?? <FolderGlyph />}
           </button>
         )}
       </div>
@@ -599,9 +625,11 @@ export function PathAutocomplete({
                   <span className="path-autocomplete__label">
                     {suggestion.label}
                   </span>
-                  <span className="path-autocomplete__badge">
-                    {suggestion.badge}
-                  </span>
+                  {suggestion.badge && (
+                    <span className="path-autocomplete__badge">
+                      {suggestion.badge}
+                    </span>
+                  )}
                 </span>
                 <span className="path-autocomplete__path">
                   {suggestion.path}

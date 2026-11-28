@@ -108,13 +108,18 @@ export function looksLikeGitUrl(value: string): boolean {
   return /^(?:[a-zA-Z0-9._-]+@)?[a-zA-Z0-9.-]+:[a-zA-Z0-9._/-]+$/.test(source);
 }
 
-/** The repository's own name from a clone source, spelled like a folder's. */
-export function inferProjectNameFromRepositoryUrl(value: string): string {
+/** The repository's own name in a clone source (`notes-api` for `…/notes-api.git`). */
+export function repositoryNameFromUrl(value: string): string {
   const leaf = value
     .trim()
     .replace(/[\\/]+$/, '')
     .split(/[/:\\]/)
     .filter(Boolean)
     .pop();
-  return leaf ? inferProjectNameFromPath(leaf.replace(/\.git$/i, '')) : '';
+  return leaf ? leaf.replace(/\.git$/i, '') : '';
+}
+
+/** The project name a clone source suggests, spelled like a folder's. */
+export function inferProjectNameFromRepositoryUrl(value: string): string {
+  return inferProjectNameFromPath(repositoryNameFromUrl(value));
 }

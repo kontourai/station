@@ -108,7 +108,7 @@ test('missing provider CLI offers setup and can retry in the same picker', async
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry repositories' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  fireEvent.click(screen.getByRole('button', { name: 'Git URL' }));
+  fireEvent.click(screen.getByRole('button', { name: 'URL' }));
   expect(screen.getByLabelText('Repository URL')).toBeTruthy();
   expect(
     screen.queryByRole('button', { name: 'Set up GitHub CLI' }),
@@ -172,7 +172,10 @@ test.each(['github', 'gitlab'] as const)(
     });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
-    await screen.findByText(/Signed in as operator/);
+    // The repository list is the signed-in account's; no login or timestamp.
+    await screen.findByLabelText('Clone protocol');
+    expect(screen.queryByText(/Signed in as/)).toBeNull();
+    expect(screen.queryByText(/2026-10-22/)).toBeNull();
     expect(acquired).toBeUndefined();
     fireEvent.change(screen.getByLabelText('Clone protocol'), {
       target: { value: 'ssh' },

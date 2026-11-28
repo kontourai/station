@@ -37,21 +37,6 @@ export function getRecentLayoutIds(): string[] {
 }
 
 /**
- * Joins the stored ID MRU with the current catalog, dropping layouts that are
- * no longer available to this client.
- */
-export function getRecentLayouts(
-  catalog: LayoutCatalogItem[],
-): LayoutCatalogItem[] {
-  const byId = new Map(catalog.map((item) => [item.id, item]));
-
-  return getRecentLayoutIds().flatMap((id) => {
-    const item = byId.get(id);
-    return item ? [item] : [];
-  });
-}
-
-/**
  * Records a canonical layout ID after a catalog apply succeeds.
  */
 export function trackRecentLayout(id: LayoutCatalogItem['id']): void {

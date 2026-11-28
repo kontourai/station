@@ -161,3 +161,11 @@
     min-height: 44px;
   }
 }
+
+/* A Browse button with words in it sizes to them, at the same height. */
+.path-autocomplete__browse-btn--labelled {
+  inline-size: auto;
+  min-block-size: 44px;
+  padding-inline: var(--k-space-4);
+  font-size: var(--k-text-sm);
+}

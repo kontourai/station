@@ -334,22 +334,15 @@ import { NewProjectModal } from '../components/modals/NewProjectModal';
 import { stageProjectContinuation } from '../lib/continue-in-project';
 import { SetupRecommendationsCard } from '../views/project-page/SetupRecommendationsCard';
 
-function chooseRepository() {
-  fireEvent.click(screen.getByRole('radio', { name: /^From a repository/ }));
+function chooseFolder() {
+  fireEvent.click(screen.getByRole('radio', { name: /^A folder/ }));
 }
 
-function chooseExistingFolder() {
-  chooseRepository();
-  fireEvent.click(screen.getByText('Use an existing folder', { exact: true }));
+function chooseClone() {
+  fireEvent.click(screen.getByRole('radio', { name: /^Clone from Git/ }));
 }
 
-function browseStarterLayouts() {
-  if (!screen.queryByRole('button', { name: 'Browse all' }))
-    fireEvent.click(screen.getByText('More options', { exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all' }));
-}
-
-describe('NewProjectModal starter layout picker', () => {
+describe('NewProjectModal', () => {
   test('an unsubmitted chat draft stays off other Projects and follows the created Project after renaming', async () => {
     continuationFlags.add('continue-in-project');
     const source = {
@@ -446,7 +439,7 @@ describe('NewProjectModal starter layout picker', () => {
       );
       expect(screen.queryByLabelText(/Project folder/)).toBeNull();
       expect(
-        screen.getByRole('radio', { name: /^Blank workspace/ }),
+        screen.getByRole('radio', { name: /^Start empty/ }),
       ).toHaveProperty('checked', true);
       expect(screen.getByLabelText(/Description/)).toHaveProperty('value', '');
       authorityState.key = 'creating-account-fresh-activation';
@@ -459,8 +452,8 @@ describe('NewProjectModal starter layout picker', () => {
       fireEvent.change(screen.getByPlaceholderText('My Project'), {
         target: { value: 'Quarterly plan' },
       });
-      fireEvent.click(screen.getByRole('radio', { name: /^Blank workspace/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
       await waitFor(() =>
         expect(setProjectMock).toHaveBeenCalledWith(created.slug),
       );
@@ -623,10 +616,10 @@ describe('NewProjectModal starter layout picker', () => {
     expect(document.activeElement).toBe(
       screen.getByPlaceholderText('My Project'),
     );
-    const blank = screen.getByRole('radio', { name: /^Blank workspace/ });
+    const blank = screen.getByRole('radio', { name: /^Start empty/ });
     expect(blank).toHaveProperty('checked', true);
     const workspace = screen.getByRole('radio', {
-      name: /^From a repository/,
+      name: /^A folder/,
     });
     workspace.focus();
     fireEvent.click(workspace);
@@ -654,7 +647,7 @@ describe('NewProjectModal starter layout picker', () => {
         }),
       );
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      const open = await screen.findByRole('button', { name: 'Open Project' });
+      const open = await screen.findByRole('button', { name: 'Open project' });
       await waitFor(() => expect(open).toHaveProperty('disabled', false));
       fireEvent.click(open);
       await waitFor(() =>
@@ -672,15 +665,15 @@ describe('NewProjectModal starter layout picker', () => {
 
   test('repository setup requires a checkout while the blank workspace needs only a name', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByLabelText('Project name'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Workspace' },
     });
-    const create = screen.getByRole('button', { name: 'Create' });
+    const create = screen.getByRole('button', { name: 'Create project' });
     expect(create).toHaveProperty('disabled', false);
-    chooseRepository();
+    chooseFolder();
     expect(create).toHaveProperty('disabled', true);
     expect(createProjectMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('radio', { name: /^Blank workspace/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
     fireEvent.click(create);
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     expect(
@@ -748,24 +741,26 @@ describe('NewProjectModal starter layout picker', () => {
     };
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    chooseRepository();
-    expect(screen.queryByLabelText('Project folder')).toBeNull();
-    expect(
-      screen.getByText(
-        'Created on this Station. You pick the name; the host keeps the folder.',
-      ),
-    ).toBeTruthy();
+    // The host keeps the folders: this client can start empty or clone, and
+    // nothing here names a path on the host.
+    expect(screen.queryByRole('radio', { name: /^A folder/ })).toBeNull();
+    expect(screen.queryByLabelText(/Project folder/)).toBeNull();
+    chooseClone();
+    expect(screen.queryByLabelText(/Project folder/)).toBeNull();
+    expect(screen.getByLabelText('Repository URL')).toBeTruthy();
   });
 
   test('uses one inline identity control without derivation pills or a duplicate preview', () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    expect(availableLayoutsQueryMock).toHaveBeenCalledWith({ enabled: true });
+    // New Project no longer reads the layout catalogue: there is no layout to
+    // choose.
+    expect(availableLayoutsQueryMock).not.toHaveBeenCalled();
 
     expect(
       screen.getByRole('button', { name: /^Choose project icon/ }),
     ).toBeTruthy();
-    expect(screen.getByLabelText('Project name')).toBeTruthy();
+    expect(screen.getByLabelText('Name')).toBeTruthy();
     expect(screen.queryByText('Preview')).toBeNull();
     expect(screen.queryByText(/create as/i)).toBeNull();
     expect(screen.queryByText(/^leaf\b/i)).toBeNull();
@@ -783,7 +778,7 @@ describe('NewProjectModal starter layout picker', () => {
     createProjectMock.mockResolvedValue({ slug: 'station' });
 
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/station/' },
     });
@@ -802,7 +797,7 @@ describe('NewProjectModal starter layout picker', () => {
         .getByRole('button', { name: 'No icon' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() =>
       expect(createProjectMock).toHaveBeenCalledWith(
@@ -824,7 +819,7 @@ describe('NewProjectModal starter layout picker', () => {
       ];
       createProjectMock.mockResolvedValue({ slug: 'example' });
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      fireEvent.change(screen.getByLabelText('Project name'), {
+      fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Example' },
       });
       fireEvent.click(
@@ -844,7 +839,7 @@ describe('NewProjectModal starter layout picker', () => {
           .getByRole('button', { name: 'No icon' })
           .getAttribute('aria-pressed'),
       ).toBe('false');
-      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
       await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
       expect(createProjectMock.mock.calls[0][0]).not.toHaveProperty(
         'iconDisabled',
@@ -855,7 +850,7 @@ describe('NewProjectModal starter layout picker', () => {
   test('does not discover artwork while typing a partial path', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/Users/me/de' },
     });
@@ -890,7 +885,7 @@ describe('NewProjectModal starter layout picker', () => {
   test('enables local artwork discovery once a directory is picked', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/Users/me/site/' },
     });
@@ -904,172 +899,12 @@ describe('NewProjectModal starter layout picker', () => {
     expect(validateDirectoryMock).not.toHaveBeenCalled();
   });
 
-  test('keeps non-Git directories neutral and recommends eligible Coding for Git directories', async () => {
-    const { rerender } = render(
-      <NewProjectModal isOpen onClose={onCloseMock} />,
-    );
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/plain/' },
-    });
-    expect(screen.queryByText('Recommended for this Git directory')).toBeNull();
-    expect(
-      screen
-        .getByRole('button', { name: /Start without a layout/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-
-    reposQueryState.data = {
-      workspace: '/tmp/repo',
-      workspaceIsRepo: true,
-      repos: [{ root: '/tmp/repo' }],
-    };
-    rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/repo/' },
-    });
-
-    // Detection and selection settle in that order, one commit apart: the
-    // Recommended group renders as soon as the settled directory reports a
-    // repo, and the effect that SELECTS Coding runs after that commit. Waiting
-    // on the group and then reading `aria-pressed` synchronously read the
-    // pre-selection render whenever the host was busy enough to separate the
-    // two (#1603). The pressed state is the later signal, so it is the one to
-    // await; the group is still asserted, after it. Above the 1s default,
-    // because the hook's own 400ms settle has to elapse before discovery is
-    // even asked — that leaves ~600ms for the query, the render and the
-    // selection effect on a loaded host.
-    await waitFor(
-      () =>
-        expect(
-          screen
-            .getByRole('button', { name: /Coding/ })
-            .getAttribute('aria-pressed'),
-        ).toBe('true'),
-      { timeout: 3_000 },
-    );
-    expect(screen.getByText('Recommended for this Git directory')).toBeTruthy();
-  });
-
-  test('does not surface or create Coding when the distribution omits it', async () => {
-    availableLayoutsState.data = [reviewLayout];
-    reposQueryState.data = {
-      workspace: '/tmp/repo',
-      workspaceIsRepo: true,
-      repos: [{ root: '/tmp/repo' }],
-    };
-
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/repo/' },
-    });
-
-    expect(screen.queryByText('Recommended for this Git directory')).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'Minimal' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
-    expect(applyProjectLayoutMock).not.toHaveBeenCalled();
-  });
-
-  test('persists an explicit choice across catalog refresh and resets it for a new directory', async () => {
-    reposQueryState.data = {
-      workspace: '/tmp/repo',
-      workspaceIsRepo: true,
-      repos: [{ root: '/tmp/repo' }],
-    };
-    const { rerender } = render(
-      <NewProjectModal isOpen onClose={onCloseMock} />,
-    );
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/repo/' },
-    });
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: /Coding/ })
-          .getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /Start without a layout/ }),
-    );
-    availableLayoutsState.data = [reviewLayout, codingLayout];
-    rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    expect(
-      screen
-        .getByRole('button', { name: /Start without a layout/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/other-repo/' },
-    });
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: /Coding/ })
-          .getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
-  });
-
-  test('preserves an explicit Git opt-out through project creation', async () => {
-    reposQueryState.data = {
-      workspace: '/tmp/repo',
-      workspaceIsRepo: true,
-      repos: [{ root: '/tmp/repo' }],
-    };
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/repo/' },
-    });
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: /Coding/ })
-          .getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: /Start without a layout/ }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
-    expect(applyProjectLayoutMock).not.toHaveBeenCalled();
-    expect(reposQueryState.refetch).not.toHaveBeenCalled();
-  });
-
-  test('shows locally recent layouts in MRU order with catalog metadata', () => {
-    localStorage.setItem(
-      'recentLayouts',
-      JSON.stringify(['plugin:review', 'builtin:coding']),
-    );
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-
-    fireEvent.click(screen.getByText('More options', { exact: true }));
-    expect(screen.getByText('Recent on this device')).toBeTruthy();
-    const buttons = screen.getAllByRole('button', { name: /Review|Coding/ });
-    expect(buttons[0].textContent).toContain('Review');
-    expect(buttons[1].textContent).toContain('Coding');
-    expect(buttons[0].textContent).toContain('Plugin: review-plugin');
-    expect(buttons[0].textContent).toContain('2 tabs');
-  });
-
   test.each(['typed', 'provider'] as const)(
-    'layout browsing retains the unacquired %s repository draft in memory and authority changes retire it',
+    'switching source keeps the unacquired %s clone source in memory only, and an authority change retires it',
     async (source) => {
       repositoryFixture.enabled = true;
       const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      chooseRepository();
-      fireEvent.click(screen.getByText('Start from a Git repository'));
+      chooseClone();
       let url = 'https://user:private-token@github.com/org/draft.git';
       if (source === 'provider') {
         fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
@@ -1086,49 +921,27 @@ describe('NewProjectModal starter layout picker', () => {
           target: { value: url },
         });
       }
-      fireEvent.change(screen.getByLabelText('Branch or tag (optional)'), {
+      fireEvent.change(screen.getByLabelText(/^Branch or tag/), {
         target: { value: 'release-candidate' },
       });
-      fireEvent.change(
-        screen.getByLabelText('Repository subdirectory (optional)'),
-        { target: { value: 'packages/app' } },
-      );
-      browseStarterLayouts();
-      expect(
-        screen.queryByRole('button', { name: 'Acquire repository' }),
-      ).toBeNull();
-      expect(
-        screen.queryByRole('textbox', { name: 'Repository URL' }),
-      ).toBeNull();
-      fireEvent.click(
-        source === 'provider'
-          ? screen.getByRole('button', { name: 'Back to project' })
-          : within(
-              screen.getByRole('dialog', { name: /Browse installed layouts/ }),
-            ).getByRole('button', { name: /Coding/ }),
-      );
+      fireEvent.change(screen.getByLabelText(/^Subfolder/), {
+        target: { value: 'packages/app' },
+      });
+      fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+      expect(screen.queryByLabelText('Repository URL')).toBeNull();
+      chooseClone();
       expect(screen.getByLabelText('Repository URL')).toHaveProperty(
         'value',
         url,
       );
-      expect(screen.getByLabelText('Branch or tag (optional)')).toHaveProperty(
+      expect(screen.getByLabelText(/^Branch or tag/)).toHaveProperty(
         'value',
         'release-candidate',
       );
-      expect(
-        screen.getByLabelText('Repository subdirectory (optional)'),
-      ).toHaveProperty('value', 'packages/app');
-      if (source === 'provider') {
-        expect(
-          screen
-            .getByRole('button', { name: 'GitHub' })
-            .getAttribute('aria-pressed'),
-        ).toBe('true');
-        expect(screen.getByLabelText('Clone protocol')).toHaveProperty(
-          'value',
-          'ssh',
-        );
-      }
+      expect(screen.getByLabelText(/^Subfolder/)).toHaveProperty(
+        'value',
+        'packages/app',
+      );
       expect(repositoryFixture.mutate).not.toHaveBeenCalled();
       const stored =
         Object.values(localStorage).join('') +
@@ -1143,190 +956,20 @@ describe('NewProjectModal starter layout picker', () => {
         'value',
         '',
       );
-      expect(screen.getByLabelText('Branch or tag (optional)')).toHaveProperty(
+      expect(screen.getByLabelText(/^Branch or tag/)).toHaveProperty(
         'value',
         '',
       );
-      expect(
-        screen.getByLabelText('Repository subdirectory (optional)'),
-      ).toHaveProperty('value', '');
+      expect(screen.getByLabelText(/^Subfolder/)).toHaveProperty('value', '');
       expect(
         screen
-          .getByRole('button', { name: 'Git URL' })
+          .getByRole('button', { name: 'URL' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
-      expect(screen.queryByText(/Signed in as operator/)).toBeNull();
       expect(repositoryFixture.mutate).not.toHaveBeenCalled();
     },
   );
 
-  test('keeps every project draft field mounted while browsing and selecting a layout', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/draft/' },
-    });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'Draft Project' },
-    });
-    fireEvent.click(screen.getByText('More options'));
-    fireEvent.change(screen.getByLabelText(/Description/), {
-      target: { value: 'Keep this description' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Choose project icon/ }),
-    );
-    fireEvent.change(screen.getByLabelText(/Emoji or symbol/), {
-      target: { value: '🚀' },
-    });
-    browseStarterLayouts();
-    const browser = screen.getByRole('dialog', {
-      name: /Browse installed layouts/,
-    });
-    expect(browser).toBeTruthy();
-    fireEvent.click(within(browser).getByRole('button', { name: /Coding/ }));
-
-    expect(
-      screen.queryByRole('dialog', { name: /Browse installed layouts/ }),
-    ).toBeNull();
-    expect(
-      (screen.getByLabelText('Project folder') as HTMLInputElement).value,
-    ).toBe('/tmp/draft/');
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('Draft Project');
-    expect(
-      (screen.getByLabelText(/Description/) as HTMLTextAreaElement).value,
-    ).toBe('Keep this description');
-    expect(
-      (screen.getByLabelText(/Emoji or symbol/) as HTMLInputElement).value,
-    ).toBe('🚀');
-  });
-
-  test('applies only the selected canonical ID and records it after success', async () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    browseStarterLayouts();
-    fireEvent.click(
-      within(
-        screen.getByRole('dialog', { name: /Browse installed layouts/ }),
-      ).getByRole('button', { name: /Review/ }),
-    );
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'My Project' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() =>
-      expect(applyProjectLayoutMock).toHaveBeenCalledWith(
-        'http://localhost:3000',
-        'my-project',
-        'plugin:review',
-        {
-          requestScope: expect.objectContaining({
-            authorityKey: 'new-project-test-authority',
-          }),
-        },
-      ),
-    );
-    expect(JSON.parse(localStorage.getItem('recentLayouts') ?? '[]')).toEqual([
-      'plugin:review',
-    ]);
-    expect(setProjectMock).toHaveBeenCalledWith('my-project');
-    expect(onCloseMock).toHaveBeenCalled();
-  });
-
-  /**
-   * #1536 E4. This used to assert the opposite: a manually typed path
-   * re-ran repo discovery AT SUBMIT and applied Coding when it found a repo.
-   * Nothing on screen said so — the recommendation was never rendered, so
-   * "Start without a layout" was the option shown as pressed while the project
-   * was created with a Coding layout. Create applies the selection the picker
-   * shows and nothing else, so with no repo discovered there is no layout.
-   *
-   * `useReposQuery` is mocked in this file, so the `enabled` gate that decides
-   * WHETHER discovery runs is invisible here — that seam is covered against the
-   * real query in `hooks/__tests__/useNewProjectStarter.test.tsx`.
-   */
-  test('creates no layout for a typed path when no repository is discovered', async () => {
-    reposQueryState.refetch.mockResolvedValue({
-      data: {
-        workspace: '/tmp/typed-workspace',
-        workspaceIsRepo: false,
-        repos: [{ root: '/tmp/typed-workspace/repo' }],
-      },
-    });
-    createProjectMock.mockResolvedValue({ slug: 'typed-workspace' });
-
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/typed-workspace' },
-    });
-    // The state the user is looking at when they press Create.
-    expect(
-      screen
-        .getByRole('button', { name: /Start without a layout/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
-    expect(applyProjectLayoutMock).not.toHaveBeenCalled();
-    expect(reposQueryState.refetch).not.toHaveBeenCalled();
-  });
-
-  /**
-   * The recommendation itself is not removed — it is only made visible before
-   * it can be applied. A detected Git directory still selects Coding, and the
-   * card that Create then applies is the one on screen. The typed path carries
-   * NO trailing slash on purpose: that is the shape #1536 E4 was reported
-   * against, and the twin of `tests/project-architecture.spec.ts`'s
-   * "a manually typed path shows the Git recommendation".
-   */
-  test('applies the recommended Coding starter for a typed path once it is the shown selection', async () => {
-    reposQueryState.data = {
-      workspace: '/tmp/repo',
-      workspaceIsRepo: true,
-      repos: [{ root: '/tmp/repo' }],
-    };
-    createProjectMock.mockResolvedValue({ slug: 'repo' });
-    applyProjectLayoutMock.mockResolvedValue({ slug: 'coding' });
-
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
-    fireEvent.change(screen.getByLabelText('Project folder'), {
-      target: { value: '/tmp/repo' },
-    });
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: /Coding/ })
-          .getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() =>
-      expect(applyProjectLayoutMock).toHaveBeenCalledWith(
-        'http://localhost:3000',
-        'repo',
-        'builtin:coding',
-        {
-          requestScope: expect.objectContaining({
-            authorityKey: 'new-project-test-authority',
-          }),
-        },
-      ),
-    );
-    await waitFor(() =>
-      expect(setLayoutMock).toHaveBeenCalledWith('repo', 'coding'),
-    );
-    expect(setProjectMock).not.toHaveBeenCalled();
-  });
-
-  // #2708 A-2: a create refused by the validation middleware, as the REAL
-  // project fetcher throws it, shows the server's reason — not
-  // "Validation failed: slug …".
   test('a refused create shows the server reason, not the field key', async () => {
     const { createProject } = await import('@kontourai/station-sdk/client');
     const previous = globalThis.fetch;
@@ -1358,7 +1001,7 @@ describe('NewProjectModal starter layout picker', () => {
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'My Project' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() =>
       expect(
@@ -1439,7 +1082,6 @@ describe('NewProjectModal starter layout picker', () => {
           .getByRole('button', { name: 'No icon' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
-      expect(screen.getByText('Starter: Review')).toBeTruthy();
       expect(screen.queryByText(/may already exist/)).toBeNull();
       await screen.findByText(
         'Project created. Retry the selected starter layout to finish setup.',
@@ -1520,7 +1162,6 @@ describe('NewProjectModal starter layout picker', () => {
     expect(
       (screen.getByLabelText(/Description/) as HTMLTextAreaElement).value,
     ).toBe('');
-    expect(screen.queryByText('Starter: Review')).toBeNull();
     expect(createProjectMock).not.toHaveBeenCalled();
     authorityState.key = 'creating-account-new-epoch';
     authorityState.recoveryKey = 'creating-account';
@@ -1533,87 +1174,14 @@ describe('NewProjectModal starter layout picker', () => {
     expect(
       (screen.getByLabelText(/Project folder/) as HTMLInputElement).value,
     ).toBe('/private/account-a');
-    expect(screen.getByText('Starter: Review')).toBeTruthy();
-  });
-
-  test('retries a failed starter apply without creating the project again', async () => {
-    applyProjectLayoutMock.mockRejectedValueOnce(
-      new Error('Starter could not apply'),
-    );
-    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    browseStarterLayouts();
-    fireEvent.click(
-      within(
-        screen.getByRole('dialog', { name: /Browse installed layouts/ }),
-      ).getByRole('button', { name: /Review/ }),
-    );
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'My Project' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() =>
-      expect(screen.getByText('Try again in a moment.')).toBeTruthy(),
-    );
-    expect(localStorage.getItem('recentLayouts')).toBeNull();
-    expect(setProjectMock).not.toHaveBeenCalled();
-    expect(onCloseMock).not.toHaveBeenCalled();
-
-    expect(
-      screen.getByText(
-        'Project created. Retry the selected starter layout to finish setup.',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByPlaceholderText('My Project').matches(':disabled')).toBe(
-      true,
-    );
-    expect(
-      screen
-        .getByRole('button', { name: /Start without a layout/ })
-        .matches(':disabled'),
-    ).toBe(true);
-    expect(
-      screen.getByRole('button', { name: 'Retry layout' }).matches(':disabled'),
-    ).toBe(false);
-
-    authorityState.key = 'other-account-epoch';
-    authorityState.recoveryKey = 'other-account';
-    view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    expect(screen.queryByRole('button', { name: 'Retry layout' })).toBeNull();
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('');
-    expect(
-      screen.getByRole('button', { name: 'Create' }).matches(':disabled'),
-    ).toBe(true);
-    expect(applyProjectLayoutMock).toHaveBeenCalledTimes(1);
-    expect(createProjectMock).toHaveBeenCalledTimes(1);
-    authorityState.key = 'creating-account-new-epoch';
-    authorityState.recoveryKey = 'creating-account';
-    view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry layout' }));
-
-    await waitFor(() =>
-      expect(setProjectMock).toHaveBeenCalledWith('my-project'),
-    );
-    expect(createProjectMock).toHaveBeenCalledTimes(1);
-    expect(applyProjectLayoutMock).toHaveBeenCalledTimes(2);
-    expect(applyProjectLayoutMock.mock.calls[1]?.[3]).toMatchObject({
-      requestScope: { authorityKey: 'creating-account-new-epoch' },
-    });
-    expect(JSON.parse(localStorage.getItem('recentLayouts') ?? '[]')).toEqual([
-      'plugin:review',
-    ]);
-    expect(onCloseMock).toHaveBeenCalledOnce();
   });
 
   test('derives the project name from the working directory until edited', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
     const nameInput = screen.getByPlaceholderText(
       'My Project',
     ) as HTMLInputElement;
-
-    chooseExistingFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/launch-pad' },
     });
@@ -1631,260 +1199,6 @@ describe('NewProjectModal starter layout picker', () => {
       ).toBe('/tmp/other-dir'),
     );
     expect(nameInput.value).toBe('Custom Name');
-  });
-});
-
-describe('NewProjectModal copy density and layout browser placement (station#1825 items 3-4)', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    resetPlatformProfile();
-    createProjectMock.mockReset();
-    createProjectMock.mockResolvedValue({ slug: 'my-project' });
-    applyProjectLayoutMock.mockReset();
-    applyProjectLayoutMock.mockResolvedValue({});
-    validateDirectoryMock.mockReset();
-    validateDirectoryMock.mockResolvedValue({ error: null });
-    setProjectMock.mockReset();
-    setLayoutMock.mockReset();
-    onCloseMock.mockReset();
-    reposQueryState.data = undefined;
-    reposQueryState.isFetching = false;
-    reposQueryState.isError = false;
-    reposQueryState.refetch.mockReset();
-    reposQueryState.refetch.mockResolvedValue({
-      data: { workspace: '', workspaceIsRepo: false, repos: [] },
-    });
-    iconCandidatesState.data = [];
-    iconCandidatesState.isFetching = false;
-    iconCandidatesState.isError = false;
-    iconCandidatesQueryMock.mockReset();
-    availableLayoutsQueryMock.mockReset();
-    availableLayoutsState.data = [codingLayout, reviewLayout];
-  });
-
-  test('item 3: states the working-directory-first behavior once, not three times, and keeps the non-obvious facts as field-level hints', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-
-    // The old three-line intro paragraph is gone.
-    expect(screen.queryByText(/Start with the workspace folder/)).toBeNull();
-    // The redundant "instruction-as-heading" card title is gone.
-    expect(screen.queryByText('Working directory first')).toBeNull();
-    // Its own two-line restatement of the same ordering is gone too.
-    expect(
-      screen.queryByText(/Point Station at the folder you actually want/),
-    ).toBeNull();
-
-    // The two genuinely non-obvious behaviors survive as a short hint
-    // attached to the field they concern (Project name: the name and
-    // icon), not as a preamble read before any input exists.
-    const identityField = screen
-      .getByLabelText('Project name')
-      .closest('.editor-field') as HTMLElement;
-    expect(identityField).toBeTruthy();
-    expect(
-      within(identityField).getByText(
-        /Follows the working directory until you edit it/,
-      ),
-    ).toBeTruthy();
-    expect(
-      within(identityField).getByText(
-        /Without an icon, Station shows its initials and colour/,
-      ),
-    ).toBeTruthy();
-  });
-
-  test('item 4: layout browsing hides and disables the draft form while keeping the browser actions last', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-
-    // Before browsing: exactly one dialog, Create present, no browser markup
-    // anywhere in the document.
-    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
-    expect(
-      document.querySelector('.new-project-layout-browser__actions'),
-    ).toBeNull();
-
-    browseStarterLayouts();
-
-    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
-    const retainedForm = document.querySelector('.new-project-modal__form');
-    expect(retainedForm).toHaveProperty('hidden', true);
-    expect(retainedForm?.hasAttribute('inert')).toBe(true);
-
-    const panel = screen.getByRole('dialog', {
-      name: /Browse installed layouts/,
-    });
-    const backButton = screen.getByRole('button', { name: 'Back to project' });
-    // Structural proof, not just presence: the actions row is the LAST
-    // direct child of the dialog panel — nothing renders after it (the
-    // reported bug: "it adds content to the bottom after the create
-    // button").
-    expect(panel.lastElementChild).toBe(backButton.closest('div'));
-    expect(panel.lastElementChild?.contains(backButton)).toBe(true);
-
-    fireEvent.click(backButton);
-
-    // Restores the same modal — no second dialog was ever created — with
-    // Create last again and no trailing content after its actions row.
-    const restoredPanel = screen.getByRole('dialog', { name: 'New Project' });
-    expect(restoredPanel).toBe(panel);
-    const createButton = screen.getByRole('button', { name: 'Create' });
-    const formEl = document.querySelector(
-      '.new-project-modal__form',
-    ) as HTMLElement;
-    expect(formEl).toBe(retainedForm);
-    expect(formEl.hidden).toBe(false);
-    expect(formEl.hasAttribute('inert')).toBe(false);
-    expect(restoredPanel.lastElementChild).toBe(formEl);
-    expect(formEl.lastElementChild?.contains(createButton)).toBe(true);
-  });
-});
-
-describe('NewProjectModal layout browser dismissal scope (station#1825 item 4, review round 2)', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    resetPlatformProfile();
-    createProjectMock.mockReset();
-    createProjectMock.mockResolvedValue({ slug: 'my-project' });
-    applyProjectLayoutMock.mockReset();
-    applyProjectLayoutMock.mockResolvedValue({});
-    validateDirectoryMock.mockReset();
-    validateDirectoryMock.mockResolvedValue({ error: null });
-    setProjectMock.mockReset();
-    setLayoutMock.mockReset();
-    onCloseMock.mockReset();
-    reposQueryState.data = undefined;
-    reposQueryState.isFetching = false;
-    reposQueryState.isError = false;
-    reposQueryState.refetch.mockReset();
-    reposQueryState.refetch.mockResolvedValue({
-      data: { workspace: '', workspaceIsRepo: false, repos: [] },
-    });
-    iconCandidatesState.data = [];
-    iconCandidatesState.isFetching = false;
-    iconCandidatesState.isError = false;
-    iconCandidatesQueryMock.mockReset();
-    availableLayoutsQueryMock.mockReset();
-    availableLayoutsState.data = [codingLayout, reviewLayout];
-  });
-
-  test('HIGH: Escape while browsing returns to the draft form instead of discarding it and exiting the flow', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'Draft Keeper' },
-    });
-    browseStarterLayouts();
-    expect(
-      screen.getByRole('dialog', { name: /Browse installed layouts/ }),
-    ).toBeTruthy();
-
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-
-    // Back on the draft form — not closed, and the draft survived.
-    expect(onCloseMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'New Project' })).toBeTruthy();
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('Draft Keeper');
-  });
-
-  test('HIGH: a backdrop tap while browsing returns to the draft form instead of exiting the flow', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'Draft Keeper' },
-    });
-    browseStarterLayouts();
-
-    // The browser step's OWN backdrop, reached through its panel rather than
-    // as the document's first overlay: this flow renders one surface today and
-    // the first-match form would silently tap the wrong one if a second were
-    // ever stacked.
-    const overlay = screen
-      .getByRole('dialog', { name: /Browse installed layouts/ })
-      .closest('.responsive-surface-overlay')!;
-    fireEvent.pointerDown(overlay);
-
-    expect(onCloseMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'New Project' })).toBeTruthy();
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('Draft Keeper');
-  });
-
-  test('HIGH: hardware/browser Back while browsing returns to the draft form instead of discarding it', async () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
-      target: { value: 'Draft Keeper' },
-    });
-    browseStarterLayouts();
-    expect(
-      screen.getByRole('dialog', { name: /Browse installed layouts/ }),
-    ).toBeTruthy();
-
-    window.history.back();
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: /Browse installed layouts/ }),
-      ).toBeNull(),
-    );
-    expect(onCloseMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'New Project' })).toBeTruthy();
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('Draft Keeper');
-  });
-
-  test('the header close button while browsing is scoped "Close layout browser" and also returns to the draft, never "Close new project"', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    browseStarterLayouts();
-
-    expect(
-      screen.queryByRole('button', { name: 'Close new project' }),
-    ).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Close layout browser' }),
-    );
-
-    expect(onCloseMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'New Project' })).toBeTruthy();
-  });
-
-  test('regression guard: Escape and a backdrop tap on the draft step itself still exit the whole flow', () => {
-    const { unmount } = render(
-      <NewProjectModal isOpen onClose={onCloseMock} />,
-    );
-
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(onCloseMock).toHaveBeenCalledTimes(1);
-    unmount();
-
-    onCloseMock.mockReset();
-    const second = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    const overlay = screen
-      .getByRole('dialog', { name: 'New Project' })
-      .closest('.responsive-surface-overlay')!;
-    fireEvent.pointerDown(overlay);
-    expect(onCloseMock).toHaveBeenCalledTimes(1);
-    second.unmount();
-  });
-
-  test('HIGH: returning from the layout browser moves focus into the form instead of leaving it on document.body', () => {
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    browseStarterLayouts();
-    // Forward transition already lands focus on the browser's own heading —
-    // establishing that document.body is not simply the jsdom default.
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Browse installed layouts' }),
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to project' }));
-
-    expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'New Project' }),
-    );
   });
 });
 
@@ -1945,7 +1259,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     );
     expect(screen.queryByRole('alert')).toBeNull();
     const create = screen.getByRole('button', {
-      name: 'Create',
+      name: 'Create project',
     }) as HTMLButtonElement;
     expect(create.disabled).toBe(false);
 
@@ -1968,8 +1282,11 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     expect(createProjectMock).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
-        (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-          .disabled,
+        (
+          screen.getByRole('button', {
+            name: 'Create project',
+          }) as HTMLButtonElement
+        ).disabled,
       ).toBe(true),
     );
   });
@@ -1992,7 +1309,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
     expect(await screen.findByRole('status')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() =>
       expect(createProjectMock).toHaveBeenCalledWith(
@@ -2010,7 +1327,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
@@ -2023,7 +1340,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
@@ -2035,7 +1352,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
 
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
@@ -2044,8 +1361,11 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(
-      (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 
@@ -2060,7 +1380,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
 
@@ -2077,14 +1397,14 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       error: Object.assign(new Error('Folder not found'), { status: 404 }),
     });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/definitely/not/a/real/dir-audit' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Folder not found');
@@ -2092,8 +1412,11 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     expect(createProjectMock).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
-        (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-          .disabled,
+        (
+          screen.getByRole('button', {
+            name: 'Create project',
+          }) as HTMLButtonElement
+        ).disabled,
       ).toBe(true),
     );
   });
@@ -2103,14 +1426,14 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       error: Object.assign(new Error('Folder not found'), { status: 404 }),
     });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/definitely/not/a/real/dir-audit' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await screen.findByRole('alert');
 
     fireEvent.change(screen.getByLabelText('Project folder'), {
@@ -2119,22 +1442,25 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(
-      (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 
   test('says so when the directory check answers with neither data nor an error', async () => {
     validateDirectoryMock.mockResolvedValue({ error: null });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/unanswered' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
@@ -2144,8 +1470,11 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // "Try again." must be actionable: no verdict was established about the
     // path, so Create stays enabled for the retry (#765 F7-class).
     expect(
-      (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 
@@ -2167,14 +1496,14 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       data: { entries: [] },
     });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/audit-loaded-host' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
@@ -2187,7 +1516,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       screen.getByLabelText('Project folder').getAttribute('aria-invalid'),
     ).toBeNull();
     const create = screen.getByRole('button', {
-      name: 'Create',
+      name: 'Create project',
     }) as HTMLButtonElement;
     expect(create.disabled).toBe(false);
 
@@ -2202,20 +1531,23 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       }),
     });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/audit-busy' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await screen.findByRole('alert');
     expect(createProjectMock).not.toHaveBeenCalled();
     expect(
-      (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 
@@ -2232,17 +1564,22 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       }),
     );
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    chooseExistingFolder();
+    chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/slow' },
     });
     fireEvent.change(screen.getByPlaceholderText('My Project'), {
       target: { value: 'Audit Alpha' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
-    const pending = (await screen.findByRole('button', {
-      name: 'Creating…',
+    // The label stays "Create project" while it waits; it shows as busy.
+    const pending = (await waitFor(() => {
+      const button = screen.getByRole('button', {
+        name: 'Create project',
+      }) as HTMLButtonElement;
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      return button;
     })) as HTMLButtonElement;
     expect(pending.disabled).toBe(true);
 
@@ -2257,8 +1594,9 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
     const pending = screen.getByRole('button', {
-      name: 'Creating…',
+      name: 'Create project',
     }) as HTMLButtonElement;
+    expect(pending.getAttribute('aria-busy')).toBe('true');
     expect(pending.disabled).toBe(true);
   });
 });

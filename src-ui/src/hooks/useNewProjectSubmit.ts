@@ -75,15 +75,6 @@ interface UseNewProjectSubmitOptions {
   derivedSlug: string;
   normalizedDirectory: string;
   /**
-   * The starter layout the picker currently shows as selected, or `null` for
-   * "Start without a layout". #1536 E4: this used to be a
-   * `resolveLayoutId()` callback that could answer with a layout the picker
-   * showed as unselected, so the created project got a layout the user had
-   * visibly declined. A value, read at submit, cannot diverge from the
-   * rendered selection.
-   */
-  starterLayoutId: string | null;
-  /**
    * Re-reads the project list from the SERVER and returns the sentence to show
    * if the slug is still taken, or `null` to proceed. Anything it cannot
    * establish must be `null`: the POST is the authority
@@ -109,7 +100,6 @@ export function useNewProjectSubmit({
   continuationId,
   derivedSlug,
   normalizedDirectory,
-  starterLayoutId,
   startIntent = 'workspace',
   verifySlugAvailability,
   onComplete,
@@ -232,7 +222,10 @@ export function useNewProjectSubmit({
     };
   }
 
-  async function submit(event: FormEvent, draft: ProjectDraft) {
+  async function submit(
+    event: Pick<FormEvent, 'preventDefault'>,
+    draft: ProjectDraft,
+  ) {
     event.preventDefault();
     setError(null);
     try {
@@ -291,7 +284,7 @@ export function useNewProjectSubmit({
           );
         const pending = await recovery.prepare(
           selectedDraft,
-          starterLayoutId,
+          null,
           startIntent,
           formContinuationId,
         );
@@ -310,7 +303,7 @@ export function useNewProjectSubmit({
           id: created.id,
           slug: created.slug,
           continuationId: pending ? pending.continuationId : formContinuationId,
-          layoutId: pending ? pending.starterLayoutId : starterLayoutId,
+          layoutId: pending ? pending.starterLayoutId : null,
           startIntent: pending?.startIntent ?? startIntent,
           recoveryKey,
           ...(pending ? { creationRequestId: pending.requestId } : {}),

@@ -10,7 +10,7 @@ import {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../utils/errorText';
 
@@ -63,6 +63,11 @@ export function useRepositoryAcquisition({
   const [requestId, setRequestId] = useState(() => retainedId(storageKey));
   const [storageError, setStorageError] = useState(false);
   const [sourceFailure, setSourceFailure] = useState('');
+  // The recorded clone that failed, kept after its operation is forgotten so
+  // a form can still show which operation it was.
+  const [failedRecord, setFailedRecord] =
+    useState<RepositoryAcquisition | null>(null);
+  const lastRequest = useRef<RepositoryAcquisitionRequest | null>(null);
   const client = useQueryClient();
   const key = [
     'repository-acquisition',
@@ -206,6 +211,7 @@ export function useRepositoryAcquisition({
   useEffect(() => {
     if (record?.phase !== 'failed' || acquire.isPending) return;
     onRestoreSource(record.request);
+    setFailedRecord(record);
     setSourceFailure(
       record.error ??
         'The repository could not be cloned. Check the URL and access.',
@@ -220,6 +226,7 @@ export function useRepositoryAcquisition({
   }) {
     cancel.reset();
     setSourceFailure('');
+    setFailedRecord(null);
     const id = randomCorrelationId();
     // Retain identity before dispatch so a lost response can be inspected.
     try {
@@ -229,19 +236,25 @@ export function useRepositoryAcquisition({
       setStorageError(true);
     }
     setRequestId(id);
-    acquire.mutate({
-      request: {
-        requestId: id,
-        sourceUrl: source.sourceUrl.trim(),
-        ...(source.sourceRef?.trim()
-          ? { sourceRef: source.sourceRef.trim() }
-          : {}),
-        ...(source.subdirectory?.trim()
-          ? { subdirectory: source.subdirectory.trim() }
-          : {}),
-      },
-      retry: false,
-    });
+    const request: RepositoryAcquisitionRequest = {
+      requestId: id,
+      sourceUrl: source.sourceUrl.trim(),
+      ...(source.sourceRef?.trim()
+        ? { sourceRef: source.sourceRef.trim() }
+        : {}),
+      ...(source.subdirectory?.trim()
+        ? { subdirectory: source.subdirectory.trim() }
+        : {}),
+    };
+    lastRequest.current = request;
+    acquire.mutate({ request, retry: false });
+  }
+  /** Asks the server to run the retained operation again, keeping its id. */
+  function retry() {
+    const request = record?.request ?? lastRequest.current;
+    if (!request || !requestId) return;
+    acquire.reset();
+    acquire.mutate({ request, retry: true });
   }
   function clear() {
     forgetOperation();
@@ -249,16 +262,19 @@ export function useRepositoryAcquisition({
     cancel.reset();
     reuse.reset();
     setReuseSearch(null);
+    setFailedRecord(null);
+    setSourceFailure('');
   }
   return {
     acquire,
     begin,
     cancel,
     clear,
-    forgetOperation,
+    failedRecord,
     operation,
     record,
     requestId,
+    retry,
     reusable,
     reuse,
     reuseSearch,

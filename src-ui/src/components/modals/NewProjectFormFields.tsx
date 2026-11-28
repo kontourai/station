@@ -29,39 +29,34 @@ export function NewProjectDirectoryField({
 }: DirectoryFieldProps) {
   const described = error ?? notice;
   return (
-    <div className="new-project-modal__hero">
-      <section className="new-project-modal__panel new-project-modal__panel--featured">
-        <div className="editor-field">
-          <label className="editor-label" htmlFor="new-project-directory">
-            Project folder <span className="editor-hint"> optional</span>
-          </label>
-          <p className="editor-hint">Folder on {stationName}</p>
-          <PathAutocomplete
-            autoFocus={false}
-            id="new-project-directory"
-            value={directory}
-            onChange={onDirectoryChange}
-            // #4405 (A33): `~/…` is accepted on every host; `/path/to/project`
-            // read as a POSIX-only path on a Windows Station.
-            placeholder="~/code/my-project"
-            className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
-            browsable
-            aria-invalid={error ? true : undefined}
-            aria-describedby={
-              described ? 'new-project-directory-error' : undefined
-            }
-          />
-          {described && (
-            <p
-              className="new-project-modal__field-error"
-              id="new-project-directory-error"
-              role="alert"
-            >
-              {described}
-            </p>
-          )}
-        </div>
-      </section>
+    <div className="editor-field">
+      <label className="editor-label" htmlFor="new-project-directory">
+        Folder on {stationName}
+      </label>
+      <PathAutocomplete
+        autoFocus={false}
+        id="new-project-directory"
+        value={directory}
+        onChange={onDirectoryChange}
+        // #4405 (A33): `~/…` is accepted on every host; `/path/to/project`
+        // read as a POSIX-only path on a Windows Station.
+        placeholder="~/code/my-project"
+        className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
+        browsable
+        browseLabel="Browse…"
+        gitTags
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described ? 'new-project-directory-error' : undefined}
+      />
+      {described && (
+        <p
+          className="new-project-modal__field-error"
+          id="new-project-directory-error"
+          role="alert"
+        >
+          {described}
+        </p>
+      )}
     </div>
   );
 }
@@ -73,6 +68,8 @@ interface IdentityFieldProps {
   iconDisabled: boolean;
   name: string;
   derivedName: string;
+  /** The name is still taken from the folder or URL, not typed. */
+  derived?: boolean;
   /** The duplicate-name sentence a REFRESHED project list supported. */
   nameConflict?: string | null | undefined;
   /** The same suspicion from the possibly-stale cache: a warning, not a veto. */
@@ -82,8 +79,8 @@ interface IdentityFieldProps {
   onIconChange: (icon: string, disabled?: boolean) => void;
   onNameChange: (name: string) => void;
   onToggleIconChoices: () => void;
-  /** When the host path is hidden, name is the identity — not a folder leaf. */
-  identityHint?: string;
+  /** What the name is taken from, or how to change the icon. */
+  hint: string;
 }
 
 export function NewProjectIdentityField({
@@ -92,6 +89,7 @@ export function NewProjectIdentityField({
   iconDisabled,
   name,
   derivedName,
+  derived = false,
   nameConflict,
   nameAdvisory,
   showIconChoices,
@@ -99,7 +97,7 @@ export function NewProjectIdentityField({
   onIconChange,
   onNameChange,
   onToggleIconChoices,
-  identityHint,
+  hint,
   inputRef,
 }: IdentityFieldProps) {
   const iconLabelId = useId();
@@ -107,7 +105,7 @@ export function NewProjectIdentityField({
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-name">
-        Project name
+        Name
       </label>
       <div className="new-project-modal__identity-row">
         <button
@@ -131,7 +129,9 @@ export function NewProjectIdentityField({
         <input
           ref={inputRef}
           id="new-project-name"
-          className="editor-input new-project-modal__name-input"
+          className={`editor-input new-project-modal__name-input${
+            derived ? ' new-project-modal__name-input--derived' : ''
+          }`}
           type="text"
           value={name}
           placeholder="My Project"
@@ -160,10 +160,7 @@ export function NewProjectIdentityField({
           </p>
         )
       )}
-      <p className="editor-field-hint">
-        {identityHint ??
-          'Follows the working directory until you edit it. Without an icon, Station shows its initials and colour.'}
-      </p>
+      <p className="editor-field-hint">{hint}</p>
       {showIconChoices && (
         <ProjectIconPicker
           idPrefix="new-project-icon"

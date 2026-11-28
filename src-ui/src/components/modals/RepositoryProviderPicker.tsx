@@ -13,11 +13,16 @@ import { LinkGlyph } from '../icons/Glyph';
 import { RepositoryProviderRecovery } from './RepositoryProviderRecovery';
 import './RepositoryProviderPicker.css';
 
-const providers = [
+const hosts = [
   { id: 'github', label: 'GitHub' },
   { id: 'gitlab', label: 'GitLab' },
 ] as const;
 
+/**
+ * "Clone from: GitHub · GitLab · URL". GitHub and GitLab list what the
+ * account signed in on this Station can see; choosing one fills the URL and
+ * returns to URL, so the chosen address is the one field left to read.
+ */
 export function RepositoryProviderPicker({
   scope,
   onChoose,
@@ -29,6 +34,7 @@ export function RepositoryProviderPicker({
   const [page, setPage] = useState(1);
   const [protocol, setProtocol] = useState<'https' | 'ssh'>('https');
   const protocolId = useId();
+  const labelId = useId();
 
   const catalog = useQuery({
     queryKey: [
@@ -56,9 +62,16 @@ export function RepositoryProviderPicker({
   });
   return (
     <section aria-label="Repository source">
-      <fieldset className="repository-provider-picker">
-        <legend>Choose a repository source</legend>
-        {providers.map(({ id, label }) => (
+      {/* biome-ignore lint/a11y/useSemanticElements: the label sits inline with the chips, which a fieldset legend cannot do. */}
+      <div
+        className="repository-provider-picker"
+        role="group"
+        aria-labelledby={labelId}
+      >
+        <span className="repository-provider-picker__label" id={labelId}>
+          Clone from
+        </span>
+        {hosts.map(({ id, label }) => (
           <Button
             key={id}
             type="button"
@@ -78,16 +91,11 @@ export function RepositoryProviderPicker({
           aria-pressed={!provider}
           onClick={() => setProvider(undefined)}
         >
-          <LinkGlyph /> Git URL
+          <LinkGlyph /> URL
         </Button>
-      </fieldset>
+      </div>
       {provider && (
         <>
-          <p>
-            Uses the {provider === 'github' ? 'GitHub gh' : 'GitLab glab'}{' '}
-            account signed in on this Station. Clone access is checked
-            separately using the host's Git credentials.
-          </p>
           {catalog.isFetching ? (
             <p role="status">Reading accessible repositories…</p>
           ) : catalog.isError ? (
@@ -99,10 +107,6 @@ export function RepositoryProviderPicker({
             />
           ) : catalog.data ? (
             <>
-              <p>
-                Signed in as {catalog.data.account.login}. Page{' '}
-                {catalog.data.page}, observed {catalog.data.observedAt}.
-              </p>
               <label htmlFor={protocolId}>Clone protocol</label>
               <select
                 id={protocolId}
@@ -115,16 +119,19 @@ export function RepositoryProviderPicker({
                 <option value="https">HTTPS</option>
                 <option value="ssh">SSH</option>
               </select>
-              <ul>
+              <ul className="repository-provider-picker__list">
                 {catalog.data.repositories.map((repository) => (
                   <li key={repository.id}>
-                    <strong>{repository.fullName}</strong> ·{' '}
-                    {repository.visibility}
-                    {repository.defaultBranch
-                      ? ` · ${repository.defaultBranch}`
-                      : ''}
+                    <span>
+                      <strong>{repository.fullName}</strong> ·{' '}
+                      {repository.visibility}
+                      {repository.defaultBranch
+                        ? ` · ${repository.defaultBranch}`
+                        : ''}
+                    </span>
                     <Button
                       type="button"
+                      aria-label={`Use ${repository.fullName}`}
                       onClick={() => {
                         if (
                           catalog.isError ||
@@ -138,9 +145,10 @@ export function RepositoryProviderPicker({
                             : repository.httpsCloneUrl,
                           repository.defaultBranch,
                         );
+                        setProvider(undefined);
                       }}
                     >
-                      Use {repository.fullName}
+                      Use
                     </Button>
                   </li>
                 ))}

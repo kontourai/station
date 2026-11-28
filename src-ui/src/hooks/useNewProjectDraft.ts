@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import {
   deriveProjectSlug,
   inferProjectNameFromPath,
+  inferProjectNameFromRepositoryUrl,
   normalizeWorkingDirectory,
 } from '../components/modals/project-form-utils';
 import {
@@ -13,7 +14,10 @@ import {
 import type { ProjectRecoveryScope } from '../lib/project-onboarding-recovery';
 import { useProjectDraftState } from './useProjectDraftState';
 
-function useProjectDraftValues(partition?: string) {
+/** Where the work lives: the three choices New Project offers. */
+export type NewProjectSource = 'empty' | 'folder' | 'clone';
+
+function useProjectDraftValues(partition?: string, livePartition?: string) {
   const [name, setName] = useProjectDraftState('', partition);
   const [icon, setIcon] = useProjectDraftState('', partition);
   const [iconDisabled, setIconDisabled] = useProjectDraftState(
@@ -24,6 +28,20 @@ function useProjectDraftValues(partition?: string) {
   const [directory, setDirectory] = useProjectDraftState('', partition);
   const [startIntent, setStartIntent] =
     useProjectDraftState<ProjectStartIntent>('blank', partition);
+  const [source, setSource] = useProjectDraftState<NewProjectSource>(
+    'empty',
+    partition,
+  );
+  // A source typed here has not been checked by anyone and may carry a
+  // credential the person pasted by mistake, so it belongs to the live
+  // authority, not to the account's saved-setup partition: it is gone when
+  // the connection changes.
+  const [cloneUrl, setCloneUrl] = useProjectDraftState('', livePartition);
+  const [cloneRef, setCloneRef] = useProjectDraftState('', livePartition);
+  const [cloneSubdirectory, setCloneSubdirectory] = useProjectDraftState(
+    '',
+    livePartition,
+  );
   const [repositoryAcquisition, setRepositoryAcquisition] =
     useProjectDraftState<{
       id: string;
@@ -39,9 +57,17 @@ function useProjectDraftValues(partition?: string) {
     useProjectDraftState<EnvironmentRef>({ kind: 'current' }, partition);
 
   return {
+    cloneRef,
+    cloneSubdirectory,
+    cloneUrl,
     description,
     defaultEnvironment,
     directory,
+    setCloneRef,
+    setCloneSubdirectory,
+    setCloneUrl,
+    setSource,
+    source,
     startIntent,
     setStartIntent,
     repositoryAcquisition,
@@ -85,12 +111,20 @@ export function useNewProjectDraft(
   partition?: string,
   scope?: ProjectRecoveryScope,
 ) {
-  const draft = useProjectDraftValues(partition);
+  const livePartition = scope
+    ? JSON.stringify([scope.apiBase, scope.authorityKey])
+    : undefined;
+  const draft = useProjectDraftValues(partition, livePartition);
   const [continuationId, setContinuationId] = useProjectDraftState<
     string | null
   >(null, partition);
   const normalizedDirectory = normalizeWorkingDirectory(draft.directory);
-  const derivedName = inferProjectNameFromPath(normalizedDirectory);
+  // A clone names the project after its repository; the checkout's own folder
+  // only appears once the clone finishes and says nothing the URL did not.
+  const derivedName =
+    draft.source === 'clone'
+      ? inferProjectNameFromRepositoryUrl(draft.cloneUrl)
+      : inferProjectNameFromPath(normalizedDirectory);
   const reset = () => {
     setContinuationId(null);
     draft.setName('');
@@ -100,6 +134,10 @@ export function useNewProjectDraft(
     draft.setDefaultEnvironment({ kind: 'current' });
     draft.setDirectory('');
     draft.setStartIntent('blank');
+    draft.setSource('empty');
+    draft.setCloneUrl('');
+    draft.setCloneRef('');
+    draft.setCloneSubdirectory('');
     draft.setRepositoryAcquisition(null);
     draft.setNameTouched(false);
     draft.setShowIconChoices(false);
@@ -133,6 +171,7 @@ export function useNewProjectDraft(
     if (prefill.description) draft.setDescription(prefill.description);
     if (prefill.directory) {
       draft.setStartIntent('workspace');
+      draft.setSource('folder');
       draft.setDirectory(prefill.directory);
     }
   }, [isOpen, partition]);
