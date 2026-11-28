@@ -239,7 +239,10 @@ async function putLiveAppConfig(
   apiBase: string,
   updates: Record<string, unknown>,
 ): Promise<UpdateAppConfigEnvelope> {
-  const response = await authenticatedFetch(`${apiBase}/config/app`, {
+  const query = Object.hasOwn(updates, 'telemetryTier')
+    ? '?telemetryConfirmation=cli'
+    : '';
+  const response = await authenticatedFetch(`${apiBase}/config/app${query}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),

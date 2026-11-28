@@ -7,8 +7,8 @@ review. Opening it shows the combined choice. Detailed is unavailable in the
 combined choice when Kontour's build-provided receiver accepts Lite only.
 A fresh install preselects Anonymous usage counts. Reopened prompts use the
 existing saved choices, including a Detailed preference awaiting renewed
-confirmation. If the two destinations differ, no option is selected and Save
-is disabled until an option is chosen; Not now keeps the separate choices.
+confirmation. If the two saved destinations differ, no radio is selected.
+A direct action applies its named choice to both destinations.
 Initial keyboard focus goes to the selected radio, or the first radio when
 none is selected. If startup is still covering the app, that focus is applied
 after the launch dialog closes. Background section navigation yields to the
@@ -17,7 +17,7 @@ open sharing dialog. Settings → Privacy & sharing uses the same labels:
 | Display label | Config/API/CLI value | Meaning |
 | --- | --- | --- |
 | Don't share | `off` | No automatic usage sharing. |
-| Anonymous usage counts | `lite` | One daily aggregate, without an installation ID, account identity or content. A current shown-notice record is required. |
+| Anonymous usage counts | `lite` | One daily aggregate, without an installation ID, account identity or content. An explicit confirmation is required. |
 | Detailed usage to help improve Station | `full` | Classified usage events with a monthly rotating installation code. Selecting this choice shows What's included; saving acknowledges that displayed revision before enabling detailed sharing. |
 
 Each choice has a short explanation and the same row spacing. Detailed's
@@ -37,7 +37,7 @@ not send users back to the page they are already on.
 The primary choice applies to Kontour and the configured additional destination.
 With a Lite-only Kontour receiver, use **Advanced** to choose Detailed for a
 compatible additional destination. An existing Kontour Detailed preference
-uses anonymous daily counts, subject to the current Lite notice and policy.
+uses anonymous daily counts, subject to its saved choice and policy.
 Saving an available Detailed choice acknowledges each selected destination separately
 before storing `full` for both. Kontour's acknowledgement is bound to its
 build-provided address as well as the displayed definition revision. Without a
@@ -48,31 +48,12 @@ are excluded from first run. Their separate controls, existing built-in choices,
 connection details and local history live in the collapsed **Advanced** section.
 Advanced retains independent choices and the same three option labels. Importing a `full` setting does not acknowledge unseen details. Settings requires an explicit Detailed choice bound to the displayed revision before it creates that acknowledgement; a changed revision requires choosing Detailed again.
 
-**Not now**, close, Escape and backdrop dismissal preserve the existing setting
-(the new-install default is `lite`). Merely displaying the dialog, even past
-its ten-second send interval, records nothing and does not enable daily counts.
-A notice is recorded only after an interaction with the visibly presented
-surface: Save choice, Not now, close, Escape or backdrop dismissal. Save first
-persists the chosen preference, then records the displayed notice revision;
-saving Don't share therefore cannot temporarily enable a count. Closing during
-a pending Save does not record early; that save owns the notice after persistence.
-Dismissal closes immediately. A visible-notice write can complete afterward.
-A usage-sharing-only save applies through the Station settings store without
-waiting for Agent configuration or nearby discovery.
-A failed choice
-save records no notice. A failed notice write leaves the saved preference intact,
-reports that separate failure and keeps counts paused. Viewing Privacy & sharing
-also records nothing; its Save action records a notice only when the combined
-sharing question itself is visible. Advanced saves still persist preferences
-when that question is offscreen, but record no built-in notice. A visible plugin
-row cannot supply that evidence. Hidden or covered questions cannot supply it either.
-DNT still refuses notice writes. CLI/headless starts are unchanged: printing
-the notice counts as showing it. Under a managed policy with `limits.telemetry:
-false`, neither `station start` nor a headless server prints the notice or
-records it as shown. A status fetch alone never records presentation. A current
-notice prevents another prompt on remount; a changed notice revision prompts
-again. Off remains available in Settings. Resetting Station settings preserves
-sharing choices.
+**Share anonymous counts** confirms Lite. **Turn off** saves Off with one
+click. Detailed sharing has its own confirmation. **Not now**, close, Escape
+and backdrop dismissal defer the decision without saving a choice. Viewing
+Privacy & sharing also leaves the choice unchanged. A usage-sharing-only save
+applies without waiting for Agent configuration or nearby discovery. Resetting
+Station settings preserves sharing choices.
 
 When Do Not Track is on, the shared callout says: “Do Not Track is on, so nothing
 is shared. The choice below applies if you turn it off.” Saving records the
@@ -101,11 +82,11 @@ write: `acknowledge` (the acknowledgement POST), `recordNotice` (the Lite notice
 POST), `lower` (a tier write that keeps or lowers every destination) and `raise`
 (a tier write that raises any destination). It also reports `defaults`: for a
 destination with no saved choice, the tier a write is compared against, which
-is its default with Do Not Track ignored (DNT makes the effective tier Off
-without changing the choice). The usage-sharing prompt does not
-open for a caller that cannot complete it: outside DNT every way it resolves
-records the notice, and under DNT a kept or lowered choice needs `lower`. A
-QR-paired device therefore is not prompted. The prompt, Settings and Advanced
+is Off until confirmed. The comparison ignores Do Not Track because it blocks
+sending while preserving the choice. The usage-sharing prompt does not
+open for a caller that cannot complete it. Standard paired devices lack the
+authority to confirm sharing on a fresh host. Under DNT they can save a kept
+or lowered choice. The prompt, Settings and Advanced
 controls disable each choice the server would refuse and say that more sharing
 is chosen on the host computer. A device that cannot acknowledge is told that
 Detailed is confirmed on the host computer instead of being asked to save it.
@@ -116,10 +97,10 @@ failed refetch, and a failed read of the Kontour destination's disclosure
 alone limits neither the choices nor the destination line. Hosts that do not report `capabilities` keep the
 earlier behavior.
 `STATION_TELEMETRY_TIER` and the legacy boolean environment aliases supply
-defaults, reported as `environment`, and cannot grant Full. Hosts that previously
+defaults, reported as `environment`, and cannot grant Full. Only the explicit
+tier variable confirms Lite. Hosts that previously
 relied on `STATION_PRODUCT_TELEMETRY_ENABLED=true` (or its legacy alias) plus a
-receipt now resolve to Lite and stop Full delivery. Lite uses the completed-day
-sender described below. To resume Full events, explicitly choose operator Full in
+receipt now resolve to unconfirmed Lite and stop Full delivery. To resume Full events, explicitly choose operator Full in
 Settings or run `station telemetry set operator full`, then acknowledge the
 current disclosure in Settings. Explicit stored choices take precedence over
 environment defaults; DO_NOT_TRACK always wins.
@@ -158,34 +139,23 @@ build destination. The shared dialog and Settings save each required acknowledge
 changing either built-in preference to Full. A refusal prevents the preference
 write; an acknowledgement for one destination never authorizes the other.
 
-Every non-desktop server, including `station start`, `service run`, Docker and
-web servers with a UI port, prints one combined anonymous-usage notice for the
-current revision through the [unfiltered stderr notice path](../../src-server/utils/logger.ts).
-It retains a separate shown-notice record for each built-in destination before
-sending. The launching CLI prints the combined notice after readiness when its
-pre-launch state lacks a current record. The server records its log notice
-asynchronously; HTTP readiness does not imply it is already written. Unattended
-services retain the notice in their logs. Logged and visibly rendered notices
-are distinct presentation paths. `station telemetry status` uses the same display
-labels, with `off|anonymous|full` shown in parentheses for built-in publishers.
-Plugin Lite remains `Plugin usage counts (lite)` because plugin-chosen counts can
-encode identifiers. `--json` retains the server's `off|lite|full` values.
+Headless starts with an outstanding choice print what Lite would send and how
+to confirm. Use `station telemetry confirm` to save Lite for both built-in
+destinations, or `station telemetry confirm --tier off` to turn them off. You can
+also write the per-publisher `telemetryTier` map with `station config set`, or
+set `STATION_TELEMETRY_TIER=lite` or `off` for a headless deployment. The
+explicit environment value `full` confirms Lite only, and legacy enabled
+environment aliases do not confirm sharing. Saved choices take precedence.
+Log output has no effect on delivery eligibility.
 
-Desktop sidecars (`STATION_STDOUT_HANDSHAKE=1`) defer to the single UI choice.
-Until it records the shown revision with `POST /api/usage-telemetry/lite-notices`,
-daily payloads stay suppressed with reason `notice`. A current record survives
-restart and the daily timer starts without another UI call. An updated field
-revision requires another notice. The body remains
-`{ "publisher": "operator", "inventoryRevision": "<shown revision>" }`.
-The status API exposes persisted `liteNotices` per destination. The UI records
-only after explicit interaction with a choice surface that is in the viewport,
-with the document visible and no other modal covering it. That visibility,
-revision and request authority are captured at the interaction, before awaiting
-a choice save. DNT still refuses notice records. Off and Full saves can record
-this presentation fact after persistence; it never grants Full consent, and Off
-still blocks all sending. A failed write leaves counts suppressed.
-No separate floating notice or JSON field dump is rendered. Detailed choices
-in first run and Settings share the readable What's included component.
+Built-in daily delivery requires a confirmation in
+`STATION_HOME/config/telemetry-daily.json`. The confirmation records
+`publisher`, `tier`, `inventoryRevision`, `confirmedAt` and `via`. The status
+API exposes these records as `liteConfirmations`. An existing explicit tier
+migrates to a confirmation. Installs with only an old shown notice remain
+paused until a choice is confirmed. The Lite notice POST remains compatible
+with older clients and plugin publishers.
+
 A native phone without a saved Station shows connection setup first; it does
 not open the Station's disclosure or setup launcher until there is a real
 connection target. This changes presentation only and grants no consent.
@@ -196,10 +166,8 @@ with a current receipt migrates to operator Full; without it, operator Lite.
 Kontour remains Lite when migrating true because an operator disclosure cannot
 authorize a different publisher. New inventory fields invalidate old receipts.
 The legacy boolean remains an input for older clients, including withdrawal;
-`telemetryTier` is the canonical setting. Lite requires clear notice and an
-always-visible Off switch; headless builds record a shown notice revision
-before sending. A Lite inventory change requires a new notice, while a Full
-inventory change requires a new acknowledgement.
+`telemetryTier` is the canonical setting. A Full inventory change requires a
+fresh Detailed acknowledgement.
 
 Use `station telemetry status` to read effective tiers and reasons (`DNT`,
 `managed`, `policy`, `default`, `user`, `disclosure`, `environment`) from a running Station. Use
@@ -272,17 +240,18 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 The daily sender reserves at most one attempt per UTC calendar day per publisher
 in `STATION_HOME/config/telemetry-daily.json`, before network I/O. It checks on
 the service flush interval. Reopening the service or concurrent flushes reuse
-that reservation. A failed or suppressed attempt is recorded and is not retried
+that reservation. A failed transport attempt is recorded and is not retried
 that day. This deliberately favors avoiding duplicate counts over delivery.
 Only the completed previous UTC day's snapshot is eligible: observations on
-day 1 are sent on day 2, never during day 1. After a gap, only yesterday can be
+day 1 can be sent on day 2. Idle days have no daily ping, so idle-but-running
+installs are no longer counted as active. After a gap, only yesterday can be
 sent; older observed days are discarded instead of replaying a backlog. A
 backward clock correction resets future reservations so they cannot prevent
 current-day sending. Weekly and monthly flags use
 UTC Monday weeks and calendar months, with first-run and last-active dates kept
 only locally. Those flags are estimates under delivery loss and state resets.
 The atomic local state is capped at 16 KiB and stores bounded daily sets, counters,
-notice receipts, and one previous-day snapshot. Raw dates never enter a Lite body.
+confirmation receipts and one previous-day snapshot. Raw dates never enter a Lite body.
 
 The contract validator checks every outgoing daily field. Current sources are:
 
@@ -293,7 +262,7 @@ The contract validator checks every outgoing daily field. Current sources are:
 | surfaces_today | Reported web/desktop/CLI origin on an authenticated general-events connection, either `/events` or the shared orchestration stream. This is reported metadata, not device attestation. Missing/unknown/mobile origins are omitted because the current mobile header does not distinguish iOS and Android. |
 | first_active_this_week/month, install_age_bucket | Local observed activity dates. Age starts when this telemetry state is first created; an existing install without that state starts at `0d`. This is not historical OS/package installation age. |
 | engines_used_today | Existing engine-turn terminal observations. |
-| engine_tokens_today | Up to eight unique `{engine, bucket}` entries for positive tokens from **conversations run in Station**; outside CLI use is excluded, including read-only-attached/followed transcripts. Canonical allocations use Station observation UTC dates through yesterday, read outside the daily-state lock. `cacheInclusivePromptTokens` adds separate cache components only for declared disjoint providers (Claude/Bedrock); other providers retain reported input. Output is added once, without separately adding reasoning. Codex cache inclusivity remains declared unverified. Buckets: `1-10k` (1–10,000), `10k-100k` (10,001–100,000), `100k-1M` (100,001–1,000,000), `1M-10M` (1,000,001–10,000,000), `10M+` (above 10,000,000). Cumulative restatements and child summaries are not added again. Cumulative decreases can undercount: 500k then 20k then 40k contributes only the later 20k increase because the shared fold discards earlier dates when it cannot distinguish reset from correction. Every repeated cumulative-engine session start, including a fresh start after a lost native session, withholds the whole first reported figure of each token component as an undated baseline. An initially recorded native resume is treated the same. Conversations taken over from an outside Codex CLI session currently contribute no tokens: the Codex adapter withholds every usage update for sessions that run from the outside CLI's home. The fold also baselines inherited-counter metadata on either start or configuration (including native forks) as a backstop. Only later increases count. This excludes outside-session jumps and can undercount the whole first turn when the engine reports once per turn, or part of it when it reports more often. The repeated-fresh-start case undercounts rather than leaking outside usage; the reset/correction undercount is separate. Lifetime accounting is unchanged. Missing/undated usage, undeclared scopes and hosted home-wide totals are omitted. The field is omitted when empty or unavailable, including on accounting-read failure; the remaining ping still sends. Upgrade receivers before senders emit nonempty buckets; older strict receivers reject the key. The changed inventory revision requires a new shown notice. |
+| engine_tokens_today | Up to eight unique `{engine, bucket}` entries for positive tokens from **conversations run in Station**; outside CLI use is excluded, including read-only-attached/followed transcripts. Canonical allocations use Station observation UTC dates through yesterday, read outside the daily-state lock. `cacheInclusivePromptTokens` adds separate cache components only for declared disjoint providers (Claude/Bedrock); other providers retain reported input. Output is added once, without separately adding reasoning. Codex cache inclusivity remains declared unverified. Buckets: `1-10k` (1–10,000), `10k-100k` (10,001–100,000), `100k-1M` (100,001–1,000,000), `1M-10M` (1,000,001–10,000,000), `10M+` (above 10,000,000). Cumulative restatements and child summaries are not added again. Cumulative decreases can undercount: 500k then 20k then 40k contributes only the later 20k increase because the shared fold discards earlier dates when it cannot distinguish reset from correction. Every repeated cumulative-engine session start, including a fresh start after a lost native session, withholds the whole first reported figure of each token component as an undated baseline. An initially recorded native resume is treated the same. Conversations taken over from an outside Codex CLI session currently contribute no tokens: the Codex adapter withholds every usage update for sessions that run from the outside CLI's home. The fold also baselines inherited-counter metadata on either start or configuration (including native forks) as a backstop. Only later increases count. This excludes outside-session jumps and can undercount the whole first turn when the engine reports once per turn, or part of it when it reports more often. The repeated-fresh-start case undercounts rather than leaking outside usage; the reset/correction undercount is separate. Lifetime accounting is unchanged. Missing/undated usage, undeclared scopes and hosted home-wide totals are omitted. The field is omitted when empty or unavailable, including on accounting-read failure; the remaining ping still sends. Upgrade receivers before senders emit nonempty buckets; older strict receivers reject the key. |
 | paired_devices_bucket | The pairing service's current device store. |
 | distribution/public_plugins_enabled | `unknown` / empty set: no authoritative public telemetry catalog or distribution manifest consumer exists. Layout-source profiles are not distribution identities. |
 | private_plugins_bucket | Valid installed plugin manifests; unverified-public packages are counted conservatively as private. No names leave the machine. |

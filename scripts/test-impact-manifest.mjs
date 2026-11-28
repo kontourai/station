@@ -709,6 +709,7 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
   ...[
     'docs/reference/play-data-safety.md',
     'docs/privacy-policy.md',
+    'docs/reference/usage-telemetry.md',
     'src-desktop/gen/apple/PrivacyInfo.xcprivacy',
   ].map((pattern) => ({
     pattern,

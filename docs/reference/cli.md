@@ -817,6 +817,8 @@ publisher's choice through its authenticated configuration API:
 
 ```sh
 station telemetry status
+station telemetry confirm
+station telemetry confirm --tier off
 station telemetry set kontour anonymous
 station telemetry set kontour off
 station telemetry set operator full
@@ -824,6 +826,9 @@ station telemetry outbox --publisher operator
 station telemetry set publisher:<registry-digest>/writer lite
 station telemetry outbox --publisher publisher:<registry-digest>/writer
 ```
+
+`telemetry confirm` saves Lite for both built-in publishers. Use `--tier off`
+to save Off for both.
 
 The registry digest is exactly 24 lowercase hex characters; the item ID is bounded
 to 128 characters. See the [publisher ID grammar](usage-telemetry.md#plugin-publishers)

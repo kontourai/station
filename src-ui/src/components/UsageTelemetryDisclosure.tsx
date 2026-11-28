@@ -20,7 +20,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ReactNode,
-  type Ref,
   type RefObject,
   useEffect,
   useId,
@@ -336,7 +335,8 @@ export interface UsageTelemetryDisclosureState {
   readError: boolean;
   /** The query has answered — with an inventory or with a failure. */
   settled: boolean;
-  /** There is an unacknowledged inventory this page has not dismissed. */
+  pendingChoice: boolean;
+  /** The choice can open automatically because the person has not snoozed it. */
   outstanding: boolean;
   dismissalRevision?: string;
 }
@@ -445,6 +445,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
     authorCanReceiveFull,
     author.data?.acknowledged,
     dntActive,
+    status.data?.publishers.kontour?.confirmationTier,
+    status.data?.publishers.operator?.confirmationTier,
   ]);
   if (
     query.data?.publishers &&
@@ -463,8 +465,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
                 ? authorCanReceiveFull && !author.data?.acknowledged
                 : !query.data?.acknowledged)) ||
             (state.tier === 'lite' &&
-              status.data.liteNotices?.[id]?.inventoryRevision !==
-                status.data.liteInventoryRevision)),
+              !state.userChoice &&
+              state.confirmationTier === undefined)),
       ),
     };
   }
@@ -491,16 +493,9 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
           (state) => state?.tier === 'off',
         )
       : query.data.telemetryEnabled === false);
-  // Never prompt a caller for a decision it cannot complete. Outside DNT,
-  // every way the prompt resolves (Save choice, Not now) records the shown
-  // notice, which needs `recordNotice`; under DNT a kept or lowered choice
-  // resolves it locally, which needs `lower`. A QR-paired phone has neither
-  // outside DNT, so neither the standalone dialog nor the first-run step
-  // mounts for it, and no snooze is written. Settings still shows the choice.
   const capabilities = query.data?.capabilities;
   const actionable =
-    !capabilities ||
-    (capabilities.lower && (dntActive || capabilities.recordNotice));
+    !capabilities || (capabilities.lower && (dntActive || capabilities.raise));
   const dismissalRevision = query.data?.publishers
     ? `${query.data.inventoryRevision}:${status.data?.liteInventoryRevision ?? ''}:${status.data?.authorEndpoint ?? ''}:${dntActive}`
     : query.data?.inventoryRevision;
@@ -508,12 +503,20 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
   const managedOff = Object.values(status.data?.publishers ?? {}).some(
     (state) => state?.reason === 'managed',
   );
-  const dismissed =
-    managedOff ||
-    inactiveWithoutEndpoint ||
+  const snoozed =
     (pageDismissed !== undefined && pageDismissed === dismissalRevision) ||
-    isSnoozedFor(dismissalRevision) ||
-    decidedLocally;
+    isSnoozedFor(dismissalRevision);
+  const pendingChoice =
+    !query.isLoading &&
+    !!query.data?.events &&
+    (query.data.publishers
+      ? eligibility.current?.target === target &&
+        eligibility.current.outstanding
+      : !query.data.acknowledged) &&
+    actionable &&
+    !managedOff &&
+    !inactiveWithoutEndpoint &&
+    !decidedLocally;
   return {
     data: query.data
       ? {
@@ -534,18 +537,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       !query.isLoading &&
       (!query.data?.publishers || !status.isLoading) &&
       (!authorCanReceiveFull || !author.isLoading),
-    // `events` is read with Object.entries below: a host that answers with an
-    // unexpected shape (older build, error envelope) must degrade to showing
-    // nothing, not throw through the app shell and blank the window.
-    outstanding:
-      !query.isLoading &&
-      !!query.data?.events &&
-      (query.data.publishers
-        ? eligibility.current?.target === target &&
-          eligibility.current.outstanding
-        : !query.data.acknowledged) &&
-      actionable &&
-      !dismissed,
+    pendingChoice,
+    outstanding: pendingChoice && !snoozed,
   };
 }
 
@@ -1314,12 +1307,10 @@ function DisclosureDecisionActions({
  */
 export function UsageTelemetryDisclosureStep({
   onAdvance,
-  dismissNoticeRef,
   initialChoiceRef,
 }: {
   /** The decision landed — the run moves to its next step. */
   onAdvance: () => void;
-  dismissNoticeRef?: Ref<() => void>;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
   const { data, settled, dismissalRevision } =
@@ -1337,7 +1328,6 @@ export function UsageTelemetryDisclosureStep({
   if (data.publishers)
     return (
       <UsageSharingPrompt
-        dismissNoticeRef={dismissNoticeRef}
         initialChoiceRef={initialChoiceRef}
         data={data}
         onClose={() => {
@@ -1400,11 +1390,21 @@ export function UsageTelemetryDisclosure({
 }) {
   const keepRef = useRef<HTMLButtonElement>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const { data, isError, settled, outstanding, dismissalRevision } =
-    useUsageTelemetryDisclosureState();
+  const {
+    data,
+    isError,
+    settled,
+    outstanding,
+    pendingChoice,
+    dismissalRevision,
+  } = useUsageTelemetryDisclosureState();
   const decision = useUsageTelemetryDecision(data);
   if (!settled || !data?.events || (!firstRun && isError)) return null;
-  if (firstRun && !outstanding) return null;
+  if (
+    firstRun &&
+    !(offerOnHome && data.publishers ? pendingChoice : outstanding)
+  )
+    return null;
   if (offerOnHome && !reviewOpen)
     return (
       <PageCallout
@@ -1422,7 +1422,10 @@ export function UsageTelemetryDisclosure({
       <UsageSharingPrompt
         dialog
         data={data}
-        onClose={() => dismissUsageTelemetryDisclosure(dismissalRevision)}
+        onClose={() => {
+          if (offerOnHome) setReviewOpen(false);
+          else dismissUsageTelemetryDisclosure(dismissalRevision);
+        }}
         onDecided={(apiBase, dnt) => {
           if (dnt) recordDisclosureDecision(apiBase, data.inventoryRevision);
           else dismissUsageTelemetryDisclosure(dismissalRevision);

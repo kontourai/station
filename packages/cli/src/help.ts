@@ -522,13 +522,14 @@ const VERBS: Record<string, VerbSpec> = {
       'Read or change per-publisher telemetry tiers; manage telemetry producer tokens',
     usage: [
       'station telemetry status',
+      'station telemetry confirm [--tier lite|off]',
       'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
       'station telemetry producers revoke <name>',
     ],
-    actions: ['status', 'set', 'producers'],
+    actions: ['status', 'confirm', 'set', 'producers'],
     targets: true,
     group: 'Configuration',
     detail: [

@@ -9,21 +9,13 @@ import {
 } from '@kontourai/station-sdk';
 import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  type Ref,
-  type RefObject,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useOptionalRecoveryScope } from '../contexts/RecoveryQueryBoundary';
 import {
   recoveryConfigKey,
   useRecoveryConfig,
 } from '../hooks/useRecoveryConfig';
-import { useTelemetryNotice } from '../hooks/useTelemetryNotice';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import { useDecisionSurface } from '../lib/custom-appearance/decision-surfaces';
 import {
@@ -48,14 +40,12 @@ export function UsageSharingPrompt({
   onClose,
   onDecided,
   dialog = false,
-  dismissNoticeRef,
   initialChoiceRef,
 }: {
   data: SharingDisclosure & { inventoryRevision: string };
   onClose: () => void;
   onDecided: (apiBase: string, dnt: boolean) => void;
   dialog?: boolean;
-  dismissNoticeRef?: Ref<() => void>;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
   useDecisionSurface('usage-sharing-prompt');
@@ -69,7 +59,6 @@ export function UsageSharingPrompt({
   const dnt = Object.values(status.data?.publishers ?? {}).some(
     (state) => state?.reason === 'DNT',
   );
-  const notice = useTelemetryNotice(true);
   const savedChoice = (id: 'kontour' | 'operator') =>
     settings?.telemetryTier?.[id] ??
     status.data?.publishers[id]?.userChoice ??
@@ -115,11 +104,7 @@ export function UsageSharingPrompt({
       return afterInitialStartup(() => choiceRef.current?.focus());
   }, [choiceRef]);
   const save = useMutation({
-    mutationFn: async (action: {
-      next: TelemetryTier;
-      recordNotice: (() => Promise<void>) | undefined;
-    }) => {
-      const { next } = action;
+    mutationFn: async (next: TelemetryTier) => {
       // Guarded recovery writes refuse rotation of the captured authority.
       const target = { apiBase, scope };
       const write = async (
@@ -187,19 +172,13 @@ export function UsageSharingPrompt({
           },
         );
       }
-      await write('/config/app', 'PUT', {
+      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {
         telemetryTier: {
           kontour: next,
           operator: next,
         },
       });
-      let noticeSaved = true;
-      try {
-        await action.recordNotice?.();
-      } catch {
-        noticeSaved = false;
-      }
-      return { ...target, dnt, noticeSaved };
+      return { ...target, dnt };
     },
     onError: () => {
       void client.invalidateQueries({
@@ -207,7 +186,6 @@ export function UsageSharingPrompt({
       });
     },
     onSuccess: (target) => {
-      if (!target.noticeSaved) return;
       void Promise.all([
         client.invalidateQueries({ queryKey: ['config'] }),
         client.invalidateQueries({ queryKey: ['usage-telemetry-disclosure'] }),
@@ -226,10 +204,6 @@ export function UsageSharingPrompt({
       onDecided(target.apiBase, target.dnt);
     },
   });
-  useImperativeHandle(dismissNoticeRef, () => () => {
-    // The owner may close while a Save is pending; that Save owns the notice.
-    if (!save.isPending) void notice.recordShown().catch(() => {});
-  });
   let host: string | undefined = data.additionalHost;
   try {
     if (!host && settings?.productTelemetryEndpoint)
@@ -239,7 +213,6 @@ export function UsageSharingPrompt({
   }
   const body = (
     <section
-      ref={notice.element}
       data-testid={
         dialog ? 'usage-telemetry-disclosure-modal' : 'first-run-disclosure'
       }
@@ -273,45 +246,46 @@ export function UsageSharingPrompt({
           option changes both. Not now keeps your current choices.
         </p>
       )}
-      {(save.isError || notice.isError) && (
+      {save.isError && (
         <PageCallout
           calloutId="usage-sharing-error"
           tone="error"
           role="alert"
           ariaLabel="Sharing choice error"
         >
-          {save.isError
-            ? 'Your sharing choice could not be saved. Try again.'
-            : save.data?.noticeSaved === false
-              ? 'Your sharing choice was saved, but the notice could not be saved. Anonymous counts stay paused. Try Save choice again.'
-              : 'The notice could not be saved. Anonymous counts stay paused until it is saved.'}
+          Your sharing choice could not be saved. Try again.
         </PageCallout>
       )}
     </section>
   );
-  const close = () => {
-    const recordShown = save.isPending ? undefined : notice.prepareShown();
-    onClose();
-    void recordShown?.().catch(() => {});
-    if (save.data?.noticeSaved === false) {
-      void client.invalidateQueries({ queryKey: ['config'] });
-      void client.invalidateQueries({ queryKey: ['telemetry-status'] });
-    }
-  };
+  const canSave = (tier: TelemetryTier) =>
+    !save.isPending &&
+    !!status.data &&
+    canChooseTelemetryTier(
+      data.capabilities,
+      tier,
+      ['kontour', 'operator'],
+      settings?.telemetryTier,
+      dnt,
+    );
   const actions = (
     <>
-      <Button variant="secondary" onClick={close}>
+      <Button variant="secondary" onClick={onClose}>
         {save.isPending ? 'Close' : 'Not now'}
       </Button>
       <Button
         variant="secondary"
-        onClick={() => {
-          if (choice !== undefined)
-            save.mutate({ next: choice, recordNotice: notice.prepareShown() });
-        }}
-        disabled={save.isPending || !status.data || choice === undefined}
+        onClick={() => save.mutate('off')}
+        disabled={!canSave('off')}
       >
-        Save choice
+        Turn off
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={() => save.mutate(choice === 'full' ? 'full' : 'lite')}
+        disabled={!canSave(choice === 'full' ? 'full' : 'lite')}
+      >
+        {choice === 'full' ? 'Share detailed usage' : 'Share anonymous counts'}
       </Button>
     </>
   );
@@ -320,7 +294,7 @@ export function UsageSharingPrompt({
       title="Usage sharing"
       eyebrow="Privacy & sharing"
       closeLabel="Close usage sharing"
-      onClose={close}
+      onClose={onClose}
       size="lg"
       historyMode="none"
       panelClassName="usage-telemetry-disclosure"

@@ -2042,24 +2042,27 @@ function telemetryConsentScreens(): Screen[] {
           expect(typeof statusSnapshot.data.liteInventoryRevision).toBe(
             'string',
           );
-          const choices = {
-            kontour: mode === 'dialog-mixed' ? 'off' : 'lite',
-            operator: 'lite',
-          } as const;
+          const choices = dialogVisible
+            ? mode === 'dialog-mixed'
+              ? { kontour: 'off' as const }
+              : {}
+            : { kontour: 'lite' as const, operator: 'lite' as const };
           const publishers = {
             kontour: {
-              tier: dnt ? 'off' : choices.kontour,
-              reason: dnt ? 'DNT' : 'user',
+              tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
+              reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
               userChoice: choices.kontour,
+              confirmationTier: choices.kontour,
               fullAvailable: false,
-              source: 'config',
+              source: choices.kontour ? 'config' : 'default',
             },
             operator: {
               tier: dnt ? 'off' : 'lite',
-              reason: dnt ? 'DNT' : 'user',
-              userChoice: 'lite',
+              reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
+              userChoice: choices.operator,
+              confirmationTier: choices.operator,
               fullAvailable: true,
-              source: 'config',
+              source: choices.operator ? 'config' : 'default',
             },
           };
           routes.push(
@@ -2094,7 +2097,7 @@ function telemetryConsentScreens(): Screen[] {
               async (route) => {
                 const body = structuredClone(statusSnapshot);
                 body.data.publishers = publishers;
-                body.data.liteNotices = dialogVisible
+                body.data.liteConfirmations = dialogVisible
                   ? {}
                   : Object.fromEntries(
                       ['kontour', 'operator'].map((publisher) => [
@@ -2102,17 +2105,13 @@ function telemetryConsentScreens(): Screen[] {
                         {
                           publisher,
                           inventoryRevision: body.data.liteInventoryRevision,
-                          shownAt: '2026-10-19T00:00:00Z',
+                          tier: 'lite',
+                          confirmedAt: '2026-10-19T00:00:00Z',
+                          via: 'settings',
                         },
                       ]),
                     );
                 await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/lite-notices$/,
-              async (route) => {
-                await route.fulfill({ json: { success: true } });
               },
             ],
             [
@@ -2243,18 +2242,14 @@ function telemetryConsentScreens(): Screen[] {
               await first.press('Enter');
               for (const radio of await dialog.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
-              await expect(
-                dialog.getByRole('button', {
-                  name: 'Save choice',
-                  exact: true,
-                }),
-              ).toBeDisabled();
-              await expect(
-                dialog.getByRole('button', { name: 'Not now', exact: true }),
-              ).toBeInViewport();
-              return;
             }
-            for (const name of ['Not now', 'Save choice']) {
+            for (const name of [
+              'Not now',
+              'Turn off',
+              mode === 'dialog-detailed'
+                ? 'Share detailed usage'
+                : 'Share anonymous counts',
+            ]) {
               const button = dialog.getByRole('button', {
                 name,
                 exact: true,
