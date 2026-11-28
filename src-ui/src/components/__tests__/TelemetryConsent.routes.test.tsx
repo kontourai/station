@@ -1071,6 +1071,11 @@ test.each(['off', 'dismiss', 'lite'] as const)(
       expect(sent).toEqual([]);
       expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
 
+      // Off is one deliberate choice away: pick it, then confirm.
+      if (action === 'off')
+        fireEvent.click(
+          screen.getByRole('radio', { name: SHARING_LABELS.off }),
+        );
       fireEvent.click(
         screen.getByRole('button', {
           name: action === 'dismiss' ? 'Not now' : sharingAction(action),

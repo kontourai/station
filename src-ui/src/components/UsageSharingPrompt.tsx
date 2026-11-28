@@ -268,6 +268,9 @@ export function UsageSharingPrompt({
       settings?.telemetryTier,
       dnt,
     );
+  // Two labelled actions (#3045). The confirm button names the selected
+  // choice, so Lite is preselected but Off is one deliberate choice away, and
+  // "Not now" records nothing.
   const actions = (
     <>
       <Button variant="secondary" onClick={onClose}>
@@ -275,17 +278,16 @@ export function UsageSharingPrompt({
       </Button>
       <Button
         variant="secondary"
-        onClick={() => save.mutate('off')}
-        disabled={!canSave('off')}
+        onClick={() => {
+          if (choice !== undefined) save.mutate(choice);
+        }}
+        disabled={choice === undefined || !canSave(choice)}
       >
-        Turn off
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={() => save.mutate(choice === 'full' ? 'full' : 'lite')}
-        disabled={!canSave(choice === 'full' ? 'full' : 'lite')}
-      >
-        {choice === 'full' ? 'Share detailed usage' : 'Share anonymous counts'}
+        {choice === 'off'
+          ? 'Turn off'
+          : choice === 'full'
+            ? 'Share detailed usage'
+            : 'Share anonymous counts'}
       </Button>
     </>
   );
