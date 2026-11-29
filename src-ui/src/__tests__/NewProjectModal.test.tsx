@@ -1958,9 +1958,11 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.click(createProjectButton());
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
-    const requestId = (
-      repositoryFixture.mutate.mock.calls[0]?.[3] as { requestId: string }
-    ).requestId;
+    const startedClone = repositoryFixture.mutate.mock.calls[0]?.[3] as
+      | { requestId: string }
+      | undefined;
+    const requestId = startedClone?.requestId;
+    expect(requestId).toBeTruthy();
     expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
       name: 'Notes Api',
       workingDirectory: '/work/notes-api',
