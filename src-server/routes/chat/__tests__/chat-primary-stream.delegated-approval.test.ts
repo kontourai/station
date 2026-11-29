@@ -52,7 +52,11 @@ describe('streamPrimaryAgentChat: a Station-engine delegate asks the operator', 
   const relayedToolCall = async (delegation: AgentDelegationContext) => {
     const register = vi.fn().mockResolvedValue(true);
     const hooks = createAgentHooks({
-      spec: { name: 'Station', prompt: '', tools: { autoApprove: [] } },
+      spec: {
+        name: 'Station',
+        prompt: '',
+        tools: { mcpServers: [], autoApprove: [] },
+      },
       appConfig: {} as never,
       configLoader: {
         loadIntegration: async () => {
