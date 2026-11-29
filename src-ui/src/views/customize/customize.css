@@ -380,7 +380,6 @@
 .customize-default__change::after {
   content: "";
   position: absolute;
-  inset: -0.75rem -0.5rem;
   inset: min(0px, calc((var(--touch-target-min, 0px) - 1lh) / -2)) -0.5rem;
 }
 
