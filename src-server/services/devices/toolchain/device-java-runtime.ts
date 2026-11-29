@@ -136,7 +136,7 @@ function systemJdks(deps: JavaLookupDeps): string[] {
 }
 
 /** Whether a `java` is already reachable through PATH. */
-export function javaOnPath(
+function javaOnPath(
   env: NodeJS.ProcessEnv,
   deps: Pick<JavaLookupDeps, 'platform' | 'exists'>,
 ): boolean {
