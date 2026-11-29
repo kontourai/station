@@ -198,7 +198,10 @@ async function publisherFixture(
         undefined,
         undefined,
         undefined,
-        async (updated, via) => {
+        async (
+          updated: AppConfig,
+          via?: Parameters<typeof service.refreshLiteConfirmations>[0],
+        ) => {
           service.reconfigure(updated);
           if (via) await service.refreshLiteConfirmations(via);
         },

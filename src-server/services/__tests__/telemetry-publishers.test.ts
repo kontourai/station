@@ -41,7 +41,7 @@ const credentialReads = vi.hoisted(() => ({
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>();
   const defaultExport = {
-    ...fs.default,
+    ...fs,
     readFileSync: (...args: Parameters<typeof fs.readFileSync>) => {
       credentialReads.observe(args[0]);
       return fs.readFileSync(...args);
@@ -61,7 +61,7 @@ vi.mock('node:fs', async (importOriginal) => {
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
   const defaultExport = {
-    ...fs.default,
+    ...fs,
     readFile: (...args: Parameters<typeof fs.readFile>) => {
       credentialReads.observe(args[0]);
       return fs.readFile(...args);
