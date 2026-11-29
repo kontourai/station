@@ -284,6 +284,11 @@ await Promise.all([
     ],
     outfile: `${serverDir}/durable-agent-checkpoint-worker.js`,
   }),
+  buildServerBundle({
+    ...shared,
+    entryPoints: ['./src-server/services/infra/storage-report-worker.ts'],
+    outfile: `${serverDir}/storage-report-worker.js`,
+  }),
   // The fixed first-party Task reader uses the same relative packaged path.
   buildServerBundle({
     ...shared,

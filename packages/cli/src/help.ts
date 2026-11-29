@@ -1434,6 +1434,15 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     actions: ['status', 'agent', 'create-session', 'delete-session'],
   },
+  storage: {
+    group: 'Lifecycle',
+    summary: 'Report Station database sizes and growth as JSON',
+    usage: ['station storage'],
+    targets: true,
+    detail: [
+      'Requires operator access and the Database storage report preview.',
+    ],
+  },
   doctor: {
     group: 'Setup',
     summary: 'Check prerequisites and runtime readiness',

@@ -789,6 +789,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   },
   // #4470: pure troubleshooting helpers. They answer from the tool (the
   // bundled playbook; a redacted, bounded issue-form link) and call nothing.
+  storage_report: {
+    ...OPERATOR_READ,
+    routes: [get('/api/diagnostics/storage')],
+  },
   get_troubleshoot_playbook: { ...READ, routes: [] },
   draft_troubleshoot_report: { ...READ, routes: [] },
   list_engine_setup: { ...SELF_READ, routes: [get('/acp/setup')] },
@@ -2229,6 +2233,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'read_logs',
     'read_monitoring_events',
     'get_troubleshoot_playbook',
+    'storage_report',
     'draft_troubleshoot_report',
     'navigate_to',
     'list_projects',

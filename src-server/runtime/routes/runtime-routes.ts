@@ -849,6 +849,7 @@ import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-recei
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
   createIntegrationStatusProbes,
@@ -1509,6 +1510,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
@@ -4452,6 +4454,28 @@ export function configureRuntimeRoutes(
         description:
           'Let the Station owner approve redacted agent log reads from its chat.',
       });
+  const storagePreview = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'storage-report',
+        label: 'Database storage report',
+        description:
+          'Inspect database sizes and keep one local size sample per day.',
+      });
+  const storageReport = storagePreview
+    ? createStorageReport(context.configLoader.getProjectHomeDir())
+    : undefined;
+  if (storagePreview && storageReport && context.timers) {
+    const sample = () =>
+      storagePreview.select({
+        enabled: () => void storageReport.sample().catch(() => undefined),
+        disabled: () => {},
+      });
+    context.timers.push(
+      setTimeout(sample, 60_000).unref(),
+      setInterval(sample, 60 * 60_000).unref(),
+    );
+  }
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -4472,6 +4496,14 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
+        ...(storagePreview && storageReport
+          ? {
+              storage: {
+                preview: storagePreview,
+                report: storageReport.report,
+              },
+            }
+          : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),

@@ -7532,3 +7532,12 @@ Native app Nightlies use the cohort’s `desktop-v<version>` changelog releases;
 use `v<version>`. History includes versioned entries from the latest 100
 GitHub releases, with `STATION_RELEASE_HISTORY_URL` for older entries. Release
 prose never authorizes an update.
+
+## Database storage report
+
+The Settings diagnostics client uses `useStorageReportQuery(apiBase, enabled)`
+from `@kontourai/station-sdk/storage-report`. Enable the query only when the
+operator opens the report and the answering Station offers the enabled
+preview. The shared data shape lives in
+`@kontourai/station-contracts/system-status`. See the
+[API reference](api.md#database-storage-report).
