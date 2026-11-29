@@ -150,6 +150,15 @@ or Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
 
+The Customize items a person pinned to the sidebar (`customizePins`, an ordered list
+of item ids) are an account preference with no Settings row: the Customize page's
+cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in
+a sibling file (`.sidebar`) so an older server, which parses the main file strictly,
+never opens the key. A write replaces the list whole, an empty list stores nothing,
+and the ids are parsed as ids, not checked against the items this server's UI
+offers, so a newer client's pin survives an older server and is skipped, not dropped,
+by a client that lacks the item.
+
 Device scope retains microphone and output providers, push permission, haptics,
 Return behavior, keyboard shortcuts, panel dimensions/placement and navigation
 state, connection credentials and device grants. Project model/workspace defaults

@@ -35,7 +35,8 @@
 > panel with a quiet sidebar, offered behind the `quiet-sidebar` Feature
 > Preview until it replaces this panel: New chat, then Home and Automations
 > above Projects, an Apps section with one row per Layout you own and Discover last, and
-> labelled Customize and Settings rows pinned to the bottom. See
+> labelled Customize and Settings rows pinned to the bottom, and any Customize
+> item a person pins as a row of their own under Automations. See
 > [the quiet sidebar](#quiet-sidebar-first-release) under D3.
 
 Status: **accepted direction, slices landed** (owner decisions
@@ -286,6 +287,21 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   Apps › Discover and is current anywhere on the Apps page. Empty, it reads
   "Apps you add get their own screen here." The header has no `+`: Discover is
   how apps are added, and the palette's New Board still creates a Board.
+- **Pinned Customize items** sit under Automations and above Projects, in the
+  order the person pinned them. A person pins an item with the Pin on its
+  Customize card and takes it back with **Unpin from sidebar** in the item's
+  page header or on the row. Each pinned row is its item's own link, is current
+  on the item's page, and carries the item's own attention dot
+  (`useCustomizeGroups`), so it agrees with the page and the Customize row.
+  A row's `⋯`, a right-click, or the keyboard's context-menu key offers
+  **Unpin from sidebar**, **Move up** and **Move down**, and each move or
+  unpin is announced. The rail keeps a pinned row as an icon, with no menu.
+  The pins are an account preference of the signed-in person
+  (`customizePins`), so they follow the person across devices and are not a
+  Station-wide setting. They show with the `quiet-sidebar` preview on and off:
+  a Pin that changed nothing on the sidebar a person has would be a control
+  that does nothing. With no signed-in person the Pin is disabled and says
+  pins are saved with the account.
 - **Customize and Settings** are labelled rows pinned to the bottom, with the
   account control beside Settings. Customize is current on its page and on
   every item it lists, and carries a dot when any of those items does
@@ -312,12 +328,19 @@ This reverses one row of the rejected "global views band" below. That band
 listed Schedule above the places, and the first release puts Schedule, now
 called Automations, back above Projects: an automation is daily work a person
 returns to, not setup, and the footer icon hid it. The band's other rows stay
-rejected: Activity and Review are gone, and pinned rows wait for the pinning
-design. Customize and Settings stay out of the project list, in the footer.
+rejected: Activity and Review are gone. A person's own pinned Customize
+items are the one other kind of row it now allows, and they are chosen by the
+person, not placed for everyone: the band was rejected because it listed the
+same global rows for every person above their work. Customize and Settings
+themselves stay out of the project list, in the footer.
 
 The destination registry owns `sidebar: { order }` for panel destinations and
 `customizeNav: { group, order }`, read by `getCustomizeNav`, for chooser entries.
-Composition refuses a destination claiming both. Routes and pages keep their
+Composition refuses a destination claiming both, so no Customize item is a
+sidebar row for everyone. A Customize item is a sidebar row for the person
+who pinned it, through `resolveCustomizePins`, which maps the person's saved
+ids onto the advertised Customize items in the order they were pinned and
+skips an id it does not offer. Routes and pages keep their
 existing identities. The chooser uses canonical guarded navigation, with native
 modified-click behavior for its links.
 One palette entry is ADDED rather than moved: Review's panel row was its only
@@ -393,10 +416,11 @@ change.
 - **Global views band in the panel** (Home, Activity, Review, Schedule, and
   pinned layouts as rows): rejected as a transposition of another product's
   panel; it reintroduces a status band above the places. The first release
-  reverses this for one row: the
-  [quiet sidebar](#quiet-sidebar-first-release) puts Schedule, now
+  reverses this for two things, both in the
+  [quiet sidebar](#quiet-sidebar-first-release): it puts Schedule, now
   Automations, above Projects beside Home, because it is daily work rather
-  than setup.
+  than setup, and it lists the Customize items a person pinned, because a row
+  the person chose is not a band every person gets.
 - **Home as a widget board instead of Boards**: kept as a *use* of Boards
   (Home may itself become a Board later) but rejected as the *answer* to
   global views, because a widget tile is not a full page.

@@ -963,6 +963,14 @@ settings**; Automations, Customize and Settings sit on the row below. The collap
 Sidebar utilities. Conversations and composer drafts stay in the chat dock and
 its inbox (⌘D).
 
+To keep a Customize item one click away, open **Customize** and press the pin on
+its card (**Pin Providers to sidebar**). The item becomes a row of its own in the
+sidebar, above Projects, with its own dot when it needs you. Its **⋯** (or a
+right-click, or the context-menu key) offers **Unpin from sidebar**, **Move up** and
+**Move down**, and the item's page has **Unpin from sidebar** in its header. Pins
+belong to your account, so they follow you to your other devices; without an
+account on this device the pin is disabled.
+
 Selecting a project in the sidebar opens its workspace and makes it the default
 for new chats. An existing chat stays with its original project. Choose a
 different Project in the new-chat composer before starting a conversation.
