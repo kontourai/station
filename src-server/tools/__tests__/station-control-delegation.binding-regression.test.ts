@@ -371,7 +371,10 @@ describe('station#4543: delegate create -> status/events binding survives for an
   function makeProjectRepository() {
     mkdirSync(projectDirectory);
     const git = (...args: string[]) =>
-      execFileSync('git', ['-C', projectDirectory, ...args], { stdio: 'pipe' });
+      execFileSync('git', ['-C', projectDirectory, ...args], {
+        stdio: 'pipe',
+        windowsHide: true,
+      });
     git('init', '-q');
     git(
       '-c',
@@ -414,7 +417,9 @@ describe('station#4543: delegate create -> status/events binding survives for an
     expect(secondCwd).toBeTruthy();
     expect(secondCwd).not.toBe(projectDirectory);
     expect(
-      execFileSync('git', ['-C', secondCwd!, 'rev-parse', 'HEAD'])
+      execFileSync('git', ['-C', secondCwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
         .toString()
         .trim(),
     ).toBe(baseCommit);
