@@ -1028,6 +1028,20 @@ window's live registry completed by each session's reported
 `childWork.children`, the same merge the pill reads, so a chat opened after
 its subagents started lists them. The scope is the shared `<Tabs fill>`
 strip, and under This chat the chat's title says which chat it means.
+
+**Open-on-tap amendment (2026-11-29).** Every Agents row whose work has a
+chat opens it on a tap: an engine subagent with a transcript, and a Station
+delegate whether running or settled, as a `ChildWorkRow` or as This chat's
+delegated-task `TaskRow` (whose separate Open chat action is retired).
+Other rows (commands, monitors and tool calls) expand onto their details.
+One opener, `workspace-panes/agents/useOpenChildWork.ts`, opens the child
+over its parent in place when the pane is that chat's sheet, and otherwise
+through Chat with the parent beneath it, using the background-tasks store's
+delegate-to-parent binding. A delegate whose parent is unknown opens as a
+chat of its own. On a peer, or a Station that is no longer current, a
+`TaskRow` expands again and explains where to open it. A background command
+or monitor shows a terminal mark and names its kind on its meta line, never
+its engine's mark: it is not an agent.
 `ChildWorkRow` is one line of anatomy: the main button opens the child (its
 session, or its transcript in the dock) or, for work with nothing to open,
 toggles its details; then identity, a two-line title, model and kind, the
