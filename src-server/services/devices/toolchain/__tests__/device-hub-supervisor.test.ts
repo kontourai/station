@@ -673,6 +673,34 @@ describe('ffmpeg for Android screenshots and video', () => {
     expect(h.children[1]?.env.SERVE_EMU_FFMPEG).toBe('/usr/local/bin/ffmpeg');
   });
 
+  test('a hub restarted by someone else during the ffmpeg lookup is not restarted again', async () => {
+    let ffmpeg: string | null = null;
+    let release: () => void = () => {};
+    let holdNext = false;
+    const h = harness({
+      resolveFfmpeg: async () => {
+        if (holdNext) {
+          holdNext = false;
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        return ffmpeg;
+      },
+      mayRestartForSdkChange: () => true,
+    });
+    await h.supervisor.ensureStarted();
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    holdNext = true;
+    // This caller is held in its lookup while an update restarts the hub.
+    const held = h.supervisor.ensureStarted();
+    await h.supervisor.restart();
+    expect(h.children).toHaveLength(2);
+    release();
+    await held;
+    expect(h.children).toHaveLength(2);
+  });
+
   test('a hub serving an open device keeps its ffmpeg until the device closes', async () => {
     let ffmpeg: string | null = null;
     let idle = false;
