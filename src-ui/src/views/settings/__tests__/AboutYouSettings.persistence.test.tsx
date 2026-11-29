@@ -209,6 +209,23 @@ describe('About you › what stays on disk', () => {
     expect(await persisted()).toEqual({ role: 'manager' });
   });
 
+  test('a refused choice goes back to the last choice that did save, not to what was there at the start', async () => {
+    mount();
+    await waitFor(() =>
+      expect(radio('Researcher').matches(':disabled')).toBe(false),
+    );
+    pick('Researcher');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    refuse = true;
+    pick('Engineer');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Your saved answers are unchanged.',
+    );
+    expect(radio('Researcher').checked).toBe(true);
+    expect(radio('Engineer').checked).toBe(false);
+    expect(await persisted()).toEqual({ role: 'researcher' });
+  });
+
   test('a refused first write is retried by the next choice, which then saves', async () => {
     mount();
     await waitFor(() =>
