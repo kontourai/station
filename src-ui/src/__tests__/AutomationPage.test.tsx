@@ -346,7 +346,18 @@ describe('Runs', () => {
       logRun(
         'r2',
         '2026-11-19T15:00:00.000Z',
-        { status: 'failed', failureMessage: 'The run’s Task did not start' },
+        {
+          status: 'failed',
+          failureMessage: 'The run’s Task did not start',
+          // A failed run records its error as its output, so it has one too.
+          outputRef: {
+            source: 'schedule',
+            providerId: 'built-in',
+            runId: 'y',
+            artifactId: 'r2-1',
+            kind: 'output',
+          },
+        },
         { runTarget: undefined },
       ),
     ];
