@@ -184,7 +184,7 @@ function NewProjectMoreOptions({
   return (
     <details className="new-project-modal__options">
       <summary>
-        More options
+        <span className="new-project-modal__options-label">More options</span>
         <span className="new-project-modal__options-hint">
           {' · '}
           {optionsSummary(draft.source, stationName)}

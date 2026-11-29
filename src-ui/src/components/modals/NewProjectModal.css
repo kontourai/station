@@ -356,6 +356,10 @@
   font-family: var(--k-font-mono);
 }
 
+.new-project-modal__options-label {
+  white-space: nowrap;
+}
+
 .new-project-modal__options-hint {
   color: var(--k-text-muted);
   font-weight: 400;
@@ -382,6 +386,7 @@
 
 .new-project-modal__clone-failure-actions {
   display: flex;
+  inline-size: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-3);
@@ -419,6 +424,9 @@
 .new-project-modal__clone-failure .empty__description,
 .new-project-modal__clone-failure .empty__action {
   grid-column: 2;
+}
+.new-project-modal__clone-failure .empty__action {
+  justify-self: stretch;
 }
 .new-project-modal__url-input[aria-invalid="true"] {
   border-color: var(--k-negative);
