@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +34,10 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
-import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import {
+  SpawnGitCommandRunner,
+  WorktreeProvisioningService,
+} from '../../../services/projects/worktree-provisioning-service.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'daily-driver-owner';
@@ -227,12 +229,9 @@ describe('daily-driver real conversation agreement qualification (#3912/#3409/#3
       const projectDirectory = join(root, 'project');
       mkdirSync(projectDirectory);
       if (workspaceCase.worktree) {
-        execFileSync('git', ['init', '--quiet'], {
-          cwd: projectDirectory,
-          windowsHide: true,
-        });
-        execFileSync(
-          'git',
+        const git = new SpawnGitCommandRunner();
+        await git.run(['init', '--quiet'], { cwd: projectDirectory });
+        await git.run(
           [
             '-c',
             'user.name=Station Test',
@@ -244,7 +243,7 @@ describe('daily-driver real conversation agreement qualification (#3912/#3409/#3
             '-m',
             'fixture',
           ],
-          { cwd: projectDirectory, windowsHide: true },
+          { cwd: projectDirectory },
         );
       }
       const worktreeService = new WorktreeProvisioningService();
