@@ -154,7 +154,16 @@ export function useChatDockOverlays({
   // dismissal so the sender gets what the person left there.
   const newChatDraftText = useRef<string | undefined>(undefined);
   const newChatDraftHasFiles = useRef(false);
+  // Whether the modal has reported this draft yet, and what the draft held
+  // when this pane accepted it (the request's own prompt and files, or the
+  // text a plain request restores). The composer loads on demand, so a draft
+  // is accepted before it can report; until then the accepted content is what
+  // it holds. The reported text above is left as the modal last reported it,
+  // so a dismissal still hands back exactly that.
+  const newChatDraftReported = useRef(false);
+  const newChatAcceptedHasContent = useRef(false);
   const reportNewChatDraft = useCallback((text: string, hasFiles = false) => {
+    newChatDraftReported.current = true;
     newChatDraftText.current = text;
     newChatDraftHasFiles.current = hasFiles;
   }, []);
@@ -162,7 +171,10 @@ export function useChatDockOverlays({
   // attachment. Read from this pane's own draft only.
   const newChatDraftHasContent = useCallback(
     () =>
-      Boolean(newChatDraftText.current?.trim()) || newChatDraftHasFiles.current,
+      newChatDraftReported.current
+        ? Boolean(newChatDraftText.current?.trim()) ||
+          newChatDraftHasFiles.current
+        : newChatAcceptedHasContent.current,
     [],
   );
   // What a draft held when it was left without starting, by the Project it
@@ -202,6 +214,13 @@ export function useChatDockOverlays({
       }
       newChatDraftText.current = undefined;
       newChatDraftHasFiles.current = false;
+      newChatDraftReported.current = false;
+      newChatAcceptedHasContent.current =
+        open &&
+        (Boolean(options?.initialPrompt?.trim()) ||
+          (options?.initialFiles?.length ?? 0) > 0 ||
+          (!newChatIntentCarriesPayload(options) &&
+            Boolean(keptNewChatText.current.get(scope)?.trim())));
       newChatOnClosed.current = open ? options?.onClosed : undefined;
       setNewChatTaskShaping(open && options?.taskShaping === true);
       setNewChatInitialPrompt(open ? options?.initialPrompt : undefined);
