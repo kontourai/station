@@ -102,3 +102,24 @@
   justify-content: flex-end;
   gap: var(--k-space-2);
 }
+
+/* Home's card: the three choices side by side, each a bordered box whose
+   selected one is outlined; they stack on a narrow screen. */
+.usage-telemetry-disclosure__choices--cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.usage-telemetry-disclosure__choices--cards label {
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.usage-telemetry-disclosure__choices--cards label:has(input:checked) {
+  border-color: var(--k-brand);
+  background: color-mix(in srgb, var(--k-brand) 10%, var(--k-panel));
+}
+@media (max-width: 640px) {
+  .usage-telemetry-disclosure__choices--cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

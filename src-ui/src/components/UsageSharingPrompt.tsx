@@ -32,6 +32,8 @@ import {
 } from '../lib/startup-presentation';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { HomeCard } from './home/HomeCard';
+import { ShieldGlyph } from './icons/Glyph';
 import { PageCallout } from './PageCallout';
 import { ResponsiveSurfaceActions } from './ResponsiveDialogSurface';
 import {
@@ -41,13 +43,40 @@ import {
   type SharingDisclosure,
   TelemetryChoiceLimit,
   UsageSharingChoices,
+  UsageSharingIncluded,
 } from './UsageSharingChoices';
+
+/**
+ * What Home's card says about the setting it shows selected. Nothing is sent
+ * until a notice has been shown, so while none has, the card says so: it must
+ * not read as if counts were already going out.
+ */
+function usageSharingCardLede(
+  choice: TelemetryTier | undefined,
+  dnt: boolean,
+  noticeShown: boolean,
+): string {
+  const setting =
+    choice === 'lite'
+      ? 'Station is set to send anonymous usage counts.'
+      : choice === 'full'
+        ? 'Station is set to send detailed usage.'
+        : choice === 'off'
+          ? 'Station is set not to send usage.'
+          : 'Your choices differ between the two destinations. Choosing an option changes both.';
+  const waiting =
+    choice !== 'off' && !dnt && !noticeShown
+      ? ' Nothing is sent until you choose.'
+      : '';
+  return `${setting}${waiting} Choose once; you can change it in Settings → Privacy & sharing.`;
+}
 
 export function UsageSharingPrompt({
   data,
   onClose,
   onDecided,
   dialog = false,
+  card = false,
   dismissNoticeRef,
   initialChoiceRef,
 }: {
@@ -55,6 +84,12 @@ export function UsageSharingPrompt({
   onClose: () => void;
   onDecided: (apiBase: string, dnt: boolean) => void;
   dialog?: boolean;
+  /**
+   * Home's card. Closing it (the × beside its title) decides nothing: it
+   * records no notice and writes no choice, so anonymous counts stay paused
+   * until Save choice, here or in Settings, says otherwise.
+   */
+  card?: boolean;
   dismissNoticeRef?: Ref<() => void>;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
@@ -98,6 +133,7 @@ export function UsageSharingPrompt({
     kontourChoice,
     additionalChoice,
   ]);
+  const [showSent, setShowSent] = useState(false);
   const [selection, setSelection] = useState<{
     target: string;
     value: TelemetryTier;
@@ -241,11 +277,16 @@ export function UsageSharingPrompt({
     <section
       ref={notice.element}
       data-testid={
-        dialog ? 'usage-telemetry-disclosure-modal' : 'first-run-disclosure'
+        dialog
+          ? 'usage-telemetry-disclosure-modal'
+          : card
+            ? 'usage-sharing-card-choices'
+            : 'first-run-disclosure'
       }
     >
       <UsageSharingChoices
         firstRun
+        card={card}
         initialChoiceRef={choiceRef}
         value={choice}
         onChange={setChoice}
@@ -267,7 +308,7 @@ export function UsageSharingPrompt({
         confirmation={detailedConfirmation(data.capabilities)}
       />
       <TelemetryChoiceLimit authority={data.capabilities} />
-      {initialChoice === undefined && (
+      {initialChoice === undefined && !card && (
         <p>
           Your current choices differ between the two destinations. Choosing an
           option changes both. Not now keeps your current choices.
@@ -290,7 +331,10 @@ export function UsageSharingPrompt({
     </section>
   );
   const close = () => {
-    const recordShown = save.isPending ? undefined : notice.prepareShown();
+    // Only a choice acts on the notice. A card closed with the choice
+    // untouched is not consent to the setting it shows.
+    const recordShown =
+      save.isPending || card ? undefined : notice.prepareShown();
     onClose();
     void recordShown?.().catch(() => {});
     if (save.data?.noticeSaved === false) {
@@ -315,6 +359,65 @@ export function UsageSharingPrompt({
       </Button>
     </>
   );
+  if (card) {
+    const noticeShown = (['kontour', 'operator'] as const).every((id) => {
+      const current = status.data;
+      return (
+        !current?.publishers[id] ||
+        current.liteNotices?.[id]?.inventoryRevision ===
+          current.liteInventoryRevision
+      );
+    });
+    const counts = status.data?.liteInventory;
+    return (
+      <HomeCard
+        testId="usage-sharing-card"
+        title="Usage sharing"
+        icon={<ShieldGlyph />}
+        dismissLabel="Dismiss usage sharing"
+        dismissDisabled={save.isPending}
+        onDismiss={close}
+        below={
+          <>
+            {body}
+            {choice === 'lite' && counts && showSent && (
+              <UsageSharingIncluded counts={counts} />
+            )}
+            <div className="home-card__footer">
+              {choice === 'lite' && counts ? (
+                <Button
+                  variant="link"
+                  aria-expanded={showSent}
+                  onClick={() => setShowSent((open) => !open)}
+                >
+                  See exactly what is sent
+                </Button>
+              ) : (
+                <span />
+              )}
+              <Button
+                variant="primary"
+                onClick={() => {
+                  if (choice !== undefined)
+                    save.mutate({
+                      next: choice,
+                      recordNotice: notice.prepareShown(),
+                    });
+                }}
+                disabled={
+                  save.isPending || !status.data || choice === undefined
+                }
+              >
+                Save choice
+              </Button>
+            </div>
+          </>
+        }
+      >
+        <p>{usageSharingCardLede(initialChoice, dnt, noticeShown)}</p>
+      </HomeCard>
+    );
+  }
   return dialog ? (
     <Dialog
       title="Usage sharing"

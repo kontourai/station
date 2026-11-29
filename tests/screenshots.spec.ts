@@ -2104,30 +2104,25 @@ function telemetryConsentScreens(): Screen[] {
             localStorage.removeItem(
               'station.usage-telemetry-disclosure.snoozed',
             );
+            // Home's card is closed per browser; each screen starts with none closed.
+            for (const key of Object.keys(localStorage))
+              if (key.includes('station.home-cards.dismissed'))
+                localStorage.removeItem(key);
           });
         },
         afterGoto: async (page) => {
           if (dialogVisible) {
-            await page
-              .getByRole('button', { name: 'Review choices', exact: true })
-              .click();
-            const dialog = page.getByRole('dialog', {
-              name: 'Usage sharing',
-            });
-            await expect(dialog).toBeVisible();
+            // Home's usage-sharing card, in the slot under the composer.
+            const card = page.getByTestId('usage-sharing-card');
+            await expect(card).toBeVisible();
+            await card.scrollIntoViewIfNeeded();
             if (mode !== 'dialog-mixed') {
               await expect(
-                dialog.getByRole('radio', {
+                card.getByRole('radio', {
                   name: 'Anonymous usage counts',
                   exact: true,
                 }),
               ).toBeChecked();
-              await expect(
-                dialog.getByRole('radio', {
-                  name: 'Anonymous usage counts',
-                  exact: true,
-                }),
-              ).toBeFocused();
             }
             for (const name of [
               "Don't share",
@@ -2135,23 +2130,23 @@ function telemetryConsentScreens(): Screen[] {
               'Detailed usage to help improve Station',
             ])
               await expect(
-                dialog.getByRole('radio', { name, exact: true }),
+                card.getByRole('radio', { name, exact: true }),
               ).toBeVisible();
             if (dnt)
               await expect(
-                dialog.getByRole('region', { name: 'Do Not Track' }),
+                card.getByRole('region', { name: 'Do Not Track' }),
               ).toBeVisible();
             if (endpoint)
               await expect(
-                dialog.getByText('Also shared with: counts.example.test'),
+                card.getByText('Also shared with: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
-              await dialog
+              await card
                 .getByRole('radio', {
                   name: 'Detailed usage to help improve Station',
                 })
                 .check();
-              const included = dialog.getByRole('region', {
+              const included = card.getByRole('region', {
                 name: "What's included",
               });
               await expect(
@@ -2177,34 +2172,27 @@ function telemetryConsentScreens(): Screen[] {
               await page.evaluate(() =>
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
-            await assertSharingRowRhythm(dialog);
+            await assertSharingRowRhythm(card);
             if (mode === 'dialog-mixed') {
-              await expect(
-                dialog.getByText(/current choices differ/),
-              ).toBeVisible();
-              for (const radio of await dialog.getByRole('radio').all())
-                await expect(radio).not.toBeChecked();
-              const first = dialog.getByRole('radio', {
-                name: "Don't share",
-                exact: true,
-              });
-              await expect(first).toBeFocused();
-              await first.press('Enter');
-              for (const radio of await dialog.getByRole('radio').all())
+              await expect(card.getByText(/choices differ/)).toBeVisible();
+              for (const radio of await card.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
               await expect(
-                dialog.getByRole('button', {
+                card.getByRole('button', {
                   name: 'Save choice',
                   exact: true,
                 }),
               ).toBeDisabled();
               await expect(
-                dialog.getByRole('button', { name: 'Not now', exact: true }),
+                card.getByRole('button', {
+                  name: 'Dismiss usage sharing',
+                  exact: true,
+                }),
               ).toBeInViewport();
               return;
             }
-            for (const name of ['Not now', 'Save choice']) {
-              const button = dialog.getByRole('button', {
+            for (const name of ['Dismiss usage sharing', 'Save choice']) {
+              const button = card.getByRole('button', {
                 name,
                 exact: true,
               });
