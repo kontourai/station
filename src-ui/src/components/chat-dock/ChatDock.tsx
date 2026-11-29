@@ -1205,9 +1205,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
   const readerCovered =
     mobileInboxShown || showNewChatModal || isChildReaderOpen;
-  useEffect(() => {
-    if (isMobile) setMobileInboxOpen(!activeChat);
-  }, [activeChat, isMobile, setMobileInboxOpen]);
+  useLayoutEffect(() => {
+    if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
+  }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
   const closeMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!activeChat && activeSessionId && !importedSessionId)

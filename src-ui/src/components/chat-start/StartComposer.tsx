@@ -357,20 +357,28 @@ export function StartComposer({
     globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: prompt is the trigger; the element is read from the ref.
   useLayoutEffect(() => {
-    if (nativeContentSizing) return;
     const field = fieldRef.current;
     if (!field) return;
+    if (nativeContentSizing) {
+      if (compact && field.style.height) clearFittedSize(field);
+      return;
+    }
     if (compact) fitCompactTextarea(field);
-    // Home flips one instance between compact and full as work comes and
-    // goes; the full composer sizes from CSS, so drop what compact set.
-    else clearFittedSize(field);
   }, [compact, prompt, nativeContentSizing]);
   useLayoutEffect(() => {
     const field = fieldRef.current;
-    if (!field || !compact || nativeContentSizing) return;
+    if (!field) return;
+    if (!compact) {
+      clearFittedSize(field);
+      return;
+    }
+    if (nativeContentSizing) clearFittedSize(field);
     let disposed = false;
     const refit = () => {
-      if (!disposed) fitCompactTextarea(field);
+      if (disposed) return;
+      if (nativeContentSizing) {
+        if (field.style.height) clearFittedSize(field);
+      } else fitCompactTextarea(field);
     };
     let width: number | undefined;
     const observer = new ResizeObserver(([entry]) => {

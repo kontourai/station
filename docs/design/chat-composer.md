@@ -568,6 +568,10 @@ width and font lifecycle observation. The full-size composer keeps its existing
 resizable editor. Browser resize coverage lives in
 [`task-first-home.spec.ts`](../../tests/task-first-home.spec.ts); the simulated
 fallback cases do not establish physical-device or native-shell qualification.
+An open initial Task draft stays visible when the dock enters phone layout;
+explicitly opening Chats still shows Inbox, and New chat returns to the kept
+draft. Clearing or editing a manually enlarged compact field resumes content
+sizing; the full-size editor keeps its manual size.
 
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.

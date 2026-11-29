@@ -129,7 +129,9 @@
    readable: the draft's text box shrinks with the draft's height (`cqh` of
    the `new-chat-draft` container), from its usual three lines to one, never
    below the 44px target. */
-.new-chat-modal > .start-composer .start-composer__input {
+.new-chat-modal
+  > .start-composer:not(.start-composer--compact)
+  .start-composer__input {
   min-height: 2.75rem;
   height: clamp(2.75rem, 100cqh - 25rem, 6rem);
 }
