@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { buildUserProfileContextBlock } from '@kontourai/station-contracts/user-profile';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -10,36 +11,57 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  authorityFor,
+  type FakeStation,
+  installFakeStations,
+  newStation,
+  removeFakeStations,
+  world,
+} from './aboutYouFixture';
 
-const config = vi.hoisted(() => ({
-  current: undefined as unknown,
-  updateConfig: vi.fn(),
-}));
-vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-}));
-vi.mock('../../../contexts/ConfigContext', () => ({
-  useConfig: () => config.current,
-  useConfigSnapshot: () => ({ config: config.current, dataUpdatedAt: 1 }),
-  useConfigActions: () => ({ updateConfig: config.updateConfig }),
-}));
+vi.mock('../../../contexts/ApiBaseContext', async () => {
+  const { world } = await import('./aboutYouFixture');
+  return { useHostRequestAuthorityScope: () => world.active };
+});
 
 import { AboutYouSettings } from '../AboutYouSettings';
 import { resetAboutYouWritesForTests } from '../about-you-writes';
 
-beforeEach(() => {
+let S: FakeStation;
+
+beforeEach(async () => {
   resetAboutYouWritesForTests();
-  config.current = {};
-  config.updateConfig.mockReset();
-  config.updateConfig.mockResolvedValue(undefined);
+  installFakeStations();
+  S = await newStation('http://station.test');
+  world.active = authorityFor(S);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  removeFakeStations();
+});
+
+function mount() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <AboutYouSettings />
+    </QueryClientProvider>,
+  );
+}
+const radio = (name: string) =>
+  screen.getByRole('radio', { name }) as HTMLInputElement;
+const ready = () =>
+  waitFor(() => expect(radio('Researcher').matches(':disabled')).toBe(false));
 
 describe('Settings › About you', () => {
-  test('opens with no answer preselected, says its scope, and has no Save button', () => {
-    render(<AboutYouSettings />);
-    for (const radio of screen.getAllByRole('radio'))
-      expect((radio as HTMLInputElement).checked).toBe(false);
+  test('opens with no answer preselected, says its scope, and has no Save button', async () => {
+    mount();
+    await ready();
+    for (const each of screen.getAllByRole('radio'))
+      expect((each as HTMLInputElement).checked).toBe(false);
     expect(screen.getByTestId('about-you-preview-empty')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear answers' })).toBeNull();
@@ -52,62 +74,61 @@ describe('Settings › About you', () => {
   });
 
   test('saves as you change: each choice is written at once and the row says Saved', async () => {
-    render(<AboutYouSettings />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Researcher' }));
+    mount();
+    await ready();
+    fireEvent.click(radio('Researcher'));
     expect(screen.getByTestId('about-you-preview').textContent).toBe(
       buildUserProfileContextBlock({ role: 'researcher' }),
     );
-    await waitFor(() =>
-      expect(config.updateConfig).toHaveBeenLastCalledWith({
-        userProfile: { role: 'researcher' },
-      }),
-    );
     expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(await S.persisted()).toEqual({ role: 'researcher' });
 
-    fireEvent.click(screen.getByRole('radio', { name: 'I build them' }));
-    await waitFor(() =>
-      expect(config.updateConfig).toHaveBeenLastCalledWith({
-        userProfile: { role: 'researcher', comfort: 'expert' },
+    fireEvent.click(radio('I build them'));
+    await waitFor(async () =>
+      expect(await S.persisted()).toEqual({
+        role: 'researcher',
+        comfort: 'expert',
       }),
     );
-    expect(config.updateConfig).toHaveBeenCalledTimes(2);
+    expect(S.finished).toHaveLength(2);
   });
 
-  test('Clear answers clears the field (null, not an empty profile) and empties the choices', async () => {
-    config.current = {
+  test('Clear answers removes the field and empties the choices', async () => {
+    await S.loader.updateAppConfig({
       userProfile: { role: 'manager', comfort: 'comfortable' },
-    };
-    render(<AboutYouSettings />);
-    expect(
-      (
-        screen.getByRole('radio', {
-          name: 'Manager or lead',
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+    });
+    mount();
+    await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: 'Clear answers' }));
-    await waitFor(() =>
-      expect(config.updateConfig).toHaveBeenCalledWith({ userProfile: null }),
-    );
-    for (const radio of screen.getAllByRole('radio'))
-      expect((radio as HTMLInputElement).checked).toBe(false);
+    await waitFor(() => expect(S.finished).toEqual([{ userProfile: null }]));
+    for (const each of screen.getAllByRole('radio'))
+      expect((each as HTMLInputElement).checked).toBe(false);
     expect(screen.getByTestId('about-you-preview-empty')).toBeTruthy();
   });
 
   test('a failed save says nothing was saved, on the row', async () => {
-    config.updateConfig.mockRejectedValue(new Error('offline'));
-    render(<AboutYouSettings />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Engineer' }));
+    mount();
+    await ready();
+    S.refuse = true;
+    fireEvent.click(radio('Engineer'));
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Nothing was saved.',
     );
     expect(screen.queryByText('Saved')).toBeNull();
   });
 
-  test('says external engines are unaffected', () => {
-    render(<AboutYouSettings />);
+  test('says external engines are unaffected', async () => {
+    mount();
+    await ready();
     expect(
       screen.getByText(/External engines .* build their own context/i),
     ).toBeTruthy();
+  });
+
+  test('without a Station and session in view, nothing is read or chosen', () => {
+    world.active = undefined;
+    mount();
+    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    expect(S.requests).toHaveLength(0);
   });
 });

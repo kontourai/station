@@ -1,15 +1,14 @@
 /**
  * @vitest-environment jsdom
  *
- * About you at the fetch boundary: the real config context and SDK mutation
- * talk to a fake `/config/app` that sanitizes and persists through the real
- * config loader, with each PUT held or refused on demand. What these prove is
+ * About you at the fetch boundary: the real SDK transport talks to fake
+ * Stations whose `/config/app` sanitizes and persists through the real config
+ * loader, with each PUT or GET held or refused on demand. What these prove is
  * what is on disk, not what the radios show.
  */
-import { sanitizeAppConfigUpdate } from '@kontourai/station-contracts/settings-registry';
-import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,108 +16,63 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  authorityFor,
+  type FakeStation,
+  installFakeStations,
+  newStation,
+  removeFakeStations,
+  world,
+} from './aboutYouFixture';
 
-// Server owners compile in their own lane; load the real fixtures without
-// adding the server-only dependency graph to the browser typecheck.
-const serverModule = (path: string) => `../../../../../src-server/${path}`;
-const { trackTempDirs } = await import(
-  serverModule('__test-utils__/temp-dirs.js')
-);
-const { ConfigLoader } = await import(serverModule('domain/config-loader.js'));
+vi.mock('../../../contexts/ApiBaseContext', async () => {
+  const { world } = await import('./aboutYouFixture');
+  return { useHostRequestAuthorityScope: () => world.active };
+});
 
 import { AboutYouSettings } from '../AboutYouSettings';
 import { resetAboutYouWritesForTests } from '../about-you-writes';
 
-vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-}));
-
-const makeTempDir = trackTempDirs();
-
-type Held = {
-  body: Record<string, unknown>;
-  release: () => void;
-  fail: () => void;
-};
-
-let loader: InstanceType<typeof ConfigLoader>;
-let puts: Held[];
-let hold: boolean;
-let refuse: boolean;
-let finished: Array<Record<string, unknown>>;
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-async function persisted() {
-  return (await loader.loadAppConfig()).userProfile;
-}
+let S: FakeStation;
+let loader: FakeStation['loader'];
+let puts: FakeStation['puts'];
+let finished: FakeStation['finished'];
+const persisted = () => S.persisted();
 
 beforeEach(async () => {
-  loader = new ConfigLoader({
-    projectHomeDir: makeTempDir('station-about-you-'),
-    watchFiles: false,
-  });
-  await loader.loadAppConfig();
   resetAboutYouWritesForTests();
-  _setApiBase('http://station.test');
-  puts = [];
-  hold = false;
-  refuse = false;
-  finished = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (!String(input).includes('/config/app')) return json({}, 404);
-      if (init?.method !== 'PUT')
-        return json({ success: true, data: await loader.loadAppConfig() });
-      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-      let failed = refuse;
-      if (hold) {
-        await new Promise<void>((resolve) => {
-          puts.push({
-            body,
-            release: resolve,
-            fail: () => {
-              failed = true;
-              resolve();
-            },
-          });
-        });
-      }
-      if (failed) return json({ success: false, error: 'unavailable' }, 503);
-      const { accepted } = sanitizeAppConfigUpdate(body);
-      const data = await loader.updateAppConfig(accepted);
-      finished.push(body);
-      return json({ success: true, data });
-    }),
-  );
+  installFakeStations();
+  S = await newStation('http://station.test');
+  loader = S.loader;
+  puts = S.puts;
+  finished = S.finished;
+  world.active = authorityFor(S);
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
+  removeFakeStations();
 });
 
 function mount() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const tree = (
+  // A new element each time, so a re-render is not skipped as unchanged.
+  const tree = () => (
     <QueryClientProvider client={client}>
       <AboutYouSettings />
     </QueryClientProvider>
   );
-  let view = render(tree);
+  let view = render(tree());
   return {
     client,
     // Leaving Settings and coming back: the same QueryClient, a new mount.
     leave: () => view.unmount(),
     back: () => {
-      view = render(tree);
+      view = render(tree());
     },
+    // The Station or session in view changed: render again with what is now active.
+    rerender: () => view.rerender(tree()),
   };
 }
 const radio = (name: string) =>
@@ -132,7 +86,7 @@ describe('About you › what stays on disk', () => {
     });
     mount();
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
-    hold = true;
+    S.hold = true;
     pick('Researcher');
     await waitFor(() => expect(puts).toHaveLength(1));
     pick('I build them');
@@ -158,7 +112,7 @@ describe('About you › what stays on disk', () => {
     await waitFor(() =>
       expect(radio('Researcher').matches(':disabled')).toBe(false),
     );
-    hold = true;
+    S.hold = true;
     pick('Researcher');
     await waitFor(() => expect(puts).toHaveLength(1));
     pick('Manager or lead');
@@ -176,7 +130,7 @@ describe('About you › what stays on disk', () => {
     await waitFor(() =>
       expect(radio('Researcher').matches(':disabled')).toBe(false),
     );
-    hold = true;
+    S.hold = true;
     pick('Researcher');
     await waitFor(() => expect(puts).toHaveLength(1));
     pick('Engineer');
@@ -196,7 +150,7 @@ describe('About you › what stays on disk', () => {
     });
     mount();
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
-    refuse = true;
+    S.refuse = true;
     fireEvent.click(screen.getByRole('button', { name: 'Clear answers' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Your saved answers are unchanged.');
@@ -213,7 +167,7 @@ describe('About you › what stays on disk', () => {
     await loader.updateAppConfig({ userProfile: { role: 'manager' } });
     mount();
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
-    refuse = true;
+    S.refuse = true;
     pick('Engineer');
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Your saved answers are unchanged.',
@@ -230,7 +184,7 @@ describe('About you › what stays on disk', () => {
     );
     pick('Researcher');
     expect(await screen.findByText('Saved')).toBeTruthy();
-    refuse = true;
+    S.refuse = true;
     pick('Engineer');
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Your saved answers are unchanged.',
@@ -245,7 +199,7 @@ describe('About you › what stays on disk', () => {
     await waitFor(() =>
       expect(radio('Researcher').matches(':disabled')).toBe(false),
     );
-    hold = true;
+    S.hold = true;
     pick('Researcher');
     await waitFor(() => expect(puts).toHaveLength(1));
     pick('Engineer');
@@ -289,7 +243,7 @@ describe('About you › what stays on disk', () => {
     await waitFor(() =>
       expect(radio('Researcher').matches(':disabled')).toBe(false),
     );
-    hold = true;
+    S.hold = true;
     pick('Researcher');
     await waitFor(() => expect(puts).toHaveLength(1));
 
@@ -319,7 +273,7 @@ describe('About you › what stays on disk', () => {
     await loader.updateAppConfig({ userProfile: { role: 'manager' } });
     const view = mount();
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
-    hold = true;
+    S.hold = true;
     pick('Engineer');
     await waitFor(() => expect(puts).toHaveLength(1));
     view.leave();
@@ -344,5 +298,144 @@ describe('About you › what stays on disk', () => {
     view.back();
     await waitFor(() => expect(radio('Researcher').checked).toBe(true));
     expect(await persisted()).toEqual({ role: 'researcher' });
+  });
+});
+
+describe('About you › one Station and one session at a time', () => {
+  const putsTo = (station: FakeStation) =>
+    station.requests.filter((request) => request.method === 'PUT');
+  const ready = () =>
+    waitFor(() => expect(radio('Researcher').matches(':disabled')).toBe(false));
+
+  test("Station A's queued answer is never sent to Station B or anywhere else", async () => {
+    const B = await newStation('http://b.test');
+    const authorityB = authorityFor(B);
+    const view = mount();
+    await ready();
+    S.hold = true;
+    pick('Researcher');
+    await waitFor(() => expect(puts).toHaveLength(1));
+    pick('Engineer'); // queued behind the write already out on A
+
+    // The person switches to Station B and saves an answer there.
+    world.active = authorityB;
+    view.rerender();
+    await ready();
+    expect(radio('Engineer').checked).toBe(false); // A's choice is not shown on B
+    pick('Manager or lead');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(await B.persisted()).toEqual({ role: 'manager' });
+
+    // A's held write lands; its queued Engineer has nowhere to go.
+    puts[0].release();
+    await waitFor(() => expect(finished).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(putsTo(S)).toHaveLength(1);
+    expect(putsTo(B).map((request) => request.body)).toEqual([
+      { userProfile: { role: 'manager' } },
+    ]);
+    expect(await S.persisted()).toEqual({ role: 'researcher' });
+    expect(await B.persisted()).toEqual({ role: 'manager' });
+    expect(radio('Manager or lead').checked).toBe(true);
+  });
+
+  test('signing out mid-write sends nothing more, and the next session starts clean', async () => {
+    const view = mount();
+    await ready();
+    S.hold = true;
+    pick('Researcher');
+    await waitFor(() => expect(puts).toHaveLength(1));
+    pick('Engineer');
+
+    world.active = undefined; // signed out
+    view.rerender();
+    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    puts[0].release();
+    await waitFor(() => expect(finished).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(putsTo(S)).toHaveLength(1);
+
+    // Another session on the same Station: its own read, no inherited "Saved".
+    S.hold = false;
+    world.active = authorityFor(S, 'session-2');
+    view.rerender();
+    await ready();
+    expect(radio('Researcher').checked).toBe(true); // what the Station holds
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(screen.queryByText('Saving…')).toBeNull();
+    expect(putsTo(S)).toHaveLength(1);
+  });
+
+  test("a replaced session does not show the previous session's answer or Saved", async () => {
+    const view = mount();
+    await ready();
+    pick('Researcher');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+
+    // Same Station, a different credential: the old session's state is not inherited.
+    S.holdReads = true;
+    world.active = authorityFor(S, 'session-2');
+    view.rerender();
+    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    expect(radio('Researcher').checked).toBe(false);
+    expect(screen.queryByText('Saved')).toBeNull();
+    await waitFor(() => expect(S.reads).toHaveLength(1));
+    S.reads[0].release();
+    await ready();
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  test('a read issued before an acknowledged write is discarded when it arrives after it', async () => {
+    const view = mount();
+    await ready();
+    S.holdReads = true;
+    view.leave();
+    view.back(); // issues a read that will answer with what disk holds now: nothing
+    await waitFor(() => expect(S.reads).toHaveLength(1));
+
+    pick('Engineer');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(await persisted()).toEqual({ role: 'engineer' });
+
+    await act(async () => {
+      S.reads[0].release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    // The late answer describes the state before the write, so it is not adopted.
+    expect(radio('Engineer').checked).toBe(true);
+    expect(screen.getByText('Saved')).toBeTruthy();
+    // The next edit keeps the role the Station holds.
+    pick('I build them');
+    await waitFor(() => expect(finished).toHaveLength(2));
+    expect(finished[1]).toEqual({
+      userProfile: { role: 'engineer', comfort: 'expert' },
+    });
+    expect(await persisted()).toEqual({ role: 'engineer', comfort: 'expert' });
+  });
+
+  test('a read that changes what is shown clears an earlier Saved', async () => {
+    const view = mount();
+    await ready();
+    pick('Researcher');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    // Changed elsewhere, then read on the next open.
+    await loader.updateAppConfig({ userProfile: { role: 'manager' } });
+    view.leave();
+    view.back();
+    await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  test('a failed read says so and can be tried again', async () => {
+    S.refuseReads = true;
+    mount();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Station could not read your answers',
+    );
+    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    S.refuseReads = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await ready();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

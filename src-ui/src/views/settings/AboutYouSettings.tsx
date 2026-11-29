@@ -6,20 +6,17 @@ import {
   USER_PROFILE_ROLE_LABELS,
   USER_PROFILE_ROLES,
 } from '@kontourai/station-contracts/user-profile';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
-import { useApiBase } from '../../contexts/ApiBaseContext';
-import {
-  useConfigActions,
-  useConfigSnapshot,
-} from '../../contexts/ConfigContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import './AboutYouSettings.css';
 import {
   type AboutYouProfile,
   aboutYouWritesFor,
+  EMPTY_ABOUT_YOU_SNAPSHOT,
   isEmptyProfile,
-  profileOf,
 } from './about-you-writes';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsRow } from './settings-catalog';
@@ -45,38 +42,39 @@ import { settingsRow } from './settings-catalog';
  * unanswered question writes nothing into the context, the preview is the exact
  * block the server injects, and the reach (Station's own engine only) is stated.
  */
+const noSubscription = () => () => {};
+const emptySnapshot = () => EMPTY_ABOUT_YOU_SNAPSHOT;
+
 export function AboutYouSettings() {
-  const { config, dataUpdatedAt } = useConfigSnapshot();
-  const { updateConfig } = useConfigActions();
-  const { apiBase } = useApiBase();
-  const owner = aboutYouWritesFor(apiBase);
-  // The most recent screen's writer is the one the owner keeps.
-  useEffect(() => {
-    owner.setWriter((profile) => updateConfig({ userProfile: profile }));
-  });
-  const { shown, stored, status, error } = useSyncExternalStore(
-    owner.subscribe,
-    owner.getSnapshot,
-  );
+  // The Station and session this screen is for. Everything below (the read, the
+  // queue, the writes) is bound to it; without one nothing is read or sent.
+  const authority = useHostRequestAuthorityScope();
+  const queryClient = useQueryClient();
+  const owner = authority ? aboutYouWritesFor(authority) : null;
+  const { shown, stored, known, status, error, loadError } =
+    useSyncExternalStore(
+      owner?.subscribe ?? noSubscription,
+      owner?.getSnapshot ?? emptySnapshot,
+    );
   const row = settingsRow('about-you');
   const { role, comfort } = shown;
   const preview = buildUserProfileContextBlock({ role, comfort });
-  const loaded = config !== null && config !== undefined;
-  const settledRole = config?.userProfile?.role;
-  const settledComfort = config?.userProfile?.comfort;
+  const loaded = owner !== null && known;
 
-  // The config can arrive after this mounts, or change from elsewhere. The
-  // owner takes it only while no write of ours is outstanding.
+  // Other screens read the shared config; tell them when an answer was accepted.
   useEffect(() => {
-    if (!loaded) return;
-    owner.adopt(
-      profileOf({ role: settledRole, comfort: settledComfort }),
-      dataUpdatedAt,
-    );
-  }, [owner, loaded, settledRole, settledComfort, dataUpdatedAt]);
+    owner?.setOnWritten(() => {
+      void queryClient.invalidateQueries({ queryKey: ['config'] });
+    });
+  }, [owner, queryClient]);
+  // Read what the Station holds each time this opens. The owner orders reads by
+  // when they were issued, so a slow one cannot undo a later write.
+  useEffect(() => {
+    void owner?.refresh();
+  }, [owner]);
 
   const choose = (next: AboutYouProfile) =>
-    owner.choose(
+    owner?.choose(
       next,
       (failure) =>
         `Station could not save your answers: ${describeStationFailure(failure).body}`,
@@ -164,6 +162,14 @@ export function AboutYouSettings() {
       <div className="about-you__status" role="status">
         {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
       </div>
+      {loadError ? (
+        <p role="alert" className="about-you__error">
+          {loadError}{' '}
+          <Button variant="link" onClick={() => void owner?.refresh()}>
+            Try again
+          </Button>
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="about-you__error">
           {error}{' '}
