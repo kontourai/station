@@ -101,3 +101,15 @@
   justify-content: center;
   margin-top: var(--k-space-3);
 }
+
+/* Said under the links when the default has no found-engine row to carry the tag. */
+.home-found__default {
+  margin: var(--k-space-2) 0 0;
+  text-align: center;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.home-found__default strong {
+  color: var(--k-text);
+}

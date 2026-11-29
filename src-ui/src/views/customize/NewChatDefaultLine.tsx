@@ -2,9 +2,8 @@ import { useState } from 'react';
 import {
   NewChatDefaultChooser,
   useNewChatDefaultChoices,
+  useNewChatDefaultName,
 } from '../../components/NewChatDefaultChooser';
-import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
-import { resolveAgentExecution } from '../../utils/execution';
 
 interface Segment {
   text: string;
@@ -54,20 +53,9 @@ function splitLastWord(segments: Segment[]): {
 export function NewChatDefaultLine() {
   const { stored, agentsLoaded, current, canStart, canChange } =
     useNewChatDefaultChoices();
-  const { resolveModelLabel } = useCatalogModelLabel();
+  const named = useNewChatDefaultName(current);
   const [choosing, setChoosing] = useState(false);
   if (!stored || !agentsLoaded) return null;
-
-  // The model, named as the composer chip names it, only when the Agent
-  // records one; the engine's own default is not a model worth naming.
-  // The composer chip's own fallback: the Agent's execution model, else the
-  // model it records on itself.
-  const modelId = current ? resolveAgentExecution(current).model : undefined;
-  const modelLabel = modelId ? resolveModelLabel(modelId) : null;
-  const named =
-    current && modelLabel && modelLabel !== 'Default'
-      ? `${current.name} · ${modelLabel}`
-      : current?.name;
 
   const { head, tail } = splitLastWord(
     current

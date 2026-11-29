@@ -20,6 +20,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import {
   NewChatDefaultChooser,
   useNewChatDefaultChoices,
+  useNewChatDefaultName,
 } from '../NewChatDefaultChooser';
 import { ErrorState, SkeletonBlock } from '../state';
 import {
@@ -180,11 +181,23 @@ export function FoundEngines({
   const [addError, setAddError] = useState<string | null>(null);
   const choice = useNewChatDefaultChoices();
   const [changingDefault, setChangingDefault] = useState(false);
+  const defaultName = useNewChatDefaultName(choice.current);
   const defaultConnectionId = agents.find(
     (agent) => agent.slug === config?.newChatDefault?.agent,
   )?.execution?.agentConnectionId;
 
   const { rows } = found;
+  // The tag marks the default on its found-engine row. A default with no such
+  // row (Station's own engine, or an Agent on a connection Station did not
+  // find) has nowhere to carry it, so Home says it under the links instead.
+  const defaultHasRow = rows.some(
+    (row) => row.step !== 'add' && row.id === defaultConnectionId,
+  );
+  const sayDefault =
+    Boolean(choice.stored) &&
+    choice.agentsLoaded &&
+    !defaultHasRow &&
+    Boolean(defaultName);
   // The plain ways on, in order. "Change default" is offered by the same rule
   // as Customize's "Change": a default is stored and something can be chosen.
   const links = [
@@ -263,6 +276,11 @@ export function FoundEngines({
           </Fragment>
         ))}
       </nav>
+      {sayDefault && (
+        <p className="home-found__default" data-testid="home-found-default">
+          New chats start on <strong>{defaultName}</strong>.
+        </p>
+      )}
       {changingDefault && choice.canChange && (
         <div className="home-found__chooser">
           <NewChatDefaultChooser onClose={() => setChangingDefault(false)} />

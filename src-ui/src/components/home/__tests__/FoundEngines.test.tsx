@@ -28,6 +28,7 @@ const sdk = vi.hoisted(() => ({
   config: undefined as unknown,
   agents: [] as unknown[],
   agentsLoaded: true,
+  catalog: [] as unknown[],
   // The shared chooser's write: what was recorded, and whether Station refuses it.
   record: vi.fn(),
   recordFails: false,
@@ -68,6 +69,10 @@ vi.mock('@kontourai/station-sdk', async () => {
       refetch: sdk.refetch,
     }),
     useConnectAndMaterializeEngineMutation: () => ({ mutate: sdk.add }),
+    useModelPickerCatalogQuery: () => ({
+      data: { agentConnections: sdk.catalog, modelConnections: [] },
+      isLoading: false,
+    }),
   };
 });
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
@@ -468,6 +473,79 @@ describe('Home — Change default', () => {
     expect(screen.queryByLabelText('New chats start on')).toBeNull();
     expect(tagRow()?.textContent).toContain('Codex');
     expect(tagRow()?.textContent).not.toContain('Claude Code');
+    // The tag carries it, so Home does not also say it under the links.
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+  });
+
+  const STATION_AGENT = {
+    slug: 'station',
+    name: 'Station Assistant',
+    available: true,
+  };
+
+  test('a default with no found-engine row is named under the links, and the old tag goes', () => {
+    twoReadyEngines();
+    sdk.agents = [...sdk.agents, STATION_AGENT];
+    render(<Harness />);
+    expect(tagRow()?.textContent).toContain('Claude Code');
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'station' },
+    });
+
+    expect(sdk.record).toHaveBeenCalledWith({
+      agent: 'station',
+      reason: 'chosen',
+    });
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    // No row can carry the tag now, and the line under the links names the pick.
+    expect(tagRow()).toBeUndefined();
+    const line = screen.getByTestId('home-found-default');
+    expect(line.textContent).toBe('New chats start on Station Assistant.');
+    const links = screen.getByRole('navigation', { name: 'Next steps' });
+    expect(
+      links.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('a stored default with no row is named on arrival, and moving it back to a row hides the line', () => {
+    twoReadyEngines();
+    sdk.agents = [...sdk.agents, STATION_AGENT];
+    sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
+    render(<Harness />);
+    expect(screen.getByTestId('home-found-default').textContent).toBe(
+      'New chats start on Station Assistant.',
+    );
+    expect(tagRow()).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+    expect(tagRow()?.textContent).toContain('Codex');
+  });
+
+  test("the line names the model when the default Agent records one, as Customize's line does", () => {
+    twoReadyEngines();
+    sdk.agents = [
+      ...sdk.agents,
+      { ...STATION_AGENT, execution: { modelId: 'claude-opus-5' } },
+    ];
+    sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
+    render(<Harness />);
+    expect(screen.getByTestId('home-found-default').textContent).toBe(
+      'New chats start on Station Assistant · Opus 5.',
+    );
+  });
+
+  test('nothing is said under the links while no default is stored', () => {
+    twoReadyEngines();
+    sdk.config = {};
+    render(<Harness />);
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
   });
 
   test('a refused write says so, keeps the chooser open and leaves the tag where it was', () => {

@@ -6,6 +6,8 @@ import { Field, Select } from '@kontourai/ui/react';
 import { useId } from 'react';
 import { useAgents, useAgentsLoaded } from '../contexts/AgentsContext';
 import { useConfig } from '../contexts/ConfigContext';
+import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
+import { resolveAgentExecution } from '../utils/execution';
 import { log } from '../utils/logger';
 import {
   selectChatReadyAgents,
@@ -51,6 +53,24 @@ export function useNewChatDefaultChoices() {
     canStart: choices.some((agent) => agent.slug === current?.slug),
     canChange: Boolean(stored) && agentsLoaded && choices.length > 0,
   };
+}
+
+/**
+ * The default's Agent named as the composer chip names it: its name, then its
+ * model when it records one (the engine's own default is not a model worth
+ * naming). The composer chip's own fallback: the Agent's execution model, else
+ * the model it records on itself. Shared so Customize's line and Home name the
+ * default in the same words.
+ */
+export function useNewChatDefaultName(
+  current: ReturnType<typeof useNewChatDefaultChoices>['current'],
+): string | undefined {
+  const { resolveModelLabel } = useCatalogModelLabel();
+  const modelId = current ? resolveAgentExecution(current).model : undefined;
+  const modelLabel = modelId ? resolveModelLabel(modelId) : null;
+  return current && modelLabel && modelLabel !== 'Default'
+    ? `${current.name} · ${modelLabel}`
+    : current?.name;
 }
 
 /**
