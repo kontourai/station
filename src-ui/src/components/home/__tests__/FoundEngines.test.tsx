@@ -13,6 +13,8 @@ const sdk = vi.hoisted(() => ({
   connections: [] as unknown[],
   connectionsLoading: false,
   connectionsError: false,
+  // A failed refresh with the earlier rows still cached.
+  connectionsErrorKeepsRows: false,
   refetch: vi.fn(),
   detected: [] as unknown[],
   add: vi.fn(),
@@ -61,7 +63,8 @@ vi.mock('@kontourai/station-sdk', async () => {
     },
     useEngineConnectionsQuery: () => ({
       data:
-        sdk.connectionsLoading || sdk.connectionsError
+        sdk.connectionsLoading ||
+        (sdk.connectionsError && !sdk.connectionsErrorKeepsRows)
           ? undefined
           : sdk.connections,
       isLoading: sdk.connectionsLoading,
@@ -203,6 +206,7 @@ beforeEach(() => {
   sdk.connections = [];
   sdk.connectionsLoading = false;
   sdk.connectionsError = false;
+  sdk.connectionsErrorKeepsRows = false;
   sdk.detected = [];
   sdk.usageWindows = undefined;
   sdk.usageEngines = [];
@@ -532,12 +536,42 @@ describe('Home — Change default', () => {
     twoReadyEngines();
     sdk.agents = [
       ...sdk.agents,
-      { ...STATION_AGENT, execution: { modelId: 'claude-opus-5' } },
+      { ...STATION_AGENT, execution: { modelId: 'example-model-1' } },
     ];
     sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
     render(<Harness />);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
-      'New chats start on Station Assistant · Opus 5.',
+      'New chats start on Station Assistant · Example Model 1.',
+    );
+  });
+
+  test('a failed refresh hides the cached rows, so the tag has no row and the default is named instead', () => {
+    twoReadyEngines();
+    sdk.connectionsError = true;
+    sdk.connectionsErrorKeepsRows = true;
+    render(<Harness />);
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByTestId('home-found-default').textContent).toBe(
+      'New chats start on Claude Code.',
+    );
+  });
+
+  test('while the rows load, the default is named and no tag is claimed', () => {
+    twoReadyEngines();
+    sdk.connectionsLoading = true;
+    render(<Harness />);
+    expect(screen.getByTestId('home-found-default').textContent).toBe(
+      'New chats start on Claude Code.',
+    );
+  });
+
+  test("a default that cannot start says so in Customize's words", () => {
+    twoReadyEngines();
+    sdk.agents = [...sdk.agents, { ...STATION_AGENT, available: false }];
+    sdk.config = { newChatDefault: { agent: 'station', reason: 'chosen' } };
+    render(<Harness />);
+    expect(screen.getByTestId('home-found-default').textContent).toBe(
+      "New chats start on Station Assistant, which can't start right now.",
     );
   });
 

@@ -190,9 +190,12 @@ export function FoundEngines({
   // The tag marks the default on its found-engine row. A default with no such
   // row (Station's own engine, or an Agent on a connection Station did not
   // find) has nowhere to carry it, so Home says it under the links instead.
-  const defaultHasRow = rows.some(
-    (row) => row.step !== 'add' && row.id === defaultConnectionId,
-  );
+  // The list is on screen only when it is neither loading nor failed (a failed
+  // refresh hides cached rows too), so only then can a row carry the tag.
+  const listShown = !found.loading && !found.error && rows.length > 0;
+  const defaultHasRow =
+    listShown &&
+    rows.some((row) => row.step !== 'add' && row.id === defaultConnectionId);
   const sayDefault =
     Boolean(choice.stored) &&
     choice.agentsLoaded &&
@@ -228,7 +231,7 @@ export function FoundEngines({
           description="Try again, or open Customize."
           action={<Button onClick={found.refetch}>Retry</Button>}
         />
-      ) : rows.length > 0 ? (
+      ) : listShown ? (
         <ul className="home-found__list">
           {rows.map((row) => (
             <FoundEngineRow
@@ -278,7 +281,10 @@ export function FoundEngines({
       </nav>
       {sayDefault && (
         <p className="home-found__default" data-testid="home-found-default">
-          New chats start on <strong>{defaultName}</strong>.
+          New chats start on <strong>{defaultName}</strong>
+          {choice.canStart || found.loading
+            ? '.'
+            : ", which can't start right now."}
         </p>
       )}
       {changingDefault && choice.canChange && (
