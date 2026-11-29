@@ -67,23 +67,33 @@ async function seedScheduleCrudApi(page: Page) {
   // The handshake is this Station's own, and it must advertise that the
   // host picks a display name's slug: the duplicate step below proves that
   // path, which the form takes only on this flag.
+  // The shell reads the handshake with a five second budget, and a form
+  // that opens without it sends a slug of its own. So the handshake is read
+  // once, checked, and every later read is answered from that copy.
+  let handshake:
+    | Promise<{
+        status: number;
+        headers: Record<string, string>;
+        body: { capabilities?: { schedulerJobDisplayName?: boolean } };
+      }>
+    | undefined;
   await page.route('**/.well-known/station/v1', async (route) => {
-    let response: Awaited<ReturnType<typeof route.fetch>>;
-    let handshake: { capabilities?: { schedulerJobDisplayName?: boolean } };
+    handshake ??= route.fetch().then(async (response) => {
+      const body = await response.json();
+      if (body.capabilities?.schedulerJobDisplayName !== true)
+        throw new Error(
+          'this Station does not advertise schedulerJobDisplayName',
+        );
+      return { status: response.status(), headers: response.headers(), body };
+    });
     try {
-      response = await route.fetch();
-      handshake = (await response.json()) as typeof handshake;
+      const { status, headers, body } = await handshake;
+      await route.fulfill({ status, headers, json: body });
     } catch {
-      // The page closed while the handshake was in flight (a spec that
-      // finishes first); there is nothing left to answer.
+      // The page closed while the handshake was in flight; nothing is left
+      // to answer.
       await route.abort().catch(() => undefined);
-      return;
     }
-    if (handshake.capabilities?.schedulerJobDisplayName !== true)
-      throw new Error(
-        'this Station does not advertise schedulerJobDisplayName',
-      );
-    await route.fulfill({ response, json: handshake });
   });
 
   // archive#947: this suite mocks every scheduler endpoint but left `/api/system/status`
