@@ -117,9 +117,11 @@ import type {
 import {
   ACP_SESSION_STARTED_FRESH_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
+  DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   isAcpFamilyEngine,
+  isApprovalMode,
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_LAUNCH_REQUESTED_OVERRIDE_METADATA_KEY,
   MUSE_TURN_SLOT_RELEASING_CODE,
@@ -284,6 +286,7 @@ import {
 } from '../../security/coding-authority.js';
 import {
   type ConfinementProvider,
+  ConfinementRefusedError,
   noMechanismConfinementRecord,
   readConfinementRecord,
   requiredConfinementLevel,
@@ -9595,10 +9598,29 @@ export class OrchestrationService {
           const priorApplied = this.approvalPosture.appliedOf(
             postureInput.threadId,
           );
+          // A delegated Session starts at the level of the chat that
+          // delegated it, above its own Agent's default; never a decision,
+          // so it leaves `confinement` above as it is.
+          const isolationMode: WorkspaceIsolationMode =
+            internal?.foregroundInvocationAdmission?.provisionedWorkspace ||
+            readExecutionWorkspaceBinding(internal?.executionWorkspace)
+              ? 'worktree'
+              : 'shared';
+          const inheritedApproval = await this.inheritableApprovalLevel(
+            await this.delegationApprovalDefault(
+              postureInput.threadId,
+              postureInput.metadata?.delegation,
+              internal?.delegationProvenance,
+            ),
+            adapter.provider,
+            confinement,
+            isolationMode,
+          );
           const startModelOptions = await this.approvalPosture.resolve({
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
+            ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
               adapter.provider,
@@ -9818,6 +9840,14 @@ export class OrchestrationService {
               ...(grantor
                 ? { [STATION_CONFINEMENT_GRANTOR_METADATA_KEY]: grantor }
                 : {}),
+              // Written after the reserved-key strip, from server state
+              // only, so a respawn or continuation starts from it again.
+              ...(inheritedApproval
+                ? {
+                    [DELEGATION_APPROVAL_DEFAULT_METADATA_KEY]:
+                      inheritedApproval,
+                  }
+                : {}),
             },
           };
           // #2494: the confinement this start resolves to, from the
@@ -9831,10 +9861,7 @@ export class OrchestrationService {
             adapter.provider,
             startInput,
             confinement,
-            internal?.foregroundInvocationAdmission?.provisionedWorkspace ||
-              readExecutionWorkspaceBinding(internal?.executionWorkspace)
-              ? 'worktree'
-              : 'shared',
+            isolationMode,
           );
           // archive#2821 hardening L3: `stripReservedCapabilityMetadata`
           // above removed `sessionVisibility` from EVERY caller's metadata,
@@ -17540,10 +17567,16 @@ export class OrchestrationService {
       input.threadId,
       stamp,
     );
+    // A delegated Session's respawn starts from the level it inherited at
+    // its own start, not from the delegating chat's level now.
+    const inheritedApproval = this.readDelegationApprovalDefaultStamp(
+      input.threadId,
+    );
     const modelOptions = await this.approvalPosture.resolve({
       threadId: input.threadId,
       provider,
       phase: 'start',
+      ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
       acpControl: this.acpApprovalControlOfThread(
         input.threadId,
         provider,
@@ -17580,6 +17613,9 @@ export class OrchestrationService {
         // #1796: the grantor rides forward with the stamp it explains.
         ...(grantor
           ? { [STATION_CONFINEMENT_GRANTOR_METADATA_KEY]: grantor }
+          : {}),
+        ...(inheritedApproval
+          ? { [DELEGATION_APPROVAL_DEFAULT_METADATA_KEY]: inheritedApproval }
           : {}),
       },
     };
@@ -17639,6 +17675,112 @@ export class OrchestrationService {
           noMechanismConfinementRecord(resolution),
       },
     };
+  }
+
+  /**
+   * An inherited Full access is sandboxed (`requiredConfinementLevel`), so
+   * where this host has no sandbox that can run this engine's start, it is
+   * lowered to Auto rather than refusing the delegated start: delegating from
+   * a Full-access chat never fails for want of a sandbox. A Full access the
+   * person picks there still refuses with its reason, as before; this only
+   * shapes a default.
+   */
+  private async inheritableApprovalLevel(
+    level: ApprovalMode | undefined,
+    engine: EngineId,
+    confinement: StationConfinement,
+    isolationMode: WorkspaceIsolationMode,
+  ): Promise<ApprovalMode | undefined> {
+    if (level !== 'never') return level;
+    if (requiredConfinementLevel(confinement, level) === 'host') return level;
+    try {
+      const network = await this.options.confinedNetworkPolicy?.();
+      const resolution = resolveConfinement({
+        confinement,
+        engine,
+        appliedMode: level,
+        isolationMode,
+        providers:
+          this.options.confinementProviders ?? DEFAULT_CONFINEMENT_PROVIDERS,
+        network: () => network,
+      });
+      return resolution.plan ? level : 'auto';
+    } catch (error) {
+      // No mechanism (or none that can restrict the network) for this
+      // engine here: the start this would refuse runs at Auto instead.
+      if (error instanceof ConfinementRefusedError) return 'auto';
+      throw error;
+    }
+  }
+
+  /**
+   * The approval level a delegated Session starts at (owner decision,
+   * 2026-11-28): the level of the chat that delegated it, above the target
+   * Agent's own default (`ApprovalPosture.defaultPosture`).
+   *
+   * - A Session that already inherited one (its own earlier start, or its
+   *   conversation's predecessor for a continuation child) keeps it, so a
+   *   later change in the delegating chat never reaches it.
+   * - Otherwise only a delegation context Station derived from the calling
+   *   Session or attested itself names a parent, and only when the start
+   *   carries exactly that context (the rule of the provenance stamp). A
+   *   `direct-claim` context, or anything a request says, inherits nothing.
+   * - The parent's level is `ApprovalPosture.effectiveLevel`.
+   *
+   * It is a default, never a decision or a grant: the start's confinement
+   * is still the caller's own (`startConfinement`), so a full-access parent
+   * gives a sandboxed full access, and the managed ceiling lowers it.
+   */
+  private async delegationApprovalDefault(
+    threadId: string,
+    delegation: unknown,
+    provenance: SessionCommandInternalOptions['delegationProvenance'],
+  ): Promise<ApprovalMode | undefined> {
+    const predecessor =
+      this.options.eventStore?.conversationForSession(
+        threadId,
+      )?.predecessorSessionId;
+    const carried =
+      this.readDelegationApprovalDefaultStamp(threadId) ??
+      (predecessor
+        ? this.readDelegationApprovalDefaultStamp(predecessor)
+        : undefined);
+    if (carried) return carried;
+    if (
+      !provenance ||
+      (provenance.provenance !== 'caller-derived' &&
+        provenance.provenance !== 'runtime-attested') ||
+      !isDeepStrictEqual(delegation, provenance.context)
+    )
+      return undefined;
+    const parentSessionId = provenance.context.parentSessionId;
+    if (!parentSessionId || parentSessionId === threadId) return undefined;
+    const parentStart = this.readLatestSessionStartMetadata(parentSessionId);
+    if (!parentStart) return undefined;
+    return this.approvalPosture.effectiveLevel({
+      threadId: parentSessionId,
+      ...(typeof parentStart.agentSlug === 'string'
+        ? { agentSlug: parentStart.agentSlug }
+        : {}),
+    });
+  }
+
+  /**
+   * The inherited level stamped on the thread's latest `session.started`
+   * (`DELEGATION_APPROVAL_DEFAULT_METADATA_KEY`). Read from the stored event
+   * directly because `readLatestSessionStartMetadata` strips reserved keys;
+   * only `prepareStart` and a respawn write it, after the strip.
+   */
+  private readDelegationApprovalDefaultStamp(
+    threadId: string,
+  ): ApprovalMode | undefined {
+    const value = (
+      this.options.eventStore?.latestEventByMethod(threadId, 'session.started')
+        ?.payload as { metadata?: Record<string, unknown> } | undefined
+    )?.metadata?.[DELEGATION_APPROVAL_DEFAULT_METADATA_KEY];
+    return isApprovalMode(value) && value !== 'connection-default'
+      ? value
+      : undefined;
   }
 
   /**
