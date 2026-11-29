@@ -5404,8 +5404,8 @@ normally killed). The launcher's 1 s poll logs each kill as it sees it with
 the scope's largest processes, reports near-cap memory pressure on entering
 and leaving it, and raises engine commands' `oom_score_adj` above the
 active engine baseline. Orchestration raises the engine leader's score at
-turn settlement and restores it at turn start. The workload monitor observes
-the slice's `MemoryHigh` events and reports the applied aggregate limits.
+turn settlement and restores it at turn start. The workload status reads
+report the slice's configured aggregate `MemoryMax`.
 The idle sweep uses the existing park path for oversized idle engines,
 rechecking turn, child and request state under the Session lifecycle lock.
 Each pressure transition and

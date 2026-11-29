@@ -189,47 +189,25 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
       await readFile(join(procRoot, String(pid), 'oom_score_adj'), 'utf8'),
     );
 
-  test('the slice enforces both memory limits and reports one warning per throttle episode', async () => {
+  test('the slice applies and reports the aggregate hard memory ceiling without a throttle', async () => {
     process.env.STATION_WORKLOAD_TOTAL_MEMORY_MIB = '4000';
     await start();
     const slice = managerCalls[0][2];
-    const group = `/${slice}`;
-    controlGroups.set(slice, group);
-    const root = `${cgroupRoot}${group}`;
-    await mkdir(root, { recursive: true });
     expect(managerCalls[0]).toEqual(
       expect.arrayContaining([
         'set-property',
         '--runtime',
         slice,
-        `MemoryHigh=${3600 * MIB}`,
         `MemoryMax=${4000 * MIB}`,
       ]),
     );
-    const sample = async (high: number, currentMiB: number) => {
-      await writeFile(join(root, 'memory.events.local'), `high ${high}\n`);
-      await writeFile(join(root, 'memory.current'), `${currentMiB * MIB}\n`);
-      await __workloadTestHooks.monitorPass();
-    };
-    const warnings = () =>
-      messages(log.warn, 'The workload slice is throttling memory');
-    await sample(0, 3520);
-    expect(warnings()).toHaveLength(0);
-    await sample(3, 3610);
-    await sample(9, 3650);
-    expect(warnings()).toHaveLength(1);
-    const status = {
+    expect(managerCalls[0]).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^MemoryHigh=/)]),
+    );
+    expect(workloadBudgetStatus().slice).toEqual({
       unit: slice,
-      memoryHighBytes: 3600 * MIB,
       memoryMaxBytes: 4000 * MIB,
-      highEvents: 9,
-      throttling: true,
-    };
-    expect(workloadBudgetStatus().slice).toEqual(status);
-    await sample(9, 3300);
-    expect(workloadBudgetStatus().slice?.throttling).toBe(false);
-    await sample(10, 3630);
-    expect(warnings()).toHaveLength(2);
+    });
   });
 
   test('a kill in a running engine scope is reported within one poll, naming the largest processes', async () => {

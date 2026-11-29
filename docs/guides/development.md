@@ -344,11 +344,9 @@ domain from the control server. It does not isolate filesystem or network access
 
 Each scope has a hard memory limit and a thread/process limit. A shared slice
 bounds their combined memory, swap, CPU and thread/process usage.
-`MemoryHigh` starts reclaim and throttling at 90% of the slice's `MemoryMax`.
-Station warns once per throttle episode when the slice's own `high` counter
-rises. The episode clears when a poll sees no new events and usage has fallen
-below 95% of `MemoryHigh`. `GET /api/system/workload` and `workload_status`
-report both limits and the throttle observation in `slice`.
+Station uses the slice's hard `MemoryMax` ceiling because `MemoryHigh`
+throttling can delay containment of a runaway engine.
+`GET /api/system/workload` and `workload_status` report the ceiling in `slice`.
 
 Configure these trusted server environment variables before starting the service:
 
@@ -380,9 +378,8 @@ read at start; a file that is unreadable, malformed or out of range is
 reported (`settingsError`) and ignored, so the environment and defaults apply.
 
 While enforcement runs, a save applies without a restart. The total sets the
-slice's `MemoryMax` and recalculates `MemoryHigh`. Both apply to all running
-scopes, so a total
-below what the slice uses now is refused. A new per-engine budget reaches only
+slice's `MemoryMax` across all running scopes, so Station refuses a total
+below what the slice uses now. A new per-engine budget reaches only
 scopes launched after the save; running scopes keep the limit they started
 with, and `GET /api/system/workload` lists each running scope with its own
 limit. Saves are serialized; the slice is changed before the file is replaced,

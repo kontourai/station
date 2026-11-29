@@ -116,10 +116,7 @@ describe('workload_status', () => {
         data: {
           enforcement: { state: 'ready' },
           slice: {
-            memoryHighBytes: 3600 * 1024 ** 2,
             memoryMaxBytes: 4000 * 1024 ** 2,
-            highEvents: 0,
-            throttling: false,
           },
           scope: {
             state: 'measured',

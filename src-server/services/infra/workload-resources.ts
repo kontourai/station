@@ -131,9 +131,6 @@ let state: 'unmanaged' | 'ready' | 'unavailable' | 'stopping' = 'unmanaged';
 let reason: string | undefined;
 let limits: WorkloadLimits | undefined;
 let slice: string | undefined;
-let sliceControlGroup: string | undefined;
-let sliceHighEvents = 0;
-let sliceThrottling = false;
 let serviceUnit: string | undefined;
 let managerEnv: NodeJS.ProcessEnv;
 let budgetSources: ResolvedWorkloadMemoryBudget['sources'] | undefined;
@@ -478,20 +475,12 @@ function workloadSliceStatus(): WorkloadBudgetStatus['slice'] {
   if (state !== 'ready' || !slice || !limits) return undefined;
   return {
     unit: slice,
-    memoryHighBytes: sliceMemoryHigh(limits),
     memoryMaxBytes: limits.totalMemoryMaxBytes,
-    highEvents: sliceHighEvents,
-    throttling: sliceThrottling,
   };
-}
-
-function sliceMemoryHigh(value: WorkloadLimits): number {
-  return Math.floor(value.totalMemoryMaxBytes * 0.9);
 }
 
 function sliceProperties(value: WorkloadLimits): string[] {
   return [
-    `MemoryHigh=${sliceMemoryHigh(value)}`,
     `MemoryMax=${value.totalMemoryMaxBytes}`,
     'MemorySwapMax=1073741824',
     `CPUQuota=${value.cpuQuotaPercent}%`,
@@ -1215,7 +1204,6 @@ async function pollOomKills(): Promise<void> {
  */
 async function monitorPass(): Promise<void> {
   await pollOomKills();
-  await observeSliceThrottle();
   const now = clock.now();
   // MCP transports report close only after inherited stdio pipes close.
   // Observe leader identity independently so retained pipes cannot hide exit.
@@ -1944,45 +1932,6 @@ export class WorkloadSettingsRejectedError extends Error {
 
 let applyQueue: Promise<unknown> = Promise.resolve();
 
-async function observeSliceThrottle(): Promise<void> {
-  if (!slice || !limits || state !== 'ready') return;
-  try {
-    if (!sliceControlGroup) {
-      const group = (
-        await runManager(['show', slice, '--property=ControlGroup', '--value'])
-      ).trim();
-      if (!group.startsWith('/') || group.split('/').includes('..')) return;
-      sliceControlGroup = group;
-    }
-    const root = `${cgroupRoot}${sliceControlGroup}`;
-    const [events, current] = await Promise.all([
-      readFile(`${root}/memory.events.local`, 'utf8'),
-      readFile(`${root}/memory.current`, 'utf8'),
-    ]);
-    const high = /^high (\d+)$/m.exec(events)?.[1];
-    if (high === undefined) return;
-    const count = Number(high);
-    const currentBytes = Number(current);
-    const memoryHighBytes = sliceMemoryHigh(limits);
-    if (count < sliceHighEvents) sliceThrottling = false;
-    if (count > sliceHighEvents) {
-      if (!sliceThrottling)
-        logger.warn('The workload slice is throttling memory', {
-          slice,
-          currentBytes,
-          memoryHighBytes,
-          highEvents: count,
-        });
-      sliceThrottling = true;
-    } else if (currentBytes < memoryHighBytes * 0.95) {
-      sliceThrottling = false;
-    }
-    sliceHighEvents = count;
-  } catch {
-    // The slice may be empty or its counters unreadable.
-  }
-}
-
 /** Current memory use of the whole workload slice, when it can be read. */
 async function sliceMemoryCurrent(): Promise<number | undefined> {
   if (!slice) return undefined;
@@ -2210,9 +2159,6 @@ export const __workloadTestHooks = {
     reason = undefined;
     limits = undefined;
     slice = undefined;
-    sliceControlGroup = undefined;
-    sliceHighEvents = 0;
-    sliceThrottling = false;
     serviceUnit = undefined;
     budgetSources = undefined;
     settingsHome = undefined;
