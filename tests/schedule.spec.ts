@@ -409,11 +409,17 @@ test.describe('Schedule Page', () => {
     });
     // The fixture supplies the runtime health event emitted after a save;
     // the real shell owns invalidation, readiness checking and route return.
-    await page.route('**/events', async (route) => {
+    // The shell listens on the shared orchestration stream, where a general
+    // event is a `station:general` frame whose data is the envelope
+    // `{ event, data }` with `data` a JSON string.
+    await page.route('**/api/orchestration/events*', async (route) => {
       await healthPublished;
       await route.fulfill({
         contentType: 'text/event-stream',
-        body: 'event: runtime:health-changed\ndata: {}\n\n',
+        body: `event: station:general\ndata: ${JSON.stringify({
+          event: 'runtime:health-changed',
+          data: '{}',
+        })}\n\n`,
       });
     });
     let model = modelConnectionFixture({
