@@ -70,11 +70,13 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
   let cgroupRoot = '';
   let procRoot = '';
   const controlGroups = new Map<string, string>();
+  const managerCalls: string[][] = [];
 
   beforeEach(() => {
     process.env = { ...env };
     delete process.env.STATION_WORKLOAD_PRESSURE_PERCENT;
     controlGroups.clear();
+    managerCalls.length = 0;
     for (const fn of Object.values(log)) fn.mockClear();
     vi.mocked(workloadScopeOomKills.add).mockClear();
     vi.mocked(workloadScopeMemoryPressure.add).mockClear();
@@ -97,6 +99,7 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
         ? { setsid: '/usr/bin/setsid', sleep: '/usr/bin/sleep' }
         : null,
       run: async (args) => {
+        managerCalls.push(args);
         if (args[0] === 'show' && args.includes('--property=ControlGroup'))
           return `${controlGroups.get(args[1]) ?? ''}\n`;
         if (args[0] === 'show' && args[2]?.startsWith('--property=LoadState'))
@@ -185,6 +188,27 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
     Number(
       await readFile(join(procRoot, String(pid), 'oom_score_adj'), 'utf8'),
     );
+
+  test('the slice applies and reports the aggregate hard memory ceiling without a throttle', async () => {
+    process.env.STATION_WORKLOAD_TOTAL_MEMORY_MIB = '4000';
+    await start();
+    const slice = managerCalls[0][2];
+    expect(managerCalls[0]).toEqual(
+      expect.arrayContaining([
+        'set-property',
+        '--runtime',
+        slice,
+        `MemoryMax=${4000 * MIB}`,
+      ]),
+    );
+    expect(managerCalls[0]).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^MemoryHigh=/)]),
+    );
+    expect(workloadBudgetStatus().slice).toEqual({
+      unit: slice,
+      memoryMaxBytes: 4000 * MIB,
+    });
+  });
 
   test('a kill in a running engine scope is reported within one poll, naming the largest processes', async () => {
     await start();

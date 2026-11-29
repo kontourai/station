@@ -1,0 +1,9 @@
+{
+  "revision": "fdeca3b2479f835f7422858ab3813b166754ee02",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

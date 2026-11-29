@@ -778,6 +778,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: 'connection-default',
   }),
   defineSetting({
+    key: 'projectParallelWriterPolicies',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Parallel writer policies',
+    help: 'Choose what happens when a delegated writer starts in a busy Project folder.',
+    description:
+      'Set the policy by Project slug. Station isolates a second writer by default and refuses when it cannot provision a worktree.',
+    defaultValue: {},
+  }),
+  defineSetting({
     key: 'providerAllowanceReceipts',
     scope: 'station',
     descriptor: { kind: 'composite' },

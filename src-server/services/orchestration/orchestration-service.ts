@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduler } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -197,6 +197,10 @@ import {
 } from '@kontourai/station-contracts/turn-provenance-context';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
 import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  PARALLEL_WRITER_WARNING_CODE,
+  type ParallelWriterDecision,
+  type ParallelWriterPolicy,
   resolveWorkspaceIsolationMode,
   type WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -334,6 +338,7 @@ import {
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   canonicalPath,
@@ -378,6 +383,11 @@ import {
   type RuntimeResourcePostureProbe,
 } from '../infra/resource-posture.js';
 import { workloadBudgetEngineContext } from '../infra/workload-budget.js';
+import {
+  idleEngineRecycleBytes,
+  readEngineWorkingSet,
+  setWorkloadTurnActive,
+} from '../infra/workload-resources.js';
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
@@ -796,6 +806,7 @@ interface OrchestrationDispatchInternalOptions {
    * server decision, not a client hint.
    */
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
+  parallelWriterDecision?: ParallelWriterDecision;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
   /**
@@ -1294,6 +1305,9 @@ interface OrchestrationServiceOptions {
     provider: string,
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
+  readProjectParallelWriterPolicy?: (
+    slug: string,
+  ) => Promise<ParallelWriterPolicy | undefined>;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
@@ -9820,6 +9834,16 @@ export class OrchestrationService {
               },
             };
           }
+          if (internal?.parallelWriterDecision) {
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [PARALLEL_WRITER_DECISION_METADATA_KEY]:
+                  internal.parallelWriterDecision,
+              },
+            };
+          }
           if (internal?.reviewIsolation) {
             startInput = {
               ...startInput,
@@ -10292,11 +10316,13 @@ export class OrchestrationService {
           // start metadata (already reserved-stripped and consent
           // re-stamped in `prepareStart`, so no public caller can forge
           // or clear it) so binding keys and project identity ride
-          // along. Only for portable starts; legacy starts publish
-          // nothing new here.
+          // along. Parallel writer decisions need the same durable start record
+          // even when the adapter does not echo the metadata.
           const consent = portableConsentOfStartedMetadata(input.metadata);
-          if (consent) {
+          if (consent)
             this.portableConsentByThread.set(input.threadId, consent);
+          else this.portableConsentByThread.delete(input.threadId);
+          if (consent || internal?.parallelWriterDecision) {
             this.projectAndPublishEvent({
               eventId: crypto.randomUUID(),
               provider: adapter.provider,
@@ -10307,13 +10333,6 @@ export class OrchestrationService {
               ...(input.cwd ? { cwd: input.cwd } : {}),
               metadata: { ...input.metadata },
             });
-          } else {
-            // A fresh non-portable start supersedes any cached verdict for
-            // this thread id: the prepared metadata just survived the
-            // reserved-key strip with no consent re-stamp, so no portable
-            // execution begins here, and a recreated id must not inherit a
-            // dead session's positive.
-            this.portableConsentByThread.delete(input.threadId);
           }
         },
         ensureStartedSessionCurrent: async (adapter, session, signal) => {
@@ -11854,6 +11873,7 @@ export class OrchestrationService {
                                 turnInput.threadId,
                                 turnInput.invocationId,
                               );
+                            setWorkloadTurnActive(turnInput.threadId, true);
                             providerInvoked = true;
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
@@ -12106,6 +12126,12 @@ export class OrchestrationService {
                                 turnInput.threadId,
                                 turnInput.invocationId,
                               );
+                            setWorkloadTurnActive(
+                              turnInput.threadId,
+                              this.sessionExecutionCoordinator.hasActiveTurn(
+                                turnInput.threadId,
+                              ),
+                            );
                             throw error;
                           }
                           // The adapter refused the turn BEFORE its first
@@ -12136,6 +12162,12 @@ export class OrchestrationService {
                             boundary.indeterminate(new Date().toISOString());
                             throw new SessionTurnStartIndeterminateError();
                           }
+                          setWorkloadTurnActive(
+                            turnInput.threadId,
+                            this.sessionExecutionCoordinator.hasActiveTurn(
+                              turnInput.threadId,
+                            ),
+                          );
                           throw error;
                         }
                         claimOutcome = 'retain';
@@ -18079,6 +18111,91 @@ export class OrchestrationService {
       : null;
   }
 
+  private readonly delegatedWorkspaceStarts = createKeyedSerialQueue();
+
+  serializeDelegatedWorkspaceStart<T>(
+    cwd: string,
+    start: () => Promise<T>,
+  ): Promise<T> {
+    return this.delegatedWorkspaceStarts.run(
+      this.workspaceFolderKey(cwd),
+      start,
+    );
+  }
+
+  private workspaceFolderKey(cwd: string): string {
+    try {
+      return realpathSync(cwd);
+    } catch {
+      return resolve(cwd);
+    }
+  }
+
+  async projectParallelWriterPolicy(
+    slug: string,
+  ): Promise<ParallelWriterPolicy> {
+    const policy = await this.options.readProjectParallelWriterPolicy?.(slug);
+    return policy === 'refuse' || policy === 'share-with-warning'
+      ? policy
+      : 'isolate';
+  }
+
+  findActiveWorkspaceWriters(
+    cwd: string,
+    excluded: ReadonlySet<string>,
+  ): string[] {
+    const folder = this.workspaceFolderKey(cwd);
+    const store = this.options.eventStore;
+    const activeTurns = new Set(this.listActiveTurnThreadIds());
+    const candidates = new Set([
+      ...activeTurns,
+      ...this.sessionAdapters.keys(),
+    ]);
+    return [...candidates].filter((id) => {
+      if (excluded.has(id)) return false;
+      const adapter = this.sessionAdapters.get(id);
+      if (!activeTurns.has(id) && !adapter?.hasOpenEngineWork?.(id)) {
+        const children = this.childWork.read(id, adapter?.provider);
+        if (
+          children?.observability !== 'reported' ||
+          children.running.length === 0
+        )
+          return false;
+      }
+      const live = this.sessionReadModel.get(id);
+      const session = live?.cwd ? live : store?.readSessionByThread(id);
+      if (
+        !session?.cwd ||
+        session.controlMode === 'read-only-attached' ||
+        this.workspaceFolderKey(session.cwd) !== folder ||
+        adapter?.isSessionWorkspaceReadOnly?.(id)
+      )
+        return false;
+      return true;
+    });
+  }
+
+  recordParallelWriterDecision(
+    threadId: string,
+    decision: ParallelWriterDecision,
+  ): void {
+    const session =
+      this.sessionReadModel.get(threadId) ??
+      this.options.eventStore?.readSessionByThread(threadId);
+    if (!session) return;
+    this.projectAndPublishEvent({
+      eventId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      provider: session.provider,
+      threadId,
+      method: 'runtime.warning',
+      severity: 'warning',
+      code: PARALLEL_WRITER_WARNING_CODE,
+      message: decision.reason,
+      details: { ...decision },
+    });
+  }
+
   /** Read-only quiescence seam for derived projections that must not race a turn. */
   hasActiveTurn(threadId: string): boolean {
     return this.sessionExecutionCoordinator.hasActiveTurn(threadId);
@@ -18405,17 +18522,19 @@ export class OrchestrationService {
     );
     if (!isCoalescableDelta(event))
       this.sessionExecutionCoordinator.observe(projectedEvent);
-    // The event-store append is the retirement boundary. Do not use an
-    // adapter's cleared activeTurnId or a queue-drain edge: a bound native
-    // scope remains valid until its ordered durable terminal is committed.
-    if (
+    const turnSettled =
       (projectedEvent.method === 'turn.completed' ||
         projectedEvent.method === 'turn.aborted' ||
         (projectedEvent.method === 'runtime.error' &&
           !isDeferredRetriableTurnError(projectedEvent))) &&
-      projectedEvent.turnId &&
-      !this.sessionExecutionCoordinator.hasActiveTurn(projectedEvent.threadId)
-    ) {
+      !this.sessionExecutionCoordinator.hasActiveTurn(projectedEvent.threadId);
+    if (projectedEvent.method === 'turn.started')
+      setWorkloadTurnActive(projectedEvent.threadId, true);
+    else if (turnSettled) setWorkloadTurnActive(projectedEvent.threadId, false);
+    // The event-store append is the retirement boundary. Do not use an
+    // adapter's cleared activeTurnId or a queue-drain edge: a bound native
+    // scope remains valid until its ordered durable terminal is committed.
+    if (turnSettled && projectedEvent.turnId) {
       this.nativeOutputGrants.retireTerminal(
         projectedEvent.threadId,
         projectedEvent.turnId,
@@ -18730,7 +18849,8 @@ export class OrchestrationService {
   // needed its own change.
   /**
    * #2540: park every `idle` session whose engine has been unused for
-   * `idleSessionParkAfterMs`. Parking stops the engine process and leaves
+   * `idleSessionParkAfterMs` or whose working set exceeds the recycle threshold.
+   * Parking stops the engine process and leaves
    * the session dormant — its next turn restarts it in place from its resume
    * cursor — so an unused conversation holds no process, and a used one never
    * holds more than one. Returns the parked thread ids.
@@ -18740,11 +18860,25 @@ export class OrchestrationService {
     const parkAfterMs =
       this.options.idleSessionParkAfterMs ?? IDLE_SESSION_PARK_AFTER_MS;
     if (parkAfterMs <= 0) return [];
+    const recycleBytes = idleEngineRecycleBytes();
     const parked: string[] = [];
     for (const [threadId, adapter] of [...this.sessionAdapters]) {
-      if (!this.isParkableIdleSession(threadId, now, parkAfterMs)) continue;
       try {
-        if (await this.parkIdleSession(threadId, adapter, now, parkAfterMs))
+        const aged = this.isParkableIdleSession(threadId, now, parkAfterMs);
+        if (
+          !aged &&
+          (!this.isParkableIdleSession(threadId, now, 0) ||
+            ((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes)
+        )
+          continue;
+        if (
+          await this.parkIdleSession(
+            threadId,
+            adapter,
+            now,
+            aged ? parkAfterMs : 0,
+          )
+        )
           parked.push(threadId);
       } catch (error) {
         this.options.logger.warn('Idle session was not parked', {
@@ -19844,6 +19978,7 @@ export class OrchestrationService {
           threadId,
           stored.capture.intent.invocationId,
         );
+        setWorkloadTurnActive(threadId, true);
         try {
           const result = await runEngineOutsideStationServerScope(() =>
             adapter.sendTurn(stored.capture.adapterInput),
@@ -19873,6 +20008,10 @@ export class OrchestrationService {
               this.sessionExecutionCoordinator.settleInvocation(
                 threadId,
                 stored.capture.intent.invocationId,
+              );
+              setWorkloadTurnActive(
+                threadId,
+                this.sessionExecutionCoordinator.hasActiveTurn(threadId),
               );
               throw error;
             }

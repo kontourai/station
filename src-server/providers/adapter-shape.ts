@@ -720,6 +720,8 @@ export interface ProviderAdapterShape {
    * adapter cannot tell, and the child-work record alone decides.
    */
   hasOpenEngineWork?(threadId: string): boolean;
+  /** True only for an observed read-only or plan posture on this live Session. */
+  isSessionWorkspaceReadOnly?(threadId: string): boolean;
   /**
    * #2540: why the thread's engine must not be parked seconds after a
    * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a

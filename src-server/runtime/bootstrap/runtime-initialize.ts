@@ -873,6 +873,13 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    readProjectParallelWriterPolicy: async (slug) => {
+      const policies = (await configLoader.loadAppConfig())
+        .projectParallelWriterPolicies;
+      return policies && Object.hasOwn(policies, slug)
+        ? policies[slug]
+        : undefined;
+    },
     // #2144 slice 2. Loaded per call, not captured: the operator's edit to
     // this Station's default applies to the next chat, not the next restart.
     resolveStationDefaultWorkspaceIsolation: async () =>

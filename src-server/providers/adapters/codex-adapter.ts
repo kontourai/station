@@ -4367,6 +4367,13 @@ export class CodexAdapter implements ProviderAdapterShape {
     return this.transport.listSessions().map((record) => record.session);
   }
 
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return (
+      this.transport.getSession(threadId)?.threadSandbox?.policy?.type ===
+      'readOnly'
+    );
+  }
+
   async hasSession(threadId: string): Promise<boolean> {
     return this.transport.hasSession(threadId);
   }
