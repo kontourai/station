@@ -249,6 +249,30 @@
   .new-project-modal__header {
     align-items: flex-start;
   }
+  .new-project-modal__intent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Once one is picked, the choices shrink to three icon tiles. */
+  .new-project-modal__intents--compact .new-project-modal__intent-grid {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+  .new-project-modal__intents--compact .new-project-modal__intent {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .new-project-modal__intents--compact .new-project-modal__intent small {
+    display: none;
+  }
+
+  .new-project-modal__actions {
+    flex-wrap: wrap;
+  }
+  .new-project-modal__hint {
+    flex: 1 1 6rem;
+    min-inline-size: 0;
+  }
 }
 
 @media (max-width: 380px) {
@@ -340,39 +364,12 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 780px) {
-  .new-project-modal__intent-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* Once one is picked, the choices shrink to three icon tiles. */
-  .new-project-modal__intents--compact .new-project-modal__intent-grid {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  }
-  .new-project-modal__intents--compact .new-project-modal__intent {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-  .new-project-modal__intents--compact .new-project-modal__intent small {
-    display: none;
-  }
-
-  .new-project-modal__actions {
-    flex-wrap: wrap;
-  }
-  .new-project-modal__hint {
-    flex: 1 1 6rem;
-    min-inline-size: 0;
-  }
-}
-
 /* A failed clone is a block of its own beside the URL: left-aligned, with its
    icon beside the title, in the error tokens. */
 .new-project-modal__clone-failure {
-  border: 1px solid var(--error-border);
+  border: 1px solid var(--k-negative);
   border-radius: var(--k-radius-md);
-  background: var(--error-bg);
+  background: var(--k-negative-soft);
 }
 .new-project-modal__clone-failure .empty {
   display: grid;
@@ -391,5 +388,5 @@
   grid-column: 2;
 }
 .new-project-modal__url-input[aria-invalid="true"] {
-  border-color: var(--error-border);
+  border-color: var(--k-negative);
 }
