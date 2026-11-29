@@ -151,6 +151,7 @@ import {
   type ConsentTargetSnapshot,
 } from '../../services/consent/consent-transactions.js';
 import { createAndroidAvdResolver } from '../../services/devices/android-avd.js';
+import { createAndroidAvdLister } from '../../services/devices/android-avd-list.js';
 import {
   type DeviceAccess,
   deviceAccessFromShares,
@@ -5399,7 +5400,12 @@ export function configureRuntimeRoutes(
     const deviceHubEndpoint = deviceHosts.resolve({
       hostId: LOCAL_DEVICE_HOST_ID,
     })!;
-    const deviceHost = new LocalMobileDeviceHost({ hub: deviceHubEndpoint });
+    // Station lists this host's AVDs itself: the hub omits one that has
+    // never fully booted, so a newly created AVD could not be opened.
+    const deviceHost = new LocalMobileDeviceHost({
+      hub: deviceHubEndpoint,
+      listAvds: createAndroidAvdLister(),
+    });
     const ownDeviceTools = new DeviceToolsService({
       hostId: LOCAL_DEVICE_HOST_ID,
       runner: createDeviceToolRunner(),
