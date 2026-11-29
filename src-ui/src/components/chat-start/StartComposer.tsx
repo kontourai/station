@@ -28,7 +28,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
@@ -297,6 +297,7 @@ export function StartComposer({
   canStart,
   pending,
   onStart,
+  signInFirst = false,
   note,
   files,
   voice,
@@ -342,8 +343,13 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   onStart: () => void;
+  /**
+   * The chosen engine is installed but not signed in: Start becomes "Sign in
+   * and start", and `onStart` opens the sign-in that finishes the start.
+   */
+  signInFirst?: boolean;
   /** One quiet line under the bar: what Start will do when it is unusual. */
-  note?: string;
+  note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
   voice?: StartComposerVoice;
@@ -718,7 +724,8 @@ export function StartComposer({
               pending={pending}
               pendingLabel="Starting…"
             >
-              Start
+              {signInFirst && <LockGlyph />}
+              {signInFirst ? 'Sign in and start' : 'Start'}
             </Button>
           </div>
         </div>

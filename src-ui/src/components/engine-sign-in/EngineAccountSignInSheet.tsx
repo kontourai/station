@@ -1,0 +1,363 @@
+import {
+  useEngineAccountLoginMutation,
+  useEngineAccountLoginQuery,
+  useEngineAccountsQuery,
+} from '@kontourai/station-sdk/engine-accounts';
+import { useEffect, useRef, useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { copyToClipboard } from '../../lib/clipboard';
+import { openExternalLink } from '../../platform/openExternalLink';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { AgentIcon } from '../icons/AgentIcon';
+import { ErrorState, SkeletonBlock } from '../state';
+import './EngineAccountSignInSheet.css';
+
+/** How often the sheet asks the engine again whether it is signed in. */
+const RECHECK_MS = 4000;
+
+type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+
+/** An https link with no credentials in it, or nothing: never a link to follow blindly. */
+function safeSignInLink(link: string | undefined): string | undefined {
+  if (!link) return undefined;
+  try {
+    const url = new URL(link);
+    return url.protocol === 'https:' && !url.username && !url.password
+      ? url.href
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function SheetBody({
+  engineId,
+  engineName,
+  command,
+  hostName,
+  scope,
+  messageKept,
+  onClose,
+  onSignedIn,
+}: {
+  engineId: string;
+  engineName: string;
+  command: string;
+  hostName: string;
+  scope: ApiScope;
+  messageKept: boolean;
+  onClose: () => void;
+  onSignedIn: () => void;
+}) {
+  const accounts = useEngineAccountsQuery(engineId, scope, true);
+  const loginQuery = useEngineAccountLoginQuery(engineId, null, scope, true);
+  const mutation = useEngineAccountLoginMutation(engineId, null, scope);
+  const [code, setCode] = useState('');
+  const [failure, setFailure] = useState('');
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
+  const [startedHere, setStartedHere] = useState(false);
+  const started = useRef(false);
+  const done = useRef(false);
+  const opened = useRef('');
+
+  const account = accounts.data?.accounts.find((entry) => entry.ref === null);
+  const login = loginQuery.data;
+  const live =
+    !!login &&
+    ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
+      login.phase,
+    );
+  const refetchAccounts = accounts.refetch;
+  const refetchLogin = loginQuery.refetch;
+  const signedIn = account?.authState === 'authenticated';
+
+  const start = () => {
+    setFailure('');
+    setStartedHere(true);
+    mutation.mutate(
+      { kind: 'start' },
+      {
+        onError: (error) => setFailure(describeStationFailure(error).body),
+        onSettled: () => {
+          mutation.reset();
+          void refetchLogin();
+        },
+      },
+    );
+  };
+
+  // Opening the sheet is the person's go-ahead: the sign-in starts once the
+  // engine has said it is signed out and offers a login Station can run.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start is a fresh closure each render; the ref makes this once per open.
+  useEffect(() => {
+    if (started.current || !account || loginQuery.isLoading) return;
+    if (account.authState !== 'unauthenticated') return;
+    if (account.login === 'unavailable') return;
+    started.current = true;
+    if (live) {
+      setStartedHere(true);
+      return;
+    }
+    start();
+  }, [account, live, loginQuery.isLoading]);
+
+  // The engine's own answer ends the wait, whichever way the person signed in
+  // (this sheet's login or the command in their own terminal).
+  useEffect(() => {
+    if (done.current || !signedIn) return;
+    done.current = true;
+    onSignedIn();
+  }, [signedIn, onSignedIn]);
+  const phase = login?.phase;
+  useEffect(() => {
+    if (phase === 'completed') void refetchAccounts();
+  }, [phase, refetchAccounts]);
+
+  // "Station checks again on its own": the same read the sheet opened with.
+  useEffect(() => {
+    if (signedIn) return;
+    const timer = setInterval(() => void refetchAccounts(), RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [signedIn, refetchAccounts]);
+
+  const openSignInPage = (link: string | undefined) => {
+    const safe = safeSignInLink(link);
+    if (!safe) {
+      setFailure('The sign-in link is not one Station can open. Start again.');
+      return;
+    }
+    void openExternalLink(safe).catch(() =>
+      setFailure('The sign-in page could not be opened. Try opening it again.'),
+    );
+  };
+  // The page the engine asks the person to approve in opens by itself, once.
+  const link = startedHere && live ? login?.verificationUri : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openSignInPage is a fresh closure each render; the ref keeps this to one open per link.
+  useEffect(() => {
+    if (!link || opened.current === link) return;
+    opened.current = link;
+    openSignInPage(link);
+  }, [link]);
+
+  const close = () => {
+    if (live) mutation.mutate({ kind: 'cancel' });
+    onClose();
+  };
+
+  const asksForCode = startedHere && login?.phase === 'awaiting-code';
+  const checking = startedHere && login?.phase === 'verifying';
+  const waiting = startedHere && live;
+  const failed = startedHere && !live && login?.phase === 'failed';
+  const byHand =
+    !!account && account.login === 'unavailable' && !signedIn && !waiting;
+
+  return (
+    <Dialog
+      title={
+        <span className="engine-sign-in-sheet__title">
+          <AgentIcon agent={{ name: engineName, slug: engineId }} size={24} />
+          Sign in to {engineName}
+        </span>
+      }
+      subtitle={`${engineName} keeps its own sign-in. Station never sees your password.`}
+      closeLabel={`Close sign in to ${engineName}`}
+      onClose={close}
+      footer={
+        <>
+          {messageKept && (
+            <span className="engine-sign-in-sheet__kept">
+              Your message is kept.
+            </span>
+          )}
+          <Button onClick={close}>Cancel</Button>
+        </>
+      }
+    >
+      <div className="engine-sign-in-sheet">
+        {accounts.isLoading ? (
+          <SkeletonBlock count={2} label="Checking sign-in" />
+        ) : accounts.isError ? (
+          <ErrorState
+            variant="compact"
+            title={`Station could not check ${engineName}'s sign-in`}
+            description="Try again, or sign in with the command below."
+            action={
+              <Button onClick={() => void refetchAccounts()}>Retry</Button>
+            }
+          />
+        ) : (
+          <>
+            {waiting && (
+              <div
+                className="engine-sign-in-sheet__waiting"
+                role="status"
+                aria-live="polite"
+              >
+                <span
+                  className="engine-sign-in-sheet__spinner"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="engine-sign-in-sheet__waiting-title">
+                    {checking
+                      ? 'Checking sign-in…'
+                      : login?.phase === 'starting'
+                        ? 'Starting sign-in…'
+                        : 'Finish signing in in your browser'}
+                  </p>
+                  {!checking && login?.phase !== 'starting' && (
+                    <p className="engine-sign-in-sheet__waiting-text">
+                      {asksForCode
+                        ? `${engineName} opened its sign-in page. Approve access there, then paste the code it shows. `
+                        : `${engineName} opened its sign-in page. `}
+                      This closes by itself once {engineName} says you’re signed
+                      in.
+                    </p>
+                  )}
+                  {login?.userCode && (
+                    <p className="engine-sign-in-sheet__waiting-text">
+                      Enter this code there:{' '}
+                      <code className="engine-sign-in-sheet__user-code">
+                        {login.userCode}
+                      </code>
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            {byHand && (
+              <p className="engine-sign-in-sheet__waiting-text">
+                Station can’t start {engineName}’s sign-in itself with the
+                version on {hostName}. Sign in with the command below.
+              </p>
+            )}
+            {(failed || failure) && (
+              <p role="alert" className="engine-sign-in-sheet__failure">
+                {failure || login?.reason || 'The sign-in did not finish.'}{' '}
+                {account && account.login !== 'unavailable' && (
+                  <Button
+                    variant="link"
+                    onClick={start}
+                    pending={mutation.isPending}
+                  >
+                    Try again
+                  </Button>
+                )}
+              </p>
+            )}
+            {waiting && safeSignInLink(login?.verificationUri) && (
+              <div className="engine-sign-in-sheet__links">
+                <Button
+                  variant="link"
+                  onClick={() => openSignInPage(login?.verificationUri)}
+                >
+                  Open the sign-in page again
+                </Button>
+              </div>
+            )}
+            {asksForCode && (
+              <form
+                className="engine-sign-in-sheet__code"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const value = code.trim();
+                  if (!value || mutation.isPending) return;
+                  setCode('');
+                  mutation.mutate(
+                    { kind: 'code', code: value },
+                    {
+                      onError: (error) =>
+                        setFailure(describeStationFailure(error).body),
+                      onSettled: () => {
+                        mutation.reset();
+                        void refetchLogin();
+                      },
+                    },
+                  );
+                }}
+              >
+                <label>
+                  Code from {engineName}
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    maxLength={2048}
+                    required
+                  />
+                </label>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  pending={mutation.isPending}
+                >
+                  Finish sign-in
+                </Button>
+              </form>
+            )}
+          </>
+        )}
+        <h3 className="engine-sign-in-sheet__section">
+          Prefer your own terminal?
+        </h3>
+        <div className="engine-sign-in-sheet__codebox">
+          <code>{command}</code>
+          <Button
+            size="sm"
+            aria-label={`Copy the ${engineName} sign-in command`}
+            onClick={() => {
+              void copyToClipboard(command).then((ok) =>
+                setCopied(ok ? 'yes' : 'failed'),
+              );
+            }}
+          >
+            {copied === 'yes'
+              ? 'Copied'
+              : copied === 'failed'
+                ? "Can't copy"
+                : 'Copy'}
+          </Button>
+        </div>
+        <p className="engine-sign-in-sheet__hint">
+          Run it on {hostName}, then come back. Station checks again on its own.
+        </p>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Signing in to Claude Code or Codex from Home: Station starts the engine's own
+ * login for its default account, the person approves it in a browser, and the
+ * sheet closes by itself once the engine says it is signed in. The engine's own
+ * terminal command is the way to do it by hand, with the same automatic
+ * re-check. Station never signs in an account that is already signed in.
+ */
+export function EngineAccountSignInSheet(props: {
+  engineId: string;
+  engineName: string;
+  /** The engine's own sign-in command, as the person would run it in a terminal. */
+  command: string;
+  hostName: string;
+  /** A message waits in the composer: the footer says it is kept. */
+  messageKept: boolean;
+  onClose: () => void;
+  onSignedIn: () => void;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  if (!scope)
+    return (
+      <Dialog
+        title={`Sign in to ${props.engineName}`}
+        closeLabel={`Close sign in to ${props.engineName}`}
+        onClose={props.onClose}
+        footer={<Button onClick={props.onClose}>Cancel</Button>}
+      >
+        <p>Connect to this Station to sign in.</p>
+      </Dialog>
+    );
+  return <SheetBody {...props} scope={scope} />;
+}

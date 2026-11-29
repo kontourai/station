@@ -50,16 +50,12 @@ export interface FoundEngine {
   /** Engines with a sign-in check and an allowance meter. */
   allowanceEngine?: 'claude' | 'codex';
   /**
-   * The engine has a sign-in sheet Station can open: the sign-in routes serve
-   * engines reached as local commands (ACP connections). Claude Code and Codex
-   * run as native adapters and have none for their default account.
+   * How Home signs this engine in. `account`: Station signs in the engine's
+   * default account (Claude Code, Codex), with the engine's own terminal
+   * command as the way to do it by hand. `panel`: an engine reached as a local
+   * command, through the sign-in sheet Customize › Engines uses.
    */
-  signInSheet?: boolean;
-  /**
-   * The engine's own terminal command, for a signed-out engine that has no
-   * sign-in sheet (Claude Code, Codex). Slice 1.9 replaces it with a button.
-   */
-  signInCommand?: string;
+  signIn?: { kind: 'account'; command: string } | { kind: 'panel' };
   /** Whose subscription a successful allowance read proves. */
   subscription?: 'Claude' | 'ChatGPT';
 }
@@ -119,9 +115,14 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
       ...base,
       step: 'sign-in-needed',
       ...(connection.type === 'acp'
-        ? { signInSheet: true }
+        ? { signIn: { kind: 'panel' as const } }
         : base.allowanceEngine
-          ? { signInCommand: SIGN_IN_COMMANDS[base.allowanceEngine] }
+          ? {
+              signIn: {
+                kind: 'account' as const,
+                command: SIGN_IN_COMMANDS[base.allowanceEngine],
+              },
+            }
           : {}),
       detail: 'Installed. Not signed in yet, so it can’t run chats.',
     };

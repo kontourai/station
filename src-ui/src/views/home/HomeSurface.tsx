@@ -2,6 +2,7 @@ import {
   FoundEngines,
   useFoundEngines,
 } from '../../components/home/FoundEngines';
+import { FirstRunStartProvider } from '../../components/home/first-run-start';
 import {
   HomeActionSection,
   HomeContinueCard,
@@ -186,7 +187,7 @@ export function HomeSurface({
     </section>
   );
 
-  return (
+  const page = (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
           on the work in one. */}
@@ -228,6 +229,12 @@ export function HomeSurface({
         </>
       )}
     </>
+  );
+  // First run: the composer and the engine rows start one message together.
+  return model.firstSession ? (
+    <FirstRunStartProvider found={found}>{page}</FirstRunStartProvider>
+  ) : (
+    page
   );
 }
 

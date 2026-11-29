@@ -6,7 +6,13 @@ import type {
   AgentConnectionView,
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
@@ -122,7 +128,29 @@ vi.mock('../../engine-sign-in/EngineSignInPanel', () => ({
   ),
 }));
 
+vi.mock('../../engine-sign-in/EngineAccountSignInSheet', () => ({
+  EngineAccountSignInSheet: ({
+    engineId,
+    command,
+    onSignedIn,
+    messageKept,
+  }: {
+    engineId: string;
+    command: string;
+    onSignedIn: () => void;
+    messageKept: boolean;
+  }) => (
+    <div data-testid="account-sign-in-sheet">
+      Account sheet for {engineId} ({command}){messageKept ? ' · kept' : ''}
+      <button type="button" onClick={onSignedIn}>
+        Finish
+      </button>
+    </div>
+  ),
+}));
+
 import { FoundEngines, useFoundEngines } from '../FoundEngines';
+import { FirstRunStartProvider } from '../first-run-start';
 
 function prerequisite(
   id: string,
@@ -191,14 +219,14 @@ function Harness({
 }) {
   const found = useFoundEngines();
   return (
-    <>
+    <FirstRunStartProvider found={found}>
       <p data-testid="lede">{found.lede}</p>
       <FoundEngines
         found={found}
         onAddProject={onAddProject}
         onConnectElse={onConnectElse}
       />
-    </>
+    </FirstRunStartProvider>
   );
 }
 
@@ -286,7 +314,7 @@ describe('Home — what Station found', () => {
     );
   });
 
-  test('needs sign-in, no sheet: a native engine says it is not signed in and offers no button that would open nothing', () => {
+  test('needs sign-in, Claude Code or Codex: the row offers Sign in, which opens Station’s sign-in for that engine, and no longer shows the engine’s command', () => {
     sdk.connections = [CODEX_SIGNED_OUT];
     render(<Harness />);
 
@@ -295,15 +323,45 @@ describe('Home — what Station found', () => {
     expect(row.textContent).toContain(
       'Installed. Not signed in yet, so it can’t run chats.',
     );
-    expect(row.textContent).not.toContain('Signed in');
-    expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
-    // The row's one step is the engine's own command, on the named machine.
-    expect(row.textContent).toContain(
-      'To sign in, run codex login on Studio Mac.',
+    expect(row.textContent).not.toContain('To sign in, run');
+    expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+    // The sheet gets the engine's own command as the by-hand way.
+    expect(screen.getByTestId('account-sign-in-sheet').textContent).toContain(
+      'Account sheet for codex (codex login)',
     );
-    expect(row.querySelector('code')?.textContent).toBe('codex login');
-    // No claim to re-check: the read may serve a cached sign-in answer.
-    expect(screen.queryByRole('button', { name: /check again/i })).toBeNull();
+    // Opened from a row with no message in the composer: nothing is said to be kept.
+    expect(
+      screen.getByTestId('account-sign-in-sheet').textContent,
+    ).not.toContain('kept');
+
+    // Signed in: the sheet closes and the list is read again.
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
+    expect(sdk.refetch).toHaveBeenCalled();
+  });
+
+  test('with nothing verified signed in, an engine Station cannot check is offered as "Use OpenCode"; with one signed in it is the pill', () => {
+    sdk.connections = [CODEX_SIGNED_OUT, OPENCODE_UNCHECKED];
+    const { unmount } = render(<Harness />);
+    const rows = screen.getAllByRole('listitem');
+    const opencode = rows.find((row) => row.textContent?.includes('OpenCode'))!;
+    expect(
+      within(opencode).getByRole('button', { name: 'Use OpenCode' }),
+    ).toBeTruthy();
+    // The honest line is still on the row.
+    expect(opencode.textContent).toContain('Station can’t check');
+    expect(opencode.textContent).not.toContain('Sign-in not checked');
+    unmount();
+
+    sdk.connections = [CLAUDE_SIGNED_IN, OPENCODE_UNCHECKED];
+    render(<Harness />);
+    const after = screen
+      .getAllByRole('listitem')
+      .find((row) => row.textContent?.includes('OpenCode'))!;
+    expect(within(after).queryByRole('button', { name: /^Use / })).toBeNull();
+    expect(after.textContent).toContain('Sign-in not checked');
   });
 
   test('an allowance that cannot be read leaves only the Signed in pill, with no subscription claim', () => {

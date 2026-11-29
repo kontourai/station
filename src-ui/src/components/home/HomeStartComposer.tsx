@@ -1,3 +1,4 @@
+import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
   useMemo,
@@ -60,6 +61,8 @@ import {
 } from '../modals/new-chat-modal-utils';
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
+import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
+import { useFirstRunStart } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -376,7 +379,20 @@ export function HomeStartComposer({
     [],
   );
 
-  const agent = start.agent;
+  // First run: an engine that is installed but not signed in turns Start into
+  // "Sign in and start". The chip shows that engine, and the message waits here
+  // (it is never cleared) until the sign-in is done and it can be sent.
+  const firstRun = useFirstRunStart();
+  const signInTarget =
+    firstSession && firstRun
+      ? signInTargetFor({
+          rows: firstRun.found.rows,
+          agent: start.agent,
+          agentSource: start.agentSource,
+          agents: viewModel.flatList,
+        })
+      : undefined;
+  const agent = signInTarget?.agent ?? start.agent;
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
     selectedProjectSlug: viewModel.selectedProject?.slug,
@@ -555,7 +571,10 @@ export function HomeStartComposer({
   // Setup shows only for an Agent picked from the menu that cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
-  const setupAgents = agent && !agentRunnability(agent).runnable ? [agent] : [];
+  // The sign-in sheet is the fix for an engine that needs one, so the setup
+  // guidance does not repeat it.
+  const setupAgents =
+    agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
   const canStart =
     Boolean(prompt.trim()) &&
     !loading &&
@@ -564,7 +583,8 @@ export function HomeStartComposer({
     !setupFetching &&
     !runtimeFetching &&
     !modelsFetching &&
-    (agent ? agentRunnability(agent).runnable : noAgentToOffer);
+    (Boolean(signInTarget) ||
+      (agent ? agentRunnability(agent).runnable : noAgentToOffer));
 
   const { choosable: stationChoosable } = useStartStationChoice({
     environmentId: agent
@@ -574,6 +594,141 @@ export function HomeStartComposer({
     canChoose: Boolean(agent),
     projectSelected: Boolean(viewModel.selectedProject),
   });
+  /** Start the message in the chat dock, on `target` (the chip's Agent unless a sign-in just made another ready). */
+  const startWith = (target: typeof agent) => {
+    if (inFlight.current) return;
+    if (projectSlug) setDockState(true);
+    const sentText = prompt;
+    const sentFiles = startFiles;
+    const sentPick = approvalPick;
+    const accepted = dispatchNewChatIntent({
+      startWithDefault: true,
+      initialPrompt: prompt,
+      ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
+      // No Agent to offer: the dock prepares one (first run).
+      selection: target
+        ? start.startSelection(target)
+        : { context: start.startSelection().context },
+      onClosed: (outcome, dockDraft) => {
+        inFlight.current = false;
+        if (outcome === 'dismissed') {
+          const returned = dockDraft ?? sentText;
+          // The field moved on (or Home is gone): the dock's draft
+          // waits behind Restore rather than being dropped.
+          if (!mounted.current || promptRef.current !== sentText)
+            draftStore.hold(returned);
+          // Untouched here: the dock's edits replace what was sent.
+          else if (returned.trim() && returned !== sentText)
+            setPrompt(returned);
+        }
+        if (!mounted.current) return;
+        setPending(false);
+        // Started: the message is in its chat now, so the text that was
+        // sent leaves the field (anything else there stays).
+        if (outcome === 'started') {
+          clearSent(sentText);
+          clearSentFiles(sentFiles);
+          // The pick was that chat's own; the next start begins from
+          // the defaults again, unless a newer pick was made meanwhile.
+          setApprovalPick((current) =>
+            current === sentPick ? undefined : current,
+          );
+        }
+      },
+    });
+    if (!accepted) {
+      noDock();
+      return;
+    }
+    inFlight.current = true;
+    setPending(true);
+    setNotice(null);
+  };
+
+  // The sign-in sheet says "Your message is kept" while there is one to keep.
+  const hasMessage = Boolean(prompt.trim());
+  const setMessageKept = firstRun?.setMessageKept;
+  useEffect(() => {
+    setMessageKept?.(hasMessage);
+  }, [hasMessage, setMessageKept]);
+
+  // The hint under Start says what signing in will decide: it names the default
+  // only when Station will record it (none is stored and it can be recorded).
+  const config = useConfig();
+  const recordsDefault =
+    useNewChatDefaultCapability(Boolean(signInTarget)).data === true &&
+    !config?.newChatDefault;
+  const signInNote = signInTarget ? (
+    <>
+      Your message is kept while you sign in.
+      {recordsDefault && (
+        <>
+          {' '}
+          <strong>{signInTarget.row.name}</strong> becomes the default for new
+          chats; you can change it any time.
+        </>
+      )}
+    </>
+  ) : undefined;
+
+  // A sign-in that Start opened has finished: the message goes on that
+  // engine's Agent as soon as Station sees it can run. Until then Start reads
+  // "Starting…", the message stays in the field, and Station keeps looking.
+  const pendingStart = firstRun?.pendingStart ?? null;
+  const finishPendingStart = firstRun?.finishPendingStart;
+  const refetchFound = firstRun?.found.refetch;
+  const resumeAgent = pendingStart
+    ? viewModel.flatList.find((entry) => entry.slug === pendingStart.agentSlug)
+    : undefined;
+  const resumeReady =
+    Boolean(resumeAgent && agentRunnability(resumeAgent).runnable) &&
+    !loading &&
+    !fixedProjectMissing &&
+    !setupError &&
+    !setupFetching &&
+    !runtimeFetching &&
+    !modelsFetching;
+  const refreshSetupRef = useRef(refreshSetup);
+  refreshSetupRef.current = refreshSetup;
+  const resumeName = resumeAgent?.name ?? 'The engine';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
+  useEffect(() => {
+    if (!pendingStart) return;
+    const look = () => {
+      void refreshSetupRef.current().catch(() => undefined);
+      refetchFound?.();
+    };
+    look();
+    const poll = setInterval(look, 2500);
+    const giveUp = setTimeout(() => {
+      finishPendingStart?.(pendingStart.token);
+      setNotice({
+        text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
+        tone: 'status',
+      });
+    }, 30_000);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(giveUp);
+    };
+  }, [pendingStart?.token]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
+  useEffect(() => {
+    if (!pendingStart || !resumeReady) return;
+    finishPendingStart?.(pendingStart.token);
+    // The message was emptied while signing in: nothing is left to send.
+    if (promptRef.current.trim()) startWith(resumeAgent);
+  }, [pendingStart, resumeReady]);
+
+  // "Use …" on a row: that engine becomes the chip's choice for this message.
+  const chosen = firstRun?.chosen;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one choice per click, keyed by its token.
+  useEffect(() => {
+    if (!chosen) return;
+    const target = engineAgentFor(chosen.connectionId, viewModel.flatList);
+    if (target) start.chooseAgent(target.slug);
+  }, [chosen?.token]);
+
   const firstHeading = firstSession
     ? 'Start your first conversation'
     : undefined;
@@ -638,7 +793,7 @@ export function HomeStartComposer({
             : []
         }
         canStart={canStart}
-        pending={pending}
+        pending={pending || Boolean(pendingStart)}
         files={{
           list: startFiles,
           onAdd: (files) => setStartFiles((current) => [...current, ...files]),
@@ -649,54 +804,18 @@ export function HomeStartComposer({
         }}
         voice={startVoice}
         onStart={() => {
-          if (inFlight.current) return;
-          if (projectSlug) setDockState(true);
-          const sentText = prompt;
-          const sentFiles = startFiles;
-          const sentPick = approvalPick;
-          const accepted = dispatchNewChatIntent({
-            startWithDefault: true,
-            initialPrompt: prompt,
-            ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
-            // No Agent to offer: the dock prepares one (first run).
-            selection: agent
-              ? start.startSelection()
-              : { context: start.startSelection().context },
-            onClosed: (outcome, dockDraft) => {
-              inFlight.current = false;
-              if (outcome === 'dismissed') {
-                const returned = dockDraft ?? sentText;
-                // The field moved on (or Home is gone): the dock's draft
-                // waits behind Restore rather than being dropped.
-                if (!mounted.current || promptRef.current !== sentText)
-                  draftStore.hold(returned);
-                // Untouched here: the dock's edits replace what was sent.
-                else if (returned.trim() && returned !== sentText)
-                  setPrompt(returned);
-              }
-              if (!mounted.current) return;
-              setPending(false);
-              // Started: the message is in its chat now, so the text that was
-              // sent leaves the field (anything else there stays).
-              if (outcome === 'started') {
-                clearSent(sentText);
-                clearSentFiles(sentFiles);
-                // The pick was that chat's own; the next start begins from
-                // the defaults again, unless a newer pick was made meanwhile.
-                setApprovalPick((current) =>
-                  current === sentPick ? undefined : current,
-                );
-              }
-            },
-          });
-          if (!accepted) {
-            noDock();
+          // An engine that needs a sign-in: sign in first; the message starts
+          // on that engine once it can run, and stays here until then.
+          if (signInTarget && firstRun) {
+            firstRun.signIn(signInTarget.row, {
+              agentSlug: signInTarget.agent.slug,
+            });
             return;
           }
-          inFlight.current = true;
-          setPending(true);
-          setNotice(null);
+          startWith(agent);
         }}
+        signInFirst={Boolean(signInTarget)}
+        note={signInNote}
       >
         {fixedProjectMissing && (
           <p role="alert">

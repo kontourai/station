@@ -1,0 +1,95 @@
+/* Signing in to an engine's default account from Home (first-run-04). */
+.engine-sign-in-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+.engine-sign-in-sheet__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.engine-sign-in-sheet__waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.engine-sign-in-sheet__spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  margin-top: var(--k-space-1);
+  border: var(--k-border-thick) solid var(--k-line);
+  border-top-color: var(--k-brand);
+  border-radius: 50%;
+  /* The shared spin keyframes and token; the global reduced-motion rule in
+     tokens.css stops it. */
+  animation: spin var(--motion-status-spin) var(--ease-linear) infinite;
+}
+.engine-sign-in-sheet__waiting-title {
+  margin: 0;
+  font-weight: 600;
+}
+.engine-sign-in-sheet__waiting-text,
+.engine-sign-in-sheet__hint {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.engine-sign-in-sheet__user-code {
+  font-family: var(--k-font-mono, monospace);
+  color: var(--k-text);
+}
+.engine-sign-in-sheet__failure {
+  margin: 0;
+  color: var(--warning-text);
+  font-size: var(--k-text-sm);
+}
+.engine-sign-in-sheet__links {
+  display: flex;
+  font-size: var(--k-text-sm);
+}
+.engine-sign-in-sheet__code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-3);
+}
+.engine-sign-in-sheet__code label {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  font-size: var(--k-text-sm);
+}
+.engine-sign-in-sheet__section {
+  margin: var(--k-space-3) 0 0;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+.engine-sign-in-sheet__codebox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-muted, var(--k-panel));
+}
+.engine-sign-in-sheet__codebox code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--k-font-mono, monospace);
+}
+/* "Your message is kept" stands at the footer's start; Cancel stays at its end. */
+.engine-sign-in-sheet__kept {
+  margin-inline-end: auto;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
