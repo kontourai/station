@@ -905,8 +905,8 @@ export const APP_SETTINGS_REGISTRY = [
     descriptor: { kind: 'composite' },
     label: 'About you',
     help: 'Chats run by Station’s own engine include what you said about your role and the detail you want back.',
-    // station#2652. Persisted as `{ role?, comfort? }` from the first-run
-    // "About you" step. The description states the reach honestly: this is
+    // station#2652. Persisted as `{ role?, comfort? }` from the About you row in
+    // Settings (it was once a first-run step). The description states the reach honestly: this is
     // read on Station's own engine's turn path only, and no default is
     // assumed when the questions go unanswered.
     description:
@@ -921,13 +921,18 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'Station offers the guided first run only while this records that you have neither finished nor skipped it.',
+    help: 'A record kept for this Station: whether its first run was left undecided, completed or skipped. Nothing in Home reads it to decide what to show.',
     // UX audit RT-02/SHELL-12. Persisted as `{ status, completedAt?,
-    // skippedAt? }`. Registered so `PUT /config/app` accepts the write the
-    // first-run chapter makes when it is completed or deferred; it has no
-    // Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // skippedAt? }`. It is a compatibility record: the guided first-run
+    // chapter it was written for is gone (first run is Home itself), but the
+    // stored record and its transition stay so existing homes keep their
+    // history. It has no Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // `PUT /config/app` refuses it outright. The only writer is the dedicated
+    // forward-only transition, `POST /config/first-run`, which accepts
+    // `{ status: 'skipped' | 'completed' }` and stamps the timestamp itself;
+    // `pending` is written once, when a home is created.
     description:
-      'Whether the guided first run has been offered on this Station and what you did with it. Written by the first-run chapter itself; absent means this home predates the chapter and it is not offered.',
+      'Whether this Station\u2019s first run was left undecided, completed or skipped. Kept as a compatibility record; Home no longer runs a guided first run and does not read it. Written only by the dedicated first-run transition (`POST /config/first-run`), never by the general config write; absent means this home predates the record.',
     // No `defaultValue`: absent is not a synthesizable value here, it is
     // "this home predates the field", which is a different state from
     // `pending` — see `AppConfig.firstRun`.

@@ -797,15 +797,24 @@ conversations discovered from other tools appear under **From other apps**.
 
 On a new Station, Home is the whole first run: there is no wizard, setup card or
 tour. Under the message field it lists the coding engines Station found on the
-computer it runs on, each with the one step it needs. **Sign in** appears for
-an engine that is installed but signed out. **Add** appears for one Station
+computer it runs on, each with the one step it needs. An engine that is installed
+but signed out says so. For Claude Code and Codex, which Station cannot sign in
+for you yet, the row gives the command to run on that computer (`claude auth
+login`, `codex login`). For an engine Station can sign in itself, the row has a
+**Sign in** button that opens its sign-in sheet. **Add** appears for one Station
 found but has not connected. Claude Code and Codex also show the share of the
 week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. Nothing found is changed until you choose its step. **Change default**, **Add a project** and
-**Connect something else** go on from there. **Change default** appears once Station has
-recorded a default for new chats; it opens the same "New chats start on" choice as
-Customize, right under the links, and moves the **Default for new chats** tag when you pick.
+in. Nothing found is changed until you choose its step.
+
+**Add a project** and **Connect something else** go on from there. **Change
+default** is a third link, shown only once Station has recorded a default for new
+chats and at least one Agent can be chosen. It opens the same "New chats start
+on" choice as Customize, right under the links; picking an Agent saves it, and
+if that Agent is one of the listed engines the **Default for new chats** tag moves
+to its row. A default that is not one of the listed engines (Station's own
+assistant, for example) has no row to carry the tag, so Home says "New chats
+start on" and its name under the links instead.
 
 **About you** is optional and lives in **Settings**. Each choice saves as you make
 it, and **Clear answers** removes them. Station adds what you pick
