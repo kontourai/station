@@ -191,7 +191,10 @@ import {
   type TenantExecutionContext,
 } from '@kontourai/station-contracts/tenancy';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
-import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
+import {
+  resolveWorkspaceIsolationMode,
+  type WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import {
   harnessAnswersToInputContent,
@@ -348,6 +351,10 @@ import {
 } from '../evidence/orchestration-workflow-sidecar.js';
 import type { VeritasReadinessService } from '../evidence/veritas-readiness-service.js';
 import type { WorkflowSidecarService } from '../evidence/workflow-sidecar-service.js';
+import {
+  ContinuationWorkspaceError,
+  legacyWorktreeContinuationRefusal,
+} from '../execution-target/continuation-workspace-error.js';
 import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
@@ -391,6 +398,7 @@ import {
   TASK_BRIEF_MAX_CHARS,
   TASK_BRIEF_VERSION,
 } from '../projects/task-brief.js';
+import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
@@ -709,6 +717,7 @@ interface EngineStartTarget {
 
 interface EngineStartCancel extends EngineStartTarget {
   controller: AbortController;
+  provisioningWorktree?: true;
   /** A fresh start's owner; absent when a Session record answers for it. */
   owner?: PendingStartOwner;
 }
@@ -2281,6 +2290,8 @@ async function resolveStartSessionCwd(
    * a session with no recorded folder keeps the home default.
    */
   noProjectChatFolder?: () => Promise<string | undefined>,
+  worktreeCwd?: string,
+  stationIsolationDefault?: OrchestrationServiceOptions['resolveStationDefaultWorkspaceIsolation'],
 ): Promise<ProviderSessionStartInput> {
   const rawProjectSlug = input.metadata?.projectSlug;
   const projectSlug =
@@ -2303,6 +2314,7 @@ async function resolveStartSessionCwd(
   // input untouched there rather than failing every project-bound chat on a
   // server-wiring defect the user cannot act on.
   let projectCwd: string | undefined;
+  let projectIsolationDefault: WorkspaceIsolationMode | undefined;
   if (projectSlug && listProjects) {
     const project = listProjects().find((entry) => entry.slug === projectSlug);
     if (!project) {
@@ -2323,6 +2335,7 @@ async function resolveStartSessionCwd(
         `Chat is bound to project '${projectSlug}', which this Station does not have. Reopen the chat under an existing project, or recreate the project.`,
       );
     }
+    projectIsolationDefault = project.defaultWorkspaceIsolation;
     projectCwd = project.workingDirectory
       ? resolve(expandTilde(project.workingDirectory))
       : undefined;
@@ -2344,7 +2357,32 @@ async function resolveStartSessionCwd(
       suppliedCwd = canonicalPath(suppliedCwd);
   }
 
-  const cwd = suppliedCwd ?? projectCwd;
+  const isolation =
+    input.workspaceIsolation?.mode ??
+    (projectSlug && stationIsolationDefault
+      ? resolveWorkspaceIsolationMode(
+          projectIsolationDefault,
+          projectIsolationDefault === undefined
+            ? await stationIsolationDefault()
+            : undefined,
+        )
+      : projectIsolationDefault);
+  let cwd: string | undefined;
+  if (isolation === 'worktree') {
+    cwd = worktreeCwd;
+    if (
+      !cwd ||
+      cwd !== suppliedCwd ||
+      !existsSync(cwd) ||
+      (projectCwd &&
+        (cwd === projectCwd ||
+          (existsSync(projectCwd) &&
+            canonicalPath(cwd) === canonicalPath(projectCwd))))
+    )
+      throw new WorktreeUnavailableError();
+  } else {
+    cwd = suppliedCwd ?? projectCwd;
+  }
   if (!cwd) {
     // archive#1023: never inherit the server process's cwd — on a desktop install
     // that happened to be $HOME, but from a dev checkout or a service it is
@@ -5060,6 +5098,7 @@ export class OrchestrationService {
           async (invokeProvider) => {
             const hasSession = await adapter.hasSession(input.threadId);
             throwIfAborted(input.signal);
+            this.assertConversationWorktreeForTurn(input.threadId);
             await this.authorizedConversationWorkspace(input.threadId);
             assertDispatchCwdUnmoved(startInput, startInput.cwd);
             return invokeProvider(async () => {
@@ -9691,9 +9730,11 @@ export class OrchestrationService {
             confinementPlan: _untrustedConfinementPlan,
             ...publicStartInput
           } = input as ProviderSessionStartInput;
-          const admittedStartWorkspace =
+          const admittedWorktree =
             internal?.foregroundInvocationAdmission?.provisionedWorkspace ??
-            readExecutionWorkspaceBinding(internal?.executionWorkspace) ??
+            readExecutionWorkspaceBinding(internal?.executionWorkspace);
+          const admittedStartWorkspace =
+            admittedWorktree ??
             internal?.receiverExecutionAdmission?.admitted ??
             (await this.retainedSessionAdmittedWorkspace(publicStartInput)) ??
             (await this.adoptedChildAdmittedWorkspace(publicStartInput));
@@ -9718,6 +9759,8 @@ export class OrchestrationService {
             admittedStartWorkspace,
             this.options.resolveProjectSessionDirectory,
             () => this.noProjectChatFolder(publicStartInput.threadId),
+            admittedWorktree?.cwd,
+            this.resolveStationDefaultWorkspaceIsolation,
           );
           // Station #90 lane D (D5): record the Project's local id beside its
           // slug, from this Station's own project list, never from input.
@@ -9737,11 +9780,14 @@ export class OrchestrationService {
           // is bound to), or carry forward the one the conversation's
           // previous session recorded for this same folder. Written after
           // the strip above removed any caller-supplied value.
-          const dispatchCanonicalCwd = context.dispatchCwdAdmission
+          const admittedDispatchCwd = context.dispatchCwdAdmission
             ? context.dispatchCwdAdmission.recheck(
                 ...(await this.dispatchCwdBinding(startInput, internal)),
               )
             : this.inheritedDispatchCanonicalCwd(startInput);
+          const dispatchCanonicalCwd = admittedWorktree
+            ? canonicalPath(admittedWorktree.cwd)
+            : admittedDispatchCwd;
           if (dispatchCanonicalCwd !== undefined) {
             startInput = {
               ...startInput,
@@ -10116,11 +10162,6 @@ export class OrchestrationService {
                     const binding = context.dispatchCwdAdmission
                       ? await this.dispatchCwdBinding(input, internal)
                       : undefined;
-                    this.assertDispatchCwdAtSpawn(
-                      input,
-                      context.dispatchCwdAdmission,
-                      binding,
-                    );
                     // A canceled detached preparation cannot enter the provider boundary.
                     throwIfAborted(startSignal);
                     return withTenantExecutionContext(
@@ -10153,6 +10194,18 @@ export class OrchestrationService {
                             await receiver?.recheck();
                             throwIfAborted(startSignal);
                             verifyReceiver();
+                            this.assertDispatchCwdAtSpawn(
+                              input,
+                              context.dispatchCwdAdmission,
+                              binding,
+                              Boolean(
+                                internal?.foregroundInvocationAdmission
+                                  ?.provisionedWorkspace ??
+                                  readExecutionWorkspaceBinding(
+                                    internal?.executionWorkspace,
+                                  ),
+                              ),
+                            );
                           },
                           startSignal,
                         ),
@@ -10291,6 +10344,7 @@ export class OrchestrationService {
       },
       publicSession: publicProviderSession,
       isRejectedError: (error) =>
+        error instanceof WorktreeUnavailableError ||
         error instanceof ModelLaunchPlanUnavailableError ||
         // The adapter settled the start itself: the engine refused it and
         // nothing of it is left to inspect.
@@ -10853,6 +10907,7 @@ export class OrchestrationService {
               context?.clientOrigin,
             ),
           );
+          this.assertConversationWorktreeForTurn(submittedInput.threadId);
           await this.authorizedConversationWorkspace(submittedInput.threadId);
           const current = await this.readTurnInstructionContext(
             submittedInput.threadId,
@@ -11698,6 +11753,9 @@ export class OrchestrationService {
                                 turnInput.threadId,
                               )?.id;
                             // Skill and native preparation can outlive the Project binding.
+                            this.assertConversationWorktreeForTurn(
+                              turnInput.threadId,
+                            );
                             await this.authorizedConversationWorkspace(
                               turnInput.threadId,
                             );
@@ -12088,6 +12146,9 @@ export class OrchestrationService {
                     // refuses here instead of executing a portable session
                     // the current offer never authorized.
                     const invokeWithReceiverAdmission = async () => {
+                      this.assertConversationWorktreeForTurn(
+                        turnInput.threadId,
+                      );
                       await this.authorizedConversationWorkspace(
                         turnInput.threadId,
                       );
@@ -12417,6 +12478,16 @@ export class OrchestrationService {
           // pending cancel below still covers a start already past
           // admission, so the answer stays `pending-turn-start`.
           pendingStart?.controller.abort(new EngineStartCancelledError());
+          if (pendingStart?.provisioningWorktree) {
+            this.persistReceipt(receipt);
+            return {
+              receipt,
+              result: {
+                outcome: 'pending-turn-start',
+                threadId: command.threadId,
+              },
+            };
+          }
           // archive#3493 residual 1: mid-materialisation there IS work to
           // cancel — the turn that triggered the start is about to be
           // announced, and the dormant branch would answer `no-active-turn`
@@ -13647,6 +13718,7 @@ export class OrchestrationService {
           // a failed action — and its closed code must survive the wrapper
           // so routes answer the exact 403 (never a 400 with a bare
           // message) and session-turn-boundary receipts stay truthful.
+          error instanceof ContinuationWorkspaceError ||
           error instanceof ReceiverExecutionRefusal ||
           error instanceof TurnIdempotencySettledError ||
           // #2494: a respawn refused for its confinement started nothing.
@@ -13701,6 +13773,7 @@ export class OrchestrationService {
           error instanceof DraftDiscardedError ||
           error instanceof DraftDiscardBusyError ||
           error instanceof RequestEventGuardError ||
+          error instanceof ContinuationWorkspaceError ||
           error instanceof ReceiverExecutionRefusal ||
           error instanceof AttachmentInputUnsupportedError ||
           error instanceof TurnIdempotencySettledError ||
@@ -14246,21 +14319,24 @@ export class OrchestrationService {
 
   /**
    * #2873: the directory a start is bound to, for the dispatch route's scope
-   * decision. `undefined` where Station chose the directory itself: a
-   * workspace it provisioned for this thread (a worktree), or the home
-   * default. A start with no directory at all is left to its engine
+   * decision. A delegated worktree is checked against the Project directory
+   * used to provision it. Other Station-chosen directories may be omitted.
+   * A start with no directory at all is left to its engine
    * connection, so that connection's default is read instead.
    */
   private async dispatchCwdBinding(
     input: ProviderSessionStartInput,
     internal: OrchestrationDispatchInternalOptions | undefined,
   ): Promise<[string | undefined, DispatchCwdOrigin]> {
+    const executionWorkspace = readExecutionWorkspaceBinding(
+      internal?.executionWorkspace,
+    );
     if (
       internal?.foregroundInvocationAdmission?.provisionedWorkspace ??
-      readExecutionWorkspaceBinding(internal?.executionWorkspace) ??
+      executionWorkspace ??
       internal?.receiverExecutionAdmission?.admitted
     )
-      return [undefined, 'session'];
+      return [executionWorkspace?.sourceProjectDirectory, 'session'];
     // Truthiness, as the ACP adapter's own chain (`input.cwd || connection`):
     // an empty `cwd` is no directory, so the connection's default applies.
     if (input.cwd)
@@ -14285,17 +14361,23 @@ export class OrchestrationService {
 
   /**
    * #2873: the last check before an engine is spawned for a new session.
-   * With the route's admission, its decision is run again and must still
-   * name the canonical folder `prepareStart` recorded; without one, a
-   * recorded folder (carried from the conversation's previous session) must
-   * still resolve to itself.
+   * For a provisioned worktree, recheck scope and independently verify the
+   * recorded execution directory. Other scoped starts must still match the
+   * canonical folder recorded during preparation.
    */
   private assertDispatchCwdAtSpawn(
     input: ProviderSessionStartInput,
     admission: DispatchCwdAdmission | undefined,
     binding: [string | undefined, DispatchCwdOrigin] | undefined,
+    provisionedWorktree: boolean,
   ): void {
-    if (!admission || !binding) {
+    if (provisionedWorktree || !admission || !binding) {
+      if (admission && binding) {
+        const [sourceDirectory] = binding;
+        const current = admission.recheck(...binding);
+        if (sourceDirectory !== undefined && current !== sourceDirectory)
+          throw dispatchCwdMovedError(sourceDirectory, current);
+      }
       assertDispatchCwdUnmoved(input, input.cwd);
       return;
     }
@@ -14305,7 +14387,16 @@ export class OrchestrationService {
   }
 
   /** A continuing native turn obtains fresh authority from current Session policy. */
-  async authorizeDurableStationTurn(input: {
+  async authorizeDurableStationTurn(
+    input: Parameters<
+      OrchestrationService['authorizeDurableStationWorkspace']
+    >[0],
+  ): Promise<void> {
+    await this.authorizeDurableStationWorkspace(input);
+    this.assertConversationWorktreeForTurn(input.threadId);
+  }
+
+  private async authorizeDurableStationWorkspace(input: {
     threadId: string;
     turnId: string;
     userId: string;
@@ -14345,7 +14436,7 @@ export class OrchestrationService {
     configurationLease: unknown;
     current: () => boolean;
   }): Promise<NativeOutputTurnContext> {
-    await this.authorizeDurableStationTurn({
+    await this.authorizeDurableStationWorkspace({
       threadId: input.facts.threadId,
       turnId: input.facts.turnId,
       userId: input.userId,
@@ -14375,19 +14466,36 @@ export class OrchestrationService {
     };
   }
 
+  private assertConversationWorktreeForTurn(threadId: string): void {
+    const conversationId =
+      this.options.eventStore?.conversationForSession(threadId)
+        ?.conversationId ?? threadId;
+    const metadata = this.firstStartedMetadataOfThread(conversationId);
+    const isolation = metadata?.workspaceIsolation;
+    if (
+      typeof isolation === 'object' &&
+      isolation !== null &&
+      'mode' in isolation &&
+      isolation.mode === 'worktree' &&
+      !metadata?.worktree
+    )
+      throw legacyWorktreeContinuationRefusal();
+  }
+
   /** Reauthorize the durable conversation coordinate, never a caller-supplied cwd. */
   async authorizedConversationWorkspace(
     threadId: string,
   ): Promise<{ projectSlug: string; cwd: string } | undefined> {
     const store = this.options.eventStore;
     const resolveDirectory = this.options.resolveProjectSessionDirectory;
-    if (!store || !resolveDirectory) return undefined;
+    if (!store) return undefined;
     const conversationId =
       store.conversationForSession(threadId)?.conversationId ?? threadId;
     const metadata = this.firstStartedMetadataOfThread(conversationId);
     const localProjectId = metadata?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
     const projectSlug = metadata?.projectSlug;
     const cwd = store.readSessionByThread(conversationId)?.cwd;
+    if (!resolveDirectory) return undefined;
     if (
       metadata?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] === true &&
       typeof projectSlug === 'string'
@@ -18943,6 +19051,7 @@ export class OrchestrationService {
       invokeSessionStart: (threadId, invoke, input) => {
         const verify = () => {
           throwIfAborted(start.signal);
+          this.assertConversationWorktreeForTurn(threadId);
           if (receiver?.admitted)
             verifyReceiverTurnEffect(
               receiver.admitted,
@@ -19167,11 +19276,29 @@ export class OrchestrationService {
     );
   }
 
+  registerWorktreeStartCancel(
+    threadId: string,
+    userId: string,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    clientTurnId: string | undefined,
+  ): { signal: AbortSignal; release: () => void } {
+    if (this.engineStartCancels.has(threadId))
+      throw new WorktreeUnavailableError(
+        new Error('A start is already pending for this Session.'),
+      );
+    return this.registerEngineStartCancel(
+      threadId,
+      undefined,
+      { userId, tenantExecutionContext },
+      { clientTurnId, provisioningWorktree: true },
+    );
+  }
+
   private registerEngineStartCancel(
     threadId: string,
     signal: AbortSignal | undefined,
     owner?: PendingStartOwner,
-    target: EngineStartTarget = {},
+    target: EngineStartTarget & { provisioningWorktree?: true } = {},
   ): { signal: AbortSignal; release: () => void } {
     const cancel: EngineStartCancel = {
       ...target,
