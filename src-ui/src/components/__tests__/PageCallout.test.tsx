@@ -31,7 +31,9 @@ describe('PageCallout', () => {
     // own <h1>, where a heading either outranks it or lands out of order.
     expect(callout.querySelector('.page-callout__title')?.tagName).toBe('P');
     expect(callout.textContent).toContain('Two minutes.');
-    expect(screen.getByRole('button', { name: 'Open the example' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open the example' }),
+    ).toBeTruthy();
   });
 
   test.each([

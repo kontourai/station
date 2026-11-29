@@ -92,11 +92,11 @@ describe('theme color literals', () => {
     expect(offenders(/rgba\(\s*7,\s*10,\s*16\b/g)).toEqual({});
   });
 
-  test.each([
-    'components/EnginePicker.css',
-    'views/skills-view.css',
-  ])('%s carries no raw color at all', (relative) => {
-    const css = readFileSync(path.join(SRC, relative), 'utf8');
-    expect(findAll(css, RAW_COLOR)).toEqual([]);
-  });
+  test.each(['components/EnginePicker.css', 'views/skills-view.css'])(
+    '%s carries no raw color at all',
+    (relative) => {
+      const css = readFileSync(path.join(SRC, relative), 'utf8');
+      expect(findAll(css, RAW_COLOR)).toEqual([]);
+    },
+  );
 });
