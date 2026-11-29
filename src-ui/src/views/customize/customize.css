@@ -363,6 +363,10 @@
   margin: 0;
 }
 
+.customize-default__tail {
+  white-space: nowrap;
+}
+
 .customize-default__line strong {
   color: var(--k-text);
 }

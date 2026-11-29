@@ -966,11 +966,13 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     );
   });
 
-  test('Change is tied to the words before it by a no-break space', () => {
+  test('Change is one no-wrap unit with the last word of the sentence', () => {
     freshStation();
     render(<CustomizeLanding />);
     const change = screen.getByRole('button', { name: 'Change' });
-    expect(change.previousSibling?.textContent).toBe(' ');
+    const tail = change.parentElement as HTMLElement;
+    expect(tail.className).toBe('customize-default__tail');
+    expect(tail.textContent).toBe('first. Change');
   });
 });
 
@@ -1032,6 +1034,23 @@ describe.skipIf(!chromiumAvailable)(
               width: box.width,
             };
           });
+          // Narrow the sentence to exactly the width of its words, so that
+          // Change has to go to a new line unless it is tied to the last word.
+          const line = document.querySelector<HTMLElement>(
+            '.customize-default__line',
+          );
+          const changeButton = line?.querySelector<HTMLElement>(
+            '.customize-default__change',
+          );
+          if (line && changeButton) {
+            const wordsOnly = document.createRange();
+            wordsOnly.setStartBefore(line.firstChild as Node);
+            wordsOnly.setEndBefore(changeButton);
+            line.style.display = 'block';
+            line.style.width = 'max-content';
+            const wide = wordsOnly.getBoundingClientRect().width;
+            line.style.width = `${Math.ceil(wide) + 2}px`;
+          }
           const change = document.querySelector<HTMLElement>(
             '.customize-default__change',
           );

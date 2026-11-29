@@ -19,6 +19,44 @@ import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
 import { resolveAgentExecution } from '../../utils/execution';
 import { log } from '../../utils/logger';
 
+interface Segment {
+  text: string;
+  strong?: boolean;
+}
+
+function Words({ segment }: { segment: Segment }) {
+  return segment.strong ? <strong>{segment.text}</strong> : segment.text;
+}
+
+/**
+ * The sentence's segments split before its last word: what may wrap, and the
+ * last word (with the punctuation after it), which stays with Change.
+ */
+function splitLastWord(segments: Segment[]): {
+  head: Segment[];
+  tail: Segment[];
+} {
+  const head: Segment[] = [];
+  const tail: Segment[] = [];
+  let found = false;
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index];
+    if (found) {
+      head.unshift(segment);
+      continue;
+    }
+    const space = segment.text.lastIndexOf(' ');
+    if (space < 0) {
+      tail.unshift(segment);
+      continue;
+    }
+    found = true;
+    head.unshift({ ...segment, text: segment.text.slice(0, space + 1) });
+    tail.unshift({ ...segment, text: segment.text.slice(space + 1) });
+  }
+  return { head, tail };
+}
+
 /**
  * "New chats start on …": the Agent Station has recorded as the default for
  * new chats, and why, with a way to change it. It reads what is stored. A
@@ -62,33 +100,47 @@ export function NewChatDefaultLine() {
       ? `${current.name} · ${modelLabel}`
       : current?.name;
 
-  return (
-    <div className="customize-default">
-      <p className="customize-default__line">
-        {current ? (
-          <>
-            New chats start on <strong>{named}</strong>
-            {!canStart
+  const { head, tail } = splitLastWord(
+    current
+      ? [
+          { text: 'New chats start on ' },
+          { text: named ?? '', strong: true },
+          {
+            text: !canStart
               ? ", which can't start right now."
               : stored.reason === 'first-signed-in'
                 ? ' because it was signed in first.'
-                : '.'}
-          </>
-        ) : (
-          'The Agent new chats start on is no longer here.'
-        )}
-        {/* A no-break space keeps Change with the words before it, so a phone
-            never leaves it alone on a line. */}
-        &nbsp;
-        {choices.length > 0 && !choosing ? (
-          <button
-            type="button"
-            className="customize-default__change"
-            onClick={() => setChoosing(true)}
-          >
-            Change
-          </button>
-        ) : null}
+                : '.',
+          },
+        ]
+      : [{ text: 'The Agent new chats start on is no longer here.' }],
+  );
+
+  return (
+    <div className="customize-default">
+      <p className="customize-default__line">
+        {head.map((segment, index) => (
+          <Words key={`${index}-${segment.text}`} segment={segment} />
+        ))}
+        {/* The last word and Change are one unit that cannot wrap apart, so a
+            phone never leaves Change alone on a line. */}
+        <span className="customize-default__tail">
+          {tail.map((segment, index) => (
+            <Words key={`${index}-${segment.text}`} segment={segment} />
+          ))}
+          {choices.length > 0 && !choosing ? (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="customize-default__change"
+                onClick={() => setChoosing(true)}
+              >
+                Change
+              </button>
+            </>
+          ) : null}
+        </span>
       </p>
       {choosing ? (
         <div className="customize-default__choose">
