@@ -983,13 +983,13 @@ test.describe('keyboard End with virtualized history', () => {
               2,
             );
             await expect(newest).toBeVisible();
-            const screenshot = testInfo.outputPath(
-              `keyboard-end-${width}-${colorScheme}.png`,
-            );
-            await page.screenshot({ path: screenshot });
+            const screenshotName = `keyboard-end-${width}-${colorScheme}.png`;
+            await page.screenshot({
+              path: testInfo.outputPath(screenshotName),
+            });
             await testInfo.attach(`keyboard-end-${width}-${colorScheme}`, {
               contentType: 'image/png',
-              path: screenshot,
+              path: testInfo.outputPath(screenshotName),
             });
           }
         }
