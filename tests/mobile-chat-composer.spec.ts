@@ -2198,8 +2198,16 @@ test('switches between mobile tasks and restores the exact active chat context',
             json({
               success: true,
               data: [
-                { role: 'user', content: 'Transcript fixture 0: prompt.' },
-                { role: 'assistant', content: 'Delegated review is ready.' },
+                {
+                  role: 'user',
+                  parts: [
+                    { type: 'text', text: 'Transcript fixture 0: prompt.' },
+                  ],
+                },
+                {
+                  role: 'assistant',
+                  parts: [{ type: 'text', text: 'Delegated review is ready.' }],
+                },
               ],
             }),
           )
