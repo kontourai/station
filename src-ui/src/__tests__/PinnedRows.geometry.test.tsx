@@ -234,15 +234,28 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
           right: Math.round(r.right),
           lineHeight: getComputedStyle(t).lineHeight,
           fontSize: getComputedStyle(t).fontSize,
+          // The token as this page resolves it, read on the same element.
+          leadingToken: getComputedStyle(t)
+            .getPropertyValue('--k-leading-normal')
+            .trim(),
         };
       });
       expect(reason.display).toBe('block');
       expect(reason.left).toBeGreaterThanOrEqual(0);
       expect(reason.right).toBeLessThanOrEqual(390);
-      // P2: the leading is the token's, not a literal 1.4.
-      expect(reason.lineHeight).not.toBe(
-        String(Math.round(parseFloat(reason.fontSize) * 1.4 * 100) / 100) +
-          'px',
+      // P2: the leading is the token's resolved value. The token must exist
+      // here (an undefined one would silently fall back to the inherited
+      // leading and make any comparison with a literal pass), and the
+      // tooltip's computed line-height must be exactly that value times its
+      // font size.
+      expect(
+        reason.leadingToken,
+        '--k-leading-normal resolves to nothing on this page',
+      ).not.toBe('');
+      expect(Number.isFinite(parseFloat(reason.leadingToken))).toBe(true);
+      expect(parseFloat(reason.lineHeight)).toBeCloseTo(
+        parseFloat(reason.leadingToken) * parseFloat(reason.fontSize),
+        1,
       );
       // M2: hovering an unavailable header Unpin changes neither border nor
       // fill. An available secondary button beside it is the proof that the
