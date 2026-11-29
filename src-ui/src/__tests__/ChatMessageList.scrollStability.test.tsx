@@ -4,6 +4,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../contexts/AgentsContext', () => ({
@@ -113,6 +114,19 @@ function session(messageCount = 10) {
 }
 
 type Props = Partial<Parameters<typeof ChatMessageList>[0]>;
+
+function DisclosureRow({ content }: { content?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}
+    >
+      {content}
+    </button>
+  );
+}
 
 function renderList(props: Props = {}) {
   const base = session();
@@ -364,6 +378,36 @@ describe('Scroll to bottom', () => {
     },
   );
 
+  test.each(['nested control', 'prevented key'])(
+    'End respects a %s',
+    (target) => {
+      const { scroller } = renderList({
+        renderOverride: (message, index) =>
+          index === 0 ? (
+            <input aria-label="Transcript form value" />
+          ) : (
+            <>{message.content}</>
+          ),
+      });
+      readerScrollsTo(scroller, 1_300);
+      const event = new KeyboardEvent('keydown', {
+        key: 'End',
+        bubbles: true,
+        cancelable: true,
+      });
+      if (target === 'prevented key') event.preventDefault();
+      fireEvent(
+        target === 'nested control'
+          ? screen.getByRole('textbox', { name: 'Transcript form value' })
+          : scroller,
+        event,
+      );
+      advanceFrames(1_000);
+      expect(scroller.scrollTop).toBe(1_300);
+      expect(scrollToBottomButton()).not.toBeNull();
+    },
+  );
+
   test('reduced motion lands at once', () => {
     stubMotion(true);
     const { scroller } = renderList();
@@ -465,51 +509,62 @@ describe('Scroll to bottom', () => {
     expect(scroller.scrollTop).toBe(400);
   });
 
-  test('a followed message link releases its hold when the reader asks for the bottom', () => {
-    stubMotion(false);
-    // jsdom lays nothing out; the reveal's own centreing is not under test.
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    // A deep link into one message (a notification link, a quoted jump):
-    // its reveal holds the transcript on that message, "scrolled up".
-    window.location.hash = '#station-message=abc';
-    const { scroller, geometry, base, rerender } = renderList();
-    expect(scrollToBottomButton()).not.toBeNull();
-    fireEvent.click(scrollToBottomButton()!);
-    advanceFrames(1_000);
-    expect(scroller.scrollTop).toBe(2_000);
-    // Asking for the latest is "going elsewhere": the link stops holding.
-    expect(window.location.hash).toBe('');
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    // The next settled message follows, instead of yanking the reader back
-    // to the linked message and re-raising the control.
-    geometry.scrollHeight = 2_500;
-    rerender({
-      activeSession: {
-        ...base,
-        messages: [
-          ...base.messages,
-          { role: 'assistant', content: 'new answer', timestamp: 11 },
-        ],
-      },
-    });
-    expect(scrollToBottomButton()).toBeNull();
-    expect(scroller.scrollTop).toBe(2_500);
-  });
+  test.each(['Scroll to bottom', 'End'])(
+    'a followed message link releases its hold for %s',
+    (command) => {
+      stubMotion(false);
+      // jsdom lays nothing out; the reveal's own centreing is not under test.
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      // A deep link into one message (a notification link, a quoted jump):
+      // its reveal holds the transcript on that message, "scrolled up".
+      window.location.hash = '#station-message=abc';
+      const { scroller, geometry, base, rerender } = renderList();
+      expect(scrollToBottomButton()).not.toBeNull();
+      if (command === 'End') fireEvent.keyDown(scroller, { key: 'End' });
+      else fireEvent.click(scrollToBottomButton()!);
+      advanceFrames(1_000);
+      expect(scroller.scrollTop).toBe(2_000);
+      // Asking for the latest is "going elsewhere": the link stops holding.
+      expect(window.location.hash).toBe('');
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      // The next settled message follows, instead of yanking the reader back
+      // to the linked message and re-raising the control.
+      geometry.scrollHeight = 2_500;
+      rerender({
+        activeSession: {
+          ...base,
+          messages: [
+            ...base.messages,
+            { role: 'assistant', content: 'new answer', timestamp: 11 },
+          ],
+        },
+      });
+      expect(scrollToBottomButton()).toBeNull();
+      expect(scroller.scrollTop).toBe(2_500);
+    },
+  );
 });
 
 describe('content that grows after the pin', () => {
-  test('a pinned transcript follows a row that grows after it rendered', () => {
-    const { scroller, geometry } = renderList();
-    scroller.scrollTop = 1_600;
-    fireEvent.scroll(scroller);
-    // The Markdown renderer replaces a row's readable source: the content
-    // grows, the scroller's own box does not.
-    geometry.scrollHeight = 2_600;
-    deliverResize(scroller.querySelector('.chat-message-anchor')!);
-    expect(scroller.scrollTop).toBe(2_600);
-    expect(scrollToBottomButton()).toBeNull();
-  });
+  test.each(['resize', 'scroll before resize'])(
+    'a pinned transcript follows late row growth delivered by %s',
+    (delivery) => {
+      const { scroller, geometry } = renderList();
+      scroller.scrollTop = 1_600;
+      fireEvent.scroll(scroller);
+      // The Markdown renderer replaces a row's readable source: the content
+      // grows, the scroller's own box does not.
+      geometry.scrollHeight = 2_600;
+      if (delivery === 'scroll before resize') fireEvent.scroll(scroller);
+      else deliverResize(scroller.querySelector('.chat-message-anchor')!);
+      expect(scroller.scrollTop).toBe(2_600);
+      expect(scrollToBottomButton()).toBeNull();
+      deliverResize(scroller.querySelector('.chat-message-anchor')!);
+      expect(scroller.scrollTop).toBe(2_600);
+      expect(scrollToBottomButton()).toBeNull();
+    },
+  );
 
   test('a reader keeps their row when a row above it grows', () => {
     const { scroller, geometry } = renderList();
@@ -696,9 +751,7 @@ describe('a finger on the transcript', () => {
   const withDisclosure = {
     renderOverride: (message: { content?: string }, index: number) =>
       index === 9 ? (
-        <button type="button" aria-expanded="false">
-          {message.content}
-        </button>
+        <DisclosureRow content={message.content} />
       ) : (
         <>{message.content}</>
       ),
@@ -714,56 +767,85 @@ describe('a finger on the transcript', () => {
     return last;
   }
 
-  test('a row the reader opens near the end opens in place', () => {
-    const { scroller, geometry, base, rerender } = renderList(withDisclosure);
-    vi.advanceTimersByTime(2_000);
-    scroller.scrollTop = 1_600;
-    fireEvent.scroll(scroller);
-    // A press on the last row's disclosure expands it: content grows below.
-    fireEvent.pointerDown(screen.getByRole('button', { expanded: false }), {
-      pointerType: 'mouse',
-      button: 0,
-    });
-    fireEvent.pointerUp(window, { pointerType: 'mouse' });
-    // Past the press's own scroll grace: only the interaction window holds.
-    vi.advanceTimersByTime(500);
-    geometry.scrollHeight = 2_300;
-    deliverResize(lastRowGrowsTo(scroller, 400));
-    expect(scroller.scrollTop).toBe(1_600);
-    // What it opened can finish rendering well after the interaction (a
-    // code-split detail): the reader's row still stays where it is.
-    vi.advanceTimersByTime(2_000);
-    geometry.scrollHeight = 2_400;
-    deliverResize(lastRowGrowsTo(scroller, 500));
-    expect(scroller.scrollTop).toBe(1_600);
-    // A new answer arriving while held is not followed either.
-    geometry.scrollHeight = 2_500;
-    const answer = { role: 'assistant' as const, timestamp: 99 };
-    rerender({
-      ...withDisclosure,
-      activeSession: {
-        ...base,
-        messages: [...base.messages, { ...answer, content: 'a new answer' }],
-      },
-    });
-    expect(scroller.scrollTop).toBe(1_600);
-    // Back at the end, new content is followed again.
-    scroller.scrollTop = 2_500 - geometry.clientHeight;
-    fireEvent.scroll(scroller);
-    geometry.scrollHeight = 2_700;
-    rerender({
-      ...withDisclosure,
-      activeSession: {
-        ...base,
-        messages: [
-          ...base.messages,
-          { ...answer, content: 'a new answer' },
-          { ...answer, content: 'another answer', timestamp: 100 },
-        ],
-      },
-    });
-    expect(scroller.scrollTop).toBe(2_700);
-  });
+  test.each([
+    ['resize', 'return to end'],
+    ['scroll before resize', 'return to end'],
+    ['resize', 'close row'],
+    ['scroll before resize', 'close row'],
+  ])(
+    'a row the reader opens near the end stays in place with %s, then %s',
+    (delivery, ending) => {
+      const { scroller, geometry, base, rerender } = renderList(withDisclosure);
+      vi.advanceTimersByTime(2_000);
+      scroller.scrollTop = 1_600;
+      fireEvent.scroll(scroller);
+      // A press on the last row's disclosure expands it: content grows below.
+      fireEvent.pointerDown(screen.getByRole('button', { expanded: false }), {
+        pointerType: 'mouse',
+        button: 0,
+      });
+      fireEvent.pointerUp(window, { pointerType: 'mouse' });
+      fireEvent.click(screen.getByRole('button', { expanded: false }));
+      // Past the press's own scroll grace: only the interaction window holds.
+      vi.advanceTimersByTime(600);
+      geometry.scrollHeight = 2_300;
+      const expandedRow = lastRowGrowsTo(scroller, 400);
+      if (delivery === 'scroll before resize') {
+        fireEvent.scroll(scroller);
+        expect(scroller.scrollTop).toBe(1_600);
+      }
+      deliverResize(expandedRow);
+      expect(scroller.scrollTop).toBe(1_600);
+      // What it opened can finish rendering well after the interaction (a
+      // code-split detail): the reader's row still stays where it is.
+      vi.advanceTimersByTime(2_000);
+      geometry.scrollHeight = 2_400;
+      deliverResize(lastRowGrowsTo(scroller, 500));
+      expect(scroller.scrollTop).toBe(1_600);
+      if (ending === 'close row') {
+        const toggle = screen.getByRole('button', { expanded: true });
+        fireEvent.pointerDown(toggle, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(window, { pointerType: 'mouse' });
+        fireEvent.click(toggle);
+        geometry.scrollHeight = 2_000;
+        deliverResize(lastRowGrowsTo(scroller, 100));
+        vi.advanceTimersByTime(2_000);
+        geometry.scrollHeight = 2_100;
+        deliverResize(lastRowGrowsTo(scroller, 200));
+        expect(scroller.scrollTop).toBe(2_100);
+        expect(scrollToBottomButton()).toBeNull();
+        return;
+      }
+      // A new answer arriving while held is not followed either.
+      geometry.scrollHeight = 2_500;
+      const answer = { role: 'assistant' as const, timestamp: 99 };
+      rerender({
+        ...withDisclosure,
+        activeSession: {
+          ...base,
+          messages: [...base.messages, { ...answer, content: 'a new answer' }],
+        },
+      });
+      expect(scroller.scrollTop).toBe(1_600);
+      // Back at the end, new content is followed again.
+      fireEvent.wheel(scroller, { deltaY: 500 });
+      scroller.scrollTop = 2_500 - geometry.clientHeight;
+      fireEvent.scroll(scroller);
+      geometry.scrollHeight = 2_700;
+      rerender({
+        ...withDisclosure,
+        activeSession: {
+          ...base,
+          messages: [
+            ...base.messages,
+            { ...answer, content: 'a new answer' },
+            { ...answer, content: 'another answer', timestamp: 100 },
+          ],
+        },
+      });
+      expect(scroller.scrollTop).toBe(2_700);
+    },
+  );
 
   test('untouched late growth is followed, after an incidental press too', () => {
     const { scroller, geometry } = renderList(withDisclosure);
@@ -776,8 +858,10 @@ describe('a finger on the transcript', () => {
       button: 0,
     });
     fireEvent.pointerUp(window, { pointerType: 'mouse' });
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(600);
     geometry.scrollHeight = 2_300;
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(1_600);
     deliverResize(lastRowGrowsTo(scroller, 400));
     // Inside the interaction window nothing moves...
     expect(scroller.scrollTop).toBe(1_600);

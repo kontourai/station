@@ -1,0 +1,9 @@
+{
+  "revision": "68f56a014db8f4e7f94b4cee13663b98dde26942",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed screenshot-only follow-up after e7668fd: page.screenshot and attachment resolve the same testInfo.outputPath(screenshotName) directly, satisfying the screenshot ownership policy without changing the keyboard journey, corpus, assertions or captured states. verification-policy-gate and fixture policy passed after the repair; prior 16-test production audit remains behavior evidence for unchanged scenario, not the final screenshot-call bytes.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed screenshot-only follow-up after e7668fd: page.screenshot and attachment resolve the same testInfo.outputPath(screenshotName) directly, satisfying the screenshot ownership policy without changing the keyboard journey, corpus, assertions or captured states. verification-policy-gate and fixture policy passed after the repair; prior 16-test production audit remains behavior evidence for unchanged scenario, not the final screenshot-call bytes.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

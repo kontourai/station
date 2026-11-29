@@ -191,3 +191,22 @@
   width: var(--k-space-3);
   height: var(--k-space-3);
 }
+
+/* On a phone the header's second line names the parent; the dock's own
+   "Subagent of …" row under the header is gone (ChildChatNavigation). */
+.chat-dock__mobile-header--child
+  .chat-dock__mobile-identity-lines:has(.chat-dock__mobile-child-origin) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+.chat-dock__mobile-child-origin {
+  display: block;
+  overflow: hidden;
+  padding-inline-start: var(--touch-target-min, 44px);
+  margin-top: -6px;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

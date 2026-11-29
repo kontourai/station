@@ -196,8 +196,8 @@
     },
     {
       "id": "experimental-sheet-gestures",
-      "label": "Sheet gestures preview",
-      "help": "Opt in to phone sheet handles and swipe-to-reveal Snooze and Mark done in Chats.",
+      "label": "Swipe actions preview",
+      "help": "Swipe rows in Chats and notifications to reveal Snooze and Mark done.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-sheet-gestures",

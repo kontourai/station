@@ -4,6 +4,12 @@
 // `activeChatsStore` for the existing provider-background-subagent
 // registry) and recomputes the merged selector only when either snapshot
 // actually changes.
+import {
+  type ChildWorkItem,
+  type ChildWorkRegistryState,
+  childWorkKey,
+} from '@kontourai/station-contracts/child-work';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
 import {
@@ -20,6 +26,7 @@ import {
   stationProviderTasks,
 } from '../contexts/background-tasks-store';
 import { childWorkGlobalStore } from '../contexts/child-work-global-store';
+import { withReportedChildWork } from '../workspace-panes/agents/reportedChildWork';
 
 const EMPTY_VIEW: ChatBackgroundTasksView = { running: [], finished: [] };
 
@@ -220,9 +227,44 @@ export function useChatStoreKey(chatId: string | null): string | null {
 }
 
 /** Running-count only, for the entry-point badge. */
+/**
+ * The chat's running engine subagents: those the stream bound to this chat,
+ * plus those its own session record reports that this window never saw
+ * (`withReportedChildWork`), each once.
+ */
+function chatProviderItems(
+  state: ReturnType<typeof backgroundTasksStore.getSnapshot>,
+  registry: ChildWorkRegistryState,
+  chatThreadId: string,
+  reported:
+    | Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'>
+    | null
+    | undefined,
+): ChildWorkItem[] {
+  if (!reported)
+    return selectStationProviderItems(state, registry, chatThreadId);
+  const merged = withReportedChildWork(registry, [reported]);
+  const bound = selectStationProviderItems(state, merged, chatThreadId);
+  const seen = new Set(bound.map(childWorkKey));
+  const own = Object.values(merged.items).filter(
+    (item) =>
+      item.producer === 'engine-subagent' &&
+      item.status === 'running' &&
+      item.reporterThreadId === reported.threadId &&
+      !seen.has(childWorkKey(item)),
+  );
+  return [...bound, ...own];
+}
+
 export function useChatBackgroundTasksRunningCount(
   chatThreadId: string | null,
   source?: StationStateSource,
+  /**
+   * The chat's own session record: subagents it reports count even when
+   * this window never saw them start (the same merge the status pill and
+   * the Agents pane read), so the counts never disagree.
+   */
+  reported?: Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'> | null,
 ): number {
   let apiBase =
     typeof source === 'object' ? stationPartitionKey(source) : source;
@@ -238,14 +280,15 @@ export function useChatBackgroundTasksRunningCount(
       apiBase === undefined
         ? activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks
         : stationProviderTasks(
-            selectStationProviderItems(
+            chatProviderItems(
               backgroundTasksStore.getSnapshot(apiBase),
               childWorkGlobalStore.getPartition(apiBase).registry,
               chatThreadId,
+              reported,
             ),
           ),
     ).running.length;
-  }, [chatThreadId, apiBase]);
+  }, [chatThreadId, apiBase, reported]);
   const subscribe = useCallback(
     (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
     [apiBase],

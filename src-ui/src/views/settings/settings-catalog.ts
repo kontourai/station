@@ -351,7 +351,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'experimental-sheet-gestures',
-    title: 'Sheet gestures preview',
+    title: 'Swipe actions preview',
     section: 'developer-tools',
     conditional: 'developer',
     configKeys: ['experimentalSheetGesturesEnabled'],

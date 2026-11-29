@@ -78,6 +78,7 @@ import {
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
 } from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
@@ -5305,6 +5306,18 @@ export function createOrchestrationRoutes(
           },
           429,
         );
+      if (errorCode(error) === RESOURCE_ENGINE_START_CAPACITY_CODE) {
+        return c.json(
+          {
+            success: false,
+            error:
+              'Another engine is already starting. Try again after it settles.',
+            code: RESOURCE_ENGINE_START_CAPACITY_CODE,
+            ...providerFailure('busy', 'refused'),
+          },
+          503,
+        );
+      }
       const refused =
         delegationRefusal(c, error) ?? dispatchCwdRefusalFor(c, error);
       if (refused) return refused;
