@@ -3845,7 +3845,7 @@ for (const viewport of [
     // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Agent & model']) {
+    for (const name of ['New chat', 'Chats', 'Chat settings']) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -3865,13 +3865,15 @@ for (const viewport of [
     );
     await moreActions.click();
     await mobileActions
-      .getByRole('menuitem', { name: 'Agent & model' })
+      .getByRole('menuitem', { name: 'Chat settings', exact: true })
       .click();
-    await expect(
-      page.getByText('Agent & model', { exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('Agent & model', { exact: true })).toBeHidden();
+    const settings = page.getByRole('dialog', {
+      name: 'Chat settings',
+      exact: true,
+    });
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     const selectedModel = await runSetupControl(page, (panel) =>
