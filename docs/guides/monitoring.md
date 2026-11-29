@@ -8,6 +8,10 @@ Station has three separate measurement paths:
 | OTel metrics and traces | OpenTelemetry SDK → configured collector | Saved collector address or `OTEL_EXPORTER_OTLP_ENDPOINT`, subject to SDK configuration and persisted installation identity |
 | Product-usage telemetry | Independent publisher sinks owned by `UsageTelemetryService` | A configured address and resolved tier; Lite requires shown notice, Full requires that publisher's current disclosure receipt |
 
+For local database capacity, use the [database storage report](../user/settings.md#inspect-database-storage).
+It records daily file sizes on the Station and keeps report data outside all
+three measurement paths above.
+
 Full product observations use the disclosed v1 envelope: stable retry IDs, producer
 times, inventory revision and allowlisted immutable build attribution on every
 event. Full product telemetry is pseudonymous: its installation hash rotates

@@ -104,6 +104,7 @@ import { SettingsPageRow as PageRow } from './settings/SettingsPageRow';
 import { SettingsSection as Section } from './settings/SettingsSection';
 import { StationConfigSection } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
+import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
 import {
   formatSettingsMessage,
@@ -1403,6 +1404,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     title="Diagnostics"
                     id="section-diagnostics"
                   >
+                    {isOperator && (
+                      <StorageReportPanel apiBase={currentApiBase} />
+                    )}
                     <PageRow
                       {...settingsRow('diagnostics-bundle')}
                       description="Redacted health, configuration, and recent logs when logging is enabled."
