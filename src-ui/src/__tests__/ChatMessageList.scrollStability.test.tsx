@@ -364,6 +364,36 @@ describe('Scroll to bottom', () => {
     },
   );
 
+  test.each(['nested control', 'prevented key'])(
+    'End respects a %s',
+    (target) => {
+      const { scroller } = renderList({
+        renderOverride: (message, index) =>
+          index === 0 ? (
+            <input aria-label="Transcript form value" />
+          ) : (
+            <>{message.content}</>
+          ),
+      });
+      readerScrollsTo(scroller, 1_300);
+      const event = new KeyboardEvent('keydown', {
+        key: 'End',
+        bubbles: true,
+        cancelable: true,
+      });
+      if (target === 'prevented key') event.preventDefault();
+      fireEvent(
+        target === 'nested control'
+          ? screen.getByRole('textbox', { name: 'Transcript form value' })
+          : scroller,
+        event,
+      );
+      advanceFrames(1_000);
+      expect(scroller.scrollTop).toBe(1_300);
+      expect(scrollToBottomButton()).not.toBeNull();
+    },
+  );
+
   test('reduced motion lands at once', () => {
     stubMotion(true);
     const { scroller } = renderList();
@@ -465,37 +495,41 @@ describe('Scroll to bottom', () => {
     expect(scroller.scrollTop).toBe(400);
   });
 
-  test('a followed message link releases its hold when the reader asks for the bottom', () => {
-    stubMotion(false);
-    // jsdom lays nothing out; the reveal's own centreing is not under test.
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    // A deep link into one message (a notification link, a quoted jump):
-    // its reveal holds the transcript on that message, "scrolled up".
-    window.location.hash = '#station-message=abc';
-    const { scroller, geometry, base, rerender } = renderList();
-    expect(scrollToBottomButton()).not.toBeNull();
-    fireEvent.click(scrollToBottomButton()!);
-    advanceFrames(1_000);
-    expect(scroller.scrollTop).toBe(2_000);
-    // Asking for the latest is "going elsewhere": the link stops holding.
-    expect(window.location.hash).toBe('');
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    // The next settled message follows, instead of yanking the reader back
-    // to the linked message and re-raising the control.
-    geometry.scrollHeight = 2_500;
-    rerender({
-      activeSession: {
-        ...base,
-        messages: [
-          ...base.messages,
-          { role: 'assistant', content: 'new answer', timestamp: 11 },
-        ],
-      },
-    });
-    expect(scrollToBottomButton()).toBeNull();
-    expect(scroller.scrollTop).toBe(2_500);
-  });
+  test.each(['Scroll to bottom', 'End'])(
+    'a followed message link releases its hold for %s',
+    (command) => {
+      stubMotion(false);
+      // jsdom lays nothing out; the reveal's own centreing is not under test.
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      // A deep link into one message (a notification link, a quoted jump):
+      // its reveal holds the transcript on that message, "scrolled up".
+      window.location.hash = '#station-message=abc';
+      const { scroller, geometry, base, rerender } = renderList();
+      expect(scrollToBottomButton()).not.toBeNull();
+      if (command === 'End') fireEvent.keyDown(scroller, { key: 'End' });
+      else fireEvent.click(scrollToBottomButton()!);
+      advanceFrames(1_000);
+      expect(scroller.scrollTop).toBe(2_000);
+      // Asking for the latest is "going elsewhere": the link stops holding.
+      expect(window.location.hash).toBe('');
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      // The next settled message follows, instead of yanking the reader back
+      // to the linked message and re-raising the control.
+      geometry.scrollHeight = 2_500;
+      rerender({
+        activeSession: {
+          ...base,
+          messages: [
+            ...base.messages,
+            { role: 'assistant', content: 'new answer', timestamp: 11 },
+          ],
+        },
+      });
+      expect(scrollToBottomButton()).toBeNull();
+      expect(scroller.scrollTop).toBe(2_500);
+    },
+  );
 });
 
 describe('content that grows after the pin', () => {
