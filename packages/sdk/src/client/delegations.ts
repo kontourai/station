@@ -439,6 +439,7 @@ export interface DelegatedTaskSnapshot {
   status:
     | 'queued'
     | 'running'
+    | 'stalled'
     | 'needs_input'
     | 'review_pending'
     | 'blocked'
