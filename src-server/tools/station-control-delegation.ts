@@ -82,6 +82,10 @@ import {
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import {
+  PARALLEL_WRITER_REFUSED_CODE,
+  type ParallelWriterDecision,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   type ApprovalDecision,
   fetchApprovalContentBinding,
   getAgent,
@@ -138,6 +142,8 @@ import {
   isCreateRequestHandle,
   markCreateRequestStarting,
   recordCreateRequestStartResult,
+  reservedParallelWriterIsolation,
+  reserveParallelWriterIsolation,
   runDelegationCreate,
 } from '../services/orchestration/create-request-claims.js';
 import {
@@ -636,6 +642,7 @@ interface ResolvedDelegationProject {
 }
 
 export interface DelegatedTaskHandle {
+  parallelWriterDecision?: ParallelWriterDecision;
   turnId?: string;
   clientTurnId?: string;
   /** Durable conversation identity; `taskId` is the legacy compatibility alias. */
@@ -6401,6 +6408,17 @@ export async function delegateTask(
       : undefined;
     let discardUnstartedWorktree: (() => Promise<void>) | undefined;
     let releaseWorktreeStart: (() => void) | undefined;
+    const startsAsWriter = !(
+      (resolved.provider === 'opencode' &&
+        resolved.modelOptions?.mode === 'plan') ||
+      (resolved.provider === 'claude' &&
+        resolved.modelOptions?.permissionMode === 'plan')
+    );
+    const sharedProject =
+      resolved.workspace?.kind === 'project' &&
+      resolved.workspace.workspaceIsolation.mode === 'shared'
+        ? resolved.workspace
+        : undefined;
     const create = async (
       sessionId: string,
       canAdoptUnstartedWorktree: boolean,
@@ -6497,17 +6515,80 @@ export async function delegateTask(
           );
         }
       }
+      const session = await orchestrationService.readSession(
+        sessionId,
+        readAuthority,
+        SESSION_BINDING_EVENTS,
+      );
+      // Stage refusals take precedence over admission as another writer.
       fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
+      const attachments = input.stagedFiles?.resolve(fileBinding);
+      let workspace = resolved.workspace;
+      let parallelWriterDecision =
+        !session && canAdoptUnstartedWorktree
+          ? reservedParallelWriterIsolation()
+          : undefined;
+      let activeWriters: string[] = [];
+      if (
+        !session &&
+        startsAsWriter &&
+        sharedProject &&
+        orchestrationService.findActiveWorkspaceWriters
+      ) {
+        const policy = await orchestrationService.projectParallelWriterPolicy(
+          sharedProject.projectSlug,
+        );
+        activeWriters = orchestrationService.findActiveWorkspaceWriters(
+          sharedProject.cwd,
+          new Set([sessionId, input.createRequestCallerSessionId ?? '']),
+        );
+        if (activeWriters.length > 0) {
+          if (policy === 'refuse') {
+            const reason =
+              'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
+            for (const id of activeWriters)
+              orchestrationService.recordParallelWriterDecision(id, {
+                policy,
+                reason,
+              });
+            throw Object.assign(new Error(reason), {
+              code: PARALLEL_WRITER_REFUSED_CODE,
+            });
+          }
+          parallelWriterDecision ??= {
+            policy,
+            reason:
+              policy === 'isolate'
+                ? 'Own worktree: another agent is writing in this folder'
+                : 'Shared folder warning: another agent is writing in this folder',
+          };
+        }
+        if (parallelWriterDecision?.policy === 'isolate') {
+          if (attachments)
+            throw Object.assign(
+              new Error(
+                'Project folder busy: another writer requires a separate worktree, which cannot receive staged delegation files.',
+              ),
+              { code: PARALLEL_WRITER_REFUSED_CODE },
+            );
+          workspace = {
+            ...sharedProject,
+            workspaceIsolation: {
+              ...sharedProject.workspaceIsolation,
+              mode: 'worktree',
+            },
+          };
+        }
+      }
       let delegatePrompt = input.prompt;
-      if (input.stagedFiles) {
+      if (attachments) {
         if (!resolvedCwd)
           throw new DelegationFileRefusal('delegation_files_unsupported');
         if (
-          resolved.workspace?.kind === 'project' &&
-          resolved.workspace.workspaceIsolation.mode !== 'shared'
+          workspace?.kind === 'project' &&
+          workspace.workspaceIsolation.mode !== 'shared'
         )
           throw new DelegationFileRefusal('delegation_files_unsupported');
-        const attachments = input.stagedFiles.resolve(fileBinding);
         input.dispatchCwdAdmission?.recheck(resolvedCwd, 'session');
         workspaceFiles = await materializeDelegationFiles(
           resolvedCwd,
@@ -6520,11 +6601,6 @@ export async function delegateTask(
           ...handleFor(input, target, project, sessionId),
           target: bindingTarget,
         });
-      const session = await orchestrationService.readSession(
-        sessionId,
-        readAuthority,
-        SESSION_BINDING_EVENTS,
-      );
       if (session) {
         assertSessionBinding(
           session,
@@ -6585,7 +6661,6 @@ export async function delegateTask(
         // check — and only "when checked": nothing fences later writers.
         if (preparedWorkspace)
           preparationReceipt = await checkPreparedCheckout();
-        const workspace = resolved.workspace;
         let startCwd = resolvedCwd;
         let startSignal = group?.signal;
         let worktree: Awaited<
@@ -6619,6 +6694,8 @@ export async function delegateTask(
             startSignal = cancel?.signal;
             releaseWorktreeStart = cancel?.release;
           }
+          if (parallelWriterDecision)
+            await reserveParallelWriterIsolation(parallelWriterDecision);
           const provisioner = new WorktreeProvisioningService();
           let sourceProjectDirectory = workspace.cwd;
           try {
@@ -6667,6 +6744,16 @@ export async function delegateTask(
             if (startSignal?.aborted && cause === startSignal.reason)
               throw cause;
             if (cause instanceof DispatchCwdRefusedError) throw cause;
+            if (parallelWriterDecision) {
+              const reason = `Project folder busy and its own worktree is unavailable: ${cause instanceof Error ? cause.message : String(cause)}`;
+              for (const id of activeWriters)
+                orchestrationService.recordParallelWriterDecision(id, {
+                  policy: 'isolate',
+                  reason:
+                    'The Project folder is busy. Station refused another writer because it could not provision a separate worktree.',
+                });
+              throw new WorktreeUnavailableError(new Error(reason, { cause }));
+            }
             throw new WorktreeUnavailableError(cause);
           }
         }
@@ -6688,8 +6775,8 @@ export async function delegateTask(
               persistSession: true,
               ...(startSignal ? { signal: startSignal } : {}),
               ...(startCwd ? { cwd: startCwd } : {}),
-              ...(resolved.workspace?.kind === 'project'
-                ? { workspaceIsolation: resolved.workspace.workspaceIsolation }
+              ...(workspace?.kind === 'project'
+                ? { workspaceIsolation: workspace.workspaceIsolation }
                 : {}),
               ...(resolved.modelId ? { modelId: resolved.modelId } : {}),
               ...(resolved.modelOptions
@@ -6720,10 +6807,8 @@ export async function delegateTask(
                 ...(project?.slug ? { projectSlug: project.slug } : {}),
                 // Preserve the resolved creation policy for continuation. The
                 // current Project default cannot certify an earlier launch.
-                ...(resolved.workspace?.kind === 'project'
-                  ? {
-                      workspaceIsolation: resolved.workspace.workspaceIsolation,
-                    }
+                ...(workspace?.kind === 'project'
+                  ? { workspaceIsolation: workspace.workspaceIsolation }
                   : {}),
                 // archive#1463: record the resolved project join on every Agent.
                 ...(project?.slugJoin
@@ -6767,6 +6852,7 @@ export async function delegateTask(
               environmentId: target.environmentId,
             },
             resourceAdmissionIntent: 'delegated_background',
+            ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
             ...(executionWorkspace ? { executionWorkspace } : {}),
             ...(group || releaseWorktreeStart
               ? {
@@ -6838,6 +6924,24 @@ export async function delegateTask(
           const error = new Error(started.message) as Error & { code?: string };
           error.code = started.code;
           throw error;
+        }
+        if (parallelWriterDecision) {
+          orchestrationService.recordParallelWriterDecision(
+            sessionId,
+            parallelWriterDecision,
+          );
+          const existingWriterDecision = {
+            ...parallelWriterDecision,
+            reason:
+              parallelWriterDecision.policy === 'isolate'
+                ? 'This folder was busy, so the new Session started in its own worktree.'
+                : parallelWriterDecision.reason,
+          };
+          for (const id of activeWriters)
+            orchestrationService.recordParallelWriterDecision(
+              id,
+              existingWriterDecision,
+            );
         }
         // #485: the reserved session start is durably accepted (the existing
         // SessionStartBoundary / session.started evidence path owns that
@@ -7023,10 +7127,12 @@ export async function delegateTask(
         target: { kind: 'agent', id: resolved.agentId },
         resolution: {
           ...resolved.receipt,
+          ...(workspace ? { workspace } : {}),
           ...(preparationReceipt ? { preparation: preparationReceipt } : {}),
           ...(confinement ? { confinement } : {}),
         },
         provider: resolved.provider,
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
         ...(capabilityDelivery ? { capabilityDelivery } : {}),
       };
     };
@@ -7036,7 +7142,15 @@ export async function delegateTask(
       attemptClaim?.taskId,
       async (id, canAdoptUnstartedWorktree) => {
         try {
-          return await create(id, canAdoptUnstartedWorktree);
+          const start = () => create(id, canAdoptUnstartedWorktree);
+          return sharedProject &&
+            startsAsWriter &&
+            orchestrationService.serializeDelegatedWorkspaceStart
+            ? await orchestrationService.serializeDelegatedWorkspaceStart(
+                sharedProject.cwd,
+                start,
+              )
+            : await start();
         } catch (error) {
           try {
             await discardUnstartedWorktree?.();
