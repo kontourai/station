@@ -32,8 +32,8 @@ in **Next 7 days**, to open the automation's own page.
 
 Each automation has a page at `/automations/<name>`. Its name carries the
 status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
-**Run now**, **Pause** or **Resume**, **Edit** and **⋯** (**Duplicate**,
-**Delete**) sit beside it.
+**Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
+**Duplicate** and **Delete** behind **⋯**.
 
 - **When** says the schedule in its own zone ("Weekdays at 8:00 AM, Denver
   time") and lists the next five runs. A paused automation says it has no runs
@@ -56,7 +56,7 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   run that would start more than 6 hours late.
 
 **Delete** says "It won't run again. Its chat and past results stay where
-they are." and offers **Pause instead**; deleting cannot be undone, pausing
+they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
 can. Deleting removes only the automation. Its chat and the messages in it
 are not touched, so the results stay there. The list of its runs is no longer
 shown once it is deleted.

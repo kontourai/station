@@ -5778,7 +5778,7 @@ that disables the job and records its owed notification
 after every failed run. The same row stores the one failure the paused runs
 shared (`reason`, each occurrence's newest attempt compared as recorded; none
 when they differed), and a pause stored before the column existed has none.
-The list read derives `pausedItself` (with that `reason`) from that record
+The row also stores whether the paused runs each recorded a reason and the reasons differed (`reasons_differed`, null on an older pause). The list read derives `pausedItself` (with that `reason` and `reasonsDiffered`) from that record
 (newer than the job's last re-enable, so turning the job back on clears it) and `recentOutcomes`, the last 12
 finished occurrences counted the same way; the route withholds both with the
 other run-derived fields. Without an inbox (hosted) no runner is composed and a

@@ -902,7 +902,7 @@ interface SchedulerJob {
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
   recentOutcomes?: { outcomes: SchedulerRunOutcome[]; more: boolean }; // read-only, last 12 runs
-  pausedItself?: { failures: number; at: string; reason?: string }; // read-only, set by repeated failures
+  pausedItself?: { failures: number; at: string; reason?: string; reasonsDiffered?: boolean }; // read-only, set by repeated failures
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;

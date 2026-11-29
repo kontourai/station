@@ -992,7 +992,7 @@ display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SchedulerCreateResponse` is the create answer, with the stored slug as
 `name`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
-`SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at` and the shared failure `reason`,
+`SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader.
 
