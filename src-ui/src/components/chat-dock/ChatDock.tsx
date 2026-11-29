@@ -394,9 +394,9 @@ const loadDelegationLauncher = () =>
  * of the entry chunk; only the small trigger button + the store it reads a
  * running count from ship eagerly.
  */
-const loadBackgroundTasksSheet = () =>
-  import('./BackgroundTasksSheet').then((module) => ({
-    default: module.BackgroundTasksSheet,
+const loadAgentsSheet = () =>
+  import('../status/ChatAgentsSheet').then((module) => ({
+    default: module.ChatAgentsSheet,
   }));
 
 /**
@@ -1307,6 +1307,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
     activeSessionId,
     conversationConnection ?? apiBase,
+    activeOrchestrationSession,
   );
   const backgroundTasksLimited = useChatBackgroundTasksLimited(
     activeSessionId,
@@ -3652,6 +3653,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // would let a second entry point close a sheet it never opened. The pane
   // branch is the same either way — revealing a tab that is already there is
   // a reveal.
+  const closeBackgroundTasks = useCallback(
+    () => setIsBackgroundTasksOpen(false),
+    [setIsBackgroundTasksOpen],
+  );
   const showBackgroundTasks = useCallback(() => {
     if (backgroundTasksOpensPane) {
       showSurface('workspace-agents');
@@ -5413,7 +5418,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     conversationCanMutate &&
                                     !stagedAgentChange.previewChecking &&
                                     !stagedAgentChange.pending
-                                      ? conversationBoundaryDialogs.openExecutionHandoff
+                                      ? (model) => {
+                                          const textarea =
+                                            chatInput.textareaRef.current;
+                                          conversationBoundaryDialogs.openExecutionHandoff(
+                                            model,
+                                            textarea === document.activeElement
+                                              ? textarea
+                                              : null,
+                                          );
+                                        }
                                       : undefined
                                   }
                                   modelsLoading={modelsLoading}
@@ -5444,10 +5458,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     stagedAgentChange.previewChecking ||
                                     stagedAgentChange.pending
                                       ? undefined
-                                      : () =>
+                                      : () => {
+                                          const textarea =
+                                            chatInput.textareaRef.current;
                                           openConversationHandoff(
-                                            composerAgentTriggerRef.current,
-                                          )
+                                            textarea === document.activeElement
+                                              ? textarea
+                                              : composerAgentTriggerRef.current,
+                                          );
+                                        }
                                   }
                                   agentHandoffTriggerRef={
                                     composerAgentTriggerRef
@@ -5540,33 +5559,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             </ChatPaneFileDropBoundary>
 
             {isBackgroundTasksOpen && activeSessionId && (
+              // The Agents pane itself, in the shared phone sheet.
               <LazyBoundary
-                load={loadBackgroundTasksSheet}
+                load={loadAgentsSheet}
                 componentProps={{
-                  chatThreadId: activeSessionId,
-                  apiBase: conversationConnection?.targetApiBase ?? apiBase,
-                  station: conversationConnection,
-                  anchorRef: backgroundTasksTriggerRef,
+                  station: conversationConnection ?? undefined,
                   returnFocusTarget: backgroundTasksTriggerRef.current,
-                  onOpenTranscript: (threadId, title) => {
-                    setIsBackgroundTasksOpen(false);
-                    childChatController.current?.open({
-                      title: title ?? 'Delegate',
-                      threadId,
-                      connection: {
-                        apiBase:
-                          conversationConnection?.targetApiBase ?? apiBase,
-                        requestScope: conversationConnection
-                          ? {
-                              ...conversationConnection.requestScope,
-                              isCurrent: conversationConnection.isCurrent,
-                            }
-                          : requestAuthority,
-                        station: conversationConnection ?? undefined,
-                      },
-                    });
-                  },
-                  onClose: () => setIsBackgroundTasksOpen(false),
+                  onClose: closeBackgroundTasks,
                 }}
                 pending={null}
               />

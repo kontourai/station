@@ -79,6 +79,8 @@ const DECISION_2_OPERATOR_READS = [
   'list_automation_rules',
   'list_automation_deliveries',
   'list_automation_episodes',
+  // Database diagnostics include sizes for Sessions across the Station.
+  'storage_report',
 ];
 // Decision 2 (slice B): reads scoped to the principal the caller's session
 // acts for. Transcribed from the slice B brief, independently of the table.
@@ -1218,8 +1220,18 @@ describe('#4769: the tools a restricted session keeps', () => {
 
   test('the served list follows an Agent selection, and a withheld route is the device, preview or settings route', () => {
     expect(
-      restrictedNetworkStationControlTools(['task_record', 'device_open']),
-    ).toEqual(['task_record']);
+      restrictedNetworkStationControlTools([
+        'task_record',
+        'request_device_agent_access',
+        'device_open',
+      ]),
+    ).toEqual(['task_record', 'request_device_agent_access']);
+    expect(
+      restrictedNetworkRouteWithheld(
+        'POST',
+        '/api/device-agent/request-access',
+      ),
+    ).toBe(false);
     expect(restrictedNetworkStationControlTools()).not.toContain('device_open');
     expect(
       restrictedNetworkRouteWithheld('POST', '/api/device-agent/open'),

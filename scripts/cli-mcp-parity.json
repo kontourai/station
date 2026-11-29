@@ -15,6 +15,11 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "storage report": {
+      "route": "GET /api/diagnostics/storage",
+      "cli": ["storage"],
+      "tools": ["storage_report"]
+    },
     "task resume": {
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",
@@ -986,6 +991,9 @@
       "exempt": "local-host",
       "reason": "Acts on this machine's install, not a Station API."
     },
+    "storage": {
+      "tools": ["storage_report"]
+    },
     "supervisor status": {
       "exempt": "local-host",
       "reason": "Local supervisor process state."
@@ -1731,6 +1739,10 @@
       "missing": 3427,
       "want": "Claims renew"
     },
+    "request_device_agent_access": {
+      "exempt": "agent-proposal",
+      "reason": "Creates a request in the calling agent’s chat for the Station operator to decide. People can enable access directly in Settings."
+    },
     "respond_to_task_request": {
       "cli": ["delegate respond"]
     },
@@ -1764,6 +1776,9 @@
     "settle_conversation": {
       "cli": ["conversation settle", "conversation reopen"],
       "note": "Both reach PUT /api/conversations/:id/work-state, the person's own Open and Settled inbox record."
+    },
+    "storage_report": {
+      "cli": ["storage"]
     },
     "system_status": {
       "missing": 4284,

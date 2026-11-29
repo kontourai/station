@@ -135,6 +135,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #1521 — candidate registry signature policy; applied separately.
         'registryTrust',
         // Operator policy records are composite data without generic Settings editors.
+        'providerAllowanceReceipts',
         'publicTelemetryRegistries',
         'telemetryPublisherPolicy',
         'telemetryTier',

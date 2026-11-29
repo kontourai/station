@@ -49,8 +49,12 @@ function fixture() {
   }
   const first = nodeInstallation('User Node A');
   const second = nodeInstallation('User Node B');
+  // Hermetic: the host's own Android SDK (an ANDROID_HOME, or one at the
+  // default location under HOME) would change the hub's environment.
+  const { ANDROID_HOME: _home, ANDROID_SDK_ROOT: _root, ...host } = process.env;
   const env = {
-    ...process.env,
+    ...host,
+    HOME: home,
     PATH: [first.bin, second.bin].join(delimiter),
     STATION_API_KEY: 'fixture-secret',
   };

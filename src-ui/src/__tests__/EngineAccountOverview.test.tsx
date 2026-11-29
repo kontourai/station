@@ -40,7 +40,12 @@ test.each([
     });
     const calls: Array<{ path: string; method: string; body?: string }> = [];
     let manageAccess = management;
+    let allowanceEnabled = false;
+    const accountKey = 'a'.repeat(64);
+    const allowanceProvider = engine === 'claude' ? 'Anthropic' : 'OpenAI';
+    const allowanceNotice = `Station reads this from an undocumented ${allowanceProvider} endpoint using this account's saved sign-in. It identifies as Station. The provider may change or block it.`;
     let mixedCurrencies = false;
+    let limitsReported = true;
     let started = false,
       done = false,
       refused = true,
@@ -73,6 +78,14 @@ test.each([
                   grantedScopes: ['orchestration:read', 'engine:login'],
                 },
           });
+        if (u.pathname === '/config/app' && method === 'PUT') {
+          expect(manageAccess).toBe(true);
+          const revision = JSON.parse(String(init?.body))
+            .providerAllowanceReceipts[accountKey];
+          expect(revision).toBe(allowanceEnabled ? null : '1');
+          allowanceEnabled = revision === '1';
+          return reply({ success: true });
+        }
         if (u.pathname.endsWith('/accounts'))
           return reply({
             success: true,
@@ -83,6 +96,13 @@ test.each([
                 {
                   ref: null,
                   label: 'Default account',
+                  providerAllowance: {
+                    provider: allowanceProvider,
+                    accountKey,
+                    notice: allowanceNotice,
+                    noticeRevision: '1',
+                    enabled: allowanceEnabled,
+                  },
                   authState: 'authenticated',
                   login: engine === 'claude' ? 'browser-code' : 'device-code',
                 },
@@ -93,6 +113,16 @@ test.each([
                   login: engine === 'claude' ? 'browser-code' : 'device-code',
                 },
               ].filter((account) => workExists || account.ref !== 'work'),
+            },
+          });
+        if (u.pathname.endsWith('/account-usage') && !limitsReported)
+          return reply({
+            success: true,
+            data: {
+              status: 'unknown',
+              fetchedAt: '2026-10-01T12:01:00Z',
+              reason:
+                'Station has no official reading for this account’s limits.',
             },
           });
         if (u.pathname.endsWith('/account-usage'))
@@ -330,6 +360,25 @@ test.each([
         <EngineAccountOverview engine={engine} connectionId={engine} />
       </QueryClientProvider>,
     );
+    const allowanceSwitch = await screen.findByRole('switch', {
+      name: `Show allowance from ${allowanceProvider}`,
+    });
+    expect(screen.getByText(allowanceNotice).id).toBe(
+      allowanceSwitch.getAttribute('aria-describedby'),
+    );
+    expect((allowanceSwitch as HTMLInputElement).checked).toBe(false);
+    if (management) {
+      fireEvent.click(allowanceSwitch);
+      await waitFor(() =>
+        expect((allowanceSwitch as HTMLInputElement).checked).toBe(true),
+      );
+      fireEvent.click(allowanceSwitch);
+      await waitFor(() =>
+        expect((allowanceSwitch as HTMLInputElement).checked).toBe(false),
+      );
+    } else {
+      expect((allowanceSwitch as HTMLInputElement).disabled).toBe(true);
+    }
     if (management) {
       await screen.findByText('26.8% left');
       expect(screen.getByText('viewer@example.test')).toBeTruthy();
@@ -500,6 +549,10 @@ test.each([
       workExists = false;
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await screen.findByText('26.8% left');
+      limitsReported = false;
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      await screen.findByText(/^Limits unknown/);
+      expect(screen.queryByText(/% left$/)).toBeNull();
       manageAccess = false;
       await client.invalidateQueries({
         queryKey: ['engine-account-authority'],

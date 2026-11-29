@@ -4,11 +4,21 @@ export type EngineAccountAuthState =
   | 'unknown';
 /** The engines with credential-profile accounts (an app-home channel). */
 export type EngineAccountEngine = 'claude' | 'codex' | 'muse';
+export const PROVIDER_ALLOWANCE_NOTICE_REVISION = '1';
+export interface ProviderAllowanceChoice {
+  accountKey: string;
+  provider: 'Anthropic' | 'OpenAI';
+  notice: string;
+  noticeRevision: string;
+  enabled: boolean;
+}
+
 export interface EngineAccount {
   ref: string | null;
   label: string;
   authState: EngineAccountAuthState;
   login: 'device-code' | 'browser-code' | 'unavailable';
+  providerAllowance?: ProviderAllowanceChoice;
 }
 export interface EngineAccounts {
   engine: EngineAccountEngine;

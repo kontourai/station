@@ -85,7 +85,7 @@ connected engine**, enter a name, select **Codex**, and choose its model and Pro
 In **Tools**, choose **Station** to add read-only controls; expand the row to
 inspect the selection. Save with **Create agent**, then choose it in a new chat.
 Codex receives your instructions with the first message in each new chat, at
-the same priority as that message. (With the **Station orchestration instructions** Feature Preview on, an Agent that has Station controls also gets Station's own guidance on using them in that first message.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
+the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
 In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
@@ -235,13 +235,15 @@ remote tasks, and layouts are optional.
 
 ## Preferences across devices
 
-Open **Settings → General → Your account** to set the approval default for your
-new Codex, Claude or Muse chats. You can also use the chat's approval picker and
-choose **Save as my … default**. Full access requires an explicit
-confirmation. An Agent's own default takes precedence over your personal
-preference; an explicit chat choice takes precedence over both. Existing chats
-and unattended jobs keep their settings. Device grants and Station policy still
-control what may execute.
+Open **Settings → General → Your account** and use **New chats (all engines)**
+to set your default for engines that support Station approval modes. Set an
+engine override on the same page or use **Save as my … default** in the chat’s
+approval picker. Full access requires confirmation.
+
+New chats use the first applicable choice in this order. Chat choice → Agent
+default → Project default → your engine override → your all-engines default →
+Station default → engine settings. Existing chats and unattended jobs keep their
+settings. Device grants and Station policy still control what may execute.
 
 Appearance, chat display, answer delivery, diff preferences and model-picker
 choices follow the same signed-in person across devices connected to this
@@ -889,7 +891,7 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Sheet gestures preview** enabled in Settings → Advanced →
+**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
 Developer tools, swipe left to reveal labelled actions; the row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
@@ -1128,13 +1130,18 @@ Once the saved one is resolved, you can submit a new instruction if the
 subagent is still eligible. Some Codex
 subagents cannot accept direct instructions. Older Stations need an update to
 offer this control.
-When the engine transcript is open, sent instructions are collapsed in the
-Station list; open one to read its attributed copy. Unconfirmed instructions
-remain visible, and the engine's prompts remain available in its transcript.
+In the subagent's own chat (**Open chat**), each sent instruction is a message in
+its transcript, marked **Steer**, with the same delivery status. One the engine
+recorded sits at that prompt and appears once; one it has not recorded yet
+follows the latest messages. An instruction sent by someone else, or from
+another app, names its sender or app. **Show later instructions** at the end of
+the transcript reads instructions beyond the first ten. An unconfirmed
+instruction you sent is the last message, with **Check** and **Discard**.
 
-Keep typing during a turn. The amber **Queue** button holds your message until
-the turn finishes. Use the chevron to switch to the green **Steer** button
-when the engine supports it. A Station-managed turn takes the steer at its
+Keep typing during a turn. **Queue** holds your message until the turn finishes,
+and **Steer** delivers it into the running turn when the engine supports it. Tap
+the crossing-arrows mode button before **Send** to switch for this chat, or set
+your account default under **Settings → Your account**. A Station-managed turn takes the steer at its
 next safe boundary. An ACP engine with interrupting steering stops the running
 step before continuing with your instruction. A steer appears with an outline
 while waiting for acknowledgement.
@@ -1384,12 +1391,20 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-Choose **Open chat** on a subagent card or a background task to read its
+While agents run, the status above the composer says how many, with each
+engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
+as a sheet on a phone that you can drag up to full height. **This chat** lists
+the agents this chat started, running and finished, with their model, latest
+activity and time; **All chats** lists every chat's. Tap an agent to read it,
+or use its round stop button to stop it.
+
+Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading
-position. Escape returns one level. On a phone, the title names the subagent;
-use the back button or swipe from the left edge. The reader opens on the
+position. Escape returns one level. On a phone, the title names the subagent
+and the line under it names the parent chat; use the back button or swipe
+from the left edge. The reader opens on the
 latest messages; earlier ones load as you scroll up. A running child that
 accepts instructions has a message composer. When its active turn accepts
 images, use the paperclip or paste a screenshot, then choose **Send**.
@@ -1811,8 +1826,8 @@ failure notification, so Mark done on the page clears both.
 In the bell panel, tap a notification to open its destination. **Mark done**
 is visible on failed sessions. Use **⋯** to find **Snooze** and **Dismiss**
 where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones with the Sheet gestures preview,
-drag the handle to resize and swipe a row to reveal its available actions.
+with the Attention snooze preview. On phones, drag the panel's handle to resize
+it; with the Swipe actions preview, swipe a row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

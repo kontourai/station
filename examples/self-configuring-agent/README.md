@@ -43,8 +43,9 @@ tools and access to perform repository work; metadata visibility does not grant
 that access. `track_skill_run` records an explicit usage report; outcome recording
 is not exposed by this example.
 
-Do not add a `delegation` JSON field: the current Agent schema rejects it.
-Station derives the default child context. Check the selected engine's policy
+This example adds no `delegation` field. Station derives the default child
+context; an Agent's `delegation` can only tighten it (`denyApprovals`,
+`maxDepth` 1, `blockedTools`), and the Agent schema refuses any other key there. Check the selected engine's policy
 delivery before relying on its tool restrictions; lineage is not a filesystem
 sandbox. No live model, authentication, or delegated execution is established
 by this example's schema/loader checks.

@@ -23,6 +23,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { ChatDockHeader } from '../components/chat-dock/ChatDockHeader';
+import { ChildChatCoveredContext } from '../components/chat-dock/ChildChatNavigationContext';
 import { RegionChromeSlotsContext } from '../workspace-panes/RegionChromeSlots';
 
 function workspaceControls(isInboxOpen = false) {
@@ -160,5 +161,28 @@ describe('ChatDockHeader in a bar that names the pane', () => {
       leading.remove();
       trailing.remove();
     }
+  });
+});
+
+describe('ChatDockHeader while a subagent covers the chat', () => {
+  const header = (covered: boolean) => (
+    <ChildChatCoveredContext.Provider value={covered}>
+      <ChatDockHeader
+        chatIdentity={<span>Morning triage</span>}
+        sessionContextChip={<span data-testid="session-chip">Done</span>}
+        regionVisible
+      />
+    </ChildChatCoveredContext.Provider>
+  );
+
+  test('the parent’s session chip is hidden, and returns with the chat', () => {
+    const { rerender } = render(header(false));
+    expect(screen.getByTestId('session-chip').textContent).toBe('Done');
+    rerender(header(true));
+    // The chip states the parent's activity, not the subagent's on screen.
+    expect(screen.queryByTestId('session-chip')).toBeNull();
+    expect(screen.getByText('Morning triage')).toBeTruthy();
+    rerender(header(false));
+    expect(screen.getByTestId('session-chip')).toBeTruthy();
   });
 });

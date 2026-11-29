@@ -8,7 +8,8 @@
  * so its `/agent/:id/app-home…` path never collides with that file's
  * `/agents` (plural, existing) or `/:id` (catch-all) routes.
  */
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -17,9 +18,12 @@ import type {
   CredentialRecoveryGroupProjection,
   EngineLoginProfiles,
 } from '@kontourai/station-contracts/connection-recovery';
-import type {
-  EngineAccountLogin,
-  EngineAccounts,
+import {
+  type EngineAccountEngine,
+  type EngineAccountLogin,
+  type EngineAccounts,
+  PROVIDER_ALLOWANCE_NOTICE_REVISION,
+  type ProviderAllowanceChoice,
 } from '@kontourai/station-contracts/engine-accounts';
 import { type Context, Hono } from 'hono';
 import { defaultClaudeGlobalConfigDirs } from '../../providers/adapters/claude-skills-materialization.js';
@@ -72,20 +76,23 @@ import {
   verifyEnrolment,
 } from '../../services/connections/credential-enrolment.js';
 import {
-  defaultUsageFetchDeps,
-  readCredentialUsage,
+  readOptedInCredentialUsage,
+  type UsageFetchDeps,
 } from '../../services/connections/credential-usage.js';
 import {
   type DeviceCodeLoginManager,
   deviceCodeLoginManager,
 } from '../../services/connections/device-code-login.js';
 import { recordEngineAccountUsage } from '../../services/connections/engine-account-history.js';
+import { readEngineAccountQuota } from '../../services/connections/engine-account-quota.js';
 import {
   type EngineLoginCapabilities,
   engineLoginCapabilities,
   loginMechanisms,
 } from '../../services/connections/engine-login-capabilities.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
+import { mapWithConcurrency } from '../../utils/bounded-async.js';
+import { resolveHomeDir } from '../../utils/paths.js';
 import {
   appHomeImportRequestSchema,
   CREDENTIAL_PROFILE_ENV_REQUEST_MAX_BYTES,
@@ -259,7 +266,8 @@ type CredentialRecoveryConnectionService = Pick<
   | 'setCredentialProfileEnv'
   | 'setCredentialRecoveryAutomaticPolicy'
   | 'applyCredentialProfile'
->;
+> &
+  Partial<Pick<ConnectionService, 'readQuotaSnapshot'>>;
 
 export function createAppHomeRoutes(deps?: {
   isUseAppHomeEnabled?: (id: string) => Promise<boolean>;
@@ -275,7 +283,11 @@ export function createAppHomeRoutes(deps?: {
   ) => Promise<EngineLoginCapabilities>;
   deviceCodeLogins?: DeviceCodeLoginManager;
   accountAuth?: typeof verifyEnrolment;
-  accountUsage?: typeof readCredentialUsage;
+  accountUsage?: typeof readEngineAccountQuota;
+  loadProviderAllowanceReceipts?: () => Promise<
+    Readonly<Record<string, string | null>> | undefined
+  >;
+  privateAllowanceDeps?: UsageFetchDeps;
 }) {
   const app = new Hono();
 
@@ -299,7 +311,7 @@ export function createAppHomeRoutes(deps?: {
   const deviceCodeLogins = () =>
     deps?.deviceCodeLogins ?? deviceCodeLoginManager();
   const readAccountAuth = deps?.accountAuth ?? verifyEnrolment;
-  const readAccountUsage = deps?.accountUsage ?? readCredentialUsage;
+  const readAccountUsage = deps?.accountUsage ?? readEngineAccountQuota;
 
   const credentialRecoveryContext = async (
     id: string,
@@ -389,6 +401,101 @@ export function createAppHomeRoutes(deps?: {
   };
   const currentAccountRequest = (request: Request) =>
     deps?.isLoginReadCurrent?.(request) === true;
+  const allowanceBinding = (
+    engine: EngineAccountEngine,
+    id: string,
+    account: { dir: string; ref?: string | null; env?: NodeJS.ProcessEnv },
+  ) => {
+    if (!deps?.loadProviderAllowanceReceipts || engine === 'muse') return;
+    const env = { ...process.env, ...account.env };
+    const defaultClaudeDir = join(homedir(), '.claude').normalize('NFC');
+    const override =
+      account.ref == null ? env.CLAUDE_SECURESTORAGE_CONFIG_DIR : undefined;
+    const claudeNamespace =
+      engine === 'claude'
+        ? {
+            dir: (override === undefined
+              ? account.dir
+              : override || defaultClaudeDir
+            ).normalize('NFC'),
+            defaultNamespace:
+              account.ref == null &&
+              (override === '' ||
+                (override === undefined &&
+                  !env.CLAUDE_CONFIG_DIR &&
+                  account.dir === defaultClaudeDir)),
+          }
+        : undefined;
+    const dir = claudeNamespace?.dir ?? account.dir;
+    let physicalDir = dir;
+    try {
+      physicalDir = realpathSync(dir);
+    } catch {
+      // The account can be configured before its credential store exists.
+    }
+    // Bind consent to the selected config home without exposing local paths.
+    const accountKey = createHash('sha256')
+      .update(
+        JSON.stringify([
+          resolveHomeDir(),
+          id,
+          engine,
+          account.ref ?? null,
+          dir,
+          physicalDir,
+          claudeNamespace?.defaultNamespace,
+          claudeNamespace && process.env.USER,
+        ]),
+      )
+      .digest('hex');
+    const provider: ProviderAllowanceChoice['provider'] =
+      engine === 'claude' ? 'Anthropic' : 'OpenAI';
+    return { accountKey, provider, dir, claudeNamespace };
+  };
+  const readPrivateAllowance = async (
+    request: Request,
+    id: string,
+    target: NonNullable<Awaited<ReturnType<typeof accountTarget>>>,
+  ) => {
+    const binding = allowanceBinding(target.engine.provider, id, target);
+    if (!binding) return;
+    return readOptedInCredentialUsage(
+      target.engine.provider,
+      binding.dir,
+      async () => {
+        if (request.signal.aborted || !currentAccountRequest(request)) return;
+        const revision = (await deps?.loadProviderAllowanceReceipts?.())?.[
+          binding.accountKey
+        ];
+        if (
+          revision !== PROVIDER_ALLOWANCE_NOTICE_REVISION ||
+          request.signal.aborted ||
+          !currentAccountRequest(request)
+        )
+          return undefined;
+        const current = await accountTarget(id, target.ref);
+        if (
+          !current ||
+          allowanceBinding(current.engine.provider, id, current)?.accountKey !==
+            binding.accountKey ||
+          request.signal.aborted ||
+          !currentAccountRequest(request)
+        )
+          return;
+        const confirmed = (await deps?.loadProviderAllowanceReceipts?.())?.[
+          binding.accountKey
+        ];
+        return !request.signal.aborted && currentAccountRequest(request)
+          ? confirmed
+          : undefined;
+      },
+      {
+        claudeNamespace: binding.claudeNamespace,
+        deps: deps?.privateAllowanceDeps,
+      },
+    ).catch(() => undefined);
+  };
+
   const accountRefusal = (c: Context) =>
     c.json({ error: { code: 'insufficient_scope' } }, 403);
   const loginProjection = (
@@ -427,6 +534,9 @@ export function createAppHomeRoutes(deps?: {
         : loginMechanisms(capabilities).includes('device-code')
           ? 'device-code'
           : 'unavailable';
+      const receipts = await deps
+        ?.loadProviderAllowanceReceipts?.()
+        .catch(() => undefined);
       const accounts: EngineAccounts['accounts'] = [];
       for (const item of [
         {
@@ -456,8 +566,25 @@ export function createAppHomeRoutes(deps?: {
                 )
               ).state
             : 'unauthenticated';
+        const binding = allowanceBinding(
+          base.engine.provider,
+          param(c, 'id'),
+          item,
+        );
+        const providerAllowance: ProviderAllowanceChoice | undefined = binding
+          ? {
+              accountKey: binding.accountKey,
+              provider: binding.provider,
+              notice: `Station reads this from an undocumented ${binding.provider} endpoint using this account's saved sign-in. It identifies as Station. The provider may change or block it.`,
+              noticeRevision: PROVIDER_ALLOWANCE_NOTICE_REVISION,
+              enabled:
+                receipts?.[binding.accountKey] ===
+                PROVIDER_ALLOWANCE_NOTICE_REVISION,
+            }
+          : undefined;
         accounts.push({
           ref: item.ref,
+          ...(providerAllowance ? { providerAllowance } : {}),
           label: item.label,
           authState: state,
           login: item.ref === null ? 'unavailable' : login,
@@ -489,23 +616,18 @@ export function createAppHomeRoutes(deps?: {
       );
       if (!target) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      const env = { ...process.env, ...('env' in target ? target.env : {}) };
+      const connectionId = param(c, 'id');
+      const privateUsage = await readPrivateAllowance(
+        c.req.raw,
+        connectionId,
+        target,
+      );
+      if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       const data =
-        target.engine.provider === 'claude' && target.ref === undefined
-          ? await readAccountUsage(
-              target.engine.provider,
-              target.dir,
-              defaultUsageFetchDeps({
-                dir:
-                  env.CLAUDE_SECURESTORAGE_CONFIG_DIR ||
-                  env.CLAUDE_CONFIG_DIR ||
-                  target.dir,
-                defaultNamespace:
-                  !env.CLAUDE_SECURESTORAGE_CONFIG_DIR &&
-                  !env.CLAUDE_CONFIG_DIR,
-              }),
-            )
-          : await readAccountUsage(target.engine.provider, target.dir);
+        privateUsage ??
+        (await readAccountUsage(target.engine.provider, () =>
+          target.service.readQuotaSnapshot?.(connectionId, target.ref ?? null),
+        ));
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       const history = await recordEngineAccountUsage(
         {
@@ -1329,39 +1451,34 @@ export function createAppHomeRoutes(deps?: {
     }
     try {
       const recovery = await deps?.connectionService?.getCredentialRecovery(id);
-      const targets: Array<{ ref: string | null; label: string; dir: string }> =
-        [
-          {
-            ref: null,
-            label: "This connection's account",
-            dir: engine.globalDir(),
-          },
-          ...(recovery?.profiles ?? []).map((profile) => ({
-            ref: profile.ref,
-            label: profile.label || profile.ref,
-            dir: credentialProfileAppHomeDir(
-              engine.credentialProfileEngineId,
-              profile.ref,
-            ),
-          })),
-        ];
-      // Per-account isolation is the point of this route, and `Promise.all`
-      // broke it: one account whose read REJECTED took down every other
-      // account's reading with a 500 (independent review). The reader is now
-      // fenced too, but the route must not depend on that — a rejection here
-      // is this account's unknown, never everyone's failure.
-      const credentials = await Promise.all(
-        targets.map(async (target) => ({
-          ref: target.ref,
-          label: target.label,
-          usage: await readCredentialUsage(engine.provider, target.dir).catch(
-            () => ({
+      const targets = [
+        { ref: null, label: "This connection's account" },
+        ...(recovery?.profiles ?? []).map((profile) => ({
+          ref: profile.ref,
+          label: profile.label || profile.ref,
+        })),
+      ];
+      const credentials = await mapWithConcurrency(
+        targets,
+        4,
+        async ({ ref, label }) => {
+          const target =
+            deps?.loadProviderAllowanceReceipts &&
+            currentAccountRequest(c.req.raw)
+              ? await accountTarget(id, ref ?? undefined).catch(() => undefined)
+              : undefined;
+          const privateUsage = target
+            ? await readPrivateAllowance(c.req.raw, id, target)
+            : undefined;
+          const usage =
+            privateUsage ??
+            (await readEngineAccountQuota(engine.provider).catch(() => ({
               status: 'unknown' as const,
               fetchedAt: new Date().toISOString(),
               reason: 'This account could not be read.',
-            }),
-          ),
-        })),
+            })));
+          return { ref, label, usage };
+        },
       );
       return c.json({ success: true, data: { credentials } });
     } catch (error: unknown) {

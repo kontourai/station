@@ -231,9 +231,14 @@ const DECLARED_SCOPE: ReadonlyMap<string, string> = new Map(
 
 const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'account-preference-sync': 'account',
+  'chat-default-send-mode': 'account',
+  'personal-all-engines-approval': 'account',
   'personal-codex-approval': 'account',
   'personal-claude-approval': 'account',
   'personal-muse-approval': 'account',
+  'personal-opencode-approval': 'account',
+  'personal-acp-approval': 'account',
+  'personal-antigravity-approval': 'account',
   'review-guides': 'station',
   'server-update-download-policy': 'station',
   'review-guide-model': 'station',
@@ -262,6 +267,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'surface-trust': 'station',
   'attached-sessions-outside-projects': 'station',
   'device-helper-url': 'station',
+  'android-sdk-location': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
   'usage-limit-auto-resume': 'station',

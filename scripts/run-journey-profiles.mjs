@@ -48,9 +48,23 @@ export function validateJourneyProfile(
   id,
   revision,
   expectedDirty,
-  { uiOnly = false, buildProvenanceSha256 = '' } = {},
+  {
+    uiOnly = false,
+    buildProvenanceSha256 = '',
+    traceMode = 'retain-on-failure',
+  } = {},
 ) {
   const errors = [];
+  if (
+    profile.traceMode !== traceMode ||
+    !['off', 'on', 'retain-on-failure'].includes(profile.traceMode)
+  )
+    errors.push('missing/mismatched trace mode');
+  if (
+    typeof profile.playwrightVersion !== 'string' ||
+    !profile.playwrightVersion.trim()
+  )
+    errors.push('missing Playwright version');
   if (expectedDirty !== undefined && profile.dirty !== expectedDirty)
     errors.push('workspace changed during profiling');
   if (
@@ -98,6 +112,40 @@ export function validateJourneyProfile(
     )
       errors.push('missing browser device provenance');
     const responsiveness = profile.responsiveness;
+    const host = profile.hostObservation;
+    if (
+      host?.scope !== 'runner-host' ||
+      host.sampleIntervalMs !== 1000 ||
+      (host.logicalCpus !== null &&
+        (!Number.isInteger(host.logicalCpus) || host.logicalCpus <= 0)) ||
+      !Number.isFinite(host.totalMemoryBytes) ||
+      host.totalMemoryBytes <= 0 ||
+      !Array.isArray(host.samples) ||
+      host.samples.length < 2 ||
+      host.samples[0]?.offsetMs !== 0 ||
+      host.samples[0]?.cpuBusyPercent !== null ||
+      !(host.samples.at(-1)?.offsetMs > 0) ||
+      host.samples.some(
+        (entry, index) =>
+          !entry ||
+          !Number.isFinite(entry.offsetMs) ||
+          entry.offsetMs < (host.samples[index - 1]?.offsetMs ?? 0) ||
+          (entry.cpuBusyPercent !== null &&
+            (!Number.isFinite(entry.cpuBusyPercent) ||
+              entry.cpuBusyPercent < 0 ||
+              entry.cpuBusyPercent > 100)) ||
+          !Number.isFinite(entry.freeMemoryBytes) ||
+          entry.freeMemoryBytes < 0 ||
+          entry.freeMemoryBytes > host.totalMemoryBytes ||
+          (entry.loadAverage !== null &&
+            (!Array.isArray(entry.loadAverage) ||
+              entry.loadAverage.length !== 3 ||
+              entry.loadAverage.some(
+                (value) => !Number.isFinite(value) || value < 0,
+              ))),
+      )
+    )
+      errors.push('missing/invalid runner host observation');
     if (
       !responsiveness ||
       responsiveness.scope !== 'final-document' ||
@@ -170,10 +218,16 @@ export function summarizeJourneyProfiles(profiles) {
   return Object.fromEntries(
     [...new Set(profiles.map((profile) => profile.id))].map((id) => {
       const group = profiles.filter((profile) => profile.id === id);
+      const traceModes = [
+        ...new Set(group.map((profile) => profile.traceMode ?? 'unknown')),
+      ];
+      if (traceModes.length !== 1)
+        throw new Error(`${id}: cannot aggregate mixed tracing modes`);
       return [
         id,
         {
           samples: group.length,
+          traceMode: traceModes[0],
           elapsedMedianMs: median(group.map((p) => p.elapsedMs)),
           scriptMedianMs: median(group.map((p) => p.metricsMs.ScriptDuration)),
           layoutMedianMs: median(group.map((p) => p.metricsMs.LayoutDuration)),
@@ -208,6 +262,9 @@ export async function main(argv = process.argv.slice(2)) {
   const raw =
     argv.find((arg) => arg.startsWith('--samples='))?.slice(10) ?? '3';
   const samples = Number(raw);
+  const uiOnly = argv.includes('--ui-only');
+  const traceArgs = argv.filter((arg) => arg.startsWith('--trace='));
+  const traceMode = traceArgs[0]?.slice(8) ?? 'retain-on-failure';
   const selectedSpec = argv.find((arg) => arg.startsWith('--spec='))?.slice(7);
   const selectedGroup = argv
     .find((arg) => arg.startsWith('--group='))
@@ -224,17 +281,21 @@ export async function main(argv = process.argv.slice(2)) {
     journeys.length === 0 ||
     selectedSpec === '' ||
     selectedGroup === '' ||
+    traceArgs.length > 1 ||
+    (traceArgs.length > 0 && !uiOnly) ||
+    !['off', 'on', 'retain-on-failure'].includes(traceMode) ||
     argv.some(
       (arg) =>
         !arg.startsWith('--samples=') &&
         !arg.startsWith('--spec=') &&
         !arg.startsWith('--group=') &&
+        !arg.startsWith('--trace=') &&
         arg !== '--allow-dirty' &&
         arg !== '--ui-only',
     )
   )
     throw new Error(
-      'Usage: test:journeys:profile [--samples=1..10] [--spec=<registered spec>] [--group=<registered primary journey>] [--allow-dirty] [--ui-only]',
+      'Usage: test:journeys:profile [--samples=1..10] [--spec=<registered spec>] [--group=<registered primary journey>] [--allow-dirty] [--ui-only [--trace=off|on|retain-on-failure]]',
     );
   const git = (args) =>
     execFileSyncBounded('git', args, {
@@ -271,7 +332,6 @@ export async function main(argv = process.argv.slice(2)) {
     `${Date.now()}-${revision.slice(0, 9)}`,
   );
   mkdirSync(output, { recursive: true });
-  const uiOnly = argv.includes('--ui-only');
   if (uiOnly && !(await holdHeavyCheckSlotForProcess('test:journeys:profile')))
     throw new Error('UI profiling could not acquire a heavy-check slot');
   const lane = uiOnly
@@ -286,7 +346,7 @@ export async function main(argv = process.argv.slice(2)) {
       const directory = join(output, String(sample + 1));
       mkdirSync(directory);
       for (const journey of journeys) {
-        if (lane) await lane.run(journey, directory);
+        if (lane) await lane.run(journey, directory, { traceMode });
         else {
           const result = spawnSync(
             process.execPath,
@@ -318,6 +378,7 @@ export async function main(argv = process.argv.slice(2)) {
           const errors = validateJourneyProfile(profile, id, revision, dirty, {
             uiOnly,
             buildProvenanceSha256: lane?.buildProvenanceSha256,
+            traceMode,
           });
           if (errors.length) throw new Error(`${id}: ${errors.join('; ')}`);
           const rawCpu = JSON.parse(
@@ -351,6 +412,10 @@ export async function main(argv = process.argv.slice(2)) {
     sourceRevision: revision,
     dirty,
     diagnostic: true,
+    traceMode,
+    playwrightVersions: [
+      ...new Set(profiles.map((profile) => profile.playwrightVersion)),
+    ],
     lane: uiOnly ? 'fixture-backed-ui-only' : 'isolated-station-e2e',
     sourceDiffSha256,
     buildProvenanceSha256: lane?.buildProvenanceSha256,

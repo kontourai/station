@@ -1,4 +1,5 @@
 import { HEALTH_PROBE_TIMEOUT_MS } from '@kontourai/station-connect';
+import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import {
   clientProtocolHeaders,
   resetClientProtocolObservations,
@@ -168,6 +169,31 @@ describe('probeServerConnection', () => {
     });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(direct).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes both lightweight health reads in a browser', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json(handshake))
+      .mockResolvedValueOnce(Response.json({ bootId: 'boot-1' }));
+
+    await expect(
+      probeServerConnection(
+        'https://station.example.test',
+        'fixture-credential',
+        'environment-1',
+        new AbortController().signal,
+      ),
+    ).resolves.toEqual({ ok: true, bootId: 'boot-1' });
+    expect(
+      request.mock.calls.map(([url, init]) => [
+        new URL(String(url)).pathname,
+        init?.priority,
+      ]),
+    ).toEqual([
+      [PUBLIC_STATION_HANDSHAKE_PATH, 'high'],
+      ['/api/system/identity', 'high'],
+    ]);
   });
 
   it.each([

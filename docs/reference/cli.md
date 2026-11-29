@@ -1151,6 +1151,7 @@ Examples:
 ```bash
 station agents list
 station agents create --data='{"name":"Planner","slug":"planner","prompt":"Plan carefully."}'
+station agents update planner --data='{"tools":{"stationInstructions":false}}'
 station agents update planner --file=./planner-update.json
 station agents workflows list planner
 station agents chat planner "Summarize the open work"
@@ -3968,6 +3969,15 @@ workspace was unchanged.
 Checkpoint capture itself only runs when the `workspaceCheckpoints` setting
 is on (off by default) — `status` reporting no threads does not mean the
 feature is broken, it means nothing has been captured.
+
+### `storage`
+
+Run `station storage` to print the targeted Station's database storage report
+as JSON. It uses the normal [target flags](#choosing-which-station-a-command-talks-to)
+and requires operator access on a personal Station. Enable **Database storage
+report** in **Settings → Advanced → Feature previews**. A refused request exits
+nonzero. See the [database storage report reference](api.md#database-storage-report)
+for fields and thresholds.
 
 ### `doctor`
 

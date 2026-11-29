@@ -2377,6 +2377,10 @@ offers — paired-Station selections. The separate `paired-station-chats` previe
 starts a fresh foreground conversation with an explicitly selected receiver
 Project; it does not interpret a source workspace as portable execution authority.
 
+Delegated task snapshots and inventory items can report `stalled` while the
+serving Station's turn watchdog observes silence. The task remains active
+and interruptible. A later read reports `running` after activity resumes.
+
 ### `delegateTask(apiBase, input, options?)` with files
 
 The canonical client accepts optional `attachmentRefs` from
@@ -2829,7 +2833,9 @@ request authority remain distinct. `interruptOrchestrationTurn` and
 `resolveOrchestrationRequest` accept `requestScope`;
 `dispatchOrchestrationCommand` accepts it in its fourth options argument.
 The runtime-event-content hooks accept `apiBase` and `requestScope` in their
-input. `useChildWorkTranscriptTailQuery` reads a child transcript the way a
+input. Increment `useApprovalContentQuery`’s optional `refreshVersion` when
+Station asks the client to reload the binding after an approval attempt.
+`useChildWorkTranscriptTailQuery` reads a child transcript the way a
 chat reads: the latest messages first (`tail`), older ones through
 `fetchPreviousPage`, and, while `running`, only the messages past its last
 `endOffset` every two seconds; `refreshLatest` reads past that cursor now and
@@ -7530,3 +7536,20 @@ Native app Nightlies use the cohort’s `desktop-v<version>` changelog releases;
 use `v<version>`. History includes versioned entries from the latest 100
 GitHub releases, with `STATION_RELEASE_HISTORY_URL` for older entries. Release
 prose never authorizes an update.
+
+## Database storage report
+
+The Settings diagnostics client uses `useStorageReportQuery(apiBase, enabled)`
+from `@kontourai/station-sdk/storage-report`. Enable the query only when the
+operator opens the report and the answering Station offers the enabled
+preview. The shared data shape lives in
+`@kontourai/station-contracts/system-status`. See the
+[API reference](api.md#database-storage-report).
+
+## Engine account allowance
+
+The engine accounts query exposes the provider allowance notice and receipt
+state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
+single account's accepted notice revision or withdraws it with `null`. It uses
+the captured host authority and the server requires the operator to make this
+choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).

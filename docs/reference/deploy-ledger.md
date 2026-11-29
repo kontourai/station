@@ -28,6 +28,12 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-29T13:30:57Z | nightly-desktop | 0.2.0-nightly.20261129 | `1c3aa76` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
+| 2026-11-29T13:30:57Z | nightly-android | 0.2.0-nightly.20261129 | `1c3aa76` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
+| 2026-11-29T12:46:07Z | nightly-npm | 0.12.0-nightly.20261129.46263211167 | `1c3aa76` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
+| 2026-11-28T22:47:40Z | nightly-desktop | 0.2.0-nightly.20261128.1 | `15baff6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46193843251) |
+| 2026-11-28T22:47:40Z | nightly-android | 0.2.0-nightly.20261128.1 | `15baff6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46193843251) |
+| 2026-11-28T21:59:35Z | nightly-npm | 0.12.0-nightly.20261128.46193843251 | `15baff6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46193843251) |
 | 2026-11-28T10:08:15Z | nightly-desktop | 0.2.0-nightly.20261128 | `2ce2a5a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46129760254) |
 | 2026-11-28T10:08:15Z | nightly-android | 0.2.0-nightly.20261128 | `2ce2a5a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46129760254) |
 | 2026-11-28T09:24:32Z | nightly-npm | 0.12.0-nightly.20261128.46129760254 | `2ce2a5a` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46129760254) |
@@ -580,6 +586,225 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-11-29T13:30:57Z · nightly-desktop · 0.2.0-nightly.20261129
+
+- Ship SHA: `1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b`
+- Artifact built at: `2026-11-29T12:43:09.130Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 46263211167)
+
+### Changelog
+
+Commits since `15baff6` ([full sha](https://github.com/kontourai/station/commit/15baff68ce6345bf55675a11f8c6705a2eb1f734)):
+
+**Features**
+
+- [#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts
+- [#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers
+- [#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview
+- [#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions
+- [#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live
+- [#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval
+
+**Fixes**
+
+- [#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access
+- [#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview
+- [#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree
+- [#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps
+- [#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide
+- [#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests
+- [#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK
+- [#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership
+- [#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode
+- [#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals
+- [#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins
+- [#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools
+
+**Other**
+
+- [#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys
+- [#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity
+
+## 2026-11-29T13:30:57Z · nightly-android · 0.2.0-nightly.20261129
+
+- Ship SHA: `1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b`
+- Artifact built at: `2026-11-29T12:42:32.772Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 46263211167)
+
+### Changelog
+
+Commits since `15baff6` ([full sha](https://github.com/kontourai/station/commit/15baff68ce6345bf55675a11f8c6705a2eb1f734)):
+
+**Features**
+
+- [#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts
+- [#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers
+- [#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview
+- [#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions
+- [#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live
+- [#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval
+
+**Fixes**
+
+- [#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access
+- [#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview
+- [#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree
+- [#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps
+- [#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide
+- [#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests
+- [#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK
+- [#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership
+- [#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode
+- [#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals
+- [#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins
+- [#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools
+
+**Other**
+
+- [#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys
+- [#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity
+
+## 2026-11-29T12:46:07Z · nightly-npm · 0.12.0-nightly.20261129.46263211167
+
+- Ship SHA: `1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261129.46263211167 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `15baff6` ([full sha](https://github.com/kontourai/station/commit/15baff68ce6345bf55675a11f8c6705a2eb1f734)):
+
+**Features**
+
+- [#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts
+- [#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers
+- [#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview
+- [#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions
+- [#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live
+- [#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval
+
+**Fixes**
+
+- [#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access
+- [#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview
+- [#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree
+- [#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps
+- [#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide
+- [#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests
+- [#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK
+- [#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership
+- [#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode
+- [#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals
+- [#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins
+- [#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools
+
+**Other**
+
+- [#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys
+- [#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity
+
+## 2026-11-28T22:47:40Z · nightly-desktop · 0.2.0-nightly.20261128.1
+
+- Ship SHA: `15baff68ce6345bf55675a11f8c6705a2eb1f734`
+- Artifact built at: `2026-11-28T21:59:10.545Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 46193843251)
+
+### Changelog
+
+Commits since `2ce2a5a` ([full sha](https://github.com/kontourai/station/commit/2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee)):
+
+**Features**
+
+- [#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat
+- [#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines
+- [#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle
+- [#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf
+
+**Fixes**
+
+- [#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display
+- [#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback
+- [#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable
+- [#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls
+
+**Other**
+
+- [#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles
+- [#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles
+- [#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates
+- [#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls
+- [#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read
+
+## 2026-11-28T22:47:40Z · nightly-android · 0.2.0-nightly.20261128.1
+
+- Ship SHA: `15baff68ce6345bf55675a11f8c6705a2eb1f734`
+- Artifact built at: `2026-11-28T21:58:14.756Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 46193843251)
+
+### Changelog
+
+Commits since `2ce2a5a` ([full sha](https://github.com/kontourai/station/commit/2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee)):
+
+**Features**
+
+- [#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat
+- [#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines
+- [#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle
+- [#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf
+
+**Fixes**
+
+- [#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display
+- [#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback
+- [#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable
+- [#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls
+
+**Other**
+
+- [#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles
+- [#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles
+- [#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates
+- [#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls
+- [#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read
+
+## 2026-11-28T21:59:35Z · nightly-npm · 0.12.0-nightly.20261128.46193843251
+
+- Ship SHA: `15baff68ce6345bf55675a11f8c6705a2eb1f734`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261128.46193843251 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `2ce2a5a` ([full sha](https://github.com/kontourai/station/commit/2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee)):
+
+**Features**
+
+- [#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat
+- [#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines
+- [#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle
+- [#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf
+
+**Fixes**
+
+- [#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display
+- [#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback
+- [#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable
+- [#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls
+
+**Other**
+
+- [#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles
+- [#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles
+- [#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates
+- [#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls
+- [#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read
 
 ## 2026-11-28T10:08:15Z · nightly-desktop · 0.2.0-nightly.20261128
 

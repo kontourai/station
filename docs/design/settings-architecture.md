@@ -98,7 +98,7 @@ and compact switch sit beneath them.
 ## Experimental project tools
 
 Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
-Trust, Sheet gestures, Station routes, and Inbox row actions preview switches.
+Trust, Swipe actions, Station routes, and Inbox row actions preview switches.
 All six default off on each device; enabling
 Developer tools alone enables none of them. Disabling it withdraws previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
@@ -185,9 +185,12 @@ use **Reset** beside the control to remove the account value and use the registr
 including both fields of Answer delivery. Approval defaults offer **Use inherited
 default**, which resumes the Agent → Station → engine chain.
 
-Each supported engine has an optional personal approval default for new
-interactive chats. Resolution is explicit chat choice → Agent default → personal
-engine preference → Station default → engine configuration. The first human
+An optional personal all-engines approval default applies to every engine with a
+Station approval knob (including OpenCode and Station-handled ACP request
+engines), and supported engines can each carry an optional per-engine override.
+Resolution is explicit chat choice → Agent default → Project default → personal
+engine override → personal all-engines default → Station default → engine
+configuration. The first human
 send carries the selected personal preference through the existing recorded
 approval decision path, including durable outbox replay. Inherited queued defaults retain their account
 namespace and are retired when that account changes; explicit chat picks remain
@@ -580,6 +583,11 @@ Registry-derived surfaces and checks intended to detect drift:
 - registry-completeness tests: every `AppConfig` field is either registered or
   explicitly listed as `internal` (e.g. `mcpUiFrameOrigin`), every device
   setting is either registered or explicitly grandfathered — CI fails on drift.
+
+`providerAllowanceReceipts` is a composite Station setting. The operator
+accepts the provider allowance notice per account on the engine account page,
+which saves that choice through `PUT /config/app`. The generic Settings editor
+does not expose this setting.
 
 Write path: **all writers go through the live route** — UI, and `station config
 set` when a Station is reachable (falling back to direct file write only with an

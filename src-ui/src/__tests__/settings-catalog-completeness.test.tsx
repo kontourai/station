@@ -4,10 +4,12 @@ import {
   DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
 } from '@kontourai/station-contracts/device-settings';
+import { DEVICE_SETUP_SETTINGS_PATH } from '@kontourai/station-contracts/device-toolchain';
 import type {
   TelemetryChoiceCapabilities,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -59,6 +61,7 @@ vi.mock('@kontourai/station-connect', () => ({
   describeDeviceGrant: () => 'full device access',
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
+let storagePreviewEnabled = false;
 const systemStatusRead = vi.hoisted(() => vi.fn());
 // Host options' workload status. The ordinary case has no cleanup backlog,
 // so the abandoned-workloads block renders nothing unless a test sets one.
@@ -119,7 +122,10 @@ vi.mock('@kontourai/station-sdk', async () => {
     // #4402: "New Muse chats" renders only with a Muse engine; the catalog
     // lists it, so this Station has one and every row renders.
     useEngineConnectionsQuery: () => ({
-      data: [{ id: 'muse', config: { engineId: 'muse' } }],
+      data: ['muse', 'opencode', 'acp', 'antigravity'].map((id) => ({
+        id,
+        config: { engineId: id },
+      })),
     }),
     useModelConnectionsQuery: () => ({ data: modelConnections }),
     useModelsQuery: () => ({ data: [] }),
@@ -303,6 +309,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        ...(storagePreviewEnabled
+          ? [
+              {
+                id: 'storage-report',
+                label: 'Database storage report',
+                description: 'Show database sizes.',
+                enabled: true,
+              },
+            ]
+          : []),
       ],
       refetch: vi.fn(),
     }),
@@ -345,10 +361,11 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+let deviceSetupScope: { apiBase: string; authorityKey: string } | null = null;
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   // This catalog fixture has no request-scoped account administration authority.
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
 const INITIAL_CONFIG = { logLevel: 'info', templateVariables: [] };
@@ -637,6 +654,7 @@ const saveRetry = () =>
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
+    storagePreviewEnabled = false;
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -711,6 +729,63 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('Diagnostics opens a database storage report and shows the store warning', async () => {
+    storagePreviewEnabled = true;
+    window.history.replaceState({}, '', '/settings?view=diagnostics');
+    const report: StorageReport = {
+      sampledAt: 1795000000000,
+      inventoryComplete: true,
+      stores: [
+        {
+          path: 'data/orchestration.sqlite',
+          fileBytes: 3 * 1024 ** 3,
+          walBytes: 4096,
+          growth1DayBytes: 1024 ** 3,
+          growth7DaysBytes: null,
+          warnings: ['size', 'daily_growth'],
+          pages: { count: 786432, size: 4096, freelistCount: 0 },
+          largestTables: [
+            { name: 'orchestration_events', bytes: 4096, rows: 14 },
+          ],
+        },
+      ],
+      largestSessions: [{ sessionId: 'fixture-session', estimatedBytes: 1024 }],
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).pathname !== '/api/diagnostics/storage')
+        throw new Error(`Unexpected Diagnostics request ${url}`);
+      return Response.json({ success: true, data: report });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await renderSettings();
+      const open = await screen.findByRole('button', {
+        name: 'Storage report',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(open);
+
+      const store = await screen.findByText(
+        /orchestration\.sqlite.*Storage warning/,
+      );
+      fireEvent.click(store);
+      expect(screen.getByText('Database and log exceed 2 GiB.')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Storage grew by more than 500 MiB since yesterday’s sample.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/orchestration_events.*14 rows/)).toBeTruthy();
+      fireEvent.click(
+        screen.getByText('Largest Sessions by stored event size'),
+      );
+      expect(screen.getByText(/fixture-session/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
@@ -1716,6 +1791,34 @@ describe('settings catalog completeness', () => {
         .querySelector('#core-app-updates')
         ?.classList.contains('settings__highlight-pulse'),
     ).toBe(true);
+  });
+
+  test('the device setup link scrolls to the row with Open device setup', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    deviceSetupScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'device-setup',
+    };
+    try {
+      window.history.replaceState({}, '', DEVICE_SETUP_SETTINGS_PATH);
+      const { SettingsView } = await import('../views/SettingsView');
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SettingsView onBack={vi.fn()} />
+        </QueryClientProvider>,
+      );
+      const button = await screen.findByRole('button', {
+        name: 'Open device setup',
+      });
+      const row = button.closest('#device-setup');
+      expect(row).not.toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(row));
+      expect(scroll.mock.instances).toContain(row);
+      expect(window.location.search).toBe('?view=browser-devices');
+    } finally {
+      deviceSetupScope = null;
+    }
   });
 
   test('the desktop-only update row deep-links and pulses when desktop', async () => {

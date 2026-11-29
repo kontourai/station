@@ -40,6 +40,11 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
+**Default send mode** in Your account preferences sets how follow-ups are
+sent during a running turn on this Station. Queue is the default. Steer
+applies when the current turn and draft support it. You can change the mode
+for the current Session from the composer or save it there as your default.
+
 ## Project settings
 
 Open a Project's settings to change its defaults, sources and access. Desktop
@@ -213,7 +218,6 @@ only when this Station's build can run it; if none is, the section says
 | `codex-bound-browser-device-tools` | Codex browser and device tools | Offers eligible Codex Sessions the built-in browser and device tools over a bound channel. A new Codex Session whose Agent has Station Control also gets every Station Control tool on that channel instead of a header token, which adds about 110 KB of tool definitions to each thread. | Calls require current Project access and tool approval policy; browser pages and device contents can contain private data. Changing this choice retires existing bindings; start a new Session to use it again. |
 | `codex-tool-families` | Codex tool families | New Codex Sessions that use Station Control over its header token list a short index of tool families instead of every tool and load a family when they need it. Needs Codex 0.167.0 or later; never applies to the Codex browser and device tools channel, Claude or ACP engines. | A resumed Session starts at the index again and reloads the families it uses. Turning it on applies to new Sessions; a thread that started without families keeps every tool on resume. Turning it off also applies on resume. A running Session keeps what it started with. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Adds a GitHub Copilot engine (`copilot-sdk`) that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, steering, rewind and subagent reporting. The engine appears at the next Station start after you turn it on, when `copilot` is on PATH. Separate from the ACP `copilot` connection. | Each message spends your Copilot requests. Uses the CLI's own sign-in. Approvals you saved in the Copilot CLI itself still apply. Not offered on hosted Stations; a managed policy with an allow list refuses it. Turning it off stops new sessions and messages; stop and open approvals stay available. See [the decision](https://github.com/kontourai/station/blob/main/docs/decisions/copilot-sdk-engine.md). |
-| `station-orchestration-instructions` | Station orchestration instructions | Tells Agents that have Station control tools when and how to use them (delegating to another Agent, waiting on Sessions, browser and device tools). It rides the Agent's system prompt on Claude when the Agent has one, otherwise the first message of a new Session. | Adds a few thousand characters to each new Session's prompt. Applies to Sessions started after the change; resumed Sessions are not re-sent. Station control tool approval and access rules are unchanged. |
 | `project-overview` | Project Overview | Groups a Project's Tasks by what they need next (Waiting on you, Ready for review, Working, Landing, Idle, Resolved), adds a Waiting on you dot to the sidebar and Room, and adds **Overview and notifications** to Project settings: when Idle Tasks resolve and when this Project notifies you. | One GitHub GraphQL read per unarmed open pull request to check the merge queue, shared for 150 seconds. Per-Project notification choices start applying to finished turns and approvals, including an existing **Mute this project**. |
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
 | `project-pause-archive` | Pause and archive Projects | Offers **Pause** and **Archive** in Project settings. Both stop the Project's running chats and hold its turns and schedules until **Resume** or **Unarchive**. | Turning it off hides Pause and Archive but keeps every hold: a paused or archived Project still offers Resume or Unarchive. |
@@ -239,6 +243,7 @@ only when this Station's build can run it; if none is, the section says
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
 | `browser-artifacts` | Browser artifacts | Enables Browser annotation, chat attachment, recording and network diagnostics. | Images and clips can contain page content; recording uses FFmpeg and temporary storage; network query values are redacted. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
+| `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `chat-host-images` | Chat images from the host | On by default. Shows images an agent saves on this Station and names by absolute path in its reply, on any device, and tells agents where to save them. | Station copies each admitted image (up to 5 per reply, 512 KiB each) into the chat's attachment storage; engines started while it is on get a per-session temporary folder. |
@@ -255,6 +260,7 @@ only when this Station's build can run it; if none is, the section says
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `inbox-task-questions` | Inbox Task questions | Shows a shortcut for open questions in desktop and mobile Inbox Task rows. | Opens the Task’s Plan tab. Existing Task permissions still govern answers. |
+| `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
 | `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. | Project membership and an explicit Task share are still required. |
 | `chat-apps` | Chat apps | Shows integration capability status in Customize → Tools and write-back history in Task Details. | Status checks can run `gh auth status` on the Station host; an unverified result does not prove delivery. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
@@ -406,7 +412,7 @@ the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
 Enabling it also reveals six independent previews: **Flow delivery preview**,
-**Veritas readiness preview**, **Trust preview**, **Sheet gestures preview**,
+**Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, and **Inbox row actions preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
@@ -418,18 +424,12 @@ the Station-wide Feature previews above.
 metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
 shelf at the top of Chats (saved per authority on this browser).
 
-**Sheet gestures preview** adds a drag handle to the top edge of sheets that
-open from the bottom of a phone-width screen. Drag it up to expand the sheet to
-nearly full height, drag it down to close the sheet, or tap it to switch
-between the two heights. Closing this way is the same as choosing the sheet's
-close button. Confirmation prompts and sheets that cannot be dismissed get no
-handle, and the handle can only be dragged with touch or a pointer; the close
-button and Escape still close every sheet.
-
-The same preview lets you swipe a conversation left in the inbox to reveal
+**Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.
 Swiping reveals the controls; tap one to act. Swipe right to hide them.
-The row’s Details menu offers the same actions with the preview off.
+The row’s Details menu offers the same actions with the preview off. On a
+phone, the same swipe on a notification in the bell panel reveals its
+available actions.
 
 **Station routes preview** adds **Routes** to the Devices page: every address
 this device reaches the current Station on, which one is in use, which failed
@@ -469,7 +469,15 @@ Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
   some, and nothing is shared until you choose it. Shared servers appear as
   buttons on an empty Browser.
 - **Open device setup** opens the device setup wizard: the device helper,
-  sharing devices with Projects, and agent device access.
+  sharing devices with Projects, and agent device access. On your Station,
+  `/settings?view=advanced&highlight=device-setup` scrolls to this row.
+
+With **Device access requests in chat** enabled in Feature previews, an agent
+can call `request_device_agent_access` to ask for access. In chat, the Station
+operator can choose **Allow and install** to turn on agent device access and
+install the displayed version of `agent-device` from npm. The operator can
+also choose **Decline** or leave the request to expire after ten minutes.
+The agent can check the outcome using the proposal ID.
 
 ## Device hosts
 
@@ -542,6 +550,26 @@ Open **Settings → People** to see who can connect. If your Device has limited
 access, the section directs you to the Station operator. Importing Codex
 prompts from **Skills** also requires permission. Ask the Station operator for
 setup import access.
+
+## Inspect database storage
+
+On a personal Station, enable **Database storage report** under **Settings →
+Advanced → Feature previews**. Open **Settings → Diagnostics** and expand
+**Storage report**. You can also run `station storage` against the same Station
+or ask a Station Control Session acting for the operator to call
+`storage_report`.
+
+Expand a database for its file and write-ahead log sizes, recent growth, and
+largest tables. Expand **Largest Sessions by stored event size** for the ten
+largest event payload estimates. A warning marks a file and log that together
+exceed 2 GiB or have grown by more than 500 MiB since the previous day's
+sample. Station continues ordinary work when it shows a warning.
+
+The report shows unavailable details when a store is busy, uses rollback
+journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
+matching samples from one and seven days ago. See the [database storage report
+reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
+privacy details.
 
 ## Settings your organization manages
 
