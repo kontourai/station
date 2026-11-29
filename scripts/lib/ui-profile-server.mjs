@@ -264,7 +264,13 @@ export async function startFixtureUi(root, output, sourceIdentity) {
         await server.stop();
         server.assertNotInterrupted();
       },
-      run: async (journey, directory) => {
+      run: async (
+        journey,
+        directory,
+        { traceMode = 'retain-on-failure' } = {},
+      ) => {
+        if (!['off', 'on', 'retain-on-failure'].includes(traceMode))
+          throw new Error('Unsupported profile trace mode');
         server.assertNotInterrupted();
         await startCommand(
           root,
@@ -277,6 +283,8 @@ export async function startFixtureUi(root, output, sourceIdentity) {
             '--retries=0',
             '--grep',
             journey.grep,
+            '--trace',
+            traceMode,
           ],
           {
             ...env,
