@@ -1,8 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { customizeItemForView } from '../../app-shell/destination-registry';
+import {
+  type MutableRefObject,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type CustomizeNavEntry,
+  customizeItemForView,
+} from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
+import {
+  type CustomizeItem,
+  useCustomizeGroups,
+} from '../../views/customize/useCustomizeGroups';
 import { useCustomizePins } from '../../views/customize/useCustomizePins';
 import { QuietRow } from './QuietRow';
 import './ProjectSidebarBoards.css';
@@ -28,6 +41,135 @@ function buttonBefore(container: HTMLElement): HTMLElement | null {
       found = button;
   }
   return found;
+}
+
+/**
+ * One pinned row: the item's own link with its own attention dot, a `⋯`, and
+ * (while open) the menu under it. The rail draws neither the `⋯` nor the menu.
+ */
+function PinnedRow({
+  entry,
+  item,
+  index,
+  count,
+  current,
+  collapsed,
+  open,
+  menuRef,
+  openTriggerRef,
+  onSelect,
+  onOpenMenu,
+  onToggleMenu,
+  onClose,
+  onUnpin,
+  onMove,
+}: {
+  entry: CustomizeNavEntry;
+  item: CustomizeItem | undefined;
+  index: number;
+  count: number;
+  current: boolean;
+  collapsed: boolean;
+  open: boolean;
+  menuRef: RefObject<HTMLDivElement | null>;
+  openTriggerRef: MutableRefObject<HTMLButtonElement | null>;
+  onSelect: () => void;
+  onOpenMenu: () => void;
+  onToggleMenu: () => void;
+  onClose: () => void;
+  onUnpin: () => void;
+  onMove: (direction: 'up' | 'down') => void;
+}) {
+  const needsAttention = item?.needsAttention ?? false;
+  return (
+    <div className="sidebar__board-row" data-pinned-id={entry.id}>
+      <div className="sidebar__board-row-main">
+        <QuietRow
+          label={entry.label}
+          // The dot's meaning joins the name: a dot alone says nothing to
+          // assistive technology.
+          accessibleLabel={
+            needsAttention ? `${entry.label}, needs attention` : entry.label
+          }
+          icon={item?.icon ?? null}
+          current={current}
+          collapsed={collapsed}
+          trailing={
+            needsAttention ? (
+              <span className="sidebar__pinned-dot" aria-hidden="true" />
+            ) : null
+          }
+          onSelect={onSelect}
+          onContextMenu={(event) => {
+            // The rail draws no menu to open.
+            if (collapsed) return;
+            event.preventDefault();
+            // Focus the row first, so Escape returns to the control the
+            // gesture was aimed at on every engine.
+            event.currentTarget.focus();
+            onOpenMenu();
+          }}
+        />
+        {!collapsed && (
+          <button
+            type="button"
+            ref={open ? openTriggerRef : undefined}
+            className="sidebar__board-menu-trigger"
+            aria-label={`${entry.label} actions`}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={onToggleMenu}
+          >
+            <span aria-hidden="true">⋯</span>
+          </button>
+        )}
+      </div>
+      {open && (
+        <div
+          ref={menuRef}
+          className="menu-surface sidebar__board-menu"
+          role="menu"
+          aria-label={`${entry.label} actions`}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            // Closing the menu is not also a request to close whatever is
+            // behind it.
+            event.stopPropagation();
+            onClose();
+          }}
+        >
+          <button
+            type="button"
+            className="menu-row"
+            role="menuitem"
+            onClick={onUnpin}
+          >
+            Unpin from sidebar
+          </button>
+          <button
+            type="button"
+            className="menu-row"
+            role="menuitem"
+            disabled={index === 0}
+            onClick={() => onMove('up')}
+          >
+            Move up
+          </button>
+          <button
+            type="button"
+            className="menu-row"
+            role="menuitem"
+            disabled={index === count - 1}
+            onClick={() => onMove('down')}
+          >
+            Move down
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -116,109 +258,31 @@ export default function PinnedRows({
 
   return (
     <div className="sidebar__pinned" ref={containerRef}>
-      {pinned.map((entry, index) => {
-        const item = items.get(entry.id);
-        const open = openId === entry.id;
-        const needsAttention = item?.needsAttention ?? false;
-        return (
-          <div
-            className="sidebar__board-row"
-            data-pinned-id={entry.id}
-            key={entry.id}
-          >
-            <div className="sidebar__board-row-main">
-              <QuietRow
-                label={entry.label}
-                // The dot's meaning joins the name: a dot alone says nothing
-                // to assistive technology.
-                accessibleLabel={
-                  needsAttention
-                    ? `${entry.label}, needs attention`
-                    : entry.label
-                }
-                icon={item?.icon ?? null}
-                current={currentItem === entry.id}
-                collapsed={collapsed}
-                trailing={
-                  needsAttention ? (
-                    <span className="sidebar__pinned-dot" aria-hidden="true" />
-                  ) : null
-                }
-                onSelect={() => {
-                  navigate(entry.route);
-                  if (isMobile) onAfterNavigate?.();
-                }}
-                onContextMenu={(event) => {
-                  // The rail draws no menu to open.
-                  if (collapsed) return;
-                  event.preventDefault();
-                  // Focus the row first, so Escape returns to the control the
-                  // gesture was aimed at on every engine.
-                  event.currentTarget.focus();
-                  setOpenId(entry.id);
-                }}
-              />
-              {!collapsed && (
-                <button
-                  type="button"
-                  ref={open ? openTriggerRef : undefined}
-                  className="sidebar__board-menu-trigger"
-                  aria-label={`${entry.label} actions`}
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  onClick={() => setOpenId(open ? null : entry.id)}
-                >
-                  <span aria-hidden="true">⋯</span>
-                </button>
-              )}
-            </div>
-            {open && (
-              <div
-                ref={menuRef}
-                className="menu-surface sidebar__board-menu"
-                role="menu"
-                aria-label={`${entry.label} actions`}
-                tabIndex={-1}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape') return;
-                  event.preventDefault();
-                  // Closing the menu is not also a request to close whatever
-                  // is behind it.
-                  event.stopPropagation();
-                  close();
-                }}
-              >
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  onClick={() => unpinRow(entry.id, entry.label, index)}
-                >
-                  Unpin from sidebar
-                </button>
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  disabled={index === 0}
-                  onClick={() => moveRow(entry.id, entry.label, index, 'up')}
-                >
-                  Move up
-                </button>
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  disabled={index === pinned.length - 1}
-                  onClick={() => moveRow(entry.id, entry.label, index, 'down')}
-                >
-                  Move down
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {pinned.map((entry, index) => (
+        <PinnedRow
+          key={entry.id}
+          entry={entry}
+          item={items.get(entry.id)}
+          index={index}
+          count={pinned.length}
+          current={currentItem === entry.id}
+          collapsed={collapsed}
+          open={openId === entry.id}
+          menuRef={menuRef}
+          openTriggerRef={openTriggerRef}
+          onSelect={() => {
+            navigate(entry.route);
+            if (isMobile) onAfterNavigate?.();
+          }}
+          onOpenMenu={() => setOpenId(entry.id)}
+          onToggleMenu={() => setOpenId(openId === entry.id ? null : entry.id)}
+          onClose={close}
+          onUnpin={() => unpinRow(entry.id, entry.label, index)}
+          onMove={(direction) =>
+            moveRow(entry.id, entry.label, index, direction)
+          }
+        />
+      ))}
       {/* A move or an unpin changes the list with no other sign a screen
           reader can report. */}
       <span

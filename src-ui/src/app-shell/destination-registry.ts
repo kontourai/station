@@ -141,6 +141,52 @@ export interface DestinationRegistry {
   resolveExactRoute(pathname: string): NavigationView | null;
 }
 
+/** The advertised Customize items, in group then item order. */
+function customizeNavEntries(
+  advertised: readonly DestinationDefinition[],
+): readonly CustomizeNavEntry[] {
+  return Object.freeze(
+    advertised
+      .filter((definition) => definition.customizeNav)
+      .map((definition) =>
+        Object.freeze({
+          id: definition.id,
+          group: definition.customizeNav!.group,
+          order: definition.customizeNav!.order,
+          label: definition.customizeNav!.label ?? definition.label(),
+          route: definition.customizeNav!.route ?? definition.route,
+        }),
+      )
+      // Order slots are unique within each group, so group then order is total.
+      .sort(
+        (left, right) =>
+          CUSTOMIZE_NAV_GROUP_ORDER.indexOf(left.group) -
+            CUSTOMIZE_NAV_GROUP_ORDER.indexOf(right.group) ||
+          left.order - right.order,
+      ),
+  );
+}
+
+/**
+ * The Customize items whose ids a person pinned, in the order they pinned
+ * them. An id that names no item, or repeats one already listed, is skipped.
+ */
+function pinnedCustomizeEntries(
+  entries: readonly CustomizeNavEntry[],
+  pinnedIds: readonly string[],
+): readonly CustomizeNavEntry[] {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const resolved: CustomizeNavEntry[] = [];
+  for (const id of pinnedIds) {
+    const entry = byId.get(id);
+    if (!entry) continue;
+    resolved.push(entry);
+    // Each item once, whatever a stored list repeats.
+    byId.delete(id);
+  }
+  return Object.freeze(resolved);
+}
+
 /**
  * Compose one immutable destination inventory. Contributions are supplied at the
  * composition seam; callers never mutate a process-global registry after UI
@@ -289,28 +335,6 @@ export function createDestinationRegistry(
       ),
     );
   const defaultFlags = new Set<string>();
-  const customizeNav = (flags: ReadonlySet<string>) =>
-    Object.freeze(
-      advertised(flags)
-        .filter((definition) => definition.customizeNav)
-        .map((definition) =>
-          Object.freeze({
-            id: definition.id,
-            group: definition.customizeNav!.group,
-            order: definition.customizeNav!.order,
-            label: definition.customizeNav!.label ?? definition.label(),
-            route: definition.customizeNav!.route ?? definition.route,
-          }),
-        )
-        // Order slots are unique within each group, so group then order is total.
-        .sort(
-          (left, right) =>
-            CUSTOMIZE_NAV_GROUP_ORDER.indexOf(left.group) -
-              CUSTOMIZE_NAV_GROUP_ORDER.indexOf(right.group) ||
-            left.order - right.order,
-        ),
-    );
-
   return Object.freeze({
     get: (id: string) => byId.get(id) ?? null,
     getRegistered: () => registered,
@@ -323,24 +347,13 @@ export function createDestinationRegistry(
           )
           .sort((left, right) => left.sidebar!.order - right.sidebar!.order),
       ),
-    getCustomizeNav: (flags = defaultFlags) => customizeNav(flags),
+    getCustomizeNav: (flags = defaultFlags) =>
+      customizeNavEntries(advertised(flags)),
     resolveCustomizePins: (
       pinnedIds: readonly string[],
       flags: ReadonlySet<string> = defaultFlags,
-    ) => {
-      const entries = new Map(
-        customizeNav(flags).map((entry) => [entry.id, entry]),
-      );
-      const resolved: CustomizeNavEntry[] = [];
-      for (const id of pinnedIds) {
-        const entry = entries.get(id);
-        if (!entry) continue;
-        resolved.push(entry);
-        // Each item once, whatever a stored list repeats.
-        entries.delete(id);
-      }
-      return Object.freeze(resolved);
-    },
+    ) =>
+      pinnedCustomizeEntries(customizeNavEntries(advertised(flags)), pinnedIds),
     getPalette: (flags = defaultFlags) =>
       Object.freeze(
         advertised(flags)
