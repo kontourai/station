@@ -189,7 +189,10 @@ import {
   type TenantExecutionContext,
 } from '@kontourai/station-contracts/tenancy';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
-import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
+import {
+  resolveWorkspaceIsolationMode,
+  type WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import {
   harnessAnswersToInputContent,
@@ -345,6 +348,10 @@ import {
 } from '../evidence/orchestration-workflow-sidecar.js';
 import type { VeritasReadinessService } from '../evidence/veritas-readiness-service.js';
 import type { WorkflowSidecarService } from '../evidence/workflow-sidecar-service.js';
+import {
+  ContinuationWorkspaceError,
+  legacyWorktreeContinuationRefusal,
+} from '../execution-target/continuation-workspace-error.js';
 import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
@@ -2281,6 +2288,7 @@ async function resolveStartSessionCwd(
    */
   noProjectChatFolder?: () => Promise<string | undefined>,
   worktreeCwd?: string,
+  stationIsolationDefault?: OrchestrationServiceOptions['resolveStationDefaultWorkspaceIsolation'],
 ): Promise<ProviderSessionStartInput> {
   const rawProjectSlug = input.metadata?.projectSlug;
   const projectSlug =
@@ -2303,6 +2311,7 @@ async function resolveStartSessionCwd(
   // input untouched there rather than failing every project-bound chat on a
   // server-wiring defect the user cannot act on.
   let projectCwd: string | undefined;
+  let projectIsolationDefault: WorkspaceIsolationMode | undefined;
   if (projectSlug && listProjects) {
     const project = listProjects().find((entry) => entry.slug === projectSlug);
     if (!project) {
@@ -2323,6 +2332,7 @@ async function resolveStartSessionCwd(
         `Chat is bound to project '${projectSlug}', which this Station does not have. Reopen the chat under an existing project, or recreate the project.`,
       );
     }
+    projectIsolationDefault = project.defaultWorkspaceIsolation;
     projectCwd = project.workingDirectory
       ? resolve(expandTilde(project.workingDirectory))
       : undefined;
@@ -2344,8 +2354,18 @@ async function resolveStartSessionCwd(
       suppliedCwd = canonicalPath(suppliedCwd);
   }
 
+  const isolation =
+    input.workspaceIsolation?.mode ??
+    (projectSlug && stationIsolationDefault
+      ? resolveWorkspaceIsolationMode(
+          projectIsolationDefault,
+          projectIsolationDefault === undefined
+            ? await stationIsolationDefault()
+            : undefined,
+        )
+      : projectIsolationDefault);
   let cwd: string | undefined;
-  if (input.workspaceIsolation?.mode === 'worktree') {
+  if (isolation === 'worktree') {
     cwd = worktreeCwd;
     if (
       !cwd ||
@@ -5075,6 +5095,7 @@ export class OrchestrationService {
           async (invokeProvider) => {
             const hasSession = await adapter.hasSession(input.threadId);
             throwIfAborted(input.signal);
+            this.assertConversationWorktreeForTurn(input.threadId);
             await this.authorizedConversationWorkspace(input.threadId);
             assertDispatchCwdUnmoved(startInput, startInput.cwd);
             return invokeProvider(async () => {
@@ -9717,6 +9738,7 @@ export class OrchestrationService {
             this.options.resolveProjectSessionDirectory,
             () => this.noProjectChatFolder(publicStartInput.threadId),
             admittedWorktree?.cwd,
+            this.resolveStationDefaultWorkspaceIsolation,
           );
           // Station #90 lane D (D5): record the Project's local id beside its
           // slug, from this Station's own project list, never from input.
@@ -9736,11 +9758,14 @@ export class OrchestrationService {
           // is bound to), or carry forward the one the conversation's
           // previous session recorded for this same folder. Written after
           // the strip above removed any caller-supplied value.
-          const dispatchCanonicalCwd = context.dispatchCwdAdmission
+          const admittedDispatchCwd = context.dispatchCwdAdmission
             ? context.dispatchCwdAdmission.recheck(
                 ...(await this.dispatchCwdBinding(startInput, internal)),
               )
             : this.inheritedDispatchCanonicalCwd(startInput);
+          const dispatchCanonicalCwd = admittedWorktree
+            ? canonicalPath(admittedWorktree.cwd)
+            : admittedDispatchCwd;
           if (dispatchCanonicalCwd !== undefined) {
             startInput = {
               ...startInput,
@@ -10114,6 +10139,13 @@ export class OrchestrationService {
                       input,
                       context.dispatchCwdAdmission,
                       binding,
+                      Boolean(
+                        internal?.foregroundInvocationAdmission
+                          ?.provisionedWorkspace ??
+                          readExecutionWorkspaceBinding(
+                            internal?.executionWorkspace,
+                          ),
+                      ),
                     );
                     // A canceled detached preparation cannot enter the provider boundary.
                     throwIfAborted(startSignal);
@@ -10848,6 +10880,7 @@ export class OrchestrationService {
               context?.clientOrigin,
             ),
           );
+          this.assertConversationWorktreeForTurn(submittedInput.threadId);
           await this.authorizedConversationWorkspace(submittedInput.threadId);
           const current = await this.readTurnInstructionContext(
             submittedInput.threadId,
@@ -11693,6 +11726,9 @@ export class OrchestrationService {
                                 turnInput.threadId,
                               )?.id;
                             // Skill and native preparation can outlive the Project binding.
+                            this.assertConversationWorktreeForTurn(
+                              turnInput.threadId,
+                            );
                             await this.authorizedConversationWorkspace(
                               turnInput.threadId,
                             );
@@ -12083,6 +12119,9 @@ export class OrchestrationService {
                     // refuses here instead of executing a portable session
                     // the current offer never authorized.
                     const invokeWithReceiverAdmission = async () => {
+                      this.assertConversationWorktreeForTurn(
+                        turnInput.threadId,
+                      );
                       await this.authorizedConversationWorkspace(
                         turnInput.threadId,
                       );
@@ -13652,6 +13691,7 @@ export class OrchestrationService {
           // a failed action — and its closed code must survive the wrapper
           // so routes answer the exact 403 (never a 400 with a bare
           // message) and session-turn-boundary receipts stay truthful.
+          error instanceof ContinuationWorkspaceError ||
           error instanceof ReceiverExecutionRefusal ||
           error instanceof TurnIdempotencySettledError ||
           // #2494: a respawn refused for its confinement started nothing.
@@ -13706,6 +13746,7 @@ export class OrchestrationService {
           error instanceof DraftDiscardedError ||
           error instanceof DraftDiscardBusyError ||
           error instanceof RequestEventGuardError ||
+          error instanceof ContinuationWorkspaceError ||
           error instanceof ReceiverExecutionRefusal ||
           error instanceof AttachmentInputUnsupportedError ||
           error instanceof TurnIdempotencySettledError ||
@@ -14299,8 +14340,10 @@ export class OrchestrationService {
     input: ProviderSessionStartInput,
     admission: DispatchCwdAdmission | undefined,
     binding: [string | undefined, DispatchCwdOrigin] | undefined,
+    provisionedWorktree: boolean,
   ): void {
-    if (!admission || !binding) {
+    if (provisionedWorktree || !admission || !binding) {
+      if (admission && binding) admission.recheck(...binding);
       assertDispatchCwdUnmoved(input, input.cwd);
       return;
     }
@@ -14310,7 +14353,16 @@ export class OrchestrationService {
   }
 
   /** A continuing native turn obtains fresh authority from current Session policy. */
-  async authorizeDurableStationTurn(input: {
+  async authorizeDurableStationTurn(
+    input: Parameters<
+      OrchestrationService['authorizeDurableStationWorkspace']
+    >[0],
+  ): Promise<void> {
+    await this.authorizeDurableStationWorkspace(input);
+    this.assertConversationWorktreeForTurn(input.threadId);
+  }
+
+  private async authorizeDurableStationWorkspace(input: {
     threadId: string;
     turnId: string;
     userId: string;
@@ -14350,7 +14402,7 @@ export class OrchestrationService {
     configurationLease: unknown;
     current: () => boolean;
   }): Promise<NativeOutputTurnContext> {
-    await this.authorizeDurableStationTurn({
+    await this.authorizeDurableStationWorkspace({
       threadId: input.facts.threadId,
       turnId: input.facts.turnId,
       userId: input.userId,
@@ -14380,6 +14432,22 @@ export class OrchestrationService {
     };
   }
 
+  private assertConversationWorktreeForTurn(threadId: string): void {
+    const conversationId =
+      this.options.eventStore?.conversationForSession(threadId)
+        ?.conversationId ?? threadId;
+    const metadata = this.firstStartedMetadataOfThread(conversationId);
+    const isolation = metadata?.workspaceIsolation;
+    if (
+      typeof isolation === 'object' &&
+      isolation !== null &&
+      'mode' in isolation &&
+      isolation.mode === 'worktree' &&
+      !metadata?.worktree
+    )
+      throw legacyWorktreeContinuationRefusal();
+  }
+
   /** Reauthorize the durable conversation coordinate, never a caller-supplied cwd. */
   async authorizedConversationWorkspace(
     threadId: string,
@@ -14393,15 +14461,6 @@ export class OrchestrationService {
     const localProjectId = metadata?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
     const projectSlug = metadata?.projectSlug;
     const cwd = store.readSessionByThread(conversationId)?.cwd;
-    const isolation = metadata?.workspaceIsolation;
-    if (
-      typeof isolation === 'object' &&
-      isolation !== null &&
-      'mode' in isolation &&
-      isolation.mode === 'worktree' &&
-      !metadata?.worktree
-    )
-      throw new WorktreeUnavailableError();
     if (!resolveDirectory) return undefined;
     if (
       metadata?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] === true &&
@@ -18843,6 +18902,7 @@ export class OrchestrationService {
       invokeSessionStart: (threadId, invoke, input) => {
         const verify = () => {
           throwIfAborted(start.signal);
+          this.assertConversationWorktreeForTurn(threadId);
           if (receiver?.admitted)
             verifyReceiverTurnEffect(
               receiver.admitted,

@@ -837,6 +837,7 @@ describe('OrchestrationService', () => {
   let workflowSidecarService: WorkflowSidecarService;
   let configuredProjects: Array<{
     slug: string;
+    defaultWorkspaceIsolation?: 'shared' | 'worktree';
     workingDirectory?: string;
     id?: string;
   }>;
@@ -20370,41 +20371,130 @@ describe('OrchestrationService', () => {
     expect(claude.startSession).not.toHaveBeenCalled();
   });
 
-  test('refuses a worktree start without a provisioned cwd and preserves the base checkout', async () => {
-    const projectDir = join(tmp, 'worktree-required');
-    mkdirSync(projectDir);
-    const git = async (...args: string[]) =>
-      (await execGit(args, { cwd: projectDir })).stdout;
-    await git('init', '--quiet');
-    await git('-c', 'user.name=Station Test', '-c', 'user.email=test@example.com',
-      'commit', '--allow-empty', '-m', 'base');
-    const head = await git('rev-parse', 'HEAD');
-    const status = await git('status', '--porcelain');
-    configuredProjects.push({
-      slug: 'worktree-required',
-      workingDirectory: projectDir,
-    });
+  test.each([
+    'missing cwd',
+    'primary cwd',
+    'omitted isolation',
+    'Station default',
+  ] as const)(
+    'refuses a worktree start with %s and preserves the base checkout',
+    async (variant) => {
+      const projectDir = join(tmp, 'worktree-required');
+      mkdirSync(projectDir);
+      const git = async (...args: string[]) =>
+        (await execGit(args, { cwd: projectDir })).stdout;
+      await git('init', '--quiet');
+      await git(
+        '-c',
+        'user.name=Station Test',
+        '-c',
+        'user.email=test@example.com',
+        'commit',
+        '--allow-empty',
+        '-m',
+        'base',
+      );
+      const head = await git('rev-parse', 'HEAD');
+      const status = await git('status', '--porcelain');
+      configuredProjects.push({
+        slug: 'worktree-required',
+        workingDirectory: projectDir,
+        ...(variant === 'omitted isolation'
+          ? { defaultWorkspaceIsolation: 'worktree' }
+          : {}),
+      });
 
-    const outcome = await service.sessionCommands.execute(
-      {
-        type: 'start-session',
-        input: {
-          threadId: 'worktree-required-thread',
-          provider: 'claude',
-          workspaceIsolation: { mode: 'worktree' },
-          metadata: { projectSlug: 'worktree-required' },
+      const runtime =
+        variant === 'Station default'
+          ? new OrchestrationService({
+              adapterRegistry: createRegistry([claude]),
+              eventBus,
+              eventStore,
+              listProjects: () => configuredProjects,
+              resolveStationDefaultWorkspaceIsolation: async () => 'worktree',
+              logger: { debug: vi.fn(), warn: vi.fn() },
+            })
+          : service;
+      const outcome = await runtime.sessionCommands.execute(
+        {
+          type: 'start-session',
+          input: {
+            threadId: 'worktree-required-thread',
+            provider: 'claude',
+            ...(variant === 'missing cwd' || variant === 'primary cwd'
+              ? { workspaceIsolation: { mode: 'worktree' } }
+              : {}),
+            ...(variant !== 'missing cwd' ? { cwd: projectDir } : {}),
+            metadata: { projectSlug: 'worktree-required' },
+          },
         },
-      },
-      {},
-    );
+        {},
+      );
 
-    expect(claude.startSession).not.toHaveBeenCalled();
-    expect(outcome).toMatchObject({
-      status: 'rejected',
-      code: 'worktree_unavailable',
+      expect(claude.startSession).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({
+        status: 'rejected',
+        code: 'worktree_unavailable',
+      });
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    },
+  );
+
+  test('legacy worktree records keep their workspace readable but cannot admit a turn', async () => {
+    const projectDir = realpathSync.native(tmp);
+    const threadId = 'legacy-worktree-record';
+    const at = new Date().toISOString();
+    eventStore.upsertSession({
+      provider: 'claude',
+      threadId,
+      cwd: projectDir,
+      status: 'ready',
+      createdAt: at,
+      updatedAt: at,
     });
-    expect(await git('rev-parse', 'HEAD')).toBe(head);
-    expect(await git('status', '--porcelain')).toBe(status);
+    eventStore.appendEvent({
+      eventId: randomUUID(),
+      method: 'session.started',
+      provider: 'claude',
+      threadId,
+      sessionId: threadId,
+      createdAt: at,
+      metadata: {
+        projectSlug: 'legacy',
+        localProjectId: 'legacy-id',
+        workspaceIsolation: { mode: 'worktree' },
+        userId: 'owner',
+      },
+    });
+    const runtime = new RawOrchestrationService({
+      adapterRegistry: createRegistry([claude]),
+      eventBus,
+      eventStore,
+      resolveProjectSessionDirectory: async () => projectDir,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    try {
+      await expect(
+        runtime.authorizedConversationWorkspace(threadId),
+      ).resolves.toEqual({ projectSlug: 'legacy', cwd: projectDir });
+      await expect(
+        runtime.readSession(threadId, INTERNAL_SESSION_READ_SCOPE),
+      ).resolves.toMatchObject({ session: { cwd: projectDir } });
+      await expect(
+        runtime.dispatch(
+          { type: 'sendTurn', input: { threadId, input: 'Keep working' } },
+          { userId: 'owner' },
+        ),
+      ).rejects.toMatchObject({
+        code: 'continuation_workspace_corrupt_worktree_binding',
+        message: expect.stringContaining('Start a fresh Session'),
+      });
+      expect(claude.startSession).not.toHaveBeenCalled();
+      expect(claude.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      await runtime.shutdown();
+    }
   });
 
   test('startSession keeps an explicit cwd inside the bound project (#686)', async () => {

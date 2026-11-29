@@ -47,17 +47,27 @@ these fixtures do not establish a live engine or packaged-release journey.
 
 A start resolved to worktree isolation requires an owned Git worktree
 separate from the Project directory. Station refuses the start with
-`worktree_unavailable` if it cannot verify that checkout. A delegated
-child on a worktree Project provisions its own checkout. If its start
-is refused before the engine is invoked, Station removes the unused
-worktree and branch. A continuation whose worktree record is missing
-its checkout is refused. Shared isolation uses the Project directory
-or its authorized working directory.
+`worktree_unavailable` if it cannot verify that checkout. Ordinary
+delegated children on worktree Projects provision their own checkouts.
+Station removes the unused checkout and branch after a definite start
+failure. After a crash before the engine-start marker, a same-key retry
+can adopt the reserved checkout when its registration, branch, base commit,
+and clean status still match. Task-room starts cannot provision that checkout yet. Portable
+offers bind an existing checkout, so portable starts also refuse when
+the receiving Project requires worktree isolation. Shared isolation uses
+the Project directory or its authorized working directory.
+
+After upgrading, Sessions recorded as worktree mode without a checkout
+remain available to read and list. A new turn receives a workspace
+refusal with guidance to start a fresh Session. This includes delegated
+children created before Station enforced worktree isolation. Start a fresh
+Session with worktree isolation to get an owned checkout.
+
 [Start and continuation](../../src-server/services/execution-target/execution-target-execution.ts) ·
 [Delegated start](../../src-server/tools/station-control-delegation.ts) ·
 [Engine start](../../src-server/services/orchestration/orchestration-service.ts)
 
-Stop cancels a pending foreground worktree start. If Git has already
+Stop cancels pending foreground and delegated worktree starts. If Git has already
 begun creating the checkout, Station lets the operation settle and
 removes the unused worktree and branch before returning from the
 cancelled start. A later message still needs a worktree if it resolves

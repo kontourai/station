@@ -112,6 +112,7 @@ import type { FullAccessGrant } from '../security/coding-authority.js';
 import { WORKING_DIRECTORY_NOT_GRANTED_CODE } from '../security/coding-authority.js';
 import { readConfinementRecord } from '../security/confinement/confinement-provider.js';
 import { managedEngineRefusalFor } from '../security/managed-engine-limits.js';
+import { legacyWorktreeContinuationRefusal } from '../services/execution-target/continuation-workspace-error.js';
 import {
   assertPreparationRequirementSupported,
   verifyPreparedCheckout,
@@ -124,6 +125,7 @@ import {
   ForegroundMessageIndeterminateError,
   type ForegroundMessageInput,
   ForegroundMessageTurnIdentityUnavailableError,
+  provisionProjectWorktree,
 } from '../services/execution-target/execution-target-execution.js';
 import {
   agentExecutionBindingMetadata,
@@ -158,6 +160,7 @@ import {
 import {
   DISPATCH_CANONICAL_CWD_METADATA_KEY,
   type DispatchCwdAdmission,
+  DispatchCwdRefusedError,
 } from '../services/orchestration/dispatch-cwd-admission.js';
 import { captureExecutionWorkspaceBinding } from '../services/orchestration/execution-workspace-binding.js';
 import {
@@ -3626,7 +3629,7 @@ function assertSessionBinding(
     record(metadata?.workspaceIsolation).mode === 'worktree' &&
     !metadata?.worktree
   )
-    throw new WorktreeUnavailableError();
+    throw legacyWorktreeContinuationRefusal();
 }
 
 function delegationTargetBinding(
@@ -6307,8 +6310,8 @@ export async function delegateTask(
           RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_isolation_unsupported,
         );
       throw new ReceiverExecutionRefusal(
-        'receiver_execution_unavailable',
-        'The offered Project resource is unavailable.',
+        'receiver_worktree_provisioning_unsupported',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
       );
     }
     const target: DelegationTarget = {
@@ -6341,7 +6344,10 @@ export async function delegateTask(
       : undefined;
     let discardUnstartedWorktree: (() => Promise<void>) | undefined;
     let releaseWorktreeStart: (() => void) | undefined;
-    const create = async (sessionId: string): Promise<DelegatedTaskHandle> => {
+    const create = async (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ): Promise<DelegatedTaskHandle> => {
       const resolvedCwd = resolved.workspace?.cwd;
       // #484 phase A: the server-minted admitted coordinate for the provider
       // effect path — the EXACT admitted cwd (execution root when it selects
@@ -6529,8 +6535,17 @@ export async function delegateTask(
           workspace?.kind === 'project' &&
           workspace.workspaceIsolation.mode === 'worktree'
         ) {
-          if (receiverEffectAdmission || input.taskRoomInvocationAdmission)
-            throw new WorktreeUnavailableError();
+          if (input.taskRoomInvocationAdmission)
+            throw new WorktreeUnavailableError(
+              new Error(
+                'Task-room starts cannot provision a worktree for this Project. Start the work in a fresh Project Session instead.',
+              ),
+            );
+          if (receiverEffectAdmission)
+            throw new ReceiverExecutionRefusal(
+              'receiver_worktree_provisioning_unsupported',
+              RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
+            );
           if (!startSignal && readAuthority.userId) {
             const cancel = orchestrationService.registerWorktreeStartCancel?.(
               sessionId,
@@ -6543,13 +6558,28 @@ export async function delegateTask(
           }
           const provisioner = new WorktreeProvisioningService();
           try {
-            worktree = await provisioner.provision({
-              repoPath: workspace.cwd,
-              threadId: sessionId,
-              providerKind: resolved.provider,
-              isolation: workspace.workspaceIsolation,
-              signal: startSignal,
-            });
+            worktree = await provisionProjectWorktree(
+              workspace,
+              sessionId,
+              resolved.provider,
+              {
+                admitWorktreeProvisioning: async (_threadId, provision) => {
+                  input.dispatchCwdAdmission?.recheck(workspace.cwd, 'session');
+                  return provision();
+                },
+                provisionWorktree: async (request) =>
+                  provisioner.provision({
+                    ...request,
+                    ...(canAdoptUnstartedWorktree &&
+                    !(await orchestrationService.hasSessionStartRecord(
+                      sessionId,
+                    ))
+                      ? { adoptUnstartedWorktree: true }
+                      : {}),
+                  }),
+              },
+              startSignal,
+            );
             if (!worktree) throw new WorktreeUnavailableError();
             const created = worktree;
             discardUnstartedWorktree = () =>
@@ -6566,6 +6596,7 @@ export async function delegateTask(
           } catch (cause) {
             if (startSignal?.aborted && cause === startSignal.reason)
               throw cause;
+            if (cause instanceof DispatchCwdRefusedError) throw cause;
             throw new WorktreeUnavailableError(cause);
           }
         }
@@ -6666,12 +6697,11 @@ export async function delegateTask(
             },
             resourceAdmissionIntent: 'delegated_background',
             ...(executionWorkspace ? { executionWorkspace } : {}),
-            ...(group || worktree
+            ...(group || releaseWorktreeStart
               ? {
                   beforeProviderStart: (threadId: string) => {
                     if (group)
                       assertGroupDispatch(threadId, input.clientTurnId);
-                    discardUnstartedWorktree = undefined;
                     releaseWorktreeStart?.();
                   },
                 }
@@ -6929,9 +6959,9 @@ export async function delegateTask(
       input,
       readAuthority,
       attemptClaim?.taskId,
-      async (id) => {
+      async (id, canAdoptUnstartedWorktree) => {
         try {
-          return await create(id);
+          return await create(id, canAdoptUnstartedWorktree);
         } catch (error) {
           try {
             await discardUnstartedWorktree?.();

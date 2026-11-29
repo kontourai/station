@@ -38,6 +38,7 @@ import {
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
   type EnvironmentRef,
   EXECUTION_ENGINE_CHANGED_CODE,
   type ExecutionModelRequest,
@@ -466,6 +467,18 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegation_lineage_unavailable',
   'delegated_tool_blocked',
 ]);
+
+const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
+);
+
+function projectWorkspaceUnreachable(error: unknown): boolean {
+  const cause = error instanceof WorktreeUnavailableError ? error.cause : error;
+  return (
+    cause instanceof ProjectWorktreeDirectoryError &&
+    cause.reason === 'unreachable'
+  );
+}
 
 function delegationRefusal(c: Context, error: unknown): Response | undefined {
   const code = errorCode(error);
@@ -3753,11 +3766,7 @@ export function createOrchestrationRoutes(
         );
       // A stalled/unreachable server-side mount is temporary infrastructure
       // unavailability, not malformed client input (archive#2552).
-      const workspaceError =
-        error instanceof WorktreeUnavailableError ? error.cause : error;
-      const unreachableWorkspace =
-        workspaceError instanceof ProjectWorktreeDirectoryError &&
-        workspaceError.reason === 'unreachable';
+      const unreachableWorkspace = projectWorkspaceUnreachable(error);
       // This attempt provably sent no files. Release only its lease in case
       // the winner is still sending a shared stage under the same key.
       if (
@@ -5424,11 +5433,13 @@ export function createOrchestrationRoutes(
         );
       if (
         wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
-        wrappedCode === WORKTREE_UNAVAILABLE_CODE
+        wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
+        (wrappedCode !== undefined &&
+          continuationWorkspaceCodes.has(wrappedCode))
       )
         return c.json(
           { success: false, error: errorMessage(error), code: wrappedCode },
-          409,
+          projectWorkspaceUnreachable(error) ? 503 : 409,
         );
       return c.json(
         {
@@ -6168,7 +6179,11 @@ export function createOrchestrationRoutes(
             403,
           );
         const bindingCode = errorCode(error);
-        if (bindingCode === WORKTREE_UNAVAILABLE_CODE)
+        if (
+          bindingCode === WORKTREE_UNAVAILABLE_CODE ||
+          (bindingCode !== undefined &&
+            continuationWorkspaceCodes.has(bindingCode))
+        )
           return c.json(
             { success: false, error: errorMessage(error), code: bindingCode },
             409,

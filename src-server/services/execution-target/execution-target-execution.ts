@@ -13,7 +13,6 @@ import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-atta
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
 import type {
-  ContinuationWorkspaceRefusalCode,
   ExecutionResolutionReceipt,
   ExecutionTarget,
   ResolvedExecutionEngine,
@@ -79,11 +78,17 @@ import {
   WorktreeUnavailableError,
 } from '../projects/worktree-provisioning-service.js';
 import {
+  ContinuationWorkspaceError,
+  legacyWorktreeContinuationRefusal,
+} from './continuation-workspace-error.js';
+import {
   agentExecutionBindingMetadata,
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
 } from './execution-target-resolver.js';
+
+export { ContinuationWorkspaceError };
 
 const logger = createLogger({ name: 'execution-target-execution' });
 
@@ -99,11 +104,14 @@ function engineConnectionOf(
   return engine.kind === 'connection' ? engine.connectionId : undefined;
 }
 
-async function provisionProjectWorktree(
+export async function provisionProjectWorktree(
   workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
   threadId: string,
   providerKind: EngineId,
-  deps: ExecutionTargetExecutionDependencies,
+  deps: Pick<
+    ExecutionTargetExecutionDependencies,
+    'provisionWorktree' | 'admitWorktreeProvisioning'
+  >,
   signal?: AbortSignal,
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
@@ -438,16 +446,6 @@ function keepConversationProvider<
   )
     return resolved;
   return { ...resolved, provider: stored };
-}
-
-export class ContinuationWorkspaceError extends Error {
-  constructor(
-    readonly code: ContinuationWorkspaceRefusalCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ContinuationWorkspaceError';
-  }
 }
 
 export interface ExecutionTargetExecutionDependencies
@@ -1867,7 +1865,7 @@ function validateContinuationWorkspace(
     ? 'worktree'
     : binding.workspaceIsolation?.mode;
   if (originalIsolation === 'worktree' && !binding.worktree)
-    throw new WorktreeUnavailableError();
+    throw legacyWorktreeContinuationRefusal();
   // UX audit T3: a conversation that was never bound to a workspace at all is
   // a DIFFERENT situation from one bound somewhere else, and only this one is
   // recoverable — nothing is in the wrong place, the conversation simply has

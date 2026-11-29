@@ -11,7 +11,10 @@ import { join, resolve } from 'node:path';
 import { agentId, engineId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
 import { PORTABLE_EXECUTION_CONSENT_METADATA_KEY } from '@kontourai/station-contracts/provider';
-import { RESOURCE_ENGINE_START_CANCELLED_CODE } from '@kontourai/station-contracts/provider-failure';
+import {
+  PROVIDER_SESSION_START_FAILED_CODE,
+  RESOURCE_ENGINE_START_CANCELLED_CODE,
+} from '@kontourai/station-contracts/provider-failure';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -31,6 +34,7 @@ import type {
   ProviderAdapterShape,
   ProviderSessionStartInput,
 } from '../../providers/adapter-shape.js';
+import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../providers/sessions/async-event-queue.js';
 import { DispatchCwdRefusedError } from '../../services/orchestration/dispatch-cwd-admission.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
@@ -1095,9 +1099,14 @@ describe('Station Control canonical Environment + Agent execution', () => {
       await worktreeExecutionFixture();
     try {
       const { delegateTask } = await import('../station-control-delegation.js');
+      const recheck = vi.fn((directory: string | undefined) => {
+        expect(directory ?? repo).toBe(repo);
+        return repo;
+      });
       const handle = await delegateTask(
         {
           prompt: 'Run in an isolated checkout',
+          dispatchCwdAdmission: { recheck },
           ...delegatedWorktreeTarget,
         },
         service,
@@ -1108,6 +1117,8 @@ describe('Station Control canonical Environment + Agent execution', () => {
       expect(start.threadId).toBe(handle.taskId);
       expect(start.cwd).toBeDefined();
       expect(start.cwd).not.toBe(repo);
+      expect(start.metadata?.dispatchCanonicalCwd).toBe(start.cwd);
+      expect(recheck).toHaveBeenCalledWith(undefined, 'session');
       expect(start.metadata?.worktree).toMatchObject({
         path: start.cwd,
         baseCommit: head,
@@ -1125,124 +1136,165 @@ describe('Station Control canonical Environment + Agent execution', () => {
     }
   });
 
-  test('removes the delegated worktree when orchestration refuses before the provider call', async () => {
-    const { git, head, status, adapter, service, eventStore } =
-      await worktreeExecutionFixture();
-    try {
-      const worktrees = await git('worktree', 'list', '--porcelain');
-      const branches = await git('branch', '--list');
-      const { delegateTask } = await import('../station-control-delegation.js');
+  test.each(['scope', 'adapter'] as const)(
+    'removes the delegated worktree on definite %s refusal',
+    async (refusal) => {
+      const { git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture();
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const { delegateTask } = await import(
+          '../station-control-delegation.js'
+        );
 
-      await expect(
-        delegateTask(
-          {
-            ...delegatedWorktreeTarget,
-            prompt: 'Refused before the adapter starts',
-            dispatchCwdAdmission: {
-              recheck() {
-                throw new DispatchCwdRefusedError(
-                  'Scope withdrawn',
-                  'station_control_out_of_scope',
-                );
-              },
+        if (refusal === 'adapter')
+          adapter.startSession.mockRejectedValueOnce(
+            new SessionStartRefusedError(
+              'Adapter declined the start',
+              PROVIDER_SESSION_START_FAILED_CODE,
+            ),
+          );
+        await expect(
+          delegateTask(
+            {
+              ...delegatedWorktreeTarget,
+              prompt: 'Refused before the adapter starts',
+              ...(refusal === 'scope'
+                ? {
+                    dispatchCwdAdmission: {
+                      recheck(directory) {
+                        if (directory !== undefined) return directory;
+                        throw new DispatchCwdRefusedError(
+                          'Scope withdrawn',
+                          'station_control_out_of_scope',
+                        );
+                      },
+                    },
+                  }
+                : {}),
             },
+            service,
+          ),
+        ).rejects.toThrow(
+          refusal === 'scope' ? 'Scope withdrawn' : /Adapter declined|engine/i,
+        );
+
+        expect(adapter.startSession).toHaveBeenCalledTimes(
+          refusal === 'scope' ? 0 : 1,
+        );
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
+      } finally {
+        await service.shutdown();
+        eventStore.close();
+      }
+    },
+  );
+
+  test.each(['foreground', 'delegated'] as const)(
+    'Stop during %s worktree provisioning cancels the start and a later message starts in isolation',
+    async (kind) => {
+      const { repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture();
+      const entered = Promise.withResolvers<string>();
+      const proceed = Promise.withResolvers<void>();
+      const run = SpawnGitCommandRunner.prototype.run;
+      const paused = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (args.includes('worktree') && args.includes('add')) {
+            entered.resolve(args.at(-2)!);
+            await proceed.promise;
+          }
+          return result;
+        });
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const { delegateTask, executeExecutionTargetMessage } = await import(
+          '../station-control-delegation.js'
+        );
+        const input = {
+          ...delegatedWorktreeTarget,
+          userId: 'worktree-owner',
+          conversationId: 'conversation:worktree-stop',
+          message: 'Stop this start',
+          clientTurnId: 'stop-during-provisioning',
+        };
+        const sessionId =
+          kind === 'delegated'
+            ? 'task:11111111-1111-4111-8111-111111111111'
+            : input.conversationId;
+        const send = (clientTurnId: string) =>
+          kind === 'delegated'
+            ? delegateTask(
+                {
+                  ...delegatedWorktreeTarget,
+                  userId: input.userId,
+                  sessionId,
+                  prompt: input.message,
+                  clientTurnId,
+                },
+                service,
+              )
+            : executeExecutionTargetMessage(
+                { ...input, clientTurnId },
+                service,
+              );
+        const start = send(input.clientTurnId);
+        const rejected = expect(start).rejects.toMatchObject({
+          code: RESOURCE_ENGINE_START_CANCELLED_CODE,
+        });
+        const path = await Promise.race([
+          entered.promise,
+          start.then(() => {
+            throw new Error('Start completed without pausing Git checkout.');
+          }),
+        ]);
+        expect(existsSync(path)).toBe(true);
+
+        const stopped = await service.dispatchWithReceipt(
+          {
+            type: 'interruptTurn',
+            threadId: sessionId,
+            clientTurnId: input.clientTurnId,
           },
-          service,
-        ),
-      ).rejects.toThrow('Scope withdrawn');
+          { userId: input.userId, personStop: true },
+        );
+        expect(stopped.result).toMatchObject({ outcome: 'pending-turn-start' });
+        proceed.resolve();
+        await rejected;
 
-      expect(adapter.startSession).not.toHaveBeenCalled();
-      expect(adapter.sendTurn).not.toHaveBeenCalled();
-      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
-      expect(await git('branch', '--list')).toBe(branches);
-      expect(await git('rev-parse', 'HEAD')).toBe(head);
-      expect(await git('status', '--porcelain')).toBe(status);
-    } finally {
-      await service.shutdown();
-      eventStore.close();
-    }
-  });
+        expect(adapter.startSession).not.toHaveBeenCalled();
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(existsSync(path)).toBe(false);
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
 
-  test('Stop during worktree provisioning cancels the start and a later message starts in isolation', async () => {
-    const { repo, git, head, status, adapter, service, eventStore } =
-      await worktreeExecutionFixture();
-    const entered = Promise.withResolvers<string>();
-    const proceed = Promise.withResolvers<void>();
-    const run = SpawnGitCommandRunner.prototype.run;
-    const paused = vi
-      .spyOn(SpawnGitCommandRunner.prototype, 'run')
-      .mockImplementation(async function (
-        this: SpawnGitCommandRunner,
-        args,
-        options,
-      ) {
-        const result = await run.call(this, args, options);
-        if (args.includes('worktree') && args.includes('add')) {
-          entered.resolve(args.at(-2)!);
-          await proceed.promise;
-        }
-        return result;
-      });
-    try {
-      const worktrees = await git('worktree', 'list', '--porcelain');
-      const branches = await git('branch', '--list');
-      const { executeExecutionTargetMessage } = await import(
-        '../station-control-delegation.js'
-      );
-      const input = {
-        ...delegatedWorktreeTarget,
-        userId: 'worktree-owner',
-        conversationId: 'conversation:worktree-stop',
-        message: 'Stop this start',
-        clientTurnId: 'stop-during-provisioning',
-      };
-      const start = executeExecutionTargetMessage(input, service);
-      const rejected = expect(start).rejects.toMatchObject({
-        code: RESOURCE_ENGINE_START_CANCELLED_CODE,
-      });
-      const path = await Promise.race([
-        entered.promise,
-        start.then(() => {
-          throw new Error('Start completed without pausing Git checkout.');
-        }),
-      ]);
-      expect(existsSync(path)).toBe(true);
-
-      const stopped = await service.dispatchWithReceipt(
-        {
-          type: 'interruptTurn',
-          threadId: input.conversationId,
-          clientTurnId: input.clientTurnId,
-        },
-        { userId: input.userId, personStop: true },
-      );
-      expect(stopped.result).toMatchObject({ outcome: 'pending-turn-start' });
-      proceed.resolve();
-      await rejected;
-
-      expect(adapter.startSession).not.toHaveBeenCalled();
-      expect(adapter.sendTurn).not.toHaveBeenCalled();
-      expect(existsSync(path)).toBe(false);
-      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
-      expect(await git('branch', '--list')).toBe(branches);
-      expect(await git('rev-parse', 'HEAD')).toBe(head);
-      expect(await git('status', '--porcelain')).toBe(status);
-
-      await executeExecutionTargetMessage(
-        { ...input, clientTurnId: 'after-stop', message: 'Start safely' },
-        service,
-      );
-      expect(adapter.startSession).toHaveBeenCalledTimes(1);
-      expect(adapter.startSession.mock.calls[0]![0].cwd).toBe(path);
-      expect(path).not.toBe(repo);
-      expect(adapter.sendTurn).toHaveBeenCalledTimes(1);
-    } finally {
-      proceed.resolve();
-      paused.mockRestore();
-      await service.shutdown();
-      eventStore.close();
-    }
-  });
+        await send('after-stop');
+        expect(adapter.startSession).toHaveBeenCalledTimes(1);
+        expect(adapter.startSession.mock.calls[0]![0].cwd).toBe(path);
+        expect(path).not.toBe(repo);
+        expect(adapter.sendTurn).toHaveBeenCalledTimes(1);
+      } finally {
+        proceed.resolve();
+        paused.mockRestore();
+        await service.shutdown();
+        eventStore.close();
+      }
+    },
+  );
 
   // Station #90 lane D (B2/R1): the delegated start hands the route-set
   // owner attribution to the service's start choke point in its dispatch
@@ -2256,7 +2308,45 @@ describe('Station Control canonical Environment + Agent execution', () => {
     ).toBe(true);
   });
 
-  test('refuses to continue a worktree record without a worktree after its Project default changes', async () => {
+  test('delegate_task refuses to reattach a legacy worktree record and directs the caller to start fresh', async () => {
+    installCurrentStationFetch('/tmp/workspace');
+    const owner = 'legacy-owner';
+    const service = localService();
+    service.readSession.mockResolvedValue({
+      session: { cwd: '/tmp/workspace' },
+      events: [
+        {
+          method: 'session.started',
+          metadata: {
+            environmentId: 'environment-current',
+            targetKind: 'agent',
+            targetId: 'reviewer',
+            workspaceIsolation: { mode: 'worktree' },
+            userId: owner,
+          },
+        },
+      ],
+    } as never);
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await expect(
+      delegateTask(
+        {
+          ...delegatedWorktreeTarget,
+          userId: owner,
+          prompt: 'Reattach',
+          sessionId: 'task:11111111-1111-4111-8111-111111111111',
+        },
+        service as never,
+      ),
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
+    expect(service.startSessionInternal).not.toHaveBeenCalled();
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test('a legacy worktree record keeps its original isolation after the Project default changes and directs the caller to start fresh', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
       if (url === `${CURRENT_API}/.well-known/station/v1`) {
@@ -2321,7 +2411,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
         },
         orchestrationService as never,
       ),
-    ).rejects.toMatchObject({ code: 'worktree_unavailable' });
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
     expect(orchestrationService.startSessionInternal).not.toHaveBeenCalled();
     expect(orchestrationService.dispatchWithReceipt).not.toHaveBeenCalled();
   });
