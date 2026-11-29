@@ -1827,7 +1827,10 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     '%s respects the Agent opt-out while retaining Station Control',
     async (_role, agentSlug, coordinator) => {
       const result = await resolverFor(
-        { prompt: 'Authored.', tools: { stationInstructions: false } },
+        {
+          prompt: 'Authored.',
+          tools: { mcpServers: [], stationInstructions: false },
+        },
         { isCoordinatorSession: () => coordinator },
       )(baseInput({ provider: 'claude', metadata: { agentSlug } }));
       expect(result.agent?.toolServers?.map(({ id }) => id)).toContain(
