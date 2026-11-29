@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-29T21:49:57Z | nightly-desktop | 0.2.0-nightly.20261129.1 | `26f1fa1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
+| 2026-11-29T21:49:57Z | nightly-android | 0.2.0-nightly.20261129.1 | `26f1fa1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
+| 2026-11-29T21:02:47Z | nightly-npm | 0.12.0-nightly.20261129.46309154092 | `26f1fa1` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
 | 2026-11-29T13:30:57Z | nightly-desktop | 0.2.0-nightly.20261129 | `1c3aa76` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
 | 2026-11-29T13:30:57Z | nightly-android | 0.2.0-nightly.20261129 | `1c3aa76` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
 | 2026-11-29T12:46:07Z | nightly-npm | 0.12.0-nightly.20261129.46263211167 | `1c3aa76` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46263211167) |
@@ -586,6 +589,105 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-11-29T21:49:57Z · nightly-desktop · 0.2.0-nightly.20261129.1
+
+- Ship SHA: `26f1fa185f0f1aa58052db931319d1fefaf671fa`
+- Artifact built at: `2026-11-29T21:00:08.473Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 46309154092)
+
+### Changelog
+
+Commits since `1c3aa76` ([full sha](https://github.com/kontourai/station/commit/1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b)):
+
+**Features**
+
+- [#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state
+- [#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation
+- [#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff
+- [#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database
+- [#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice
+- [#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding
+- [#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree
+- [#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle
+- [#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases
+
+**Fixes**
+
+- [#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted
+- [#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf
+- [#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install
+- [#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper
+- [#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark
+- [#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable
+- [#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames
+
+## 2026-11-29T21:49:57Z · nightly-android · 0.2.0-nightly.20261129.1
+
+- Ship SHA: `26f1fa185f0f1aa58052db931319d1fefaf671fa`
+- Artifact built at: `2026-11-29T21:00:07.147Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 46309154092)
+
+### Changelog
+
+Commits since `1c3aa76` ([full sha](https://github.com/kontourai/station/commit/1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b)):
+
+**Features**
+
+- [#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state
+- [#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation
+- [#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff
+- [#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database
+- [#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice
+- [#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding
+- [#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree
+- [#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle
+- [#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases
+
+**Fixes**
+
+- [#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted
+- [#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf
+- [#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install
+- [#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper
+- [#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark
+- [#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable
+- [#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames
+
+## 2026-11-29T21:02:47Z · nightly-npm · 0.12.0-nightly.20261129.46309154092
+
+- Ship SHA: `26f1fa185f0f1aa58052db931319d1fefaf671fa`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261129.46309154092 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `1c3aa76` ([full sha](https://github.com/kontourai/station/commit/1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b)):
+
+**Features**
+
+- [#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state
+- [#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation
+- [#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff
+- [#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database
+- [#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice
+- [#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding
+- [#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree
+- [#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle
+- [#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases
+
+**Fixes**
+
+- [#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted
+- [#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf
+- [#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install
+- [#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper
+- [#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark
+- [#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable
+- [#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames
 
 ## 2026-11-29T13:30:57Z · nightly-desktop · 0.2.0-nightly.20261129
 

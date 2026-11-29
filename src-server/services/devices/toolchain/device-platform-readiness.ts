@@ -22,6 +22,11 @@ export interface PlatformProbeDeps {
   listDir?(path: string): string[];
   /** The configured Java folder; defaults to the registered setting. */
   configuredJavaHome?: string | undefined;
+  /**
+   * Whether ffmpeg is available for Android screenshots and video. Absent:
+   * not checked (Android can still be reported ready).
+   */
+  hasFfmpeg?: () => Promise<boolean>;
 }
 
 function defaultHasSimctl(): Promise<boolean> {
@@ -65,6 +70,10 @@ export function configuredAndroidSdkRoot(): string | undefined {
   }
   const trimmed = typeof value === 'string' ? value.trim() : '';
   return trimmed === '' ? undefined : trimmed;
+}
+
+export function defaultPlatformProbeDeps(): PlatformProbeDeps {
+  return defaultDeps();
 }
 
 function defaultDeps(): PlatformProbeDeps {
@@ -169,5 +178,16 @@ export async function probeDevicePlatforms(
               }).kind === 'missing'
             ? { platform: 'android', ready: false, reason: 'java-missing' }
             : { platform: 'android', ready: true, reason: 'ready' };
+  // The hub encodes every Android screenshot and video frame with ffmpeg, so
+  // without one an emulator lists and boots but shows nothing.
+  if (
+    android.ready &&
+    deps.hasFfmpeg &&
+    !(await deps.hasFfmpeg().catch(() => false))
+  )
+    return [
+      ios,
+      { platform: 'android', ready: false, reason: 'ffmpeg-missing' },
+    ];
   return [ios, android];
 }

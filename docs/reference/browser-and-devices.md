@@ -672,6 +672,13 @@ which needs no Java. An AVD the helper leaves out appears as a stopped device
 with the Android version from its own files, and **Start** boots it through
 the helper by name. After its first full boot, the helper lists it itself.
 
+The helper takes every Android screenshot and video frame with `ffmpeg`.
+Station hands it the `ffmpeg` its media tools resolve, a host install or a
+pinned copy the operator consented to download (resolution never downloads),
+as `SERVE_EMU_FFMPEG`. Without one, Android readiness reports
+`ffmpeg-missing`: an emulator lists and boots but shows no screen. A running
+idle helper restarts on its next use when an `ffmpeg` appears.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
