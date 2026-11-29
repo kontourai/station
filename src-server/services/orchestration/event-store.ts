@@ -1,4 +1,3 @@
-import { getCallSites } from 'node:util';
 import {
   createHash,
   createHmac,
@@ -10,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
+import { getCallSites } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -229,11 +229,11 @@ import {
 } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
-import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   applyWalJournalMode,
   isSqliteContentionError,
 } from '../../utils/sqlite-wal.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type AutomationProposalStore,
   createSqliteAutomationProposalStore,

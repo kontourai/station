@@ -9,9 +9,9 @@ import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { acpTerminalFactsHandler } from '../../providers/adapters/acp-terminal-facts.js';
 import { acpProbeCleanupRetention } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
-import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import type { Logger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { installEngineHostAuthResponders } from '../engine-host-auth/responder.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
 import {

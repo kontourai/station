@@ -1,8 +1,8 @@
 import type { Context } from 'hono';
-import { beginSyncWork, endSyncWork } from '../utils/sync-work-timing.js';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { streamSSE as honoStreamSSE } from 'hono/streaming';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../constants.js';
+import { beginSyncWork, endSyncWork } from '../utils/sync-work-timing.js';
 
 /**
  * Construct an SSE response that reverse proxies must deliver incrementally.

@@ -5,8 +5,8 @@
 
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { errorMessage } from '../../utils/error-message.js';
-import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { createLogger } from '../../utils/logger.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const logger = createLogger({ name: 'event-bus' });
 
