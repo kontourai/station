@@ -5,6 +5,10 @@ import type {
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import {
+  applyCustomizePinOp,
+  CUSTOMIZE_PINS_MAX,
+} from '@kontourai/station-contracts/account-preferences';
+import {
   COLOR_THEME_ID_PATTERN,
   DENSITY_PREFERENCES,
   MOTION_PREFERENCES,
@@ -121,8 +125,16 @@ const chatDocument = storedDocument({
 const pinId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const pinList = z
   .array(pinId)
-  .max(32)
+  .max(CUSTOMIZE_PINS_MAX)
   .refine((ids) => new Set(ids).size === ids.length);
+// A pin is only ever changed one operation at a time, on the list the server
+// holds. The list itself is never accepted from a client, because a device that
+// read it earlier would write its old copy back over what others did since.
+const pinOp = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('pin'), id: pinId }).strict(),
+  z.object({ op: z.literal('unpin'), id: pinId }).strict(),
+  z.object({ op: z.literal('move'), id: pinId, over: pinId }).strict(),
+]);
 const pinsDocument = storedDocument({ customizePins: pinList });
 type StoredValues = Record<string, unknown>;
 function known(
@@ -151,7 +163,7 @@ const patchSchema = z
     chatAnswerWidth: fields.chatAnswerWidth.nullable().optional(),
     chatDockAutoHide: fields.chatDockAutoHide.nullable().optional(),
     chatDefaultSendMode: z.enum(['queue', 'steer']).nullable().optional(),
-    customizePins: pinList.nullable().optional(),
+    customizePinOp: pinOp.optional(),
     confirmConversationDelete: fields.confirmConversationDelete
       .nullable()
       .optional(),
@@ -173,6 +185,8 @@ const patchSchema = z
 const limits = { maxBytes: 128 * 1024, label: 'account preferences' };
 export class InvalidAccountPreferencesError extends Error {}
 export class AccountPreferencesConflictError extends Error {}
+/** A pin the list has no room for. */
+export class CustomizePinsFullError extends Error {}
 function withRevision(
   document: AccountPreferencesView,
 ): AccountPreferencesView {
@@ -249,6 +263,9 @@ export class AccountPreferencesStore {
         ...known(main, MAIN_KEYS),
         ...known(appearance, APPEARANCE_KEYS),
         ...known(chat, ['chatDefaultSendMode']),
+        // Always present, so a Station that cannot store pins is told apart
+        // from one with none: an older server leaves the field out.
+        customizePins: [] as string[],
         ...known(pins, ['customizePins']),
       } as AccountPreferencesView['values'],
     });
@@ -288,7 +305,7 @@ export class AccountPreferencesStore {
     if (!parsed.success) throw new InvalidAccountPreferencesError();
     const {
       chatDefaultSendMode,
-      customizePins,
+      customizePinOp,
       ...patch
     }: AccountPreferencesPatch = parsed.data;
     const mainPatch: Record<string, unknown> = {};
@@ -359,24 +376,30 @@ export class AccountPreferencesStore {
               }),
             limits,
           );
-    // An empty list is no pins: it clears the key rather than storing [].
+    // The operation meets the list as it is under the file's lock, so two
+    // devices' changes compose. An empty list stores nothing.
     const pins =
-      customizePins === undefined
+      customizePinOp === undefined
         ? this.readPins(owner)
         : await mutateJsonFile(
             this.path(owner, '.sidebar'),
             EMPTY as { schemaVersion: 1; values: StoredValues },
-            (raw) =>
-              pinsDocument.parse({
+            (raw) => {
+              const current = pinsDocument.parse(raw);
+              const list = applyCustomizePinOp(
+                (current.values.customizePins as string[] | undefined) ?? [],
+                customizePinOp,
+              );
+              if (!list) throw new CustomizePinsFullError();
+              return pinsDocument.parse({
                 schemaVersion: 1,
                 values: applyPatch(
-                  pinsDocument.parse(raw).values,
-                  {
-                    customizePins: customizePins?.length ? customizePins : null,
-                  },
-                  onlyMissing,
+                  current.values,
+                  { customizePins: list.length ? list : null },
+                  false,
                 ),
-              }),
+              });
+            },
             limits,
           );
     return this.view(main.values, appearance.values, chat.values, pins.values);

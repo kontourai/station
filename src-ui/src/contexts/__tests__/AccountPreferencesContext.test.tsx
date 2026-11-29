@@ -28,6 +28,7 @@ import {
 import { AccountPreferencesSection } from '../../views/settings/AccountPreferencesSection';
 import { SettingsPageRow } from '../../views/settings/SettingsPageRow';
 import { settingsRow } from '../../views/settings/settings-catalog';
+import { useAccountPreferences } from '../AccountPreferencesContext';
 import { AccountPreferencesProvider } from '../AccountPreferencesProvider';
 import { activeChatsStore } from '../active-chats-store';
 import {
@@ -761,4 +762,84 @@ test('a held appearance belongs to its account: switching person drops it', asyn
   expect(seen()).toEqual({ theme: 'system', colorTheme: 'station' });
   expect(deviceSettingsStore.getAppearanceSource()).not.toBe('cache');
   other.unmount();
+});
+
+function PinsProbe() {
+  const account = useAccountPreferences();
+  return (
+    <>
+      <output aria-label="Pins">
+        {(account.data?.values.customizePins ?? []).join(',')}
+      </output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save({ customizePinOp: { op: 'pin', id: 'tools' } })
+        }
+      >
+        Pin Tools
+      </button>
+    </>
+  );
+}
+
+function pinsTree(qc: QueryClient) {
+  return (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <PinsProbe />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+}
+
+test('a pin is saved as one operation, shown at once, and settles on the list the Station answers with', async () => {
+  fixture.get.mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: ['agents'] },
+  });
+  // Another device pinned Engines since this one read; the answer has it.
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['agents', 'engines', 'tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  expect(screen.getByLabelText('Pins').textContent).toBe('agents,tools');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(
+      'agents,engines,tools',
+    ),
+  );
+  expect(fixture.patch.mock.calls[0]?.[1]).toEqual({
+    customizePinOp: { op: 'pin', id: 'tools' },
+  });
+  view.unmount();
+});
+
+test('a refused pin drops the guess and reads what the Station holds now', async () => {
+  fixture.get
+    .mockReset()
+    .mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { customizePins: ['agents'] },
+    })
+    .mockResolvedValue({
+      schemaVersion: 1,
+      values: { customizePins: ['agents', 'engines'] },
+    });
+  fixture.patch.mockRejectedValueOnce(new StationHttpError(422));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents,engines'),
+  );
+  expect(fixture.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+  view.unmount();
 });

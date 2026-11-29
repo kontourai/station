@@ -359,105 +359,159 @@ describe('account preference HTTP persistence', () => {
   );
 
   describe('Customize pins', () => {
-    const pins = async (
-      f: Awaited<ReturnType<typeof fixture>>,
-      headers?: Record<string, string | undefined>,
-      target?: Hono,
-    ) =>
+    type Fixture = Awaited<ReturnType<typeof fixture>>;
+    type Headers = Record<string, string | undefined>;
+    const send = (f: Fixture, customizePinOp: unknown, headers?: Headers) =>
+      f.call({ customizePinOp }, headers);
+    const pins = async (f: Fixture, headers?: Headers, target?: Hono) =>
       (
         (await (await f.call(undefined, headers, target)).json()) as {
           data: { values: { customizePins?: string[] } };
         }
       ).data.values.customizePins;
+    const pinAll = async (f: Fixture, ids: string[], headers?: Headers) => {
+      for (const id of ids)
+        expect((await send(f, { op: 'pin', id }, headers)).status).toBe(200);
+    };
 
-    test('round-trips the pin order across devices and restart, and a reorder replaces it whole', async () => {
+    test('answer with a list even when nothing is pinned, so a Station that cannot store pins is told apart', async () => {
       const f = await fixture();
-      expect(await pins(f)).toBeUndefined();
-      expect(
-        (
-          await f.call(
-            { customizePins: ['providers', 'tools', 'agents'] },
-            { 'x-test-device': 'phone' },
-          )
-        ).status,
-      ).toBe(200);
+      expect(await pins(f)).toEqual([]);
+      await pinAll(f, ['tools']);
+      expect(await pins(f)).toEqual(['tools']);
+    });
+
+    test('round-trip the pin order across devices and restart, and a move swaps two neighbours', async () => {
+      const f = await fixture();
+      await pinAll(f, ['providers', 'tools', 'agents'], {
+        'x-test-device': 'phone',
+      });
       const restarted = new Hono().route('/api/me', f.build());
       expect(await pins(f, { 'x-test-device': 'desktop' }, restarted)).toEqual([
         'providers',
         'tools',
         'agents',
       ]);
-      // Moving Tools to the top is a whole-list write, and the order it
-      // names is the order it reads back.
       expect(
-        (await f.call({ customizePins: ['tools', 'providers', 'agents'] }))
-          .status,
+        (await send(f, { op: 'move', id: 'agents', over: 'tools' })).status,
       ).toBe(200);
       expect(await pins(f, undefined, restarted)).toEqual([
-        'tools',
         'providers',
         'agents',
+        'tools',
       ]);
+    });
+
+    test('two devices that last read the same list keep both devices changes', async () => {
+      const f = await fixture();
+      await pinAll(f, ['providers']);
+      // Both devices hold [providers]. One pins Tools and Agents; the other,
+      // still holding its old copy, pins Engines. No write names the list, so
+      // none can put an old copy back.
+      await pinAll(f, ['tools', 'agents'], { 'x-test-device': 'first' });
+      await pinAll(f, ['engines'], { 'x-test-device': 'second' });
+      expect(await pins(f)).toEqual([
+        'providers',
+        'tools',
+        'agents',
+        'engines',
+      ]);
+    });
+
+    test('a stale reorder or unpin does not bring back an item another device unpinned', async () => {
+      const f = await fixture();
+      await pinAll(f, ['providers', 'tools', 'engines']);
+      // Another device unpins Tools.
+      expect((await send(f, { op: 'unpin', id: 'tools' })).status).toBe(200);
+      // This device still shows Tools and asks to move Engines above it, then
+      // to unpin it again. Neither does anything to the list.
+      expect(
+        (await send(f, { op: 'move', id: 'engines', over: 'tools' })).status,
+      ).toBe(200);
+      expect((await send(f, { op: 'unpin', id: 'tools' })).status).toBe(200);
+      expect(await pins(f)).toEqual(['providers', 'engines']);
+    });
+
+    test('pinning an item twice lists it once, and the last unpin leaves an empty list', async () => {
+      const f = await fixture();
+      await pinAll(f, ['tools', 'tools']);
+      expect(await pins(f)).toEqual(['tools']);
+      expect((await send(f, { op: 'unpin', id: 'tools' })).status).toBe(200);
+      expect(await pins(f)).toEqual([]);
     });
 
     test('belong to one person and tenant, and sit beside the other preferences', async () => {
       const f = await fixture();
       expect(
-        (await f.call({ theme: 'light', customizePins: ['engines'] })).status,
+        (
+          await f.call({
+            theme: 'light',
+            customizePinOp: { op: 'pin', id: 'engines' },
+          })
+        ).status,
       ).toBe(200);
       for (const headers of [
         { 'x-test-person': 'other' },
         { 'x-test-tenant': 'other' },
       ])
-        expect(await pins(f, headers)).toBeUndefined();
-      // A patch that names no pins leaves them, and one that names only pins
-      // leaves the rest.
+        expect(await pins(f, headers)).toEqual([]);
       expect((await f.call({ theme: 'dark' })).status).toBe(200);
       expect(await pins(f)).toEqual(['engines']);
-      expect((await f.call({ customizePins: ['tools'] })).status).toBe(200);
+      await pinAll(f, ['tools']);
       expect(await (await f.call()).json()).toMatchObject({
-        data: { values: { theme: 'dark', customizePins: ['tools'] } },
+        data: {
+          values: { theme: 'dark', customizePins: ['engines', 'tools'] },
+        },
       });
     });
 
-    test.each([[null], [[]]])(
-      'clears every pin with %j, and nothing else',
-      async (reset) => {
-        const f = await fixture();
-        expect(
-          (
-            await f.call({
-              theme: 'light',
-              customizePins: ['engines', 'tools'],
-            })
-          ).status,
-        ).toBe(200);
-        expect((await f.call({ customizePins: reset })).status).toBe(200);
-        const after = (await (await f.call()).json()) as {
-          data: { values: Record<string, unknown> };
-        };
-        expect(after.data.values).not.toHaveProperty('customizePins');
-        expect(after.data.values).toMatchObject({ theme: 'light' });
-      },
-    );
+    test('refuse a pin past the limit, keep every stored id, and still allow an unpin', async () => {
+      const f = await fixture();
+      const ids = Array.from({ length: 32 }, (_, i) => `item-${i}`);
+      await pinAll(f, ids);
+      const full = await send(f, { op: 'pin', id: 'tools' });
+      expect(full.status).toBe(422);
+      expect(await full.json()).toEqual({
+        error: { code: 'customize_pins_full' },
+      });
+      expect(await pins(f)).toEqual(ids);
+      // Pinning what is already there is not an addition.
+      expect((await send(f, { op: 'pin', id: 'item-3' })).status).toBe(200);
+      expect((await send(f, { op: 'unpin', id: 'item-0' })).status).toBe(200);
+      expect((await send(f, { op: 'pin', id: 'tools' })).status).toBe(200);
+      expect(await pins(f)).toEqual([...ids.slice(1), 'tools']);
+    });
 
     test.each([
-      ['a repeated id', ['tools', 'tools']],
-      ['an id with a capital', ['Tools']],
-      ['an empty id', ['']],
-      ['more than 32 pins', Array.from({ length: 33 }, (_, i) => `item-${i}`)],
-      ['a value that is not a list', 'tools'],
-    ])('refuses %s and keeps the pins it had', async (_name, customizePins) => {
+      ['an unknown operation', { op: 'sort', id: 'tools' }],
+      ['an id with a capital', { op: 'pin', id: 'Tools' }],
+      ['an empty id', { op: 'pin', id: '' }],
+      ['a move with no neighbour', { op: 'move', id: 'tools' }],
+      ['an extra field', { op: 'pin', id: 'tools', first: true }],
+      ['a value that is not an operation', 'tools'],
+    ])('refuse %s and keep the pins it had', async (_name, customizePinOp) => {
       const f = await fixture();
-      expect((await f.call({ customizePins: ['agents'] })).status).toBe(200);
-      expect((await f.call({ customizePins })).status).toBe(400);
+      await pinAll(f, ['agents']);
+      expect((await send(f, customizePinOp)).status).toBe(400);
+      expect(await pins(f)).toEqual(['agents']);
+    });
+
+    test('refuse a whole list: a device that read the list earlier must not write it back', async () => {
+      const f = await fixture();
+      await pinAll(f, ['agents']);
+      expect((await f.call({ customizePins: ['tools'] })).status).toBe(400);
       expect(await pins(f)).toEqual(['agents']);
     });
 
     test('are kept in a file of their own, so an older server never opens them', async () => {
       const f = await fixture();
       expect(
-        (await f.call({ theme: 'light', customizePins: ['providers'] })).status,
+        (
+          await f.call({
+            theme: 'light',
+            customizePinOp: { op: 'pin', id: 'providers' },
+          })
+        ).status,
       ).toBe(200);
       const dir = join(f.home, 'config', 'account-preferences');
       const files = (await readdir(dir)).filter((name) =>
@@ -469,6 +523,27 @@ describe('account preference HTTP persistence', () => {
         schemaVersion: 1,
         values: { theme: 'light' },
       });
+    });
+
+    test('leave the model picker revision and the other preferences alone', async () => {
+      const f = await fixture();
+      const picker = { favorites: ['a'], recents: [], hidden: [], order: [] };
+      const initial = (await (await f.call()).json()) as {
+        data: { revision: string };
+      };
+      const first = (await (
+        await f.call(
+          { modelPickerPreferences: picker },
+          { 'If-Match': initial.data.revision },
+        )
+      ).json()) as { data: { revision: string } };
+      await pinAll(f, ['tools']);
+      const after = (await (await f.call()).json()) as {
+        data: { revision: string };
+      };
+      expect(after.data.revision).toBe(first.data.revision);
+      expect((await f.call({ chatDefaultSendMode: 'steer' })).status).toBe(200);
+      expect(await pins(f)).toEqual(['tools']);
     });
   });
 
@@ -522,7 +597,8 @@ describe('account preference HTTP persistence', () => {
     const read = (await (await f.call()).json()) as {
       data: { values: Record<string, unknown> };
     };
-    expect(read.data.values).toEqual({ theme: 'dark' });
+    // The pins list is always answered, so a client can tell this server stores them.
+    expect(read.data.values).toEqual({ theme: 'dark', customizePins: [] });
     expect((await f.call({ diffWrap: true })).status).toBe(200);
     expect(JSON.parse(await readFile(path, 'utf8')).values).toEqual({
       theme: 'dark',

@@ -126,6 +126,11 @@ export function AccountPreferencesProvider({
       write.pending.delete(write.id);
       if (write.scope.isCurrent()) {
         publishPending();
+        // A refused pin leaves the list as it was before the press. Read what
+        // the Station holds now: another device may have changed it, which is
+        // often why a pin was refused. Other preferences are left as they were.
+        if (Object.hasOwn(write.patch, 'customizePinOp'))
+          void write.client.invalidateQueries({ queryKey: write.queryKey });
         toastStore.show(
           error instanceof StationHttpError && error.status === 409
             ? 'Preferences changed on another device. Reload them in Settings before trying again.'

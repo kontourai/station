@@ -50,7 +50,11 @@ export type AccountPreferences = Partial<
    * sidebar lists them. Stored as ids, not checked against today's items: the
    * items live in the UI, and a client newer than this server may name one this
    * server has never heard of. The UI skips an id it does not know and keeps it
-   * in the list. A list is replaced whole; an empty list is no pins.
+   * in the list.
+   *
+   * A server that stores pins always answers with this field (an empty list for
+   * no pins), so a Station that leaves it out cannot store them. The list is
+   * never written whole: see {@link CustomizePinOp}.
    */
   customizePins?: string[];
   smoothReveal?: boolean;
@@ -60,13 +64,20 @@ export type AccountPreferences = Partial<
 
 /** Null resets a setting; omitted fields remain untouched. */
 export type AccountPreferencesPatch = {
-  [K in Exclude<keyof AccountPreferences, 'interactiveApprovalModes'>]?:
-    | AccountPreferences[K]
-    | null;
+  [K in Exclude<
+    keyof AccountPreferences,
+    'interactiveApprovalModes' | 'customizePins'
+  >]?: AccountPreferences[K] | null;
 } & {
   interactiveApprovalModes?: Partial<
     Record<InteractiveApprovalEngine, 'ask' | 'auto' | 'never' | null>
   > | null;
+  /**
+   * One change to the pinned list, applied by the server to the list it holds
+   * at that moment. A device that last read an older list therefore changes
+   * only the item it names and cannot erase another device's pins.
+   */
+  customizePinOp?: CustomizePinOp;
 };
 
 export interface AccountPreferencesView {
@@ -80,4 +91,41 @@ export interface AccountPreferencesUpdate {
   patch: AccountPreferencesPatch;
   /** Migration imports fill gaps against current server state. */
   onlyMissing?: boolean;
+}
+
+/** The most Customize items one person can pin. */
+export const CUSTOMIZE_PINS_MAX = 32;
+
+/**
+ * One person action on the pinned list: pin an item (it goes last), unpin it,
+ * or swap it with a neighbour. An operation whose item is missing from the
+ * list it meets changes nothing, so a stale reorder never brings back an item
+ * another device unpinned.
+ */
+export type CustomizePinOp =
+  | { op: 'pin'; id: string }
+  | { op: 'unpin'; id: string }
+  | { op: 'move'; id: string; over: string };
+
+/**
+ * Apply one operation to a pinned list. Answers `null` for a pin the list has
+ * no room for ({@link CUSTOMIZE_PINS_MAX}); every other case answers the new
+ * list. The server applies it under the pins file's lock and the UI applies it
+ * to the list it shows, so both reach the same list from the same one.
+ */
+export function applyCustomizePinOp(
+  list: readonly string[],
+  change: CustomizePinOp,
+): string[] | null {
+  if (change.op === 'pin') {
+    if (list.includes(change.id)) return [...list];
+    return list.length >= CUSTOMIZE_PINS_MAX ? null : [...list, change.id];
+  }
+  if (change.op === 'unpin') return list.filter((id) => id !== change.id);
+  const next = [...list];
+  const from = next.indexOf(change.id);
+  const to = next.indexOf(change.over);
+  if (from < 0 || to < 0 || from === to) return next;
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
 }

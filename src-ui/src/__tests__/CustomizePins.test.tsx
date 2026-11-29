@@ -66,6 +66,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ setDockState: vi.fn() }),
 }));
 
+import { PinAnnouncer } from '../components/project-sidebar/pinAnnouncer';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
@@ -79,12 +80,13 @@ function Account({
   status = 'account',
   children,
 }: {
-  pins: string[];
-  status?: 'account' | 'device';
+  /** `undefined`: a Station too old to store pins leaves the field out. */
+  pins: string[] | undefined;
+  status?: 'account' | 'device' | 'error';
   children: ReactNode;
 }) {
   const [values, setValues] = useState<AccountPreferences>(
-    pins.length > 0 ? { customizePins: pins } : {},
+    pins === undefined ? {} : { customizePins: pins },
   );
   const save = useCallback((patch: AccountPreferencesPatch) => {
     saved.push(patch);
@@ -157,38 +159,109 @@ describe('the Customize landing’s Pin', () => {
     expect(pinButton('Tools').getAttribute('aria-pressed')).toBe('true');
     pinButton('Providers').focus();
     await user.keyboard('{Enter}');
-    // The new pin goes last, after what is already pinned.
-    expect(saved).toEqual([{ customizePins: ['tools', 'providers'] }]);
+    // One operation, never the list: the Station puts it last.
+    expect(saved).toEqual([{ customizePinOp: { op: 'pin', id: 'providers' } }]);
     expect(pinButton('Providers').getAttribute('aria-pressed')).toBe('true');
     // The name does not change with the state; only aria-pressed does.
     await user.keyboard(' ');
-    expect(saved[1]).toEqual({ customizePins: ['tools'] });
+    expect(saved[1]).toEqual({
+      customizePinOp: { op: 'unpin', id: 'providers' },
+    });
     expect(pinButton('Providers').getAttribute('aria-pressed')).toBe('false');
   });
 
-  test('unpinning the last pin saves no list at all', async () => {
+  test('never sends the list it last read, so a device that is behind cannot erase another device’s pins', async () => {
     const user = userEvent.setup();
+    // This device still shows only Tools; other devices have pinned more since.
     render(
-      <Account pins={['knowledge']}>
+      <Account pins={['tools']}>
         <CustomizeLanding />
       </Account>,
     );
-    await user.click(pinButton('Knowledge'));
-    expect(saved).toEqual([{ customizePins: null }]);
+    await user.click(pinButton('Engines'));
+    await user.click(pinButton('Tools'));
+    expect(saved).toEqual([
+      { customizePinOp: { op: 'pin', id: 'engines' } },
+      { customizePinOp: { op: 'unpin', id: 'tools' } },
+    ]);
+    for (const patch of saved)
+      expect(patch).not.toHaveProperty('customizePins');
   });
 
-  test('is unavailable, and says why, where no person holds the preference', async () => {
+  const FULL = Array.from({ length: 32 }, (_, i) => `item-${i}`);
+
+  test.each([
+    [
+      'no signed-in person',
+      { pins: [] as string[] | undefined, status: 'device' as const },
+      "Pins are saved to your account, and this device isn't signed in to one.",
+    ],
+    [
+      'preferences that did not load',
+      { pins: [] as string[] | undefined, status: 'error' as const },
+      "Couldn't load your account preferences, so pins can't be changed right now.",
+    ],
+    [
+      'a Station too old to save pins',
+      { pins: undefined, status: 'account' as const },
+      "This Station can't save pins yet.",
+    ],
+    [
+      'a full list',
+      { pins: FULL, status: 'account' as const },
+      'You can pin up to 32 items. Unpin one to pin this.',
+    ],
+  ])(
+    'stays on the card and keyboard-focusable when unavailable for %s, and gives that reason',
+    async (_name, account, reason) => {
+      const user = userEvent.setup();
+      render(
+        <Account pins={account.pins} status={account.status}>
+          <CustomizeLanding />
+        </Account>,
+      );
+      const button = pinButton('Engines') as HTMLButtonElement;
+      // Not natively disabled: a disabled button cannot be reached by Tab.
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      // A natively disabled button refuses focus; this one takes it.
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      // The reason is the accessible description and the tooltip's text.
+      const tooltip = screen.getAllByRole('tooltip')[2];
+      expect(button.getAttribute('aria-describedby')).toBe(tooltip.id);
+      expect(tooltip.textContent).toBe(reason);
+      await user.click(button);
+      await user.keyboard('{Enter}');
+      expect(saved).toEqual([]);
+    },
+  );
+
+  test('a full list still lets a pinned item be unpinned, and keeps ids this client cannot show', async () => {
     const user = userEvent.setup();
     render(
-      <Account pins={[]} status="device">
+      <Account pins={[...FULL.slice(0, 31), 'tools']}>
         <CustomizeLanding />
       </Account>,
     );
-    const button = pinButton('Engines') as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toBe('Pins are saved with your account');
-    await user.click(button);
-    expect(saved).toEqual([]);
+    expect(pinButton('Tools').getAttribute('aria-disabled')).toBeNull();
+    expect(pinButton('Engines').getAttribute('aria-disabled')).toBe('true');
+    await user.click(pinButton('Tools'));
+    expect(saved).toEqual([{ customizePinOp: { op: 'unpin', id: 'tools' } }]);
+    // The room it made is room to pin another, and the 31 stored ids stay.
+    expect(pinButton('Engines').getAttribute('aria-disabled')).toBeNull();
+    await user.click(pinButton('Engines'));
+    expect(saved[1]).toEqual({ customizePinOp: { op: 'pin', id: 'engines' } });
+  });
+
+  test('an available Pin has no tooltip and no description', () => {
+    render(
+      <Account pins={[]}>
+        <CustomizeLanding />
+      </Account>,
+    );
+    expect(screen.queryAllByRole('tooltip')).toEqual([]);
+    expect(pinButton('Engines').getAttribute('aria-describedby')).toBeNull();
   });
 });
 
@@ -217,7 +290,35 @@ describe('the header’s Unpin from sidebar', () => {
     await user.click(
       screen.getByRole('button', { name: 'Unpin from sidebar' }),
     );
-    expect(saved).toEqual([{ customizePins: ['tools'] }]);
+    expect(saved).toEqual([
+      { customizePinOp: { op: 'unpin', id: 'providers' } },
+    ]);
+  });
+
+  test('moves focus to the page heading and announces it, as the button leaves', async () => {
+    const user = userEvent.setup();
+    render(
+      <Account pins={['providers']}>
+        <div className="page__header">
+          <h1>Providers</h1>
+          <UnpinHeaderAction id="providers" />
+        </div>
+        <PinAnnouncer />
+      </Account>,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Unpin from sidebar' }),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Providers' }),
+    );
+    expect(screen.getByRole('status').textContent?.trim()).toBe(
+      'Providers unpinned',
+    );
+    // The button is gone with the pin, and focus did not go with it.
+    expect(
+      screen.queryByRole('button', { name: 'Unpin from sidebar' }),
+    ).toBeNull();
   });
 
   test('is not drawn for an item that is not pinned', () => {

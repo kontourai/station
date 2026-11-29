@@ -1,7 +1,8 @@
-import type {
-  AccountPreferences,
-  AccountPreferencesPatch,
-  ChatSendMode,
+import {
+  type AccountPreferences,
+  type AccountPreferencesPatch,
+  applyCustomizePinOp,
+  type ChatSendMode,
 } from '@kontourai/station-contracts/account-preferences';
 
 export const DEFAULT_CHAT_SEND_MODE: ChatSendMode = 'queue';
@@ -14,12 +15,16 @@ export function applyAccountPreferencePatch(
   const values = { ...current };
   for (const key of Object.keys(patch) as (keyof AccountPreferencesPatch)[]) {
     if (onlyMissing && Object.hasOwn(current, key)) continue;
-    if (
+    if (key === 'customizePinOp') {
+      // The same change the server makes to the list it holds. Where the list
+      // is absent the Station stores no pins, and nothing is projected.
+      if (patch.customizePinOp && values.customizePins)
+        values.customizePins =
+          applyCustomizePinOp(values.customizePins, patch.customizePinOp) ??
+          values.customizePins;
+    } else if (
       patch[key] === null ||
-      (key === 'chatDefaultSendMode' &&
-        patch[key] === DEFAULT_CHAT_SEND_MODE) ||
-      // The server stores no list for no pins, so the optimistic read does too.
-      (key === 'customizePins' && patch[key]?.length === 0)
+      (key === 'chatDefaultSendMode' && patch[key] === DEFAULT_CHAT_SEND_MODE)
     )
       delete values[key];
     else if (
