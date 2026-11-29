@@ -81,36 +81,49 @@ export function automationRuns(
   job: Pick<SchedulerJob, 'name' | 'provider'>,
   limit = AUTOMATION_PAGE_RUNS,
 ): AutomationRun[] {
-  const own = runs
-    .filter(
-      (run) =>
-        run.source === 'schedule' &&
-        run.sourceId === job.name &&
-        run.providerId === job.provider,
+  // Group the attempts of each occurrence first. The scheduler gives every
+  // attempt of one occurrence the same start time, so the newest attempt is
+  // the highest attempt number (the later start only breaks a tie), and every
+  // attempt's ids are collected before the window is applied.
+  const attempts = new Map<string, RunSummary[]>();
+  for (const run of runs) {
+    if (
+      run.source !== 'schedule' ||
+      run.sourceId !== job.name ||
+      run.providerId !== job.provider
     )
-    .sort(
-      (left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt),
+      continue;
+    const occurrence = occurrenceOf(run);
+    const group = attempts.get(occurrence);
+    if (group) group.push(run);
+    else attempts.set(occurrence, [run]);
+  }
+  const newest = (group: RunSummary[]) =>
+    group.reduce((best, run) =>
+      run.attempt > best.attempt ||
+      (run.attempt === best.attempt &&
+        Date.parse(run.startedAt) > Date.parse(best.startedAt))
+        ? run
+        : best,
     );
-  const byOccurrence = new Map<string, AutomationRun>();
+  const ordered = [...attempts.values()]
+    .map((group) => ({ group, run: newest(group) }))
+    .sort(
+      (left, right) =>
+        Date.parse(right.run.startedAt) - Date.parse(left.run.startedAt),
+    );
   const rows: AutomationRun[] = [];
   let finished = 0;
-  for (const run of own) {
-    const occurrence = occurrenceOf(run);
-    const shown = byOccurrence.get(occurrence);
-    if (shown) {
-      // A superseded attempt: its ids still find the occurrence's row.
-      shown.aliases.push(...idsOf(run));
-      continue;
-    }
+  for (const { group, run } of ordered) {
     const outcome = outcomeOf(run);
-    // The window is finished runs; an active receipt is still listed however
-    // far back it sorts, so the scan goes on past the window for those.
+    // The window is finished runs; an active receipt is listed however far
+    // back it sorts, and takes no place in the window.
     if (outcome !== 'running') {
       if (finished >= limit) continue;
       finished += 1;
     }
     const durationSecs = run.metadata?.durationSecs;
-    const row: AutomationRun = {
+    rows.push({
       id: run.runId,
       outcome,
       startedAt: run.startedAt,
@@ -125,10 +138,8 @@ export function automationRuns(
         ? { conversationId: runConversationId(run) }
         : {}),
       run,
-      aliases: idsOf(run),
-    };
-    byOccurrence.set(occurrence, row);
-    rows.push(row);
+      aliases: [...new Set(group.flatMap(idsOf))],
+    });
   }
   return rows;
 }
@@ -179,13 +190,12 @@ export function findRunTarget(
 /**
  * The second line of the notice for a pause Station made. A reason the runs
  * shared is quoted as recorded (the translator names a refusal it knows in
- * plain words). Without one, the runs' own recorded reasons decide what is
- * said: they differ, or Station has nothing more to say than what each run
+ * plain words). Otherwise Station says what the scheduler recorded when it
+ * paused: that the reasons differed, or nothing more than what each run
  * recorded (an older pause, or runs that recorded no reason).
  */
 export function pausedReasonLine(
   paused: NonNullable<SchedulerJob['pausedItself']>,
-  rows: readonly AutomationRun[],
 ): string {
   if (paused.reason) {
     const known = describeProviderDefaultFailure(paused.reason);
@@ -193,29 +203,7 @@ export function pausedReasonLine(
       known ? known.summary : `“${paused.reason}”`
     }`;
   }
-  // Only the runs that led to the pause say how they ended: the newest
-  // `failures` finished runs at or before it. A run started after the pause
-  // (by hand, while it was off) is not one of them. When that set cannot be
-  // established, or a run in it recorded no reason, nothing is claimed.
-  const pausedAt = Date.parse(paused.at);
-  const cohort = rows
-    .filter(
-      (row) =>
-        row.outcome !== 'running' &&
-        row.outcome !== 'skipped' &&
-        (!Number.isFinite(pausedAt) || Date.parse(row.startedAt) <= pausedAt),
-    )
-    .slice(0, paused.failures);
-  const established =
-    cohort.length === paused.failures &&
-    cohort.every(
-      (row) =>
-        (row.outcome === 'failed' || row.outcome === 'unknown') &&
-        Boolean(row.reason?.trim()),
-    );
-  const differ =
-    established && new Set(cohort.map((row) => row.reason?.trim())).size > 1;
-  return differ
+  return paused.reasonsDiffered === true
     ? 'They ended in different ways. Each run below says why.'
     : 'Each run below says what Station recorded.';
 }

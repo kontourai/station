@@ -145,11 +145,7 @@ function AutomationDetail({
         </PageCallout>
       )}
       {job.pausedItself && (
-        <PausedNotice
-          paused={job.pausedItself}
-          rows={rows}
-          condition={condition}
-        />
+        <PausedNotice paused={job.pausedItself} condition={condition} />
       )}
       <div className="automation-page__grid">
         <div className="automation-page__main">

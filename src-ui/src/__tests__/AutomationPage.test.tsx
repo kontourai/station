@@ -501,40 +501,99 @@ describe('the log and the strip', () => {
     ).toBe(true);
   });
 
-  test('a link to an attempt a retry superseded lands on the row that replaced it', async () => {
-    state.runs = [
-      logRun('r1', day(5), {
+  // The scheduler writes every attempt of one occurrence with the same start
+  // time and its own log id (`<occurrence>-<attempt>`), so each attempt has
+  // its own canonical run id.
+  const attempt = (
+    occurrence: string,
+    number: number,
+    startedAt: string,
+    overrides: Record<string, unknown> = {},
+    metadata: Record<string, unknown> = {},
+  ) =>
+    logRun(
+      `${occurrence}-${number}`,
+      startedAt,
+      { attempt: number, ...overrides },
+      { legacyLogId: `${occurrence}-${number}`, ...metadata },
+    );
+
+  test('a link to an attempt a retry superseded lands on the newest attempt, whichever is listed first', async () => {
+    const start = day(5);
+    // The later attempt is listed first in one order and last in the other.
+    for (const order of ['older-first', 'newer-first']) {
+      const first = attempt('r1', 1, start, {
         status: 'failed',
-        attempt: 1,
+        failureMessage: 'first try',
+      });
+      const second = attempt('r1', 2, start, { status: 'completed' });
+      state.runs = order === 'older-first' ? [first, second] : [second, first];
+      for (const link of [
+        // The first attempt's canonical id, then its log id.
+        encodeURIComponent('schedule:built-in:digest:r1-1'),
+        'r1-1',
+      ]) {
+        window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+        const { unmount } = render(<AutomationPage name="digest" />);
+        await waitFor(() =>
+          expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+            'schedule:built-in:digest:r1-2',
+          ),
+        );
+        const items = within(
+          screen.getByRole('list', { name: 'Runs' }),
+        ).getAllByRole('listitem');
+        expect(items).toHaveLength(1);
+        expect(within(items[0]!).getByText('Worked')).toBeTruthy();
+        unmount();
+      }
+    }
+  });
+
+  test('an active retry is shown as running, not hidden behind the earlier failure at the same start', () => {
+    const start = day(5);
+    state.runs = [
+      attempt('r1', 1, start, {
+        status: 'failed',
         failureMessage: 'first try',
       }),
-      logRun(
+      attempt(
         'r1',
-        '2026-11-05T15:01:00.000Z',
-        { status: 'completed', attempt: 2 },
-        { legacyLogId: 'r1-2' },
+        2,
+        start,
+        { status: 'running' },
+        { schedulerState: 'running' },
       ),
     ];
-    const replacement = 'schedule:built-in:digest:r1';
-    for (const link of [
-      // The first attempt's canonical id, then its log id.
-      encodeURIComponent('schedule:built-in:digest:r1'),
-      'r1-1',
-    ]) {
-      window.history.replaceState({}, '', `/automations/digest?run=${link}`);
-      const { unmount } = render(<AutomationPage name="digest" />);
-      await waitFor(() =>
-        expect(
-          screen
-            .getAllByRole('listitem')
-            .some((item) => item === document.activeElement),
-        ).toBe(true),
-      );
+    render(<AutomationPage name="digest" />);
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText('Running')).toBeTruthy();
+  });
+
+  test('the ids of an older occurrence’s attempts still find it when it falls past the window', async () => {
+    state.runs = [
+      ...Array.from({ length: 17 }, (_, index) =>
+        attempt(`new${index}`, 1, day(index + 10)),
+      ),
+      attempt('old', 1, day(2), { status: 'failed', failureMessage: 'x' }),
+      attempt(
+        'old',
+        2,
+        day(2),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+    ];
+    window.history.replaceState({}, '', '/automations/digest?run=old-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
       expect(document.activeElement?.getAttribute('data-run-id')).toBe(
-        replacement,
-      );
-      unmount();
-    }
+        'schedule:built-in:digest:old-2',
+      ),
+    );
   });
 
   test('a link to a run the short log hides opens the whole log at that run', async () => {
@@ -648,89 +707,40 @@ describe('when Station paused the automation itself', () => {
     expect(screen.getByText(/^No runs while paused\./)).toBeTruthy();
   });
 
-  const failedRuns = (messages: Array<string | undefined>) =>
-    messages.map((message, index) =>
-      logRun(`f${index}`, `2026-11-${10 + index}T15:00:00.000Z`, {
-        status: 'failed',
-        ...(message ? { failureMessage: message } : {}),
-      }),
-    );
+  const at = '2026-11-20T02:00:00.000Z';
+  const recordedLine = 'Each run below says what Station recorded.';
+  const differentLine =
+    'They ended in different ways. Each run below says why.';
 
-  test('says the runs ended in different ways only when their recorded reasons differ', () => {
-    pausedItself({
-      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
-    });
-    state.runs = failedRuns(['a', 'a', 'a', 'a', 'b']);
+  test('says they ended in different ways only when the scheduler stored that they did', () => {
+    pausedItself({ pausedItself: { failures: 5, at, reasonsDiffered: true } });
     render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText(
-        'They ended in different ways. Each run below says why.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(differentLine)).toBeTruthy();
   });
 
-  test('says what Station recorded when no reason is stored and the runs do not differ', () => {
-    pausedItself({
-      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
-    });
-    // An older pause, or runs that recorded no reason: nothing shows they differ.
-    state.runs = failedRuns([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    const { unmount } = render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText('Each run below says what Station recorded.'),
-    ).toBeTruthy();
-    expect(screen.queryByText(/ended in different ways/)).toBeNull();
-    unmount();
-    state.runs = failedRuns(['same', 'same', 'same', 'same', 'same']);
-    render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText('Each run below says what Station recorded.'),
-    ).toBeTruthy();
-  });
-
-  test('describes only the runs that led to the pause: a later manual failure changes nothing', () => {
-    pausedItself({
-      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
-    });
-    const caused = failedRuns(['same', 'same', 'same', 'same', 'same']);
-    const later = logRun('later', '2026-11-22T15:00:00.000Z', {
-      status: 'failed',
-      failureMessage: 'a different manual failure',
-    });
-    state.runs = [...caused, later];
-    render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText('Each run below says what Station recorded.'),
-    ).toBeTruthy();
-    expect(screen.queryByText(/ended in different ways/)).toBeNull();
-  });
-
-  test('says nothing about how they ended when the runs behind the pause cannot be established', () => {
-    pausedItself({
-      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
-    });
-    // Only three runs before the pause, and one of them differs: not five.
-    state.runs = failedRuns(['a', 'a', 'b']);
-    const { unmount } = render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText('Each run below says what Station recorded.'),
-    ).toBeTruthy();
-    unmount();
-    // A success among the newest five before the pause breaks the cohort.
+  test('says what Station recorded when the pause stored no difference, however the runs read now', () => {
+    // Stored as agreeing-or-unrecorded, an older pause (field absent), and
+    // runs that read differently now: the page reads only what was stored.
     state.runs = [
-      logRun('ok', '2026-11-15T15:00:00.000Z'),
-      ...failedRuns(['a', 'b', 'c', 'd']),
+      logRun('now1', '2026-11-22T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'a later manual failure',
+      }),
+      logRun('now2', '2026-11-23T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'another one',
+      }),
     ];
-    render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText('Each run below says what Station recorded.'),
-    ).toBeTruthy();
+    for (const stored of [
+      { failures: 5, at, reasonsDiffered: false },
+      { failures: 5, at },
+    ]) {
+      pausedItself({ pausedItself: stored });
+      const { unmount } = render(<AutomationPage name="digest" />);
+      expect(screen.getByText(recordedLine)).toBeTruthy();
+      expect(screen.queryByText(/ended in different ways/)).toBeNull();
+      unmount();
+    }
   });
 
   test('puts a refusal Station knows in plain words, not quoted raw', () => {

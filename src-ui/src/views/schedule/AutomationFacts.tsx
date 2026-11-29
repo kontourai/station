@@ -11,7 +11,6 @@ import { usePreviewSchedule } from '../../hooks/useScheduler';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug, scheduleSentence } from './automationRow';
 import {
-  type AutomationRun,
   automationLimits,
   nextRunTimes,
   pausedReasonLine,
@@ -31,11 +30,9 @@ export function runMoment(time: number): string {
 /** The notice for a pause Station made, with the one step that fixes it. */
 export function PausedNotice({
   paused,
-  rows,
   condition,
 }: {
   paused: NonNullable<SchedulerJob['pausedItself']>;
-  rows: readonly AutomationRun[];
   condition: EngineCondition;
 }) {
   const { navigate } = useNavigation();
@@ -55,7 +52,7 @@ export function PausedNotice({
         ) : undefined
       }
     >
-      {pausedReasonLine(paused, rows)}
+      {pausedReasonLine(paused)}
     </PageCallout>
   );
 }
