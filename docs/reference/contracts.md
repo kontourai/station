@@ -2474,7 +2474,8 @@ sample. It is display-only and carries no execution or admission authority.
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and
 whether a change applies to new scopes or after a restart. Its optional
-`scopes` lists running scopes with the per-engine limit each was launched
+`slice` reports the aggregate memory throttle and hard ceiling along with
+the latest throttle observation. `scopes` lists running scopes with the per-engine limit each was launched
 with, the OOM kills Station observed in it, when it first saw the latest, and
 for an engine scope whether its holder is `placed` or `unplaced` (with a
 `WorkloadHolderUnplacedReason` code). A scope may also carry

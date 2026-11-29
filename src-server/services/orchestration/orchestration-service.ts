@@ -373,6 +373,11 @@ import {
   type RuntimeResourcePostureProbe,
 } from '../infra/resource-posture.js';
 import { workloadBudgetEngineContext } from '../infra/workload-budget.js';
+import {
+  idleEngineRecycleBytes,
+  readEngineWorkingSet,
+  setWorkloadTurnActive,
+} from '../infra/workload-resources.js';
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
@@ -11841,6 +11846,7 @@ export class OrchestrationService {
                                 turnInput.threadId,
                                 turnInput.invocationId,
                               );
+                            setWorkloadTurnActive(turnInput.threadId, true);
                             providerInvoked = true;
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
@@ -12093,6 +12099,12 @@ export class OrchestrationService {
                                 turnInput.threadId,
                                 turnInput.invocationId,
                               );
+                            setWorkloadTurnActive(
+                              turnInput.threadId,
+                              this.sessionExecutionCoordinator.hasActiveTurn(
+                                turnInput.threadId,
+                              ),
+                            );
                             throw error;
                           }
                           // The adapter refused the turn BEFORE its first
@@ -12123,6 +12135,12 @@ export class OrchestrationService {
                             boundary.indeterminate(new Date().toISOString());
                             throw new SessionTurnStartIndeterminateError();
                           }
+                          setWorkloadTurnActive(
+                            turnInput.threadId,
+                            this.sessionExecutionCoordinator.hasActiveTurn(
+                              turnInput.threadId,
+                            ),
+                          );
                           throw error;
                         }
                         claimOutcome = 'retain';
@@ -18372,17 +18390,19 @@ export class OrchestrationService {
     );
     if (!isCoalescableDelta(event))
       this.sessionExecutionCoordinator.observe(projectedEvent);
-    // The event-store append is the retirement boundary. Do not use an
-    // adapter's cleared activeTurnId or a queue-drain edge: a bound native
-    // scope remains valid until its ordered durable terminal is committed.
-    if (
+    const turnSettled =
       (projectedEvent.method === 'turn.completed' ||
         projectedEvent.method === 'turn.aborted' ||
         (projectedEvent.method === 'runtime.error' &&
           !isDeferredRetriableTurnError(projectedEvent))) &&
-      projectedEvent.turnId &&
-      !this.sessionExecutionCoordinator.hasActiveTurn(projectedEvent.threadId)
-    ) {
+      !this.sessionExecutionCoordinator.hasActiveTurn(projectedEvent.threadId);
+    if (projectedEvent.method === 'turn.started')
+      setWorkloadTurnActive(projectedEvent.threadId, true);
+    else if (turnSettled) setWorkloadTurnActive(projectedEvent.threadId, false);
+    // The event-store append is the retirement boundary. Do not use an
+    // adapter's cleared activeTurnId or a queue-drain edge: a bound native
+    // scope remains valid until its ordered durable terminal is committed.
+    if (turnSettled && projectedEvent.turnId) {
       this.nativeOutputGrants.retireTerminal(
         projectedEvent.threadId,
         projectedEvent.turnId,
@@ -18697,7 +18717,8 @@ export class OrchestrationService {
   // needed its own change.
   /**
    * #2540: park every `idle` session whose engine has been unused for
-   * `idleSessionParkAfterMs`. Parking stops the engine process and leaves
+   * `idleSessionParkAfterMs` or whose working set exceeds the recycle threshold.
+   * Parking stops the engine process and leaves
    * the session dormant — its next turn restarts it in place from its resume
    * cursor — so an unused conversation holds no process, and a used one never
    * holds more than one. Returns the parked thread ids.
@@ -18707,11 +18728,25 @@ export class OrchestrationService {
     const parkAfterMs =
       this.options.idleSessionParkAfterMs ?? IDLE_SESSION_PARK_AFTER_MS;
     if (parkAfterMs <= 0) return [];
+    const recycleBytes = idleEngineRecycleBytes();
     const parked: string[] = [];
     for (const [threadId, adapter] of [...this.sessionAdapters]) {
-      if (!this.isParkableIdleSession(threadId, now, parkAfterMs)) continue;
       try {
-        if (await this.parkIdleSession(threadId, adapter, now, parkAfterMs))
+        const aged = this.isParkableIdleSession(threadId, now, parkAfterMs);
+        if (
+          !aged &&
+          (!this.isParkableIdleSession(threadId, now, 0) ||
+            ((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes)
+        )
+          continue;
+        if (
+          await this.parkIdleSession(
+            threadId,
+            adapter,
+            now,
+            aged ? parkAfterMs : 0,
+          )
+        )
           parked.push(threadId);
       } catch (error) {
         this.options.logger.warn('Idle session was not parked', {
@@ -19777,6 +19812,7 @@ export class OrchestrationService {
           threadId,
           stored.capture.intent.invocationId,
         );
+        setWorkloadTurnActive(threadId, true);
         try {
           const result = await runEngineOutsideStationServerScope(() =>
             adapter.sendTurn(stored.capture.adapterInput),
@@ -19806,6 +19842,10 @@ export class OrchestrationService {
               this.sessionExecutionCoordinator.settleInvocation(
                 threadId,
                 stored.capture.intent.invocationId,
+              );
+              setWorkloadTurnActive(
+                threadId,
+                this.sessionExecutionCoordinator.hasActiveTurn(threadId),
               );
               throw error;
             }

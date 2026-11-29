@@ -364,6 +364,14 @@ export interface WorkloadBudgetStatus {
     swapMaxBytes: number;
     tasksMax: number;
   };
+  /** Aggregate memory policy and last throttle observation while enforced. */
+  slice?: {
+    unit: string;
+    memoryHighBytes: number;
+    memoryMaxBytes: number;
+    highEvents: number;
+    throttling: boolean;
+  };
   sources?: { memory: WorkloadBudgetSource; totalMemory: WorkloadBudgetSource };
   settings: { memoryMiB?: number; totalMemoryMiB?: number };
   settingsError?: string;

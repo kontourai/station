@@ -343,10 +343,14 @@ receive their own scopes. This separates their memory accounting and OOM failure
 domain from the control server. It does not isolate filesystem or network access.
 
 Each scope has a hard memory limit and a thread/process limit. A shared slice
-bounds their combined memory, swap, CPU and thread/process usage. There is no
-soft memory threshold: sustained reclaim throttling can otherwise stall a
-workload before it reaches its hard limit. Configure these trusted server
-environment variables before starting the service:
+bounds their combined memory, swap, CPU and thread/process usage.
+`MemoryHigh` starts reclaim and throttling at 90% of the slice's `MemoryMax`.
+Station warns once per throttle episode when the slice's own `high` counter
+rises. The episode clears when a poll sees no new events and usage has fallen
+below 95% of `MemoryHigh`. `GET /api/system/workload` and `workload_status`
+report both limits and the throttle observation in `slice`.
+
+Configure these trusted server environment variables before starting the service:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -357,6 +361,7 @@ environment variables before starting the service:
 | `STATION_WORKLOAD_TASKS_MAX` | `512` | Per-scope processes and threads |
 | `STATION_WORKLOAD_TOTAL_TASKS_MAX` | `2048` | Combined processes and threads |
 | `STATION_WORKLOAD_PRESSURE_PERCENT` | `85` | Share of a scope's memory limit (50–99) at which Station reports it near the limit |
+| `STATION_WORKLOAD_IDLE_RECYCLE_MIB` | `2048` | Recycle threshold for an idle engine's working set (256–65536 MiB) |
 
 The per-scope default grows with the host: a 16 GiB host has an 8 GiB total
 and about 4.8 GiB per engine, while an 8 GiB host keeps the earlier 3 GiB. One
@@ -374,8 +379,9 @@ environment total, or the default), and a saved total below
 read at start; a file that is unreadable, malformed or out of range is
 reported (`settingsError`) and ignored, so the environment and defaults apply.
 
-While enforcement runs, a save applies without a restart. The total is the
-slice's `MemoryMax`, which binds every running engine at once, so a total
+While enforcement runs, a save applies without a restart. The total sets the
+slice's `MemoryMax` and recalculates `MemoryHigh`. Both apply to all running
+scopes, so a total
 below what the slice uses now is refused. A new per-engine budget reaches only
 scopes launched after the save; running scopes keep the limit they started
 with, and `GET /api/system/workload` lists each running scope with its own
@@ -402,7 +408,22 @@ its limit, the kernel OOM killer kills one process in it, normally the largest
 command (a build, a linter, a browser), and the engine keeps running and sees
 that command fail (SIGKILL, exit 137) within the same turn. Only when the
 engine itself is the process killed does the engine end. Aggregate exhaustion
-can kill any workload in the slice, including a sibling engine.
+can kill any workload in the slice. Station raises a settled engine leader's
+`oom_score_adj` by 600 points (up to the kernel maximum) and restores its
+baseline when another turn starts. This biases the kernel toward idle
+engine leaders over engines running turns and the server. The kernel also
+considers each process's memory usage. Where the manager accepts the runtime
+property, Station sets `ManagedOOMPreference=avoid` during turns and
+`none` at rest. Host-level systemd-oomd policy determines whether the
+preference applies.
+
+The idle sweep checks every five minutes by default. A resumable Session with
+no turn, running child work, or open request can park before its usual
+30-minute idle timeout when its engine scope's working set exceeds the recycle
+threshold. The next turn resumes the Session in place. Invalid threshold
+values use the default. On macOS the sweep can sample the resident memory of an
+attributed engine process on a best-effort basis. See the
+[macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).
 
 Under host pressure caused by those workloads, the server's own unit is
 favoured:
@@ -553,17 +574,13 @@ notice still undelivered after 10 minutes is dropped, and none is delivered
 after the session ends. `station.engine.workload_notices` counts each one by
 `provider_family`, `kind` and `outcome`.
 
-Each poll also puts an engine's commands ahead of the engine for the OOM
-killer. Station does not start those commands (the engine does, inside its
-scope), and an unprivileged process cannot lower an `oom_score_adj` below the
-value it inherited (that takes `CAP_SYS_RESOURCE`). So instead it raises every
-other process in an engine scope, apart from the holder, to the engine's
-`oom_score_adj` plus 300 (at most 1000), and never lowers one. In a scope OOM
-the kernel adds `oom_score_adj` thousandths of `memory.max` to a process's
-size, so a command is chosen before the engine unless the engine is larger
-than it by more than 30% of the limit. A process the engine forks keeps the
-engine's score until the next poll (up to a second), and its own children
-inherit the raised one. When the engine runs behind a launcher process (a
+Each poll also favours commands as OOM victims within an active engine's
+scope. An unprivileged process can adjust `oom_score_adj` down to its inherited
+floor. Station raises other processes in the engine scope, apart from the
+holder, to the active engine score plus 300 (up to 1000). In a scope OOM the
+kernel adds `oom_score_adj` thousandths of `memory.max` to a process's size,
+so an active engine is favoured over a command of comparable size. A command
+inherits its parent's score until the next poll can raise it. When the engine runs behind a launcher process (a
 shim that starts the real engine as its child), the launcher is the one
 protected. A refused write is logged once and that scope is not retried.
 `OOMPolicy=continue` deliberately leaves `memory.oom.group` off: a group kill

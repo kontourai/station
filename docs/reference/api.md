@@ -6706,6 +6706,10 @@ under `/api/system/workload`:
   `unmeasured`. Without a verified caller it answers 403
   `station_control_caller_required`.
 
+Both reads include `slice` while Linux enforcement is active. It reports
+the systemd `unit`, `memoryHighBytes`, `memoryMaxBytes`, and Station's latest
+throttle observation (`highEvents` and `throttling`).
+
 `GET /api/system/workload` also lists running `scopes`, each with the limit
 it was launched with (a saved change reaches only later launches), its OOM
 kill count and `lastOomKillAt`, and for an engine scope `holder: placed | unplaced` with a short `holderReason`

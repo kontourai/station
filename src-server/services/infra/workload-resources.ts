@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   access,
   constants as fsConstants,
+  open,
   readFile,
   writeFile,
 } from 'node:fs/promises';
@@ -27,6 +28,7 @@ import {
 } from '@kontourai/station-shared/child-workload';
 import {
   lookupProcessBirthFingerprint,
+  lookupProcessBirthFingerprintAsync,
   lookupProcessBirthFingerprintCached,
   probeExactProcessIdentity,
   probeExactProcessIdentityAsync,
@@ -113,6 +115,14 @@ interface ActiveWorkload {
   oomScoreRaised?: Set<string>;
   /** Set once raising a command's OOM score failed: no further attempts. */
   oomScoreRaiseFailed?: boolean;
+  /** Unknown activity keeps the launch's inherited kernel score. */
+  idle?: boolean;
+  engineOomScore?: number;
+  engineScoreIdle?: boolean;
+  oomScoreUpdate?: Promise<void>;
+  oomdIdle?: boolean;
+  oomdUpdate?: Promise<void>;
+  oomdUnsupported?: boolean;
   /** The scope's workload-notice subscribers (#5113), engines normally. */
   noticeListeners: Set<(notice: ChildWorkloadNotice) => void>;
 }
@@ -121,6 +131,9 @@ let state: 'unmanaged' | 'ready' | 'unavailable' | 'stopping' = 'unmanaged';
 let reason: string | undefined;
 let limits: WorkloadLimits | undefined;
 let slice: string | undefined;
+let sliceControlGroup: string | undefined;
+let sliceHighEvents = 0;
+let sliceThrottling = false;
 let serviceUnit: string | undefined;
 let managerEnv: NodeJS.ProcessEnv;
 let budgetSources: ResolvedWorkloadMemoryBudget['sources'] | undefined;
@@ -461,8 +474,24 @@ function pressurePercent(): number {
  */
 const WORKLOAD_SLICE_CPU_WEIGHT = 25;
 
+function workloadSliceStatus(): WorkloadBudgetStatus['slice'] {
+  if (state !== 'ready' || !slice || !limits) return undefined;
+  return {
+    unit: slice,
+    memoryHighBytes: sliceMemoryHigh(limits),
+    memoryMaxBytes: limits.totalMemoryMaxBytes,
+    highEvents: sliceHighEvents,
+    throttling: sliceThrottling,
+  };
+}
+
+function sliceMemoryHigh(value: WorkloadLimits): number {
+  return Math.floor(value.totalMemoryMaxBytes * 0.9);
+}
+
 function sliceProperties(value: WorkloadLimits): string[] {
   return [
+    `MemoryHigh=${sliceMemoryHigh(value)}`,
     `MemoryMax=${value.totalMemoryMaxBytes}`,
     'MemorySwapMax=1073741824',
     `CPUQuota=${value.cpuQuotaPercent}%`,
@@ -769,6 +798,7 @@ async function largestProcesses(
  * of its size.
  */
 const COMMAND_OOM_SCORE_RAISE = 300;
+const IDLE_ENGINE_OOM_SCORE_RAISE = 600;
 /** The kernel's largest `oom_score_adj`. */
 const OOM_SCORE_ADJ_MAX = 1000;
 
@@ -778,6 +808,115 @@ async function readOomScoreAdj(pid: string): Promise<number | undefined> {
   );
   const value = Number(text?.trim());
   return text !== undefined && Number.isSafeInteger(value) ? value : undefined;
+}
+
+/**
+ * The server can remove its own unprivileged adjustment down to the floor
+ * inherited at launch. Keep writes ordered when a turn starts during a poll.
+ */
+async function applyEngineOomScore(
+  entry: ActiveWorkload,
+  controlGroup: string,
+): Promise<void> {
+  if (
+    entry.idle === undefined ||
+    entry.pid === undefined ||
+    !entry.birth ||
+    entry.engineScoreIdle === entry.idle
+  )
+    return;
+  if (entry.engineOomScore === undefined && !entry.idle) return;
+  const pid = String(entry.pid);
+  const score = await readOomScoreAdj(pid);
+  if (score === undefined) return;
+  const baseline = entry.engineOomScore ?? score;
+  try {
+    // Open before the identity check so a later PID reuse cannot redirect the write.
+    const file = await open(`${procRoot}/${pid}/oom_score_adj`, 'r+');
+    try {
+      const pids = await scopePids(controlGroup, Infinity);
+      if (entry.closing || !pids?.includes(pid) || !(await leaderAlive(entry)))
+        return;
+      const idle = entry.idle === true;
+      const target = idle
+        ? Math.min(OOM_SCORE_ADJ_MAX, baseline + IDLE_ENGINE_OOM_SCORE_RAISE)
+        : baseline;
+      if (target !== score) {
+        await file.writeFile(`${target}\n`);
+        // Kernel proc files have no stored suffix and reject truncate.
+        if (procRoot !== '/proc')
+          await file.truncate(String(target).length + 1);
+      }
+      entry.engineOomScore = idle ? baseline : undefined;
+      entry.engineScoreIdle = idle;
+    } finally {
+      await file.close();
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT' && code !== 'ESRCH')
+      logger.debug('Could not adjust engine OOM score', {
+        unit: entry.unit,
+        code,
+      });
+  }
+}
+
+function updateEngineOomPolicy(entry: ActiveWorkload): Promise<void> {
+  if (entry.oomScoreUpdate) return entry.oomScoreUpdate;
+  entry.oomScoreUpdate = (async () => {
+    const group = await resolveControlGroup(entry);
+    if (!group) return;
+    let idle: boolean | undefined;
+    do {
+      idle = entry.idle;
+      await applyEngineOomScore(entry, group);
+    } while (idle !== entry.idle && !entry.closing);
+  })().finally(() => {
+    entry.oomScoreUpdate = undefined;
+  });
+  return entry.oomScoreUpdate;
+}
+
+function updateOomdPreference(entry: ActiveWorkload): void {
+  const idle = entry.idle ?? false;
+  if (entry.oomdUnsupported || entry.oomdUpdate || entry.oomdIdle === idle)
+    return;
+  entry.oomdUpdate = runManager([
+    'set-property',
+    '--runtime',
+    entry.unit,
+    `ManagedOOMPreference=${idle ? 'none' : 'avoid'}`,
+  ])
+    .then(
+      () => {
+        entry.oomdIdle = idle;
+      },
+      (error: unknown) => {
+        entry.oomdUnsupported = true;
+        logger.debug('Could not set systemd-oomd engine preference', {
+          unit: entry.unit,
+          error: cleanupErrorSummary(error),
+        });
+      },
+    )
+    .finally(() => {
+      entry.oomdUpdate = undefined;
+      if (!entry.closing && !entry.cleanup) updateOomdPreference(entry);
+    });
+}
+
+export function setWorkloadTurnActive(
+  sessionId: string,
+  turnActive: boolean,
+): void {
+  if (state !== 'ready') return;
+  const entry = sessionScope(sessionId);
+  if (!entry || entry.closing || entry.cleanup || entry.idle === !turnActive)
+    return;
+  entry.idle = !turnActive;
+  void updateEngineOomPolicy(entry);
+  if (entry.controlGroup) updateOomdPreference(entry);
 }
 
 /**
@@ -800,7 +939,7 @@ async function raiseCommandOomScores(
   if (!entry.sessionId || entry.pid === undefined || entry.oomScoreRaiseFailed)
     return;
   const leader = String(entry.pid);
-  const leaderScore = await readOomScoreAdj(leader);
+  const leaderScore = entry.engineOomScore ?? (await readOomScoreAdj(leader));
   if (leaderScore === undefined) return;
   const target = Math.min(
     OOM_SCORE_ADJ_MAX,
@@ -1012,6 +1151,10 @@ async function pollOomKills(): Promise<void> {
       const controlGroup = await resolveControlGroup(entry);
       if (!controlGroup) return;
       await observeHolder(entry, controlGroup);
+      if (entry.sessionId) {
+        await updateEngineOomPolicy(entry);
+        updateOomdPreference(entry);
+      }
       await raiseCommandOomScores(entry, controlGroup).catch(() => {});
       const reading = await readScope(controlGroup);
       const oomKills = reading?.oomKills;
@@ -1072,6 +1215,7 @@ async function pollOomKills(): Promise<void> {
  */
 async function monitorPass(): Promise<void> {
   await pollOomKills();
+  await observeSliceThrottle();
   const now = clock.now();
   // MCP transports report close only after inherited stdio pipes close.
   // Observe leader identity independently so retained pipes cannot hide exit.
@@ -1132,6 +1276,7 @@ export async function initializeWorkloadResources(
 ): Promise<void> {
   settingsHome = options.homeDir;
   if (settingsHome) await loadSavedSettings(settingsHome);
+  if (process.platform === 'darwin') installMacEngineTracking();
   if (process.platform !== 'linux') return;
   try {
     const membership = await readFile('/proc/self/cgroup', 'utf8');
@@ -1567,7 +1712,7 @@ export async function inspectWorkloadResources() {
         await runManager(['show', slice, '--property=ControlGroup', '--value'])
       ).trim();
       if (cgroup.startsWith('/') && !cgroup.split('/').includes('..')) {
-        const root = `/sys/fs/cgroup${cgroup}`;
+        const root = `${cgroupRoot}${cgroup}`;
         const [current, peak, stat, psi] = await Promise.all([
           readFile(`${root}/memory.current`, 'utf8'),
           readFile(`${root}/memory.peak`, 'utf8'),
@@ -1642,6 +1787,93 @@ function sessionScope(sessionId: string): ActiveWorkload | undefined {
     );
 }
 
+interface MacEngine {
+  pid: number;
+  birth: Promise<string | null>;
+}
+
+/** The attribution label is consumed by the installed launcher. */
+export function withWorkloadSession(
+  env: NodeJS.ProcessEnv,
+  sessionId: string | undefined,
+): NodeJS.ProcessEnv {
+  return sessionId && (state === 'ready' || process.platform === 'darwin')
+    ? { ...env, [WORKLOAD_SESSION_ENV]: sessionId }
+    : env;
+}
+
+const macEngines = new Map<string, MacEngine>();
+
+function installMacEngineTracking(): void {
+  installChildWorkloadLauncher((command, args, env) => {
+    const sessionId = env[WORKLOAD_SESSION_ENV];
+    if (!sessionId) return undefined;
+    const launchEnv = { ...env };
+    delete launchEnv[WORKLOAD_SESSION_ENV];
+    let engine: MacEngine | undefined;
+    return {
+      command,
+      args: [...args],
+      env: launchEnv,
+      started(pid) {
+        engine = { pid, birth: lookupProcessBirthFingerprintAsync(pid) };
+        macEngines.set(sessionId, engine);
+      },
+      async close() {
+        if (macEngines.get(sessionId) === engine) macEngines.delete(sessionId);
+      },
+    };
+  });
+}
+
+/** Invalid optional tuning falls back without affecting workload launches. */
+export function idleEngineRecycleBytes(): number {
+  const key = 'STATION_WORKLOAD_IDLE_RECYCLE_MIB';
+  const value = process.env[key] ?? '2048';
+  const mib = Number(value);
+  return /^\d+$/.test(value) && mib >= 256 && mib <= 65536
+    ? mib * MIB
+    : 2048 * MIB;
+}
+
+export async function readEngineWorkingSet(
+  sessionId: string,
+): Promise<number | undefined> {
+  if (state === 'unmanaged' && process.platform === 'darwin') {
+    const engine = macEngines.get(sessionId);
+    if (!engine) return undefined;
+    const birth = await engine.birth;
+    if (!birth || macEngines.get(sessionId) !== engine) return undefined;
+    const rss = await new Promise<number | undefined>((resolve) => {
+      execFile(
+        '/bin/ps',
+        ['-p', String(engine.pid), '-o', 'rss='],
+        { timeout: 1000 },
+        (error, stdout) => {
+          const value = stdout.trim();
+          resolve(
+            !error && /^\d+$/.test(value) ? Number(value) * 1024 : undefined,
+          );
+        },
+      );
+    });
+    const owner = await probeExactProcessIdentityAsync(engine.pid);
+    return macEngines.get(sessionId) === engine &&
+      owner.state === 'exact' &&
+      owner.identity.start === birth
+      ? rss
+      : undefined;
+  }
+  if (state !== 'ready') return undefined;
+  const entry = sessionScope(sessionId);
+  if (!entry || entry.closing || entry.cleanup) return undefined;
+  const group = await resolveControlGroup(entry);
+  const reading = group ? await readScope(group) : undefined;
+  return !entry.closing && !entry.cleanup && sessionScope(sessionId) === entry
+    ? reading?.workingSetBytes
+    : undefined;
+}
+
 function enforcementSummary() {
   return {
     state,
@@ -1652,6 +1884,7 @@ function enforcementSummary() {
 
 /** Operator view: budgets, where each came from, and the saved choices. */
 export function workloadBudgetStatus(): WorkloadBudgetStatus {
+  const aggregate = workloadSliceStatus();
   const effective =
     limits ??
     (() => {
@@ -1674,6 +1907,7 @@ export function workloadBudgetStatus(): WorkloadBudgetStatus {
           },
         }
       : {}),
+    ...(aggregate ? { slice: aggregate } : {}),
     ...(budgetSources ? { sources: { ...budgetSources } } : {}),
     settings: { ...savedSettings },
     ...(settingsError ? { settingsError } : {}),
@@ -1709,6 +1943,45 @@ export class WorkloadSettingsRejectedError extends Error {
 }
 
 let applyQueue: Promise<unknown> = Promise.resolve();
+
+async function observeSliceThrottle(): Promise<void> {
+  if (!slice || !limits || state !== 'ready') return;
+  try {
+    if (!sliceControlGroup) {
+      const group = (
+        await runManager(['show', slice, '--property=ControlGroup', '--value'])
+      ).trim();
+      if (!group.startsWith('/') || group.split('/').includes('..')) return;
+      sliceControlGroup = group;
+    }
+    const root = `${cgroupRoot}${sliceControlGroup}`;
+    const [events, current] = await Promise.all([
+      readFile(`${root}/memory.events.local`, 'utf8'),
+      readFile(`${root}/memory.current`, 'utf8'),
+    ]);
+    const high = /^high (\d+)$/m.exec(events)?.[1];
+    if (high === undefined) return;
+    const count = Number(high);
+    const currentBytes = Number(current);
+    const memoryHighBytes = sliceMemoryHigh(limits);
+    if (count < sliceHighEvents) sliceThrottling = false;
+    if (count > sliceHighEvents) {
+      if (!sliceThrottling)
+        logger.warn('The workload slice is throttling memory', {
+          slice,
+          currentBytes,
+          memoryHighBytes,
+          highEvents: count,
+        });
+      sliceThrottling = true;
+    } else if (currentBytes < memoryHighBytes * 0.95) {
+      sliceThrottling = false;
+    }
+    sliceHighEvents = count;
+  } catch {
+    // The slice may be empty or its counters unreadable.
+  }
+}
 
 /** Current memory use of the whole workload slice, when it can be read. */
 async function sliceMemoryCurrent(): Promise<number | undefined> {
@@ -1803,8 +2076,10 @@ async function applySettingsNow(
  * reported as such rather than guessed.
  */
 export async function inspectSessionWorkload(sessionId: string) {
+  const aggregate = workloadSliceStatus();
   const base = {
     enforcement: enforcementSummary(),
+    ...(aggregate ? { slice: aggregate } : {}),
     ...(limits
       ? {
           limits: {
@@ -1935,12 +2210,16 @@ export const __workloadTestHooks = {
     reason = undefined;
     limits = undefined;
     slice = undefined;
+    sliceControlGroup = undefined;
+    sliceHighEvents = 0;
+    sliceThrottling = false;
     serviceUnit = undefined;
     budgetSources = undefined;
     settingsHome = undefined;
     settingsError = undefined;
     savedSettings = {};
     active.clear();
+    macEngines.clear();
     abandoned.clear();
     abandonedDropped = 0;
     clock = { now: () => Date.now(), random: () => Math.random() };
