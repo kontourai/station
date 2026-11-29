@@ -151,8 +151,8 @@ beforeEach(() => {
     {
       slug: 'helper',
       name: 'Release helper',
-      engineDisplayName: 'Claude Code',
-      model: 'Opus',
+      engineDisplayName: 'Example Engine',
+      model: 'large',
     },
   ];
   for (const mutation of [run, toggle, remove]) {
@@ -178,7 +178,7 @@ describe('what the page says about the automation', () => {
       screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
     );
     expect(who.getByText('Release helper')).toBeTruthy();
-    expect(who.getByText('Claude Code · Opus')).toBeTruthy();
+    expect(who.getByText('Example Engine · large')).toBeTruthy();
     expect(who.getByText('Its own chat')).toBeTruthy();
     expect(who.getByText('Asks first, like any chat')).toBeTruthy();
   });
