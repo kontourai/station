@@ -250,16 +250,15 @@ describe('device hub supervisor', () => {
     );
   });
 
-  test('an SDK the environment names wins, and nothing is added without one', () => {
-    const named = deviceHubEnvironment(
-      { PATH: '/usr/bin', HOME: '/home/me', ANDROID_SDK_ROOT: '/opt/sdk' },
-      { platform: 'linux', exists: () => true },
-    );
-    expect(named.ANDROID_HOME).toBeUndefined();
-    expect(named.ANDROID_SDK_ROOT).toBe('/opt/sdk');
-    expect(named.PATH?.split(delimiter)[0]).toBe(
-      join('/opt/sdk', 'platform-tools'),
-    );
+  test('an environment that names an SDK passes through unchanged, and nothing is added without one', () => {
+    const source = {
+      PATH: '/usr/bin',
+      HOME: '/home/me',
+      ANDROID_SDK_ROOT: '/opt/sdk',
+    };
+    expect(
+      deviceHubEnvironment(source, { platform: 'linux', exists: () => true }),
+    ).toEqual(source);
     expect(
       deviceHubEnvironment(
         { PATH: '/usr/bin', HOME: '/home/me' },

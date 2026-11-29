@@ -111,7 +111,9 @@ export function deviceHubEnvironment(
   // started from a desktop launcher or service often has neither, while the
   // readiness probe still finds the SDK at Android Studio's default location
   // and reports Android ready. Give the hub that same SDK (SSH device hosts
-  // already do this in their launch script).
+  // already do this in their launch script). An environment that names an
+  // SDK is passed through unchanged, PATH included.
+  if (env.ANDROID_HOME || env.ANDROID_SDK_ROOT) return env;
   const platform = options.platform ?? process.platform;
   const sdk = findAndroidSdkRoot({
     platform,
@@ -120,7 +122,7 @@ export function deviceHubEnvironment(
     exists: options.exists ?? existsSync,
   });
   if (sdk) {
-    if (!env.ANDROID_HOME && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME = sdk;
+    env.ANDROID_HOME = sdk;
     const dirs = [join(sdk, 'platform-tools'), join(sdk, 'emulator')];
     const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
     env.PATH = [...dirs.filter((dir) => !path.includes(dir)), ...path].join(
