@@ -1,4 +1,4 @@
-import { open, lstat, readdir, stat } from 'node:fs/promises';
+import { lstat, open, readdir, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { Hono } from 'hono';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';

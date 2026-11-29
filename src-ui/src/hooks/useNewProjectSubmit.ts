@@ -16,7 +16,6 @@ import { userFacingErrorMessage } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectCreationRecovery } from './useProjectCreationRecovery';
 import { useProjectDraftState } from './useProjectDraftState';
-import { trackRecentLayout } from './useRecentLayouts';
 
 interface ProjectDraft {
   name: string;
@@ -345,7 +344,6 @@ export function useNewProjectSubmit({
           );
           project = { ...project, layoutSlug: layout.slug };
           setCreatedProject(project);
-          trackRecentLayout(layoutId);
         } finally {
           setApplyingStarter(false);
         }
