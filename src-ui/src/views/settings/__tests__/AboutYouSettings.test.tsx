@@ -24,8 +24,8 @@ vi.mock('../../../contexts/ConfigContext', () => ({
   useConfigActions: () => ({ updateConfig: config.updateConfig }),
 }));
 
-import { resetAboutYouWritesForTests } from '../about-you-writes';
 import { AboutYouSettings } from '../AboutYouSettings';
+import { resetAboutYouWritesForTests } from '../about-you-writes';
 
 beforeEach(() => {
   resetAboutYouWritesForTests();
