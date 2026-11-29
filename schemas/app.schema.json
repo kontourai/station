@@ -107,6 +107,14 @@
       "description": "Workspace mode a new project chat starts in when the project does not name one. Default: shared",
       "default": "shared"
     },
+    "projectParallelWriterPolicies": {
+      "type": "object",
+      "description": "Operator-owned map from Project slug to its policy for a second delegated writer. An absent entry means isolate.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["isolate", "share-with-warning", "refuse"]
+      }
+    },
     "noProjectChatFolder": {
       "type": "string",
       "enum": ["private", "home"],
@@ -313,6 +321,10 @@
     "mobileDeviceHubUrl": {
       "type": "string",
       "description": "HTTP address of the local device helper Station uses to list and capture simulators and emulators."
+    },
+    "javaHomePath": {
+      "type": "string",
+      "description": "Java runtime folder (a JAVA_HOME) for Android's SDK tools; takes precedence over JAVA_HOME and applies without a restart."
     },
     "androidSdkPath": {
       "type": "string",

@@ -89,6 +89,8 @@ export const COMPOSITE_EDITORS: Readonly<
  *   sessions. Its allowed-host list needs an editor that shows what each
  *   entry admits and the broker's refusals beside it; until then it is set
  *   through `PUT /config/app`, `station config set` or a managed policy.
+ * - `projectParallelWriterPolicies` (#5701): this operator policy needs a
+ *   Project-aware editor. Until then, operators set it through `PUT /config/app`.
  */
 export const DEFERRED_COMPOSITE_KEYS: readonly string[] = [
   'agentConnections',
@@ -96,6 +98,7 @@ export const DEFERRED_COMPOSITE_KEYS: readonly string[] = [
   'contribution',
   'firstRun',
   'fleetContribution',
+  'projectParallelWriterPolicies',
   'registryTrust',
   'telemetryTier',
   'templateVariables',

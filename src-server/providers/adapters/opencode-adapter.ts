@@ -2079,6 +2079,14 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
     return [...own, ...overAcp];
   }
 
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    const native = this.native.get(threadId);
+    return native
+      ? !native.dirty && native.agent === 'plan'
+      : this.overAcp.has(threadId) &&
+          this.inner.isSessionWorkspaceReadOnly?.(threadId) === true;
+  }
+
   async hasSession(threadId: string): Promise<boolean> {
     if (this.native.has(threadId)) return true;
     return (

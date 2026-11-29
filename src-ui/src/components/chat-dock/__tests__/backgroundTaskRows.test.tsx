@@ -327,6 +327,56 @@ describe('TaskRow', () => {
     );
   });
 
+  test('a row with a chat opens it on a tap; on a peer it expands and explains', () => {
+    const onOpen = vi.fn();
+    const delegate = runningEntry({
+      id: 'task:delegate-1',
+      kind: 'agent',
+      source: 'delegate-session',
+      delegateThreadId: 'task:delegate-1',
+      stop: { kind: 'delegate-interrupt' },
+    });
+    const { unmount } = render(
+      <ul>
+        <TaskRow
+          entry={delegate}
+          agents={agents}
+          elapsedMs={undefined}
+          onOpenTranscript={vi.fn()}
+          onOpen={onOpen}
+        />
+      </ul>,
+    );
+    const open = screen.getByRole('button', { name: 'Open Run tests' });
+    expect(open.hasAttribute('aria-expanded')).toBe(false);
+    // The row is the way in, so no second "Open chat"; Stop stays.
+    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    fireEvent.click(open);
+    expect(onOpen).toHaveBeenCalledOnce();
+    unmount();
+
+    render(
+      <ul>
+        <TaskRow
+          entry={delegate}
+          agents={agents}
+          station={conversationConnection('relay')}
+          elapsedMs={undefined}
+          onOpenTranscript={vi.fn()}
+          onOpen={onOpen}
+        />
+      </ul>,
+    );
+    expect(screen.queryByRole('button', { name: 'Open Run tests' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(
+      (screen.getByRole('button', { name: 'Open chat' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   test('a settled delegate keeps its transcript but offers no Stop', () => {
     renderRows({
       finished: [

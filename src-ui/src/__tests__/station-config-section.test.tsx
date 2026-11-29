@@ -65,6 +65,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'mobileDeviceHubUrl',
   // The Android SDK folder that host's emulator tools use (live).
   'androidSdkPath',
+  // Java for that host's Android SDK tools (live).
+  'javaHomePath',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.

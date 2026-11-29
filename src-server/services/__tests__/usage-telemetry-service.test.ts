@@ -947,36 +947,47 @@ describe('UsageTelemetryService', () => {
     });
   });
 
-  test('DISCLOSURE GATE DEFECT: configured telemetry does not buffer, timer, or request before acknowledgement', async () => {
-    const fetch = vi.fn();
-    const setInterval = vi.fn();
-    const subject = new UsageTelemetryService({
-      homeDir: await home(),
-      appConfig: { telemetryTier: { operator: 'full' } } as any,
-      version: '1.2.3',
-      logger: logger(),
-      env: {
-        STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
-        STATION_STDOUT_HANDSHAKE: '1',
-      },
-      fetch,
-      setInterval: setInterval as any,
-    });
-    await subject.stationStarted();
-    await subject.shutdown();
-    expect(
-      fetch,
-      'telemetry request attempted before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      setInterval,
-      'telemetry timer started before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      subject.bufferedCount,
-      'telemetry buffered data before disclosure acknowledgement',
-    ).toBe(0);
-  });
+  test.each([
+    ['no saved choice', undefined, 0],
+    ['saved Full awaiting acknowledgement', { operator: 'full' } as const, 1],
+  ] as const)(
+    'configured telemetry keeps Full paused with %s',
+    async (_case, telemetryTier, timerCount) => {
+      const fetch = vi.fn();
+      const setInterval = vi.fn();
+      const subject = new UsageTelemetryService({
+        homeDir: await home(),
+        appConfig: {
+          defaultModel: '',
+          invokeModel: '',
+          structureModel: '',
+          telemetryTier,
+        },
+        version: '1.2.3',
+        logger: logger(),
+        env: {
+          STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
+          STATION_STDOUT_HANDSHAKE: '1',
+        },
+        fetch,
+        setInterval,
+      });
+      await subject.stationStarted();
+      expect(
+        subject.bufferedCount,
+        'telemetry buffered data before disclosure acknowledgement',
+      ).toBe(0);
+      await subject.shutdown();
+      expect(
+        fetch,
+        'telemetry request attempted before disclosure acknowledgement',
+      ).not.toHaveBeenCalled();
+      expect(
+        setInterval,
+        'only a saved choice should schedule Lite delivery',
+      ).toHaveBeenCalledTimes(timerCount);
+    },
+  );
   test('DISCLOSURE RECEIPT DEFECT: acknowledgement persists and permits emission', async () => {
     const fetch = vi.fn().mockImplementation(acceptProductBatch);
     const subject = new UsageTelemetryService({

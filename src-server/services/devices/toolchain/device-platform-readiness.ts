@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { DevicePlatformReadiness } from '@kontourai/station-contracts/device-toolchain';
+import { findJavaRuntime } from './device-java-runtime.js';
 
 export interface PlatformProbeDeps {
   platform: NodeJS.Platform;
@@ -17,6 +18,10 @@ export interface PlatformProbeDeps {
   exists(path: string): boolean;
   /** True when `xcrun --find simctl` succeeds (macOS only). */
   hasSimctl(): Promise<boolean>;
+  /** Entries of a directory (system JDK discovery); defaults to readdir. */
+  listDir?(path: string): string[];
+  /** The configured Java folder; defaults to the registered setting. */
+  configuredJavaHome?: string | undefined;
 }
 
 function defaultHasSimctl(): Promise<boolean> {
@@ -136,6 +141,33 @@ export async function probeDevicePlatforms(
       ? { platform: 'android', ready: false, reason: 'adb-missing' }
       : !deps.exists(join(root, 'emulator', `emulator${exe}`))
         ? { platform: 'android', ready: false, reason: 'emulator-missing' }
-        : { platform: 'android', ready: true, reason: 'ready' };
+        : // The device hub lists emulators with avdmanager, a Java program.
+          // Without it, or without Java, it lists no Android device at all.
+          !deps.exists(
+              join(
+                root,
+                'cmdline-tools',
+                'latest',
+                'bin',
+                deps.platform === 'win32' ? 'avdmanager.bat' : 'avdmanager',
+              ),
+            )
+          ? {
+              platform: 'android',
+              ready: false,
+              reason: 'android-cmdline-tools-missing',
+            }
+          : findJavaRuntime({
+                platform: deps.platform,
+                env: deps.env,
+                homeDir: deps.homeDir,
+                exists: deps.exists,
+                ...(deps.listDir ? { listDir: deps.listDir } : {}),
+                ...('configuredJavaHome' in deps
+                  ? { configured: deps.configuredJavaHome }
+                  : {}),
+              }).kind === 'missing'
+            ? { platform: 'android', ready: false, reason: 'java-missing' }
+            : { platform: 'android', ready: true, reason: 'ready' };
   return [ios, android];
 }

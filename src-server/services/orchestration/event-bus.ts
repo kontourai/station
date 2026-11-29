@@ -6,6 +6,7 @@
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const logger = createLogger({ name: 'event-bus' });
 
@@ -88,13 +89,18 @@ export class EventBus {
    * the previous one, so the signal is preserved and its volume is bounded.
    */
   emit(event: ServerEventName, data?: Record<string, unknown>): void {
-    const evt: ServerEvent = { event, data };
-    for (const fn of this.listeners) {
-      try {
-        fn(evt);
-      } catch (e) {
-        this.warnListenerFailure(fn, event, e);
+    const startedAt = beginSyncWork();
+    try {
+      const evt: ServerEvent = { event, data };
+      for (const fn of this.listeners) {
+        try {
+          fn(evt);
+        } catch (e) {
+          this.warnListenerFailure(fn, event, e);
+        }
       }
+    } finally {
+      endSyncWork('events.fan-out', startedAt);
     }
   }
 

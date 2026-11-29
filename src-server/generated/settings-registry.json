@@ -368,6 +368,15 @@
       "configKey": "androidSdkPath"
     },
     {
+      "id": "java-location",
+      "label": "Java location",
+      "help": "Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=java-location",
+      "configKey": "javaHomePath"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",

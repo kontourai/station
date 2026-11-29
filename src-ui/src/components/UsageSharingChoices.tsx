@@ -305,6 +305,7 @@ export function UsageSharingChoices({
   counts,
   onDetailedIntent,
   firstRun = false,
+  confirmPreselectedLite = false,
   initialChoiceRef,
   selectable,
   confirmation,
@@ -325,6 +326,7 @@ export function UsageSharingChoices({
   detailedAvailable?: boolean;
   kontourLiteOnly?: boolean;
   firstRun?: boolean;
+  confirmPreselectedLite?: boolean;
 }) {
   const name = useId();
   return (
@@ -365,6 +367,12 @@ export function UsageSharingChoices({
               }
               onClick={() => {
                 if (tier === 'full') onDetailedIntent?.();
+                if (
+                  tier === 'lite' &&
+                  value === 'lite' &&
+                  confirmPreselectedLite
+                )
+                  onChange('lite');
               }}
               onChange={() => onChange(tier)}
             />
@@ -383,16 +391,20 @@ export function UsageSharingChoices({
           </label>
         ))}
       </fieldset>
-      {value === 'lite' && counts && (
-        <details className="usage-telemetry-disclosure__included">
-          <summary>What's included</summary>
+      {value === 'lite' &&
+        counts &&
+        (firstRun ? (
           <UsageSharingIncluded counts={counts} />
-        </details>
-      )}
+        ) : (
+          <details className="usage-telemetry-disclosure__included">
+            <summary>What's included</summary>
+            <UsageSharingIncluded counts={counts} />
+          </details>
+        ))}
       {value === 'full' && data?.events && (
         <UsageSharingIncluded
           data={data}
-          saveLabel={firstRun ? 'Save choice' : 'Save'}
+          saveLabel={firstRun ? 'Share detailed usage' : 'Save'}
           dnt={dnt}
           confirmation={confirmation}
         />

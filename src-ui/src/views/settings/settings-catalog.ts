@@ -499,6 +499,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['android sdk android_home emulator adb avd path'],
     configKeys: ['androidSdkPath'],
   },
+  {
+    id: 'java-location',
+    title: 'Java location',
+    section: 'host-runtime',
+    keywords: ['java jdk java_home android avdmanager emulator'],
+    configKeys: ['javaHomePath'],
+  },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
   // three were previously scattered through one undifferentiated card, so

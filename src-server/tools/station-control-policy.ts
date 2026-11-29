@@ -394,7 +394,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // The conversation routes read as the session's owner.
   list_conversations: {
     ...SELF_READ,
-    routes: [get('/agents/:slug/conversations')],
+    routes: [
+      get('/agents/:slug/conversations'),
+      get('/api/conversations/work-state'),
+    ],
   },
   get_conversation_messages: {
     ...SELF_READ,

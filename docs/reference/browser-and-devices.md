@@ -653,6 +653,25 @@ folder that does not exist reports the SDK missing rather than falling back
 to another SDK. A running managed helper restarts with the new SDK on its
 next use only while no device session is open.
 
+The helper lists Android emulators with `avdmanager` from the SDK's
+Command-line Tools (`cmdline-tools/latest`), a Java program. Without it, or
+without Java, it lists no Android device at all, so Android readiness reports
+`android-cmdline-tools-missing` or `java-missing` instead of ready. **Java
+location** (`javaHomePath`) chooses the runtime and applies the same way as
+the SDK setting. Without it Station uses `JAVA_HOME`, then a `java` on `PATH`,
+then Android Studio's bundled runtime in its standard install locations on
+Linux, macOS and Windows, then system JDKs (`/usr/lib/jvm`,
+`/Library/Java/JavaVirtualMachines`). The managed helper gets that runtime as
+`JAVA_HOME` with its `bin` first on `PATH`; an environment that already
+provides Java passes through unchanged. SSH device hosts fall back to Android
+Studio's bundled runtime the same way.
+
+The helper lists an AVD only once it has fully booted at least once, so on
+the local host Station also lists AVDs itself with `emulator -list-avds`,
+which needs no Java. An AVD the helper leaves out appears as a stopped device
+with the Android version from its own files, and **Start** boots it through
+the helper by name. After its first full boot, the helper lists it itself.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
