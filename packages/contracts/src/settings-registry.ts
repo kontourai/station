@@ -921,7 +921,7 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'A record kept for this Station: whether its first run was left undecided, completed or skipped. Nothing in Home reads it to decide what to show.',
+    help: 'A record kept for this Station of whether its first run was left undecided, completed or skipped, which Home does not read.',
     // UX audit RT-02/SHELL-12. Persisted as `{ status, completedAt?,
     // skippedAt? }`. It is a compatibility record: the guided first-run
     // chapter it was written for is gone (first run is Home itself), but the
