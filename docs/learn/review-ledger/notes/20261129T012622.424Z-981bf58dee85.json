@@ -1,0 +1,15 @@
+{
+  "revision": "614241bf4d472b1576d439f8d42b0215c8acef22",
+
+  "notes": [
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Dated evidence pinned to e4673c154e (media.json capturedRevision). index.css changed only a comment, but ResponsiveDialogSurface now draws the shared drag handle on every dismissible phone sheet, so a recapture of this bottom-docked Chat settings sheet would add a grip above the panel. The image documents the Session Goal control's layout (settings.md's comparison), which the handle does not touch; kept as the after image of that change, not recaptured.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Dated evidence pinned to e4673c154e (media.json capturedRevision). index.css changed only a comment, but ResponsiveDialogSurface now draws the shared drag handle on every dismissible phone sheet, so a recapture of this bottom-docked Chat settings sheet would add a grip above the panel. The image documents the Session Goal control's layout (settings.md's comparison), which the handle does not touch; kept as the after image of that change, not recaptured.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Dated evidence pinned to 8b530ce0c6 (media.json capturedRevision). index.css changed only a comment, but the phone sheet drag handle is now on for every dismissible sheet, so a recapture of this bottom-docked Updates sheet would add a grip above the panel. nightly.md and frontend.md cite it for the installed and available changelogs, which this change does not touch; kept, not recaptured.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Dated evidence pinned to 8b530ce0c6 (media.json capturedRevision). index.css changed only a comment, but the phone sheet drag handle is now on for every dismissible sheet, so a recapture would add a grip above this bottom-docked sheet. nightly.md and frontend.md cite it for release history through the shared release picker, which this change does not touch; kept, not recaptured.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Dated evidence pinned to 7916f45466 (media.json capturedRevision). index.css changed only a comment; separately, ChatDockMobileHeader now shows a 'Subagent of <parent>' line under a child chat's title and the dock hides the duplicate origin row, so a recapture of this child reader would show that header. getting-started.md cites it for the reader labelling tool text unavailable, which is unchanged; kept as the fix's after image, not recaptured.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]}
+  ]
+}
