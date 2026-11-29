@@ -883,6 +883,15 @@ export function ChatInputArea({
     submission && submission.sessionId === sessionId
       ? submission.mode
       : undefined;
+  const activeSubmission = pendingFollowUp ? submission : null;
+  const [slowSubmission, setSlowSubmission] = useState<typeof submission>(null);
+  useEffect(() => {
+    if (!activeSubmission) return;
+    const timer = setTimeout(() => setSlowSubmission(activeSubmission), 15_000);
+    return () => clearTimeout(timer);
+  }, [activeSubmission]);
+  const submissionIsSlow =
+    activeSubmission !== null && activeSubmission === slowSubmission;
   // Send while a file is still uploading: the send waits for the upload and
   // goes by itself once every file is staged, never without its files. An
   // upload that fails (or is stopped or removed) drops the wait; its chip
@@ -1635,9 +1644,15 @@ export function ChatInputArea({
                 {attachmentNotice}
               </div>
             )}
-          {(pendingFollowUp === 'queue' || pendingFollowUp === 'steer') && (
+          {(submissionIsSlow ||
+            pendingFollowUp === 'queue' ||
+            pendingFollowUp === 'steer') && (
             <div className="chat-input__attachment-notice" role="status">
-              {pendingFollowUp === 'steer' ? 'Sending steer…' : 'Queueing…'}
+              {submissionIsSlow
+                ? 'Still submitting…'
+                : pendingFollowUp === 'steer'
+                  ? 'Sending steer…'
+                  : 'Queueing…'}
             </div>
           )}
           {sendFailureNotice && (
