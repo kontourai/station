@@ -168,9 +168,15 @@ no allowance, so Station has no real shape to map. The device-code relay was
 checked live against Muse Code 1.4.18 up to the code, then cancelled before
 approval.
 
-Relayed login applies to saved credential profiles. The default account follows
-the connection's configured home and environment and is managed by the host CLI;
-Station does not replace it through this page. A paired device needs **Start
+Relayed login signs in saved credential profiles from this page. Home's first run
+signs in the default account of Claude Code and Codex the same way (the
+account-login routes with no profile reference): Station starts the engine's own
+login only when the engine reports the account signed out, runs it under the
+environment that account's sessions run with (the connection's configured home
+when it sets one, otherwise none, so the credential lands where a chat reads
+it), and reports completion only when the engine confirms it. It never replaces
+an account that is already signed in, and Customize does not offer it. A paired
+device needs **Start
 engine sign-in** (`engine:login`), granted under **Change access**. That grant
 permits existing profile names and login status, not account creation, manual
 commands or token-backed allowance reads. These require credential-management

@@ -798,14 +798,25 @@ conversations discovered from other tools appear under **From other apps**.
 On a new Station, Home is the whole first run: there is no wizard, setup card or
 tour. Under the message field it lists the coding engines Station found on the
 computer it runs on, each with the one step it needs. An engine that is installed
-but signed out says so. For Claude Code and Codex, which Station cannot sign in
-for you yet, the row gives the command to run on that computer (`claude auth
-login`, `codex login`). For an engine Station can sign in itself, the row has a
-**Sign in** button that opens its sign-in sheet. **Add** appears for one Station
+but signed out says so and has a **Sign in** button. For Claude Code and Codex it
+starts the engine's own sign-in on that computer: approve it in your browser (for
+Claude Code, paste the code it shows) and the sheet closes by itself once the
+engine says you are signed in. The sheet also gives the engine's own command
+(`claude auth login`, `codex login`) to run in a terminal on that computer;
+Station checks again on its own. For another engine Station can sign in itself,
+the button opens that engine's sign-in sheet. **Add** appears for one Station
 found but has not connected. Claude Code and Codex also show the share of the
 week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step.
+
+With engines installed but none signed in, **Start** reads **Sign in and start**.
+It opens that engine's sign-in, keeps your message in the field while you sign
+in, and sends it on that engine once it can run. That engine also becomes the
+default for new chats, as the line under the message says, unless Station
+already has one. **Use** on an engine whose sign-in Station cannot check starts
+with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
+the sheet, stops the sign-in and leaves your message where it was.
 
 **Add a project** and **Connect something else** go on from there. **Change
 default** is a third link, shown only once Station has recorded a default for new
