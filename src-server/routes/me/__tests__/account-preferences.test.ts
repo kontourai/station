@@ -428,6 +428,8 @@ describe('account preference HTTP persistence', () => {
       expect(
         (await send(f, { op: 'move', id: 'engines', over: 'tools' })).status,
       ).toBe(200);
+      // The reorder alone brings nothing back.
+      expect(await pins(f)).toEqual(['providers', 'engines']);
       expect((await send(f, { op: 'unpin', id: 'tools' })).status).toBe(200);
       expect(await pins(f)).toEqual(['providers', 'engines']);
     });
