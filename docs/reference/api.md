@@ -6189,8 +6189,11 @@ job `name`, provider-neutral schedule information, an automation's `target`
 and `createdBy.userId`, and the derived `consecutiveFailures`,
 `lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
 each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
-exist) and `pausedItself` (`{failures, at}` while Station keeps the job
-turned off for repeated failures and no person has turned it back on). An
+exist) and `pausedItself` (`{failures, at, reason?}` while Station keeps the
+job turned off for repeated failures and no person has turned it back on;
+`reason` is the one failure those runs shared, as each recorded it, and is
+absent when they differed). A run's `metadata` also says `skipped: "late"` for
+a late occurrence recorded missed. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
