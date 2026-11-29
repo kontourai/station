@@ -1,6 +1,7 @@
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import { apiErrorMessage } from '../api-core';
 import { authenticatedFetch } from '../client/http';
+import { rethrowDeadline } from '../client/request-deadline';
 import { useApiQuery } from '../query-core';
 
 export function useStorageReportQuery(apiBase: string, enabled: boolean) {
@@ -11,7 +12,17 @@ export function useStorageReportQuery(apiBase: string, enabled: boolean) {
         `${apiBase}/api/diagnostics/storage`,
         { signal },
       );
-      const result = await response.json().catch(() => null);
+      let result: {
+        code?: unknown;
+        success?: unknown;
+        data?: unknown;
+      } | null = null;
+      try {
+        result = await response.json();
+      } catch (error) {
+        // A deadline that fires mid-body must not read as an older Station.
+        rethrowDeadline(error);
+      }
       if (
         response.status === 404 &&
         result?.code !== 'feature_preview_disabled'

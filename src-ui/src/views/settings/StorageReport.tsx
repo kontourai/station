@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { userFacingErrorMessage } from '../../utils/errorText';
 import { formatBytes } from '../../utils/formatBytes';
 import { SettingsPageRow } from './SettingsPageRow';
 import './StorageReport.css';
@@ -48,7 +49,7 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
             <ErrorState
               variant="compact"
               title="Storage report unavailable"
-              description={report.error.message}
+              description={userFacingErrorMessage(report.error)}
               action={
                 <button
                   type="button"
