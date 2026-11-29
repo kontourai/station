@@ -7,28 +7,28 @@
 .schedule__logs {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: var(--k-text-sm);
 }
 .schedule__logs th {
-  padding: 0.35rem 0.5rem;
+  padding: var(--k-space-1) var(--k-space-2);
   text-align: left;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-xs);
   font-weight: 500;
 }
 .schedule__logs td {
-  padding: 0.35rem 0.5rem;
-  font-size: 0.8rem;
-  color: var(--text-primary);
+  padding: var(--k-space-1) var(--k-space-2);
+  font-size: var(--k-text-sm);
+  color: var(--k-text);
 }
 .schedule__logs tr {
-  border-bottom: 1px solid var(--border-primary);
+  border-bottom: 1px solid var(--k-line);
 }
 .schedule__logs tr:last-child {
   border-bottom: none;
 }
 .schedule__log--focused:focus {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--k-action);
   outline-offset: -2px;
 }
 
@@ -37,37 +37,37 @@
    still this surface's own. */
 .schedule__output-modal-body {
   margin: 0;
-  padding: 1.25rem;
+  padding: var(--k-space-4);
   flex: 1;
   overflow: auto;
-  font-size: 0.75rem;
-  font-family: var(--font-mono);
-  color: var(--text-primary);
+  font-size: var(--k-text-xs);
+  font-family: var(--k-font-mono);
+  color: var(--k-text);
   white-space: pre-wrap;
-  background: var(--bg-secondary);
+  background: var(--k-panel);
   border-radius: 0;
 }
 
 .schedule__detail-logs-wrap {
-  padding: 0.5rem 0.75rem;
+  padding: var(--k-space-2) var(--k-space-3);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
 .schedule__log-status--ok {
-  color: var(--success-text);
+  color: var(--k-positive);
 }
 .schedule__log-status--fail {
-  color: var(--error-text);
+  color: var(--k-negative);
 }
 /* In flight (queued/starting/running): neutral, not a verdict yet. */
 .schedule__log-status--pending {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 /* Waiting on this user specifically (waiting_for_approval): actionable,
    distinct from both "still running" and "failed". */
 .schedule__log-status--attention {
-  color: var(--warning-text);
+  color: var(--k-caution);
 }
 .schedule__status-pill {
   align-items: center;
@@ -76,16 +76,16 @@
   display: inline-flex;
   font-size: var(--k-text-sm);
   font-weight: 600;
-  gap: 0.25rem;
+  gap: var(--k-space-1);
   line-height: 1;
-  padding: 0.25rem 0.45rem;
+  padding: var(--k-space-1) var(--k-space-2);
 }
 .schedule__status-pill svg {
   height: 0.8rem;
   width: 0.8rem;
 }
 .schedule__failure-reason {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   display: block;
   margin-top: 0.3rem;
   max-width: 28rem;
