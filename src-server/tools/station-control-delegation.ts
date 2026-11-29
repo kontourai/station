@@ -6524,9 +6524,10 @@ export async function delegateTask(
       fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
       const attachments = input.stagedFiles?.resolve(fileBinding);
       let workspace = resolved.workspace;
-      let parallelWriterDecision = !session && canAdoptUnstartedWorktree
-        ? reservedParallelWriterIsolation()
-        : undefined;
+      let parallelWriterDecision =
+        !session && canAdoptUnstartedWorktree
+          ? reservedParallelWriterIsolation()
+          : undefined;
       let activeWriters: string[] = [];
       if (
         !session &&
