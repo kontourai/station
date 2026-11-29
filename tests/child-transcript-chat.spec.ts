@@ -257,7 +257,8 @@ for (const viewport of [
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const log = page.getByRole('log', { name: 'Conversation transcript' });
       const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
-      await expect(trail).toContainText('Review files');
+      // A cold first load mounts the dock's chunks before the child opens.
+      await expect(trail).toContainText('Review files', { timeout: 15_000 });
       const childLog = page.getByRole('log', {
         name: 'Conversation transcript',
       });
@@ -355,8 +356,9 @@ test('tool success has readable contrast in active, parent and child chat cards'
     ),
   );
   /**
-   * A chat with one call shows its card inline; the child's turn folds its
-   * several calls into one summary, which opens their cards in a sheet.
+   * The parent's one call is a card in the transcript ("Read guide.md"); the
+   * child's several calls fold into one summary line ("Read 1 file, ran 1
+   * search, …") that opens their cards in a sheet.
    */
   const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
@@ -364,11 +366,14 @@ test('tool success has readable contrast in active, parent and child chat cards'
     });
     let cards = transcript;
     if (batched) {
-      await transcript.locator('.tool-call-batch__summary').first().click();
+      const summary = transcript.locator('.tool-call-batch__summary').first();
+      await expect(summary).toBeVisible();
+      await summary.click();
       cards = page.locator('.tool-call-batch-sheet__panel');
     }
     const call = cards.locator('.tool-call').first();
-    await expect(call).toBeVisible();
+    // A cold first load mounts the transcript's chunks before the card.
+    await expect(call).toBeVisible({ timeout: 15_000 });
     const toggle = call.getByRole('button').first();
     if ((await toggle.getAttribute('aria-expanded')) === 'false')
       await toggle.click();

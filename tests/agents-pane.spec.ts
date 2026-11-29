@@ -253,7 +253,7 @@ test.describe('Agents pane child work (#2459)', () => {
 
     // L1: with the Chat dock gone, the pane alone must keep the session read
     // model fresh. Hide Chat and prove it is not mounted.
-    await page.getByRole('button', { name: 'Hide Chat' }).first().click();
+    await page.getByRole('button', { name: 'Hide Chat', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Chat dock' })).toHaveCount(
       0,
     );
