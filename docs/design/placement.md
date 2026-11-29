@@ -1008,7 +1008,9 @@ background command is counted once, as that command. `TaskRow` and
 `ChildWorkRow` share one sentence-case status pill (`WorkStatusPill`) with
 one tone per status. An agent card's completed turn reads **Run finished**
 like a child-work row, and **Completed** is kept for a tool call that
-reported success. A row's
+reported success. A delegate whose latest reply stopped at the engine's output
+limit (`cutOff` beside `completed`) reads **Cut off** with a warning mark on
+both. A row's
 text keeps at least 22rem; actions that do not fit beside it wrap to their
 own line below (flex wrap, no at-rule), which qualifies the 2026-10-14
 “actions beside each row” wording above.

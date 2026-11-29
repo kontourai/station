@@ -115,7 +115,9 @@ follow-up. One completion episode per thread gets one alert. A later turn's
 completion joins the episode and its turn id names the record. So a user turn
 followed by Claude's own reply after a background
 child settles is one "finished", not "finished" then "replied". An episode
-made only of engine-opened turns reads "replied".
+made only of engine-opened turns reads "replied". An episode whose latest
+turn stopped at the engine's output limit reads "Your agent's reply was cut
+off" instead, and a later reply that finishes whole clears it.
 
 Completion, failure and stop notices name the chat when Station has its
 title and explain what to review there. The link uses the Session ID.
