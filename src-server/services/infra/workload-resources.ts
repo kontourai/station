@@ -1836,7 +1836,7 @@ export async function readEngineWorkingSet(
       execFile(
         '/bin/ps',
         ['-p', String(engine.pid), '-o', 'rss='],
-        { timeout: 1000 },
+        { timeout: 1000, windowsHide: true },
         (error, stdout) => {
           const value = stdout.trim();
           resolve(
