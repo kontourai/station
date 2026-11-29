@@ -67,7 +67,7 @@ On a phone: The left list is hidden. The landing cards are the list, with push n
 2. **"3 things need you" names each problem and says the sidebar dot clears when they are fixed.** Today nothing inside Customize raises attention. Amended while building: until the quiet sidebar is the default (slice 1.12), the sentence about the sidebar dot shows only with the Quiet sidebar preview on, because the old sidebar draws no dot. _(new screen state; slice 1.3)_
 3. **"New chats start on Claude Code · Opus through Claude subscription · Personal Max. Change"** Today nothing stores a default, so it changes as engines become ready. Amended while building: the stored default names an Agent (slice 1.1), so the line names that Agent and its model when the Agent records one ("New chats start on Claude Code · Opus. Change"). The provider and account wait for Runs through (slice 2.9). A remembered or recent Agent can still outrank it in a chat's composer. If the Agent cannot start, the line ends "…, which can't start right now."; nothing shows until a default is stored. _(layout; slice 1.3)_
 4. **The landing has one card per item, with what is there, what needs attention, and the fix inline.** Each item answers "what is there" and "what needs me". Amended while building: a fix that needs no input (Retry check, Check connection, Reconnect) runs on the card. A fix that needs a key or a sign-in opens that connection's own page, because keys are typed only in Station's own forms. Labels match the button on that page. _(new screen state; slice 1.3)_
-5. **A Pin button on every card.** Items can be promoted to the sidebar. Station has no per-user pin preference today. _(new screen state, server work; slice 1.6)_
+5. **A Pin button on every card.** Items can be promoted to the sidebar. Station has no per-user pin preference today. Amended while building: pins are saved with the signed-in person's account (`customizePins`). With no signed-in person the Pin still shows on every card but is unavailable, and on hover or focus says "Pins are saved to your account, and this device isn't signed in to one."; if the account's preferences could not be loaded it says "Couldn't load your account preferences, so pins can't be changed right now." _(new screen state, server work; slice 1.6)_
 6. **Plugins leaves this list. Installable things are Apps (Discover).** Devices and other Stations live under the Station chip. _(layout, copy; slice 1.2)_
 
 Counts and dots, item by item. A count is the length of the item's loaded
@@ -84,15 +84,15 @@ Customize item; the landing links to it until the Station page replaces it.
 
 ### `navigation-09` Pinned items in the sidebar
 
-1. **Providers is pinned under Automations and carries its own attention dot.** The quiet sidebar puts Providers one level down. Pinning keeps it one click away for someone who visits it often. _(new screen state; slice 1.6)_
-2. **Right-click or ⋯ on a pinned row offers Unpin, Move up and Move down. The page header also has "Unpin from sidebar".** _(new screen state, server work; slice 1.6)_
+1. **Providers is pinned under Automations and carries its own attention dot.** The quiet sidebar puts Providers one level down. Pinning keeps it one click away for someone who visits it often. Amended while building: until the quiet sidebar is the default (slice 1.12), pinned rows also show in the old sidebar, under Home and above Projects. Pins are saved with the person's account on every device, and a Pin that changed nothing on the sidebar they have would be a control that does nothing. _(new screen state; slice 1.6)_
+2. **Right-click or ⋯ on a pinned row offers Unpin, Move up and Move down. The page header also has "Unpin from sidebar".** Amended while building: it shows only in the header of the pinned item's own page, not on the pages inside it (an edit form, a new item), and the header never offers "Pin to sidebar". Pinning is done from the item's Customize card. _(new screen state, server work; slice 1.6)_
 3. **The Customize list marks pinned items with a pin glyph.** _(new screen state; slice 1.6)_
 
 ### `navigation-10` Collapsed sidebar
 
 1. **The rail keeps New chat, Home, Automations, project initials, app icons, Discover, and Customize with its dot.** Today the rail keeps only Home, a plus and a grid icon. _(layout; slice 1.5)_
 
-What the rail keeps beyond the render: the New Project `+` above the project initials, because the rail has no other way to make a project; Settings, Updates and the account below Customize, because the footer keeps them; and each app's own glyph without a tile, because an app's icon is whatever it stored. A rule parts the place rows from the projects and the projects from the apps.
+What the rail keeps beyond the render: the New Project `+` above the project initials, because the rail has no other way to make a project; Settings, Updates and the account below Customize, because the footer keeps them; and each app's own glyph without a tile, because an app's icon is whatever it stored. A rule parts the place rows from the projects and the projects from the apps. A person's pinned Customize items keep their icons under Automations, each with its own dot and its name as the tooltip. The rail offers no menu for them, so they are unpinned from the item's page header or its Customize card. Amended while building: the rail list predates pins, and the rail draws no row menus.
 
 ### `navigation-11` Phone drawer
 

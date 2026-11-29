@@ -293,15 +293,26 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   page header or on the row. Each pinned row is its item's own link, is current
   on the item's page, and carries the item's own attention dot
   (`useCustomizeGroups`), so it agrees with the page and the Customize row.
-  A row's `⋯`, a right-click, or the keyboard's context-menu key offers
-  **Unpin from sidebar**, **Move up** and **Move down**, and each move or
-  unpin is announced. The rail keeps a pinned row as an icon, with no menu.
+  A row's `⋯`, a right-click, or the keyboard's context-menu key opens the
+  shared floating row menu (a pushpin for **Unpin from sidebar**, chevrons for
+  **Move up** and **Move down**), beside the row on a desktop sidebar and
+  under the `⋯` in the phone drawer. It covers the rows below it and moves
+  none of them. Each move or unpin is announced from a region that stays
+  mounted once there were pins, so removing the last row is still said. On a
+  pinned item's page only its pinned row is current, never also Customize. The rail keeps a pinned row as an icon, with no menu.
   The pins are an account preference of the signed-in person
   (`customizePins`), so they follow the person across devices and are not a
   Station-wide setting. They show with the `quiet-sidebar` preview on and off:
   a Pin that changed nothing on the sidebar a person has would be a control
-  that does nothing. With no signed-in person the Pin is disabled and says
-  pins are saved with the account.
+  that does nothing. When pins cannot be saved the Pin stays on the card,
+  unavailable but focusable, and says why: "Pins are saved to your account,
+  and this device isn't signed in to one." with no signed-in person; "Couldn't
+  load your account preferences, so pins can't be changed right now." when
+  they did not load; "This Station can't save pins yet." on a Station too old
+  to store them; and "You can pin up to 32 items. Unpin one to pin this." when
+  the list is full. A change is one operation (pin, unpin, swap two
+  neighbours) that the Station applies to the list it holds, so a device that
+  is behind cannot erase pins another device made.
 - **Customize and Settings** are labelled rows pinned to the bottom, with the
   account control beside Settings. Customize is current on its page and on
   every item it lists, and carries a dot when any of those items does

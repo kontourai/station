@@ -79,9 +79,13 @@ export function RowMenu({
   };
   const [position, setPosition] = useState<{
     top: number;
-    right?: number;
-    left?: number;
+    left: number;
   } | null>(null);
+  // Marks where the menu's fixed positioning starts. Inside a transformed
+  // ancestor (the phone drawer slides in with a transform) `fixed` is relative
+  // to that ancestor, not the viewport, so viewport coordinates are shifted by
+  // this element's own position.
+  const originRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -104,21 +108,41 @@ export function RowMenu({
       setOpen(false);
       return;
     }
-    const height = menuRef.current?.getBoundingClientRect().height ?? 0;
+    const size = menuRef.current?.getBoundingClientRect();
+    const height = size?.height ?? 0;
+    const width = size?.width ?? 0;
+    const origin = originRef.current?.getBoundingClientRect();
+    const toLocal = (viewport: { top: number; left: number }) => ({
+      top: viewport.top - (origin?.top ?? 0),
+      left: viewport.left - (origin?.left ?? 0),
+    });
     const beside = placeBeside?.()?.getBoundingClientRect();
     if (beside) {
-      setPosition({
-        top: Math.max(8, Math.min(beside.top, window.innerHeight - 8 - height)),
-        left: beside.right + 4,
-      });
+      setPosition(
+        toLocal({
+          top: Math.max(
+            8,
+            Math.min(beside.top, window.innerHeight - 8 - height),
+          ),
+          left: beside.right + 4,
+        }),
+      );
       return;
     }
     const below = trigger.bottom + 4;
-    const top =
-      below + height > window.innerHeight - 8
-        ? Math.max(8, trigger.top - 4 - height)
-        : below;
-    setPosition({ top, right: window.innerWidth - trigger.right });
+    setPosition(
+      toLocal({
+        top:
+          below + height > window.innerHeight - 8
+            ? Math.max(8, trigger.top - 4 - height)
+            : below,
+        // Its right edge on the trigger's, and never past the viewport's edges.
+        left: Math.max(
+          8,
+          Math.min(trigger.right - width, window.innerWidth - 8 - width),
+        ),
+      }),
+    );
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `place` reads refs only
@@ -234,6 +258,13 @@ export function RowMenu({
         {triggerContent ?? <MoreGlyph />}
       </button>
       {open ? (
+        <span
+          ref={originRef}
+          aria-hidden="true"
+          style={{ position: 'fixed', top: 0, left: 0, width: 0, height: 0 }}
+        />
+      ) : null}
+      {open ? (
         <div
           ref={menuRef}
           id={menuId}
@@ -242,11 +273,7 @@ export function RowMenu({
           className="row-menu__menu"
           style={
             position
-              ? {
-                  top: position.top,
-                  right: position.right,
-                  left: position.left,
-                }
+              ? { top: position.top, left: position.left }
               : { visibility: 'hidden' }
           }
           onKeyDown={onMenuKeyDown}

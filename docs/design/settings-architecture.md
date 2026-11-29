@@ -154,10 +154,15 @@ The Customize items a person pinned to the sidebar (`customizePins`, an ordered 
 of item ids) are an account preference with no Settings row: the Customize page's
 cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in
 a sibling file (`.sidebar`) so an older server, which parses the main file strictly,
-never opens the key. A write replaces the list whole, an empty list stores nothing,
-and the ids are parsed as ids, not checked against the items this server's UI
-offers, so a newer client's pin survives an older server and is skipped, not dropped,
-by a client that lacks the item.
+never opens the key. The list is never written whole: a change is one operation
+(`customizePinOp`: pin, unpin, or swap an item with a neighbour) that the server applies
+to the list it holds under the sibling file's lock, so a device that read the list
+earlier cannot write it back over what another device did since. An empty list stores
+nothing, a pin past 32 is refused with 422, and every read answers with the list (empty
+for none), so a Station that leaves it out is one that cannot store pins. The ids are
+parsed as ids, not checked against the items this server's UI offers, so a newer
+client's pin survives an older server and is skipped, not dropped, by a client that
+lacks the item.
 
 Device scope retains microphone and output providers, push permission, haptics,
 Return behavior, keyboard shortcuts, panel dimensions/placement and navigation
