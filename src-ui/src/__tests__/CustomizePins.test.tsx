@@ -118,12 +118,12 @@ function Account({
         onResult?.(false);
         return;
       }
-      const confirm = () => {
+      const release = () => {
         setValues((current) => applyAccountPreferencePatch(current, patch));
         onResult?.(true);
       };
-      if (writes.mode === 'hold') writes.held.push(confirm);
-      else confirm();
+      if (writes.mode === 'hold') writes.held.push(release);
+      else release();
     },
     [],
   );
@@ -434,7 +434,7 @@ describe('the header’s Unpin from sidebar', () => {
       screen.getByRole('button', { name: 'Unpin from sidebar' }),
     );
     expect(screen.getByRole('status').textContent).toBe(quiet);
-    act(() => writes.held.forEach((confirm) => confirm()));
+    act(() => writes.held.forEach((release) => release()));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent?.trim()).toBe(
         'Providers unpinned',

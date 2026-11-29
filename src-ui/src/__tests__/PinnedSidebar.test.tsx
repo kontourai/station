@@ -184,12 +184,12 @@ function Account({
         onResult?.(false);
         return;
       }
-      const confirm = () => {
+      const release = () => {
         setValues((current) => applyAccountPreferencePatch(current, patch));
         onResult?.(true);
       };
-      if (writes.mode === 'hold') writes.held.push(confirm);
-      else confirm();
+      if (writes.mode === 'hold') writes.held.push(release);
+      else release();
     },
     [],
   );
@@ -638,7 +638,7 @@ describe('a pin change is announced only once the Station confirms it', () => {
     await user.keyboard('{Enter}{Enter}');
     expect(saved).toHaveLength(1);
     expect(announcement()).toBe(quiet);
-    act(() => writes.held.forEach((confirm) => confirm()));
+    act(() => writes.held.forEach((release) => release()));
     await waitFor(() => expect(announcement()).toBe('Tools unpinned'));
   });
 
