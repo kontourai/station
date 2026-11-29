@@ -1099,7 +1099,10 @@ without the directory retain the explicitly labelled loaded-window map.
   the latest; if focus was on it or the steps, focus moves to the transcript.
   This explicit request overrides earlier momentum and row-anchor restorations.
   Fresh wheel, touch, scrollbar or keyboard input interrupts its short glide;
-  Reduced motion returns to the latest immediately.
+  Reduced motion returns to the latest immediately. Before either starts, the
+  scroll control leaves and the composer settles its reserved space, so that
+  removing the control does not resize the transcript during the glide or
+  move it back when the glide finishes.
 
 History replay has its own timeline and shows no rail.
 

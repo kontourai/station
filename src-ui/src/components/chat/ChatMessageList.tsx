@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -142,6 +142,7 @@ interface ChatMessageListProps {
   preserveReading?: boolean;
   activeSession: ChatSession;
   scrollControlsTarget?: HTMLElement | null;
+  composerLayoutReservationRef?: React.RefObject<(() => void) | null>;
   pendingSteerRef?: (element: HTMLDivElement | null) => void;
   /** The canonical window plus sequenced live events already renders this turn. */
   suppressStreamingRow?: boolean;
@@ -389,6 +390,7 @@ function ChatMessageListComponent({
   agents,
   activeSession,
   scrollControlsTarget,
+  composerLayoutReservationRef,
   pendingSteerRef,
   suppressStreamingRow,
   fontSize,
@@ -2004,8 +2006,6 @@ function ChatMessageListComponent({
     scrollAnimationRef.current?.cancel();
     const token = {};
     scrollAnimationTokenRef.current = token;
-    setScrollingToBottom(true);
-    markTranscriptPhase('scroll-to-bottom-start');
     const finish = (completed: boolean) => {
       if (scrollAnimationTokenRef.current !== token) return;
       scrollAnimationTokenRef.current = null;
@@ -2020,6 +2020,11 @@ function ChatMessageListComponent({
       // The glide's own frames skip the scroll handler's release.
       releaseReaderHold();
     };
+    scrollAnimationRef.current = { cancel: () => finish(false) };
+    flushSync(() => setScrollingToBottom(true));
+    composerLayoutReservationRef?.current?.();
+    if (scrollAnimationTokenRef.current !== token) return;
+    markTranscriptPhase('scroll-to-bottom-start');
     const animation = animateScrollToBottom(el, {
       write: (top) => writeProgrammaticScroll(el, top),
       onFinish: finish,
