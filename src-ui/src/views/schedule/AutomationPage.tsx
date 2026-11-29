@@ -9,6 +9,7 @@ import { jobLabel } from '../../components/scheduler/jobName';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
 import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
@@ -74,6 +75,7 @@ function AutomationDetail({
   onBack: () => void;
 }) {
   const agents = useAgents();
+  const compact = useIsMobile();
   const { isRunning } = useSchedulerEvents(true);
   const label = jobLabel(job);
   const now = Date.now();
@@ -106,7 +108,7 @@ function AutomationDetail({
   );
   const title = useMemo(
     () => (
-      <span className="automation-page__title">
+      <span className="automation-heading">
         {label}
         <AutomationStatusPill status={status} />
       </span>
@@ -126,7 +128,11 @@ function AutomationDetail({
 
   const runTarget = new URLSearchParams(window.location.search).get('run');
   return (
-    <div className="automation-page">
+    <div
+      className={
+        compact ? 'automation-page automation-page--compact' : 'automation-page'
+      }
+    >
       <AutomationActionBar
         job={job}
         finished={finished}

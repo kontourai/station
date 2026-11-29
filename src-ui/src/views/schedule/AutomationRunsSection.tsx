@@ -9,7 +9,7 @@ import {
 } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
 import { runMoment } from './AutomationFacts';
 import {
@@ -172,7 +172,7 @@ export function AutomationRunsSection({
     );
   else if (waiting) body = <SkeletonBlock count={3} label="Loading runs" />;
   else if (rows.length === 0)
-    body = <p className="automation-page__muted">No runs yet.</p>;
+    body = <Empty variant="compact" label="Hasn’t run yet" />;
   else
     body = (
       <>

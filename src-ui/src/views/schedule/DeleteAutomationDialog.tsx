@@ -40,16 +40,6 @@ export function DeleteAutomationDialog({
       historyMode="none"
       footer={
         <>
-          {canPause && (
-            <Button
-              variant="ghost"
-              className="delete-automation__pause"
-              disabled={pending}
-              onClick={onPause}
-            >
-              Pause instead
-            </Button>
-          )}
           <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
@@ -68,9 +58,19 @@ export function DeleteAutomationDialog({
         It won’t run again. Its chat and past results stay where they are.
       </p>
       {canPause && (
-        <p className="delete-automation__hint">
-          To stop it for a while, pause it instead.
-        </p>
+        <>
+          <p className="delete-automation__hint">
+            To stop it for a while, pause it instead.
+          </p>
+          <Button
+            variant="ghost"
+            className="delete-automation__pause"
+            disabled={pending}
+            onClick={onPause}
+          >
+            Pause instead
+          </Button>
+        </>
       )}
       {error && (
         <p className="editor-error" role="alert">

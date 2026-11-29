@@ -665,12 +665,12 @@ describe('the log and the strip', () => {
     state.runs = [];
     state.fetched = false;
     const first = render(<AutomationPage name="digest" />);
-    expect(screen.queryByText('No runs yet.')).toBeNull();
+    expect(screen.queryByText('Hasn’t run yet')).toBeNull();
     expect(screen.getByLabelText('Loading runs')).toBeTruthy();
     first.unmount();
     state.fetched = true;
     render(<AutomationPage name="digest" />);
-    expect(screen.getByText('No runs yet.')).toBeTruthy();
+    expect(screen.getByText('Hasn’t run yet')).toBeTruthy();
   });
 });
 

@@ -7,6 +7,7 @@ import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug, scheduleSentence } from './automationRow';
@@ -74,11 +75,12 @@ export function AutomationWhen({
   // A paused automation still says when it resumes, so the preview is asked
   // for whether or not it is on.
   const preview = usePreviewSchedule(cron, timezone);
+  const compact = useIsMobile();
   const upcoming = nextRunTimes(
     { ...job, enabled: true },
     preview.data,
     Date.now(),
-  );
+  ).slice(0, compact ? 3 : undefined);
   const resumes = upcoming[0];
   return (
     <PageSection title="When" className="automation-page__card">

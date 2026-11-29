@@ -1,5 +1,5 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageFrameActions } from '../../components/page-frame';
@@ -12,7 +12,10 @@ import type { useAutomationActions } from './useAutomationActions';
 
 type Actions = ReturnType<typeof useAutomationActions>;
 
-/** Run now, Pause or Resume, Edit and ⋯, in the page header's action cell. */
+/**
+ * Run now and Pause or Resume, with Edit, Duplicate and Delete behind ⋯, in
+ * the page header's action cell. A header shows at most two labelled actions.
+ */
 export function AutomationActionBar({
   job,
   finished,
@@ -27,36 +30,36 @@ export function AutomationActionBar({
 }) {
   const authority = useHostRequestAuthorityScope();
   const label = jobLabel(job);
+  const runNow = (
+    <Button
+      size="sm"
+      disabled={running || actions.runPending}
+      onClick={actions.startRun}
+    >
+      Run now
+    </Button>
+  );
+  const toggle = (
+    <Button size="sm" disabled={actions.togglePending} onClick={actions.toggle}>
+      {job.enabled ? 'Pause' : 'Resume'}
+    </Button>
+  );
   return (
     <PageFrameActions>
-      <Button
-        size="sm"
-        disabled={running || actions.runPending}
-        onClick={actions.startRun}
-      >
-        Run now
-      </Button>
-      {!finished && (
-        <Button
-          size="sm"
-          disabled={actions.togglePending}
-          onClick={actions.toggle}
-        >
-          {job.enabled ? 'Pause' : 'Resume'}
-        </Button>
-      )}
-      <Button
-        size="sm"
-        disabled={!authority}
-        onClick={() => {
-          if (authority) schedulerJobDialogStore.open({ authority, job });
-        }}
-      >
-        Edit
-      </Button>
-      <ActionOverflowMenu
-        label={`More actions for ${label}`}
-        actions={[
+      <ActionRow
+        overflowLabel={`More actions for ${label}`}
+        secondary={finished ? undefined : runNow}
+        primary={finished ? runNow : toggle}
+        overflow={[
+          {
+            key: 'edit',
+            label: 'Edit',
+            haspopup: 'dialog' as const,
+            disabled: !authority,
+            onSelect: () => {
+              if (authority) schedulerJobDialogStore.open({ authority, job });
+            },
+          },
           {
             key: 'duplicate',
             label: 'Duplicate',
