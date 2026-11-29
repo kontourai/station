@@ -25,7 +25,6 @@ import {
 } from '../../lib/newChatIntent';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
 import { CHAT_DOCK_INBOX_EXIT_MS } from './chat-dock-utils';
-import { publishDockNewChatDraftText } from './dockNewChatDraftPresence';
 
 /**
  * The chat the dock is working in, when it runs on this Station: its tab id,
@@ -154,10 +153,18 @@ export function useChatDockOverlays({
   // The open draft's text as the modal last reported it, handed back with a
   // dismissal so the sender gets what the person left there.
   const newChatDraftText = useRef<string | undefined>(undefined);
-  const reportNewChatDraft = useCallback((text: string) => {
+  const newChatDraftHasFiles = useRef(false);
+  const reportNewChatDraft = useCallback((text: string, hasFiles = false) => {
     newChatDraftText.current = text;
-    publishDockNewChatDraftText(text);
+    newChatDraftHasFiles.current = hasFiles;
   }, []);
+  // Whether the open draft holds anything the person put there: text or an
+  // attachment. Read from this pane's own draft only.
+  const newChatDraftHasContent = useCallback(
+    () =>
+      Boolean(newChatDraftText.current?.trim()) || newChatDraftHasFiles.current,
+    [],
+  );
   // What a draft held when it was left without starting, by the Project it
   // was opened for (`''` for none): the next plain New chat for that same
   // scope opens with it, as a chat keeps its unsent draft. A draft a sender
@@ -194,6 +201,7 @@ export function useChatDockOverlays({
         else keptNewChatText.current.delete(scope);
       }
       newChatDraftText.current = undefined;
+      newChatDraftHasFiles.current = false;
       newChatOnClosed.current = open ? options?.onClosed : undefined;
       setNewChatTaskShaping(open && options?.taskShaping === true);
       setNewChatInitialPrompt(open ? options?.initialPrompt : undefined);
@@ -302,6 +310,7 @@ export function useChatDockOverlays({
     newChatHandoff,
     newChatSelectionInvalid,
     reportNewChatDraft,
+    newChatDraftHasContent,
     setShowNewChatModal,
     isHistoryOpen,
     openInboxHistory,

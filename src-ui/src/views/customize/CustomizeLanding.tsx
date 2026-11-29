@@ -393,17 +393,21 @@ export function CustomizeLanding() {
   const problems = groups.flatMap((group) =>
     group.items.flatMap((item) => item.problems),
   );
-  // The engines' Retry check reads the added-engine list; when that read
-  // fails it is part of the failed read too.
-  const acp = useACPConnectionsQuery({
-    enabled: problems.some((problem) => problem.fix.check?.kind === 'engine'),
-  });
+  // The engines' Retry check reads the added-engine list. That read matters
+  // only while an engine fix needs it: the one condition enables the query and
+  // decides whether its failure is shown. Once the last engine problem clears,
+  // a stale error from the list says nothing and must not hide the ready state.
+  const engineFixNeedsAcp = problems.some(
+    (problem) => problem.fix.check?.kind === 'engine',
+  );
+  const acp = useACPConnectionsQuery({ enabled: engineFixNeedsAcp });
+  const acpFailed = engineFixNeedsAcp && acp.isError;
   const reads = [engines, models, tools];
   // Nothing needs you only once every read behind a dot has answered. A
   // failed read is shown beside whatever is already known, never instead of
   // it, and never lets "nothing needs you" through.
   const settled = agentsLoaded && reads.every((read) => read.isSuccess);
-  const failed = reads.some((read) => read.isError) || acp.isError;
+  const failed = reads.some((read) => read.isError) || acpFailed;
   const canStartChat =
     selectFirstChatTarget({
       agents,
@@ -425,7 +429,7 @@ export function CustomizeLanding() {
                 onClick={() => {
                   for (const read of reads)
                     if (read.isError) void read.refetch();
-                  if (acp.isError) void acp.refetch();
+                  if (acpFailed) void acp.refetch();
                 }}
               >
                 Retry

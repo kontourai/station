@@ -36,7 +36,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { ConversationsProvider } from '../../../contexts/ConversationsContext';
@@ -2691,4 +2691,141 @@ test('opening conversation history replaces the dock’s own draft', async () =>
   await act(async () => {});
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(createChatSession).not.toHaveBeenCalled();
+});
+
+// Customize's "Ask Station to set something up" opens a draft carrying its
+// request and asks to fill only an empty one (`fillOnlyIfEmpty`). The pane that
+// takes it decides from its own draft, text and attachments both: an empty
+// draft is filled, anything in it is revealed, focused and kept.
+describe('a request that fills only an empty draft', () => {
+  const ask = {
+    initialPrompt: 'SEED: help me set something up',
+    selection: { context: '__global__', agentSlug: 'assistant' },
+    fillOnlyIfEmpty: true,
+  } as const;
+
+  async function openPlainDraft() {
+    act(() => {
+      dispatchNewChatIntent({});
+    });
+    await screen.findByRole('region', { name: 'New chat picker' });
+  }
+
+  async function settleFocus() {
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+  }
+
+  test('keeps and focuses a draft the person edited, and does not open another', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    act(() => pickerProps.at(-1)!.onDraftChange('My own words', false));
+    const mounts = pickerMounts.length;
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await settleFocus();
+    expect(pickerMounts).toHaveLength(mounts);
+    expect(pickerProps.at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+    expect(document.activeElement).toBe(screen.getByLabelText('Draft text'));
+    expect(createChatSession).not.toHaveBeenCalled();
+  });
+
+  test('keeps a draft that holds only an attachment', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    act(() => pickerProps.at(-1)!.onDraftChange('', true));
+    const mounts = pickerMounts.length;
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await settleFocus();
+    expect(pickerMounts).toHaveLength(mounts);
+    expect(pickerProps.at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+    expect(document.activeElement).toBe(screen.getByLabelText('Draft text'));
+  });
+
+  test('fills a draft that is empty (no text, no attachment)', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    act(() => pickerProps.at(-1)!.onDraftChange('  ', false));
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await waitFor(() =>
+      expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+    );
+    expect(pickerProps.at(-1)!.startWithDefault).toBeFalsy();
+    expect(createChatSession).not.toHaveBeenCalled();
+  });
+
+  test('opens a draft with the request when none is open, still not starting it', async () => {
+    renderDockedPane();
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await screen.findByRole('region', { name: 'New chat picker' });
+    expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt);
+    expect(pickerProps.at(-1)!.startWithDefault).toBeFalsy();
+    expect(autoStarts).toHaveLength(0);
+  });
+
+  test('a draft that was filled then had its text and attachment removed counts as empty again', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    act(() => pickerProps.at(-1)!.onDraftChange('words', true));
+    act(() => pickerProps.at(-1)!.onDraftChange('', false));
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await waitFor(() =>
+      expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+    );
+  });
+
+  test("another pane's draft is not consulted: a project pane emptied beside an edited ambient dock leaves the dock's edit alone", async () => {
+    renderInProviders(
+      <>
+        <DockShell>
+          {(shellChrome) => (
+            <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+          )}
+        </DockShell>
+        <ChatWorkspacePane
+          placement="fullscreen"
+          projectSlug="pulse"
+          layoutSlug="coding"
+        />
+      </>,
+    );
+    act(() => {
+      dispatchNewChatIntent({});
+    });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('region', { name: 'New chat picker' }).length,
+      ).toBeGreaterThanOrEqual(1),
+    );
+    const scoped = () =>
+      pickerProps.filter((props) => props.projectBindable === false);
+    const ambient = () =>
+      pickerProps.filter((props) => props.projectBindable !== false);
+    expect(ambient().length).toBeGreaterThan(0);
+    // The ambient dock's draft has an edit; the project pane's is emptied.
+    act(() => ambient().at(-1)!.onDraftChange('Ambient edit', false));
+    if (scoped().length > 0)
+      act(() => scoped().at(-1)!.onDraftChange('', false));
+    const ambientMounts = pickerMounts.filter(
+      (props) => props.projectBindable !== false,
+    ).length;
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await settleFocus();
+    expect(
+      pickerMounts.filter((props) => props.projectBindable !== false),
+    ).toHaveLength(ambientMounts);
+    expect(ambient().at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+  });
 });

@@ -26,10 +26,6 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-  publishDockNewChatDraftOpen,
-  publishDockNewChatDraftText,
-} from '../components/chat-dock/dockNewChatDraftPresence';
-import {
   newChatIntentCarriesPayload,
   OPEN_NEW_CHAT_EVENT,
   readNewChatIntent,
@@ -98,43 +94,49 @@ function send(text: string, slug: string | undefined) {
 }
 
 /**
- * The dock at its boundary: a composer fed by the new-chat intent, answering
- * a request as `ChatDock.requestNewChat` does. A plain "show me New chat"
- * with a draft open reveals and focuses that draft and keeps its text; a
- * request that carries something replaces the draft (the dock has no
- * confirmation for that). It publishes whether a draft is open, as the dock
- * does, and whether it holds text. The real dock is not mounted here: it is a five-thousand-line
- * component that needs the navigation, region, orchestration and pane
- * providers, so the live run against the real dock is the evidence for what it
- * does.
+ * A dock pane at its boundary: a composer fed by the new-chat intent,
+ * answering a request as `ChatDock.requestNewChat` does. A plain "show me New
+ * chat" with a draft open reveals and focuses that draft and keeps it. A
+ * request that carries something replaces the draft, except one that asks to
+ * fill only an empty draft (`fillOnlyIfEmpty`): this pane decides from its OWN
+ * draft, text and attachments both, filling an empty one and keeping any other.
+ * It sends through `fetch` only when told to. The real dock's own decision is
+ * exercised against the real pane in `ChatWorkspacePaneComposerDraft.test.tsx`;
+ * this stand-in is for what leaves the browser.
  */
-function StandInDock({ listening = true }: { listening?: boolean }) {
+function StandInDock({
+  listening = true,
+  name = 'Message',
+}: {
+  listening?: boolean;
+  name?: string;
+}) {
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState(0);
   const [agent, setAgent] = useState<string | undefined>();
   const [open, setOpen] = useState(false);
-  const openRef = useRef(false);
+  const own = useRef({ open: false, text: '', files: 0 });
+  own.current = { open, text: draft, files };
   const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    publishDockNewChatDraftOpen(open);
-    return () => publishDockNewChatDraftOpen(false);
-  }, [open]);
-  // The composer reports its text, as the dock's draft does.
-  useEffect(() => {
-    if (open) publishDockNewChatDraftText(draft);
-  }, [open, draft]);
   useEffect(() => {
     if (!listening) return;
     const onIntent = (event: Event) => {
       const intent = readNewChatIntent(event);
       event.preventDefault();
-      if (openRef.current && !newChatIntentCarriesPayload(intent)) {
+      const mine = own.current;
+      const hasContent = mine.text.trim().length > 0 || mine.files > 0;
+      const keeps =
+        mine.open &&
+        (!newChatIntentCarriesPayload(intent) ||
+          (intent.fillOnlyIfEmpty && hasContent));
+      if (keeps) {
         box.current?.focus();
         return;
       }
-      openRef.current = true;
       setOpen(true);
       const slug = intent.selection?.agentSlug;
       setDraft(intent.initialPrompt ?? '');
+      setFiles(0);
       setAgent(slug);
       if (intent.startWithDefault) send(intent.initialPrompt ?? '', slug);
     };
@@ -145,11 +147,24 @@ function StandInDock({ listening = true }: { listening?: boolean }) {
     <div>
       <textarea
         ref={box}
-        aria-label="Message"
+        aria-label={name}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <output aria-label="Agent">{agent ?? ''}</output>
+      <output aria-label={name === 'Message' ? 'Agent' : `${name} agent`}>
+        {agent ?? ''}
+      </output>
+      <button
+        type="button"
+        aria-label={`Attach to ${name}`}
+        onClick={() => {
+          setOpen(true);
+          setFiles((count) => count + 1);
+        }}
+      >
+        Attach
+      </button>
+      <output aria-label={`${name} attachments`}>{files}</output>
       <button type="button" onClick={() => send(draft, agent)}>
         Send
       </button>
@@ -280,13 +295,13 @@ describe('Ask Station to set something up', () => {
   });
 });
 
-describe('a repeat Ask', () => {
+describe('a repeat Ask, decided by the pane that receives it', () => {
   const ask = () =>
     fireEvent.click(
       screen.getByRole('button', { name: 'Ask Station to set something up' }),
     );
-  const composer = () =>
-    screen.getByLabelText('Message') as HTMLTextAreaElement;
+  const composer = (name = 'Message') =>
+    screen.getByLabelText(name) as HTMLTextAreaElement;
 
   test('keeps what the person edited in the open draft, focuses it, and still sends nothing', () => {
     render(
@@ -309,6 +324,22 @@ describe('a repeat Ask', () => {
     );
   });
 
+  test('keeps a draft that holds only an attachment: no seed, the attachment stays', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Attach to Message' }));
+    expect(composer().value).toBe('');
+    ask();
+    expect(composer().value).toBe('');
+    expect(screen.getByLabelText('Message attachments').textContent).toBe('1');
+    expect(document.activeElement).toBe(composer());
+    expect(chatRequests()).toHaveLength(0);
+  });
+
   test('a draft the person had already open is kept too, never replaced by the seed', () => {
     render(
       <>
@@ -316,7 +347,6 @@ describe('a repeat Ask', () => {
         <StandInDock />
       </>,
     );
-    // Their own draft opens the dock first (a bare New chat).
     act(() => {
       window.dispatchEvent(
         new CustomEvent(OPEN_NEW_CHAT_EVENT, {
@@ -361,5 +391,56 @@ describe('a repeat Ask', () => {
     );
     ask();
     expect(composer().value).toContain('system_status');
+  });
+
+  test('with two panes, each decides from its own draft: the edited one keeps its edit and the empty one is filled', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock name="First" />
+        <StandInDock name="Second" />
+      </>,
+    );
+    // Both panes have a draft open; only the first holds anything.
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OPEN_NEW_CHAT_EVENT, {
+          detail: { selection: { context: '__global__' } },
+          cancelable: true,
+        }),
+      );
+    });
+    fireEvent.change(composer('First'), {
+      target: { value: 'First pane edit' },
+    });
+    expect(composer('Second').value).toBe('');
+    ask();
+    expect(composer('First').value).toBe('First pane edit');
+    expect(composer('Second').value).toContain('system_status');
+    expect(chatRequests()).toHaveLength(0);
+  });
+
+  test('clearing one pane never lets Ask overwrite another pane’s edit', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock name="First" />
+        <StandInDock name="Second" />
+      </>,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OPEN_NEW_CHAT_EVENT, {
+          detail: { selection: { context: '__global__' } },
+          cancelable: true,
+        }),
+      );
+    });
+    fireEvent.change(composer('First'), { target: { value: 'Keep me' } });
+    fireEvent.change(composer('Second'), { target: { value: 'typed' } });
+    fireEvent.change(composer('Second'), { target: { value: '' } });
+    ask();
+    expect(composer('First').value).toBe('Keep me');
+    expect(chatRequests()).toHaveLength(0);
   });
 });

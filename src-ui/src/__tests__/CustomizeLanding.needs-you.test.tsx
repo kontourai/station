@@ -39,6 +39,7 @@ const state = vi.hoisted(() => ({
   modelsFailed: false,
   acp: [] as Array<{ id: string }>,
   acpRead: 'data' as 'data' | 'error' | 'pending',
+  acpEnabled: [] as Array<boolean | undefined>,
   catalog: [] as unknown[],
   checking: { engine: false, provider: false, tool: false },
   tools: [] as unknown[] | undefined,
@@ -121,11 +122,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useSshEnvironmentsQuery: () => ({ data: [] }),
   sshEnvironmentsToKnownEnvironments: () => [],
-  useACPConnectionsQuery: () => ({
-    data: state.acpRead === 'data' ? state.acp : undefined,
-    isError: state.acpRead === 'error',
-    refetch: state.refetchAcp,
-  }),
+  useACPConnectionsQuery: (config?: { enabled?: boolean }) => {
+    // The landing passes its own condition; a card's own read passes none.
+    if (config) state.acpEnabled.push(config.enabled);
+    return {
+      data: state.acpRead === 'data' ? state.acp : undefined,
+      isError: state.acpRead === 'error',
+      refetch: state.refetchAcp,
+    };
+  },
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   useACPConnectionProbeStatusesQuery: () => ({ data: [] }),
   useACPPublicRegistrySourceQuery: () => ({ data: undefined }),
@@ -302,6 +307,7 @@ beforeEach(() => {
   state.modelsFailed = false;
   state.acp = [];
   state.acpRead = 'data';
+  state.acpEnabled = [];
   state.catalog = [];
   state.checking = { engine: false, provider: false, tool: false };
   state.tools = [];
@@ -931,6 +937,29 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     expect(navigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.refetchAcp).toHaveBeenCalledTimes(2);
+  });
+
+  test('once the last engine problem clears, a stale ACP read error no longer hides the ready banner', () => {
+    cursorProblem();
+    state.acpRead = 'error';
+    const { rerender } = render(<CustomizeLanding />);
+    expect(screen.getByText("Couldn't check everything")).toBeTruthy();
+    expect(state.acpEnabled.at(-1)).toBe(true);
+    // The engine recovers; the cached ACP error is still there.
+    freshStation();
+    state.acpRead = 'error';
+    rerender(<CustomizeLanding />);
+    expect(state.acpEnabled.at(-1)).toBe(false);
+    expect(screen.queryByText("Couldn't check everything")).toBeNull();
+    expect(screen.getByText('Ready to go. Nothing needs you.')).toBeTruthy();
+  });
+
+  test('the landing does not enable the ACP read while no engine fix needs it', () => {
+    freshStation();
+    render(<CustomizeLanding />);
+    // The landing's own call is the last in a render (the managed-policy hook
+    // reads the list for its own purpose, with its own condition).
+    expect(state.acpEnabled.at(-1)).toBe(false);
   });
 
   test('while the ACP list is still being read the fix waits, disabled, and is not a link', () => {

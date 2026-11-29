@@ -86,8 +86,8 @@ still outrank it in a chat's composer. A card with a problem shows it with its f
 and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page. Cards
 without a problem show **Open** and one next step. **Ask Station to set something up** opens a new chat
 with a request written in the composer for you to send; nothing is sent until you press Send. If a
-draft with text is already open, pressing it again shows that draft and keeps what you wrote; an empty
-draft is filled. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
+draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
+empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an

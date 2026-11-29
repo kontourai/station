@@ -3,10 +3,6 @@ import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { selectHelpPromptTarget } from '../../components/agent-selection-policy';
 import { Button } from '../../components/Button';
-import {
-  useDockNewChatDraftHasText,
-  useDockNewChatDraftOpen,
-} from '../../components/chat-dock/dockNewChatDraftPresence';
 import { MessageGlyph } from '../../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
 import { PageFrameActions } from '../../components/page-frame';
@@ -38,19 +34,16 @@ const DOCK_OPEN_FRAMES = 90;
  * composer, and sends nothing. With no Agent that can start a chat it opens
  * Engines, where one is added, exactly as the header does.
  *
- * With a draft already open in the dock that holds text (this one, edited, or
- * the person's own) it asks the dock only to show New chat. The dock answers that bare
- * request by revealing the open draft and focusing its text box, and keeps
- * what is typed: a request that carries a prompt would replace it, and the
- * dock has no confirmation for that. An open draft that is empty has nothing
- * to lose, so the request fills it.
+ * The request carries `fillOnlyIfEmpty`: the dock pane that takes it looks at
+ * its own open draft. An empty one (no text, no attachments) is filled with the
+ * request; one with anything in it is revealed and focused and keeps it. A
+ * request that carried the prompt unconditionally would replace the draft, and
+ * the dock has no confirmation for that.
  */
 export function AskStationButton() {
   const { navigate } = useNavigation();
   const { setDockState } = useNavigationActions();
   const agents = useAgents();
-  const draftOpen = useDockNewChatDraftOpen();
-  const draftHasText = useDockNewChatDraftHasText();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -66,16 +59,11 @@ export function AskStationButton() {
       });
       return;
     }
-    if (draftOpen && draftHasText && dispatchNewChatIntent({})) {
-      telemetry.track('ui.chat.entry', {
-        source: 'customize-ask',
-        outcome: 'draft-kept',
-        projectScoped: 0,
-      });
-      return;
-    }
     const intent = {
       initialPrompt: SET_UP.prompt,
+      // The pane that takes this decides from its own draft: an empty one is
+      // filled, anything in it (text or attachments) is kept and focused.
+      fillOnlyIfEmpty: true,
       selection: { context: GLOBAL_CONTEXT, agentSlug: target.slug },
     };
     // A draft, never a start: no `startWithDefault`, so the dock opens its
