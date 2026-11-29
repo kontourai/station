@@ -160,7 +160,7 @@ function withAndroidSdkOnPath(
 }
 
 /** The Android SDK a hub launched with `env` uses, for change detection. */
-export function hubAndroidSdk(env: NodeJS.ProcessEnv): string | undefined {
+function hubAndroidSdk(env: NodeJS.ProcessEnv): string | undefined {
   return env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT;
 }
 

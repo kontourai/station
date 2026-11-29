@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
 import { standardAdbDirs } from '../../device-host-tools.js';
 import type { HubHelper } from '../device-hub-helpers.js';
 import {
@@ -420,10 +421,10 @@ describe('device hub supervisor', () => {
 });
 
 describe('Android SDK location from Station settings', () => {
+  const tempDir = trackTempDirs();
   // The SDK folders really exist: the lookup checks them on disk.
   function sdks() {
-    const root = mkdtempSync(join(tmpdir(), 'station-android-sdks-'));
-    runDirs.push(root);
+    const root = tempDir('station-android-sdks-');
     const first = join(root, 'first');
     const second = join(root, 'second');
     mkdirSync(first);
