@@ -54,7 +54,7 @@ On a phone: A single column. The composer gets a full-width project picker, engi
 2. **The composer picker shows the stored default.** Fixes the default drifting during setup. Station needs to save the default. _(server work; slice 1.1)_
 3. **A "Default for new chats" tag marks the chosen engine.** Today nothing computes a default, so the tag marks it as new. _(server work; slice 1.1)_
 4. **"Signed in" plus the percentage left, only for Claude Code and Codex.** Only engines with a sign-in check and a usage meter show them. _(layout; slice 1.7)_
-5. **Three plain links replace the 4-step wizard and the Finish setup card.** Guided steps appear only where a real decision exists. _(layout; slice 1.7)_
+5. **Three plain links replace the 4-step wizard and the Finish setup card.** Guided steps appear only where a real decision exists. Amended while building: "Change default" opens, in place, the same chooser as the Customize landing's "New chats start on …" line (`navigation-08` change 3), and shows only once a default is stored. _(layout; slice 1.7)_
 6. **An inline, dismissible usage sharing card with the current setting selected and "See exactly what is sent".** Today's in-app step is skipped whenever a terminal-launched server has printed the notice to its log. This card shows once on the host, and a log line does not count as seen. The components exist. _(server work, new screen state; slice 1.8)_
 
 ### `first-run-02` Home, one engine needs sign-in

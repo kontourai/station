@@ -379,7 +379,8 @@ Home keeps a screen-reader page title while the shared composer owns the
 visible start heading. A confirmed empty Station shows a first-conversation
 heading and, beside the composer, a list of the coding engines Station found on
 the computer, each with the one step it needs (sign in, add, or none), plus links
-to add a Project and connect something else. The same compact inline composer
+to change the default for new chats (once one is recorded), add a Project and connect
+something else. The same compact inline composer
 starts the conversation. Empty Recent work is omitted only for this confirmed
 first session; loading and failed reads retain their status and recovery.
 

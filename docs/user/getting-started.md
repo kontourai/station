@@ -802,8 +802,10 @@ an engine that is installed but signed out. **Add** appears for one Station
 found but has not connected. Claude Code and Codex also show the share of the
 week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. Nothing found is changed until you choose its step. **Add a project** and
-**Connect something else** go on from there.
+in. Nothing found is changed until you choose its step. **Change default**, **Add a project** and
+**Connect something else** go on from there. **Change default** appears once Station has
+recorded a default for new chats; it opens the same "New chats start on" choice as
+Customize, right under the links, and moves the **Default for new chats** tag when you pick.
 
 **About you** is optional and lives in **Settings**. Each choice saves as you make
 it, and **Clear answers** removes them. Station adds what you pick
