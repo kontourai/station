@@ -68,8 +68,17 @@ async function seedScheduleCrudApi(page: Page) {
   // host picks a display name's slug: the duplicate step below proves that
   // path, which the form takes only on this flag.
   await page.route('**/.well-known/station/v1', async (route) => {
-    const response = await route.fetch();
-    const handshake = await response.json();
+    let response: Awaited<ReturnType<typeof route.fetch>>;
+    let handshake: { capabilities?: { schedulerJobDisplayName?: boolean } };
+    try {
+      response = await route.fetch();
+      handshake = (await response.json()) as typeof handshake;
+    } catch {
+      // The page closed while the handshake was in flight (a spec that
+      // finishes first); there is nothing left to answer.
+      await route.abort().catch(() => undefined);
+      return;
+    }
     if (handshake.capabilities?.schedulerJobDisplayName !== true)
       throw new Error(
         'this Station does not advertise schedulerJobDisplayName',
@@ -411,11 +420,14 @@ test.describe('Schedule Page', () => {
     // the real shell owns invalidation, readiness checking and route return.
     // The shell listens on the shared orchestration stream, where a general
     // event is a `station:general` frame whose data is the envelope
-    // `{ event, data }` with `data` a JSON string.
+    // `{ event, data }` with `data` a JSON string; the response says it
+    // carries general events with `X-Station-General-Stream`, or the shell
+    // falls back to the legacy stream.
     await page.route('**/api/orchestration/events*', async (route) => {
       await healthPublished;
       await route.fulfill({
         contentType: 'text/event-stream',
+        headers: { 'X-Station-General-Stream': '1' },
         body: `event: station:general\ndata: ${JSON.stringify({
           event: 'runtime:health-changed',
           data: '{}',
