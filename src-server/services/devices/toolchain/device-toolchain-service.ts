@@ -27,13 +27,16 @@ import { DeviceHubSupervisor } from './device-hub-supervisor.js';
 import { configuredJavaHome } from './device-java-runtime.js';
 import {
   configuredAndroidSdkRoot,
+  defaultPlatformProbeDeps,
   probeDevicePlatforms,
 } from './device-platform-readiness.js';
 
 const PLATFORM_PROBE_TTL_MS = 30_000;
 
 /** Status is polled while installs run; `xcrun` need not be. */
-function cachedPlatformProbe(): () => Promise<DevicePlatformReadiness[]> {
+function cachedPlatformProbe(
+  hasFfmpeg?: () => Promise<boolean>,
+): () => Promise<DevicePlatformReadiness[]> {
   let cached:
     | {
         at: number;
@@ -50,7 +53,13 @@ function cachedPlatformProbe(): () => Promise<DevicePlatformReadiness[]> {
       cached.sdk !== sdk ||
       now - cached.at > PLATFORM_PROBE_TTL_MS
     )
-      cached = { at: now, sdk, value: probeDevicePlatforms() };
+      cached = {
+        at: now,
+        sdk,
+        value: probeDevicePlatforms(
+          hasFfmpeg ? { ...defaultPlatformProbeDeps(), hasFfmpeg } : undefined,
+        ),
+      };
     return cached.value;
   };
 }
@@ -91,6 +100,11 @@ export interface DeviceToolchainServiceOptions {
   toolchain?: DeviceToolchain;
   supervisor?: DeviceHubSupervisor;
   probePlatforms?: () => Promise<DevicePlatformReadiness[]>;
+  /**
+   * Station's ffmpeg (host or consented pinned copy), shared with the video
+   * decoder. Never downloads. Absent: ffmpeg is neither checked nor passed.
+   */
+  resolveFfmpeg?: () => Promise<string | null>;
 }
 
 export class DeviceToolchainService {
@@ -116,6 +130,9 @@ export class DeviceToolchainService {
       options.supervisor ??
       new DeviceHubSupervisor({
         mayRestartForSdkChange: () => this.#hubIdle(),
+        ...(options.resolveFfmpeg
+          ? { resolveFfmpeg: options.resolveFfmpeg }
+          : {}),
         resolveLaunch: () => {
           const entry = this.toolchain.installedEntry('expo-device-hub');
           return entry
@@ -128,7 +145,14 @@ export class DeviceToolchainService {
             : undefined;
         },
       });
-    this.#probePlatforms = options.probePlatforms ?? cachedPlatformProbe();
+    const resolveFfmpeg = options.resolveFfmpeg;
+    this.#probePlatforms =
+      options.probePlatforms ??
+      cachedPlatformProbe(
+        resolveFfmpeg
+          ? async () => (await resolveFfmpeg()) !== null
+          : undefined,
+      );
     // Staging directories an interrupted install left behind.
     this.toolchain.removeStaleStaging();
   }
