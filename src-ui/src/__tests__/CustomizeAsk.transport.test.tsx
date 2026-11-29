@@ -25,7 +25,10 @@ import {
 } from '@testing-library/react';
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
+import {
+  publishDockNewChatDraftOpen,
+  publishDockNewChatDraftText,
+} from '../components/chat-dock/dockNewChatDraftPresence';
 import {
   newChatIntentCarriesPayload,
   OPEN_NEW_CHAT_EVENT,
@@ -100,7 +103,7 @@ function send(text: string, slug: string | undefined) {
  * with a draft open reveals and focuses that draft and keeps its text; a
  * request that carries something replaces the draft (the dock has no
  * confirmation for that). It publishes whether a draft is open, as the dock
- * does. The real dock is not mounted here: it is a five-thousand-line
+ * does, and whether it holds text. The real dock is not mounted here: it is a five-thousand-line
  * component that needs the navigation, region, orchestration and pane
  * providers, so the live run against the real dock is the evidence for what it
  * does.
@@ -115,6 +118,10 @@ function StandInDock({ listening = true }: { listening?: boolean }) {
     publishDockNewChatDraftOpen(open);
     return () => publishDockNewChatDraftOpen(false);
   }, [open]);
+  // The composer reports its text, as the dock's draft does.
+  useEffect(() => {
+    if (open) publishDockNewChatDraftText(draft);
+  }, [open, draft]);
   useEffect(() => {
     if (!listening) return;
     const onIntent = (event: Event) => {
@@ -321,6 +328,27 @@ describe('a repeat Ask', () => {
     expect(composer().value).toBe('My own question');
     ask();
     expect(composer().value).toBe('My own question');
+    expect(chatRequests()).toHaveLength(0);
+  });
+
+  test('an open draft that is empty has nothing to lose, so Ask fills it', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock />
+      </>,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OPEN_NEW_CHAT_EVENT, {
+          detail: { initialPrompt: '', selection: { context: '__global__' } },
+          cancelable: true,
+        }),
+      );
+    });
+    expect(composer().value).toBe('');
+    ask();
+    expect(composer().value).toContain('system_status');
     expect(chatRequests()).toHaveLength(0);
   });
 

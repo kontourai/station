@@ -3,7 +3,10 @@ import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { selectHelpPromptTarget } from '../../components/agent-selection-policy';
 import { Button } from '../../components/Button';
-import { useDockNewChatDraftOpen } from '../../components/chat-dock/dockNewChatDraftPresence';
+import {
+  useDockNewChatDraftHasText,
+  useDockNewChatDraftOpen,
+} from '../../components/chat-dock/dockNewChatDraftPresence';
 import { MessageGlyph } from '../../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
 import { PageFrameActions } from '../../components/page-frame';
@@ -35,17 +38,19 @@ const DOCK_OPEN_FRAMES = 90;
  * composer, and sends nothing. With no Agent that can start a chat it opens
  * Engines, where one is added, exactly as the header does.
  *
- * With a draft already open in the dock (this one, edited, or the person's
- * own) it asks the dock only to show New chat. The dock answers that bare
+ * With a draft already open in the dock that holds text (this one, edited, or
+ * the person's own) it asks the dock only to show New chat. The dock answers that bare
  * request by revealing the open draft and focusing its text box, and keeps
  * what is typed: a request that carries a prompt would replace it, and the
- * dock has no confirmation for that.
+ * dock has no confirmation for that. An open draft that is empty has nothing
+ * to lose, so the request fills it.
  */
 export function AskStationButton() {
   const { navigate } = useNavigation();
   const { setDockState } = useNavigationActions();
   const agents = useAgents();
   const draftOpen = useDockNewChatDraftOpen();
+  const draftHasText = useDockNewChatDraftHasText();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -61,7 +66,7 @@ export function AskStationButton() {
       });
       return;
     }
-    if (draftOpen && dispatchNewChatIntent({})) {
+    if (draftOpen && draftHasText && dispatchNewChatIntent({})) {
       telemetry.track('ui.chat.entry', {
         source: 'customize-ask',
         outcome: 'draft-kept',

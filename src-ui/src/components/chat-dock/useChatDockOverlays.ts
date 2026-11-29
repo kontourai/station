@@ -25,6 +25,7 @@ import {
 } from '../../lib/newChatIntent';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
 import { CHAT_DOCK_INBOX_EXIT_MS } from './chat-dock-utils';
+import { publishDockNewChatDraftText } from './dockNewChatDraftPresence';
 
 /**
  * The chat the dock is working in, when it runs on this Station: its tab id,
@@ -155,6 +156,7 @@ export function useChatDockOverlays({
   const newChatDraftText = useRef<string | undefined>(undefined);
   const reportNewChatDraft = useCallback((text: string) => {
     newChatDraftText.current = text;
+    publishDockNewChatDraftText(text);
   }, []);
   // What a draft held when it was left without starting, by the Project it
   // was opened for (`''` for none): the next plain New chat for that same
