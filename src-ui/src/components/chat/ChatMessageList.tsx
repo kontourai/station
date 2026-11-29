@@ -1662,6 +1662,7 @@ function ChatMessageListComponent({
     if (shortBy <= 1) releaseReaderHold();
     const height = measureGrowth(target);
     const tailMovedWithContent =
+      performance.now() >= readerInputRef.current.interactedUntil &&
       height > scrollHeightRef.current &&
       previousTop !== null &&
       Math.abs(target.scrollTop - previousTop) <= 1 &&

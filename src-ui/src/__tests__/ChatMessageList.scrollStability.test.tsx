@@ -546,6 +546,9 @@ describe('content that grows after the pin', () => {
       else deliverResize(scroller.querySelector('.chat-message-anchor')!);
       expect(scroller.scrollTop).toBe(2_600);
       expect(scrollToBottomButton()).toBeNull();
+      deliverResize(scroller.querySelector('.chat-message-anchor')!);
+      expect(scroller.scrollTop).toBe(2_600);
+      expect(scrollToBottomButton()).toBeNull();
     },
   );
 
@@ -752,56 +755,64 @@ describe('a finger on the transcript', () => {
     return last;
   }
 
-  test('a row the reader opens near the end opens in place', () => {
-    const { scroller, geometry, base, rerender } = renderList(withDisclosure);
-    vi.advanceTimersByTime(2_000);
-    scroller.scrollTop = 1_600;
-    fireEvent.scroll(scroller);
-    // A press on the last row's disclosure expands it: content grows below.
-    fireEvent.pointerDown(screen.getByRole('button', { expanded: false }), {
-      pointerType: 'mouse',
-      button: 0,
-    });
-    fireEvent.pointerUp(window, { pointerType: 'mouse' });
-    // Past the press's own scroll grace: only the interaction window holds.
-    vi.advanceTimersByTime(500);
-    geometry.scrollHeight = 2_300;
-    deliverResize(lastRowGrowsTo(scroller, 400));
-    expect(scroller.scrollTop).toBe(1_600);
-    // What it opened can finish rendering well after the interaction (a
-    // code-split detail): the reader's row still stays where it is.
-    vi.advanceTimersByTime(2_000);
-    geometry.scrollHeight = 2_400;
-    deliverResize(lastRowGrowsTo(scroller, 500));
-    expect(scroller.scrollTop).toBe(1_600);
-    // A new answer arriving while held is not followed either.
-    geometry.scrollHeight = 2_500;
-    const answer = { role: 'assistant' as const, timestamp: 99 };
-    rerender({
-      ...withDisclosure,
-      activeSession: {
-        ...base,
-        messages: [...base.messages, { ...answer, content: 'a new answer' }],
-      },
-    });
-    expect(scroller.scrollTop).toBe(1_600);
-    // Back at the end, new content is followed again.
-    scroller.scrollTop = 2_500 - geometry.clientHeight;
-    fireEvent.scroll(scroller);
-    geometry.scrollHeight = 2_700;
-    rerender({
-      ...withDisclosure,
-      activeSession: {
-        ...base,
-        messages: [
-          ...base.messages,
-          { ...answer, content: 'a new answer' },
-          { ...answer, content: 'another answer', timestamp: 100 },
-        ],
-      },
-    });
-    expect(scroller.scrollTop).toBe(2_700);
-  });
+  test.each(['resize', 'scroll before resize'])(
+    'a row the reader opens near the end stays in place with %s',
+    (delivery) => {
+      const { scroller, geometry, base, rerender } = renderList(withDisclosure);
+      vi.advanceTimersByTime(2_000);
+      scroller.scrollTop = 1_600;
+      fireEvent.scroll(scroller);
+      // A press on the last row's disclosure expands it: content grows below.
+      fireEvent.pointerDown(screen.getByRole('button', { expanded: false }), {
+        pointerType: 'mouse',
+        button: 0,
+      });
+      fireEvent.pointerUp(window, { pointerType: 'mouse' });
+      // Past the press's own scroll grace: only the interaction window holds.
+      vi.advanceTimersByTime(600);
+      geometry.scrollHeight = 2_300;
+      const expandedRow = lastRowGrowsTo(scroller, 400);
+      if (delivery === 'scroll before resize') {
+        fireEvent.scroll(scroller);
+        expect(scroller.scrollTop).toBe(1_600);
+      }
+      deliverResize(expandedRow);
+      expect(scroller.scrollTop).toBe(1_600);
+      // What it opened can finish rendering well after the interaction (a
+      // code-split detail): the reader's row still stays where it is.
+      vi.advanceTimersByTime(2_000);
+      geometry.scrollHeight = 2_400;
+      deliverResize(lastRowGrowsTo(scroller, 500));
+      expect(scroller.scrollTop).toBe(1_600);
+      // A new answer arriving while held is not followed either.
+      geometry.scrollHeight = 2_500;
+      const answer = { role: 'assistant' as const, timestamp: 99 };
+      rerender({
+        ...withDisclosure,
+        activeSession: {
+          ...base,
+          messages: [...base.messages, { ...answer, content: 'a new answer' }],
+        },
+      });
+      expect(scroller.scrollTop).toBe(1_600);
+      // Back at the end, new content is followed again.
+      scroller.scrollTop = 2_500 - geometry.clientHeight;
+      fireEvent.scroll(scroller);
+      geometry.scrollHeight = 2_700;
+      rerender({
+        ...withDisclosure,
+        activeSession: {
+          ...base,
+          messages: [
+            ...base.messages,
+            { ...answer, content: 'a new answer' },
+            { ...answer, content: 'another answer', timestamp: 100 },
+          ],
+        },
+      });
+      expect(scroller.scrollTop).toBe(2_700);
+    },
+  );
 
   test('untouched late growth is followed, after an incidental press too', () => {
     const { scroller, geometry } = renderList(withDisclosure);
