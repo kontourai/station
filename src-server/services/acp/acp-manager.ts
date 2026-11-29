@@ -6,6 +6,7 @@ import {
   acpApprovalControl,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type ACPFirstHandshakeListener,
   addACPManagerConnection,
@@ -80,7 +81,14 @@ export class ACPManager {
     if (!this.periodicProbesStarted || this.probes.size === 0) {
       this.clearProbeTimer();
     } else {
-      this.probeTimer ??= setInterval(() => void this.runProbes(), 60_000);
+      this.probeTimer ??= setInterval(() => {
+        const startedAt = beginSyncWork();
+        try {
+          void this.runProbes();
+        } finally {
+          endSyncWork('timer.acp-probe-sweep', startedAt);
+        }
+      }, 60_000);
     }
   }
 
@@ -130,11 +138,10 @@ export class ACPManager {
     // A registry reload re-adds every saved connection. Replacing a probe
     // whose first start is still running would dispose it mid-start and its
     // success could never register; the same config keeps that probe.
-    if (
-      this.continuing.has(config.id) &&
-      isDeepStrictEqual(this.configs.get(config.id), config)
-    ) {
-      return false;
+    if (isDeepStrictEqual(this.configs.get(config.id), config)) {
+      if (this.continuing.has(config.id)) return false;
+      // A check of the same setup should carry forward its probe history.
+      if (initiator === 'request') return this.reconnect(config.id);
     }
     this.continuing.delete(config.id);
     try {

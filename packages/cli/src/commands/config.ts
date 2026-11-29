@@ -239,7 +239,10 @@ async function putLiveAppConfig(
   apiBase: string,
   updates: Record<string, unknown>,
 ): Promise<UpdateAppConfigEnvelope> {
-  const response = await authenticatedFetch(`${apiBase}/config/app`, {
+  const query = Object.hasOwn(updates, 'telemetryTier')
+    ? '?telemetryConfirmation=cli'
+    : '';
+  const response = await authenticatedFetch(`${apiBase}/config/app${query}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -327,6 +330,10 @@ function mergeConfigUpdate(
  * for exactly what this shares with the live route and what it does not.
  */
 function writeConfigOffline(key: string, rawValue: string): void {
+  if (key === 'projectParallelWriterPolicies')
+    throw new Error(
+      'Project parallel writer policies require a running Station to verify operator authority.',
+    );
   // Shared with the live route: a key with its own route is never written
   // here, so its rule (forward-only first run, a default recorded once)
   // cannot be skipped offline.

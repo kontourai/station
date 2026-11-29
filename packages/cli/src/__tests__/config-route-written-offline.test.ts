@@ -81,6 +81,20 @@ describe('station config set --offline and route-written settings', () => {
     },
   );
 
+  test('offline writes cannot bypass the parallel writer policy operator check', () => {
+    const home = fixture();
+    const result = home.run(
+      'config',
+      'set',
+      'projectParallelWriterPolicies',
+      '{"workspace":"share-with-warning"}',
+      '--offline',
+    );
+    expect(result.status, result.output).not.toBe(0);
+    expect(result.output).toContain('verify operator authority');
+    expect(home.stored()).toBe(home.before);
+  });
+
   test('control: an ordinary setting is still written offline', () => {
     const home = fixture();
     const result = home.run(

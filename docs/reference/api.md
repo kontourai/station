@@ -3263,6 +3263,10 @@ write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
 `confinedNetwork` whose shape or any `allowedHosts` entry the egress broker
 cannot read is refused with 400 and nothing is saved (#4769).
+Only the operator can write `projectParallelWriterPolicies`. An unauthorized
+write returns 403 `command-not-granted`. The value is a complete map of Project
+slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
+restore the isolation default for all Projects.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -3395,7 +3399,9 @@ shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
 also be recorded for Off or Full without enabling sending or granting Full
 consent. Stale inventory and DNT return 409 without recording a receipt. Both writes require `access:manage` and refuse agent
-principals. See the exact feedback enum and notice behavior in the usage reference.
+principals. A recorded notice never authorizes sending: built-in daily delivery
+requires a saved confirmation (`liteConfirmations` in the status response). See
+the exact feedback enum and notice behavior in the usage reference.
 Verified plugin publishers use the same map and endpoints. Each publisher entry
 also carries its destination, Lite inventory/revision, Full revision and notice
 status; use its own revision for a shown-notice receipt. Full acknowledgements
@@ -7277,6 +7283,11 @@ shrinks. The Station records up to eight daily samples under
 missing sample after startup and hourly thereafter. Turning the preview off
 skips future samples and keeps the existing history. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
+
+The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
+conversation retention has created it. The largest Sessions estimate covers the
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
 
 The report and its sample history are excluded from Station telemetry and the
 downloadable diagnostics bundle.

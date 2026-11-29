@@ -87,10 +87,7 @@ import {
   lookupProcessBirthFingerprint,
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
-import {
-  LITE_TELEMETRY_INVENTORY_REVISION,
-  liteTelemetryNoticeText,
-} from '@kontourai/station-shared/product-telemetry';
+import { liteTelemetryNoticeText } from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import {
@@ -226,7 +223,6 @@ export {
 
 import {
   type LoadedManagedPolicy,
-  loadInstalledManagedPolicy,
   ManagedPolicyInvalidError,
 } from '@kontourai/station-shared/managed-policy';
 import { loadInstalledManagedPolicyChecked } from './app-config-schema.js';
@@ -5410,31 +5406,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         poll: process.env.STATION_DEV_WATCH_POLL === '1',
       })
     : undefined;
-  let telemetryNoticesToShow: Array<'kontour' | 'operator'> = [
-    'kontour',
-    'operator',
-  ];
-  try {
-    const state = JSON.parse(
-      readFileSync(join(projectHome, 'config', 'telemetry-daily.json'), 'utf8'),
-    );
-    telemetryNoticesToShow = telemetryNoticesToShow.filter(
-      (publisher) =>
-        state.notices?.[publisher]?.inventoryRevision !==
-        LITE_TELEMETRY_INVENTORY_REVISION,
-    );
-  } catch {
-    // The server records the log receipt asynchronously after HTTP readiness.
-  }
-  // #4521: under a managed policy that turns telemetry off there is no
-  // sharing to announce. A policy that cannot be read stops the server, so
-  // the notice would not apply either.
-  try {
-    if (loadInstalledManagedPolicy()?.summary.limits.telemetry === false)
-      telemetryNoticesToShow = [];
-  } catch {
-    telemetryNoticesToShow = [];
-  }
   // The supervisor, when this start runs one, is the process spawned here:
   // it forks the core server and owns the instance from now on.
   const launch = planServerLaunch({
@@ -5723,7 +5694,27 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
     ]);
-    if (telemetryNoticesToShow.length) console.error(liteTelemetryNoticeText());
+    if (
+      installedPolicy?.summary.limits.telemetry !== false &&
+      ['', '0', undefined].includes(serverEnv.DO_NOT_TRACK) &&
+      !['off', 'lite', 'full'].includes(
+        serverEnv.STATION_TELEMETRY_TIER?.trim() ?? '',
+      )
+    ) {
+      let hasSavedChoices = false;
+      try {
+        const config = JSON.parse(
+          readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
+        );
+        hasSavedChoices =
+          (config.telemetryTier?.kontour !== undefined &&
+            config.telemetryTier?.operator !== undefined) ||
+          typeof config.telemetryEnabled === 'boolean';
+      } catch {
+        // The running server also reports outstanding choices in its log.
+      }
+      if (!hasSavedChoices) console.error(liteTelemetryNoticeText());
+    }
     const activeApiBase = activeLocalApiBase(host, serverPort);
     if (activeApiBase) {
       publishActiveLocalStation(

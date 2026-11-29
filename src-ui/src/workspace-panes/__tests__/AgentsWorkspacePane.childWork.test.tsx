@@ -381,7 +381,15 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
     screen.getByRole('heading', { name: 'Running · 1 agent' }),
   ).toBeTruthy();
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Open chat' })).toBeTruthy();
+  // A tap opens the delegate over the chat that started it.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Open Audit the dependencies' }),
+  );
+  expect(showSurface).toHaveBeenCalledWith('chat', {
+    session: CHAT,
+    childSessionId: 'del-1',
+    childTitle: 'Audit the dependencies',
+  });
   expect(screen.queryByText('Last week’s audit')).toBeNull();
 
   cleanup();
