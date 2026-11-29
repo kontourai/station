@@ -17,6 +17,14 @@ import './AboutYouSettings.css';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsRow } from './settings-catalog';
 
+type Profile = { role?: UserProfileRole; comfort?: UserProfileComfort };
+
+const profileOf = (stored: UserProfileSettings | undefined): Profile => ({
+  ...(stored?.role ? { role: stored.role } : {}),
+  ...(stored?.comfort ? { comfort: stored.comfort } : {}),
+});
+const isEmpty = (profile: Profile) => !profile.role && !profile.comfort;
+
 /**
  * About you: two optional questions whose answers Station adds to the context
  * of chats that run on its own engine. The answer is stored on this Station
@@ -36,14 +44,6 @@ import { settingsRow } from './settings-catalog';
  * unanswered question writes nothing into the context, the preview is the exact
  * block the server injects, and the reach (Station's own engine only) is stated.
  */
-type Profile = { role?: UserProfileRole; comfort?: UserProfileComfort };
-
-const profileOf = (stored: UserProfileSettings | undefined): Profile => ({
-  ...(stored?.role ? { role: stored.role } : {}),
-  ...(stored?.comfort ? { comfort: stored.comfort } : {}),
-});
-const isEmpty = (profile: Profile) => !profile.role && !profile.comfort;
-
 export function AboutYouSettings() {
   const config = useConfig();
   const { updateConfig } = useConfigActions();

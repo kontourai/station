@@ -119,8 +119,8 @@ given; the engineering reading that follows them says where it adds rules.
    package. It names:
    - plugins, with pinned versions and required keys;
    - defaults: the Home layout, project layout templates and default panes;
-   - setup: onboarding steps, and the offered sign-in providers with their
-     configuration;
+   - setup: the offered sign-in providers with their configuration (first run
+     is Home itself, so there are no onboarding steps to name);
    - branding, built on #2902's theming;
    - policy: trust defaults, personal-layout policy and similar.
 
@@ -2293,17 +2293,17 @@ key, and a catalog-equality test for the legacy profile.
 - Manifest sections for brand, setup and defaults, grounded on the existing
   `branding` provider, the theme validator, the OIDC configuration file and
   the profile service.
-- New hooks for favicon, title, onboarding copy, empty states, help links and
-  legal links.
+- New hooks for favicon, title, empty states, help links and legal links. First
+  run is Home itself, so there are no onboarding steps or onboarding copy to
+  hook.
 - A fixed kernel-prompt frame with a provenance line.
 - Use the `validateBrandOverride` path that #2952 landed; add no second
   validator.
 
 Acceptance:
 
-- The acme example changes the product name, logo, favicon, theme tokens and
-  onboarding copy. Each is asserted from the rendered DOM and computed
-  styles.
+- The acme example changes the product name, logo, favicon and theme tokens.
+  Each is asserted from the rendered DOM and computed styles.
 - Under acme branding, the kernel prompts (consent, approval, sign-in
   recovery, safe mode) keep the Station frame and the provenance line
   "acme-distribution by <publisher>". A theme that tries to hide or restyle
