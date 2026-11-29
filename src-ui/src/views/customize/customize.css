@@ -466,7 +466,7 @@
   position: absolute;
   inset-block-start: 100%;
   inset-inline-end: 0;
-  z-index: 2;
+  z-index: var(--layer-popover);
   display: none;
   inline-size: max-content;
   max-inline-size: min(16rem, 70vw);

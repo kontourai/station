@@ -1,5 +1,8 @@
 import { Button } from '../../components/Button';
-import { PageFrameActions } from '../../components/page-frame';
+import {
+  PAGE_HEADER_CLASS,
+  PageFrameActions,
+} from '../../components/page-frame';
 import { announcePin } from '../../components/project-sidebar/pinAnnouncer';
 import { PinMark } from './pin-mark';
 import { useCustomizePins } from './useCustomizePins';
@@ -27,7 +30,7 @@ export default function UnpinHeaderAction({ id }: { id: string }) {
         className="customize-unpin"
         onClick={(event) => {
           const heading = event.currentTarget
-            .closest('.page__header')
+            .closest(`.${PAGE_HEADER_CLASS}`)
             ?.querySelector<HTMLElement>('h1');
           if (heading) {
             heading.tabIndex = -1;

@@ -66,6 +66,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ setDockState: vi.fn() }),
 }));
 
+import { PAGE_HEADER_CLASS } from '../components/page-frame';
 import { PinAnnouncer } from '../components/project-sidebar/pinAnnouncer';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
@@ -299,7 +300,7 @@ describe('the header’s Unpin from sidebar', () => {
     const user = userEvent.setup();
     render(
       <Account pins={['providers']}>
-        <div className="page__header">
+        <div className={PAGE_HEADER_CLASS}>
           <h1>Providers</h1>
           <UnpinHeaderAction id="providers" />
         </div>
