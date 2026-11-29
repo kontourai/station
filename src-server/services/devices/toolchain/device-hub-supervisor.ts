@@ -530,7 +530,8 @@ export class DeviceHubSupervisor {
     );
     const ffmpeg = await this.#ffmpeg();
     if (sdk === running.androidSdk && ffmpeg === running.ffmpeg) return false;
-    // Re-read: a stop, restart or crash during the ffmpeg lookup wins.
+    // Re-read: a stop, restart or crash during the ffmpeg lookup wins, so of
+    // several concurrent callers only the first restarts the hub.
     if (this.#running !== running || this.#starting) return false;
     try {
       return this.#options.mayRestartForSdkChange?.() === true;
@@ -539,16 +540,10 @@ export class DeviceHubSupervisor {
     }
   }
 
-  /** One reconsideration at a time, so concurrent callers restart once. */
-  #reconsidering: Promise<DeviceHubConnection> | undefined;
-
-  #reuseOrRestart(live: DeviceHubConnection): Promise<DeviceHubConnection> {
-    this.#reconsidering ??= this.#launchInputsChangedWhileIdle()
-      .then((changed) => (changed ? this.restart() : live))
-      .finally(() => {
-        this.#reconsidering = undefined;
-      });
-    return this.#reconsidering;
+  async #reuseOrRestart(
+    live: DeviceHubConnection,
+  ): Promise<DeviceHubConnection> {
+    return (await this.#launchInputsChangedWhileIdle()) ? this.restart() : live;
   }
 
   async #ffmpeg(): Promise<string | null> {
