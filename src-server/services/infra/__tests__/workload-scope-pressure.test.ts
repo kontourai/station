@@ -3,6 +3,7 @@
  * protection in workload scopes (#5081), against the real launcher with a
  * fake systemd manager, a fake cgroup tree and a fake /proc.
  */
+import { createHook } from 'node:async_hooks';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -305,6 +306,44 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
     expect(workloadScopeOomKills.add).toHaveBeenCalledTimes(1);
   });
 
+  test('unchanged quiet scopes use only the OOM counter read between pressure samples', async () => {
+    await start();
+    let now = 1_000_000;
+    __workloadTestHooks.setClock({ now: () => now });
+    const { scope } = await launchScope();
+    await memory(scope, { currentMiB: 100 });
+    await __workloadTestHooks.pollOomKills();
+    for (let second = 0; second < 60; second++) {
+      now += 1_000;
+      await __workloadTestHooks.pollOomKills();
+    }
+
+    let fileRequests = 0;
+    const hook = createHook({
+      init(_id, type) {
+        if (type === 'FSREQPROMISE') fileRequests++;
+      },
+    }).enable();
+    try {
+      for (let poll = 0; poll < 4; poll++) {
+        now += 1_000;
+        await __workloadTestHooks.pollOomKills();
+      }
+    } finally {
+      hook.disable();
+    }
+    // One small readFile per poll. Allow four libuv requests per read for
+    // open, stat, read and close, independent of disk speed.
+    expect(fileRequests).toBeGreaterThanOrEqual(4);
+    expect(fileRequests).toBeLessThanOrEqual(16);
+
+    await memory(scope, { currentMiB: 900 });
+    now += 1_000;
+    await __workloadTestHooks.pollOomKills();
+    expect(messages(log.warn, PRESSURE_WARNING)).toHaveLength(1);
+    await closeChildWorkload(LEADER);
+  });
+
   test('near-cap pressure is reported once on entering and once on leaving', async () => {
     await start();
     const { scope, unit } = await launchScope('thread-pressure');
@@ -426,6 +465,39 @@ describe('workload scope memory visibility (fake cgroup and /proc)', () => {
     await __workloadTestHooks.pollOomKills();
     expect(notices).toHaveLength(3);
     expect(messages(log.warn, PRESSURE_WARNING)).toHaveLength(2);
+    await closeChildWorkload(LEADER);
+  });
+
+  test('an engine reports pressure again after sustained relief during the cooldown', async () => {
+    await start();
+    let now = 1_000_000;
+    __workloadTestHooks.setClock({ now: () => now });
+    const { launch, scope } = await launchScope('thread-pressure-reentry');
+    const notices: ChildWorkloadNotice[] = [];
+    launch.watchNotices?.((notice) => notices.push(notice));
+    await processes(scope, [{ pid: LEADER, name: 'claude', rssMiB: 240 }]);
+    await memory(scope, { currentMiB: 900 });
+    await __workloadTestHooks.pollOomKills();
+
+    await memory(scope, { currentMiB: 300 });
+    for (let second = 0; second < 22; second++) {
+      now += 1_000;
+      await __workloadTestHooks.pollOomKills();
+    }
+    expect(notices.map(({ kind }) => kind)).toEqual([
+      'pressure-enter',
+      'pressure-exit',
+    ]);
+
+    await memory(scope, { currentMiB: 950 });
+    now += 1_000;
+    await __workloadTestHooks.pollOomKills();
+    expect(notices.map(({ kind }) => kind)).toEqual([
+      'pressure-enter',
+      'pressure-exit',
+      'pressure-enter',
+    ]);
+    expect(notices[2]).toMatchObject({ workingSetBytes: 950 * MIB });
     await closeChildWorkload(LEADER);
   });
 

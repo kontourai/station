@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { beginSyncWork, endSyncWork } from '../utils/sync-work-timing.js';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { streamSSE as honoStreamSSE } from 'hono/streaming';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../constants.js';
@@ -92,16 +93,21 @@ export function sseKeepalive(
 ): () => void {
   let pending = false;
   const timer = setInterval(() => {
-    if (pending || stream.aborted || stream.closed) return;
-    pending = true;
-    stream
-      .writeSSE(SSE_KEEPALIVE_FRAME)
-      .catch((error: unknown) => {
-        options.onWriteError?.(error);
-      })
-      .finally(() => {
-        pending = false;
-      });
+    const startedAt = beginSyncWork();
+    try {
+      if (pending || stream.aborted || stream.closed) return;
+      pending = true;
+      stream
+        .writeSSE(SSE_KEEPALIVE_FRAME)
+        .catch((error: unknown) => {
+          options.onWriteError?.(error);
+        })
+        .finally(() => {
+          pending = false;
+        });
+    } finally {
+      endSyncWork('timer.sse-keepalive', startedAt);
+    }
   }, intervalMs);
   const stop = (): void => {
     clearInterval(timer);

@@ -5401,9 +5401,10 @@ engine launch names, which the [workload routes](../../src-server/routes/system/
 and the [workload_status tool](../../src-server/tools/station-control-workload-tools.ts)
 read from cgroup v2 files, including each scope's kernel `oom_kill` count
 (scopes launch with `OOMPolicy=continue`, so a command, not the engine, is
-normally killed). The launcher's 1 s poll logs each kill as it sees it with
-the scope's largest processes, reports near-cap memory pressure on entering
-and leaving it, and raises engine commands' `oom_score_adj` above the
+normally killed). The launcher polls in bounded batches with a one-second
+delay between passes and logs newly observed kills with the scope's largest
+processes. It samples pressure less often for scopes well below their limits,
+reports pressure transitions, and raises engine commands' `oom_score_adj` above the
 active engine baseline. Orchestration raises the engine leader's score at
 turn settlement and restores it at turn start. The workload status reads
 report the slice's configured aggregate `MemoryMax`.

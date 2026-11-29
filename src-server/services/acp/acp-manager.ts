@@ -6,6 +6,7 @@ import {
   acpApprovalControl,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type ACPFirstHandshakeListener,
   addACPManagerConnection,
@@ -80,7 +81,14 @@ export class ACPManager {
     if (!this.periodicProbesStarted || this.probes.size === 0) {
       this.clearProbeTimer();
     } else {
-      this.probeTimer ??= setInterval(() => void this.runProbes(), 60_000);
+      this.probeTimer ??= setInterval(() => {
+        const startedAt = beginSyncWork();
+        try {
+          void this.runProbes();
+        } finally {
+          endSyncWork('timer.acp-probe-sweep', startedAt);
+        }
+      }, 60_000);
     }
   }
 

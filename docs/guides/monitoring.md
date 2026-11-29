@@ -1550,6 +1550,13 @@ CPU time and few faults point at a call that blocked without computing, or at a
 host that ran other work. The warning is written about 250 ms after the window
 ends, so it includes GC pauses that Node reports late.
 
+`topContributors` lists up to five instrumented subsystems in descending
+order of synchronous wall time during the window. Nested timers credit their
+recorded work to the inner subsystem. SQLite calls longer than 5 ms are
+grouped by code location and operation with no SQL or parameter values in
+the warning. These totals can include blocking I/O and cover only instrumented
+code.
+
 The cost counter has USD semantics in its producer but no declared instrument
 unit. Token counters likewise have no explicit unit property.
 

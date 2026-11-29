@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduler } from 'node:timers/promises';
@@ -4580,11 +4582,16 @@ export class OrchestrationService {
       this.options.idleSessionParkAfterMs ?? IDLE_SESSION_PARK_AFTER_MS;
     if (parkAfterMs > 0) {
       this.idleSweepTimer = setInterval(() => {
-        void this.sweepIdleSessions().catch((error) => {
-          this.options.logger.warn('Idle session sweep failed', {
-            error: errorMessage(error),
+        const startedAt = beginSyncWork();
+        try {
+          void this.sweepIdleSessions().catch((error) => {
+            this.options.logger.warn('Idle session sweep failed', {
+              error: errorMessage(error),
+            });
           });
-        });
+        } finally {
+          endSyncWork('timer.idle-session-sweep', startedAt);
+        }
       }, this.options.idleSessionSweepMs ?? IDLE_SESSION_SWEEP_MS);
       this.idleSweepTimer.unref?.();
     }
@@ -18412,11 +18419,17 @@ export class OrchestrationService {
         event.eventId,
         true,
       );
-    const projectedEvent = this.observeCommittedEvent(
-      event,
-      committed,
-      quarantined,
-    );
+    const startedAt = beginSyncWork();
+    let projectedEvent: CanonicalRuntimeEvent;
+    try {
+      projectedEvent = this.observeCommittedEvent(
+        event,
+        committed,
+        quarantined,
+      );
+    } finally {
+      endSyncWork('events.projection', startedAt);
+    }
     if (!isCoalescableDelta(event))
       this.sessionExecutionCoordinator.observe(projectedEvent);
     const turnSettled =

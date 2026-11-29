@@ -9,6 +9,7 @@ import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { acpTerminalFactsHandler } from '../../providers/adapters/acp-terminal-facts.js';
 import { acpProbeCleanupRetention } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import type { Logger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import { installEngineHostAuthResponders } from '../engine-host-auth/responder.js';
@@ -1397,30 +1398,35 @@ export class ACPProbe {
    * failed write costs only that exclusion, never the probe.
    */
   private rememberProbeSession(sessionId: string, persist: boolean): void {
-    if (persist && !this.probeSessionLedgerLoaded) {
-      this.probeSessionLedgerLoaded = true;
-      for (const id of readProbeSessionIds(this.probeSessionLedger()))
-        this.mintedProbeSessionIds.add(id);
-    }
-    const known = this.mintedProbeSessionIds.has(sessionId);
-    this.mintedProbeSessionIds.delete(sessionId);
-    this.mintedProbeSessionIds.add(sessionId);
-    // Bounded: the oldest ids are the ones an agent has most likely dropped.
-    while (this.mintedProbeSessionIds.size > MAX_REMEMBERED_PROBE_SESSIONS) {
-      const oldest = this.mintedProbeSessionIds.values().next().value;
-      if (oldest === undefined) break;
-      this.mintedProbeSessionIds.delete(oldest);
-    }
-    if (!persist || known) return;
+    const startedAt = beginSyncWork();
     try {
-      writeProbeSessionIds(this.probeSessionLedger(), [
-        ...this.mintedProbeSessionIds,
-      ]);
-    } catch (error) {
-      this.logger.warn('ACPProbe could not remember its probe session', {
-        err: error,
-        id: this.config.id,
-      });
+      if (persist && !this.probeSessionLedgerLoaded) {
+        this.probeSessionLedgerLoaded = true;
+        for (const id of readProbeSessionIds(this.probeSessionLedger()))
+          this.mintedProbeSessionIds.add(id);
+      }
+      const known = this.mintedProbeSessionIds.has(sessionId);
+      this.mintedProbeSessionIds.delete(sessionId);
+      this.mintedProbeSessionIds.add(sessionId);
+      // Bounded: the oldest ids are the ones an agent has most likely dropped.
+      while (this.mintedProbeSessionIds.size > MAX_REMEMBERED_PROBE_SESSIONS) {
+        const oldest = this.mintedProbeSessionIds.values().next().value;
+        if (oldest === undefined) break;
+        this.mintedProbeSessionIds.delete(oldest);
+      }
+      if (!persist || known) return;
+      try {
+        writeProbeSessionIds(this.probeSessionLedger(), [
+          ...this.mintedProbeSessionIds,
+        ]);
+      } catch (error) {
+        this.logger.warn('ACPProbe could not remember its probe session', {
+          err: error,
+          id: this.config.id,
+        });
+      }
+    } finally {
+      endSyncWork('acp.probe-session-bookkeeping', startedAt);
     }
   }
 

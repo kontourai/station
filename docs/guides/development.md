@@ -515,7 +515,7 @@ decides which), and keeps systemd's own `systemdResult` (`success` under
 `continue`). Its `oomKillsSource` is `close` for the exact read before the
 stop, or `last-poll` when systemd had already collected the scope (a terminal
 whose shell exited on hangup, since only engine scopes have holders): then a
-kill in the scope's final second can be missing.
+kill after the last poll can be missing.
 
 The same poll logs every rise in a running scope's count at once, as "A
 process in a workload scope was killed for memory", for every engine and
@@ -531,6 +531,13 @@ names the culprit. `GET /api/system/workload` keeps the latest snapshot as
 `lastOomKillProcesses`. The `station.workload.scope.oom_kills` metric counts
 each kill once, `source: live` when a poll saw it and `close` when only the
 close-time read did.
+
+The monitor checks live OOM counters and leader identity in batches, with a
+one-second delay after each pass. A scope qualifies for five-second pressure
+sampling after 60 seconds of consecutive samples with no active pressure and
+a raw memory charge more than five percentage points below the warning
+threshold. A new OOM kill prompts an immediate pressure sample and restarts
+the quiet window.
 
 A scope is near its limit when its working set, `memory.current` less
 `memory.stat` `inactive_file`, reaches `STATION_WORKLOAD_PRESSURE_PERCENT` of
