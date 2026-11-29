@@ -625,8 +625,8 @@ opens a point-anchored row menu (Pin to top / Unpin, View details, Copy
 chat/session/task ID, and triage actions), mobile selection adds Pin/Unpin and
 single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
 inbox (waking a snoozed row on pin and preserving folded families and attention
-counts). Mark done is one
-verb over three records: with Open and Settled inbox enabled it settles an
+counts). Settling a pinned conversation moves it to Settled, and reopening
+it returns it to Pinned. Mark done is one verb over three records: with Open and Settled inbox enabled it settles an
 eligible conversation (the person's resolution, across devices) and hides a
 third-party Session per person on the host; otherwise, and for work still
 running or waiting on the person, it dismisses on this device. None of them

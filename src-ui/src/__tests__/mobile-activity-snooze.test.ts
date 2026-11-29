@@ -248,6 +248,20 @@ describe('Open and Settled conversation responsibility', () => {
       ),
     ).toEqual([entry]);
   });
+  it('moves a pinned conversation to Settled and restores its pin on reopen', () => {
+    const entry = item({ id: 'pinned', conversationId: 'saved-chat' });
+    const pins = { pinned: { pinnedAt: now } };
+    const grouped = (resolution: ReadonlySet<string>) =>
+      groupMobileActivity([entry], now, {}, undefined, resolution, pins);
+
+    const settled = grouped(new Set(['saved-chat']));
+    expect(membersOf(settled, 'settled')).toEqual([entry]);
+    expect(membersOf(settled, 'pinned')).toEqual([]);
+
+    const reopened = grouped(new Set());
+    expect(membersOf(reopened, 'settled')).toEqual([]);
+    expect(membersOf(reopened, 'pinned')).toEqual([entry]);
+  });
   it('uses closed Task state for settlement, while active work and snoozes stay actionable', () => {
     const entries = [
       item({
