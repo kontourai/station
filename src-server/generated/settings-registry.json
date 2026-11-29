@@ -359,6 +359,15 @@
       "configKey": "mobileDeviceHubUrl"
     },
     {
+      "id": "android-sdk-location",
+      "label": "Android SDK location",
+      "help": "Station lists and starts Android emulators with the SDK in this folder. A change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=android-sdk-location",
+      "configKey": "androidSdkPath"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",

@@ -472,7 +472,8 @@ describe('Android SDK location from Station settings', () => {
     expect(
       deviceHubEnvironment(source, {
         platform: 'linux',
-        exists: () => true,
+        // The default location exists, so only the configured choice stops it.
+        exists: (path) => path !== missing,
         configuredAndroidSdk: missing,
       }),
     ).toEqual(source);
