@@ -73,12 +73,12 @@ On a phone: The same page in one column.
 
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. _(layout; slice 5.14)_
-3. **"Every weekday at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. _(copy; slice 5.14)_
+3. **"Weekdays at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. Amended while building: the page uses the list's schedule sentence, so the same rule reads the same everywhere. _(copy; slice 5.14)_
 4. **The next five runs.** They come from the existing schedule preview. _(layout; slice 5.14)_
 5. **"What it does" shows the prompt verbatim.** _(layout; slice 5.14)_
 6. **A run strip (16 runs) and a legend.** They come from the job's run log. _(layout; slice 5.14)_
-7. **Each run links to its chat or task.** Today no run links to the chat it ran in. A dedicated target is one chat for every run, so the link must land on that run's turn. Anchoring a turn by client turn id needs a backend check. _(new screen state, backend check first; slice 5.14)_
-8. **Skipped runs say why, in plain words.** The reason comes from the skipped-as-late record and the 6 hour lateness cutoff. _(layout; slice 5.14)_
+7. **Each run links to its chat or task.** Today no run links to the chat it ran in. "Open in chat" opens the chat the run was sent to; a dedicated target is one chat for every run, so landing on that run's own turn is follow-up chat work. Amended while building: transcript messages do not carry the run's client turn id and the chat reader anchors only agent-to-agent requests, so a run opens its chat, not its turn. _(new screen state; slice 5.14)_
+8. **Skipped runs say why, in plain words.** The reason comes from the skipped-as-late record and the 6 hour lateness cutoff. A skipped run says it was more than 6 hours late. Amended while building: Station records the lateness, not its cause, so the page does not say Station was off. _(layout; slice 5.14)_
 9. **"Who runs it": agent, engine and model, where results go, and "Asks first, like any chat".** Runs go through the chat's approvals. Today's form says "Each run is a message in the chat, with its approvals". _(layout; slice 5.14)_
 10. **Two plain lines under "Who runs it": it pauses itself after 5 runs in a row that didn't work, and skips a run more than 6 hours late.** These are two real behaviours. Both are confirmed in code. There is no per-run limit in v1, by decision. _(copy; slice 5.14)_
 
@@ -105,11 +105,11 @@ On a phone: A full-screen sheet with Cancel and Create pinned at the bottom. Tod
 
 On a phone: The same page in one column.
 
-1. **A notice: "Paused itself after 5 runs in a row that didn't work", with the shared reason in plain words.** Today the list shows "off" plus a toast. _(new screen state, server work; slice 5.14)_
-2. **One next step that fixes the cause: "Sign in to Codex", which goes to Customize › Engines.** The agent's runnability reason already exists. _(layout; slice 5.14)_
+1. **A notice: "Paused itself after 5 runs in a row that didn't work", with the shared reason in plain words.** Today the list shows "off" plus a toast. Its second line quotes the reason the runs shared as Station recorded it ("All 5 ended the same way: …"), or says they ended in different ways. Amended while building: a run's failure is stored only as recorded text, and putting it in plain words is the failure-reason map's job, so the page quotes it instead of paraphrasing it. When the reason is absent for any other cause (an older pause, or runs that recorded no reason) it says "Each run below says what Station recorded." _(new screen state, server work; slice 5.14)_
+2. **One next step that fixes the cause: "Sign in to Codex", which goes to Customize › Engines.** The agent's runnability reason already exists. When Station's sign-in record for the agent's engine says it is signed out, the step reads "Sign in to {engine}" and opens that engine in Customize › Engines; otherwise it is the agent's own repair ("Enable Codex", "Set up Codex"), and there is no step when the agent can run. Amended while building: runnability has no signed-out kind, so the signed-out case is read from the engine's sign-in record, and every other cause keeps its own verb. _(layout; slice 5.14)_
 3. **Resume sits where Pause was.** It is the same enable call. _(layout; slice 5.14)_
-4. **The engine flag "Not signed in" in "Who runs it", with the two real behaviours under it.** _(layout; slice 5.14)_
-5. **Each failed run, with its reason on one line.** _(layout; slice 5.14)_
+4. **The engine flag in "Who runs it", with the two real behaviours under it.** It reads "Not signed in" when the engine's sign-in record says so, "Turned off" for a turned-off engine, and otherwise the agent's runnability reason on its own line. Amended while building: only those two causes have a short, true name. _(layout; slice 5.14)_
+5. **Each failed run, with its reason on one line.** A run in a chat links to that chat. A failed run in a project has no link: the run records its error, not the Task it may have started. Amended while building: linking it needs the Task recorded on the run, which waits for project schedules to leave preview (slice 5.15). _(layout; slice 5.14)_
 
 ### `automations-inbox-06` Chat proposes an automation
 
@@ -123,7 +123,7 @@ On a phone: The same card in one column.
 
 ### `automations-inbox-07` Delete an automation
 
-On a phone: A sheet.
+On a phone: Station's shared confirmation dialog at full width, with Pause instead kept. Amended while building: Station's dialogs share one component, which is a full-width panel on a phone, and the phone render had dropped Pause instead only for room.
 
 1. **It names what happens: "It won't run again. Its chat and past results stay where they are."** Whether deleting a job keeps its conversation needs a backend check. _(copy, backend check first; slice 5.14)_
 2. **"Pause instead" is the reversible alternative.** Deleting cannot be undone. Pausing can. _(layout; slice 5.14)_
@@ -183,7 +183,7 @@ On a phone: The same sheet.
 | Schedule preview and next runs | Keep | Made more prominent. Real and reassuring. |
 | Stat tiles (Scheduler, Jobs, Success rate, Total runs) | Remove | They answer nothing. Health becomes a notice. |
 | Calendar tab | Simplify | Becomes the 7-day strip on the list. Same week forecast as the tab ([#5332](https://github.com/kontourai/station/pull/5332), part of [#565](https://github.com/kontourai/station/issues/565)), starting today, no extra tab and no display time zone picker. |
-| Executions tab | Remove | Runs move to each automation's page ([#5467](https://github.com/kontourai/station/issues/5467), slice 5.14), and failures go to the Inbox. It was a duplicate view of the run history each automation already shows ([#5332](https://github.com/kontourai/station/pull/5332), part of [#565](https://github.com/kontourai/station/issues/565)). A link to one run still opens that automation's history in its row. Gone with the tab and not offered elsewhere: one history across all automations, the success rate, filtering runs by status, and the display time zone picker. |
+| Executions tab | Remove | Runs move to each automation's page ([#5467](https://github.com/kontourai/station/issues/5467), slice 5.14), and failures go to the Inbox. It was a duplicate view of the run history each automation already shows ([#5332](https://github.com/kontourai/station/pull/5332), part of [#565](https://github.com/kontourai/station/issues/565)). A link to one run opens that automation's page at that run. Amended while building: the automation's page replaced the row expansion. Gone with the tab and not offered elsewhere: one history across all automations, the success rate, filtering runs by status, and the display time zone picker. |
 | Pause (status-cell toggle) | Keep | Made visible as Pause and Resume. It is real but undiscoverable. |
 | Run now, Duplicate, Delete | Keep |  |
 | Name as a slug | Simplify | A display name, with the slug hidden. The slug is technical and blocks rename. |
@@ -230,7 +230,7 @@ On a phone: The same sheet.
 | 7-day strip | layout | The week data already exists. |
 | Run-outcome strip in the list | server work | New server data: the last 12 outcomes per job in the list read (`recentOutcomes`). |
 | Automation page route | new screen state |  |
-| Run linking to its turn in a dedicated chat | new screen state | Needs a backend check: anchoring by the run's client turn id. |
+| Run linking to its turn in a dedicated chat | new screen state | Follow-up after slice 5.14: project the run's client turn id (`scheduler:<runId>`) onto transcript messages and add a turn anchor to the chat reader. Amended while building: 5.14 ships "Open in chat" to the chat. |
 | "Paused itself" versus paused by you | server work | Derived in the list read (`pausedItself`) from the repeated-failure pause Station already records and the resume that resets it. |
 | Per-run limit for scheduled jobs (later, not v1) | server work | Specified only on the screen recorded for a later release. Reuses the existing budget type, plus new UI. |
 | "Last run used" meters (later, not v1) | server work | New server data: usage recorded by turn. Needs a backend check. |
