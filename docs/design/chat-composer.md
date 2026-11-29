@@ -559,6 +559,16 @@ captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
 promoting this preview.
 
+The shared [start composer](../../src-ui/src/components/chat-start/StartComposer.tsx)
+fits compact drafts to their content, with a 44px minimum and a five-line cap;
+longer drafts scroll inside the field. Width changes and font loading refit the
+draft without resetting its text, selection or focus. Supporting browsers use
+native content sizing; other engines retain the measured textarea fitter with
+width and font lifecycle observation. The full-size composer keeps its existing
+resizable editor. Browser resize coverage lives in
+[`task-first-home.spec.ts`](../../tests/task-first-home.spec.ts); the simulated
+fallback cases do not establish physical-device or native-shell qualification.
+
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.
 Files & connections holds source controls and the **Where Agent work starts**

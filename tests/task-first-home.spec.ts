@@ -2199,6 +2199,107 @@ test.describe('Task-first Home (#332, mocked)', () => {
   });
 });
 
+for (const colorScheme of ['dark', 'light'] as const) {
+  for (const sizing of ['native', 'simulated fallback'] as const) {
+    test(`compact Home draft fits viewport changes with ${sizing} sizing in ${colorScheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme });
+      if (sizing === 'simulated fallback') {
+        await page.addInitScript(() => {
+          const supports = CSS.supports.bind(CSS);
+          CSS.supports = (property: string, value?: string) =>
+            property === 'field-sizing'
+              ? false
+              : value === undefined
+                ? supports(property)
+                : supports(property, value);
+        });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await mockTaskFirstHome(page, { historyCount: 1000 });
+      await page.goto('/');
+      const composer = page
+        .getByRole('form', { name: 'Start work' })
+        .getByRole('textbox', { name: 'What would you like done?' });
+      await expect(composer).toBeVisible();
+      if (sizing === 'simulated fallback') {
+        await page.addStyleTag({
+          content:
+            '.start-composer--compact .start-composer__input { field-sizing: fixed; }',
+        });
+      }
+      const draft =
+        'Keep this draft while I browse recent work, and preserve every visible line as I rotate my phone.';
+      await composer.fill(draft);
+      await composer.press('Home');
+      await composer.press('Shift+End');
+      const selection = await composer.evaluate(
+        (field: HTMLTextAreaElement) => ({
+          start: field.selectionStart,
+          end: field.selectionEnd,
+          direction: field.selectionDirection,
+        }),
+      );
+      for (const width of [1440, 390, 844, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(composer).toHaveValue(draft);
+        await expect(composer).toBeFocused();
+        await expect
+          .poll(() =>
+            composer.evaluate(
+              (field: HTMLTextAreaElement) =>
+                field.scrollHeight - field.clientHeight,
+            ),
+          )
+          .toBeLessThanOrEqual(1);
+        expect(
+          await composer.evaluate((field: HTMLTextAreaElement) => ({
+            start: field.selectionStart,
+            end: field.selectionEnd,
+            direction: field.selectionDirection,
+          })),
+        ).toEqual(selection);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth + 1,
+          ),
+        ).toBe(true);
+        if (width === 390 || width === 844) {
+          await testInfo.attach(`compact-draft-${width}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          });
+        }
+      }
+      await composer.fill('A visible line\n'.repeat(12));
+      await expect
+        .poll(() =>
+          composer.evaluate((field: HTMLTextAreaElement) => {
+            const style = getComputedStyle(field);
+            const fiveLines =
+              Number.parseFloat(style.lineHeight) * 5 +
+              Number.parseFloat(style.paddingTop) +
+              Number.parseFloat(style.paddingBottom);
+            return Math.abs(field.clientHeight - fiveLines);
+          }),
+        )
+        .toBeLessThanOrEqual(1);
+      await composer.press('ControlOrMeta+End');
+      await expect
+        .poll(() => composer.evaluate((field) => field.scrollTop))
+        .toBeGreaterThan(0);
+      await composer.fill('');
+      await expect
+        .poll(async () => (await composer.boundingBox())?.height)
+        .toBe(44);
+      await expect(composer).toBeFocused();
+    });
+  }
+}
+
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
