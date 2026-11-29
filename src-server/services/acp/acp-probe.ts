@@ -868,7 +868,22 @@ export class ACPProbe {
     if (this.disposed) return false;
     if (this.probeFlight) {
       if (initiator === 'request' && this.warmBackgroundProbeInFlight) {
-        return false;
+        // A request waits only its own budget for the longer background
+        // check, so Retry reports a check that answers in time, and never
+        // holds a client past its deadline.
+        const flight = this.probeFlight;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            flight,
+            new Promise<false>((resolve) => {
+              timer = setTimeout(() => resolve(false), this.operationTimeoutMs);
+              timer.unref?.();
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       }
       return this.probeFlight;
     }

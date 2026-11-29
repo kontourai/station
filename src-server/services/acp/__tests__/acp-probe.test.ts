@@ -2556,7 +2556,7 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
     }
   });
 
-  test('a request does not wait for a warm background session check', async () => {
+  test('a request waits only its own budget for a warm background session check', async () => {
     vi.useFakeTimers();
     const { proc, start } = makeProcess();
     const probe = makeProbe(proc);
@@ -2574,14 +2574,38 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
         requestResult = ok;
       });
       await vi.advanceTimersByTimeAsync(0);
+      expect(requestResult).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1_001);
+      // The request's own budget ran out first; the background check goes on.
       expect(requestResult).toBe(false);
       await request;
-
-      await vi.advanceTimersByTimeAsync(1_001);
       expect(proc.destroy).toHaveBeenCalledTimes(1);
       session.resolve({ sessionId: 'warm-session' });
       await expect(background).resolves.toBe(true);
       expect(proc.destroy).toHaveBeenCalledTimes(2);
+    } finally {
+      await probe.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  test('a request reports a warm background session check that answers within its budget', async () => {
+    vi.useFakeTimers();
+    const { proc, start } = makeProcess();
+    const probe = makeProbe(proc);
+    try {
+      start.resolve({ protocolVersion: 1, agentCapabilities: {} });
+      await expect(probe.probe('background')).resolves.toBe(true);
+
+      const session = deferred<Awaited<ReturnType<typeof proc.newSession>>>();
+      proc.newSession.mockReturnValueOnce(session.promise);
+      const background = probe.probe('background');
+      await vi.advanceTimersByTimeAsync(0);
+      const request = probe.probe('request');
+      await vi.advanceTimersByTimeAsync(500);
+      session.resolve({ sessionId: 'warm-session' });
+      await expect(request).resolves.toBe(true);
+      await expect(background).resolves.toBe(true);
     } finally {
       await probe.dispose();
       vi.useRealTimers();
