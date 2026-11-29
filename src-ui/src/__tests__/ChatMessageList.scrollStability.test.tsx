@@ -566,6 +566,37 @@ describe('content that grows after the pin', () => {
     },
   );
 
+  test('late row growth follows the tail after successive one-pixel viewport clamps', () => {
+    const { scroller, geometry } = renderList();
+    let scrollTop = 1_600;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (top: number) => {
+        scrollTop = Math.max(
+          0,
+          Math.min(top, geometry.scrollHeight - geometry.clientHeight),
+        );
+      },
+    });
+    fireEvent.scroll(scroller);
+    geometry.clientHeight = 404;
+    deliverResize(scroller);
+    expect(scroller.scrollTop).toBe(1_596);
+    geometry.clientHeight = 405;
+    scroller.scrollTop = 1_595;
+    fireEvent.scroll(scroller);
+    geometry.clientHeight = 406;
+    scroller.scrollTop = 1_594;
+    geometry.scrollHeight = 2_147;
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(1_741);
+    expect(scrollToBottomButton()).toBeNull();
+    deliverResize(scroller.querySelector('.chat-message-anchor')!);
+    expect(scroller.scrollTop).toBe(1_741);
+    expect(scrollToBottomButton()).toBeNull();
+  });
+
   test('a reader keeps their row when a row above it grows', () => {
     const { scroller, geometry } = renderList();
     readerScrollsTo(scroller, 350);
