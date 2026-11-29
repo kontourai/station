@@ -805,7 +805,8 @@ Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step. **Add a project** and
 **Connect something else** go on from there.
 
-**About you** is optional and lives in **Settings**. Station adds what you pick
+**About you** is optional and lives in **Settings**. Each choice saves as you make
+it, and **Clear answers** removes them. Station adds what you pick
 to the context of chats on its own engine. Unanswered questions add no profile,
 and external engines build their own context.
 
