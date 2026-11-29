@@ -288,7 +288,7 @@ function settles(
  */
 function settlesCutOff(item = runningChild) {
   const [first] = settles('The review stops mid-sentence and', item);
-  if (!first || first.event.method !== 'child-work.updated')
+  if (first?.event.method !== 'child-work.updated')
     throw new Error('the settle fixture changed shape');
   const delta = first.event.delta;
   if (delta.kind !== 'settle') throw new Error('expected a settle');
