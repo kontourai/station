@@ -2125,8 +2125,10 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
     within(dock).getByRole('textbox', { name: 'What would you like done?' }),
     { target: { value: 'From Home, edited in the dock' } },
   );
+  // The text, and whether the draft holds attachments (it holds none).
   expect(onDraftChange).toHaveBeenLastCalledWith(
     'From Home, edited in the dock',
+    false,
   );
 });
 
