@@ -228,7 +228,11 @@ export function ChildChatNavigation({
             <ConversationConnectionProvider
               value={{ ...entry.connection, record: { readOnly: true } }}
             >
-              <div className="child-chat-pane__origin">
+              <div
+                className="child-chat-pane__origin"
+                // In the dock the header's breadcrumb is the way back.
+                hidden={dockOutlet}
+              >
                 <Button variant="ghost" onClick={() => pop(index)}>
                   <ArrowLeftGlyph /> Subagent of{' '}
                   {index === 0 ? title : entries[index - 1].title}
