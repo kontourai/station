@@ -74,7 +74,7 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
                 <p>Some database files could not be inspected.</p>
               )}
               {report.data.stores.length === 0 && (
-                <Empty variant="compact" label="No database files found" />
+                <Empty variant="compact" label="Station found no database files" />
               )}
               {report.data.stores.map((store) => (
                 <details key={store.path}>
@@ -128,7 +128,7 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
                 {report.data.largestSessions === null ? (
                   <p>Session estimates unavailable.</p>
                 ) : report.data.largestSessions.length === 0 ? (
-                  <p>No stored Session events.</p>
+                  <p>Station has stored no Session events yet.</p>
                 ) : (
                   <ul>
                     {report.data.largestSessions.map((session) => (

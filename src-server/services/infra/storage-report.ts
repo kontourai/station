@@ -51,6 +51,7 @@ function scan(home: string, detailed: boolean): Promise<StorageReport> {
       env: childProcessEnvironment(),
       execArgv: [],
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      windowsHide: true,
     },
   );
   return new Promise((done) => {
