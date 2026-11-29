@@ -786,6 +786,11 @@ export class AgentService {
     const plugin = agentPluginOwner(homeDir, slug);
     if (!plugin || !updates.tools || typeof updates.tools !== 'object') return;
     const requested = updates.tools as NonNullable<AgentSpec['tools']>;
+    if (
+      typeof requested.stationInstructions === 'boolean' &&
+      Object.keys(requested).length === 1
+    )
+      return;
     const effective = await this.configLoader.loadAgent(slug);
     const stored = JSON.parse(
       readFileSync(join(homeDir, 'agents', slug, 'agent.json'), 'utf-8'),

@@ -393,7 +393,10 @@ export function composeStationInstructions(
   }
 
   if (sections.length === 0) return undefined;
-  const text = sections.map((s) => s.text).join('\n\n');
+  const text = [
+    "This is Station's guidance. If the person's explicit instruction conflicts with it, follow the person.",
+    ...sections.map((section) => section.text),
+  ].join('\n\n');
   assertStationInstructionBounds(sections, text);
   const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
   return { sections, text, digest };

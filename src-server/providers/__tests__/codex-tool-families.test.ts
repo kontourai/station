@@ -238,7 +238,6 @@ function resolverFor(h: ReturnType<typeof harness>, codexBound = false) {
           } as ToolDef)
         : null,
     resolveSkillDir: async () => null,
-    stationInstructionsEnabled: () => true,
     codexBoundToolsEnabled: () => codexBound,
     codexToolFamiliesAdmitted: (threadId) =>
       h.adapter.toolFamiliesAdmitted(threadId),

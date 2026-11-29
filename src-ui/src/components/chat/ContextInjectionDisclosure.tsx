@@ -1,4 +1,7 @@
-import type { TurnProvenanceContextInjection } from '@kontourai/station-contracts/turn-provenance-context';
+import type {
+  TurnProvenanceContextInjection,
+  TurnProvenanceStationInstructions,
+} from '@kontourai/station-contracts/turn-provenance-context';
 import { useId, useState } from 'react';
 import './ContextInjectionDisclosure.css';
 
@@ -96,6 +99,49 @@ function contextBlocks(record: TurnProvenanceContextInjection): ContextBlock[] {
  * the server's byte-derived estimate and therefore always carry `~`; this UI
  * never upgrades them into tokenizer measurements or a model-window claim.
  */
+function StationInstructions({
+  instructions,
+}: {
+  instructions: TurnProvenanceStationInstructions;
+}) {
+  if (instructions.channel === 'none') {
+    return (
+      <span>
+        {instructions.reason === 'agent-disabled'
+          ? 'Off for this Agent'
+          : 'Station tool guidance is unavailable for the OpenCode connection.'}
+      </span>
+    );
+  }
+  const delivery =
+    instructions.delivered === undefined
+      ? 'Delivery unconfirmed'
+      : instructions.delivered
+        ? 'Delivery confirmed'
+        : 'Withheld';
+  return (
+    <div>
+      <div>
+        {delivery} · {instructions.bytes} bytes · Version {instructions.version}
+      </div>
+      <div>
+        {instructions.channel === 'first-turn'
+          ? 'First message'
+          : 'System prompt append'}
+        {' · '}
+        {instructions.sections.join(', ')}
+      </div>
+      <div>Digest {instructions.digest}</div>
+      <details>
+        <summary>View instruction text</summary>
+        <pre className="context-injection__instructions">
+          {instructions.text}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
 export function ContextInjectionDisclosure({
   contextInjection,
 }: ContextInjectionDisclosureProps) {
@@ -108,7 +154,9 @@ export function ContextInjectionDisclosure({
   // `unavailable` slot, which means nothing was recorded either way. The host
   // only renders this component for `observed`, so reaching here with zero
   // blocks states the fact rather than discarding it.
-  if (blocks.length === 0) {
+  const instructions = contextInjection.stationInstructions;
+  const count = blocks.length + Number(Boolean(instructions));
+  if (count === 0) {
     return (
       <section
         className="context-injection context-injection--empty"
@@ -134,8 +182,7 @@ export function ContextInjectionDisclosure({
         onClick={() => setOpen((previous) => !previous)}
       >
         <span>
-          Added context · {blocks.length}{' '}
-          {blocks.length === 1 ? 'item' : 'items'}
+          Added context · {count} {count === 1 ? 'item' : 'items'}
         </span>
         <span aria-hidden="true" className="context-injection__chevron">
           {open ? '⌄' : '›'}
@@ -145,6 +192,16 @@ export function ContextInjectionDisclosure({
       {open && (
         <div id={detailsId} className="context-injection__detail">
           <dl className="context-injection__blocks">
+            {instructions && (
+              <div className="context-injection__block">
+                <dt className="context-injection__kind">
+                  Station instructions
+                </dt>
+                <dd className="context-injection__value">
+                  <StationInstructions instructions={instructions} />
+                </dd>
+              </div>
+            )}
             {blocks.map((block) => (
               <div className="context-injection__block" key={block.kind}>
                 <dt className="context-injection__kind">{block.kind}</dt>
