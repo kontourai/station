@@ -155,72 +155,82 @@ describe('lateness cutoff', () => {
   test('a targeted occurrence older than the cutoff is recorded missed, never run or announced', () => {
     const root = makeTempDir('station-automation-late-');
     const ledger = createSchedulerLedger({ directory: root });
-    const created = Date.parse('2026-10-20T00:00:00.000Z');
-    // Daily at 09:00 UTC; Station comes back at 20:00, eleven hours late.
-    const now = Date.parse('2026-10-27T20:00:00.000Z');
-    for (const [name, target] of [
-      ['targeted', TARGET],
-      ['legacy', undefined],
-    ] as const)
-      expect(
-        ledger.create({
-          name,
-          schedule: { kind: 'cron', expr: '0 9 * * *' },
-          prompt: 'Summarize',
-          enabled: true,
-          createdAt: new Date(created).toISOString(),
-          ...(target ? { target, createdBy: CREATOR } : {}),
-        }),
-      ).toEqual({ kind: 'created' });
+    try {
+      const created = Date.parse('2026-10-20T00:00:00.000Z');
+      // Daily at 09:00 UTC; Station comes back at 20:00, eleven hours late.
+      const now = Date.parse('2026-10-27T20:00:00.000Z');
+      for (const [name, target] of [
+        ['targeted', TARGET],
+        ['legacy', undefined],
+      ] as const)
+        expect(
+          ledger.create({
+            name,
+            schedule: { kind: 'cron', expr: '0 9 * * *' },
+            prompt: 'Summarize',
+            enabled: true,
+            createdAt: new Date(created).toISOString(),
+            ...(target ? { target, createdBy: CREATOR } : {}),
+          }),
+        ).toEqual({ kind: 'created' });
 
-    const claimed = ledger.claimDue(now);
-    if (claimed.kind !== 'available') throw new Error('expected a claim read');
-    // The legacy job keeps its run-latest-once behaviour; the targeted one
-    // does not run eleven hours late.
-    expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
-      'legacy',
-    ]);
-    const logs = ledger.logs('targeted');
-    if (logs.kind !== 'available') throw new Error('expected logs');
-    expect(logs.value).toEqual([
-      expect.objectContaining({
-        skipped: 'late',
-        success: false,
-        scheduledFor: '2026-10-27T09:00:00.000Z',
-      }),
-    ]);
-    const owed = ledger.owedFailureAnnouncements(now);
-    if (owed.kind !== 'available') throw new Error('expected owed read');
-    expect(owed.value.entries.map((entry) => entry.job)).not.toContain(
-      'targeted',
-    );
-    // The cursor moved past it: the same instant claims nothing more.
-    const again = ledger.claimDue(now);
-    if (again.kind !== 'available') throw new Error('expected a claim read');
-    expect(again.value.map((receipt) => receipt.job.name)).not.toContain(
-      'targeted',
-    );
+      const claimed = ledger.claimDue(now);
+      if (claimed.kind !== 'available')
+        throw new Error('expected a claim read');
+      // The legacy job keeps its run-latest-once behaviour; the targeted one
+      // does not run eleven hours late.
+      expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
+        'legacy',
+      ]);
+      const logs = ledger.logs('targeted');
+      if (logs.kind !== 'available') throw new Error('expected logs');
+      expect(logs.value).toEqual([
+        expect.objectContaining({
+          skipped: 'late',
+          success: false,
+          scheduledFor: '2026-10-27T09:00:00.000Z',
+        }),
+      ]);
+      const owed = ledger.owedFailureAnnouncements(now);
+      if (owed.kind !== 'available') throw new Error('expected owed read');
+      expect(owed.value.entries.map((entry) => entry.job)).not.toContain(
+        'targeted',
+      );
+      // The cursor moved past it: the same instant claims nothing more.
+      const again = ledger.claimDue(now);
+      if (again.kind !== 'available') throw new Error('expected a claim read');
+      expect(again.value.map((receipt) => receipt.job.name)).not.toContain(
+        'targeted',
+      );
+    } finally {
+      ledger.close();
+    }
   });
 
   test('an occurrence within the cutoff still runs', () => {
     const root = makeTempDir('station-automation-ontime-');
     const ledger = createSchedulerLedger({ directory: root });
-    expect(
-      ledger.create({
-        name: 'targeted',
-        schedule: { kind: 'cron', expr: '0 9 * * *' },
-        prompt: 'Summarize',
-        enabled: true,
-        createdAt: '2026-10-20T00:00:00.000Z',
-        target: TARGET,
-        createdBy: CREATOR,
-      }),
-    ).toEqual({ kind: 'created' });
-    const claimed = ledger.claimDue(Date.parse('2026-10-27T09:05:00.000Z'));
-    if (claimed.kind !== 'available') throw new Error('expected a claim read');
-    expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
-      'targeted',
-    ]);
+    try {
+      expect(
+        ledger.create({
+          name: 'targeted',
+          schedule: { kind: 'cron', expr: '0 9 * * *' },
+          prompt: 'Summarize',
+          enabled: true,
+          createdAt: '2026-10-20T00:00:00.000Z',
+          target: TARGET,
+          createdBy: CREATOR,
+        }),
+      ).toEqual({ kind: 'created' });
+      const claimed = ledger.claimDue(Date.parse('2026-10-27T09:05:00.000Z'));
+      if (claimed.kind !== 'available')
+        throw new Error('expected a claim read');
+      expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
+        'targeted',
+      ]);
+    } finally {
+      ledger.close();
+    }
   });
 });
 
