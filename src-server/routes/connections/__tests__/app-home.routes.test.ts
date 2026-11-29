@@ -2,11 +2,16 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  type EngineAccounts,
+  PROVIDER_ALLOWANCE_NOTICE_REVISION,
+} from '@kontourai/station-contracts/engine-accounts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { agentConnectionFixture } from '../../../../tests/helpers/connection-fixtures.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { appHomesRootDir } from '../../../providers/app-home/app-home-profiles.js';
 import {
+  credentialProfileAppHomeDir,
   projectCredentialProfileRegistry,
   setCredentialProfileEnv,
 } from '../../../providers/app-home/credential-profile-registry.js';
@@ -1023,8 +1028,7 @@ describe('credential usage route (station#3552)', () => {
     }
   });
 
-  // One account being unreadable must never suppress another's reading.
-  test('an unreadable account does not hide a readable one', async () => {
+  test('a signed-in account reports unknown without sending its credential', async () => {
     const { service } = credentialRecoveryFixture();
     const dir = await mkdtemp(join(tmpdir(), 'usage-route-'));
     writeFileSync(
@@ -1034,20 +1038,8 @@ describe('credential usage route (station#3552)', () => {
     // Point the connection's global dir at a real signed-in config.
     const previous = process.env.CODEX_HOME;
     process.env.CODEX_HOME = dir;
-    globalThis.fetch = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            plan_type: 'pro',
-            rate_limit: {
-              allowed: true,
-              limit_reached: false,
-              primary_window: { used_percent: 7, reset_at: 1787463023 },
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    ) as never;
+    const fetch = vi.fn();
+    globalThis.fetch = fetch;
     try {
       const app = createAppHomeRoutes({ connectionService: service as any });
       const res = await app.request('/agent/codex/credential-usage');
@@ -1060,10 +1052,11 @@ describe('credential usage route (station#3552)', () => {
         };
       }>(res);
       const [connectionAccount, profile] = body.data.credentials;
-      expect(connectionAccount?.usage.status).toBe('ok');
-      expect(connectionAccount?.usage.windows?.[0]?.usedPercent).toBe(7);
-      // The profile has no credential on disk and still reports independently.
+      expect(res.status).toBe(200);
+      expect(connectionAccount?.usage.status).toBe('unknown');
+      expect(connectionAccount?.usage).not.toHaveProperty('windows');
       expect(profile?.usage.status).toBe('unknown');
+      expect(fetch).not.toHaveBeenCalled();
     } finally {
       if (previous === undefined) delete process.env.CODEX_HOME;
       else process.env.CODEX_HOME = previous;
@@ -1532,8 +1525,28 @@ test('account reads follow the connection home without creating it or changing e
   const root = await mkdtemp(join(tmpdir(), 'account-route-home-'));
   try {
     const fixture = credentialRecoveryFixture();
+    const quota = vi.fn(async (_id: string, ref?: string | null) => ({
+      kind: 'snapshot' as const,
+      snapshot: {
+        connectionId: 'codex',
+        provider: 'codex' as const,
+        source: 'provider-reported' as const,
+        accountScope: ref ? ('profile' as const) : ('global' as const),
+        observedAt: '2026-10-01T00:00:00Z',
+        windows: ref
+          ? []
+          : [
+              {
+                id: 'primary',
+                usedPercent: 21,
+                observedAt: '2026-10-01T00:00:00Z',
+              },
+            ],
+      },
+    }));
     const service = {
       ...fixture.service,
+      readQuotaSnapshot: quota,
       getConnection: vi.fn(async () =>
         agentConnectionFixture({
           id: 'codex',
@@ -1547,18 +1560,12 @@ test('account reads follow the connection home without creating it or changing e
         }),
       ),
     };
-    const usage = vi.fn(async () => ({
-      status: 'unknown' as const,
-      fetchedAt: '2026-10-01T00:00:00Z',
-      reason: 'Fixture has no credentials.',
-    }));
     const auth = vi.fn(async () => ({ state: 'unauthenticated' as const }));
     const app = createAppHomeRoutes({
       connectionService: service,
       isLoginReadCurrent: () => true,
       loginCapabilities: loginCapabilitiesStub(),
       accountAuth: auth,
-      accountUsage: usage,
     });
     const accounts = await app.request('/agent/codex/accounts');
     expect(accounts.status).toBe(200);
@@ -1570,10 +1577,125 @@ test('account reads follow the connection home without creating it or changing e
     );
     const response = await app.request('/agent/codex/account-usage');
     expect(response.status).toBe(200);
-    expect(usage).toHaveBeenCalledWith('codex', root);
+    expect(quota).toHaveBeenCalledWith('codex', null);
+    expect(await readJson(response)).toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 21 }] },
+    });
+    const selected = await app.request(
+      '/agent/codex/account-usage?profileRef=profile-a',
+    );
+    expect(selected.status).toBe(200);
+    expect(quota).toHaveBeenLastCalledWith('codex', 'profile-a');
+    const { data } = await readJson<{ data: object }>(selected);
+    expect(data).toMatchObject({ status: 'unknown' });
+    expect(data).not.toHaveProperty('windows');
     expect(service.applyCredentialProfile).not.toHaveBeenCalled();
     expect(JSON.stringify(await accounts.json())).not.toContain(root);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test.each([
+  [
+    'claude',
+    'https://api.anthropic.com/api/oauth/usage',
+    { claudeAiOauth: { accessToken: 'selected' } },
+    { five_hour: { utilization: 13 } },
+  ],
+  [
+    'codex',
+    'https://chatgpt.com/backend-api/wham/usage',
+    { tokens: { access_token: 'selected' } },
+    { rate_limit: { primary_window: { used_percent: 13 } } },
+  ],
+] as const)(
+  '%s sends only the selected account’s credential after opt-in',
+  async (provider, url, credential, response) => {
+    const fixture = credentialRecoveryFixture();
+    const receipts: Record<string, string> = {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(response)),
+    );
+    const selectedDir = credentialProfileAppHomeDir(provider, 'profile-a');
+    const selectedFile = join(
+      selectedDir,
+      provider === 'claude' ? '.credentials.json' : 'auth.json',
+    );
+    const readTextFile = vi.fn(async (file: string) =>
+      JSON.stringify(file === selectedFile ? credential : {}),
+    );
+    const official = vi.fn(async (id: string) => ({
+      kind: 'snapshot' as const,
+      snapshot: {
+        connectionId: id,
+        provider,
+        source: 'provider-reported' as const,
+        accountScope: 'global' as const,
+        observedAt: new Date().toISOString(),
+        windows: [
+          {
+            id: 'primary',
+            usedPercent: 5,
+            observedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    }));
+    const app = createAppHomeRoutes({
+      connectionService: {
+        ...fixture.service,
+        getConnection: vi.fn(async () =>
+          agentConnectionFixture({ id: provider, type: provider }),
+        ),
+        readQuotaSnapshot: official,
+      },
+      isLoginReadCurrent: () => true,
+      loginCapabilities: loginCapabilitiesStub(),
+      accountAuth: async () => ({ state: 'authenticated' }),
+      loadProviderAllowanceReceipts: async () => receipts,
+      privateAllowanceDeps: { fetch, readTextFile, now: () => new Date() },
+    });
+    const { data } = await readJson<{ data: EngineAccounts }>(
+      await app.request(`/agent/${provider}/accounts`),
+    );
+    const choice = data.accounts.find(
+      (account) => account.ref === 'profile-a',
+    )?.providerAllowance;
+    expect(choice).toMatchObject({
+      enabled: false,
+      noticeRevision: PROVIDER_ALLOWANCE_NOTICE_REVISION,
+    });
+    if (!choice) throw new Error('Missing profile notice');
+    const path = `/agent/${provider}/account-usage`;
+    await expect(
+      readJson(await app.request(`${path}?profileRef=profile-a`)),
+    ).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 5 }] },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readTextFile).not.toHaveBeenCalled();
+
+    receipts[choice.accountKey] = choice.noticeRevision;
+    await expect(readJson(await app.request(path))).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 5 }] },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(
+      readJson(await app.request(`${path}?profileRef=profile-a`)),
+    ).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 13 }] },
+    });
+    expect(readTextFile.mock.calls).toEqual([[selectedFile]]);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      url,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'User-Agent': 'Station',
+          Authorization: 'Bearer selected',
+        }),
+        redirect: 'error',
+      }),
+    );
+  },
+);

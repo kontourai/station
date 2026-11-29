@@ -7532,3 +7532,11 @@ Native app Nightlies use the cohort’s `desktop-v<version>` changelog releases;
 use `v<version>`. History includes versioned entries from the latest 100
 GitHub releases, with `STATION_RELEASE_HISTORY_URL` for older entries. Release
 prose never authorizes an update.
+
+## Engine account allowance
+
+The engine accounts query exposes the provider allowance notice and receipt
+state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
+single account's accepted notice revision or withdraws it with `null`. It uses
+the captured host authority and the server requires the operator to make this
+choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).

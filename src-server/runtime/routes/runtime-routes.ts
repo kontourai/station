@@ -11301,6 +11301,10 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      loadProviderAllowanceReceipts: async () =>
+        (await context.configLoader.loadStoredAppConfig())
+          .providerAllowanceReceipts,
+
       isLoginReadCurrent: (request) =>
         isRuntimeRequestPrincipalCurrent(
           request,
