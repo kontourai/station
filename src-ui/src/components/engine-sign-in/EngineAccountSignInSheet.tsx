@@ -3,6 +3,7 @@ import {
   useEngineAccountLoginQuery,
   useEngineAccountsQuery,
 } from '@kontourai/station-sdk/engine-accounts';
+import { Field, Input } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -278,9 +279,12 @@ function SheetBody({
                   );
                 }}
               >
-                <label>
-                  Code from {engineName}
-                  <input
+                <Field
+                  label={`Code from ${engineName}`}
+                  htmlFor="engine-sign-in-code"
+                >
+                  <Input
+                    id="engine-sign-in-code"
                     type="password"
                     autoComplete="off"
                     value={code}
@@ -288,7 +292,7 @@ function SheetBody({
                     maxLength={2048}
                     required
                   />
-                </label>
+                </Field>
                 <Button
                   type="submit"
                   variant="primary"

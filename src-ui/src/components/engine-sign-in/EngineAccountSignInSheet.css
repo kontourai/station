@@ -60,12 +60,8 @@
   align-items: flex-end;
   gap: var(--k-space-3);
 }
-.engine-sign-in-sheet__code label {
-  display: flex;
+.engine-sign-in-sheet__code > :first-child {
   flex: 1 1 12rem;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  font-size: var(--k-text-sm);
 }
 .engine-sign-in-sheet__section {
   margin: var(--k-space-3) 0 0;
