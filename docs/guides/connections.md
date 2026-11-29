@@ -87,7 +87,7 @@ and show "Checking…". A fix that needs a key or a sign-in opens that connectio
 without a problem show **Open** and one next step. Every card has a pin in its top-right corner
 (**Pin Providers to sidebar**, for example) that keeps the item in the sidebar as a row of its own, with
 the item's own dot; a pinned card's pin is filled. Pins are saved with the signed-in person's account, and
-where pins cannot be saved (no signed-in person, preferences that did not load, a Station too old to store them, or 32 pins already) the pin stays on the card, unavailable but focusable, and says why. **Ask Station to set something up** opens a new chat
+where pins cannot be saved (no signed-in person, preferences that did not load, a Station too old to store them, or 32 pins already) the pin stays on the card, unavailable but focusable, and says why. The Unpin and Move controls in the sidebar and an item's header follow the same rule and do nothing until pins can be saved. **Ask Station to set something up** opens a new chat
 with a request written in the composer for you to send; nothing is sent until you press Send. If a
 draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a

@@ -310,7 +310,13 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   load your account preferences, so pins can't be changed right now." when
   they did not load; "This Station can't save pins yet." on a Station too old
   to store them; and "You can pin up to 32 items. Unpin one to pin this." when
-  the list is full. A change is one operation that the Station applies to the list it
+  the list is full (a full list blocks only a new pin). Every pin-changing
+  control follows the same rule: the card's Pin, the header's Unpin from
+  sidebar, and the row menu's Unpin, Move up and Move down stay focusable with
+  `aria-disabled` and the same reason, and pressing one does nothing: no write,
+  no focus move, no announcement. Unpin and Move are announced only once the
+  Station confirms the write, so a write that fails leaves no success message
+  behind. A change is one operation that the Station applies to the list it
   holds: pin an item, unpin it, or place it immediately before or after
   another pinned item (Move up is "before the item above", Move down "after
   the item below"). A move states the order the person meant, so a device
