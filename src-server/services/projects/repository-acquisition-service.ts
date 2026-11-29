@@ -1,13 +1,5 @@
 import { type Dir, mkdirSync } from 'node:fs';
-import {
-  lstat,
-  mkdir,
-  mkdtemp,
-  opendir,
-  realpath,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { lstat, mkdtemp, opendir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -18,6 +10,10 @@ import type {
   RepositoryAcquisitionRequest,
 } from '@kontourai/station-contracts/project';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  ensurePrivateEmptyGitConfig,
+  PrivateGitConfigError,
+} from '@kontourai/station-shared/private-empty-git-config';
 import { z } from 'zod/v3';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
 import { JsonFileStore } from '../infra/json-store.js';
@@ -54,6 +50,10 @@ const recordSchema = z
 
 export class RepositoryAcquisitionConflict extends Error {}
 export class RepositoryAcquisitionInputError extends Error {}
+
+/** What the person is told when Station would not run git without a private config. */
+export const PRIVATE_CONFIG_REFUSAL =
+  "Station could not make its private Git configuration safe, so it did not run Git. Check this Station home's permissions.";
 
 function validateSource(
   request: Pick<
@@ -170,37 +170,24 @@ async function workingDirectory(
 /** Domain receipt owns clone outcome; Activity may project it but cannot replace it. */
 export class RepositoryAcquisitionService {
   private readonly root: string;
+  private readonly gitConfigDirectory: string;
 
   constructor(homeDir: string) {
     this.root = join(homeDir, 'repository-acquisitions');
+    this.gitConfigDirectory = join(homeDir, 'security', 'git');
   }
 
   /**
-   * An empty file Station owns, for `GIT_CONFIG_GLOBAL`: git then reads no
-   * user configuration. The null device is not usable for this: on Windows
-   * Node spells it `\\.\nul`, which Git for Windows cannot open as a config
-   * file (`fatal: unable to access '\\.\nul'`), so every hardened step after
-   * a clone failed there. Made once with owner-only permissions, and made
-   * again if it is missing or no longer an empty regular file.
+   * The environment every git step after a clone runs under: no user config,
+   * through an empty file only this user can write, in a private folder under
+   * the Station home. It is checked (and made again if need be) on every call,
+   * so git never runs against a config another account could have filled. If
+   * it cannot be verified this throws `PrivateGitConfigError` and git is not
+   * run.
    */
-  private async emptyGitConfig(): Promise<string> {
-    const path = join(this.root, '.empty-gitconfig');
-    try {
-      const info = await lstat(path);
-      if (info.isFile() && info.size === 0) return path;
-      await rm(path, { force: true });
-    } catch {
-      // Missing: made below.
-    }
-    await mkdir(this.root, { recursive: true });
-    await writeFile(path, '', { mode: 0o600 });
-    return path;
-  }
-
-  /** The environment every git step after a clone runs under. */
-  private async hardenedGitEnv(): Promise<Record<string, string>> {
+  private hardenedGitEnv(): Record<string, string> {
     return {
-      GIT_CONFIG_GLOBAL: await this.emptyGitConfig(),
+      GIT_CONFIG_GLOBAL: ensurePrivateEmptyGitConfig(this.gitConfigDirectory),
       GIT_CONFIG_NOSYSTEM: '1',
     };
   }
@@ -394,6 +381,9 @@ export class RepositoryAcquisitionService {
         'The selected directory no longer matches this acquisition.',
       );
     }
+    // Before any git step: a config that cannot be verified is a refusal of
+    // its own, not a changed checkout.
+    const gitEnv = this.hardenedGitEnv();
     try {
       const repository = await requireProjectRepository(
         record.checkoutPath,
@@ -411,7 +401,7 @@ export class RepositoryAcquisitionService {
       const options = {
         cwd: record.checkoutPath,
         timeout: 10000,
-        env: await this.hardenedGitEnv(),
+        env: gitEnv,
       };
       const commit = (
         await execGit(['rev-parse', '--verify', 'HEAD^{commit}'], options)
@@ -519,6 +509,22 @@ export class RepositoryAcquisitionService {
       };
       const admitted = await this.publish(acquiring, assertCurrent);
       if (admitted.phase === 'cancelled') return admitted;
+      try {
+        // Fail before the clone, with a clear reason, rather than after it.
+        this.hardenedGitEnv();
+      } catch (error) {
+        if (!(error instanceof PrivateGitConfigError)) throw error;
+        assertCurrent();
+        return await this.publish(
+          {
+            ...acquiring,
+            phase: 'failed',
+            error: PRIVATE_CONFIG_REFUSAL,
+            updatedAt: new Date().toISOString(),
+          },
+          assertCurrent,
+        );
+      }
       let ready: RepositoryAcquisition;
       try {
         const args = [
@@ -573,7 +579,7 @@ export class RepositoryAcquisitionService {
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
-          env: await this.hardenedGitEnv(),
+          env: this.hardenedGitEnv(),
         });
         assertCurrent();
         const selectedDirectory = await workingDirectory(acquiring);
@@ -586,14 +592,16 @@ export class RepositoryAcquisitionService {
           canonicalRemote,
           updatedAt: new Date().toISOString(),
         };
-      } catch {
+      } catch (error) {
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
           error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+            error instanceof PrivateGitConfigError
+              ? PRIVATE_CONFIG_REFUSAL
+              : 'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
           updatedAt: new Date().toISOString(),
         };
         return await this.publish(failed, assertCurrent);

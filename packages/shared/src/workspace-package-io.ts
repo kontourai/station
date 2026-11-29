@@ -13,9 +13,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { devNull } from 'node:os';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { fsyncDirectorySync } from './fs-windows-compat.js';
+import { ensurePrivateEmptyGitConfig } from './private-empty-git-config.js';
+import {
+  resolveRuntimeHome,
+  resolveStationRoot,
+} from './runtime-path-resolver.js';
 
 export function writePrivateNewFile(path: string, data: Buffer): void {
   const fd = openSync(
@@ -157,6 +162,52 @@ export function validatePaths(paths: readonly string[]): void {
   }
 }
 
+/**
+ * The owned empty config every package git step reads in place of user
+ * configuration (the null device is not a file Git for Windows can open, so
+ * every step failed there: #5721). It is the same private, verified file the
+ * acquisition service uses. A package operation runs git many times, so the
+ * full owner-only verification runs once per process and each call checks that
+ * the file is still the same empty regular file; anything else verifies again.
+ */
+let verifiedPackageGitConfig:
+  | { directory: string; file: string; dev: number; ino: number }
+  | undefined;
+
+function packageGitConfig(): string {
+  let home: string;
+  try {
+    home = resolveRuntimeHome();
+  } catch {
+    home = resolveStationRoot();
+  }
+  const directory = join(home, 'security', 'git');
+  const known = verifiedPackageGitConfig;
+  if (known?.directory === directory) {
+    try {
+      const info = lstatSync(known.file);
+      if (
+        info.isFile() &&
+        info.size === 0 &&
+        info.dev === known.dev &&
+        info.ino === known.ino
+      )
+        return known.file;
+    } catch {
+      // Changed or gone: verified again below.
+    }
+  }
+  const file = ensurePrivateEmptyGitConfig(directory);
+  const info = lstatSync(file);
+  verifiedPackageGitConfig = {
+    directory,
+    file,
+    dev: info.dev,
+    ino: info.ino,
+  };
+  return file;
+}
+
 /** Git is an offline data codec here. Never inherit alternate repo selection,
  * global hooks, credential helpers, or network transports from the caller. */
 export function packageGit(
@@ -189,7 +240,7 @@ export function packageGit(
     ...(!contentPolicyQuery
       ? {
           GIT_CONFIG_NOSYSTEM: '1',
-          GIT_CONFIG_GLOBAL: devNull,
+          GIT_CONFIG_GLOBAL: packageGitConfig(),
           GIT_ATTR_NOSYSTEM: '1',
         }
       : {}),

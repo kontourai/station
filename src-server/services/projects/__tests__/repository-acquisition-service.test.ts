@@ -12,6 +12,7 @@ import { devNull } from 'node:os';
 import { join } from 'node:path';
 import * as mutationLocks from '@kontourai/station-shared/lifecycle-events';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import * as privateConfig from '@kontourai/station-shared/private-empty-git-config';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -21,6 +22,7 @@ import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import * as processGroup from '../../../utils/process-group-exec.js';
 import {
+  PRIVATE_CONFIG_REFUSAL,
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
 } from '../repository-acquisition-service.js';
@@ -645,7 +647,7 @@ test('mounted acquisition revocation during real Git credential setup prevents c
   expect(existsSync(record.checkoutPath)).toBe(false);
 });
 
-test('post-clone git steps read no user config through a file Station owns, never the null device, so a real local clone is ready on every host (#5721)', async () => {
+test('post-clone git steps read no user config through a private file Station owns, never the null device, so a real local clone is ready on every host (#5721)', async () => {
   const f = fixture();
   const seen: Array<string | undefined> = [];
   const real = gitExec.execGit;
@@ -660,10 +662,10 @@ test('post-clone git steps read no user config through a file Station owns, neve
     sourceRef: 'main',
   });
 
-  // On Windows the null device is `\.\nul`, which Git for Windows cannot open
+  // On Windows the null device is a path Git for Windows cannot open
   // as a config file: the clone succeeded and then every step after it failed.
   expect(first.phase).toBe('ready');
-  const owned = join(f.home, 'repository-acquisitions', '.empty-gitconfig');
+  const owned = join(f.home, 'security', 'git', 'empty-gitconfig');
   const configs = seen.filter((value): value is string => value !== undefined);
   expect(configs.length).toBeGreaterThan(0);
   expect(new Set(configs)).toEqual(new Set([owned]));
@@ -689,4 +691,52 @@ test('post-clone git steps read no user config through a file Station owns, neve
   });
   expect(third.phase).toBe('ready');
   expect(readFileSync(owned, 'utf8')).toBe('');
+});
+
+test('an acquisition refuses, without running git, when the private config cannot be verified', async () => {
+  const f = fixture();
+  const git = vi.spyOn(gitExec, 'execGit');
+  const refusal = vi
+    .spyOn(privateConfig, 'ensurePrivateEmptyGitConfig')
+    .mockImplementation(() => {
+      throw new privateConfig.PrivateGitConfigError(new Error('not private'));
+    });
+
+  const acquired = await f.service.acquire({
+    requestId: randomUUID(),
+    sourceUrl: f.source,
+  });
+
+  expect(acquired.phase).toBe('failed');
+  expect(acquired.error).toBe(PRIVATE_CONFIG_REFUSAL);
+  expect(git).not.toHaveBeenCalled();
+  expect(refusal).toHaveBeenCalled();
+});
+
+test('reusing a checkout refuses with its own sentence, not a changed-checkout conflict, when the private config cannot be verified', async () => {
+  const f = fixture();
+  const request = { requestId: randomUUID(), sourceUrl: f.source };
+  const ready = await f.service.acquire(request);
+  expect(ready.phase).toBe('ready');
+  vi.spyOn(privateConfig, 'ensurePrivateEmptyGitConfig').mockImplementation(
+    () => {
+      throw new privateConfig.PrivateGitConfigError(new Error('not private'));
+    },
+  );
+  const git = vi.spyOn(gitExec, 'execGit');
+  const app = new Hono().route(
+    '/',
+    createRepositoryAcquisitionRoutes(f.home, () => true),
+  );
+
+  const response = await app.request(
+    `/repository-acquisitions/${request.requestId}/reuse`,
+    { method: 'POST' },
+  );
+
+  expect(response.status).toBe(503);
+  expect(((await response.json()) as { error: string }).error).toBe(
+    PRIVATE_CONFIG_REFUSAL,
+  );
+  expect(git).not.toHaveBeenCalled();
 });

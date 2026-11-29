@@ -762,3 +762,39 @@ describe('restored workspace verification', { timeout: 30000 }, () => {
     ).toThrow('--workspace-paused');
   });
 });
+
+describe('the git the package runner uses (#5721)', () => {
+  test('runs against a real local repository through a private empty config, not the null device', () => {
+    const { source } = fixture();
+    const top = packageIo
+      .packageGit(source, ['rev-parse', '--show-toplevel'])
+      .toString()
+      .trim();
+    expect(realpathSync(top)).toBe(realpathSync(source));
+
+    // The config it reads is the owned empty file under the Station home.
+    const owned = join(
+      process.env.STATION_HOME ?? '',
+      'security',
+      'git',
+      'empty-gitconfig',
+    );
+    expect(readFileSync(owned, 'utf8')).toBe('');
+  });
+
+  test('a file someone filled between runs is made empty again before the next git step', () => {
+    const { source } = fixture();
+    const owned = join(
+      process.env.STATION_HOME ?? '',
+      'security',
+      'git',
+      'empty-gitconfig',
+    );
+    packageIo.packageGit(source, ['rev-parse', '--show-toplevel']);
+    writeFileSync(owned, '[core]\n  hooksPath = /elsewhere\n');
+
+    packageIo.packageGit(source, ['rev-parse', '--show-toplevel']);
+
+    expect(readFileSync(owned, 'utf8')).toBe('');
+  });
+});
