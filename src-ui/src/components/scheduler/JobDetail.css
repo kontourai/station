@@ -10,14 +10,14 @@
   font-size: var(--k-text-sm);
 }
 .schedule__logs th {
-  padding: var(--k-space-1) var(--k-space-2);
+  padding: var(--k-space-1);
   text-align: left;
   color: var(--k-text-muted);
   font-size: var(--k-text-xs);
   font-weight: 500;
 }
 .schedule__logs td {
-  padding: var(--k-space-1) var(--k-space-2);
+  padding: var(--k-space-1);
   font-size: var(--k-text-sm);
   color: var(--k-text);
 }
@@ -78,7 +78,7 @@
   font-weight: 600;
   gap: var(--k-space-1);
   line-height: 1;
-  padding: var(--k-space-1) var(--k-space-2);
+  padding: var(--k-space-1);
 }
 .schedule__status-pill svg {
   height: 0.8rem;
@@ -90,4 +90,13 @@
   margin-top: 0.3rem;
   max-width: 28rem;
   overflow-wrap: anywhere;
+}
+
+/* When the table is wider than its room it scrolls inside the wrapper, and the
+   Output control stays at the trailing edge, in reach without scrolling. */
+.schedule__logs th:last-child,
+.schedule__logs td:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--k-panel);
 }
