@@ -102,8 +102,9 @@ each change amends its record in the same pull request:
   where its detected kind "integrations" is shown to people, the word becomes
   tool servers (slice 5.7).
 - [Telemetry tiers](telemetry-tiers.md), "Usage sharing presentation": the
-  first-run dialog becomes a dismissible card that keeps the shown-notice and
-  explicit-action rules (slice 1.8). The
+  first-run dialog becomes a dismissible card that keeps the explicit-action
+  rule; closing it records no notice, because a dismissal is not consent (slice
+  1.8). The
   [privacy policy working copy](../privacy-policy.md) and the public privacy
   page it maps to are reviewed in the same slice.
 - [Settings architecture](../design/settings-architecture.md) section 4.1:

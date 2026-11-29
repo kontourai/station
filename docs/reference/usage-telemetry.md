@@ -2,17 +2,22 @@
 
 Station product telemetry is server-side only and sends no prompts, paths, repository names, hostnames, branches, account identities, or other free text. It does not read third-party vendor configuration or credential homes.
 
-Home offers an optional **Review choices** action when usage sharing needs
-review. Opening it shows the combined choice. Detailed is unavailable in the
-combined choice when Kontour's build-provided receiver accepts Lite only.
-A fresh install preselects Anonymous usage counts. Reopened prompts use the
-existing saved choices, including a Detailed preference awaiting renewed
-confirmation. If the two destinations differ, no option is selected and Save
-is disabled until an option is chosen; Not now keeps the separate choices.
-Initial keyboard focus goes to the selected radio, or the first radio when
-none is selected. If startup is still covering the app, that focus is applied
-after the launch dialog closes. Background section navigation yields to the
-open sharing dialog. Settings → Privacy & sharing uses the same labels:
+Home shows a **Usage sharing** card under the message field, ahead of the other
+cards, with the combined choice. Detailed is unavailable in the combined choice
+when Kontour's build-provided receiver accepts Lite only. The card selects the
+setting in force: a fresh install shows Anonymous usage counts, and a saved
+Detailed preference awaiting renewed confirmation shows Detailed. If the two
+destinations differ, no option is selected and **Save choice** is disabled until
+an option is chosen. **See exactly what is sent** opens what Anonymous usage
+counts include. **Save choice** saves the choice, then records the notice. The
+× closes the card and decides nothing: it records no notice and writes no
+choice, so anonymous counts stay paused until a choice is saved there or in
+Settings → Privacy & sharing, and the card says so while no notice has been
+shown. All the browser keeps is that the card was closed. The card is shown once
+on a new Station's Home, even when the notice was already printed to the log (a
+log line does not count as seen), and on any other Home only while a notice for
+the current wording is outstanding. Settings → Privacy & sharing uses the same
+labels:
 
 | Display label | Config/API/CLI value | Meaning |
 | --- | --- | --- |
@@ -353,7 +358,7 @@ the reason. DNT suppresses the signal and does not record a feedback window.
 Settings offers the fixed reasons and Skip when lowering a publisher's choice;
 the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
 with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the current combined sharing dialog, Full acknowledgements precede the choice save; that dialog does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements precede the choice save; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action
