@@ -16,6 +16,7 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ContextType } from 'react';
 import {
   afterAll,
   afterEach,
@@ -120,7 +121,7 @@ const css = [
 assertNoImportsSurvive(css);
 
 /** A person with Providers pinned. */
-const PINS_ACCOUNT = {
+const PINS_ACCOUNT: ContextType<typeof AccountPreferencesContext> = {
   status: 'account',
   saving: false,
   retrying: false,
@@ -130,7 +131,7 @@ const PINS_ACCOUNT = {
   data: { schemaVersion: 1, values: { customizePins: ['providers'] } },
   save: () => {},
   retry: () => {},
-} as const;
+};
 
 /** The drawer's body and footer as the quiet sidebar renders them. */
 function drawerMarkup(): string {

@@ -361,7 +361,7 @@ describe('account preference HTTP persistence', () => {
   describe('Customize pins', () => {
     const pins = async (
       f: Awaited<ReturnType<typeof fixture>>,
-      headers?: Record<string, string>,
+      headers?: Record<string, string | undefined>,
       target?: Hono,
     ) =>
       (
