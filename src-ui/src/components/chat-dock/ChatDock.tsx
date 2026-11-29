@@ -3425,10 +3425,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // recovery (Retry, and Start new chat only where the server allows one)
   // replaces the dock's own draft rather than sitting under it.
   // So does conversation history opened from the Chats list: it renders in
-  // the same pane.
+  // the same pane. So does a session a link names (`?surface=chat&session=`,
+  // a retired Activity link): its reader can arrive after the dock mounted
+  // empty and opened its draft, which would otherwise cover it.
   useEffect(() => {
     if (
-      (conversationOpenRecovery || isHistoryOpen) &&
+      (conversationOpenRecovery || isHistoryOpen || importedSessionId) &&
       restingDraft.current &&
       showNewChatModal
     )
@@ -3436,6 +3438,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [
     conversationOpenRecovery,
     isHistoryOpen,
+    importedSessionId,
     showNewChatModal,
     closeNewChatDraft,
   ]);

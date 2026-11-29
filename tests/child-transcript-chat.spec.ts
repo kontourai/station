@@ -265,10 +265,10 @@ for (const viewport of [
         childLog.getByRole('heading', { name: 'Child review' }),
       ).toBeVisible();
       await expect(childLog).toContainText('Read the child files');
-      // A result with no call on hand is a tool row, not the agent's prose
-      // (a phone folds the turn's tool rows into one summary).
+      // A result with no call on hand is a tool row, not the agent's prose:
+      // the turn's tool rows fold into one summary that counts it.
       await expect(childLog).toContainText(
-        viewport.width < 600 ? 'used 1 tool' : 'Tool result',
+        'Read 1 file, ran 1 search, used 1 tool',
       );
       await expect(childLog.getByText('Text output unavailable.')).toBeHidden();
       // One reply row, not one card per tool call, and no paging buttons
@@ -276,12 +276,12 @@ for (const viewport of [
       await expect(
         childLog.locator('[data-message-role="assistant"]'),
       ).toHaveCount(1);
-      await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(
-        0,
-      );
-      await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(
-        0,
-      );
+      await expect(
+        childLog.getByRole('button', { name: 'Load more' }),
+      ).toHaveCount(0);
+      await expect(
+        childLog.getByRole('button', { name: 'Refresh' }),
+      ).toHaveCount(0);
       await expect(trail).not.toContainText('›');
       await page.screenshot({
         path: testInfo.outputPath(`child-chat-${viewport.width}-${theme}.png`),
@@ -354,18 +354,34 @@ test('tool success has readable contrast in active, parent and child chat cards'
       JSON.stringify({ version: 2, values: { theme: 'light' } }),
     ),
   );
-  const successContrast = async () => {
+  /**
+   * A chat with one call shows its card inline; the child's turn folds its
+   * several calls into one summary, which opens their cards in a sheet.
+   */
+  const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
-    const call = transcript.locator('.tool-call').first();
+    let cards = transcript;
+    if (batched) {
+      await transcript.locator('.tool-call-batch__summary').first().click();
+      cards = page.locator('.tool-call-batch-sheet__panel');
+    }
+    const call = cards.locator('.tool-call').first();
     await expect(call).toBeVisible();
     const toggle = call.getByRole('button').first();
     if ((await toggle.getAttribute('aria-expanded')) === 'false')
       await toggle.click();
     const footer = call.locator('.tool-call__status-footer');
     await expect(footer).toContainText('Success');
-    return contrastRatio(footer);
+    const ratio = await contrastRatio(footer);
+    if (batched) {
+      await page
+        .getByRole('button', { name: 'Close tool call details' })
+        .click();
+      await expect(cards).toBeHidden();
+    }
+    return ratio;
   };
   await page.goto(`/?dock=open&chat=${parent}`);
   await dismissSetupLauncher(page);
@@ -378,7 +394,7 @@ test('tool success has readable contrast in active, parent and child chat cards'
   await dismissSetupLauncher(page);
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(trail).toContainText('Review files');
-  const childContrast = await successContrast();
+  const childContrast = await successContrast({ batched: true });
   await trail.getByRole('button', { name: parentTitle, exact: true }).click();
   await expect(trail).toBeHidden();
   const parentContrast = await successContrast();
