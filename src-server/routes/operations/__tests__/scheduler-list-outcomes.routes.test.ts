@@ -232,9 +232,11 @@ describe('GET /jobs paused itself', () => {
 
     const paused = await listed('digest');
     expect(paused.enabled).toBe(false);
+    // The five runs failed the same way, so the read says how.
     expect(paused.pausedItself).toEqual({
       failures: threshold,
       at: expect.any(String),
+      reason: 'The turn stopped.',
     });
 
     await new Promise((resolve) => setTimeout(resolve, 5));

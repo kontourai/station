@@ -379,6 +379,32 @@ describe.each([
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
     });
 
+    test('deleting the automation leaves its chat and the run it sent there untouched', async () => {
+      await startChat();
+      const scheduler = startScheduler();
+      await addAutomation(scheduler);
+      const run = scheduler.runJob(JOB);
+      await waitFor(prompts, (seen) => seen.length === 1, 'the run');
+      engine.complete();
+      await expect(run).resolves.toMatchObject({ outcome: 'completed' });
+      const before = store.listEvents(THREAD).map((row) => row.sequence);
+      expect(methods()).toEqual(
+        expect.arrayContaining(['turn.started', 'turn.completed']),
+      );
+
+      await scheduler.removeJob(JOB);
+
+      expect(await scheduler.listJobs()).toHaveLength(0);
+      // Every event of the chat is still there, including the run's turn.
+      expect(store.listEvents(THREAD).map((row) => row.sequence)).toEqual(
+        before,
+      );
+      expect(methods()).toEqual(
+        expect.arrayContaining(['turn.started', 'turn.completed']),
+      );
+      expect(store.conversationForSession(THREAD)).toBeDefined();
+    });
+
     // The reported bug: a job an agent proposed from a non-Station-engine chat,
     // once approved, failed at run time with "Agent not found". The proposal
     // targets the proposing chat, so the approved job runs on its engine.
