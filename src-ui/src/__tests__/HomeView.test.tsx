@@ -1551,6 +1551,14 @@ describe('HomeView', () => {
     expect(screen.queryByText(/Add a Project, if you need one/)).toBeNull();
     expect(screen.queryByRole('button', { name: /New Project/ })).toBeNull();
     expect(screen.queryByText('Finish setup')).toBeNull();
+    // The machine is named in the lede and the header: no "Runs on" row when
+    // nothing else can be chosen, and the project picker sits in the composer bar.
+    expect(screen.queryByText(/^Runs on /)).toBeNull();
+    expect(
+      screen
+        .getByRole('form', { name: 'Start work' })
+        .querySelector('.start-composer__tools .start-composer__project'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add a project' }));
     expect(onNavigate).toHaveBeenLastCalledWith({ type: 'project-new' });
     fireEvent.click(
@@ -1559,6 +1567,11 @@ describe('HomeView', () => {
     expect(onNavigate).toHaveBeenLastCalledWith({
       type: 'connections-engines',
     });
+  });
+
+  test('a Home with work keeps its "Runs on" row', () => {
+    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    expect(screen.getByText(/^Runs on /)).toBeTruthy();
   });
 
   test('a fresh home never opens a dialog or leaves Home on its own', () => {
