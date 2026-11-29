@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -577,21 +577,22 @@ describe('AppViewContent — Unpin from sidebar in a pinned item’s header', ()
     expect(saved).toEqual([{ customizePins: null }]);
   });
 
-  // The action is a lazy chunk. Loading it first and then waiting a beat is what
-  // lets "it is not there" fail when it is: an absence checked before the chunk
-  // arrives would pass whatever the code does.
-  const settled = async () => {
-    await import('../views/customize/UnpinHeaderAction');
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+  // The action is a lazy chunk, so "it is not there" cannot be checked after a
+  // fixed wait: that passes whatever the code does if the chunk is slow. Each
+  // case renders a second page that SHOULD carry the action (Tools, pinned) in
+  // the same document and waits for that one. The chunk is shared, so by then a
+  // wrongly placed action on the page under test would be on screen too, and
+  // the one button left is the control's.
+  const alongsideControl = async () => {
+    render(withPins(['tools'], { type: 'connections-tools' }));
+    await screen.findAllByRole('button', { name: 'Unpin from sidebar' });
+    expect(unpin()).toHaveLength(1);
   };
 
   test('is not there for an item that is not pinned', async () => {
     render(withPins(['tools'], { type: 'connections-models' }));
     await screen.findByText('ProviderSettings');
-    await settled();
-    expect(unpin()).toEqual([]);
+    await alongsideControl();
   });
 
   test('is not there on a page inside a pinned item', async () => {
@@ -601,8 +602,7 @@ describe('AppViewContent — Unpin from sidebar in a pinned item’s header', ()
         id: 'x',
       } as never),
     );
-    await settled();
-    expect(unpin()).toEqual([]);
+    await alongsideControl();
   });
 
   test('follows the route between two pinned items, one button each time', async () => {
