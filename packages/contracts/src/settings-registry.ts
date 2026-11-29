@@ -772,7 +772,9 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Provider allowance choices',
-    help: 'Notice revisions accepted on the engine account page.',
+    help: 'Choose whether to show provider allowance on each engine account page.',
+    description:
+      'Controls which accounts may show allowance read from the provider’s undocumented endpoint after the operator accepts the notice.',
     userFacing: false,
   }),
   defineSetting({
