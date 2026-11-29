@@ -468,6 +468,16 @@ export const APP_SETTINGS_REGISTRY = [
     envFallback: 'STATION_MOBILE_DEVICE_HUB_URL',
   }),
   defineSetting({
+    key: 'androidSdkPath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Android SDK location',
+    help: 'Station lists and starts Android emulators with the SDK in this folder. A change applies without restarting Station.',
+    description:
+      'Absolute path of the Android SDK folder Station uses to list and start Android emulators on this machine. Leave empty to use ANDROID_HOME, then ANDROID_SDK_ROOT, then Android Studio’s default location. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '~/Android/Sdk',
+  }),
+  defineSetting({
     key: 'disableDefaultSkillRegistries',
     scope: 'station',
     descriptor: { kind: 'boolean' },

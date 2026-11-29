@@ -53,7 +53,10 @@ import {
   killOwnedHubHelper,
   readHubHelpers,
 } from './device-hub-helpers.js';
-import { findAndroidSdkRoot } from './device-platform-readiness.js';
+import {
+  configuredAndroidSdkRoot,
+  findAndroidSdkRoot,
+} from './device-platform-readiness.js';
 import {
   type DeviceToolRuntime,
   type DeviceToolRuntimeOptions,
@@ -100,12 +103,29 @@ export function deviceHubEnvironment(
   options: {
     platform?: NodeJS.Platform;
     exists?: (path: string) => boolean;
+    /** Defaults to the registered Station setting (`androidSdkPath`). */
+    configuredAndroidSdk?: string | undefined;
   } = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of HUB_ENV_ALLOWLIST) {
     const value = source[key];
     if (value !== undefined) env[key] = value;
+  }
+  const exists = options.exists ?? existsSync;
+  // The Station setting is the most explicit choice, so it wins over the
+  // environment Station was started with.
+  const configured =
+    'configuredAndroidSdk' in options
+      ? options.configuredAndroidSdk
+      : configuredAndroidSdkRoot();
+  if (configured) {
+    // A configured folder that does not exist is reported missing by the
+    // readiness probe; the hub gets no other SDK in its place.
+    if (!exists(configured)) return env;
+    env.ANDROID_HOME = configured;
+    if (env.ANDROID_SDK_ROOT !== undefined) env.ANDROID_SDK_ROOT = configured;
+    return withAndroidSdkOnPath(env, configured);
   }
   // The hub finds adb and the emulator through ANDROID_HOME and PATH. Station
   // started from a desktop launcher or service often has neither, while the
@@ -119,17 +139,29 @@ export function deviceHubEnvironment(
     platform,
     env: source,
     homeDir: platform === 'win32' ? source.USERPROFILE : source.HOME,
-    exists: options.exists ?? existsSync,
+    exists,
+    configured: undefined,
   });
-  if (sdk) {
-    env.ANDROID_HOME = sdk;
-    const dirs = [join(sdk, 'platform-tools'), join(sdk, 'emulator')];
-    const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
-    env.PATH = [...dirs.filter((dir) => !path.includes(dir)), ...path].join(
-      delimiter,
-    );
-  }
+  if (!sdk) return env;
+  env.ANDROID_HOME = sdk;
+  return withAndroidSdkOnPath(env, sdk);
+}
+
+function withAndroidSdkOnPath(
+  env: NodeJS.ProcessEnv,
+  sdk: string,
+): NodeJS.ProcessEnv {
+  const dirs = [join(sdk, 'platform-tools'), join(sdk, 'emulator')];
+  const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+  env.PATH = [...dirs.filter((dir) => !path.includes(dir)), ...path].join(
+    delimiter,
+  );
   return env;
+}
+
+/** The Android SDK a hub launched with `env` uses, for change detection. */
+export function hubAndroidSdk(env: NodeJS.ProcessEnv): string | undefined {
+  return env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT;
 }
 
 /** A dead loopback port: npm/prebuild-install downloads cannot go anywhere. */
@@ -251,6 +283,12 @@ export interface DeviceHubSupervisorOptions {
   env?: NodeJS.ProcessEnv;
   /** As for the installer, so the hub runs on the Node that installed it. */
   bundledNodePath?: DeviceToolRuntimeOptions['bundledNodePath'];
+  /**
+   * Whether a running hub may be restarted to pick up a changed Android SDK
+   * location: true only while it serves no open device. Absent: never; the
+   * change applies when the hub next starts.
+   */
+  mayRestartForSdkChange?: () => boolean;
 }
 
 async function defaultProbeReady(
@@ -288,6 +326,8 @@ interface Running {
   launch: HubLaunch;
   port: number;
   startedAtMs: number;
+  /** The Android SDK this hub was launched with. */
+  androidSdk: string | undefined;
 }
 
 export class DeviceHubSupervisor {
@@ -295,10 +335,13 @@ export class DeviceHubSupervisor {
   readonly #options: Required<
     Omit<
       DeviceHubSupervisorOptions,
-      'resolveLaunch' | 'env' | 'bundledNodePath'
+      'resolveLaunch' | 'env' | 'bundledNodePath' | 'mayRestartForSdkChange'
     >
   > &
-    Pick<DeviceHubSupervisorOptions, 'resolveLaunch' | 'env'>;
+    Pick<
+      DeviceHubSupervisorOptions,
+      'resolveLaunch' | 'env' | 'mayRestartForSdkChange'
+    >;
   #state: DeviceHubProcessState = { state: 'stopped' };
   #running: Running | undefined;
   #starting: Promise<DeviceHubConnection> | undefined;
@@ -330,6 +373,7 @@ export class DeviceHubSupervisor {
       readyTimeoutMs: options.readyTimeoutMs ?? HUB_READY_TIMEOUT_MS,
       killHelper: options.killHelper ?? killOwnedHubHelper,
       env: options.env,
+      mayRestartForSdkChange: options.mayRestartForSdkChange,
     };
   }
 
@@ -390,6 +434,7 @@ export class DeviceHubSupervisor {
    */
   ensureStarted(): Promise<DeviceHubConnection> {
     const live = this.connection();
+    if (live && this.#sdkChangedWhileIdle()) return this.restart();
     if (live) return Promise.resolve(live);
     if (this.#starting) return this.#starting;
     this.#stopped = false;
@@ -404,6 +449,25 @@ export class DeviceHubSupervisor {
       this.#timer = undefined;
     }
     return this.#start();
+  }
+
+  /**
+   * The Android SDK location changed since this hub launched, and it serves
+   * no open device, so restarting it loses nothing. A hub serving a device
+   * keeps its SDK until that device closes.
+   */
+  #sdkChangedWhileIdle(): boolean {
+    const running = this.#running;
+    if (!running || this.#starting) return false;
+    const current = hubAndroidSdk(
+      deviceHubEnvironment(this.#options.env ?? process.env),
+    );
+    if (current === running.androidSdk) return false;
+    try {
+      return this.#options.mayRestartForSdkChange?.() === true;
+    } catch {
+      return false;
+    }
   }
 
   /** Stop and start again, e.g. after an update installed a new version. */
@@ -476,6 +540,10 @@ export class DeviceHubSupervisor {
     const secret = randomBytes(32).toString('hex');
     const tmpDir = hubTmpDir(launch.runDir);
     const guardPath = join(launch.runDir, 'hub-guard.cjs');
+    const launchEnv = deviceHubLaunchEnvironment(
+      this.#options.env ?? process.env,
+      { guardPath, secret, tmpDir },
+    );
     let child: SupervisedChild;
     try {
       mkdirSync(tmpDir, { recursive: true, mode: 0o700 });
@@ -485,11 +553,7 @@ export class DeviceHubSupervisor {
         [launch.entry, ...HUB_LAUNCH_ARGS],
         {
           cwd: launch.cwd,
-          env: deviceHubLaunchEnvironment(this.#options.env ?? process.env, {
-            guardPath,
-            secret,
-            tmpDir,
-          }),
+          env: launchEnv,
         },
       );
     } catch (error) {
@@ -563,6 +627,7 @@ export class DeviceHubSupervisor {
         launch,
         port,
         startedAtMs: this.#options.now(),
+        androidSdk: hubAndroidSdk(launchEnv),
       };
       this.#running = running;
       this.#portsCache = undefined;
