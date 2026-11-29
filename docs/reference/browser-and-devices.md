@@ -666,6 +666,12 @@ Linux, macOS and Windows, then system JDKs (`/usr/lib/jvm`,
 provides Java passes through unchanged. SSH device hosts fall back to Android
 Studio's bundled runtime the same way.
 
+The helper lists an AVD only once it has fully booted at least once, so on
+the local host Station also lists AVDs itself with `emulator -list-avds`,
+which needs no Java. An AVD the helper leaves out appears as a stopped device
+with the Android version from its own files, and **Start** boots it through
+the helper by name. After its first full boot, the helper lists it itself.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
