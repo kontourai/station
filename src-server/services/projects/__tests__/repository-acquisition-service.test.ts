@@ -4,9 +4,11 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { devNull } from 'node:os';
 import { join } from 'node:path';
 import * as mutationLocks from '@kontourai/station-shared/lifecycle-events';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
@@ -208,7 +210,9 @@ test('acquisition checks out repository bytes without running installed global f
   const config = join(f.home, 'global-config');
   writeFileSync(
     config,
-    `[filter "acquisition-review"]\n  smudge = "touch '${marker}'; cat"\n`,
+    // Forward slashes: a backslash starts an escape in a git config value, so
+    // a Windows path would make the whole file unreadable.
+    `[filter "acquisition-review"]\n  smudge = "touch '${marker.replaceAll('\\', '/')}'; cat"\n`,
   );
   vi.stubEnv('GIT_CONFIG_GLOBAL', config);
   const acquired = await f.service.acquire({
@@ -639,4 +643,50 @@ test('mounted acquisition revocation during real Git credential setup prevents c
   const record = f.service.get(request.requestId)!;
   expect(record.phase).toBe('acquiring');
   expect(existsSync(record.checkoutPath)).toBe(false);
+});
+
+test('post-clone git steps read no user config through a file Station owns, never the null device, so a real local clone is ready on every host (#5721)', async () => {
+  const f = fixture();
+  const seen: Array<string | undefined> = [];
+  const real = gitExec.execGit;
+  vi.spyOn(gitExec, 'execGit').mockImplementation((args, options) => {
+    seen.push(options?.env?.GIT_CONFIG_GLOBAL);
+    return real(args, options);
+  });
+
+  const first = await f.service.acquire({
+    requestId: randomUUID(),
+    sourceUrl: f.source,
+    sourceRef: 'main',
+  });
+
+  // On Windows the null device is `\.\nul`, which Git for Windows cannot open
+  // as a config file: the clone succeeded and then every step after it failed.
+  expect(first.phase).toBe('ready');
+  const owned = join(f.home, 'repository-acquisitions', '.empty-gitconfig');
+  const configs = seen.filter((value): value is string => value !== undefined);
+  expect(configs.length).toBeGreaterThan(0);
+  expect(new Set(configs)).toEqual(new Set([owned]));
+  expect(configs).not.toContain(devNull);
+  expect(readFileSync(owned, 'utf8')).toBe('');
+  if (process.platform !== 'win32')
+    expect(statSync(owned).mode & 0o777).toBe(0o600);
+
+  // Made again when it is missing, or no longer empty.
+  rmSync(owned);
+  const second = await f.service.acquire({
+    requestId: randomUUID(),
+    sourceUrl: f.source,
+    sourceRef: 'main',
+  });
+  expect(second.phase).toBe('ready');
+  expect(readFileSync(owned, 'utf8')).toBe('');
+  writeFileSync(owned, '[user]\n  name = injected\n');
+  const third = await f.service.acquire({
+    requestId: randomUUID(),
+    sourceUrl: f.source,
+    sourceRef: 'main',
+  });
+  expect(third.phase).toBe('ready');
+  expect(readFileSync(owned, 'utf8')).toBe('');
 });

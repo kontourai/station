@@ -1,6 +1,14 @@
 import { type Dir, mkdirSync } from 'node:fs';
-import { lstat, mkdtemp, opendir, realpath, rm } from 'node:fs/promises';
-import { devNull, tmpdir } from 'node:os';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  opendir,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
@@ -165,6 +173,36 @@ export class RepositoryAcquisitionService {
 
   constructor(homeDir: string) {
     this.root = join(homeDir, 'repository-acquisitions');
+  }
+
+  /**
+   * An empty file Station owns, for `GIT_CONFIG_GLOBAL`: git then reads no
+   * user configuration. The null device is not usable for this: on Windows
+   * Node spells it `\\.\nul`, which Git for Windows cannot open as a config
+   * file (`fatal: unable to access '\\.\nul'`), so every hardened step after
+   * a clone failed there. Made once with owner-only permissions, and made
+   * again if it is missing or no longer an empty regular file.
+   */
+  private async emptyGitConfig(): Promise<string> {
+    const path = join(this.root, '.empty-gitconfig');
+    try {
+      const info = await lstat(path);
+      if (info.isFile() && info.size === 0) return path;
+      await rm(path, { force: true });
+    } catch {
+      // Missing: made below.
+    }
+    await mkdir(this.root, { recursive: true });
+    await writeFile(path, '', { mode: 0o600 });
+    return path;
+  }
+
+  /** The environment every git step after a clone runs under. */
+  private async hardenedGitEnv(): Promise<Record<string, string>> {
+    return {
+      GIT_CONFIG_GLOBAL: await this.emptyGitConfig(),
+      GIT_CONFIG_NOSYSTEM: '1',
+    };
   }
 
   private store(id: string) {
@@ -373,7 +411,7 @@ export class RepositoryAcquisitionService {
       const options = {
         cwd: record.checkoutPath,
         timeout: 10000,
-        env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+        env: await this.hardenedGitEnv(),
       };
       const commit = (
         await execGit(['rev-parse', '--verify', 'HEAD^{commit}'], options)
@@ -535,7 +573,7 @@ export class RepositoryAcquisitionService {
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
-          env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+          env: await this.hardenedGitEnv(),
         });
         assertCurrent();
         const selectedDirectory = await workingDirectory(acquiring);
