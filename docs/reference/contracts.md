@@ -1234,6 +1234,7 @@ non-retryable.
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
 | `worktree_unavailable` | `permission_denied` | `false` |
+| `parallel_writer_refused` | `permission_denied` | `false` |
 | `SESSION_START_INDETERMINATE` | `indeterminate` | `false` |
 | `session-reattach-conflict` | `conflict` | `false` |
 | `transcript-line-skipped` | `warning` | `false` |
@@ -1255,7 +1256,8 @@ Station Control containment are caller authority, Flow unreachable-gate claims
 are evidence governance, the ACP `acp.session-rewound`,
 `acp.session-rewound-late`, `acp.agent-projection-unapplied` and
 `acp.session-started-fresh` runtime warnings mark a session that kept
-running, and person/native-title control codes do not represent
+running, `parallel_writer_workspace` records a workspace decision on an
+affected Session, and person/native-title control codes do not represent
 turn execution or session startup. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes

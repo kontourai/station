@@ -93,6 +93,11 @@ the affected Sessions retain the decision. Policies are readable via
 `station config get projectParallelWriterPolicies` and Station Control's
 `get_config`.
 
+Station validates staged file references before applying the parallel-writer
+policy. If another writer requires a separate worktree, Station refuses a new
+delegation with valid staged files because it can only materialize them in a
+shared folder.
+
 This policy applies only to delegated Project Session starts. When you start
 a Session yourself, Station uses the folder you chose. Later turns use the
 Session’s recorded folder. Engine-native

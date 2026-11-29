@@ -6520,8 +6520,11 @@ export async function delegateTask(
         readAuthority,
         SESSION_BINDING_EVENTS,
       );
+      // Stage refusals take precedence over admission as another writer.
+      fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
+      const attachments = input.stagedFiles?.resolve(fileBinding);
       let workspace = resolved.workspace;
-      let parallelWriterDecision = canAdoptUnstartedWorktree
+      let parallelWriterDecision = !session && canAdoptUnstartedWorktree
         ? reservedParallelWriterIsolation()
         : undefined;
       let activeWriters: string[] = [];
@@ -6560,6 +6563,13 @@ export async function delegateTask(
           };
         }
         if (parallelWriterDecision?.policy === 'isolate') {
+          if (attachments)
+            throw Object.assign(
+              new Error(
+                'Project folder busy: another writer requires a separate worktree, which cannot receive staged delegation files.',
+              ),
+              { code: PARALLEL_WRITER_REFUSED_CODE },
+            );
           workspace = {
             ...sharedProject,
             workspaceIsolation: {
@@ -6569,9 +6579,8 @@ export async function delegateTask(
           };
         }
       }
-      fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
       let delegatePrompt = input.prompt;
-      if (input.stagedFiles) {
+      if (attachments) {
         if (!resolvedCwd)
           throw new DelegationFileRefusal('delegation_files_unsupported');
         if (
@@ -6579,7 +6588,6 @@ export async function delegateTask(
           workspace.workspaceIsolation.mode !== 'shared'
         )
           throw new DelegationFileRefusal('delegation_files_unsupported');
-        const attachments = input.stagedFiles.resolve(fileBinding);
         input.dispatchCwdAdmission?.recheck(resolvedCwd, 'session');
         workspaceFiles = await materializeDelegationFiles(
           resolvedCwd,
