@@ -555,19 +555,27 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await page
       .locator('input[placeholder="~/code/my-project"]')
       .fill(projectFolder);
-    await page
-      .locator('#new-project-name')
-      .fill('Mobile Dogfood');
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await page.locator('#new-project-name').fill('Mobile Dogfood');
     await page
       .getByRole('button', { name: 'Create project', exact: true })
       .click();
-    await expect(page).toHaveURL(
-      /\/projects\/mobile-dogfood\/layouts\/coding$/,
-    );
+    // New Project makes the project and opens its Overview; it chooses no
+    // layout. This journey works in the Coding layout, so it adds that the
+    // way Add layout does.
+    await expect(page).toHaveURL(/\/projects\/mobile-dogfood$/);
+    const applied = await page.evaluate(async () => {
+      const response = await fetch(
+        '/api/projects/mobile-dogfood/layouts/apply',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ layoutId: 'builtin:coding' }),
+        },
+      );
+      return response.status;
+    });
+    expect(applied).toBeLessThan(300);
 
     await page.evaluate(() => {
       sessionStorage.setItem(

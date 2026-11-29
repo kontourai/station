@@ -91,7 +91,13 @@ const navigateMock = vi.fn();
 const onCloseMock = vi.fn();
 const reposQueryState = vi.hoisted(() => ({
   data: undefined as
-    | { workspace: string; workspaceIsRepo: boolean; repos: unknown[] }
+    | {
+        workspace: string;
+        workspaceIsRepo: boolean;
+        repos: unknown[];
+        answered?: boolean;
+        folderMissing?: boolean;
+      }
     | undefined,
   isFetching: false,
   isError: false,
@@ -207,9 +213,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           },
         }),
       );
-    const acquisition = new RegExp(
-      '^http://localhost:3000/api/projects/repository-acquisitions/([^/?]+)$',
-    ).exec(url);
+    const acquisition =
+      /^http:\/\/localhost:3000\/api\/projects\/repository-acquisitions\/([^/?]+)$/.exec(
+        url,
+      );
     if (acquisition && repositoryFixture.operationFails)
       return new Response(
         JSON.stringify({ success: false, error: 'Station is busy.' }),
@@ -2247,9 +2254,11 @@ describe('NewProjectModal: one question, three sources', () => {
         "Station couldn't confirm whether the clone started. Try again to check.",
       ),
     ).toBeTruthy();
-    const firstId = (
-      repositoryFixture.mutate.mock.calls[0]?.[3] as { requestId: string }
-    ).requestId;
+    const firstRequest = repositoryFixture.mutate.mock.calls[0]?.[3] as
+      | { requestId: string }
+      | undefined;
+    const firstId = firstRequest?.requestId;
+    expect(firstId).toBeTruthy();
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
@@ -2304,9 +2313,11 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       screen.getByText('Nothing was created. Fix the address and try again.'),
     ).toBeTruthy();
-    const firstId = (
-      repositoryFixture.mutate.mock.calls[0]?.[3] as { requestId: string }
-    ).requestId;
+    const firstRequest = repositoryFixture.mutate.mock.calls[0]?.[3] as
+      | { requestId: string }
+      | undefined;
+    const firstId = firstRequest?.requestId;
+    expect(firstId).toBeTruthy();
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
@@ -2315,7 +2326,9 @@ describe('NewProjectModal: one question, three sources', () => {
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     const second = repositoryFixture.mutate.mock.calls[1];
     expect(String(second?.[0])).not.toContain('/retry');
-    expect((second?.[3] as { requestId: string }).requestId).not.toBe(firstId);
+    expect(
+      (second?.[3] as { requestId: string } | undefined)?.requestId,
+    ).not.toBe(firstId);
   });
 
   test.each([':', 'github.com owner repo'])(
