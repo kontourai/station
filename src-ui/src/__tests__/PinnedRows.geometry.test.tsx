@@ -70,6 +70,8 @@ vi.mock('../contexts/NavigationContext', () => ({
 import PinnedRows from '../components/project-sidebar/PinnedRows';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
+import { PinToggle } from '../views/customize/PinToggle';
+import UnpinHeaderAction from '../views/customize/UnpinHeaderAction';
 
 const account: React.ContextType<typeof AccountPreferencesContext> = {
   status: 'account',
@@ -84,6 +86,12 @@ const account: React.ContextType<typeof AccountPreferencesContext> = {
   },
   save: () => {},
   retry: () => {},
+};
+
+/** A Station that refused a pin operation as one it does not know. */
+const refusedAccount: React.ContextType<typeof AccountPreferencesContext> = {
+  ...account,
+  pinsRefused: true,
 };
 
 function withAccount(node: React.ReactNode) {
@@ -106,6 +114,7 @@ const css = [
   '../components/project-sidebar/PinnedRows.css',
   '../components/notifications/RowMenu.css',
   '../views/customize/customize.css',
+  '../../../packages/sdk/src/components/ActionControl.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -168,6 +177,80 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
       expect(during.providers).toBe(before.providers);
       expect(during.tools).toBe(before.tools);
       expect(during.engines).toBe(before.engines);
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
+
+  test('an unavailable header Unpin keeps its reason on screen on a phone, does not light up on hover, and fades like the card Pin', async () => {
+    const { container } = render(
+      <AccountPreferencesContext.Provider value={refusedAccount}>
+        <div style={{ padding: 16, display: 'flex', gap: 16 }}>
+          <UnpinHeaderAction id="providers" />
+          <PinToggle id="tools" label="Tools" />
+        </div>
+      </AccountPreferencesContext.Provider>,
+    );
+    const markup = container.innerHTML;
+    const browser = await chromium.launch();
+    try {
+      const page = await (
+        await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+        })
+      ).newPage();
+      await page.setContent(`<style>${css}</style>${markup}`);
+      const header = page.getByRole('button', { name: 'Unpin from sidebar' });
+      const card = page.getByRole('button', { name: 'Pin Tools to sidebar' });
+      const look = (label: string) =>
+        page.evaluate((name) => {
+          const el = document.querySelector(
+            `button[aria-label="${name}"], button.customize-unpin`,
+          ) as HTMLElement;
+          const c = getComputedStyle(el);
+          return {
+            border: c.borderColor,
+            background: c.backgroundColor,
+            opacity: c.opacity,
+          };
+        }, label);
+      const resting = await look('');
+      // M1: the reason, on focus, lies wholly inside the phone's width.
+      await header.focus();
+      const reason = await page.evaluate(() => {
+        const t = document.querySelector(
+          '.customize-unpin-wrap [role="tooltip"]',
+        ) as HTMLElement;
+        const r = t.getBoundingClientRect();
+        return {
+          display: getComputedStyle(t).display,
+          left: Math.round(r.left),
+          right: Math.round(r.right),
+          lineHeight: getComputedStyle(t).lineHeight,
+          fontSize: getComputedStyle(t).fontSize,
+        };
+      });
+      expect(reason.display).toBe('block');
+      expect(reason.left).toBeGreaterThanOrEqual(0);
+      expect(reason.right).toBeLessThanOrEqual(390);
+      // P2: the leading is the token's, not a literal 1.4.
+      expect(reason.lineHeight).not.toBe(
+        String(Math.round(parseFloat(reason.fontSize) * 1.4 * 100) / 100) +
+          'px',
+      );
+      // M2: hovering an unavailable header Unpin changes neither border nor fill.
+      await page.mouse.move(0, 400);
+      await header.hover({ force: true });
+      const hovered = await look('');
+      expect(hovered.border).toBe(resting.border);
+      expect(hovered.background).toBe(resting.background);
+      // P1: one unavailable opacity across the two controls.
+      expect(resting.opacity).toBe('0.5');
+      const cardOpacity = await card.evaluate(
+        (el) => getComputedStyle(el).opacity,
+      );
+      expect(cardOpacity).toBe('0.5');
     } finally {
       await browser.close();
     }

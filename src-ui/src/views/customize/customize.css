@@ -441,11 +441,6 @@
   cursor: pointer;
 }
 
-/* Unpinned, the pushpin is a thin outline; pinned, it is filled below. */
-.customize-card__pin svg {
-  stroke-width: 1.3;
-}
-
 .customize-card__pin:hover:not([aria-disabled="true"]) {
   background: var(--k-panel-raised);
   color: var(--k-text);
@@ -456,13 +451,15 @@
   outline-offset: var(--k-focus-ring-offset);
 }
 
-/* Unavailable: faded, still focusable, and its reason appears beside it. */
-.customize-card__pin[aria-disabled="true"] {
-  opacity: 0.55;
+/* Unavailable: faded as every disabled control is, still focusable, and its
+   reason appears beside it. */
+.customize-card__pin[aria-disabled="true"],
+.customize-unpin[aria-disabled="true"] {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-.customize-card__pin-reason {
+.customize-pin-reason {
   position: absolute;
   inset-block-start: 100%;
   inset-inline-end: 0;
@@ -477,14 +474,14 @@
   box-shadow: var(--k-elevation-overlay);
   color: var(--k-text);
   font-size: var(--k-text-sm);
-  font-weight: 400;
-  line-height: 1.4;
+  line-height: var(--k-leading-normal);
 }
 
-.customize-card__pin[aria-disabled="true"]:hover + .customize-card__pin-reason,
-.customize-card__pin[aria-disabled="true"]:focus + .customize-card__pin-reason,
-.customize-unpin[aria-disabled="true"]:hover + .customize-card__pin-reason,
-.customize-unpin[aria-disabled="true"]:focus + .customize-card__pin-reason {
+:is(.customize-card__pin, .customize-unpin)[aria-disabled="true"]:is(
+    :hover,
+    :focus
+  )
+  + .customize-pin-reason {
   display: block;
 }
 
@@ -513,11 +510,21 @@
   order: -1;
 }
 
+/* The header button sits at the start of the row on a phone, so its reason
+   hangs from the start edge, not the end edge the card's does. */
+.customize-unpin-wrap .customize-pin-reason {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
 .customize-unpin {
   gap: var(--k-space-2);
 }
 
-.customize-unpin[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: not-allowed;
+/* The shared secondary Button's hover (border and fill) still matches an
+   aria-disabled button; an unavailable one stays as it rests, like the card's
+   Pin beside it. */
+.customize-unpin[aria-disabled="true"]:hover {
+  border-color: var(--k-line-strong);
+  background: transparent;
 }

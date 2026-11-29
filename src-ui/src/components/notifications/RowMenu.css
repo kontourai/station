@@ -117,7 +117,7 @@
   padding: var(--k-space-1) var(--k-space-2) var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  line-height: 1.4;
+  line-height: var(--k-leading-normal);
 }
 
 .row-menu__item[aria-disabled="true"] {

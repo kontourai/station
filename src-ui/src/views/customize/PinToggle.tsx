@@ -42,11 +42,7 @@ export function PinToggle({ id, label }: { id: string; label: string }) {
         <PinMark />
       </button>
       {reason ? (
-        <span
-          id={reasonId}
-          role="tooltip"
-          className="customize-card__pin-reason"
-        >
+        <span id={reasonId} role="tooltip" className="customize-pin-reason">
           {reason}
         </span>
       ) : null}

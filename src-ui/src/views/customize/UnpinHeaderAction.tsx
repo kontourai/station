@@ -53,11 +53,7 @@ export default function UnpinHeaderAction({ id }: { id: string }) {
           <PinMark /> Unpin from sidebar
         </Button>
         {unavailableReason ? (
-          <span
-            id={reasonId}
-            role="tooltip"
-            className="customize-card__pin-reason"
-          >
+          <span id={reasonId} role="tooltip" className="customize-pin-reason">
             {unavailableReason}
           </span>
         ) : null}
