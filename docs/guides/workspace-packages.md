@@ -92,6 +92,11 @@ station cloud verify-workspace --archive=/private/import/acme.workspace.enc \
   --workspace-paused --json
 ```
 
+Every Git step the package runner takes reads no user configuration: it runs
+against an empty config file only Station's own account can write, under
+`security/git` in the Station home, and refuses to run Git if that file cannot be
+verified.
+
 Verification checks HEAD, branch, staged index entries, Git content policy, and
 supported working-file bytes. It reuses the bounded capture/import codecs and
 validates the target-derived Git objects in an isolated temporary import. It

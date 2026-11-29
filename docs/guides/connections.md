@@ -1852,13 +1852,23 @@ deliberately choose the folder.
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported.
-If Station refuses the source or the clone fails, the form stays open with the
-reason under the URL, **Try again**, **Use a folder instead** and **Details**
-(the operation id), and the footer says nothing was created. Correct the source
-and choose **Try again**; each attempt is a new acquisition. A refusal
-(HTTP 400) carries its own plain sentence; a clone that failed is recorded with a
-fixed sentence that cannot tell a missing repository from one the host's Git
-sign-in cannot see, so the form says both.
+If Station refuses the source or the clone fails, the form stays open beside
+the URL with **Try again**, **Use a folder instead** (only where a folder can be
+chosen) and **Details** (the operation id and the server's record), and the
+footer says nothing was created once the Station has confirmed it. A refusal
+(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
+one fixed sentence that cannot say why, so the form reads "Station couldn't clone
+this repository." and does not guess. A request the Station never answered is
+not called nothing-created: Try again asks the same operation again, and an
+operation the Station has no record of starts a fresh attempt.
+Every git step after the clone reads no user configuration: it runs with
+`GIT_CONFIG_GLOBAL` pointing at an empty file under `security/git` in the
+Station home, which only the Station's own account can write (a protected
+current-user ACL on Windows, 0700 and 0600 elsewhere). Station checks that file
+and its folder before each use and replaces anything that is not an empty regular
+file; if it cannot make them private it does not run Git, and the acquisition
+ends with "Station could not make its private Git configuration safe, so it did
+not run Git."
 Station verifies the clone's origin, resolves its commit and checks it out in
 detached state. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
