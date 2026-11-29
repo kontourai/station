@@ -2435,6 +2435,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/home-font-swap.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
+    exceptions: [],
+  },
+  {
     path: 'tests/task-first-home.spec.ts',
     bucket: 'product',
     surface: 'Shell',
