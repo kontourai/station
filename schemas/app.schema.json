@@ -107,6 +107,14 @@
       "description": "Workspace mode a new project chat starts in when the project does not name one. Default: shared",
       "default": "shared"
     },
+    "projectParallelWriterPolicies": {
+      "type": "object",
+      "description": "Operator-owned map from Project slug to its policy for a second delegated writer. An absent entry means isolate.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["isolate", "share-with-warning", "refuse"]
+      }
+    },
     "noProjectChatFolder": {
       "type": "string",
       "enum": ["private", "home"],

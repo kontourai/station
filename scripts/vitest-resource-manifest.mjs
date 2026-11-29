@@ -165,6 +165,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // prove the persistence protection reads the effective core.hooksPath from
   // git and runs no repository-named program; no wall-clock assertion.
   'src-server/services/plugins/__tests__/untrusted-persistence-protection.test.ts',
+  // Short-lived Git children prove delegated worktree placement uses the pinned commit.
+  'src-server/tools/__tests__/station-control-delegation.binding-regression.test.ts',
   // #4828 on the OpenCode native transport: short-lived `git init` and
   // `git config` children build a repository whose core.hooksPath the
   // fixture replay's persistence decline reads; no wall-clock assertion.

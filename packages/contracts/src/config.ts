@@ -17,7 +17,10 @@ import type { RegistryTrustConfiguration } from './registry-trust.js';
 import type { ServerUpdateDownloadPolicy } from './system-status.js';
 import type { AgentConnectionSettings } from './tool.js';
 import type { UserProfileSettings } from './user-profile.js';
-import type { WorkspaceIsolationMode } from './workspace-isolation.js';
+import type {
+  ParallelWriterPolicy,
+  WorkspaceIsolationMode,
+} from './workspace-isolation.js';
 
 /** #4389: where a chat with no Project runs (`AppConfig.noProjectChatFolder`). */
 export const NO_PROJECT_CHAT_FOLDERS = ['private', 'home'] as const;
@@ -31,6 +34,8 @@ export interface ApprovalGuardianConfig {
 }
 
 export interface AppConfig {
+  /** Operator-owned shared-folder writer policy by Project slug. Absent entries isolate. */
+  projectParallelWriterPolicies?: Record<string, ParallelWriterPolicy>;
   reviewGuidesEnabled?: boolean;
   reviewGuideModel?: string;
   reviewGuideInstructions?: string;
@@ -805,6 +810,22 @@ export function appConfigSemanticError(config: unknown): string | undefined {
     !parseConfinedNetworkSetting(confinedNetwork)
   )
     return 'confinedNetwork: each allowedHosts entry must be host, host:port, *.domain or an IP literal (IPv6 in brackets), with an optional port.';
+  const policies = (config as Partial<AppConfig>).projectParallelWriterPolicies;
+  if (
+    policies !== undefined &&
+    (!policies ||
+      typeof policies !== 'object' ||
+      Array.isArray(policies) ||
+      Object.entries(policies).some(
+        ([slug, policy]) =>
+          !slug ||
+          slug === '.' ||
+          slug === '..' ||
+          /[/\\]/.test(slug) ||
+          !['isolate', 'share-with-warning', 'refuse'].includes(policy),
+      ))
+  )
+    return 'projectParallelWriterPolicies must map Project slugs to isolate, share-with-warning or refuse.';
   const formatError = templateVariableFormatError(templateVariables);
   if (formatError) return `templateVariables: ${formatError}`;
   if (

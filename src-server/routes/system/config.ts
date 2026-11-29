@@ -491,6 +491,8 @@ export function createConfigRoutes(
         success: true,
         data: {
           ...projectPublicAppConfig(config),
+          projectParallelWriterPolicies:
+            config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
@@ -1017,6 +1019,24 @@ export function createConfigRoutes(
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
+          if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
+            const policies = accepted.projectParallelWriterPolicies;
+            if (
+              isDeepStrictEqual(
+                policies,
+                current.projectParallelWriterPolicies ?? {},
+              )
+            ) {
+              delete accepted.projectParallelWriterPolicies;
+            } else {
+              if (!isOperatorInPersonNotAgent(c.req.raw))
+                throw new Error('PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED');
+              const problem = appConfigSemanticError({
+                projectParallelWriterPolicies: policies,
+              });
+              if (problem) throw new Error(problem);
+            }
+          }
           if (
             ['publicTelemetryRegistries', 'telemetryPublisherPolicy'].some(
               (key) =>
@@ -1217,6 +1237,21 @@ export function createConfigRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
+      if (
+        error instanceof Error &&
+        error.message === 'PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED'
+      ) {
+        logRefusal('parallel_writer_policy_agent_not_granted');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only the operator can change a Project’s parallel writer policy.',
+          },
+          403,
+        );
+      }
       if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {
         logRefusal('managed_telemetry_off');
         return c.json(managedCapabilityRefusalBody('usage sharing'), 403);

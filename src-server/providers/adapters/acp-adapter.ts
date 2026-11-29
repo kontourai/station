@@ -3854,6 +3854,13 @@ export class AcpAdapter implements ProviderAdapterShape {
     return [...this.sessions.values()].map((record) => record.session);
   }
 
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    const session = this.sessions.get(threadId);
+    return (
+      session?.approvalFloor !== undefined && session.currentModeId === 'plan'
+    );
+  }
+
   async hasSession(threadId: string): Promise<boolean> {
     return this.sessions.has(threadId);
   }

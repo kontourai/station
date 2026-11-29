@@ -15,6 +15,11 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "project-parallel-writer-policy": {
+      "route": "GET /config/app",
+      "cli": ["config get"],
+      "tools": ["get_config"]
+    },
     "task resume": {
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",
