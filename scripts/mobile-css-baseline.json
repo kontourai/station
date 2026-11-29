@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 101,
+  "pageLocalMediaQueryCeiling": 102,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -40,6 +40,10 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/home/HomeCard.css": {
+      "count": 1,
+      "reason": "The one card under Home's composer: on a phone its action moves under the text and Save choice goes full width at 44px, as the first-run design draws."
     },
     "src-ui/src/components/home/FoundEngines.css": {
       "count": 1,

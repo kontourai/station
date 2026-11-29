@@ -105,8 +105,11 @@
 
 /* Home's card: the three choices side by side, each a bordered box whose
    selected one is outlined; they stack on a narrow screen. */
+/* Three side by side while they fit, one per row (each as tall as its own
+   text) when they do not, with no breakpoint of its own. */
 .usage-telemetry-disclosure__choices--cards {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-auto-rows: auto;
   margin: 0;
 }
 .usage-telemetry-disclosure__choices--cards label {
@@ -130,11 +133,4 @@
 .usage-telemetry-disclosure__choices--cards small {
   font-size: var(--k-text-sm);
   font-weight: 400;
-}
-@media (max-width: 640px) {
-  /* Stacked, each box is as tall as its own content. */
-  .usage-telemetry-disclosure__choices--cards {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
-  }
 }

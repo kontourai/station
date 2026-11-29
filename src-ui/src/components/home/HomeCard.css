@@ -53,24 +53,6 @@
   min-width: 0;
 }
 
-@media (max-width: 640px) {
-  /* The action moves under the text, as wide as the card allows. */
-  .home-card {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "icon main dismiss"
-      ". action action"
-      "below below below";
-  }
-  .home-card__action {
-    align-self: stretch;
-  }
-  .home-card__action > * {
-    width: 100%;
-    min-height: 44px;
-  }
-}
-
 /* A card's own actions: a quiet link on the left, the one choice on the right. */
 .home-card__footer {
   display: flex;
@@ -104,8 +86,23 @@
   font-size: var(--k-text-sm);
 }
 
+/* On a phone the action moves under the text, as wide as the card allows, and
+   Save choice goes under its link, as wide as the card and 44px tall. */
 @media (max-width: 640px) {
-  /* The link, then Save choice as wide as the card and 44px tall. */
+  .home-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon main dismiss"
+      ". action action"
+      "below below below";
+  }
+  .home-card__action {
+    align-self: stretch;
+  }
+  .home-card__action > * {
+    width: 100%;
+    min-height: 44px;
+  }
   .home-card__footer {
     flex-direction: column;
     align-items: stretch;
