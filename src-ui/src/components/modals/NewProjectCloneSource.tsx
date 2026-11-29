@@ -73,24 +73,26 @@ export function NewProjectCloneSource({
             description={failure.reason}
             action={
               <>
-                <div className="new-project-modal__clone-failure-actions">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="new-project-modal__try-again"
-                    onClick={clone.create}
-                  >
-                    Try again
-                  </Button>
-                  {onUseFolder && (
-                    <button
+                <div className="new-project-modal__clone-failure-bar">
+                  <div className="new-project-modal__clone-failure-actions">
+                    <Button
                       type="button"
-                      className="button button--link"
-                      onClick={onUseFolder}
+                      variant="secondary"
+                      className="new-project-modal__try-again"
+                      onClick={clone.create}
                     >
-                      Use a folder instead
-                    </button>
-                  )}
+                      Try again
+                    </Button>
+                    {onUseFolder && (
+                      <button
+                        type="button"
+                        className="button button--link"
+                        onClick={onUseFolder}
+                      >
+                        Use a folder instead
+                      </button>
+                    )}
+                  </div>
                   {failure.details.length > 0 && (
                     <button
                       type="button"

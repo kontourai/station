@@ -177,7 +177,7 @@
 
 /* A Browse button with words in it sizes to them, at the same height. */
 .path-autocomplete__browse-btn--labelled {
-  color: var(--text-primary);
+  color: var(--k-text);
   background: var(--bg-primary);
   inline-size: auto;
   min-block-size: 44px;

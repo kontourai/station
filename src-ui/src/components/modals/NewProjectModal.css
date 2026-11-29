@@ -330,7 +330,7 @@
 }
 
 .new-project-modal__name-input--derived {
-  background: var(--bg-tertiary);
+  background: var(--k-bg);
 }
 
 .new-project-modal__url-input,
@@ -384,9 +384,15 @@
   block-size: 1rem;
 }
 
+.new-project-modal__clone-failure-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+}
 .new-project-modal__clone-failure-actions {
   display: flex;
-  inline-size: 100%;
+  min-inline-size: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-3);
