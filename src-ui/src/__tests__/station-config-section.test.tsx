@@ -63,6 +63,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // the local device helper the Device pane lists simulators/emulators
   // through (env fallback STATION_MOBILE_DEVICE_HUB_URL).
   'mobileDeviceHubUrl',
+  // The Android SDK folder that host's emulator tools use (live).
+  'androidSdkPath',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.

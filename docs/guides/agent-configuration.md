@@ -24,7 +24,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.modelId` | Explicit model preference on that execution binding |
 | `execution.sharedTurns` | Optional operator declaration for separately negotiated shared model-only turns; shared execution is not yet available |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
-| (Station guidance) | With the `station-orchestration-instructions` Feature Preview on, Agents offered `station-control` also get Station-written guidance on using it, kept separate from `prompt`. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions) |
+| `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
@@ -232,6 +232,34 @@ Station guardrail declaration does not establish external enforcement:
 - `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
+
+### Delegated tasks
+
+A task this Agent delegates (`delegate_task`, `send_message`) starts at the
+delegating chat's approval level and asks a person the same way: its approval
+requests are pending requests in the Inbox and in the task's Session, on
+Station's own engine as on Claude Code, Codex and ACP engines. To stop that, turn off **Delegated tasks can
+ask for approval** in the Agent editor, or set `delegation.denyApprovals`:
+
+```json
+{
+  "delegation": {
+    "denyApprovals": true,
+    "maxDepth": 1
+  }
+}
+```
+
+- `denyApprovals` — the delegated tasks never ask. A call that would need
+  approval is denied; on Station's engine `tools.unattendedAutoApprove` and an
+  approval-guardian allow still apply, as in [unattended runs](#unattended-runs).
+- `maxDepth` — `1` stops the delegated tasks from delegating again; the default
+  and maximum is `2`.
+- `blockedTools` — tool patterns refused to the delegated tasks, on top of the
+  built-in denials the editor lists under **Delegated-child denials**.
+
+These only restrict, and the delegated tasks' own delegated tasks keep them.
+See the [config reference](../reference/config.md#delegation).
 
 ---
 
@@ -499,11 +527,13 @@ guardian you enabled may still allow one, as it may any mutation there
 ### Unattended runs
 
 A run with nobody to confirm a tool call — a scheduled job without a target,
-`/invoke`, the CLI, or a delegated child session that cannot grant approvals —
+`/invoke`, the CLI, or a delegated child session that cannot grant approvals
+(its delegating Agent sets [`delegation.denyApprovals`](#delegated-tasks)) —
 never waits on an approval request. Station's engine either allows the call
 without asking or denies it. An automation that runs in a conversation is not
 unattended in this sense: its turn uses the conversation's own approval mode,
-and a tool call that needs approval waits for the person there.
+and a tool call that needs approval waits for the person there. Nor is any
+other delegated task: it asks a person.
 
 Sessions started by an [inbound webhook](inbound-webhooks.md) or the
 [Discord gateway](discord-gateway.md) are also unattended: nobody can answer an

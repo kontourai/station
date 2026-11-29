@@ -684,6 +684,7 @@ const VERBS: Record<string, VerbSpec> = {
       'any denials configured for that Agent, as separate groups.',
       '',
       'create/update read JSON from --data=<json>, --file=<path>, or stdin.',
+      'Set tools.stationInstructions to false to turn off Station guidance for an Agent.',
     ],
   },
   chat: {

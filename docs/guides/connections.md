@@ -438,6 +438,12 @@ uses the name the chip shows. Holding the phone's chip shows the full name
 without switching or opening the chooser. On a phone the chooser offers
 **Connect another device** where a computer offers **Pair phone**.
 
+For the current Station, one or two missed health checks show yellow
+**Reconnecting**. A third consecutive timeout or unreachable check turns the
+chip red. The current row shows the reason, check time, and last recorded
+connection. **Copy diagnostics** copies the status, reason, and check time.
+Pairing and identity problems show their remedy as soon as Station detects them.
+
 Opening the chooser checks each other Station's public handshake, from this
 device, without credentials, and checks again every 15 seconds while it stays
 open. Each row reads **Checking…** until its answer arrives, then **Online**

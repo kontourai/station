@@ -138,18 +138,21 @@ carries Station-owned orchestration guidance, composed for one Session from the
 Station Control tools it is actually offered. It is separate from the
 Agent-authored `systemPrompt`, and is set only for the Claude system-prompt
 append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInstructions`
-(`StationInstructionsReceipt`) is the receipt: `version: 1`, the composed
-`sections` ids, the text `digest`, the `channel` (`system-prompt-append` or
-`first-turn`) and, for the first-turn channel, the `firstTurnText` that the
-first message carries. `delivered` is written only by the Claude adapter, after
-it checks that `station-control` is among the servers it gave the session; it
-reports whether the append reached the engine, not whether the model followed
-it. The first-turn channel never sets it, so absent means "not confirmed", not
-"not delivered". Both fields are additive and optional and are absent unless
-the `station-orchestration-instructions` Feature Preview was on when the
-Session was resolved. The
-[orchestration instructions section](../guides/self-configuring-agent.md#orchestration-instructions)
-describes delivery per engine.
+(`StationInstructionsReceipt`) records version 1, section ids, the channel,
+and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
+its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
+instructions block, including its wrapper. `channel: 'none'` includes a
+reason when the Agent turned guidance off or OpenCode has no guidance
+assurance mapping. Older records can omit the byte count and append text or carry a digest of
+the first-turn text before wrapping.
+
+The Claude adapter confirms its append at configuration. For first-message
+delivery, Station records the instructions on the accepted turn and uses
+the configured tool-server delivery report to qualify the result. A missing
+confirmation leaves delivery unknown. The provenance fold publishes the
+record as `contextInjection.stationInstructions`. The record describes
+engine delivery. It makes no claim about whether the model followed the
+guidance. See [orchestration instructions](../guides/self-configuring-agent.md#orchestration-instructions).
 
 ## Modules
 
@@ -1230,6 +1233,7 @@ non-retryable.
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
+| `worktree_unavailable` | `permission_denied` | `false` |
 | `SESSION_START_INDETERMINATE` | `indeterminate` | `false` |
 | `session-reattach-conflict` | `conflict` | `false` |
 | `transcript-line-skipped` | `warning` | `false` |

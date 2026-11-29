@@ -19,6 +19,7 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { copyToClipboard } from '../../lib/clipboard';
 import {
   describeStationRow,
   forgetStationProbe,
@@ -565,6 +566,38 @@ export function StationSwitcherMenu({
             </button>
           )}
           <div role="none" className="station-switcher__footer">
+            {activeReason && (
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-row"
+                onClick={async () => {
+                  const copied = await copyToClipboard(
+                    JSON.stringify(
+                      {
+                        status: activeStatus,
+                        reason: activeReason,
+                        checkedAt:
+                          activeCheckedAt === null
+                            ? null
+                            : new Date(activeCheckedAt).toISOString(),
+                      },
+                      null,
+                      2,
+                    ),
+                  );
+                  if (copied) {
+                    toastStore.upsert({
+                      message: 'Connection diagnostics copied.',
+                    });
+                  } else {
+                    showError('Could not copy connection diagnostics.');
+                  }
+                }}
+              >
+                Copy diagnostics
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

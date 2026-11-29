@@ -1,0 +1,7 @@
+{
+  "revision": "7c645f9939e30666189041361f74abcfe818f52b",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Hub environment now passes an SDK-naming environment through unchanged and fills the default SDK only when none is named; runtime fixture made hermetic. No claim here describes the hub environment.","inputs":["docs/guides/desktop-build.md","src-server/services/devices/toolchain/__tests__/device-tool-runtime.process.test.ts","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

@@ -1151,6 +1151,7 @@ Examples:
 ```bash
 station agents list
 station agents create --data='{"name":"Planner","slug":"planner","prompt":"Plan carefully."}'
+station agents update planner --data='{"tools":{"stationInstructions":false}}'
 station agents update planner --file=./planner-update.json
 station agents workflows list planner
 station agents chat planner "Summarize the open work"

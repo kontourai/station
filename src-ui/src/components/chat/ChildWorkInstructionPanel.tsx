@@ -11,12 +11,15 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useComposerAttachments } from '../../hooks/useComposerAttachments';
+import { clientOriginSurfaceForProfile } from '../../platform/client-origin-surface';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
@@ -29,10 +32,20 @@ import {
   useStartDictation,
 } from '../chat-start/useStartDictation';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { recordedDeliveryPort } from '../conversation/DeliveryPort';
+import {
+  type DeliveryPort,
+  recordedDeliveryPort,
+} from '../conversation/DeliveryPort';
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import type { ChildInstructionForm } from './ChatInputArea';
+import {
+  type ChildTranscriptInstruction,
+  type ChildTranscriptInstructions,
+  type InstructionViewer,
+  instructionAttribution,
+  recordedInstructionState,
+} from './childInstructionTimeline';
 
 const loadInstructionForm = () =>
   import('./ChatInputArea').then((module) => ({
@@ -131,10 +144,15 @@ export function ChildWorkInstructionPanel({
   historyAvailable,
   composer,
 }: {
+  /**
+   * The child's own reader: the panel is its composer, and the instructions
+   * it sent are drawn in the transcript beside it (`onInstructions`).
+   */
   composer?: {
     run: ChildReplyRun;
     canContinue: boolean;
     drafts?: ChildInstructionDrafts;
+    onInstructions: (instructions: ChildTranscriptInstructions | null) => void;
   };
   threadId: string;
   childId: string;
@@ -161,6 +179,16 @@ export function ChildWorkInstructionPanel({
       (grant?.kind === 'device' &&
         grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE));
   const namespace = targetScope?.station?.stationKey ?? authority.namespace;
+  const surface = clientOriginSurfaceForProfile(usePlatformProfile());
+  // This app's own authority describes the viewer only on its own Station.
+  const viewer: InstructionViewer | null =
+    !targetScope?.station || targetScope.station.routeKind === 'host'
+      ? {
+          principalId: authority.observation?.principal?.id,
+          grant,
+          surface,
+        }
+      : null;
   const key = namespace
     ? `child-steer:${JSON.stringify([namespace, threadId, childId])}`
     : null;
@@ -467,7 +495,90 @@ export function ChildWorkInstructionPanel({
       setSubmitting(false);
     }
   };
-  const entries = history.data?.pages.flatMap((page) => page.entries) ?? [];
+  const entries = useMemo(
+    () => history.data?.pages.flatMap((page) => page.entries) ?? [],
+    [history.data],
+  );
+  // The saved instruction's actions on its transcript message: always the
+  // panel's latest ones, though the message keeps one port.
+  const pendingActions = useRef<Pick<DeliveryPort, 'check' | 'discard'>>({});
+  // The reader's callback, whatever its identity: only what it is given matters.
+  const publish = useRef(composer?.onInstructions);
+  publish.current = composer?.onInstructions;
+  const inline = !!composer;
+  const viewerKey = JSON.stringify(viewer);
+  const ownsPending = !!pending && canOperate && mayContinue && !!key && loaded;
+  const fetchLater = history.fetchNextPage;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: viewerKey stands for viewer, which is rebuilt each render.
+  const timeline = useMemo<ChildTranscriptInstructions | null>(() => {
+    if (!inline) return null;
+    const recorded = entries
+      .filter((entry) => entry.clientInputId !== pending?.clientInputId)
+      .map(
+        (entry): ChildTranscriptInstruction => ({
+          clientInputId: entry.clientInputId,
+          text: entry.text,
+          images: entry.attachments?.map((image) => image.name) ?? [],
+          createdAt: entry.createdAt,
+          attribution: instructionAttribution(entry, viewer),
+          delivery: {
+            state: recordedInstructionState(entry.delivery),
+            port: recordedDeliveryPort,
+          },
+          reachedEngine: entry.delivery !== 'refused',
+        }),
+      );
+    const saved: ChildTranscriptInstruction[] = pending
+      ? [
+          {
+            clientInputId: pending.clientInputId,
+            text: pending.input,
+            images: pending.attachmentRefs?.map((ref) => ref.name) ?? [],
+            delivery: {
+              state: submitting ? 'sending' : 'unconfirmed',
+              port: ownsPending
+                ? {
+                    savedOnDevice: true,
+                    canDiscardUnconfirmed: !submitting,
+                    discard: (kind) =>
+                      pendingActions.current.discard?.(kind) ??
+                      Promise.resolve(null),
+                    check: () =>
+                      pendingActions.current.check?.() ??
+                      Promise.resolve(undefined),
+                  }
+                : { savedOnDevice: true, canDiscardUnconfirmed: false },
+            },
+            reachedEngine: true,
+          },
+        ]
+      : [];
+    return {
+      entries: [...recorded, ...saved],
+      ...(history.hasNextPage
+        ? {
+            later: {
+              loading: history.isFetchingNextPage,
+              load: () => void fetchLater(),
+            },
+          }
+        : {}),
+    };
+  }, [
+    inline,
+    entries,
+    pending,
+    submitting,
+    ownsPending,
+    viewerKey,
+    history.hasNextPage,
+    history.isFetchingNextPage,
+    fetchLater,
+  ]);
+  useEffect(() => {
+    publish.current?.(timeline);
+  }, [timeline]);
+  useEffect(() => () => publish.current?.(null), []);
   const writable =
     running &&
     !!turnId &&
@@ -476,6 +587,76 @@ export function ChildWorkInstructionPanel({
     !!key &&
     loaded &&
     !pending;
+  const pendingPort: DeliveryPort | null =
+    pending && ownsPending && key
+      ? {
+          savedOnDevice: true,
+          canDiscardUnconfirmed: !submitting,
+          discard: async () => {
+            await clearInstruction(key, pending);
+            setPending((current) =>
+              current?.clientInputId === pending.clientInputId ? null : current,
+            );
+            writeDraft({
+              ...draftFromInstruction(pending),
+              turnId: pending.attachmentRefs?.length
+                ? pending.turnId
+                : target.current.turnId,
+            });
+            setMessage('');
+            return null;
+          },
+          check: async () => {
+            if (
+              !scope?.isCurrent() ||
+              !target.current.canOperate ||
+              !target.current.mayContinue
+            )
+              throw new Error('The connection or your access changed.');
+            const fresh = await history.refetch();
+            const found = fresh.data?.pages
+              .flatMap((page) => page.entries)
+              .find(
+                (entry) =>
+                  entry.clientInputId === pending.clientInputId &&
+                  entry.childId === pending.childId &&
+                  entry.turnId === pending.turnId &&
+                  entry.text === pending.input &&
+                  sameImages(pending.attachmentRefs, entry.attachments),
+              );
+            if (
+              !scope.isCurrent() ||
+              target.current.threadId !== pending.threadId ||
+              target.current.childId !== pending.childId
+            )
+              throw new Error('The instruction target changed.');
+            if (found && found.delivery !== 'indeterminate') {
+              await clearInstruction(key, pending);
+              setPending((current) =>
+                current?.clientInputId === pending.clientInputId
+                  ? null
+                  : current,
+              );
+              if (found.delivery === 'delivered') {
+                writeDraft({ text: '' });
+                setMessage('Sent to the subagent.');
+              } else {
+                writeDraft(draftFromInstruction(pending));
+                setMessage('The instruction was not sent.');
+              }
+            }
+            return found?.delivery === 'delivered'
+              ? 'started'
+              : found?.delivery === 'refused'
+                ? 'not-received'
+                : 'indeterminate';
+          },
+        }
+      : null;
+  pendingActions.current = {
+    check: pendingPort?.check,
+    discard: pendingPort?.discard,
+  };
   const identity = composer && (
     <span className="child-instructions__identity">
       {[
@@ -488,6 +669,24 @@ export function ChildWorkInstructionPanel({
         .join(' · ')}
     </span>
   );
+  const loadFailure = history.isError && (
+    <ErrorState
+      variant="compact"
+      title="Could not load instructions"
+      description={
+        history.error ? describeStationFailure(history.error).body : undefined
+      }
+      action={
+        <Button
+          size="sm"
+          className="tap-target"
+          onClick={() => void history.refetch()}
+        >
+          Retry
+        </Button>
+      }
+    />
+  );
   const historyContent = (
     <>
       {!historyAvailable && (
@@ -496,26 +695,7 @@ export function ChildWorkInstructionPanel({
       {historyAvailable && scope && namespace && history.isPending && (
         <SkeletonBlock count={1} label="Instructions" />
       )}
-      {history.isError && (
-        <ErrorState
-          variant="compact"
-          title="Could not load instructions"
-          description={
-            history.error
-              ? describeStationFailure(history.error).body
-              : undefined
-          }
-          action={
-            <Button
-              size="sm"
-              className="tap-target"
-              onClick={() => void history.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        />
-      )}
+      {loadFailure}
       {entries.length > 0 && (
         <ol>
           {entries.map((entry) => (
@@ -570,12 +750,9 @@ export function ChildWorkInstructionPanel({
       {composer ? (
         <>
           {!writable && identity}
-          {(entries.length > 0 || history.isError || history.hasNextPage) && (
-            <details>
-              <summary>Instruction history</summary>
-              {historyContent}
-            </details>
-          )}
+          {/* Sent instructions are the transcript's messages; only a failed
+              read of them is told here. */}
+          {loadFailure}
         </>
       ) : (
         <>
@@ -584,7 +761,7 @@ export function ChildWorkInstructionPanel({
         </>
       )}
       {composer && message && <p role="status">{message}</p>}
-      {pending && (
+      {!composer && pending && (
         <p>
           Saved instruction:{' '}
           {[
@@ -595,75 +772,19 @@ export function ChildWorkInstructionPanel({
             .join(' · ')}
         </p>
       )}
-      {pending && canOperate && mayContinue && key && loaded ? (
+      {composer && pendingPort ? (
+        // The instruction itself, with Check and Discard, is the transcript's
+        // last message.
+        <p>
+          {submitting
+            ? 'Sending your instruction…'
+            : 'Check or discard your last instruction to send another.'}
+        </p>
+      ) : pendingPort ? (
         <MessageDeliveryNote
           variant="inline"
           state={submitting ? 'sending' : 'unconfirmed'}
-          port={{
-            savedOnDevice: true,
-            canDiscardUnconfirmed: !submitting,
-            discard: async () => {
-              await clearInstruction(key, pending);
-              setPending((current) =>
-                current?.clientInputId === pending.clientInputId
-                  ? null
-                  : current,
-              );
-              writeDraft({
-                ...draftFromInstruction(pending),
-                turnId: pending.attachmentRefs?.length
-                  ? pending.turnId
-                  : target.current.turnId,
-              });
-              setMessage('');
-              return null;
-            },
-            check: async () => {
-              if (
-                !scope?.isCurrent() ||
-                !target.current.canOperate ||
-                !target.current.mayContinue
-              )
-                throw new Error('The connection or your access changed.');
-              const fresh = await history.refetch();
-              const found = fresh.data?.pages
-                .flatMap((page) => page.entries)
-                .find(
-                  (entry) =>
-                    entry.clientInputId === pending.clientInputId &&
-                    entry.childId === pending.childId &&
-                    entry.turnId === pending.turnId &&
-                    entry.text === pending.input &&
-                    sameImages(pending.attachmentRefs, entry.attachments),
-                );
-              if (
-                !scope.isCurrent() ||
-                target.current.threadId !== pending.threadId ||
-                target.current.childId !== pending.childId
-              )
-                throw new Error('The instruction target changed.');
-              if (found && found.delivery !== 'indeterminate') {
-                await clearInstruction(key, pending);
-                setPending((current) =>
-                  current?.clientInputId === pending.clientInputId
-                    ? null
-                    : current,
-                );
-                if (found.delivery === 'delivered') {
-                  writeDraft({ text: '' });
-                  setMessage('Sent to the subagent.');
-                } else {
-                  writeDraft(draftFromInstruction(pending));
-                  setMessage('The instruction was not sent.');
-                }
-              }
-              return found?.delivery === 'delivered'
-                ? 'started'
-                : found?.delivery === 'refused'
-                  ? 'not-received'
-                  : 'indeterminate';
-            },
-          }}
+          port={pendingPort}
         />
       ) : !running ? (
         <p>This subagent has finished.</p>

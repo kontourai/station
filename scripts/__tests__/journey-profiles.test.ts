@@ -9,6 +9,8 @@ const profile = {
   id: 'home-history',
   sourceRevision: 'sha',
   outcome: 'passed',
+  traceMode: 'retain-on-failure',
+  playwrightVersion: '1.58.2',
   cpuSamples: 10,
   elapsedMs: 20,
   counters: { commits: 2, storageReads: 1, storageWrites: 0 },
@@ -27,6 +29,11 @@ test('refuses empty or unregistered spec selections before running a capture', a
     ['--group='],
     ['--group=missing'],
     ['--group=home-history', '--spec=tests/mobile-chat-composer.spec.ts'],
+    ['--trace=off'],
+    ['--ui-only', '--trace='],
+    ['--ui-only', '--trace=missing'],
+    ['--ui-only', '--trace=on', '--trace=off'],
+    ['--ui-only', '--trace=off', '--trace=off'],
   ])
     await expect(main(args)).rejects.toThrow('Usage:');
 });
@@ -38,6 +45,11 @@ test('rejects missing work, invalid counters and mismatched identity', () => {
     { counters: { commits: 0 } },
     { sourceRevision: 'other' },
     { sampledAllocationBytes: NaN },
+    { traceMode: undefined },
+    { traceMode: 'off' },
+    { traceMode: 'missing' },
+    { playwrightVersion: undefined },
+    { playwrightVersion: '' },
   ])
     expect(
       validateJourneyProfile({ ...profile, ...changed }, 'home-history', 'sha')
@@ -52,6 +64,18 @@ test('reports per-journey medians without converting timing into a verdict', () 
       { ...profile, elapsedMs: 30 },
     ])['home-history'],
   ).toMatchObject({ samples: 3, elapsedMedianMs: 30, commitsMedian: 2 });
+  expect(() =>
+    summarizeJourneyProfiles([profile, { ...profile, traceMode: 'off' }]),
+  ).toThrow('mixed tracing modes');
+  expect(
+    validateJourneyProfile(
+      { ...profile, traceMode: 'off' },
+      'home-history',
+      'sha',
+      undefined,
+      { traceMode: 'off' },
+    ),
+  ).toEqual([]);
 });
 
 test('a clean profile run rejects a dirty per-journey receipt', () => {

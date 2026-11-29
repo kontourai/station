@@ -284,6 +284,21 @@ engine with an approval knob, and it resolves in this order:
      and a recorded decision on the delegate's own conversation still
      outrank it, and a Default pick there returns to the Agent and Station
      defaults. `OrchestrationService.delegationApprovalDefault` owns it.
+   - **Same decision: a delegate asks the person.** Its delegation context
+     no longer carries `denyApprovals` by default
+     (`createChildDelegationContext`), so its approval requests are pending
+     requests in the Inbox and its own Session on every engine with an
+     approval channel. On Station's own engine the Station-agent adapter
+     relays each turn to `/chat`, which registers the turn's approval
+     requester against the Agent's runtime key (the built-in `station`
+     Agent's is `default`); until that lookup was fixed, the built-in
+     Agent's relayed turns had no requester and were refused "no approval
+     channel", and the guardian counted them as nobody present. An Agent
+     that wants the old behaviour for its delegates sets
+     `delegation.denyApprovals` (the editor's **Delegated tasks can ask for
+     approval**, off); that still denies their asks and propagates to their
+     own delegates, and the unattended rules (`tools.unattendedAutoApprove`,
+     an enforce-mode guardian defer denying) apply to them.
 
 Later addition (#4518): under a machine's managed
 [approval-mode ceiling](../decisions/managed-policy.md#approval-mode-ceiling),

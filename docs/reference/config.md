@@ -108,6 +108,7 @@ additional first-run, workspace, approval, contribution, and preview settings.
 | `terminalHistoryMaxTerminalMiB` | integer 1–1024 | `16` | History each terminal keeps; the oldest output goes first. |
 | `terminalHistoryMaxTotalMiB` | integer 16–1048576 | `1024` | History all terminals keep together, and at least the per-terminal size; the oldest ended terminals go first. Values outside any of these ranges are refused, not clamped. |
 | `attachedSessionsOutsideProjects` | boolean | `false` for new homes; legacy absence remains `true` | Whether Station follows Claude Code, Codex, Grok and OpenCode conversations on this machine (and, with `STATION_EXTERNAL_ACP_SESSIONS=1`, the sessions ACP engines list) whose folder belongs to no project (listed under No project). `false` stops following them from the next check, including transcripts already listed (their new messages stop arriving); nothing already imported is removed from history, from the search index or from paired devices' reach. Seeded off only when `config/app.json` is first created; existing files and explicit choices are preserved. Read every poll by [`attachedSessionsOutsideProjectsEnabled`](../../src-server/services/orchestration/attached-session-follow-service.ts); an unreadable configuration counts as `false`. Transcripts inside a project are followed either way, and a hosted Station never follows these. Settings → Advanced → Conversations outside projects (Host options). |
+| `androidSdkPath` | absolute path | — | Android SDK folder Station's device tools use. Takes precedence over `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then Android Studio's default location; a folder that does not exist reports the SDK missing. Read on every device operation, so a change applies without a restart; a running device helper switches once no device is open. See [devices](browser-and-devices.md). |
 | `knowledgeStores` | boolean | `false` | Whether a personal Station adds past conversations to Knowledge as the read-only `root:conversations` source. Read once at [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts), so a change applies after a restart. The conversations become searchable after a Knowledge reindex, which needs an embedding connection and the local operator. Turning it off does not remove the root, and the root cannot be deleted. Hosted Stations never register it. Settings → My knowledge store → Past conversations in Knowledge. |
 | `claudeArtifactsEnabled` | boolean | `false` | Turns on Claude Code's Artifact tool, which publishes a local HTML or Markdown file as a page on claude.ai. Read when each Claude session starts, so a running session keeps its value. [`claudeArtifactsSpawnEnv`](../../src-server/providers/adapters/claude-adapter.ts) sets `CLAUDE_CODE_ARTIFACT=1` when on and `CLAUDE_CODE_ARTIFACT=0` when off, overriding Station's own environment and the connection's `env`, so the setting decides. The engine offers the tool only to a claude.ai subscription login; API-key, Bedrock and Vertex sessions do not get it. A publish shows in chat as a link to its claude.ai page, taken from the tool's structured output and shown only for an `https://claude.ai` address. Settings → Agent runs → Claude Code artifacts. |
 
@@ -536,6 +537,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `execution` | object | no | Runtime, model connection, and optional model dispatch policy |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
+| `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |
 
 ### audience
 
@@ -696,7 +698,7 @@ external-engine approval are separate; see the [Agent guide](../guides/agent-con
 | `available` | string[] | Loaded-tool filter. Omitted or `["*"]` includes all loaded tools; `[]` includes none. The VoltAgent loader matches runtime/original MCP names through its mapping; Strands matches runtime/mapped original names and trailing-`*` prefixes. |
 | `autoApprove` | string[] | Tool-name grants that skip interactive confirmation after stale-generation, delegation, and config-protection checks, after the untrusted-content path check on instruction-file and git-hook locations (a best-effort early check that does not contain git hook execution, [#4860](https://github.com/kontourai/station/issues/4860)), and on the Station engine after the untrusted-content permission ([connections](../guides/connections.md#tools-after-untrusted-content)). The Station-engine hook matches runtime names and exact loader-qualified `mcp/<server>/<action>` keys; external-engine approval is separate. A grant covers plain calls only, never an escalation or a plan exit, even for `*` (see [what autoApprove never covers](../guides/agent-configuration.md#what-autoapprove-never-covers)) |
 | `askBeforeUse` | string[] | Tool-name patterns requiring approval on Station and Claude. Source-qualified exact choices override wildcard defaults; Ask wins equally specific conflicts. Legacy flattened Always grants cannot override a source-qualified Ask default. Session grants, guardian allows and unattended grants cannot bypass an effective Ask. Earlier refusals still apply. Other engines refuse startup when this list is nonempty. |
-| `unattendedAutoApprove` | string[] | Explicit opt-in: tools that may run with nobody to confirm (scheduled jobs, `/invoke`, CLI, delegated children whose delegating Agent sets `denyApprovals`) on Station's engine. Same patterns as `autoApprove`. Earlier policy checks and existing grants run first. For calls reaching this opt-in, an enabled guardian in enforce mode blocks deny/defer (including error fallback); review mode does not block the opt-in. See [Unattended runs](../guides/agent-configuration.md#unattended-runs) |
+| `unattendedAutoApprove` | string[] | Explicit opt-in: tools that may run with nobody to confirm (scheduled jobs, `/invoke`, CLI, delegated children whose delegating Agent sets [`delegation.denyApprovals`](#delegation)) on Station's engine. Same patterns as `autoApprove`. Earlier policy checks and existing grants run first. For calls reaching this opt-in, an enabled guardian in enforce mode blocks deny/defer (including error fallback); review mode does not block the opt-in. See [Unattended runs](../guides/agent-configuration.md#unattended-runs) |
 
 Project source permissions are stored separately in
 `<STATION_HOME>/security/tool-library.json`, keyed by exact local Project ID.
@@ -722,6 +724,23 @@ show where token and sampling values are passed.
 | `temperature` | number | Sampling temperature; file schema accepts 0–2, while a provider may impose narrower limits. |
 | `topP` | number | Nucleus sampling probability. On VoltAgent it is ignored, with a warning, when `temperature` is also set: several providers reject both together, so `temperature` wins. Strands passes both through. |
 | `stopSequences` | string[] | Not currently applied. Typed and accepted, but no engine reads it today — do not rely on it to constrain output. |
+
+### delegation
+
+Limits on the tasks this Agent delegates. Each field only restricts them, and
+a delegated task's own delegated tasks keep the limits (the one derivation is
+[`createChildDelegationContext`](../../src-server/runtime/agents/delegation.ts)).
+The Agent editor's **Delegated tasks can ask for approval** toggle sets
+`denyApprovals`. A value outside the shapes below is refused on save.
+
+| field | type | description |
+|---|---|---|
+| `denyApprovals` | boolean | `true`: delegated tasks never ask a person. A tool call that would need approval is denied instead, as each engine delivers it ([tool-policy delivery](../conformance/tool-policy-delivery.md)); on Station's engine `tools.unattendedAutoApprove` still applies. Absent or `false` (the default): their approval requests reach the Inbox and the task's Session, as the delegating chat's do. |
+| `maxDepth` | integer 1–2 | Levels of delegation allowed below this Agent's sessions. Default 2. `1` means its delegated tasks cannot delegate again. |
+| `blockedTools` | string[] | Tool patterns refused to delegated tasks, added to the built-in denials. At most 128. |
+
+`allowedTools` is part of the delegation context but not yet storable on an
+Agent.
 
 ### Retired Agent fields
 

@@ -286,6 +286,9 @@ export async function attachTimeline(
 
 /** Waits until the transcript's scroll geometry has held for `frames` frames. */
 export async function waitForStableTranscript(page: Page, frames = 20) {
+  await page.evaluate(() =>
+    Reflect.deleteProperty(window, '__transcriptStable'),
+  );
   await page.waitForFunction(
     (required) => {
       const state = window as unknown as {

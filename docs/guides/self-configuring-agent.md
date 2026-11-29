@@ -49,8 +49,9 @@ The server runs on the Station computer, which may differ from the device
 holding the chat. The [ACP guide](acp.md#set-up-an-engine-from-chat) describes
 this handoff and saved-connection recovery. If the preview is disabled, offer
 its returned Settings link; an Agent does not enable it for the person.
-With the separate **Station orchestration instructions** preview on, this
-workflow is included only when the Agent is actually offered these tools.
+Station's orchestration instructions include this workflow only when the
+Agent is actually offered these tools and its `tools.stationInstructions`
+switch is on.
 
 ## Visual replies
 
@@ -1168,15 +1169,25 @@ controls.
 
 ## Orchestration instructions
 
-With the `station-orchestration-instructions` Feature Preview on (off by
-default; Settings, Advanced, Feature previews), a new Session whose Agent is
-offered `station-control` also receives Station-owned guidance on when to use
-those tools: delegating with `delegate_task`, waiting with `wait_session`, and
-the browser and device tools. The text is composed from the tools the Session
-is actually offered after the Agent's tool selection, disabled tools, and the
-engine's caller assurance, so it never names a tool the Session cannot call.
-This is guidance, not authority: access, approval and the delegation rules below
-are enforced regardless.
+New Sessions with Station Control can receive built-in guidance on delegating,
+waiting on Sessions, and using Browser and Device tools. Station composes it
+from the tools offered to that Session. Your explicit instructions take
+precedence over Station's guidance. Engine policy, tool access, and approvals
+still apply.
+
+To turn off the guidance, open the Agent editor's **Tools** tab, open **Tool
+settings**, and switch off **Station instructions**. Station reads this setting
+when it starts an engine, including during recovery. It defaults to on. In
+`agent.json` or a CLI Agent update, set
+`tools.stationInstructions` to `false`. In Station Control, pass
+`stationInstructions: false` to `create_agent` or `update_agent`.
+
+Open the first reply's turn details, then **Added context**, to see **Station
+instructions**. The record shows which sections Station prepared, the size in
+UTF-8 bytes, a digest, the version, the delivery channel, and whether delivery
+was confirmed. Expand **View instruction text** for the complete guidance.
+An Agent with the switch off shows **Off for this Agent**. Guidance adds a
+few thousand characters to the first message or to Claude's system prompt.
 
 Delivery depends on the engine:
 
@@ -1185,16 +1196,18 @@ Delivery depends on the engine:
   `system-prompt-append`. An Agent with no authored prompt is not given an
   append, because that would switch Claude to its preset prompt; it uses the
   first-turn channel instead.
-- Muse and any other engine without a Station Control caller assurance get
-  no instructions. Muse is never given `station-control`, so there is no tool to
-  describe, and Station composes nothing for it.
+- Muse receives no Station Control tools or guidance. The GitHub Copilot SDK
+  engine currently receives no Station guidance because it does not support
+  Station Control delivery. OpenCode exposes a delivery limitation in the
+  thread when Station Control is configured because the guidance resolver
+  has no OpenCode assurance mapping.
 - Codex and ACP: prepended to the Session's first message (receipt channel
   `first-turn`), after the Agent prompt. Codex has no `additionalContext` channel
   here; the existing first-message path is used.
-- A resumed engine thread is not re-sent the first-turn text, a Session's second
-  turn never repeats it, and it is withheld when `station-control` did not reach
-  the engine. When the engine is recovered just before the first turn, that
-  check reads the delivery report written by the recovery.
+- Station sends the guidance once per native transcript. If ACP recovery
+  replaces the transcript with a fresh native session, Station prepares the
+  guidance using the current Agent setting and sends it on the next turn.
+  Delivery depends on the replacement engine receiving `station-control`.
 - Codex gets device guidance only while the `codex-bound-browser-device-tools`
   preview is on and the bound channel offers `device_open`. With that preview
   on, a Codex Session whose Station Control is not coordinator-derived is told
@@ -1209,18 +1222,16 @@ Delivery depends on the engine:
   Codex's bound catalog are served without family loading (see
   [Admit Codex to tool families](agent-efficiency.md#admit-codex-to-tool-families)).
 
-Known limitations while this is a preview: the delivery check reads the event
-log, so a delivery report that has not yet been stored, or a recovery done by
+The delivery check reads the event log, so a delivery report that has not yet been stored, or a recovery done by
 another caller, can leave the first turn deciding from the earlier report.
 Switching the bound-tools preview off between Session setup and engine start
 can likewise leave device guidance for tools the engine never received. In each
 case the effect is guidance that names a tool which then refuses, or guidance
 that is missing; access is never widened.
 
-The receipt is recorded under `stationInstructions` in the Session's capability
-delivery metadata (`sections`, `digest`, `channel`; `delivered` only for the
-Claude append, see [contracts](../reference/contracts.md#station-orchestration-instructions-receipt)). Toggling the preview applies
-to Sessions started afterwards.
+The [receipt contract](../reference/contracts.md#station-orchestration-instructions-receipt)
+describes the recorded evidence. Old saved choices for the retired preview
+are ignored. Existing first-turn records retain the text they captured.
 
 ## Example agent
 
@@ -1268,11 +1279,13 @@ Use the example `agent.json` as a starting point:
 }
 ```
 
-Do not add a `delegation` block to this file.
-[`schemas/agent.schema.json`](../../schemas/agent.schema.json) has no
-`delegation` field and refuses unknown fields, so a spec that carries one fails
-to load: the Agent is unusable, not only unable to delegate. The runtime derives
-the default child policy described below; this is not an editable Agent setting.
+This example needs no `delegation` block: the runtime derives the default
+child policy described below. An Agent can tighten it with `delegation`
+(`denyApprovals`, `maxDepth` 1, `blockedTools`; see the
+[config reference](../reference/config.md#delegation)). Any other key there is
+refused by [`schemas/agent.schema.json`](../../schemas/agent.schema.json), so a
+spec that carries one fails to load: the Agent is unusable, not only unable to
+delegate.
 
 ## Delegation rules
 
@@ -1318,6 +1331,9 @@ denials in `BUILTIN_DELEGATION_DENIALS`
 ([`agent.ts`](../../packages/contracts/src/agent.ts)): `send_message`,
 `run_job`, and every `add_*`, `create_*`, `update_*`,
 `delete_*`, `remove_*`, `connect_*` and `disconnect_*` station-control tool.
+The delegating Agent's own `delegation` setting can tighten it: `maxDepth` 1,
+extra `blockedTools`, or `denyApprovals`
+([config reference](../reference/config.md#delegation)).
 
 **Behaviour change.** Before this, `POST /api/orchestration/delegations`
 dropped any context, so every `delegate_task` child started as an unrestricted
@@ -1330,11 +1346,14 @@ above), the built-in denials prevent a delegated child from:
 
 - calling the matching create, update, delete, add, or remove station-control tools;
 - starting a scheduled job with `run_job` or messaging further;
-- asking a person for tool approval when the delegating Agent's policy sets
-  `denyApprovals`. A call already allowed by the applicable policy can still
-  run; otherwise it is refused. Without it (the default since 2026-11-28), a
-  delegated child's approval request reaches a person the way its parent's
-  does: it is a pending request in the Inbox and in the child's Session.
+- asking a person for tool approval when the delegating Agent sets
+  `delegation.denyApprovals` (the Agent editor's **Delegated tasks can ask for
+  approval** toggle, turned off; see [Agent configuration](agent-configuration.md#delegated-tasks)).
+  A call already allowed by the applicable policy can still run; otherwise it
+  is refused. Without it (the default since 2026-11-28), a delegated child's
+  approval request reaches a person the way its parent's does: it is a pending
+  request in the Inbox and in the child's Session, on Station's own engine
+  too.
 
 Give such work to a top-level conversation instead of a delegated child.
 
@@ -1404,8 +1423,8 @@ Approval-bound tools still respect the human-in-the-loop path.
   the legacy per-Agent chat route has its own SSE approval flow
 - an optional guardian review layer can allow, deny, or defer risky tool calls before they reach the human path
 - a delegated child's requests go to the same Inbox unless the delegating
-  Agent's policy sets `denyApprovals`; its delivery follows the selected
-  engine's policy contract, not an editable `delegation` JSON block
+  Agent sets `delegation.denyApprovals`; the denial's delivery follows the
+  selected engine's policy contract
 
 See the [Agent approval guide](agent-configuration.md#tool-approval-flow) for ordering and
 the distinction between attended and unattended runs.

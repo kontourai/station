@@ -120,14 +120,18 @@ describe('ChatDockMobileConnection', () => {
     expect(button.querySelector('svg')).toBeNull();
   });
 
-  it('does not mark an ordinary reconnect as a credential problem', () => {
+  it.each([
+    [1, 'connecting'],
+    [3, 'error'],
+  ])('shows reachability failure streak %i as %s', (streak, expectedState) => {
     connectionStatus.status = 'error';
     connectionStatus.reason = 'unreachable';
+    connectionStatus.failureStreak = streak;
 
     render(<ChatDockMobileConnection />);
 
     const button = screen.getByTestId('chat-dock-mobile-connection');
-    expect(button.dataset.connectionState).toBe('error');
+    expect(button.dataset.connectionState).toBe(expectedState);
     expect(button.textContent).not.toContain('Pair');
     expect(button.querySelector('svg')).toBeNull();
   });
