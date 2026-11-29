@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
-import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduler } from 'node:timers/promises';
@@ -346,6 +344,7 @@ import {
   resolveHomeDir,
   safeHomeDirectory,
 } from '../../utils/paths.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { type AgentPolicyService } from '../agents/agent-policy-service.js';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import type {
