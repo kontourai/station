@@ -904,6 +904,9 @@ import {
   DELEGATION_RESULT_CLIENT_ORIGIN,
   DelegationResultDelivery,
   openDelegationRequests,
+  PARENT_LIFETIME_METHODS,
+  readRemoteDelegatedSettlement,
+  resolveDelegatedStartDeadlineMs,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -1109,6 +1112,7 @@ import {
 import {
   continueDelegatedTask,
   continueExecutionTargetMessage,
+  delegatedTaskReason,
   delegateTask,
   discoverDelegationOptions,
   executeExecutionTargetMessage,
@@ -1117,6 +1121,7 @@ import {
   listDelegatedTasks,
   observeDelegatedTask,
   observeDelegatedTaskEvents,
+  observeRemoteDelegatedChild,
   refreshPeerDelegationActivity,
   respondToDelegatedTaskRequest,
 } from '../../tools/station-control-delegation.js';
@@ -7516,9 +7521,86 @@ export function configureRuntimeRoutes(
         readSessionDispatchFacts(eventStore, sessionId),
       continueAsRecordedActor,
     });
+    const deliveryPorts = conversationDeliveryPorts(eventStore);
     return new DelegationResultDelivery({
-      ...conversationDeliveryPorts(eventStore),
+      ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      startDeadlineMs: resolveDelegatedStartDeadlineMs(),
+      parentSessionEnded: (threadId) =>
+        eventStore.latestEventByMethods(
+          threadId,
+          PARENT_LIFETIME_METHODS,
+          true,
+          false,
+        )?.method === 'session.exited',
+      readChildStall: (threadId) =>
+        context.orchestrationService.readDelegatedStallEpisode(threadId),
+      subscribe: (listener) => {
+        const unsubscribe = deliveryPorts.subscribe(listener);
+        const unsubscribeProjection = context.eventBus.subscribe((frame) => {
+          if (
+            frame.event !==
+            SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED
+          )
+            return;
+          const threadId = frame.data?.threadId;
+          if (typeof threadId === 'string')
+            listener({ threadId, method: 'projection.updated' });
+        });
+        return () => {
+          unsubscribe();
+          unsubscribeProjection();
+        };
+      },
+      readChild: stationServerEntry(async (owner) => {
+        if (owner.remoteEnvironmentId) {
+          const child = await observeRemoteDelegatedChild(
+            owner.remoteEnvironmentId,
+            owner.taskId,
+            remoteStations,
+          );
+          if (
+            child.taskId !== owner.taskId ||
+            typeof child.currentSessionId !== 'string'
+          )
+            return;
+          return {
+            sessionId: child.currentSessionId,
+            status: child.status,
+            ...(typeof child.stallEpisode === 'string'
+              ? { stallEpisode: child.stallEpisode.slice(0, 512) }
+              : {}),
+            ...(typeof child.reason?.code === 'string'
+              ? { reason: child.reason.code }
+              : {}),
+            settlement: readRemoteDelegatedSettlement(child),
+          };
+        }
+        const sessionId =
+          context.orchestrationService.currentConversationSessionId(
+            owner.childConversationId,
+          );
+        const session = eventStore.readSessionByThread(sessionId);
+        const failure = eventStore.latestEventByMethods(
+          sessionId,
+          ['runtime.error'],
+          true,
+          false,
+        )?.payload;
+        const reason = failure
+          ? delegatedTaskReason({}, [{ ...failure }])?.code
+          : undefined;
+        return {
+          sessionId,
+          status:
+            !session ||
+            session.status === 'connecting' ||
+            session.status === 'ready'
+              ? 'queued'
+              : session.status,
+          ...(reason ? { reason } : {}),
+        };
+      }),
       senderIdentity: (threadId) => sessionSenderIdentity(eventStore, threadId),
       mayReadPullRequestWatch: (owner, authorization) => {
         const inProject = (conversationId: string) => {
@@ -8494,13 +8576,23 @@ export function configureRuntimeRoutes(
           requestType,
           false,
         ),
-      observeDelegatedTask: stationServerEntry((input) =>
-        observeDelegatedTask(
+      observeDelegatedTask: stationServerEntry(async (input) => {
+        const snapshot = await observeDelegatedTask(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
           context.orchestrationService,
           remoteStations,
-        ),
-      ),
+        );
+        if (
+          !input.includeSettlement ||
+          input.environmentId ||
+          !delegationResults
+        )
+          return snapshot;
+        const resultSettlement = delegationResults.readChildSettlement(
+          snapshot.currentSessionId,
+        );
+        return resultSettlement ? { ...snapshot, resultSettlement } : snapshot;
+      }),
       refreshDelegatedTaskActivity: stationServerEntry((input) =>
         refreshPeerDelegationActivity(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -11349,6 +11441,10 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      loadProviderAllowanceReceipts: async () =>
+        (await context.configLoader.loadStoredAppConfig())
+          .providerAllowanceReceipts,
+
       isLoginReadCurrent: (request) =>
         isRuntimeRequestPrincipalCurrent(
           request,

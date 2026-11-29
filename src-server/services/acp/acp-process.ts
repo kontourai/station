@@ -29,6 +29,7 @@ import {
   lookupProcessBirthFingerprintAsync,
   probeExactProcessIdentityAsync,
 } from '@kontourai/station-shared/process-identity';
+import { acpInitialize } from '../../provider-handshakes.js';
 import {
   augmentedSpawnEnv,
   findCliBinaryAsync,
@@ -691,17 +692,19 @@ export class ACPProcess extends EventEmitter {
     this.connection = createACPClientApp(client).connect(acpStream).agent;
 
     this._initResult = (await Promise.race([
-      this.connection.request(methods.agent.initialize, {
-        protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: announcedAcpClientCapabilities(
-          this.opts.clientCapabilities ?? {
-            fs: { readTextFile: true, writeTextFile: true },
-            terminal: true,
-          },
-          client,
+      this.connection.request(
+        methods.agent.initialize,
+        acpInitialize(
+          PROTOCOL_VERSION,
+          announcedAcpClientCapabilities(
+            this.opts.clientCapabilities ?? {
+              fs: { readTextFile: true, writeTextFile: true },
+              terminal: true,
+            },
+            client,
+          ),
         ),
-        clientInfo: { name: 'station', version: '1.0.0' },
-      }),
+      ),
       spawnFailed,
     ])) as InitializeResult;
 

@@ -4465,7 +4465,7 @@ describe('#1942: exec turns run under the credential profile', () => {
   }
 
   test("every turn's muse exec gets the profile's XDG config root", async () => {
-    const getAppHomeEnv = vi.fn(async (ref?: string) => ({
+    const getAppHomeEnv = vi.fn(async (ref?: string | null) => ({
       profileRef: ref ?? null,
       env: { XDG_CONFIG_HOME: '/station/app-homes/credential-profile-y' },
     }));

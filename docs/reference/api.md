@@ -7824,24 +7824,22 @@ observed login mechanism and the account in use. It requires `engine:login`,
 credential-management access or a verified operator. It returns no paths,
 commands, environment or CLI diagnostics.
 
-`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reads only the
-selected profile's provider quota. Omit the reference to inspect the connection's
-default account. This token-backed read requires `access:manage`; an engine-login
-grant alone does not admit it. The result is either normalized quota windows,
-plan, fetched time and provider exhaustion verdict, or an explicit unknown reason.
-Muse profiles always answer unknown: no Muse allowance shape has been observed
-to map.
-Both variants can include optional `metadata`: Codex identity/credits/model and
-reset-credit facts, Claude extra usage/spending/weekly breakdown/limit annotations, and bounded response-shape `capture`
-(source, credential storage kind, unmapped/excluded field paths, truncation). Windows optionally carry
-`durationSeconds`, `resetAfterSeconds`, `allowed`, `limitReached`, `model` and
-`meteredFeature`. Raw response values for unmapped fields are never returned;
-full quota metadata is not persisted; only bounded allowance observations are retained. See the [capture inventory](../guides/connections.md#sign-an-engine-profile-in-from-a-device)
-for scope and live-verification limits.
+`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reports allowance
+for the selected profile. Omit the reference for the connection's default
+account, even if a saved profile is active. The route requires `access:manage`.
+It returns quota windows reported by the selected account's Codex or Muse
+engine. When no official quota windows are available, it returns
+`status: unknown` with a reason and timestamp.
+The optional `history` contains bounded hourly observations for the selected
+profile. Its `status: unavailable` reports a persistence failure.
 
-The optional `history` contains bounded hourly allowance observations for the
-selected profile. `status: unavailable` reports persistence failure without
-making the live limits unreadable. Full metadata and identity remain live only.
+Claude and Codex account rows can include a `providerAllowance` object with an
+opaque account key, provider, notice, notice revision, and enabled state. The
+operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
+to `PUT /config/app` after reading the notice. Send `null` as the entry value
+to withdraw it. An agent cannot change these receipts. Both allowance routes
+consult the selected account's receipt before using an undocumented provider
+endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 an existing saved profile and `engine:login` or a verified operator. No default
