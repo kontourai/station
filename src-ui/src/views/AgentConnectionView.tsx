@@ -49,6 +49,7 @@ import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
+import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
 import { DetailHeader } from '../components/DetailHeader';
@@ -453,19 +454,26 @@ export function AgentConnectionView({
             !search ||
             connection.name.toLowerCase().includes(search.toLowerCase()),
         )
-        .map(({ connection }) => ({
-          id: connection.id,
-          name: connection.name,
-          subtitle: 'Not connected yet',
-          icon: (
-            <ConnectionIcon
-              icon={connection.icon}
-              name={connection.name}
-              id={connection.id}
-              size={22}
-            />
-          ),
-        })),
+        .map(({ connection }) => {
+          const item = {
+            id: connection.id,
+            name: connection.name,
+            icon: (
+              <ConnectionIcon
+                icon={connection.icon}
+                name={connection.name}
+                id={connection.id}
+                size={22}
+              />
+            ),
+          };
+          return connection.status === 'slow'
+            ? resourceRow({
+                ...item,
+                status: { label: ACP_SLOW_LABEL, tone: 'caution' },
+              })
+            : { ...item, subtitle: 'Not connected yet' };
+        }),
     ],
     [
       addedEngines,

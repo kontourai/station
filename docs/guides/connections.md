@@ -44,8 +44,8 @@ members or choose a person's account by fallback. See [the S3 source guide](know
 ## Read the connection list
 
 Each Model and Engine row shows one readiness badge beside its name; the line
-under the name holds facts, not the state. An engine whose first add failed is
-listed as **Not connected yet** instead. Model connections distinguish saved
+under the name describes the connection. An engine whose first add failed is
+listed as **Not connected yet** or **Slow to answer**. Model connections distinguish saved
 settings from a check that actually reached the provider:
 
 - **Ready** — the current readiness evidence permits selection; it does not prove every model or tool capability.
@@ -56,6 +56,8 @@ settings from a check that actually reached the provider:
 - **Unreachable — retrying** or **Cannot reach provider** — the latest reachability check failed; the former retains a recent pass within the retry grace period.
 - **Found, not connected** — Station observed a service-specific setup signal; connect it to Station.
 - **Setup required** — finish the remaining setup.
+- **Slow to answer** — the engine was still running when its check ran out of time. Station checks again automatically.
+- **Unavailable** — the engine failed a check or missed two deadlines in a row. A successful check clears the streak.
 - **Limited** — reduced capabilities; review the details. An engine in this state does not run agents until it reports ready again.
 - **Disabled** — configured but turned off.
 - **Not allowed** — the managed policy does not allow this engine. It is its own state, not **Disabled**, because there is nothing to turn on.
@@ -931,9 +933,10 @@ opens on that entry's first step.
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
    **Retry check** (or add it again) if it was not ready by then.
-4. Read the readiness result and its detail. If it is not Ready, the result
-   names the phase that failed and its reason. Use **Retry check** after fixing
-   the cause, or **Edit setup** for a custom engine. On a saved engine that
+4. Read the readiness result and its detail. If it says **Slow to answer**,
+   wait for the next background check or choose **Retry check**. A failed check
+   gives the phase and reason. Use **Retry check** after fixing the cause, or
+   **Edit setup** for a custom engine. On a saved engine that
    isn't connected yet, **Troubleshoot** asks the Station Assistant about the
    failure. The engine's Agent is added only once its check succeeds.
 5. When it is **Ready**, **Start a chat with** the engine opens New chat with

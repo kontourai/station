@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduler } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -197,6 +197,10 @@ import {
 } from '@kontourai/station-contracts/turn-provenance-context';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
 import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  PARALLEL_WRITER_WARNING_CODE,
+  type ParallelWriterDecision,
+  type ParallelWriterPolicy,
   resolveWorkspaceIsolationMode,
   type WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -334,6 +338,7 @@ import {
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   canonicalPath,
@@ -802,6 +807,7 @@ interface OrchestrationDispatchInternalOptions {
    * server decision, not a client hint.
    */
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
+  parallelWriterDecision?: ParallelWriterDecision;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
   /**
@@ -1300,6 +1306,9 @@ interface OrchestrationServiceOptions {
     provider: string,
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
+  readProjectParallelWriterPolicy?: (
+    slug: string,
+  ) => Promise<ParallelWriterPolicy | undefined>;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
@@ -9830,6 +9839,16 @@ export class OrchestrationService {
               },
             };
           }
+          if (internal?.parallelWriterDecision) {
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [PARALLEL_WRITER_DECISION_METADATA_KEY]:
+                  internal.parallelWriterDecision,
+              },
+            };
+          }
           if (internal?.reviewIsolation) {
             startInput = {
               ...startInput,
@@ -10302,11 +10321,13 @@ export class OrchestrationService {
           // start metadata (already reserved-stripped and consent
           // re-stamped in `prepareStart`, so no public caller can forge
           // or clear it) so binding keys and project identity ride
-          // along. Only for portable starts; legacy starts publish
-          // nothing new here.
+          // along. Parallel writer decisions need the same durable start record
+          // even when the adapter does not echo the metadata.
           const consent = portableConsentOfStartedMetadata(input.metadata);
-          if (consent) {
+          if (consent)
             this.portableConsentByThread.set(input.threadId, consent);
+          else this.portableConsentByThread.delete(input.threadId);
+          if (consent || internal?.parallelWriterDecision) {
             this.projectAndPublishEvent({
               eventId: crypto.randomUUID(),
               provider: adapter.provider,
@@ -10317,13 +10338,6 @@ export class OrchestrationService {
               ...(input.cwd ? { cwd: input.cwd } : {}),
               metadata: { ...input.metadata },
             });
-          } else {
-            // A fresh non-portable start supersedes any cached verdict for
-            // this thread id: the prepared metadata just survived the
-            // reserved-key strip with no consent re-stamp, so no portable
-            // execution begins here, and a recreated id must not inherit a
-            // dead session's positive.
-            this.portableConsentByThread.delete(input.threadId);
           }
         },
         ensureStartedSessionCurrent: async (adapter, session, signal) => {
@@ -18097,6 +18111,91 @@ export class OrchestrationService {
         predecessor
       ? detail
       : null;
+  }
+
+  private readonly delegatedWorkspaceStarts = createKeyedSerialQueue();
+
+  serializeDelegatedWorkspaceStart<T>(
+    cwd: string,
+    start: () => Promise<T>,
+  ): Promise<T> {
+    return this.delegatedWorkspaceStarts.run(
+      this.workspaceFolderKey(cwd),
+      start,
+    );
+  }
+
+  private workspaceFolderKey(cwd: string): string {
+    try {
+      return realpathSync(cwd);
+    } catch {
+      return resolve(cwd);
+    }
+  }
+
+  async projectParallelWriterPolicy(
+    slug: string,
+  ): Promise<ParallelWriterPolicy> {
+    const policy = await this.options.readProjectParallelWriterPolicy?.(slug);
+    return policy === 'refuse' || policy === 'share-with-warning'
+      ? policy
+      : 'isolate';
+  }
+
+  findActiveWorkspaceWriters(
+    cwd: string,
+    excluded: ReadonlySet<string>,
+  ): string[] {
+    const folder = this.workspaceFolderKey(cwd);
+    const store = this.options.eventStore;
+    const activeTurns = new Set(this.listActiveTurnThreadIds());
+    const candidates = new Set([
+      ...activeTurns,
+      ...this.sessionAdapters.keys(),
+    ]);
+    return [...candidates].filter((id) => {
+      if (excluded.has(id)) return false;
+      const adapter = this.sessionAdapters.get(id);
+      if (!activeTurns.has(id) && !adapter?.hasOpenEngineWork?.(id)) {
+        const children = this.childWork.read(id, adapter?.provider);
+        if (
+          children?.observability !== 'reported' ||
+          children.running.length === 0
+        )
+          return false;
+      }
+      const live = this.sessionReadModel.get(id);
+      const session = live?.cwd ? live : store?.readSessionByThread(id);
+      if (
+        !session?.cwd ||
+        session.controlMode === 'read-only-attached' ||
+        this.workspaceFolderKey(session.cwd) !== folder ||
+        adapter?.isSessionWorkspaceReadOnly?.(id)
+      )
+        return false;
+      return true;
+    });
+  }
+
+  recordParallelWriterDecision(
+    threadId: string,
+    decision: ParallelWriterDecision,
+  ): void {
+    const session =
+      this.sessionReadModel.get(threadId) ??
+      this.options.eventStore?.readSessionByThread(threadId);
+    if (!session) return;
+    this.projectAndPublishEvent({
+      eventId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      provider: session.provider,
+      threadId,
+      method: 'runtime.warning',
+      severity: 'warning',
+      code: PARALLEL_WRITER_WARNING_CODE,
+      message: decision.reason,
+      details: { ...decision },
+    });
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */

@@ -151,6 +151,7 @@ export interface ReceiverExecutionEffectAdmission {
 
 /** Service-only recovery choices. They cannot cross the public command seam. */
 export type SessionCommandInternalOptions = {
+  parallelWriterDecision?: import('@kontourai/station-contracts/workspace-isolation').ParallelWriterDecision;
   /** Derived from the saved fork owner; retains the actual requester for the spawn recheck. */
   forkContextRequester?: {
     userId?: string;

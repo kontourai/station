@@ -74,6 +74,40 @@ cancelled start. A later message still needs a worktree if it resolves
 to worktree isolation.
 [Worktree provisioning](../../src-server/services/projects/worktree-provisioning-service.ts)
 
+## Parallel Station writers
+
+When a delegated writer starts in a shared Project folder, Station checks for
+another Session with an open turn or open engine work in that folder. The
+first child can use its delegating Session's folder. A further writing child
+that would overlap an active writer gets an owned Git worktree by default.
+Recognized plan-mode and read-only Sessions are excluded from writer detection.
+
+The operator sets `projectParallelWriterPolicies` in `PUT /config/app` as a
+map from Project slug to policy. An absent entry means `isolate`.
+`share-with-warning` allows both writers in the same folder and records a
+warning on both Sessions. `refuse` rejects the new start and records the
+reason on the active writer. `isolate` refuses when a worktree is unavailable,
+including when the folder is outside a Git repository. An isolated child sees
+“Own worktree: another agent is writing in this folder.” The start record and
+the affected Sessions retain the decision. Policies are readable via
+`station config get projectParallelWriterPolicies` and Station Control's
+`get_config`.
+
+Station validates staged file references before applying the parallel-writer
+policy. If another writer requires a separate worktree, Station refuses a new
+delegation with valid staged files because it can only materialize them in a
+shared folder.
+
+This policy applies only to delegated Project Session starts. When you start
+a Session yourself, Station uses the folder you chose. Later turns use the
+Session’s recorded folder. Engine-native
+subagents, including Claude Code's Task tool and Codex sub-agents, run
+inside the parent engine's process and are outside Station's Session
+placement policy.
+
+[Delegated start](../../src-server/tools/station-control-delegation.ts) ·
+[App config route](../../src-server/routes/system/config.ts)
+
 ## Worktree output settlement
 
 A Session that started in a worktree of its own has at most one recorded
@@ -208,7 +242,8 @@ This note captures a survey-inspired isolation pattern without making git worktr
 
 ## Default Rule
 
-Isolation is opt-in. A connected runtime chat session must not create a git worktree or mutate global workflow state just because the user sends a message.
+For the proposed run lifecycle below, isolation is opt-in. Current delegated
+Project starts apply the [parallel writer policy](#parallel-station-writers).
 
 ## Run Shape
 

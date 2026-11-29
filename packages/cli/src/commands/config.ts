@@ -327,6 +327,10 @@ function mergeConfigUpdate(
  * for exactly what this shares with the live route and what it does not.
  */
 function writeConfigOffline(key: string, rawValue: string): void {
+  if (key === 'projectParallelWriterPolicies')
+    throw new Error(
+      'Project parallel writer policies require a running Station to verify operator authority.',
+    );
   // Shared with the live route: a key with its own route is never written
   // here, so its rule (forward-only first run, a default recorded once)
   // cannot be skipped offline.

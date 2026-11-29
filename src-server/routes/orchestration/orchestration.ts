@@ -104,6 +104,7 @@ import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { turnInterruptedContinueBoundaryId } from '@kontourai/station-shared/conversation-message';
 import {
   assertDelegationFileSizes,
@@ -5502,6 +5503,7 @@ export function createOrchestrationRoutes(
           403,
         );
       if (
+        wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
         wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
         wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
         (wrappedCode !== undefined &&

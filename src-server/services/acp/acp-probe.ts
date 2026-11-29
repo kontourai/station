@@ -212,16 +212,10 @@ export type ACPProbeInitiator = 'request' | 'background';
  *   + cleanup ≤ max(operationTimeoutMs, 5,000) + 2,000 settle = 12,000ms
  *   = 72,000ms for a background first-contact probe.
  *
- * Every other probe — every `'request'`-initiated one, and every re-probe of
- * a connection that has handshaked before — is bounded at
- * `operationTimeoutMs` + 12,000ms = 22,000ms by default. Stated precisely,
- * because the earlier wording ("BELOW both client deadlines") was arithmetic
- * that does not hold: the HANDSHAKE is 10,000ms, comfortably under the 20s
- * desktop broker bound and the 30s SDK one, and the remaining 12,000ms is
- * cleanup that only costs anything when a destroy MISSES its deadline — the
- * archive#1863 pathology, not the ordinary path, where destroy settles in
- * milliseconds. A request that hits both the full handshake budget and a
- * missed cleanup does exceed the 20s desktop bound.
+ * Request-initiated probes share a 10s handshake budget by default, plus up
+ * to 12s for cleanup. A warm background probe allows up to 10s for
+ * initialize and up to 30s for session creation. Requests leave that
+ * background run to finish on its own.
  *
  * A REQUEST is not the same thing as a probe, and archive#3404 has to say so:
  * `removeConnection` (PUT / DELETE / an idempotent re-POST) awaits
@@ -622,6 +616,9 @@ export class ACPProbe {
    */
   lastHandshakeObservedAt = 0;
   lastProbeAt = 0;
+  lastProbeDurationMs: number | undefined;
+  deadlineMissStreak = 0;
+  private lastFailureWasDeadline = false;
   lastSuccess = false;
   /**
    * Why the most recent probe failed, as a message plus the phase it failed in
@@ -636,8 +633,6 @@ export class ACPProbe {
     /** A failure Station can name: see {@link probeFailureCode}. */
     code?: AcpProbeFailureCode;
   } | null = null;
-  /** Whether the most recent failed run ran out of its handshake budget. */
-  private lastFailureWasDeadline = false;
   /**
    * ONE inbound-extension handler for the whole probe's lifetime, not one
    * per probe run. `acp-manager.ts` re-probes every connection every 60s
@@ -667,6 +662,7 @@ export class ACPProbe {
    */
   private cleanupRetryFlight: Promise<void> | null = null;
   private probeFlight: Promise<boolean> | null = null;
+  private warmBackgroundProbeInFlight = false;
   /** Monotonic epoch separating pre- and post-provider-mutation observations. */
   private providerMutationGeneration = 0;
   private providerRoutingObservationGeneration = 0;
@@ -867,26 +863,56 @@ export class ACPProbe {
 
   /**
    * `initiator` selects the deadline budget — see {@link ACPProbeInitiator}.
-   * A caller that joins an already-in-flight probe gets THAT probe's budget,
-   * not its own: the dedupe exists so two callers cannot spawn two engines
-   * for one connection, and abandoning the join to honour a shorter budget
-   * would report failure for a handshake that is still running and may be
-   * about to succeed.
+   * A request leaves a warm background check running on its own budget.
    */
   async probe(initiator: ACPProbeInitiator = 'request'): Promise<boolean> {
     if (this.disposed) return false;
-    if (this.probeFlight) return this.probeFlight;
+    if (this.probeFlight) {
+      if (initiator === 'request' && this.warmBackgroundProbeInFlight) {
+        // A request waits only its own budget for the longer background
+        // check, so Retry reports a check that answers in time, and never
+        // holds a client past its deadline.
+        const flight = this.probeFlight;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            flight,
+            new Promise<false>((resolve) => {
+              timer = setTimeout(() => resolve(false), this.operationTimeoutMs);
+              timer.unref?.();
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return this.probeFlight;
+    }
 
-    const operation = this.runProbe(initiator);
+    this.warmBackgroundProbeInFlight =
+      initiator === 'background' && this.lastHandshakeObservedAt > 0;
+    const operation = this.runProbe(
+      this.warmBackgroundProbeInFlight,
+      initiator,
+    );
     this.probeFlight = operation;
     try {
       return await operation;
     } finally {
-      if (this.probeFlight === operation) this.probeFlight = null;
+      this.probeFlight = null;
+      this.warmBackgroundProbeInFlight = false;
     }
   }
 
-  private async runProbe(initiator: ACPProbeInitiator): Promise<boolean> {
+  private async runProbe(
+    warmBackground: boolean,
+    initiator: ACPProbeInitiator,
+  ): Promise<boolean> {
+    const startedAt = performance.now();
+    const recordProbeTiming = () => {
+      this.lastProbeAt = Date.now();
+      this.lastProbeDurationMs = Math.round(performance.now() - startedAt);
+    };
     // Captured before any await. A provider mutation completing while this
     // probe is in flight makes this generation stale by construction, so its
     // eventual result can never be projected as post-mutation live evidence.
@@ -952,13 +978,14 @@ export class ACPProbe {
     try {
       cwd = await this.probeCwd();
     } catch (error) {
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       this.lastSuccess = false;
       this.lastError = {
         message: probeErrorMessage(error, this.config),
         phase: 'workspace preparation',
         ...probeFailureCode(error),
       };
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       this.logger.warn(
         'ACPProbe workspace preparation failed; skipping spawn',
@@ -1000,29 +1027,29 @@ export class ACPProbe {
       // healthy connection report AVAILABLE while carrying a non-null
       // `lastError` -- a reason contradicting the status beside it, which is
       // the exact shape this field exists to remove.
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       this.lastSuccess = false;
       this.lastError = {
         message: probeErrorMessage(err, this.config),
         phase: probePhase,
         ...probeFailureCode(err),
       };
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       throw err;
     }
     this.pendingCleanup.set(process, 0);
 
-    // ONE deadline for the whole handshake, shared by both phases, rather
-    // than a fresh `probeBudgetMs` each. A per-phase allowance makes the
-    // handshake cost TWICE the number the budget names, and that total is
-    // what an awaiting client and the serialized agent-configuration queue
-    // actually pay. `remainingHandshakeMs` is clamped at 0 so a phase that
-    // starts after the budget is already spent fails immediately instead of
-    // arming a timer with a negative delay (which fires at once anyway, but
-    // would report a negative duration in the failure message).
+    // Cold and request runs share one deadline across both phases. The
+    // request path pays that budget while holding the configuration queue.
     const handshakeDeadlineAt = Date.now() + probeBudgetMs;
     const remainingHandshakeMs = () =>
       Math.max(0, handshakeDeadlineAt - Date.now());
+    // Warm background checks give the session step up to 30s at the
+    // default operation budget. Initialize keeps its original deadline.
+    const sessionBudgetMs = warmBackground
+      ? this.operationTimeoutMs * 3
+      : probeBudgetMs;
 
     try {
       probePhase = 'initialize';
@@ -1053,8 +1080,8 @@ export class ACPProbe {
             ),
         }),
         'session creation',
-        remainingHandshakeMs(),
-        probeBudgetMs,
+        warmBackground ? sessionBudgetMs : remainingHandshakeMs(),
+        sessionBudgetMs,
       );
       this.probeSessionReattachSuspended = false;
       this.retainedProbeSession =
@@ -1108,6 +1135,7 @@ export class ACPProbe {
       this.lastHandshakeObservedAt = Date.now();
       this.lastSuccess = true;
       this.lastError = null;
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       try {
         this.onHandshakeObserved?.(this.config);
@@ -1173,6 +1201,8 @@ export class ACPProbe {
         this.lastSuccess = false;
         return false;
       }
+      const missedDeadline = err instanceof ACPProbeDeadlineError;
+      const aliveAtDeadline = missedDeadline && process.isAlive;
       const closedBeforeAnswering =
         errorMessage(err) === 'ACP connection closed';
       if (closedBeforeAnswering) {
@@ -1219,7 +1249,12 @@ export class ACPProbe {
             phase: isLaunchFailure(err) ? 'spawn' : probePhase,
             ...probeFailureCode(err),
           };
-      this.lastFailureWasDeadline = err instanceof ACPProbeDeadlineError;
+      this.lastFailureWasDeadline =
+        missedDeadline && !signInRefused && !updateRequired;
+      this.deadlineMissStreak =
+        aliveAtDeadline && this.lastFailureWasDeadline
+          ? this.deadlineMissStreak + 1
+          : 0;
       // archive#3404: "has this connection ever handshaked" is
       // `lastHandshakeObservedAt > 0`, NOT `lastSuccess`. `lastSuccess` holds
       // the PREVIOUS run's outcome here (nothing resets it at run entry), so
@@ -1250,7 +1285,7 @@ export class ACPProbe {
       }
       this.lastSuccess = false;
     } finally {
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       // Drop it only once it is actually gone. This is the primary reaping
       // path -- a survivor removed here never reaches retryPendingCleanup at
       // all, which is how a live owner ended up holding engines it had no

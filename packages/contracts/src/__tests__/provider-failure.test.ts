@@ -164,6 +164,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['workload-memory-pressure', 'warning', false],
     ['workload-memory-pressure-cleared', 'warning', false],
     ['worktree_unavailable', 'permission_denied', false],
+    ['parallel_writer_refused', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {
