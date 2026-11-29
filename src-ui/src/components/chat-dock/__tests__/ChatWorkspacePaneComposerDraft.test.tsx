@@ -2804,48 +2804,203 @@ describe('a request that fills only an empty draft', () => {
     );
   });
 
-  test("another pane's draft is not consulted: a project pane emptied beside an edited ambient dock leaves the dock's edit alone", async () => {
-    renderInProviders(
-      <>
-        <DockShell>
-          {(shellChrome) => (
-            <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
-          )}
-        </DockShell>
-        <ChatWorkspacePane
-          placement="fullscreen"
-          projectSlug="pulse"
-          layoutSlug="coding"
-        />
-      </>,
-    );
-    act(() => {
-      dispatchNewChatIntent({});
+  // The composer loads on demand, so a draft is accepted before it can report
+  // what it holds. This harness's picker reports only when told to, which is
+  // the same accepted-but-unreported state (the real composer's load cannot be
+  // held here without breaking the module cache): Ask must judge the draft by
+  // what the pane accepted, not treat it as empty.
+  describe('a draft accepted before its composer has reported', () => {
+    test('keeps a pending attachment', async () => {
+      renderDockedPane();
+      const onClosed = vi.fn();
+      act(() => {
+        dispatchNewChatIntent({
+          initialFiles: [new File(['x'], 'incoming.txt')],
+          onClosed,
+        });
+      });
+      // The picker has mounted but has reported nothing yet.
+      await screen.findByRole('region', { name: 'New chat picker' });
+      const mounts = pickerMounts.length;
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await settleFocus();
+      expect(pickerMounts).toHaveLength(mounts);
+      expect(pickerProps.at(-1)!.initialFiles).toHaveLength(1);
+      expect(pickerProps.at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+      // Nothing dismissed the sender's draft.
+      expect(onClosed).not.toHaveBeenCalled();
     });
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('region', { name: 'New chat picker' }).length,
-      ).toBeGreaterThanOrEqual(1),
-    );
+
+    test('keeps a pending prompt', async () => {
+      renderDockedPane();
+      act(() => {
+        dispatchNewChatIntent({ initialPrompt: 'Words from a link' });
+      });
+      await screen.findByRole('region', { name: 'New chat picker' });
+      const mounts = pickerMounts.length;
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await settleFocus();
+      expect(pickerMounts).toHaveLength(mounts);
+      expect(pickerProps.at(-1)!.initialPrompt).toBe('Words from a link');
+    });
+
+    test('keeps the text a plain New chat restores before the composer reports', async () => {
+      renderDockedPane();
+      await openPlainDraft();
+      act(() => pickerProps.at(-1)!.onDraftChange('Kept for later', false));
+      act(() => pickerProps.at(-1)!.onClose());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('region', { name: 'New chat picker' }),
+        ).toBeNull(),
+      );
+      // The next plain New chat restores that text, before any report.
+      await openPlainDraft();
+      const mounts = pickerMounts.length;
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await settleFocus();
+      expect(pickerMounts).toHaveLength(mounts);
+      expect(pickerProps.at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+    });
+
+    test('fills a pending draft that has nothing in it', async () => {
+      renderDockedPane();
+      act(() => {
+        dispatchNewChatIntent({ selection: { context: '__global__' } });
+      });
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await waitFor(() =>
+        expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+      );
+    });
+
+    test("the composer's own report takes over once it arrives", async () => {
+      renderDockedPane();
+      act(() => {
+        dispatchNewChatIntent({
+          initialFiles: [new File(['x'], 'incoming.txt')],
+        });
+      });
+      await screen.findByRole('region', { name: 'New chat picker' });
+      // The person removes the file: the live report says the draft is empty.
+      act(() => pickerProps.at(-1)!.onDraftChange('', false));
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await waitFor(() =>
+        expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+      );
+    });
+
+    test('a dismissal still hands back exactly what the composer last reported', async () => {
+      renderDockedPane();
+      const onClosed = vi.fn();
+      act(() => {
+        dispatchNewChatIntent({
+          initialFiles: [new File(['x'], 'incoming.txt')],
+          onClosed,
+        });
+      });
+      await screen.findByRole('region', { name: 'New chat picker' });
+      act(() => pickerProps.at(-1)!.onClose());
+      // No report ever arrived, so there is no text to hand back.
+      expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', undefined);
+    });
+  });
+
+  describe('with an ambient dock and a project pane both mounted', () => {
+    // An intent both panes accept (no selection, so the project pane takes it
+    // too), carrying the seed and the instruction to fill only an empty draft.
+    const both = {
+      initialPrompt: 'SEED for both panes',
+      fillOnlyIfEmpty: true,
+    } as const;
+
+    const mountBoth = async () => {
+      renderInProviders(
+        <>
+          <DockShell>
+            {(shellChrome) => (
+              <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+            )}
+          </DockShell>
+          <ChatWorkspacePane
+            placement="fullscreen"
+            projectSlug="pulse"
+            layoutSlug="coding"
+          />
+        </>,
+      );
+      act(() => {
+        dispatchNewChatIntent({});
+      });
+      await waitFor(() => {
+        expect(
+          pickerMounts.some((props) => props.projectBindable === false),
+        ).toBe(true);
+        expect(
+          pickerMounts.some((props) => props.projectBindable !== false),
+        ).toBe(true);
+      });
+    };
     const scoped = () =>
       pickerProps.filter((props) => props.projectBindable === false);
     const ambient = () =>
       pickerProps.filter((props) => props.projectBindable !== false);
-    expect(ambient().length).toBeGreaterThan(0);
-    // The ambient dock's draft has an edit; the project pane's is emptied.
-    act(() => ambient().at(-1)!.onDraftChange('Ambient edit', false));
-    if (scoped().length > 0)
+    const mounted = (which: 'scoped' | 'ambient') =>
+      pickerMounts.filter((props) =>
+        which === 'scoped'
+          ? props.projectBindable === false
+          : props.projectBindable !== false,
+      ).length;
+
+    test('the empty project pane is filled and the edited ambient dock keeps its text', async () => {
+      await mountBoth();
+      act(() => ambient().at(-1)!.onDraftChange('Ambient edit', false));
       act(() => scoped().at(-1)!.onDraftChange('', false));
-    const ambientMounts = pickerMounts.filter(
-      (props) => props.projectBindable !== false,
-    ).length;
-    act(() => {
-      dispatchNewChatIntent(ask);
+      const before = { scoped: mounted('scoped'), ambient: mounted('ambient') };
+      act(() => {
+        dispatchNewChatIntent(both);
+      });
+      await settleFocus();
+      expect(mounted('ambient')).toBe(before.ambient);
+      expect(ambient().at(-1)!.initialPrompt).not.toBe(both.initialPrompt);
+      expect(mounted('scoped')).toBe(before.scoped + 1);
+      expect(scoped().at(-1)!.initialPrompt).toBe(both.initialPrompt);
     });
-    await settleFocus();
-    expect(
-      pickerMounts.filter((props) => props.projectBindable !== false),
-    ).toHaveLength(ambientMounts);
-    expect(ambient().at(-1)!.initialPrompt).not.toBe(ask.initialPrompt);
+
+    test('the empty ambient dock is filled and the edited project pane keeps its text', async () => {
+      await mountBoth();
+      act(() => ambient().at(-1)!.onDraftChange('', false));
+      act(() => scoped().at(-1)!.onDraftChange('Project pane edit', false));
+      const before = { scoped: mounted('scoped'), ambient: mounted('ambient') };
+      act(() => {
+        dispatchNewChatIntent(both);
+      });
+      await settleFocus();
+      expect(mounted('scoped')).toBe(before.scoped);
+      expect(scoped().at(-1)!.initialPrompt).not.toBe(both.initialPrompt);
+      expect(mounted('ambient')).toBe(before.ambient + 1);
+      expect(ambient().at(-1)!.initialPrompt).toBe(both.initialPrompt);
+    });
+
+    test('the project pane declines the Ask that carries a selection, as it always has', async () => {
+      await mountBoth();
+      act(() => scoped().at(-1)!.onDraftChange('', false));
+      const before = mounted('scoped');
+      act(() => {
+        dispatchNewChatIntent(ask);
+      });
+      await settleFocus();
+      expect(mounted('scoped')).toBe(before);
+    });
   });
 });
