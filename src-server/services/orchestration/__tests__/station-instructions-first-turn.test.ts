@@ -2,10 +2,12 @@
  * The resolver and orchestration service record the adapter handoff and
  * expose the first turn's guidance through the durable provenance fold.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import {
+  ACP_SESSION_STARTED_FRESH_CODE,
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   type SessionCapabilityDeliveryMetadata,
 } from '@kontourai/station-contracts/provider';
@@ -13,7 +15,9 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FakeAcpProcess } from '../../../providers/__tests__/fake-acp-process.js';
 import type {
   ProviderAdapterMetadata,
   ProviderAdapterShape,
@@ -22,10 +26,12 @@ import type {
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { createRuntimeSelfIntegration } from '../../../runtime/agents/runtime-default-agent.js';
 import { builtinStationControlServerPath } from '../../../runtime/bootstrap/station-control-runtime-env.js';
+import type { ACPProcess } from '../../acp/acp-process.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -175,25 +181,26 @@ const makeTempDir = trackTempDirs();
 describe('Station orchestration instructions on the first turn', () => {
   let tmp: string;
   let eventStore: EventStore;
-  let service: OrchestrationService | undefined;
+  let services: OrchestrationService[];
   let stationInstructions: boolean | undefined;
   let available: string[] | undefined;
 
   beforeEach(() => {
     tmp = makeTempDir('station-instructions-first-turn-');
     eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
+    services = [];
     stationInstructions = undefined;
     available = undefined;
   });
   afterEach(async () => {
-    await service?.shutdown();
-    service = undefined;
+    for (const service of services.reverse()) await service.shutdown();
+    vi.unstubAllEnvs();
     eventStore.close();
   });
 
-  function start(adapter: GuidingAdapter) {
+  function start(adapter: ProviderAdapterShape) {
     const { selfIntegration } = createRuntimeSelfIntegration();
-    service = new OrchestrationService({
+    const service = new OrchestrationService({
       adapterRegistry: registry(adapter),
       eventBus: new EventBus(),
       eventStore,
@@ -219,6 +226,7 @@ describe('Station orchestration instructions on the first turn', () => {
         resolveSkillDir: async () => null,
       }),
     });
+    services.push(service);
     return service;
   }
 
@@ -351,6 +359,10 @@ describe('Station orchestration instructions on the first turn', () => {
       expect.objectContaining({
         channel: 'first-turn',
         delivered: true,
+        digest: createHash('sha256')
+          .update(sentText!)
+          .digest('hex')
+          .slice(0, 16),
         bytes: Buffer.byteLength(sentText!),
         text: sentText,
       }),
@@ -498,6 +510,187 @@ describe('Station orchestration instructions on the first turn', () => {
     expect(first?.input).not.toContain(text);
     expect(first?.input).not.toContain('<station_instructions>');
   });
+
+  function startAcp(refuseLoad = false) {
+    const processes: FakeAcpProcess[] = [];
+    const adapter = new AcpAdapter({
+      getConnections: async () => [
+        {
+          id: 'gemini',
+          name: 'Gemini CLI',
+          command: process.execPath,
+          args: [],
+          enabled: true,
+        },
+      ],
+      mintStationControlMcpAuth: () => ({
+        url: 'http://127.0.0.1:7777/mcp/station-control',
+        token: 'test-token',
+      }),
+      processFactory: (options) => {
+        const process = new FakeAcpProcess(options);
+        process.initResult!.agentInfo = { name: 'gemini-cli' };
+        process.initResult!.agentCapabilities.loadSession = true;
+        process.initResult!.agentCapabilities.mcpCapabilities = { http: true };
+        if (refuseLoad) process.loadSessionError = RequestError.authRequired();
+        processes.push(process);
+        return process as unknown as ACPProcess;
+      },
+    });
+    return { orchestration: start(adapter), processes };
+  }
+
+  async function sendAcp(
+    orchestration: OrchestrationService,
+    processes: FakeAcpProcess[],
+    threadId: string,
+    input: string,
+  ) {
+    const completed = () =>
+      eventStore
+        .listEvents(threadId)
+        .filter((event) => event.method === 'turn.completed').length;
+    const previous = completed();
+    await orchestration.dispatch({
+      type: 'sendTurn',
+      input: { threadId, input },
+    });
+    await waitFor(() => (processes[0]?.promptContents.length ?? 0) > 0);
+    const child = processes[0]!;
+    const text = child.promptContents[0]!.map((block) =>
+      block.type === 'text' ? block.text : '',
+    ).join('');
+    child.resolvePrompt('end_turn');
+    await waitFor(() => completed() > previous);
+    return text;
+  }
+
+  async function startAcpSession(
+    orchestration: OrchestrationService,
+    threadId: string,
+  ) {
+    await orchestration.dispatch({
+      type: 'startSession',
+      input: {
+        threadId,
+        provider: 'acp',
+        cwd: tmp,
+        persistSession: true,
+        metadata: { agentSlug: 'test-agent', connectionId: 'gemini' },
+      },
+    });
+    await waitFor(() =>
+      eventStore
+        .listEvents(threadId)
+        .some((event) => event.method === 'session.configured'),
+    );
+  }
+
+  test('an opted-out ACP Session delivers the authored prompt without Station guidance', async () => {
+    stationInstructions = false;
+    const { orchestration, processes } = startAcp();
+    const threadId = 'thread-acp-off';
+    await startAcpSession(orchestration, threadId);
+    expect(processes[0]?.newSessionMcpServers).toContainEqual(
+      expect.objectContaining({ name: 'station-control' }),
+    );
+    const text = await sendAcp(orchestration, processes, threadId, 'Hello');
+    expect(text).toContain(AUTHORED_PROMPT);
+    expect(text).not.toContain('<station_instructions>');
+    expect(turnReceipts(threadId)).toEqual([
+      { version: 1, channel: 'none', reason: 'agent-disabled' },
+    ]);
+  });
+
+  test.each([
+    { refuseLoad: true, optOut: false, guidanceDue: true },
+    { refuseLoad: true, optOut: true, guidanceDue: false },
+    { refuseLoad: false, optOut: false, guidanceDue: false },
+  ])(
+    'ACP recovery honors guidance delivery (load refused: $refuseLoad, Agent opted out: $optOut)',
+    async ({ refuseLoad, optOut, guidanceDue }) => {
+      vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');
+      const threadId = 'thread-acp-recovery';
+      const initial = startAcp();
+      await startAcpSession(initial.orchestration, threadId);
+      const originalText = receiptText(threadId);
+      const first = await sendAcp(
+        initial.orchestration,
+        initial.processes,
+        threadId,
+        'Hello',
+      );
+      expect(first).toContain(originalText);
+      expect(turnReceipts(threadId)[0]).toMatchObject({
+        delivered: true,
+        text: originalText,
+      });
+      const nativeId = initial.processes[0]?.sessionId;
+      expect(nativeId).toEqual(expect.any(String));
+      expect(
+        eventStore.readSessionByThread(threadId)?.resumeCursor,
+      ).toMatchObject({
+        acpSessionId: nativeId,
+      });
+
+      if (optOut) stationInstructions = false;
+      const recovered = startAcp(refuseLoad);
+      recovered.orchestration.initialize();
+      await awaitSessionRecoveryCompleted(recovered.orchestration);
+      const next = await sendAcp(
+        recovered.orchestration,
+        recovered.processes,
+        threadId,
+        'After recovery',
+      );
+      const child = recovered.processes[0]!;
+      expect(child.loadSessionCalls).toBe(1);
+      expect(child.loadSessionArgs).toMatchObject({ sessionId: nativeId });
+      expect(child.newSessionCalls).toBe(refuseLoad ? 1 : 0);
+      expect(
+        eventStore
+          .listEvents(threadId)
+          .some(
+            ({ payload }) =>
+              payload.method === 'runtime.warning' &&
+              payload.code === ACP_SESSION_STARTED_FRESH_CODE,
+          ),
+      ).toBe(refuseLoad);
+      if (!refuseLoad) {
+        const configured = eventStore.latestEventByMethod(
+          threadId,
+          'session.configured',
+        )?.payload;
+        expect(configured?.method).toBe('session.configured');
+        expect(
+          configured?.method === 'session.configured' &&
+            configured.metadata?.[SESSION_CAPABILITY_DELIVERY_METADATA_KEY],
+        ).not.toHaveProperty('stationInstructions');
+      }
+      const receipts = turnReceipts(threadId);
+      expect(receipts).toHaveLength(2);
+      const receipt = receipts[1];
+      if (guidanceDue) {
+        expect(next).toContain(originalText);
+        expect(receipt).toMatchObject({
+          text: originalText,
+          digest: createHash('sha256')
+            .update(originalText)
+            .digest('hex')
+            .slice(0, 16),
+          bytes: Buffer.byteLength(originalText),
+          delivered: true,
+        });
+      } else {
+        expect(next).not.toContain('<station_instructions>');
+        expect(receipt).toEqual(
+          optOut
+            ? { version: 1, channel: 'none', reason: 'agent-disabled' }
+            : undefined,
+        );
+      }
+    },
+  );
 
   test('a successor resuming the native transcript is not re-told; a fresh one is', async () => {
     const adapter = new GuidingAdapter();

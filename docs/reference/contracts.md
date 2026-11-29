@@ -138,12 +138,13 @@ carries Station-owned orchestration guidance, composed for one Session from the
 Station Control tools it is actually offered. It is separate from the
 Agent-authored `systemPrompt`, and is set only for the Claude system-prompt
 append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInstructions`
-(`StationInstructionsReceipt`) records version 1, section ids, a digest of the
-composed guidance, the UTF-8 byte count, and the channel. `appendText` holds
-the Claude append. `firstTurnText` holds the first message's Station
+(`StationInstructionsReceipt`) records version 1, section ids, the channel,
+and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
+its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
 instructions block, including its wrapper. `channel: 'none'` includes a
 reason when the Agent turned guidance off or OpenCode has no guidance
-assurance mapping. Older records can omit the byte count and append text.
+assurance mapping. Older records can omit the byte count and append text or carry a digest of
+the first-turn text before wrapping.
 
 The Claude adapter confirms its append at configuration. For first-message
 delivery, Station records the instructions on the accepted turn and uses

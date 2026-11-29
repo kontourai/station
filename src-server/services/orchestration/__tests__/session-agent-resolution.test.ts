@@ -1593,6 +1593,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     options: {
       codexBound?: () => boolean;
       families?: () => Promise<boolean>;
+      isCoordinatorSession?: () => boolean;
     } = {},
   ) {
     const { selfIntegration } = createRuntimeSelfIntegration();
@@ -1611,6 +1612,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
       resolveSkillDir: async () => null,
       codexBoundToolsEnabled: options.codexBound,
       codexToolFamiliesAdmitted: options.families,
+      isCoordinatorSession: options.isCoordinatorSession,
     });
   }
 
@@ -1818,6 +1820,27 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(await textFor('acp', false, true)).not.toContain(families);
   });
 
+  test.each([
+    ['coordinator Session', 'my-agent', true],
+    ['reserved Station Agent', 'station', false],
+  ] as const)(
+    '%s respects the Agent opt-out while retaining Station Control',
+    async (_role, agentSlug, coordinator) => {
+      const result = await resolverFor(
+        { prompt: 'Authored.', tools: { stationInstructions: false } },
+        { isCoordinatorSession: () => coordinator },
+      )(baseInput({ provider: 'claude', metadata: { agentSlug } }));
+      expect(result.agent?.toolServers?.map(({ id }) => id)).toContain(
+        'station-control',
+      );
+      expect(result.agent?.stationInstructions).toBeUndefined();
+      expect(receiptOf(result)).toMatchObject({
+        channel: 'none',
+        reason: 'agent-disabled',
+      });
+    },
+  );
+
   test('no station-control means no receipt and no stationInstructions', async () => {
     const result = await resolverFor({
       prompt: 'Authored.',
@@ -1853,11 +1876,10 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     });
   });
 
-  test('a resumed engine thread is stamped with no first-turn text', async () => {
+  test('an engine without a fresh-session fallback prepares no guidance on resume', async () => {
     const resume = { resumeCursor: { nativeSession: 'x' } };
     for (const [provider, prompt] of [
       ['codex', 'Authored.'],
-      ['acp', 'Authored.'],
       ['claude', ''],
     ] as const) {
       const result = await resolverFor({ prompt })(

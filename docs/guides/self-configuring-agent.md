@@ -1168,8 +1168,9 @@ precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 
 To turn off the guidance, open the Agent editor's **Tools** tab, open **Tool
-settings**, and switch off **Station instructions**. The setting applies to
-new Sessions. It defaults to on. In `agent.json` or a CLI Agent update, set
+settings**, and switch off **Station instructions**. Station reads this setting
+when it starts an engine, including during recovery. It defaults to on. In
+`agent.json` or a CLI Agent update, set
 `tools.stationInstructions` to `false`. In Station Control, pass
 `stationInstructions: false` to `create_agent` or `update_agent`.
 
@@ -1187,16 +1188,18 @@ Delivery depends on the engine:
   `system-prompt-append`. An Agent with no authored prompt is not given an
   append, because that would switch Claude to its preset prompt; it uses the
   first-turn channel instead.
-- Muse receives no Station Control tools or guidance. OpenCode exposes a
-  delivery limitation in the thread when Station Control is configured
-  because the guidance resolver has no OpenCode assurance mapping.
+- Muse receives no Station Control tools or guidance. The GitHub Copilot SDK
+  engine currently receives no Station guidance because it does not support
+  Station Control delivery. OpenCode exposes a delivery limitation in the
+  thread when Station Control is configured because the guidance resolver
+  has no OpenCode assurance mapping.
 - Codex and ACP: prepended to the Session's first message (receipt channel
   `first-turn`), after the Agent prompt. Codex has no `additionalContext` channel
   here; the existing first-message path is used.
-- A resumed engine thread is not re-sent the first-turn text, a Session's second
-  turn never repeats it, and it is withheld when `station-control` did not reach
-  the engine. When the engine is recovered just before the first turn, that
-  check reads the delivery report written by the recovery.
+- Station sends the guidance once per native transcript. If ACP recovery
+  replaces the transcript with a fresh native session, Station prepares the
+  guidance using the current Agent setting and sends it on the next turn.
+  Delivery depends on the replacement engine receiving `station-control`.
 - Codex gets device guidance only while the `codex-bound-browser-device-tools`
   preview is on and the bound channel offers `device_open`. With that preview
   on, a Codex Session whose Station Control is not coordinator-derived is told

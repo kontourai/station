@@ -28,6 +28,7 @@
  * delivery-capable provider.
  */
 
+import { createHash } from 'node:crypto';
 import {
   type AgentDelegationContext,
   type AgentSpec,
@@ -314,9 +315,8 @@ class ToolApprovalDeliveryError extends Error {}
  * (`definition.stationInstructions`); setting an append with no authored
  * prompt would flip Claude to the preset prompt, so Claude without one, and
  * every engine whose matrix names `instructionsInFirstTurn`, receipts the
- * first turn instead. A resumed engine thread gets NO first-turn stamp (it
- * would duplicate into the thread). Claude's append is per-process, so it is
- * re-attached on resume.
+ * first turn instead. First-turn guidance is due only for a fresh native
+ * transcript. Claude's append is per-process and is reattached on resume.
  */
 async function resolveStationInstructions(args: {
   options: SessionAgentResolverOptions;
@@ -423,7 +423,6 @@ async function resolveStationInstructions(args: {
   const base = {
     version: 1 as const,
     sections: composed.sections.map((section) => section.id),
-    digest: composed.digest,
   };
   if (
     provider === 'claude' &&
@@ -434,12 +433,15 @@ async function resolveStationInstructions(args: {
     report.stationInstructions = {
       ...base,
       channel: 'system-prompt-append',
+      digest: composed.digest,
       bytes: Buffer.byteLength(composed.text),
       appendText: composed.text,
     };
     return;
   }
-  if (input.resumeCursor !== undefined) return;
+  // ACP can fall back to a fresh native session. Its adapter publishes the
+  // prepared first-turn receipt only once it knows that a resume failed.
+  if (input.resumeCursor !== undefined && provider !== 'acp') return;
   const firstTurnChannel =
     provider === 'claude' ||
     ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
@@ -449,6 +451,10 @@ async function resolveStationInstructions(args: {
   report.stationInstructions = {
     ...base,
     channel: 'first-turn',
+    digest: createHash('sha256')
+      .update(firstTurnText)
+      .digest('hex')
+      .slice(0, 16),
     bytes: Buffer.byteLength(firstTurnText),
     firstTurnText,
   };
