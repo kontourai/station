@@ -20,12 +20,18 @@ import {
   stationControlRequestAuthority,
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import {
   MAX_SERVER_LOG_QUERY_LIMIT,
   type ServerLogQueryOptions,
   type ServerLogReader,
 } from '../../services/infra/server-log-reader.js';
+import type { createStorageReport } from '../../services/infra/storage-report.js';
 import type {
   TroubleshootPrepareInput,
   TroubleshootService,
@@ -45,6 +51,10 @@ export function createDiagnosticsRoutes(
   logger: Logger,
   logReader: ServerLogReader,
   access?: {
+    storage?: {
+      preview: FeaturePreviewSelector;
+      report: ReturnType<typeof createStorageReport>['report'];
+    };
     agentGrant?: (sessionId: string) => boolean;
     requestLogRead?: (
       sessionId: string,
@@ -68,6 +78,52 @@ export function createDiagnosticsRoutes(
       return false;
     }
   };
+
+  const storage = access?.storage;
+  if (storage) {
+    app.get('/storage', async (c) => {
+      const request = c.req.raw;
+      const authority = stationControlRequestAuthority(request);
+      const allowed =
+        isOperatorInPersonNotAgent(request) ||
+        (authority?.kind === 'caller' &&
+          authority.boundOperator &&
+          stationControlRequestCurrent(request));
+      if (!allowed)
+        return c.json(
+          {
+            success: false,
+            error: 'Only the Station operator can read database storage.',
+          },
+          403,
+        );
+      try {
+        requireFeaturePreview(
+          storage.preview,
+          'storage-report',
+          'Database storage report',
+        );
+        const data = await storage.report();
+        if (
+          authority?.kind === 'caller' &&
+          !stationControlRequestCurrent(request)
+        )
+          return c.json(
+            { success: false, error: 'Database storage access expired.' },
+            403,
+          );
+        c.header('Cache-Control', 'no-store');
+        return c.json({ success: true, data });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        return c.json(
+          { success: false, error: 'Database storage could not be read.' },
+          500,
+        );
+      }
+    });
+  }
 
   app.get('/bundle', async (c) => {
     try {

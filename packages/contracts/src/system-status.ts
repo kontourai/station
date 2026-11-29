@@ -476,3 +476,21 @@ export type WorkloadHolderUnplacedReason =
   | 'holder-unavailable'
   | 'not-in-scope'
   | 'holder-gone';
+
+export interface StorageReportStore {
+  path: string;
+  fileBytes: number;
+  walBytes: number;
+  growth1DayBytes: number | null;
+  growth7DaysBytes: number | null;
+  warnings: ('size' | 'daily_growth')[];
+  pages: { count: number; size: number; freelistCount: number } | null;
+  largestTables: { name: string; bytes: number; rows: number }[] | null;
+}
+
+export interface StorageReport {
+  sampledAt: number;
+  inventoryComplete: boolean;
+  stores: StorageReportStore[];
+  largestSessions: { sessionId: string; estimatedBytes: number }[] | null;
+}

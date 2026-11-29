@@ -6623,8 +6623,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: var(--k-panel-raised);
 }
 
-/* File Part Preview */
+/* File Part Preview. Its own panel, so its own text colour: inside the
+   person's filled bubble the inherited bubble foreground is unreadable. */
 .file-part-preview {
+  color: var(--k-text);
   display: inline-flex;
   align-items: center;
   gap: 8px;

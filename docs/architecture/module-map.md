@@ -172,8 +172,9 @@ forms and the separate provider, performance and release boundaries.
 [StationOrchestrationInstructions](../../src-server/runtime/agents/station-orchestration-instructions.ts)
 is a pure composer: from a capability description it returns short, bounded
 sections (orchestration or delegated-child, Sessions, replies, Browser, devices,
-tool loading), their joined text and a digest. It decides what to say, never where
-it is delivered; resolvers and adapters own the channel, the preview and receipts.
+tool loading), their joined text and a digest. The Session resolver applies
+the Agent's switch and chooses the channel. The turn provenance fold exposes
+the recorded text and delivery status.
 
 **Interface and ownership.** Every tool name in the text is gated on the
 `controlTools` set the caller passes, which `effectiveStationControlTools`
@@ -1658,10 +1659,11 @@ one. It decides on the directory the start is bound to: the Session's own
 `cwd`, or, when the Session has none, the directory its ACP connection
 configures (`resolveConnectionDefaultCwd`, wired by
 [runtime initialization](../../src-server/runtime/bootstrap/runtime-initialize.ts)
-from the config the adapter reads). A directory Station provisioned itself,
-such as a worktree, is not substituted. The admitted canonical path is written
-to the Session's start metadata as `dispatchCanonicalCwd`; a caller-supplied
-value is removed first. Recovery and the credential-profile restart compare
+from the config the adapter reads). For a delegated worktree, the scope
+check uses the source Project directory and separately verifies the worktree
+path. Station records the canonical execution directory in the Session's
+start metadata as `dispatchCanonicalCwd` after removing any caller-supplied
+value. Recovery and the credential-profile restart compare
 the re-resolved folder with that record before starting an engine, and a
 continuation child in the same folder inherits it. An adopted attached-session
 child (Continue in Station, #3386) records its resolved folder the same way,

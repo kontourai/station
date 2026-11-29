@@ -678,6 +678,7 @@ function LiveConversationBody({
 }: ConversationBodyProps) {
   const [scrollControlsTarget, setScrollControlsTarget] =
     useState<HTMLDivElement | null>(null);
+  const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const {
     apiBase,
@@ -2250,6 +2251,7 @@ function LiveConversationBody({
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               scrollControlsTarget,
+              composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
               showReasoning,
               showToolDetails,
@@ -3190,6 +3192,7 @@ function LiveConversationBody({
               ) : undefined
             }
             activityRef={setScrollControlsTarget}
+            layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
             queueEditTargetRef={setQueueEditTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}

@@ -24,6 +24,7 @@ import {
   PROJECT_CONTRIBUTION_SCOPE_KEY_PREFIX,
   parseContributionScopeKey,
 } from '@kontourai/station-contracts/contribution';
+import { PROVIDER_ALLOWANCE_NOTICE_REVISION } from '@kontourai/station-contracts/engine-accounts';
 import {
   PAIRING_SCOPE_INFERENCE_INVOKE,
   pairingScopeIncludes,
@@ -551,6 +552,42 @@ export function createConfigRoutes(
         return managedSettingRefusal(c, managedCheck.refused);
       }
       const body = managedCheck.updates;
+      if (Object.hasOwn(body, 'providerAllowanceReceipts')) {
+        if (!isOperatorInPersonNotAgent(c.req.raw)) {
+          logRefusal('provider_allowance_operator_required');
+          return c.json(
+            {
+              success: false,
+              code: COMMAND_NOT_GRANTED_CODE,
+              error:
+                'Only this Station’s operator can change provider allowance choices.',
+            },
+            403,
+          );
+        }
+        const receipts = body.providerAllowanceReceipts;
+        if (
+          !receipts ||
+          typeof receipts !== 'object' ||
+          Array.isArray(receipts) ||
+          Object.entries(receipts).some(
+            ([key, revision]) =>
+              !/^[a-f0-9]{64}$/.test(key) ||
+              (revision !== null &&
+                revision !== PROVIDER_ALLOWANCE_NOTICE_REVISION),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Use the current provider allowance notice for the selected account.',
+            },
+            400,
+          );
+        }
+      }
+
       if (
         Object.hasOwn(body as object, 'telemetryFeedbackReason') &&
         requestMayBeAnAgent(c.req.raw)
@@ -642,9 +679,9 @@ export function createConfigRoutes(
       // this route either rule could be skipped: an `orchestration:operate`
       // peer could re-arm a home as `pending`, or replace the recorded
       // default. Each has its own endpoint, which is where its rule lives.
-      const routeWritten = routeWrittenKeyRefusal(
-        body as Record<string, unknown>,
-      );
+      const { providerAllowanceReceipts: _allowance, ...genericSettings } =
+        body;
+      const routeWritten = routeWrittenKeyRefusal(genericSettings);
       if (routeWritten) {
         configOps.add(1, { op: 'update_app_route_written_refused' });
         return c.json({ success: false, error: routeWritten }, 400);
@@ -1009,6 +1046,9 @@ export function createConfigRoutes(
       const publicationChoiceOnly =
         Object.hasOwn(accepted, 'trustedConsentOrigin') &&
         Object.keys(accepted).every((key) => key === 'trustedConsentOrigin');
+      const allowanceChoiceOnly =
+        Object.hasOwn(accepted, 'providerAllowanceReceipts') &&
+        Object.keys(accepted).length === 1;
       // Shared with the disclosure read's `capabilities.raise`, so the
       // choice a client offers and the raise this refuses cannot drift.
       const mayRaiseTelemetry = mayRaiseTelemetryChoice(
@@ -1180,12 +1220,12 @@ export function createConfigRoutes(
         });
         // Telemetry withdrawal must not wait for unrelated Agent activation.
         onAppConfigPersisted?.(updated);
-        if (!telemetryChoiceOnly)
+        if (!telemetryChoiceOnly && !allowanceChoiceOnly)
           await lanDiscoveryFor(configLoader).configure(updated);
         return updated;
       };
       const mutation = await captureConfigurationMutation(
-        telemetryChoiceOnly || publicationChoiceOnly
+        telemetryChoiceOnly || publicationChoiceOnly || allowanceChoiceOnly
           ? undefined
           : applyConfigurationMutation,
         update,
@@ -1208,7 +1248,7 @@ export function createConfigRoutes(
       if (rebindsBuiltinEngine) {
         await rebindBuiltinAgents?.();
       }
-      if (!telemetryChoiceOnly)
+      if (!telemetryChoiceOnly && !allowanceChoiceOnly)
         eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, {
           source: 'config',
         });

@@ -30,6 +30,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [personal-coordinator-session](./personal-coordinator-session.md) | current | One coordinator Session per person, woken from delivered attention notifications through the conversation inbox |
 | [process-supervisor](./process-supervisor.md) | current | Station process ownership and the process supervisor |
 | [project-room-realtime](./project-room-realtime.md) | current | Keep Room durability independent of realtime transport and harden SSE first |
+| [provider-honesty](./provider-honesty.md) | current | Identify as Station and use official provider interfaces |
 | [pull-request-agent-feedback](./pull-request-agent-feedback.md) | current | Forge feedback goes to the agent that owns the pull request |
 | [pull-request-guide-generation](./pull-request-guide-generation.md) | current | Generate shared pull request guides without model execution tools |
 | [rc-promotion-provenance](./rc-promotion-provenance.md) | current | Release-candidate archive identity and producer provenance |

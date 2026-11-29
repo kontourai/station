@@ -1,0 +1,385 @@
+import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  type BrowserSessionView,
+  parseWorkspaceBrowserPaneState,
+  workspaceBrowserPaneCatalogInstance,
+} from '@kontourai/station-contracts/workspace-browser-pane';
+import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-browser-preview';
+import {
+  parseWorkspacePaneDescriptor,
+  parseWorkspacePaneInstance,
+  type WorkspacePaneDescriptor,
+  type WorkspacePaneInstance,
+} from '@kontourai/station-contracts/workspace-pane';
+import type { ProjectWorkspacePaneCatalog } from '@kontourai/station-sdk/workspace-pane';
+import { expect, type Page } from '@playwright/test';
+import { mockChatShell } from './helpers/chat-shell-fixture';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  dismissSetupLauncher,
+  installMockOrchestrationSse,
+} from './helpers/orchestration';
+
+const closedSession: BrowserSessionView = {
+  browserSessionId: 'bs_11111111-1111-4111-8111-111111111111',
+  projectId: 'default',
+  projectSlug: 'default',
+  principalKey: 'operator',
+  reach: 'operator',
+  url: 'https://example.com/',
+  title: 'Example',
+  viewport: { width: 1280, height: 800, deviceScaleFactor: 1 },
+  generation: 1,
+  state: 'closed',
+  createdAt: '2026-11-29T10:00:00.000Z',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  history: { entries: [], total: 0 },
+  activity: { agentDriven: true },
+};
+
+const catalogOccurrence = workspaceBrowserPaneCatalogInstance('default');
+if (!catalogOccurrence) throw new Error('Invalid Browser catalog occurrence');
+const browserInstance = catalogOccurrence;
+
+function paneCatalog(
+  descriptor: WorkspacePaneDescriptor,
+  instance: WorkspacePaneInstance,
+): ProjectWorkspacePaneCatalog {
+  return {
+    version: '1.0',
+    projectId: 'default',
+    projectSlug: 'default',
+    contributions: [],
+    descriptors: [descriptor],
+    instances: [instance],
+    availability: [
+      {
+        descriptorId: descriptor.id,
+        instanceId: instance.instanceId,
+        input: {
+          rollout: 'available',
+          distribution: 'enabled',
+          context: { project: 'present' },
+        },
+        availability: {
+          state: 'available',
+          reason: { code: 'ready', source: 'resolver' },
+        },
+      },
+    ],
+  };
+}
+
+async function installShell(
+  page: Page,
+  catalog: ProjectWorkspacePaneCatalog,
+  catalogUnavailable = false,
+) {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  const reads = new Map<string, unknown>([
+    ['/api/feature-previews', [{ id: 'browser-experience', enabled: true }]],
+    [
+      '/api/browser/projects/default/access',
+      {
+        projectId: 'default',
+        role: 'operator',
+        operator: true,
+        browser: 'ready',
+        experiencePreviewEnabled: true,
+      },
+    ],
+    ['/api/browser/sessions', [closedSession]],
+    [`/api/browser/sessions/${closedSession.browserSessionId}`, closedSession],
+    ['/api/browser/projects/default/local-targets', []],
+    [
+      '/api/orchestration/pane-host/default/catalog',
+      {
+        projectSlug: 'default',
+        support: 'supported',
+        complete: true,
+        contributions: [],
+      },
+    ],
+    [
+      '/api/projects/default/operating-state/availability',
+      { hasBuilderRun: false },
+    ],
+    ['/api/me/notifications', []],
+  ]);
+  await page.route('**/api/**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (pathname === '/api/projects/default/panes') {
+      return route.fulfill({
+        status: catalogUnavailable ? 503 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          catalogUnavailable
+            ? { success: false, error: 'Catalog temporarily unavailable' }
+            : { success: true, data: catalog },
+        ),
+      });
+    }
+    if (!reads.has(pathname)) return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: reads.get(pathname) }),
+    });
+  });
+  const state = parseWorkspaceBrowserPaneState({
+    version: '2.0',
+    projectId: 'default',
+    browserSessionId: closedSession.browserSessionId,
+    browserSessionIds: [closedSession.browserSessionId],
+    updatedAt: closedSession.updatedAt,
+  });
+  if (!state) throw new Error('Invalid stored Browser session');
+  await page.addInitScript(
+    ({ stateKey, state }) => {
+      localStorage.setItem(
+        `station:browser-preview-pane-state:v1:${encodeURIComponent(stateKey)}`,
+        JSON.stringify(state),
+      );
+    },
+    { stateKey: browserInstance.stateKey, state },
+  );
+  return {
+    pageErrors,
+    recoverCatalog: () => {
+      catalogUnavailable = false;
+    },
+  };
+}
+
+function panePath(instance: WorkspacePaneInstance) {
+  return `/projects/default/panes/${encodeURIComponent(instance.descriptorId)}/${encodeURIComponent(instance.instanceId)}`;
+}
+
+async function settleEntrance(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.playState === 'running' &&
+                animation.effect?.getComputedTiming().iterations !== Infinity,
+            ).length,
+      ),
+    )
+    .toBe(0);
+}
+
+for (const width of [390, 1440]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`standalone Browser uses the available width at ${width}px in ${colorScheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme });
+      const shell = await installShell(
+        page,
+        paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
+      );
+      await page.goto(panePath(browserInstance));
+      await dismissSetupLauncher(page);
+      await expect(
+        page.getByText('This session was closed', { exact: true }),
+      ).toBeVisible();
+      const reopen = page.getByRole('button', { name: 'Reopen example.com' });
+      await expect(reopen).toBeEnabled();
+      await settleEntrance(page);
+      const geometry = await page.locator('.content-view').evaluate((node) => ({
+        reservedWidth: node.getBoundingClientRect().width - node.clientWidth,
+        overflow: node.scrollHeight - node.clientHeight,
+      }));
+      await page.screenshot({
+        path: testInfo.outputPath('standalone-browser.png'),
+      });
+      expect(geometry.reservedWidth).toBeLessThanOrEqual(1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      await expect(page.locator('.browser-pane__stage')).toBeInViewport({
+        ratio: 1,
+      });
+      const target = await reopen.boundingBox();
+      expect(target).not.toBeNull();
+      expect(target!.height).toBeGreaterThanOrEqual(44);
+      expect(shell.pageErrors).toEqual([]);
+    });
+  }
+
+  test(`standalone pane catalog recovery remains reachable at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 420 });
+    const shell = await installShell(
+      page,
+      paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
+      true,
+    );
+    await page.goto(panePath(browserInstance));
+    await dismissSetupLauncher(page);
+    await expect(
+      page.getByText('Couldn’t load this pane', { exact: true }),
+    ).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    shell.recoverCatalog();
+    await retry.click();
+    await expect(
+      page.getByText('This session was closed', { exact: true }),
+    ).toBeVisible();
+    expect(shell.pageErrors).toEqual([]);
+  });
+
+  test(`standalone non-Browser pane retains its own scrollport at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 420 });
+    const contribution = {
+      id: 'plugin:example:issues',
+      version: '1.0.0',
+      sourceIdentity: {
+        id: 'example',
+        kind: 'local',
+        source: 'plugins/example',
+      },
+      provenance: { origin: 'plugin', pluginId: 'example' },
+    };
+    const descriptor = parseWorkspacePaneDescriptor({
+      version: '1.0',
+      id: 'pane:plugin:example:issues',
+      name: 'Read-only issues',
+      rendererId: 'renderer:example:issues',
+      renderer: {
+        kind: 'standard-data',
+        view: {
+          id: 'issues',
+          projection: 'Issues',
+          schemaRef: 'example://issues',
+          readOnly: true,
+          contribution,
+          incarnation: 1,
+        },
+      },
+      placement: { supportedRegions: ['standalone'] },
+      modes: [{ id: 'project', contextRequirement: { project: true } }],
+      provenance: contribution.provenance,
+      lifecycle: { stage: 'stable' },
+    });
+    const instance = parseWorkspacePaneInstance({
+      version: '1.0',
+      descriptorId: descriptor?.id,
+      instanceId: 'example-issues',
+      stateKey: 'example-issues',
+      boundContext: { projectId: 'default', contribution },
+    });
+    if (!descriptor || !instance)
+      throw new Error('Invalid standard-data pane fixture');
+    const shell = await installShell(page, paneCatalog(descriptor, instance));
+    await page.goto(panePath(instance));
+    await dismissSetupLauncher(page);
+    const view = page.getByRole('region', {
+      name: 'Read-only standard data view',
+    });
+    await expect(view).toBeVisible();
+    await view.getByText('Details', { exact: true }).click();
+    await settleEntrance(page);
+    const scrollport = page.locator('[data-workspace-pane-route]');
+    const outer = page.locator('.content-view');
+    const outerBefore = await outer.evaluate((node) => ({
+      scrollTop: node.scrollTop,
+      overflow: node.scrollHeight - node.clientHeight,
+    }));
+    expect(outerBefore.overflow).toBeLessThanOrEqual(1);
+    expect(
+      await scrollport.evaluate(
+        (node) => node.scrollHeight - node.clientHeight,
+      ),
+    ).toBeGreaterThan(100);
+    await scrollport.hover();
+    await page.mouse.wheel(0, 10_000);
+    await expect
+      .poll(() => scrollport.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(100);
+    const details = view.locator('pre');
+    await expect
+      .poll(async () => {
+        const content = await details.boundingBox();
+        const viewport = await scrollport.boundingBox();
+        if (!content || !viewport) throw new Error('Pane content disappeared');
+        expect(content.y + content.height).toBeGreaterThan(viewport.y);
+        return content.y + content.height - viewport.y - viewport.height;
+      })
+      .toBeLessThanOrEqual(1);
+    expect(await outer.evaluate((node) => node.scrollTop)).toBe(
+      outerBefore.scrollTop,
+    );
+    await page.mouse.wheel(0, -10_000);
+    await view.getByText('Details', { exact: true }).click();
+    await expect(details).toBeHidden();
+    expect(shell.pageErrors).toEqual([]);
+  });
+
+  test(`ordinary flow pages retain outer scrolling at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 600 });
+    const shell = await installShell(
+      page,
+      paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
+    );
+    const notifications: Notification[] = Array.from(
+      { length: 40 },
+      (_, index) => ({
+        id: `notification-${index}`,
+        source: 'system',
+        category: 'info',
+        title: `Layout control notification ${index + 1}`,
+        priority: 'normal',
+        status: 'delivered',
+        createdAt: '2026-11-29T10:00:00.000Z',
+        updatedAt: '2026-11-29T10:00:00.000Z',
+      }),
+    );
+    await page.route('**/notifications', (route) => {
+      if (route.request().isNavigationRequest()) return route.fallback();
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: notifications }),
+      });
+    });
+    await page.goto('/notifications');
+    await dismissSetupLauncher(page);
+    await expect(
+      page.getByText('Showing 40 of 40 activity items', { exact: true }),
+    ).toBeVisible();
+    await settleEntrance(page);
+    const scrollport = page.locator('.content-view');
+    expect(
+      await scrollport.evaluate(
+        (node) => node.scrollHeight - node.clientHeight,
+      ),
+    ).toBeGreaterThan(500);
+    await scrollport.hover();
+    await page.mouse.wheel(0, 20_000);
+    await expect
+      .poll(() => scrollport.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(500);
+    await expect(
+      page
+        .getByRole('article')
+        .filter({ hasText: 'Layout control notification 40' }),
+    ).toBeInViewport({ ratio: 1 });
+    expect(shell.pageErrors).toEqual([]);
+  });
+}

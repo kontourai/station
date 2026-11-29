@@ -4583,6 +4583,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // tier, never weaker — locality changes redaction, not who may hit
     // the route.
     { method: 'GET', path: '/api/diagnostics/logs' },
+    { method: 'GET', path: '/api/diagnostics/storage' },
     // #4470: prepares an in-app troubleshooting conversation. It writes one
     // owner-only run under this Station's own cache and returns bounded,
     // redacted facts about this Station; it reads no other Station and

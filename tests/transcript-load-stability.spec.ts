@@ -696,6 +696,41 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   await markTimeline(page, 'landed');
   const timeline = await attachTimeline(page, testInfo, 'jump-timeline');
   const jumpAt = timeline.marks.find((mark) => mark.label === 'jump')!.t;
+  const trace = await page.evaluate(() =>
+    (
+      window as Window & {
+        __stationTranscriptTrace?: {
+          dump(): {
+            records: Array<{
+              t: number;
+              label?: string;
+              clientHeight: number;
+            }>;
+          };
+        };
+      }
+    ).__stationTranscriptTrace!.dump(),
+  );
+  const glideStart = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-start',
+  );
+  const glideEnd = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-end',
+  );
+  expect(glideStart).toBeDefined();
+  expect(glideEnd).toBeDefined();
+  const glideFrames = timeline.frames.filter(
+    (frame) => frame.t >= glideStart!.t && frame.t < glideEnd!.t,
+  );
+  expect(glideFrames.length).toBeGreaterThanOrEqual(2);
+  expect(
+    Math.max(
+      ...glideFrames.map((frame) =>
+        Math.abs(frame.clientHeight - glideStart!.clientHeight),
+      ),
+    ),
+    'the transcript viewport stays the same size throughout the glide',
+  ).toBeLessThanOrEqual(2);
   // Frames after the key press: the press itself is the only input.
   const travel = inputFreeFramesAfter(timeline, jumpAt);
   const tops = travel.map((frame) => frame.scrollTop);
@@ -714,6 +749,24 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   for (let index = 1; index < tops.length; index += 1)
     expect(tops[index]).toBeGreaterThanOrEqual(tops[index - 1] - 1);
   expect(final.distanceFromBottom).toBeLessThanOrEqual(2);
+  await expect(transcript).toBeFocused();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        colorScheme,
+      );
+      await waitForStableTranscript(page);
+      const screenshotName = `scroll-glide-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: testInfo.outputPath(screenshotName) });
+      await testInfo.attach(screenshotName, {
+        contentType: 'image/png',
+        path: testInfo.outputPath(screenshotName),
+      });
+    }
+  }
 });
 
 test('Markdown that arrived before the transcript paints parsed, not as source that grows', async ({
@@ -890,6 +943,117 @@ test.describe('wheeling back to the newest message', () => {
       await waitForStableTranscript(page, 30);
       await expect.poll(shortBy).toBeLessThanOrEqual(1);
       await expect(jump).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('keyboard End with virtualized history', () => {
+  test.afterEach(async ({ page }, testInfo) => {
+    await attachTimeline(page, testInfo, 'keyboard-end-final-timeline');
+  });
+  for (const settled of [true, false]) {
+    test(`reaches the newest message (${settled ? 'settled history' : 'immediate history handoff'})`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await installTranscriptFrameSampler(page);
+      await page.addInitScript(() =>
+        localStorage.setItem('debug', 'app:transcript-layout'),
+      );
+      await mockChatShell(page);
+      await installMockOrchestrationSse(page);
+      const threadId = 'thread-keyboard-end';
+      const turnCount = 400;
+      const turns = buildLongSessionTurns({
+        threadId,
+        turnCount,
+        replyText: (index) =>
+          `Reply ${index}.\n\n- one\n- two\n- three\n\n${'word '.repeat(40)}`,
+      });
+      const requestedWindows: string[] = [];
+      await mockLongTranscriptConversation(page, {
+        threadId,
+        title: 'Keyboard to end',
+        turns: () => turns,
+        onWindow: (url) => requestedWindows.push(url),
+      });
+      await mockTranscriptSupportReads(page, threadId);
+      await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
+      await dismissSetupLauncher(page);
+      const transcript = page.getByRole('log', {
+        name: 'Conversation transcript',
+      });
+      const newest = transcript.getByText(`Reply ${turnCount - 1}.`, {
+        exact: true,
+      });
+      await expect(newest).toBeVisible({ timeout: 30_000 });
+      await waitForStableTranscript(page, 30);
+      await transcript.hover();
+      await page.mouse.wheel(0, -600);
+      await expect(
+        page.getByRole('button', { name: 'Scroll to bottom' }),
+      ).toBeVisible();
+      await markTimeline(page, 'load-history');
+      await page.getByRole('button', { name: 'Earlier messages' }).click();
+      await expect(
+        transcript.getByTestId('virtualized-transcript-spacer'),
+      ).not.toHaveCount(0);
+      if (settled) await waitForStableTranscript(page, 30);
+      const geometry = () =>
+        transcript.evaluate((element) => ({
+          scrollTop: element.scrollTop,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+          distanceFromBottom:
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+          focused: document.activeElement === element,
+        }));
+      const before = await geometry();
+      await markTimeline(page, 'press-end');
+      await transcript.press('End');
+      await expect(transcript).toBeFocused();
+      await waitForStableTranscript(page, 30);
+      await markTimeline(page, 'end-settled');
+      const after = await geometry();
+      await attachTimeline(page, testInfo, 'keyboard-end-timeline');
+      await testInfo.attach('keyboard-end-geometry.json', {
+        contentType: 'application/json',
+        body: JSON.stringify({ settled, before, after, requestedWindows }),
+      });
+      expect(
+        after.distanceFromBottom,
+        'End reaches the newest message and stays there',
+      ).toBeLessThanOrEqual(2);
+      await expect(newest).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Scroll to bottom' }),
+      ).toHaveCount(0);
+      if (settled) {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          for (const colorScheme of ['light', 'dark'] as const) {
+            await markTimeline(page, `viewport-${width}-${colorScheme}`);
+            await page.emulateMedia({ colorScheme });
+            await waitForStableTranscript(page, 30);
+            expect((await geometry()).distanceFromBottom).toBeLessThanOrEqual(
+              2,
+            );
+            await expect(newest).toBeVisible();
+            await expect(
+              page.getByRole('button', { name: 'Scroll to bottom' }),
+            ).toHaveCount(0);
+            const screenshotName = `keyboard-end-${width}-${colorScheme}.png`;
+            await page.screenshot({
+              path: testInfo.outputPath(screenshotName),
+            });
+            await testInfo.attach(`keyboard-end-${width}-${colorScheme}`, {
+              contentType: 'image/png',
+              path: testInfo.outputPath(screenshotName),
+            });
+          }
+        }
+      }
     });
   }
 });

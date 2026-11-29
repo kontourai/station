@@ -117,6 +117,8 @@ export interface AppConfig {
   /** Default on, but nothing is sent unless an endpoint is configured. */
   /** Per-publisher explicit choices; absent publishers default to Lite. */
   telemetryTier?: TelemetryTierChoices;
+  /** Operator receipts keyed by the account binding. Null removes a receipt in a patch. */
+  providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
   trustedConsentOrigin?: string;
@@ -172,6 +174,13 @@ export interface AppConfig {
    * address as a typed failure rather than a boot error.
    */
   mobileDeviceHubUrl?: string;
+  /**
+   * The Android SDK directory Station's device tools use on this machine.
+   * Read when each device operation runs, so a saved change applies without
+   * restarting Station. Precedence: this value, then `ANDROID_HOME`, then
+   * `ANDROID_SDK_ROOT`, then Android Studio's default location.
+   */
+  androidSdkPath?: string;
   disableDefaultSkillRegistries?: boolean;
   approvalGuardian?: ApprovalGuardianConfig;
   /**

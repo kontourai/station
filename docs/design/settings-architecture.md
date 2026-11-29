@@ -584,6 +584,11 @@ Registry-derived surfaces and checks intended to detect drift:
   explicitly listed as `internal` (e.g. `mcpUiFrameOrigin`), every device
   setting is either registered or explicitly grandfathered — CI fails on drift.
 
+`providerAllowanceReceipts` is a composite Station setting. The operator
+accepts the provider allowance notice per account on the engine account page,
+which saves that choice through `PUT /config/app`. The generic Settings editor
+does not expose this setting.
+
 Write path: **all writers go through the live route** — UI, and `station config
 set` when a Station is reachable (falling back to direct file write only with an
 explicit `--offline` flag), closing #175. `GET /config/app` gains per-field

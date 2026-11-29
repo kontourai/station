@@ -1,0 +1,13 @@
+{
+  "revision": "9c1915baf4b59d9412c889b807d391bdfcf1dcd7",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["esbuild.config.mjs"]}
+  ]
+}

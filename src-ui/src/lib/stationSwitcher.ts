@@ -318,6 +318,7 @@ export function describeStationRow({
       detail: join(
         !active.healthy && active.reason && failurePhrase(active.reason),
         active.checkedAt !== null && `checked ${ago(active.checkedAt, now)}`,
+        !active.healthy && lastConnected,
       ),
     };
   }

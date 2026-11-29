@@ -2190,17 +2190,45 @@ test('switches between mobile tasks and restores the exact active chat context',
   await page.setViewportSize({ width: 390, height: 844 });
   await installJourneyProfile(page);
   await seedMobileTaskSwitcher(page);
+  await page.route(
+    '**/agents/station/conversations/delegated-review/messages',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: [
+                {
+                  role: 'user',
+                  parts: [
+                    { type: 'text', text: 'Transcript fixture 0: prompt.' },
+                  ],
+                },
+                {
+                  role: 'assistant',
+                  parts: [{ type: 'text', text: 'Delegated review is ready.' }],
+                },
+              ],
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
   await dismissSetupLauncher(page);
 
-  const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
   const triggerBox = await switcher.boundingBox();
 
   await switcher.click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
   await expect(menu).toBeVisible();
+  await menu.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
+  });
   await expect(page.getByText(/credential|connect an account/i)).toHaveCount(0);
   // Match the conversation and its Project. The same title appears in two
   // lanes, so the visible status distinguishes the rows.
@@ -2286,6 +2314,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   await expect
     .poll(() => new URL(page.url()).searchParams.get('chat'))
     .toBe('delegated-review');
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByText('Delegated review is ready.', { exact: true }),
+  ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
   expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
   expect(new URL(page.url()).searchParams.get('maximize')).toBeNull();
@@ -2354,6 +2387,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   const compactDialog = page.getByRole('region', {
     name: 'Chats',
     exact: true,
+  });
+  await compactDialog.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
   });
   const compactBox = await compactDialog.boundingBox();
   expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -3827,7 +3865,7 @@ for (const viewport of [
       }),
     ).toBeVisible();
     await expect(
-      mobileHeader.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+      mobileHeader.getByRole('button', { name: 'Chats', exact: true }),
     ).toBeVisible();
     for (const control of await mobileHeader.getByRole('button').all()) {
       const box = await control.boundingBox();
@@ -3845,7 +3883,7 @@ for (const viewport of [
     // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Agent & model']) {
+    for (const name of ['New chat', 'Chats', 'Chat settings']) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -3865,13 +3903,15 @@ for (const viewport of [
     );
     await moreActions.click();
     await mobileActions
-      .getByRole('menuitem', { name: 'Agent & model' })
+      .getByRole('menuitem', { name: 'Chat settings', exact: true })
       .click();
-    await expect(
-      page.getByText('Agent & model', { exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('Agent & model', { exact: true })).toBeHidden();
+    const settings = page.getByRole('dialog', {
+      name: 'Chat settings',
+      exact: true,
+    });
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     const selectedModel = await runSetupControl(page, (panel) =>

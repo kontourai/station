@@ -13,12 +13,6 @@
   padding: var(--space-2, 8px);
 }
 
-/* The standalone route must pass its available height through the page frame;
-   otherwise the browser and console size the route instead of sharing it. */
-.route-transition:has([data-workspace-pane-route] .browser-pane) {
-  min-height: 0;
-}
-
 [data-workspace-pane-route]:has(.browser-pane) {
   display: flex;
   flex-direction: column;

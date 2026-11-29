@@ -9,6 +9,7 @@ import type {
   TelemetryChoiceCapabilities,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -60,6 +61,7 @@ vi.mock('@kontourai/station-connect', () => ({
   describeDeviceGrant: () => 'full device access',
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
+let storagePreviewEnabled = false;
 const systemStatusRead = vi.hoisted(() => vi.fn());
 // Host options' workload status. The ordinary case has no cleanup backlog,
 // so the abandoned-workloads block renders nothing unless a test sets one.
@@ -307,6 +309,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        ...(storagePreviewEnabled
+          ? [
+              {
+                id: 'storage-report',
+                label: 'Database storage report',
+                description: 'Show database sizes.',
+                enabled: true,
+              },
+            ]
+          : []),
       ],
       refetch: vi.fn(),
     }),
@@ -642,6 +654,7 @@ const saveRetry = () =>
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
+    storagePreviewEnabled = false;
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -716,6 +729,63 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('Diagnostics opens a database storage report and shows the store warning', async () => {
+    storagePreviewEnabled = true;
+    window.history.replaceState({}, '', '/settings?view=diagnostics');
+    const report: StorageReport = {
+      sampledAt: 1795000000000,
+      inventoryComplete: true,
+      stores: [
+        {
+          path: 'data/orchestration.sqlite',
+          fileBytes: 3 * 1024 ** 3,
+          walBytes: 4096,
+          growth1DayBytes: 1024 ** 3,
+          growth7DaysBytes: null,
+          warnings: ['size', 'daily_growth'],
+          pages: { count: 786432, size: 4096, freelistCount: 0 },
+          largestTables: [
+            { name: 'orchestration_events', bytes: 4096, rows: 14 },
+          ],
+        },
+      ],
+      largestSessions: [{ sessionId: 'fixture-session', estimatedBytes: 1024 }],
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).pathname !== '/api/diagnostics/storage')
+        throw new Error(`Unexpected Diagnostics request ${url}`);
+      return Response.json({ success: true, data: report });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await renderSettings();
+      const open = await screen.findByRole('button', {
+        name: 'Storage report',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(open);
+
+      const store = await screen.findByText(
+        /orchestration\.sqlite.*Storage warning/,
+      );
+      fireEvent.click(store);
+      expect(screen.getByText('Database and log exceed 2 GiB.')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Storage grew by more than 500 MiB since yesterday’s sample.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/orchestration_events.*14 rows/)).toBeTruthy();
+      fireEvent.click(
+        screen.getByText('Largest Sessions by stored event size'),
+      );
+      expect(screen.getByText(/fixture-session/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();

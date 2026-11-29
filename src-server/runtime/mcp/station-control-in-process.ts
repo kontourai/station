@@ -24,12 +24,14 @@
  * calls they make carry this session's credential. The token lives only in
  * this closure and in loopback request headers Station sends to itself.
  */
+
 import { createHash } from 'node:crypto';
 import {
   type TenantExecutionContext,
   tenantExecutionContextFromSession,
 } from '@kontourai/station-contracts/tenancy';
 import { McpServer, type Transport } from '@modelcontextprotocol/server';
+import { stationControlInitialize } from '../../provider-handshakes.js';
 import { createStationBrowserMcpServer } from '../../tools/station-browser-mcp-server.js';
 import { registerBrowserTools } from '../../tools/station-control-browser-tools.js';
 import { registerDeviceTools } from '../../tools/station-control-device-tools.js';
@@ -219,15 +221,7 @@ export async function createCodexBoundToolServer(input: {
     input.isCurrent() &&
     !!verifyStationControlMcpToken(token) &&
     (!control || !!verifyStationControlMcpToken(control.token));
-  await request(
-    'initialize',
-    {
-      protocolVersion: '2025-06-18',
-      capabilities: {},
-      clientInfo: { name: 'station', version: '1' },
-    },
-    current,
-  );
+  await request('initialize', stationControlInitialize(), current);
   transport.onmessage?.({
     jsonrpc: '2.0',
     method: 'notifications/initialized',

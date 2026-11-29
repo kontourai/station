@@ -684,6 +684,7 @@ const VERBS: Record<string, VerbSpec> = {
       'any denials configured for that Agent, as separate groups.',
       '',
       'create/update read JSON from --data=<json>, --file=<path>, or stdin.',
+      'Set tools.stationInstructions to false to turn off Station guidance for an Agent.',
     ],
   },
   chat: {
@@ -1433,6 +1434,15 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Manage voice session status and lifecycle',
     targets: true,
     actions: ['status', 'agent', 'create-session', 'delete-session'],
+  },
+  storage: {
+    group: 'Lifecycle',
+    summary: 'Report Station database sizes and growth as JSON',
+    usage: ['station storage'],
+    targets: true,
+    detail: [
+      'Requires operator access and the Database storage report preview.',
+    ],
   },
   doctor: {
     group: 'Setup',
