@@ -836,7 +836,7 @@ function LiveConversationBody({
   const busyWaitBlocksSend = busyOpen && !turnInFlight;
   const busyWaitReconcile = useBackgroundStatusReconciliation({
     active: Boolean(busyWaitBlocksSend && onRetryConversationOpen),
-    resetKey: `${activeSession.id}:${activeSession.conversationId ?? ''}:${activeSession.openResolution?.status ?? ''}`,
+    resetKey: `${activeSession.id}:${activeSession.conversationId ?? ''}:${activeSession.conversationOpenState?.status ?? ''}`,
     initialDelayMs: 1_500,
     intervalsMs: [3_000, 6_000],
     check: async () => {

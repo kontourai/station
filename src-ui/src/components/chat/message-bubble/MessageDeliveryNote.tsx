@@ -101,12 +101,14 @@ export function MessageDeliveryNote({
   state,
   notice: outsideNotice,
   variant = 'bubble',
+  autoCheck = true,
 }: {
   port: DeliveryPort;
   state: MessageDeliveryState;
   /** A result from an action the bubble's own menu ran (Discard). */
   notice?: DeliveryNotice | null;
   variant?: 'bubble' | 'inline';
+  autoCheck?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   /** A Check press while one runs is ignored: one press, one lookup. */
@@ -126,6 +128,7 @@ export function MessageDeliveryNote({
   // A message already delivered when it first renders (history, a remount)
   // is a plain filled bubble: there is no transition to show.
   const needsBackgroundCheck =
+    autoCheck &&
     (state === 'unconfirmed' || state === 'awaiting-confirmation') &&
     Boolean(port.check);
   useBackgroundStatusReconciliation({
