@@ -1,6 +1,7 @@
 import { mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -90,7 +91,7 @@ describe('database storage report', () => {
     const response = await read();
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    const { data } = await response.json();
+    const { data } = (await response.json()) as { data: StorageReport };
     expect(data.inventoryComplete).toBe(true);
     const store = data.stores.find(
       (entry: { path: string }) => entry.path === storePath,
@@ -106,6 +107,7 @@ describe('database storage report', () => {
       },
       largestTables: [{ name: 'new data', rows: 3 }],
     });
+    if (!store?.pages) throw new Error('The added store was not inspected');
     expect(store.pages.count * store.pages.size).toBe(statSync(path).size);
     expect(store.walBytes).toBeGreaterThan(0);
   });

@@ -16,6 +16,8 @@ export function useStorageReportQuery(apiBase: string, enabled: boolean) {
         code?: unknown;
         success?: unknown;
         data?: unknown;
+        error?: unknown;
+        message?: unknown;
       } | null = null;
       try {
         result = await response.json();
