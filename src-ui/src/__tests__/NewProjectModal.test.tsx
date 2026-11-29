@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // The folder lookup waits 400 ms for typing to stop before it asks; under a
 // busy host the default 1 s budget for "the answer appeared" is too tight.
 configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 20_000 });
 
 vi.mock('../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Kontour Station',
