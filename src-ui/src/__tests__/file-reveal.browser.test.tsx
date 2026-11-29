@@ -1,5 +1,8 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const preview: Plugin = {
@@ -33,6 +36,90 @@ const preview: Plugin = {
     }));
   },
 };
+
+test.each(
+  [
+    { width: 390, height: 844, hasTouch: true },
+    { width: 1440, height: 900, hasTouch: false },
+  ].flatMap((viewport) =>
+    ['light', 'dark'].map((theme) => ({ ...viewport, theme })),
+  ),
+)(
+  'Go to line moves only the file scroller at $width pixels in $theme',
+  async ({ width, height, hasTouch, theme }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      `
+    import React from 'react';
+    import {createRoot} from 'react-dom/client';
+    import {FilePreviewPane} from './src-ui/src/workspace-panes/FilePreviewPane';
+    function App(){
+      return <div id="outer" style={{height:400,overflow:'auto'}}><div style={{paddingTop:80,paddingBottom:500}}><div style={{height:260,display:'flex',flexDirection:'column'}}><FilePreviewPane projectSlug="demo" stateKey="file-goto" state={{version:'1.0',projectSlug:'demo',path:'notes.txt',wrap:true}}/></div></div></div>;
+    }
+    createRoot(document.getElementById('root')).render(<App/>);
+  `,
+      [preview],
+      { viewport: { width, height }, hasTouch },
+    );
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      const output = resolve('.kontourai/file-line-scroll');
+      mkdirSync(output, { recursive: true });
+      await page.getByRole('button', { name: 'More file actions' }).click();
+      await page.getByRole('menuitem', { name: 'Go to line…' }).click();
+      await page.getByLabel('Line', { exact: true }).fill('180');
+      await page.screenshot({
+        path: resolve(output, `${width}-${theme}-input.png`),
+      });
+      const before = await page.evaluate(() => ({
+        outer: document.querySelector('#outer')!.scrollTop,
+        page: window.scrollY,
+      }));
+      await page.getByRole('button', { name: 'Go', exact: true }).click();
+      await expect
+        .poll(() => page.getByRole('form', { name: 'Go to line' }).count())
+        .toBe(0);
+      expect(
+        await page
+          .getByRole('link', { name: 'Link to line 180' })
+          .evaluate((element) => document.activeElement === element),
+      ).toBe(true);
+      const geometry = await page.evaluate(() => {
+        const surface = document.querySelector<HTMLElement>(
+          '[data-station-performance-surface="workspace-file-preview"]',
+        )!;
+        const row = document.querySelector<HTMLElement>('[data-line="180"]')!;
+        return {
+          outer: document.querySelector('#outer')!.scrollTop,
+          page: window.scrollY,
+          top: surface.scrollTop,
+          center:
+            row.getBoundingClientRect().top +
+            row.getBoundingClientRect().height / 2 -
+            surface.getBoundingClientRect().top -
+            surface.clientHeight / 2,
+        };
+      });
+      expect(errors).toEqual([]);
+      expect(geometry.top).toBeGreaterThan(0);
+      expect(Math.abs(geometry.center)).toBeLessThanOrEqual(2);
+      expect(geometry.outer).toBe(before.outer);
+      expect(geometry.page).toBe(before.page);
+      await page.screenshot({
+        path: resolve(output, `${width}-${theme}-jump.png`),
+      });
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test.each([
   { authority: 'request', requested: 150, responseStart: undefined },
