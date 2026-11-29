@@ -305,6 +305,10 @@
       "type": "string",
       "description": "HTTP address of the local device helper Station uses to list and capture simulators and emulators."
     },
+    "androidSdkPath": {
+      "type": "string",
+      "description": "Android SDK folder Station's device tools use; takes precedence over ANDROID_HOME and ANDROID_SDK_ROOT, and applies without a restart."
+    },
     "registryUrl": {
       "type": "string",
       "description": "Source URL for the agents/skills/plugins registry catalog."

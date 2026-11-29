@@ -361,7 +361,7 @@
     {
       "id": "android-sdk-location",
       "label": "Android SDK location",
-      "help": "Station lists and starts Android emulators with the SDK in this folder. A change applies without restarting Station.",
+      "help": "Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.",
       "scope": "station",
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=android-sdk-location",
