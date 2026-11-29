@@ -461,11 +461,12 @@ export interface ChildWorkItem extends ChildWorkKey {
   /** Only on an `unresolved` child: what ended it (see {@link ChildWorkEndedBy}). */
   endedBy?: ChildWorkEndedBy;
   /**
-   * Only on a `completed` delegate: its latest turn ended at the engine's
-   * output limit, so its reply is incomplete (`lastTurnCutOff` on the
-   * delegate's session summary). Carried beside the status, never as a status
-   * of its own, so a client built before it keeps reading "completed". Read
-   * through {@link childWorkCutOff}.
+   * Only on a `completed` item whose latest reply stopped at the engine's
+   * output limit, so its reply is incomplete. Today only a Station delegate
+   * sets it, from `lastTurnCutOff` on its session summary; an engine
+   * sub-agent producer may set it once its engine reports that stop. Carried
+   * beside the status, never as a status of its own, so a client built before
+   * it keeps reading "completed". Read through {@link childWorkCutOff}.
    */
   cutOff?: true;
   parent?: ChildWorkParent;

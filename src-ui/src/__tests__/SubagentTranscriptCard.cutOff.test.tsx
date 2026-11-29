@@ -1,10 +1,12 @@
 /**
  * @vitest-environment jsdom
  *
- * A delegated task that finished but whose latest reply stopped at the
- * engine's output limit (`cutOff` on a `completed` item) reads "Cut off" with
- * a warning mark, never "Run finished" with a check; a batch counts it apart
- * from the whole ones.
+ * A child that finished but whose latest reply stopped at the engine's output
+ * limit (`cutOff` on a `completed` item) reads "Cut off" with a warning mark,
+ * never "Run finished" with a check; a batch counts it apart from the whole
+ * ones. The items are fixtures: no producer sends the card a cut-off child
+ * yet (a delegate has no card in its parent's transcript, and engine
+ * sub-agents do not report the stop).
  */
 
 import { ConnectionsProvider } from '@kontourai/station-connect';
