@@ -644,6 +644,15 @@ integrity records live in the toolchain source; a setup response is not proof
 that every platform prerequisite is ready. Disabling the managed helper stops
 it and withdraws that choice while retaining its installed files.
 
+**Android SDK location** (`androidSdkPath`) names the Android SDK folder for
+the readiness check, `adb` lookups and the managed helper's launch
+environment. Each reads it from live configuration when it runs, so a saved
+change needs no restart. It takes precedence over `ANDROID_HOME`, then
+`ANDROID_SDK_ROOT`, then Android Studio's default location. A configured
+folder that does not exist reports the SDK missing rather than falling back
+to another SDK. A running managed helper restarts with the new SDK on its
+next use only while no device session is open.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
