@@ -287,9 +287,9 @@
 }
 
 .float-over-chat__resize--southwest::after {
-  background: var(--background);
-  border-bottom: 2px solid var(--foreground);
-  border-left: 2px solid var(--foreground);
+  background: var(--k-panel);
+  border-bottom: 2px solid var(--k-text);
+  border-left: 2px solid var(--k-text);
   border-radius: 2px;
   bottom: 7px;
   content: "";
