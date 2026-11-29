@@ -18,18 +18,9 @@
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
 }
+/* The shared button spinner (.button__spinner) is the mark; this only seats it. */
 .engine-sign-in-sheet__spinner {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--k-space-4);
-  height: var(--k-space-4);
   margin-top: var(--k-space-1);
-  border: var(--k-border-thick) solid var(--k-line);
-  border-top-color: var(--k-brand);
-  border-radius: 50%;
-  /* The shared spin keyframes and token; the global reduced-motion rule in
-     tokens.css stops it. */
-  animation: spin var(--motion-status-spin) var(--ease-linear) infinite;
 }
 .engine-sign-in-sheet__waiting-title {
   margin: 0;
@@ -44,11 +35,6 @@
 .engine-sign-in-sheet__user-code {
   font-family: var(--k-font-mono, monospace);
   color: var(--k-text);
-}
-.engine-sign-in-sheet__failure {
-  margin: 0;
-  color: var(--warning-text);
-  font-size: var(--k-text-sm);
 }
 .engine-sign-in-sheet__links {
   display: flex;

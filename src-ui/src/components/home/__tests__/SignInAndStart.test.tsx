@@ -49,6 +49,8 @@ const engine = vi.hoisted(() => {
     mechanism: 'browser-code' as 'browser-code' | 'device-code' | 'unavailable',
     login: null as null | Record<string, unknown>,
     starts: 0,
+    /** The next login the CLI is asked to start ends at once, unsigned. */
+    failNext: false,
     codes: [] as string[],
     cancels: 0,
     /** The default for new chats once Station records one. */
@@ -259,7 +261,16 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
         | { kind: 'cancel' },
       options?: { onSettled?: () => void },
     ) => {
-      if (action.kind === 'start') {
+      if (action.kind === 'start' && engine.state.failNext) {
+        engine.state.starts += 1;
+        engine.state.failNext = false;
+        engine.state.login = {
+          engine: 'claude',
+          mechanism: 'browser-code',
+          phase: 'failed',
+          reason: 'Sign-in did not complete. Start again.',
+        };
+      } else if (action.kind === 'start') {
         engine.state.starts += 1;
         engine.state.login =
           engine.state.mechanism === 'device-code'
@@ -470,6 +481,7 @@ beforeEach(() => {
     mechanism: 'browser-code',
     login: null,
     starts: 0,
+    failNext: false,
     codes: [],
     cancels: 0,
     config: {},
@@ -616,6 +628,28 @@ describe('Sign in and start', () => {
     expect(
       screen.getByRole('button', { name: 'Sign in and start' }),
     ).toBeTruthy();
+  });
+
+  test('a login that fails says so, keeps the message, and Try again starts it once more', async () => {
+    engine.state.failNext = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    await within(sheet).findByText('Sign-in did not complete. Start again.');
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
+
+    // The second login runs and waits for the approval, as the first would have.
+    await within(sheet).findByText('Finish signing in in your browser');
+    expect(engine.state.starts).toBe(2);
+    expect(intents).toHaveLength(0);
   });
 
   test('a sign-in done in the person’s own terminal ends the wait by itself', async () => {

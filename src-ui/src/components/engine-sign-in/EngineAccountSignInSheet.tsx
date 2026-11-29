@@ -197,7 +197,7 @@ function SheetBody({
                 aria-live="polite"
               >
                 <span
-                  className="engine-sign-in-sheet__spinner"
+                  className="button__spinner engine-sign-in-sheet__spinner"
                   aria-hidden="true"
                 />
                 <div>
@@ -235,18 +235,18 @@ function SheetBody({
               </p>
             )}
             {(failed || failure) && (
-              <p role="alert" className="engine-sign-in-sheet__failure">
-                {failure || login?.reason || 'The sign-in did not finish.'}{' '}
-                {account && account.login !== 'unavailable' && (
-                  <Button
-                    variant="link"
-                    onClick={start}
-                    pending={mutation.isPending}
-                  >
-                    Try again
-                  </Button>
-                )}
-              </p>
+              <ErrorState
+                variant="compact"
+                title="The sign-in did not finish"
+                description={failure || login?.reason || 'Try again.'}
+                action={
+                  account && account.login !== 'unavailable' ? (
+                    <Button onClick={start} pending={mutation.isPending}>
+                      Try again
+                    </Button>
+                  ) : undefined
+                }
+              />
             )}
             {waiting && safeSignInLink(login?.verificationUri) && (
               <div className="engine-sign-in-sheet__links">
