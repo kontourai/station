@@ -1,11 +1,9 @@
-import {
-  childWorkKey,
-  childWorkKindOf,
-} from '@kontourai/station-contracts/child-work';
+import { childWorkKindOf } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { stationPartitionKey } from '../../connections/station-state';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
+import { withReportedChildWork } from '../../workspace-panes/agents/reportedChildWork';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { ChatStatusPill } from './ChatStatusPill';
 import { type ChatStatusInput, deriveChatStatus } from './chatStatus';
@@ -24,6 +22,7 @@ export function ChatStatusPillView({
   onResync,
   onRecoveryFocus,
   onMounted,
+  onOpenAgents,
 }: {
   input: ChatStatusInput;
   sessionSummary?: OrchestrationSessionSummary | null;
@@ -36,6 +35,8 @@ export function ChatStatusPillView({
   onRecoveryFocus?: () => boolean;
   /** The pill is on screen: its host may hand it the chat's status. */
   onMounted: () => void;
+  /** Opens this chat's Agents list; see `ChatStatusPill`. */
+  onOpenAgents?: () => void;
 }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reports the mount once.
   useEffect(onMounted, []);
@@ -49,21 +50,10 @@ export function ChatStatusPillView({
   );
   const agents = useMemo(() => {
     if (!sessionSummary || !connection || connection.record) return [];
-    const report = sessionSummary.childWork?.children;
-    const items = new Map(
-      (report?.observability === 'reported'
-        ? [...report.running, ...(report.settled ?? [])]
-        : []
-      ).map((item) => [childWorkKey(item), item]),
-    );
-    for (const item of Object.values(observation.registry.items)) {
-      if (item.reporterThreadId !== sessionSummary.threadId) continue;
-      const key = childWorkKey(item);
-      const prior = items.get(key);
-      if (!prior || prior.status === 'running' || item.status !== 'running')
-        items.set(key, item);
-    }
-    return [...items.values()].filter(
+    const registry = withReportedChildWork(observation.registry, [
+      sessionSummary,
+    ]);
+    return Object.values(registry.items).filter(
       (item) =>
         item.reporterThreadId === sessionSummary.threadId &&
         item.status === 'running' &&
@@ -104,6 +94,7 @@ export function ChatStatusPillView({
         checkBack={combine ? checkBack : undefined}
         activeTurnSince={input.turnLive ? status?.clockFrom : undefined}
         runningChildren={agents}
+        onOpenAgents={onOpenAgents}
         stopControl={stopControl}
         onRevealApproval={onRevealApproval}
         onRepair={onRepair}

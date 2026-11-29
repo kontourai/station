@@ -1,7 +1,13 @@
+import type { ConversationAgentSchedule } from '@kontourai/station-contracts/agent-schedule';
+import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import { expect, type Page, type Route } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { mockChatShell } from './helpers/chat-shell-fixture';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  installJourneyProfile,
+  profileJourney,
+} from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
 import {
   dismissSetupLauncher,
@@ -31,6 +37,7 @@ import {
  */
 
 test.use({
+  serviceWorkers: 'block',
   viewport: { width: 390, height: 844 },
   video: { mode: 'on', size: { width: 390, height: 844 } },
 });
@@ -69,6 +76,19 @@ interface Gate {
   readonly released: boolean;
 }
 
+const pendingGates = new WeakMap<
+  Page,
+  { gates: Gate[]; routes: Set<Promise<void>> }
+>();
+
+test.afterEach(async ({ page }) => {
+  const pending = pendingGates.get(page);
+  if (!pending) return;
+  for (const held of pending.gates) held.release();
+  await Promise.all(pending.routes);
+  pendingGates.delete(page);
+});
+
 function gate(): Gate & { wait(): Promise<void> } {
   let open: () => void = () => {};
   const opened = new Promise<void>((resolve) => {
@@ -94,15 +114,89 @@ function gate(): Gate & { wait(): Promise<void> } {
   };
 }
 
+async function mockTranscriptSupportReads(page: Page, threadId: string) {
+  await page.route('**/api/projects/default/chat-defaults', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            success: true,
+            data: {
+              version: 'station.project-chat-defaults/v1',
+              projectSlug: 'default',
+              model: { selection: 'fixed', lastUsed: [] },
+              approvalMode: {
+                selection: 'fixed',
+                resolved: { source: 'none' },
+              },
+            } satisfies ProjectChatDefaultsView,
+          },
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    (url) =>
+      url.pathname === '/api/terminal/runs' &&
+      url.searchParams.get('conversationId') === threadId,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: { runs: [] } } })
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/agent-schedule/${threadId}`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: {
+                wakeUps: [],
+                jobProposals: [],
+                jobs: [],
+              } satisfies ConversationAgentSchedule,
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    (url) =>
+      url.pathname ===
+      `/api/orchestration/session-reads/${threadId}/turn-directory`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 404,
+            json: {
+              success: false,
+              code: 'session_not_found',
+              error: 'Session not found',
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
 async function openThrottledConversation(
   page: Page,
   { holdMarkdownRenderer = true }: { holdMarkdownRenderer?: boolean } = {},
 ) {
   const conversationOpen = gate();
   const lateChunks = gate();
+  const pendingRoutes = new Set<Promise<void>>();
+  pendingGates.set(page, {
+    gates: [conversationOpen, lateChunks],
+    routes: pendingRoutes,
+  });
+  const trackRoute = async (operation: () => Promise<void>) => {
+    const pending = operation();
+    pendingRoutes.add(pending);
+    try {
+      await pending;
+    } finally {
+      pendingRoutes.delete(pending);
+    }
+  };
   await installTranscriptFrameSampler(page);
-  // The product's own opt-in layout tracer runs alongside the sampler, so its
-  // dump explains a failing frame (who scrolled, what resized, which phase).
   await page.addInitScript(() =>
     localStorage.setItem('debug', 'app:transcript-layout'),
   );
@@ -120,30 +214,33 @@ async function openThrottledConversation(
     turns: () => turns,
     onWindow: (url) => requestedWindows.push(url),
   });
+  await mockTranscriptSupportReads(page, THREAD_ID);
   // Registered after the fixture, so these run first and fall back to it.
-  await page.route(
-    `**/api/conversations/${THREAD_ID}/open`,
-    async (route: Route) => {
+  await page.route(`**/api/conversations/${THREAD_ID}/open`, (route: Route) =>
+    trackRoute(async () => {
       await conversationOpen.wait();
       await route.fallback();
-    },
+    }),
   );
   await page.route(
     `**/api/orchestration/conversations/${THREAD_ID}/event-window**`,
-    async (route: Route) => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await route.fallback();
-    },
+    (route: Route) =>
+      trackRoute(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fallback();
+      }),
   );
-  await page.route(LATE_ROW_CHUNKS, async (route: Route) => {
-    if (
-      !holdMarkdownRenderer &&
-      route.request().url().includes('/MarkdownRenderer-')
-    )
-      return route.continue();
-    await lateChunks.wait();
-    await route.continue();
-  });
+  await page.route(LATE_ROW_CHUNKS, (route: Route) =>
+    trackRoute(async () => {
+      if (
+        !holdMarkdownRenderer &&
+        route.request().url().includes('/MarkdownRenderer-')
+      )
+        return route.continue();
+      await lateChunks.wait();
+      await route.continue();
+    }),
+  );
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', {
     rate: CPU_THROTTLE_RATE,
@@ -304,6 +401,7 @@ test('the composer measuring itself never opens a gap under the newest message',
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
+  await installJourneyProfile(page);
   const { conversationOpen, lateChunks, transcript } =
     await openThrottledConversation(page, { holdMarkdownRenderer: false });
   lateChunks.release();
@@ -314,18 +412,34 @@ test('the composer measuring itself never opens a gap under the newest message',
   await page.screenshot({ path: testInfo.outputPath('composer-loaded.png') });
   // A draft that grows past one line, then is cleared again.
   const draft = page.locator('.chat-input textarea');
-  await draft.click();
-  await page.keyboard.type('first line', { delay: 30 });
-  await page.keyboard.press('Shift+Enter');
-  await page.keyboard.type('second line', { delay: 30 });
-  await page.keyboard.press('Shift+Enter');
-  await page.keyboard.type('third', { delay: 30 });
-  await waitForStableTranscript(page, 10);
-  await markTimeline(page, 'typed');
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('Backspace');
-  await waitForStableTranscript(page, 10);
-  await markTimeline(page, 'cleared');
+  const draftText = 'first line\nsecond line\nthird';
+  await profileJourney(
+    page,
+    testInfo,
+    'reply-composer',
+    {
+      turns: 400,
+      cpuThrottleRate: CPU_THROTTLE_RATE,
+      draftCharacters: draftText.length,
+    },
+    async () => {
+      await draft.click();
+      await page.keyboard.type('first line', { delay: 30 });
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('second line', { delay: 30 });
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('third', { delay: 30 });
+      await expect(draft).toHaveValue(draftText);
+      await expect(draft).toBeFocused();
+      await waitForStableTranscript(page, 10);
+      await markTimeline(page, 'typed');
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.press('Backspace');
+      await expect(draft).toHaveValue('');
+      await waitForStableTranscript(page, 10);
+      await markTimeline(page, 'cleared');
+    },
+  );
   const timeline = await attachTimeline(page, testInfo, 'composer-timeline');
   const rowsVisible = timeline.marks.find(
     (mark) => mark.label === 'rows-visible',
@@ -661,15 +775,27 @@ test.describe('a finger on the phone', () => {
       );
       const box = (await transcript.boundingBox())!;
       await markTimeline(page, 'drag');
-      // A real touch drag with its fling: pointer cancelled once panning
-      // starts, momentum after the finger lifts.
-      await cdp.send('Input.synthesizeScrollGesture', {
+      const start = {
         x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        yDistance: 200,
-        speed,
-        gestureSourceType: 'touch',
-        preventFling: false,
+        y: box.y + box.height * 0.05,
+      };
+      const distance = box.height * 0.9;
+      const steps = 10;
+      const stepDurationMs = (distance / speed / steps) * 1_000;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [start],
+      });
+      for (let step = 1; step <= steps; step += 1) {
+        await new Promise((resolve) => setTimeout(resolve, stepDurationMs));
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: start.x, y: start.y + (distance * step) / steps }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
       });
       await waitForStableTranscript(page, 30);
       await markTimeline(page, 'settled');
@@ -702,9 +828,9 @@ test.describe('a finger on the phone', () => {
 // 18px (desktop, virtualized) or 69px (phone) short. Fixed by #3661's
 // measurement; these pin the reader's own path to the end.
 test.describe('wheeling back to the newest message', () => {
-  for (const [label, viewport, turnCount] of [
-    ['desktop, virtualized', { width: 1280, height: 900 }, 400],
-    ['phone, short chat', { width: 390, height: 844 }, 8],
+  for (const [label, viewport, turnCount, virtualized] of [
+    ['desktop, virtualized', { width: 1280, height: 900 }, 400, true],
+    ['phone, short chat', { width: 390, height: 844 }, 8, false],
   ] as const) {
     test(`stays at the newest message (${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -722,6 +848,7 @@ test.describe('wheeling back to the newest message', () => {
         title: 'Wheel to end',
         turns: () => turns,
       });
+      await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
       await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
@@ -730,12 +857,25 @@ test.describe('wheeling back to the newest message', () => {
       await expect(
         transcript.getByText(`Reply ${turnCount - 1}.`, { exact: true }),
       ).toBeVisible({ timeout: 30_000 });
+      if (virtualized) {
+        await transcript.hover();
+        await page.mouse.wheel(0, -600);
+        await expect(
+          page.getByRole('button', { name: 'Scroll to bottom' }),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Earlier messages' }).click();
+        await expect(
+          transcript.getByTestId('virtualized-transcript-spacer'),
+        ).not.toHaveCount(0);
+        await page.getByRole('button', { name: 'Scroll to bottom' }).click();
+      }
       await waitForStableTranscript(page, 30);
       const shortBy = () =>
         transcript.evaluate(
           (element) =>
             element.scrollHeight - element.scrollTop - element.clientHeight,
         );
+      await expect.poll(shortBy).toBeLessThanOrEqual(2);
       await transcript.hover();
       await page.mouse.wheel(0, -1_200);
       const jump = page.getByRole('button', { name: 'Scroll to bottom' });

@@ -31,8 +31,11 @@ interface TabItem {
   /** Stable identity — what `activeKey` compares against and `onSelect` receives. */
   key: string;
   label: string;
-  /** A count badge inside the tab (Connections' per-section counts). */
-  count?: number;
+  /**
+   * A count badge inside the tab (Connections' per-section counts), or a
+   * worded one ("20 of 40") when only part is shown.
+   */
+  count?: number | string;
   /** A "needs attention" status dot after the label (Connections' warn dots). */
   attention?: boolean;
 }
@@ -55,6 +58,12 @@ interface TabsProps {
   className?: string;
   /** Pins the strip to the top of its scroll container while content scrolls under it (Registry's catalog). */
   sticky?: boolean;
+  /**
+   * A panel's own switcher (a sheet, a dock pane): the strip spans its
+   * container, tabs share the width equally and the selection is an
+   * underline, not a filled pill. Page-level navigation keeps pills.
+   */
+  fill?: boolean;
   /**
    * WAI-ARIA APG's automatic-vs-manual tab activation choice — no default,
    * every host must pick deliberately:
@@ -101,6 +110,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(
     'aria-label': ariaLabel,
     className,
     sticky,
+    fill,
     activation,
   },
   forwardedRef,
@@ -120,6 +130,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(
     'page__tabs',
     'tab-strip--scroll',
     sticky ? 'page__tabs--sticky' : null,
+    fill ? 'page__tabs--fill' : null,
     className ?? null,
   ]
     .filter(Boolean)

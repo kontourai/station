@@ -117,10 +117,12 @@ import type {
 import {
   ACP_SESSION_STARTED_FRESH_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
+  DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   DELEGATION_GRANT_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   isAcpFamilyEngine,
+  isApprovalMode,
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_LAUNCH_REQUESTED_OVERRIDE_METADATA_KEY,
   MUSE_TURN_SLOT_RELEASING_CODE,
@@ -282,6 +284,7 @@ import {
 } from '../../security/coding-authority.js';
 import {
   type ConfinementProvider,
+  ConfinementRefusedError,
   noMechanismConfinementRecord,
   readConfinementRecord,
   requiredConfinementLevel,
@@ -4200,15 +4203,21 @@ export class OrchestrationService {
             detail,
             authority,
           );
+        const describesHandoffPredecessor =
+          session.threadId !== lineageTail &&
+          !this.sessionReadModel.has(lineageTail) &&
+          this.conversationLineage.unstartedHandoffPredecessor(
+            conversationId,
+            lineageTail,
+          ) === session.threadId;
         return {
           sessionId: session.threadId,
-          // Only `readCurrentConversationSession`'s reserved-tail fallback
-          // answers with a Session other than the lineage tail, and only a
-          // plain reservation may be described by it (#2424). A handoff or
-          // context-boundary tail stays a mismatch, as before.
-          ...(session.threadId !== lineageTail &&
-          session.threadId ===
-            this.conversationLineage.plainReservationPredecessor(conversationId)
+          ...(describesHandoffPredecessor ||
+          (session.threadId !== lineageTail &&
+            session.threadId ===
+              this.conversationLineage.plainReservationPredecessor(
+                conversationId,
+              ))
             ? { reservedSuccessorSessionId: lineageTail }
             : {}),
           ...(session.assignedAgentSlug
@@ -4246,8 +4255,12 @@ export class OrchestrationService {
           // does not become writable merely because the selected Agent has a
           // provider today.
           canContinue:
-            !disconnected && canResolveConversationContinuation(detail),
-          continuationPending: isConversationContinuationPending(detail),
+            !describesHandoffPredecessor &&
+            !disconnected &&
+            canResolveConversationContinuation(detail),
+          continuationPending: describesHandoffPredecessor
+            ? this.startsUnderway.has(lineageTail)
+            : isConversationContinuationPending(detail),
           ...(disconnected || nextTurnStartsSession === undefined
             ? {}
             : { nextTurnStartsSession }),
@@ -4256,8 +4269,9 @@ export class OrchestrationService {
             : {}),
         };
       },
-      reportUnavailable: (error) =>
+      reportUnavailable: (conversationId, error) =>
         options.logger.warn('Conversation open resolution is unavailable', {
+          conversationId,
           error: errorMessage(error),
         }),
     });
@@ -5545,6 +5559,8 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
+    this.serverLogReadGrants.clear();
+    for (const read of this.serverLogReads.values()) read.settle('cancelled');
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
     this.stopCascadeDelivery();
@@ -7513,6 +7529,7 @@ export class OrchestrationService {
         new Error("This message key belongs to someone else's queued message."),
         { code: 'inbox_key_held' },
       );
+    if (pending?.retired) throw new ClientTurnInputConflictError();
     return pending;
   }
 
@@ -9097,7 +9114,15 @@ export class OrchestrationService {
       detail.session.threadId !== currentSessionId &&
       (freshContextPredecessor ||
         detail.session.threadId ===
-          this.conversationLineage.plainReservationPredecessor(conversationId))
+          this.conversationLineage.plainReservationPredecessor(
+            conversationId,
+          ) ||
+        (!this.sessionReadModel.has(currentSessionId) &&
+          detail.session.threadId ===
+            this.conversationLineage.unstartedHandoffPredecessor(
+              conversationId,
+              currentSessionId,
+            )))
         ? detail.session.threadId
         : currentSessionId;
     // One whole-history read per open: the conversation query and the
@@ -9548,10 +9573,29 @@ export class OrchestrationService {
           const priorApplied = this.approvalPosture.appliedOf(
             postureInput.threadId,
           );
+          // A delegated Session starts at the level of the chat that
+          // delegated it, above its own Agent's default; never a decision,
+          // so it leaves `confinement` above as it is.
+          const isolationMode: WorkspaceIsolationMode =
+            internal?.foregroundInvocationAdmission?.provisionedWorkspace ||
+            readExecutionWorkspaceBinding(internal?.executionWorkspace)
+              ? 'worktree'
+              : 'shared';
+          const inheritedApproval = await this.inheritableApprovalLevel(
+            await this.delegationApprovalDefault(
+              postureInput.threadId,
+              postureInput.metadata?.delegation,
+              internal?.delegationProvenance,
+            ),
+            adapter.provider,
+            confinement,
+            isolationMode,
+          );
           const startModelOptions = await this.approvalPosture.resolve({
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
+            ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
               adapter.provider,
@@ -9782,6 +9826,14 @@ export class OrchestrationService {
               ...(grantor
                 ? { [STATION_CONFINEMENT_GRANTOR_METADATA_KEY]: grantor }
                 : {}),
+              // Written after the reserved-key strip, from server state
+              // only, so a respawn or continuation starts from it again.
+              ...(inheritedApproval
+                ? {
+                    [DELEGATION_APPROVAL_DEFAULT_METADATA_KEY]:
+                      inheritedApproval,
+                  }
+                : {}),
             },
           };
           // #2494: the confinement this start resolves to, from the
@@ -9795,10 +9847,7 @@ export class OrchestrationService {
             adapter.provider,
             startInput,
             confinement,
-            internal?.foregroundInvocationAdmission?.provisionedWorkspace ||
-              readExecutionWorkspaceBinding(internal?.executionWorkspace)
-              ? 'worktree'
-              : 'shared',
+            isolationMode,
           );
           if (delegationLaunch?.codexGit) {
             if (
@@ -10646,6 +10695,7 @@ export class OrchestrationService {
        * untrusted-content permission asks about at a Station seam.
        */
       personAnswer?: true;
+      serverLogReadDecisionAuthorized?: () => boolean;
       /**
        * Set by the orchestration command route on an `interruptTurn` that
        * passes Station's person check (`personCredentialRequest`). Recorded
@@ -13182,6 +13232,34 @@ export class OrchestrationService {
               'request_event_changed',
               settledRefusal,
             );
+          const logRead = this.serverLogReads.get(command.threadId);
+          if (logRead?.requestId === command.requestId) {
+            if (
+              context?.serverLogReadDecisionAuthorized?.() !== true ||
+              command.expectedRequestEventId !== logRead.eventId ||
+              this.activeTurnIdOfThread(command.threadId) !== logRead.turnId ||
+              (command.decision !== 'accept' &&
+                command.decision !== 'acceptForSession' &&
+                command.decision !== 'decline')
+            )
+              throw new RequestEventGuardError(
+                'request_event_changed',
+                'The Station owner must answer the current log request in chat.',
+              );
+            if (
+              !logRead.settle(
+                command.decision === 'decline' ? 'denied' : 'approved',
+              )
+            )
+              throw new RequestEventGuardError(
+                'request_verification_unavailable',
+                'Station could not record the server log decision.',
+              );
+            if (command.decision === 'acceptForSession')
+              this.serverLogReadGrants.add(command.threadId);
+            this.persistReceipt(receipt);
+            return { receipt, result: undefined };
+          }
           const adapter = await resolveOrchestrationAdapterForThread({
             threadId: command.threadId,
             threadProviders: this.threadProviders,
@@ -14869,6 +14947,7 @@ export class OrchestrationService {
     threadId: string,
     cascade = true,
   ): Promise<void> {
+    this.retireServerLogReads(threadId);
     // The engine this mark describes is being stopped; its warning stays in
     // the log for a later turn.
     this.engineContextStartedFreshThreads.delete(threadId);
@@ -16261,6 +16340,7 @@ export class OrchestrationService {
       this.nativeTurnGenerations.delete(threadId);
       this.nativeOutputGrants.retireTerminal(threadId, nativeTurnId);
     }
+    this.retireServerLogReads(threadId);
     this.stationControlPullRequests?.retireSession(threadId);
     this.activeDelegationGrants.delete(threadId);
     this.sessionAdapters.delete(threadId);
@@ -16453,8 +16533,8 @@ export class OrchestrationService {
    * session answer whose grant (`toolRequestSessionGrantFromPayload`, the
    * computation the approval surfaces and the Claude adapter use) is
    * `edit-mode`, read from the request as it stands before it is answered.
-   * A scoped answer (`sessionGrantScope`) is never one: an edit request
-   * offers no scope, so the adapter takes it as a one-call accept.
+   * An all-scoped answer to an edit uses the adapter’s session-wide grant
+   * and leaves the approval mode as recorded.
    */
   private isEditModeSessionAnswer(
     command: {
@@ -17106,6 +17186,99 @@ export class OrchestrationService {
     };
   }
 
+  private readonly serverLogReadGrants = new Set<string>();
+  private readonly serverLogReads = new Map<
+    string,
+    {
+      requestId: string;
+      eventId: string;
+      turnId: string;
+      settle: (
+        status: 'approved' | 'denied' | 'cancelled' | 'expired',
+      ) => boolean;
+    }
+  >();
+
+  private retireServerLogReads(threadId: string): void {
+    this.serverLogReadGrants.delete(threadId);
+    this.serverLogReads.get(threadId)?.settle('cancelled');
+  }
+
+  async requestServerLogRead(
+    threadId: string,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const provider = this.threadProviderForPosture(threadId);
+    const turnId = this.activeTurnIdOfThread(threadId);
+    if (
+      !provider ||
+      !turnId ||
+      signal.aborted ||
+      this.eventConsumptionStopped ||
+      this.serverLogReads.has(threadId)
+    )
+      return false;
+
+    if (this.serverLogReadGrants.has(threadId)) return true;
+
+    const requestId = crypto.randomUUID();
+    const eventId = crypto.randomUUID();
+    const base = { threadId, turnId, provider, requestId };
+    const publish = (event: CanonicalRuntimeEvent) => {
+      try {
+        return this.projectAndPublishEvent(event);
+      } catch (error) {
+        this.options.logger.warn('Could not publish the server log approval', {
+          threadId,
+          requestId,
+          error,
+        });
+        return false;
+      }
+    };
+    return new Promise<boolean>((resolve) => {
+      const cancel = () => settle('cancelled');
+      const timeout = setTimeout(() => settle('expired'), 60_000);
+      const retire = () => {
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', cancel);
+        this.serverLogReads.delete(threadId);
+      };
+      const settle = (
+        status: 'approved' | 'denied' | 'cancelled' | 'expired',
+      ) => {
+        retire();
+        const persisted = publish({
+          ...base,
+          eventId: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+          method: 'request.resolved',
+          status,
+        });
+        resolve(persisted && status === 'approved');
+        return persisted;
+      };
+      this.serverLogReads.set(threadId, { requestId, eventId, turnId, settle });
+      signal.addEventListener('abort', cancel, { once: true });
+      if (
+        !publish({
+          ...base,
+          eventId,
+          createdAt: new Date().toISOString(),
+          method: 'request.opened',
+          requestType: 'approval',
+          title: 'Allow this server log query?',
+          payload: { toolName: 'read_logs' },
+          description,
+        })
+      ) {
+        retire();
+        resolve(false);
+      }
+    });
+  }
+
   private activeTurnIdOfThread(threadId: string): string | undefined {
     // The fold that keeps a turn live through Codex's deferred-retriable error
     // (`willRetry`): the engine is still working that turn and will complete
@@ -17361,10 +17534,16 @@ export class OrchestrationService {
       input.threadId,
       stamp,
     );
+    // A delegated Session's respawn starts from the level it inherited at
+    // its own start, not from the delegating chat's level now.
+    const inheritedApproval = this.readDelegationApprovalDefaultStamp(
+      input.threadId,
+    );
     const modelOptions = await this.approvalPosture.resolve({
       threadId: input.threadId,
       provider,
       phase: 'start',
+      ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
       acpControl: this.acpApprovalControlOfThread(
         input.threadId,
         provider,
@@ -17403,6 +17582,9 @@ export class OrchestrationService {
         // #1796: the grantor rides forward with the stamp it explains.
         ...(grantor
           ? { [STATION_CONFINEMENT_GRANTOR_METADATA_KEY]: grantor }
+          : {}),
+        ...(inheritedApproval
+          ? { [DELEGATION_APPROVAL_DEFAULT_METADATA_KEY]: inheritedApproval }
           : {}),
       },
     };
@@ -17462,6 +17644,112 @@ export class OrchestrationService {
           noMechanismConfinementRecord(resolution),
       },
     };
+  }
+
+  /**
+   * An inherited Full access is sandboxed (`requiredConfinementLevel`), so
+   * where this host has no sandbox that can run this engine's start, it is
+   * lowered to Auto rather than refusing the delegated start: delegating from
+   * a Full-access chat never fails for want of a sandbox. A Full access the
+   * person picks there still refuses with its reason, as before; this only
+   * shapes a default.
+   */
+  private async inheritableApprovalLevel(
+    level: ApprovalMode | undefined,
+    engine: EngineId,
+    confinement: StationConfinement,
+    isolationMode: WorkspaceIsolationMode,
+  ): Promise<ApprovalMode | undefined> {
+    if (level !== 'never') return level;
+    if (requiredConfinementLevel(confinement, level) === 'host') return level;
+    try {
+      const network = await this.options.confinedNetworkPolicy?.();
+      const resolution = resolveConfinement({
+        confinement,
+        engine,
+        appliedMode: level,
+        isolationMode,
+        providers:
+          this.options.confinementProviders ?? DEFAULT_CONFINEMENT_PROVIDERS,
+        network: () => network,
+      });
+      return resolution.plan ? level : 'auto';
+    } catch (error) {
+      // No mechanism (or none that can restrict the network) for this
+      // engine here: the start this would refuse runs at Auto instead.
+      if (error instanceof ConfinementRefusedError) return 'auto';
+      throw error;
+    }
+  }
+
+  /**
+   * The approval level a delegated Session starts at (owner decision,
+   * 2026-11-28): the level of the chat that delegated it, above the target
+   * Agent's own default (`ApprovalPosture.defaultPosture`).
+   *
+   * - A Session that already inherited one (its own earlier start, or its
+   *   conversation's predecessor for a continuation child) keeps it, so a
+   *   later change in the delegating chat never reaches it.
+   * - Otherwise only a delegation context Station derived from the calling
+   *   Session or attested itself names a parent, and only when the start
+   *   carries exactly that context (the rule of the provenance stamp). A
+   *   `direct-claim` context, or anything a request says, inherits nothing.
+   * - The parent's level is `ApprovalPosture.effectiveLevel`.
+   *
+   * It is a default, never a decision or a grant: the start's confinement
+   * is still the caller's own (`startConfinement`), so a full-access parent
+   * gives a sandboxed full access, and the managed ceiling lowers it.
+   */
+  private async delegationApprovalDefault(
+    threadId: string,
+    delegation: unknown,
+    provenance: SessionCommandInternalOptions['delegationProvenance'],
+  ): Promise<ApprovalMode | undefined> {
+    const predecessor =
+      this.options.eventStore?.conversationForSession(
+        threadId,
+      )?.predecessorSessionId;
+    const carried =
+      this.readDelegationApprovalDefaultStamp(threadId) ??
+      (predecessor
+        ? this.readDelegationApprovalDefaultStamp(predecessor)
+        : undefined);
+    if (carried) return carried;
+    if (
+      !provenance ||
+      (provenance.provenance !== 'caller-derived' &&
+        provenance.provenance !== 'runtime-attested') ||
+      !isDeepStrictEqual(delegation, provenance.context)
+    )
+      return undefined;
+    const parentSessionId = provenance.context.parentSessionId;
+    if (!parentSessionId || parentSessionId === threadId) return undefined;
+    const parentStart = this.readLatestSessionStartMetadata(parentSessionId);
+    if (!parentStart) return undefined;
+    return this.approvalPosture.effectiveLevel({
+      threadId: parentSessionId,
+      ...(typeof parentStart.agentSlug === 'string'
+        ? { agentSlug: parentStart.agentSlug }
+        : {}),
+    });
+  }
+
+  /**
+   * The inherited level stamped on the thread's latest `session.started`
+   * (`DELEGATION_APPROVAL_DEFAULT_METADATA_KEY`). Read from the stored event
+   * directly because `readLatestSessionStartMetadata` strips reserved keys;
+   * only `prepareStart` and a respawn write it, after the strip.
+   */
+  private readDelegationApprovalDefaultStamp(
+    threadId: string,
+  ): ApprovalMode | undefined {
+    const value = (
+      this.options.eventStore?.latestEventByMethod(threadId, 'session.started')
+        ?.payload as { metadata?: Record<string, unknown> } | undefined
+    )?.metadata?.[DELEGATION_APPROVAL_DEFAULT_METADATA_KEY];
+    return isApprovalMode(value) && value !== 'connection-default'
+      ? value
+      : undefined;
   }
 
   /**
@@ -18136,8 +18424,10 @@ export class OrchestrationService {
     }
     // An engine that exits mid-turn ends with `session.exited` and no turn
     // terminal: nothing else would release the session's declaration grants.
-    if (projectedEvent.method === 'session.exited')
+    if (projectedEvent.method === 'session.exited') {
       this.stationControlPullRequests?.retireSession(projectedEvent.threadId);
+      this.retireServerLogReads(projectedEvent.threadId);
+    }
     // Already observed raw at the coalescing seam above; observing the merged
     // delta again would double-count progress for one stretch of text.
     this.monitoringBridge.onRuntimeEvent(projectedEvent);
@@ -18661,6 +18951,7 @@ export class OrchestrationService {
           this.parkingThreads.delete(threadId);
           this.parkedExitWaiters.delete(threadId);
         }
+        this.retireServerLogReads(threadId);
         this.sessionAdapters.delete(threadId);
         this.parkedThreads.add(threadId);
         // What the absorbed exit would have cleared: a respawned engine
@@ -19247,8 +19538,10 @@ export class OrchestrationService {
           : undefined,
       ),
     });
-    if (started.engineContextStartedFresh)
+    if (started.engineContextStartedFresh) {
+      this.retireServerLogReads(threadId);
       this.engineContextStartedFreshThreads.add(threadId);
+    }
     return adapter;
   }
 

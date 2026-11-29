@@ -161,6 +161,7 @@ import {
   deviceAccessFromShares,
   failClosedDeviceAccess,
 } from '../../services/devices/device-access.js';
+import { DeviceAccessProposals } from '../../services/devices/device-access-proposals.js';
 import { DeviceArtifactStaging } from '../../services/devices/device-app-artifacts.js';
 import { DeviceAutomation } from '../../services/devices/device-automation.js';
 import {
@@ -419,6 +420,7 @@ import {
   servesCliSessionGroups,
   servesCoordinatorSession,
   servesProjectRoomCoordinator,
+  servesTaskResume,
 } from '../../capabilities/station-capability-flags.js';
 import {
   loadOrCreateAgentRegistry,
@@ -512,6 +514,10 @@ import { createTaskCodeReviewRoutes } from '../../routes/evidence/task-code-revi
 import { createTrustBundleRoutes } from '../../routes/evidence/trust-bundles.js';
 import { createVeritasReadinessRoutes } from '../../routes/evidence/veritas-readiness.js';
 import { createWorkflowSidecarRoutes } from '../../routes/evidence/workflow-sidecars.js';
+import {
+  createExternalSessionHistoryRoutes,
+  type ExternalSessionHistoryRouteDeps,
+} from '../../routes/external-session-history.js';
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
 import {
@@ -603,6 +609,7 @@ import { createTaskLearningRoutes } from '../../routes/orchestration/task-learni
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
 import { createTaskOutputRoutes } from '../../routes/orchestration/task-outputs.js';
 import { createTaskRelationshipRoutes } from '../../routes/orchestration/task-relationships.js';
+import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
 import { createTaskReviewRoutes } from '../../routes/orchestration/task-review.js';
 import { createTaskReviewStationControlRoutes } from '../../routes/orchestration/task-review-station-control.js';
 import { createTaskWriteBackRoutes } from '../../routes/orchestration/task-write-back.js';
@@ -899,6 +906,7 @@ import {
   createDelegationResultSteerPort,
   DELEGATION_RESULT_CLIENT_ORIGIN,
   DelegationResultDelivery,
+  openDelegationRequests,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -915,12 +923,16 @@ import {
   ACTIVE_TURN_FOLD_METHODS,
   projectSessionLifecycle,
 } from '../../services/orchestration/session-lifecycle-service.js';
-import { notificationChatTitle } from '../../services/orchestration/session-sender-identity.js';
+import {
+  notificationChatTitle,
+  sessionSenderIdentity,
+} from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
 import {
   createTaskLeadReader,
   TaskQuestionWake,
   type TaskQuestionWakePorts,
+  taskLeadPlacementCurrent,
 } from '../../services/orchestration/task-question-wake.js';
 import { TaskReviewSend } from '../../services/orchestration/task-review-send.js';
 import { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
@@ -1332,6 +1344,7 @@ export interface ConfigureRuntimeRoutesContext {
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
   relayEnrollment?: RelayEnrollmentService;
   runtimeSearch?: import('../../services/search/runtime-search.js').RuntimeSearch;
+  externalSessionHistory?: ExternalSessionHistoryRouteDeps;
   app: HonoApp;
   logger: Logger;
   eventBus: EventBus;
@@ -1998,6 +2011,8 @@ export function configureRuntimeRoutes(
     | ReturnType<typeof createDeviceArtifactRoutes>
     | undefined;
   let deviceLoopEnabled = () => false;
+  let accessProposals: DeviceAccessProposals | undefined;
+  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -4436,6 +4451,14 @@ export function configureRuntimeRoutes(
       context.environmentSecurityService,
     ),
   );
+  const chatLogApproval = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'chat-server-log-approval',
+        label: 'Server log approvals in chat',
+        description:
+          'Let the Station owner approve redacted agent log reads from its chat.',
+      });
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -4461,6 +4484,16 @@ export function configureRuntimeRoutes(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
             'station-control:read_logs',
           ),
+        requestLogRead: (sessionId, description, signal) =>
+          chatLogApproval?.select({
+            enabled: () =>
+              context.orchestrationService.requestServerLogRead(
+                sessionId,
+                description,
+                signal,
+              ),
+            disabled: () => Promise.resolve(false),
+          }) ?? Promise.resolve(false),
         // #4470: in-app troubleshooting writes its run under this Station's
         // home with the same owner-only rules as `station triage`.
         troubleshoot: new TroubleshootService(
@@ -5227,6 +5260,14 @@ export function configureRuntimeRoutes(
       configuredHubUrl: configuredDeviceHubUrl,
     });
     deviceToolchainService = devices;
+    const accessPreview = context.featurePreviews.bind({
+      id: 'device-access-chat-approval',
+      label: 'Device access requests in chat',
+      description:
+        'Let agents ask the Station operator to allow device control.',
+    });
+    accessProposalsEnabled = () =>
+      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -5401,6 +5442,7 @@ export function configureRuntimeRoutes(
     const agentDeviceSurfaces = liveSurfaceRegistry;
     let agentDeviceAutomation: DeviceAutomation | undefined;
     if (agentDeviceSessions && agentDeviceSurfaces && deviceShareAccess) {
+      accessProposals = new DeviceAccessProposals(devices);
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
         projectRoot: (projectId) => {
@@ -5434,6 +5476,8 @@ export function configureRuntimeRoutes(
         createDeviceAgentRoutes({
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
+          accessProposals,
+          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -6207,6 +6251,92 @@ export function configureRuntimeRoutes(
         createPersonalTaskAnswerSupportModule(context),
     }),
   );
+  // #4554: resume an ended Task, behind the `task-resume` Feature Preview.
+  // Personal mode only: hosted mode neither binds the preview nor mounts the
+  // route, and `taskResume` is withdrawn from its handshake (one predicate).
+  if (
+    servesTaskResume({
+      hosted:
+        hostedTenantRegistry !== undefined || isHostedTenantExecutionRequired(),
+    })
+  ) {
+    const taskResumePreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'task-resume',
+      label: 'Resume ended Tasks',
+      description:
+        'Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading follow-ups.',
+    });
+    const taskResumeEvents = context.orchestrationEventStore;
+    const taskResumeLeadConversation = (sessionId: string) =>
+      taskResumeEvents?.conversationForSession(sessionId)?.conversationId ??
+      sessionId;
+    context.app.route(
+      '/api/tasks',
+      createTaskResumeRoutes({
+        service: context.taskGraphService,
+        enabled: () =>
+          taskResumePreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        inPersonPrincipal: (request) => {
+          try {
+            if (
+              !isOperatorInPersonNotAgent(request) ||
+              !isRequestPrincipalCurrent(request)
+            )
+              return undefined;
+            return conversationReadAuthorityForRequest(request).userId;
+          } catch {
+            return undefined;
+          }
+        },
+        // Every check is the canonical owner's, read now: Task read access,
+        // the Project execution admission the lead wakes use, and the
+        // dispatch route's own scope for this request, so the person who
+        // resumes is one who can dispatch. Membership alone is not enough.
+        authorizeTask: (request, principalId, task) =>
+          isOperatorInPersonNotAgent(request) &&
+          isRequestPrincipalCurrent(request) &&
+          canonicalTaskSourceMayRead(request, task.id) &&
+          canUseTaskSource(context, task, principalId, true) &&
+          runtimeRequestPrincipalMayAccessHttpRoute(
+            request,
+            context.environmentSecurityService,
+            {
+              method: 'POST',
+              path: `/api/tasks/${encodeURIComponent(task.id)}/dispatch`,
+            },
+          ),
+        // Fail closed: an unknown answer counts as a running turn.
+        isTaskSessionTurnActive: (sessionIds) =>
+          sessionIds.some((sessionId) => {
+            const current =
+              context.orchestrationService.currentConversationSessionId(
+                taskResumeLeadConversation(sessionId),
+              );
+            return (
+              context.orchestrationService.hasActiveTurn(sessionId) ||
+              context.orchestrationService.hasActiveTurn(current)
+            );
+          }),
+        leadOwnerOf: (sessionId) =>
+          context.orchestrationService.sessionRecordedOwnerId(
+            context.orchestrationService.currentConversationSessionId(
+              taskResumeLeadConversation(sessionId),
+            ),
+          ),
+        followUps: (task) =>
+          context.taskFollowUps?.forRead()?.list({
+            taskId: task.id,
+            taskCreatedAt: task.createdAt,
+          }),
+        clientOrigin: (request) => resolveClientOriginForRequest(request),
+        logger: context.logger,
+      }),
+    );
+  }
   // The runtime composition seam owns the only durable Starter Work adapter.
   // The store is a narrow correlation ledger, never a second task authority.
   // Starter Work's TaskGraph adapter is personal-home authority. Hosted
@@ -6294,11 +6424,13 @@ export function configureRuntimeRoutes(
         canUseTaskSource(context, task, owner, true),
       placementCurrent: (task, owner, conversationId) =>
         canUseTaskSource(context, task, owner, true) &&
-        task.status !== 'done' &&
-        task.status !== 'canceled' &&
-        Boolean(task.sessionId) &&
-        (roomEventStore.conversationForSession(task.sessionId!)
-          ?.conversationId ?? task.sessionId) === conversationId,
+        taskLeadPlacementCurrent(
+          task,
+          conversationId,
+          (sessionId) =>
+            roomEventStore.conversationForSession(sessionId)?.conversationId ??
+            sessionId,
+        ),
       readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
       conversationOf: (sessionId) =>
         roomEventStore.conversationForSession(sessionId)?.conversationId ??
@@ -7373,6 +7505,67 @@ export function configureRuntimeRoutes(
     return new DelegationResultDelivery({
       ...conversationDeliveryPorts(eventStore),
       store: eventStore.delegationResultStore(),
+      senderIdentity: (threadId) => sessionSenderIdentity(eventStore, threadId),
+      mayReadPullRequestWatch: (owner, authorization) => {
+        const inProject = (conversationId: string) => {
+          const threadId =
+            context.orchestrationService.currentConversationSessionId(
+              conversationId,
+            );
+          const target = stationControlDispatchScope.target(
+            { kind: 'thread', threadId, remote: false },
+            'view',
+          );
+          return (
+            target?.scope.kind === 'project' &&
+            target.scope.id === authorization.projectId &&
+            !target.host &&
+            context.orchestrationService.canUserReadSession(
+              threadId,
+              readAuthorityForExecution(owner.actor.userId),
+            )
+          );
+        };
+        return (
+          inProject(owner.parentConversationId) &&
+          inProject(authorization.sourceConversationId) &&
+          pullRequestFeedback?.mayReadStatusWatch(
+            authorization.sourceConversationId,
+            owner.taskId,
+          ) === true
+        );
+      },
+      inspectWatchStart: (conversationId, deliveryId) => {
+        const receipt = context.orchestrationService.inspectTurnDelivery(
+          conversationId,
+          deliveryId,
+          INTERNAL_SESSION_READ_SCOPE,
+        );
+        return receipt?.outcome === 'started' ? receipt : undefined;
+      },
+      blockedEvents: (threadId) => {
+        const last = eventStore
+          .listEventsByMethods(threadId, [
+            'session.state-changed',
+            'turn.started',
+            'turn.completed',
+            'turn.aborted',
+            'runtime.error',
+            'session.exited',
+          ])
+          .at(-1);
+        return last?.payload.method === 'session.state-changed' &&
+          last.payload.sessionState === 'blocked'
+          ? [{ event: last.payload, sequence: last.sequence }]
+          : [];
+      },
+      requestEvents: (threadId) =>
+        openDelegationRequests(
+          eventStore.listEventsByMethods(threadId, [
+            'request.opened',
+            'request.resolved',
+          ]),
+        ),
       // Opt-in resolution: a delegation result reports the exact reply,
       // even one EventStore stored out of line (event-content-spill).
       turnEvents: (threadId, turnId, methods, limit, invocationId) =>
@@ -7777,6 +7970,9 @@ export function configureRuntimeRoutes(
           eventStore: context.orchestrationEventStore,
           store: coordinatorStore,
           enabled: coordinatorSessionEnabled,
+          handlesApprovalWake: (parent, session, itemKey) =>
+            delegationResults?.handlesApprovalWake(parent, session, itemKey) ===
+            true,
           pictureEnabled: () =>
             picturePreview?.select({
               enabled: () => true,
@@ -8340,6 +8536,9 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
+        delegationResults,
+        watchPullRequest: (source, projectId, ref, owner) =>
+          pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
         waiter: sessionTurnWaiter,
         orchestrationService: context.orchestrationService,
         eventStore: context.orchestrationEventStore,
@@ -9547,6 +9746,7 @@ export function configureRuntimeRoutes(
       '/api/mobile-devices',
       createDeviceToolchainRoutes({
         service: deviceToolchainService!,
+        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry
@@ -11384,6 +11584,7 @@ export function configureRuntimeRoutes(
     );
   const sessionDiffStatSnapshots = new SessionDiffStatSnapshots();
   pullRequestFeedback = composePullRequestFeedbackRuntime({
+    coordination: delegationResults,
     homeDir: context.configLoader.getProjectHomeDir(),
     hosted: hostedTenantRegistry !== undefined,
     featurePreviews: context.featurePreviews,
@@ -13737,6 +13938,24 @@ export function configureRuntimeRoutes(
   };
   generalEventProducer = createEventStreamProducer(eventRouteDeps);
   context.app.route('/events', createEventRoutes(eventRouteDeps));
+  if (context.externalSessionHistory) {
+    context.app.route(
+      '/api/orchestration/external-history',
+      createExternalSessionHistoryRoutes({
+        ...context.externalSessionHistory,
+        isOwnerCurrent: (request) => {
+          const security = context.environmentSecurityService;
+          const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+          return (
+            isRuntimeRequestPrincipalCurrent(request, security) &&
+            (principal?.locality === 'home-possession' ||
+              (principal?.authority === 'device-credential' &&
+                security.credentialHasOwnerStanding(principal.credential)))
+          );
+        },
+      }),
+    );
+  }
   context.app.route(
     '/api/presence',
     createFocusPresenceRoutes({

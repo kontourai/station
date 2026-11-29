@@ -382,8 +382,15 @@ cannot carry an approval mode. That covers `setApprovalMode` and the
 `approvalMode`, `mode`, `permissionMode` and `autoMode` model options, whatever
 their value. Station refuses such a request with
 `station_control_posture_not_allowed` rather than adjusting it. Without an
-approval mode, the Session uses the conversation's recorded mode, else the
-Agent's saved default, else this Station's default.
+approval mode, the Session uses the conversation's recorded mode. A new
+delegated Session (`delegate_task`) then starts at the approval level of the
+chat that delegated it: Ask, Auto or Full access, above the target Agent's
+saved default. Otherwise it uses the Agent's saved default, else this
+Station's default. The inherited level is a start default, not a grant: the
+delegated Session stays confined to its workspace, so Full access there means
+full access inside the sandbox, and a managed approval ceiling still lowers
+it. A later change in the delegating chat does not reach a delegated Session
+that has started.
 
 Saved-Environment discovery and remote dispatch require a bound operator caller.
 Remote task listings, task reads, event reads, and interrupts carry the same
@@ -515,6 +522,17 @@ Session by its `sessionId`, without creating a task.
   `no_active_turn` when idle. Steering is delivered once, through the engine's
   mid-turn input, and an engine without it answers `session_busy`. The result
   carries the Session's `sessionId`, the `turnId`, and an `eventCursor`.
+  Set `notifyOnSettle` for a wake when the addressed turn ends, and
+  `notifyOnAttention` for requests that need the person and for a turn that
+  ends in an error or engine exit. Station derives the wake destination from
+  the calling Session. Use the subscription for coordination across turns
+  and keep `schedule_wake_up` as a long fallback heartbeat.
+- `watch_pull_request_status` watches a pull request already linked to a
+  readable Session in the caller's Project. With Pull request agent feedback
+  enabled, it delivers merge, closure, queue-removal, and required-check
+  changes without taking ownership of the pull request's feedback.
+- `cancel_coordination_subscription` closes a subscription owned by the
+  calling conversation. A delivery already in flight can still arrive.
 - `interrupt_session` stops the running turn of the Session (optionally a named
   `turnId`) and answers `no-active-turn` when nothing runs.
 - `wait_session` observes for at most 50 seconds until `turn-settled` (a turn
@@ -610,8 +628,9 @@ same owner, in the caller's Project (or both global), never a conversation that
 runs unconfined and never on another Station, unless the caller is a bound
 operator, with the owner's Project `execute` action. `wait_session` is an
 owner-scoped read of any Session the owner can read. The tool inputs are strict
-and carry no approval mode, model, or Environment: the receiving Session runs
-under its own Agent's saved settings, so a call cannot widen what the Session may
+and carry no approval mode, model, or Environment: the receiving Session keeps
+its own settings (for approval, its conversation's recorded mode, else the mode
+it started at), so a call cannot widen what the Session may
 do. A request without a verified station-control caller is refused. The
 [route](../../src-server/routes/orchestration/session-agent-control.ts) and the
 [delivery sequence in Monument](../../packages/monument/src/session-message-delivery.ts)
@@ -1206,7 +1225,7 @@ to Sessions started afterwards.
 ## Example agent
 
 Use this as an attended Station-engine Agent after configuring a usable Model
-connection and default model in [Connections](connections.md). No engine binding
+connection and default model in [Customize › Providers](connections.md). No engine binding
 is declared, so it uses Station's engine. The example declares delegation in
 `tools.available`. Whether a Session can delegate depends on the caller's
 authority, recorded depth, and inherited tool policy. Only the four listed
@@ -1294,7 +1313,7 @@ allow it. Station derives the parent and root from the calling Session.
 `send_message` remains blocked for delegated children. See [tool-policy
 delivery](../conformance/tool-policy-delivery.md).
 
-The default policy is `maxDepth` 2, `denyApprovals`, and the built-in
+The default policy is `maxDepth` 2 and the built-in
 denials in `BUILTIN_DELEGATION_DENIALS`
 ([`agent.ts`](../../packages/contracts/src/agent.ts)): `send_message`,
 `run_job`, and every `add_*`, `create_*`, `update_*`,
@@ -1311,8 +1330,11 @@ above), the built-in denials prevent a delegated child from:
 
 - calling the matching create, update, delete, add, or remove station-control tools;
 - starting a scheduled job with `run_job` or messaging further;
-- asking a person for tool approval when `denyApprovals` applies. A call already
-  allowed by the applicable policy can still run; otherwise it is refused.
+- asking a person for tool approval when the delegating Agent's policy sets
+  `denyApprovals`. A call already allowed by the applicable policy can still
+  run; otherwise it is refused. Without it (the default since 2026-11-28), a
+  delegated child's approval request reaches a person the way its parent's
+  does: it is a pending request in the Inbox and in the child's Session.
 
 Give such work to a top-level conversation instead of a delegated child.
 
@@ -1381,8 +1403,9 @@ Approval-bound tools still respect the human-in-the-loop path.
 - canonical Session requests appear in the Inbox and their owning Session;
   the legacy per-Agent chat route has its own SSE approval flow
 - an optional guardian review layer can allow, deny, or defer risky tool calls before they reach the human path
-- the default child policy includes `denyApprovals`; its delivery follows the
-  selected engine's policy contract, not an editable `delegation` JSON block
+- a delegated child's requests go to the same Inbox unless the delegating
+  Agent's policy sets `denyApprovals`; its delivery follows the selected
+  engine's policy contract, not an editable `delegation` JSON block
 
 See the [Agent approval guide](agent-configuration.md#tool-approval-flow) for ordering and
 the distinction between attended and unattended runs.

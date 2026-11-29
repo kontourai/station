@@ -3148,28 +3148,32 @@
   gap: 0;
 }
 .chat-input__send-group:has(.chat-input__send-mode) .chat-input__send-btn {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
-/* Steer/Queue is the trailing segment of one split Send button: same height,
-   a hairline divider, only the outer corners rounded, and Send's accent while
-   Send is ready. It stays at full strength otherwise because it still works. */
 .chat-input .chat-input__send-mode {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--k-space-1);
   height: 44px;
-  padding: 0 var(--k-space-3);
+  padding: 0 var(--k-space-4);
   border: none;
-  border-inline-start: var(--k-border-thin) solid
+  border-inline-end: var(--k-border-thin) solid
     color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: 0 var(--k-radius-control) var(--k-radius-control) 0;
+  border-start-start-radius: var(--k-radius-control);
+  border-end-start-radius: var(--k-radius-control);
   background: var(--k-panel-raised);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   cursor: pointer;
 }
+.chat-input__send-mode svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 .chat-input .chat-input__send-mode--active {
   background: var(--k-action);
   color: var(--k-action-contrast);
@@ -3195,6 +3199,12 @@
   display: none;
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .chat-input
+    .chat-controls-row:has([data-follow-up-mode])
+    .composer-run-control__label {
+    display: none;
+  }
+
   /* A phone composer clips what overflows it (index.css), which would clip
      the status row floating above it too (see `data-status-floats` below):
      the clip reaches past the composer's edge by the room the row floats in.
@@ -3806,4 +3816,40 @@ div.chat-input
   margin: var(--k-space-1) 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.chat-follow-up-effect {
+  color: var(--k-caution);
+  display: block;
+  padding-inline: var(--k-space-2);
+  text-align: end;
+}
+
+.chat-input [data-follow-up-mode] {
+  --follow-up-fill: var(--k-action);
+  --follow-up-ink: var(--k-action-contrast);
+}
+
+.chat-input [data-follow-up-mode="queue"] {
+  --follow-up-fill: var(--k-caution);
+  --follow-up-ink: var(--k-panel);
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn,
+.chat-input [data-follow-up-mode] .chat-input__send-mode {
+  width: 44px;
+  min-width: 44px;
+  padding-inline: 0;
+  background: var(--follow-up-fill);
+  color: var(--follow-up-ink);
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn:not(:disabled):hover,
+.chat-input [data-follow-up-mode] .chat-input__send-mode:not(:disabled):hover {
+  background: color-mix(in srgb, var(--follow-up-fill) 85%, var(--k-text));
+}
+
+.chat-input__send-glyph {
+  width: 18px;
+  height: 18px;
 }

@@ -366,6 +366,10 @@ const DEVICE_AGENT = {
 } as const satisfies StationControlToolPolicy;
 
 export const STATION_CONTROL_TOOL_POLICY = {
+  request_device_agent_access: {
+    ...DEVICE_AGENT,
+    routes: [post('/api/device-agent/request-access')],
+  },
   device_list: DEVICE_AGENT,
   device_open: DEVICE_AGENT,
   device_screenshot: DEVICE_AGENT,
@@ -886,6 +890,22 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/send')],
+  },
+  cancel_coordination_subscription: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/session-control/cancel-subscription')],
+  },
+  watch_pull_request_status: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/session-control/watch-pull-request')],
   },
   interrupt_session: {
     assurance: 'any',
@@ -1454,7 +1474,7 @@ const REFUSAL_MESSAGES: Record<StationControlRefusalCode, string> = {
   station_control_route_unmapped:
     'No station-control tool reaches this Station route, so Station refuses it for internal callers.',
   station_control_posture_not_allowed:
-    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode, else the Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
+    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode; a new delegated task starts at your own chat's approval level, and any other new Session at its Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
   // The copy when the reason is not known (the spawn-side recheck, whose
   // refusal crosses the dispatch as a code only).
   station_control_network_restricted:
@@ -2146,10 +2166,10 @@ export function stationControlToolPolicy(
  * (boards, claims, wake-ups, Task records, knowledge records), or an action a
  * person completes or approves (`terminal_run`, `propose_job`,
  * `propose_automation_source`, `propose_automation_rule`,
- * `propose_plugin_install`), or a notice to the person (`notify_user`).
+ * `propose_plugin_install`, `request_device_agent_access`), or a notice to the person (`notify_user`).
  *
  * Withheld, because Station would act outside the session's sandbox for it:
- * the device tools (a simulator, emulator or phone with its own network);
+ * device control (a simulator, emulator or phone with its own network);
  * `html_render` and `html_preview` (Station's Chromium); starting, steering
  * or reading other sessions (`send_message`, `delegate_task`,
  * `fork_conversation`, `run_independent_review` and the Task tools), whose
@@ -2244,6 +2264,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'list_providers',
     'list_plugins',
     'propose_plugin_install',
+    'request_device_agent_access',
     'validate_plugin',
     'check_plugin_updates',
     'get_answer_assessment_target',

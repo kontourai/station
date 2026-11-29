@@ -264,6 +264,26 @@ engine with an approval knob, and it resolves in this order:
    - **Owner decision (2026-09-23): this applies to every session start.**
      That includes `station chat`, delegations, inbound webhooks, Discord and
      scheduled jobs, not only chats from the UI.
+   - **Later addition (owner decision 2026-11-28): a delegated Session
+     starts at its delegating chat's level.** Above the Agent's own
+     default, a `delegate_task` start applies the level of the chat that
+     delegated it (`ApprovalPosture.effectiveLevel`: that conversation's
+     recorded decision, a Default resolved for its Agent, else the mode
+     Station last passed its engine). The parent comes only from a
+     delegation context Station derived from the calling Session or attested
+     itself (`caller-derived` or `runtime-attested`, carried exactly as the
+     provenance stamp requires); a `direct-claim` context inherits nothing.
+     It is a start default, never a recorded decision and never a full-access
+     grant, so the delegate's confinement is still its own starter's
+     (`workspace` for an agent): a full-access parent gives full access inside
+     the sandbox as `applicableMode` maps it, and the managed ceiling lowers
+     it like any default. The start stamps the level in the reserved
+     `stationDelegationApprovalDefault` metadata key, and a respawn or a
+     continuation in the same conversation starts from that stamp, so a
+     later change in the parent never reaches the delegate. A carried posture
+     and a recorded decision on the delegate's own conversation still
+     outrank it, and a Default pick there returns to the Agent and Station
+     defaults. `OrchestrationService.delegationApprovalDefault` owns it.
 
 Later addition (#4518): under a machine's managed
 [approval-mode ceiling](../decisions/managed-policy.md#approval-mode-ceiling),
@@ -490,6 +510,13 @@ A session spawned before this change has nothing recorded.
     approval posture.
   - `isOperatorInPerson` itself is unchanged. Its one other use is the New
     Project form's read-only folder listing.
+  - A delegated Session that inherits its parent's full access (§4.2, owner
+    decision 2026-11-28) gets no grant from it: the level is a start
+    default, the delegation route still refuses an agent-carried posture
+    (`station_control_posture_not_allowed`), and the delegate starts
+    `workspace`, so its `never` runs inside Codex's sandbox, under Claude's
+    observed OS profile (refused where none is available, as for any
+    confined `never`), or as `auto` on ACP.
 - **Where it is enforced.** `routes/orchestration/approval-authority.ts`
   enforces it on every route that can put a session at full access:
   - `/commands` `setApprovalMode`;
@@ -681,7 +708,9 @@ A session spawned before this change has nothing recorded.
   meaningful only on an engine with an approval knob.
 - **Precedence at a session start:** the recorded decision, then the Agent's
   default, then the Station's. A Default pick returns to the Agent's default.
-  A member can tighten below it at any time.
+  A member can tighten below it at any time. Since 2026-11-28 a delegated
+  Session's inherited level sits above the Agent's default at its start
+  (§4.2).
 - **A Default pick needs no grant, even where it resolves to full access
   (owner decision, 2026-09-23, fork 1).** A member without
   `approval:full-access` who picks Default on a chat whose Agent (or Station)
