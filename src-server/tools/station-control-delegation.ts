@@ -6788,8 +6788,15 @@ export async function delegateTask(
           }
           if (parallelWriterDecision)
             await reserveParallelWriterIsolation(parallelWriterDecision);
-          if (grant?.ownWorktree) {
-            if (!delegationWorktrees || applicableGrant?.()?.id !== grant.id)
+          const worktreeGrant =
+            grant?.ownWorktree || grant?.access === 'confined'
+              ? grant
+              : undefined;
+          if (worktreeGrant) {
+            if (
+              !delegationWorktrees ||
+              applicableGrant?.()?.id !== worktreeGrant.id
+            )
               throw new LocalStationRefusal(
                 'delegation_grant_workspace_unavailable',
                 'The grant or worktree service is no longer available to start this delegation.',
@@ -6797,14 +6804,14 @@ export async function delegateTask(
           }
           const provisioner =
             delegationWorktrees ?? new WorktreeProvisioningService();
-          const provisionWorkspace = grant?.ownWorktree
+          const provisionWorkspace = worktreeGrant
             ? {
                 ...workspace,
                 workspaceIsolation: {
                   mode: 'worktree' as const,
                   policy: {
                     ...workspace.workspaceIsolation.policy,
-                    ...(grant.access === 'confined'
+                    ...(worktreeGrant.access === 'confined'
                       ? { cleanupOnCompletion: false }
                       : {}),
                     branchPrefix: `station-delegation/${createHash('sha256').update(sessionId).digest('hex').slice(0, 32)}`,
@@ -6869,7 +6876,7 @@ export async function delegateTask(
             if (startSignal?.aborted && cause === startSignal.reason)
               throw cause;
             if (cause instanceof DispatchCwdRefusedError) throw cause;
-            if (grant?.ownWorktree && cause instanceof WorktreeBaseRefError)
+            if (worktreeGrant && cause instanceof WorktreeBaseRefError)
               throw new LocalStationRefusal(
                 'delegation_grant_base_ref_unavailable',
                 cause.message,
