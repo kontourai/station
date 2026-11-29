@@ -2704,12 +2704,14 @@ test('a session the URL names replaces the dock’s own draft', async () => {
   await screen.findByRole('region', { name: 'New chat picker' });
 
   act(() => showSurface!('chat', { session: 'imported-thread' }));
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('region', { name: 'New chat picker' }),
-    ).toBeNull(),
-  );
+  // The reader is on screen: opening, or open. A draft still held open
+  // keeps it from mounting at all.
+  const readerOnScreen = () =>
+    screen.queryByRole('status', { name: 'Opening chat' }) ??
+    document.querySelector('.imported-conversation-pane');
+  await waitFor(() => expect(readerOnScreen()).not.toBeNull());
   await act(async () => {});
+  expect(readerOnScreen()).not.toBeNull();
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
   expect(createChatSession).not.toHaveBeenCalled();
