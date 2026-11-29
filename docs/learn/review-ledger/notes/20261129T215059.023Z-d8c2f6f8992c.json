@@ -1,0 +1,13 @@
+{
+  "revision": "1b777e9b43a90ca9fb3fe9f0c26576b346ceafaa",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-checked after the preference provider changed again (save now takes an optional result callback told whether the Station confirmed the write). The DestinationRegistry section is unaffected: it still describes resolveCustomizePins over a person's saved ids and the rule that a Customize row has no static sidebar slot.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Re-checked the account preferences section against the context and provider changes: a pin change is still one customizePinOp applied by the server to its own list, an operation is never sent with another preference, and a Station that refuses a pin by schema is remembered for the session. The new optional result callback on save reports only whether the write was confirmed; it changes no stored shape, route or ordering, so no claim here changes.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/AccountPreferencesContext.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Edited the pinned-items bullet: every pin-changing control (the card's Pin, the header's Unpin, the row menu's Unpin, Move up and Move down) stays focusable with aria-disabled and the same reason when pins cannot be changed and does nothing when pressed (no write, no focus move, no announcement), and Unpin and Move are announced only once the Station confirms the write. Checked against PinnedRows.tsx, UnpinHeaderAction.tsx, PinToggle.tsx, useCustomizePins.ts, the shared RowMenu and the tests for each control.","inputs":["docs/design/shell-ownership-and-boards.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the Customize landing paragraph: the Unpin and Move controls in the sidebar and an item's header follow the card Pin's rule and do nothing until pins can be saved. Checked against the same controls and their tests. The provider change reads nothing else this page claims.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]}
+  ]
+}
