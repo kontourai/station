@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
+import { getCallSites } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -232,6 +233,7 @@ import {
   applyWalJournalMode,
   isSqliteContentionError,
 } from '../../utils/sqlite-wal.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type AutomationProposalStore,
   createSqliteAutomationProposalStore,
@@ -1833,6 +1835,16 @@ class BoundedEventStoreIngressProjector {
     return projected;
   }
 }
+const SQLITE_SLOW_STATEMENT_MS = 5;
+
+function slowSqliteStatementLabel(operation: string): string {
+  // Skip this formatter, endSyncWork and the observer/proxy frames.
+  const site = getCallSites(5, { sourceMap: true })[4];
+  return site
+    ? `event-store.sqlite.${site.functionName || 'statement'}:${site.lineNumber}:${site.columnNumber}.${operation}`
+    : `event-store.sqlite.${operation}`;
+}
+
 const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (
     path: string,
@@ -3141,6 +3153,14 @@ export class EventStore {
       },
     );
     this.db = watchForSqliteCorruption(connection, {
+      beginOperation: beginSyncWork,
+      endOperation: (operation, startedAt) =>
+        endSyncWork(
+          slowSqliteStatementLabel,
+          startedAt,
+          SQLITE_SLOW_STATEMENT_MS,
+          operation,
+        ),
       onCorruptionObserved: (error) => {
         // The shared mapping (archive#3220's extraction — two copies of it are two
         // chances to record different truths about one error) with main's
@@ -5611,11 +5631,12 @@ export class EventStore {
         );
         this.recordEventContent(event.threadId, ingress.spills);
         this.chargeCommittedToolImages(persisted.toolImageKey);
-        this.projectConversationHistoryEvent(event);
-        this.projectThreadContent(event, globalSequence);
-        this.projectMessageSearchEvent(event);
-        this.projectRequestState(event, requestId, nextSequence);
-        this.projectSessionProjectionFacts(event);
+        this.projectAppendedEvent(
+          event,
+          globalSequence,
+          requestId,
+          nextSequence,
+        );
         this.recordDeclaredOutputs(event, declaredOutputs);
         this.observeInsertedInvocationTerminal(event);
         if (workItemAdmission) this.faults.sessionWorkItemAdmission?.();
@@ -7888,11 +7909,12 @@ export class EventStore {
         this.recordAttachmentRefs(event.threadId, persisted.blobRefs);
         this.recordEventContent(event.threadId, ingress.spills);
         this.chargeCommittedToolImages(persisted.toolImageKey);
-        this.projectConversationHistoryEvent(event);
-        this.projectThreadContent(event, globalSequence);
-        this.projectMessageSearchEvent(event);
-        this.projectRequestState(event, requestId, nextSequence);
-        this.projectSessionProjectionFacts(event);
+        this.projectAppendedEvent(
+          event,
+          globalSequence,
+          requestId,
+          nextSequence,
+        );
         this.observeInsertedInvocationTerminal(event);
       }
       this.db.exec('RELEASE SAVEPOINT append_event_if_absent_history');
@@ -7989,6 +8011,24 @@ export class EventStore {
       for (const row of rows) existing.add(row.id);
     }
     return existing;
+  }
+
+  private projectAppendedEvent(
+    event: CanonicalRuntimeEvent,
+    globalSequence: number,
+    requestId: string | null,
+    nextSequence: number,
+  ): void {
+    const startedAt = beginSyncWork();
+    try {
+      this.projectConversationHistoryEvent(event);
+      this.projectThreadContent(event, globalSequence);
+      this.projectMessageSearchEvent(event);
+      this.projectRequestState(event, requestId, nextSequence);
+      this.projectSessionProjectionFacts(event);
+    } finally {
+      endSyncWork('events.store-projection', startedAt);
+    }
   }
 
   private projectRequestState(
@@ -8562,8 +8602,26 @@ export class EventStore {
             ${projectId === undefined ? 'IS NULL' : '= ?'}
         ORDER BY thread_id`,
     ).iterate(ownerId, ...(projectId === undefined ? [] : [projectId]));
-    for (const row of rows) {
-      if (typeof row.thread_id === 'string') yield row.thread_id;
+    let exhausted = false;
+    try {
+      while (!exhausted) {
+        const startedAt = beginSyncWork();
+        let step: ReturnType<typeof rows.next>;
+        try {
+          step = rows.next();
+        } finally {
+          endSyncWork(
+            'event-store.sqlite.iterateOwnedActiveWorkCandidates',
+            startedAt,
+            SQLITE_SLOW_STATEMENT_MS,
+          );
+        }
+        exhausted = !!step.done;
+        if (!step.done && typeof step.value.thread_id === 'string')
+          yield step.value.thread_id;
+      }
+    } finally {
+      if (!exhausted) rows.return?.();
     }
   }
 
