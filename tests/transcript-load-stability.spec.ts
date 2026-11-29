@@ -895,6 +895,9 @@ test.describe('wheeling back to the newest message', () => {
 });
 
 test.describe('keyboard End with virtualized history', () => {
+  test.afterEach(async ({ page }, testInfo) => {
+    await attachTimeline(page, testInfo, 'keyboard-end-final-timeline');
+  });
   for (const settled of [true, false]) {
     test(`reaches the newest message (${settled ? 'settled history' : 'immediate history handoff'})`, async ({
       page,
@@ -977,12 +980,16 @@ test.describe('keyboard End with virtualized history', () => {
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           for (const colorScheme of ['light', 'dark'] as const) {
+            await markTimeline(page, `viewport-${width}-${colorScheme}`);
             await page.emulateMedia({ colorScheme });
             await waitForStableTranscript(page, 30);
             expect((await geometry()).distanceFromBottom).toBeLessThanOrEqual(
               2,
             );
             await expect(newest).toBeVisible();
+            await expect(
+              page.getByRole('button', { name: 'Scroll to bottom' }),
+            ).toHaveCount(0);
             const screenshotName = `keyboard-end-${width}-${colorScheme}.png`;
             await page.screenshot({
               path: testInfo.outputPath(screenshotName),

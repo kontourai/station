@@ -1660,12 +1660,18 @@ function ChatMessageListComponent({
     }
     // Back at the end: the tail is followed again.
     if (shortBy <= 1) releaseReaderHold();
+    const height = measureGrowth(target);
+    const tailMovedWithContent =
+      height > scrollHeightRef.current &&
+      previousTop !== null &&
+      Math.abs(target.scrollTop - previousTop) <= 1 &&
+      shortBy <= height - scrollHeightRef.current + PINNED_TOLERANCE_PX;
     if (
       !isUserScrolledUpRef.current &&
       !readerHoldRef.current &&
       !acting &&
       shortBy > 0 &&
-      shortBy <= PINNED_TOLERANCE_PX
+      (shortBy <= PINNED_TOLERANCE_PX || tailMovedWithContent)
     ) {
       writeProgrammaticScroll(target, target.scrollHeight);
       markTranscriptPhase('clamp-repin', { shortBy });
@@ -1692,7 +1698,6 @@ function ChatMessageListComponent({
       shortBy > 1 &&
       previousTop !== null &&
       target.scrollTop < previousTop - 0.5;
-    const height = measureGrowth(target);
     const anchored =
       height > scrollHeightRef.current &&
       previousTop !== null &&

@@ -533,17 +533,21 @@ describe('Scroll to bottom', () => {
 });
 
 describe('content that grows after the pin', () => {
-  test('a pinned transcript follows a row that grows after it rendered', () => {
-    const { scroller, geometry } = renderList();
-    scroller.scrollTop = 1_600;
-    fireEvent.scroll(scroller);
-    // The Markdown renderer replaces a row's readable source: the content
-    // grows, the scroller's own box does not.
-    geometry.scrollHeight = 2_600;
-    deliverResize(scroller.querySelector('.chat-message-anchor')!);
-    expect(scroller.scrollTop).toBe(2_600);
-    expect(scrollToBottomButton()).toBeNull();
-  });
+  test.each(['resize', 'scroll before resize'])(
+    'a pinned transcript follows late row growth delivered by %s',
+    (delivery) => {
+      const { scroller, geometry } = renderList();
+      scroller.scrollTop = 1_600;
+      fireEvent.scroll(scroller);
+      // The Markdown renderer replaces a row's readable source: the content
+      // grows, the scroller's own box does not.
+      geometry.scrollHeight = 2_600;
+      if (delivery === 'scroll before resize') fireEvent.scroll(scroller);
+      else deliverResize(scroller.querySelector('.chat-message-anchor')!);
+      expect(scroller.scrollTop).toBe(2_600);
+      expect(scrollToBottomButton()).toBeNull();
+    },
+  );
 
   test('a reader keeps their row when a row above it grows', () => {
     const { scroller, geometry } = renderList();
