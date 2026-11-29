@@ -261,6 +261,7 @@ only when this Station's build can run it; if none is, the section says
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `inbox-task-questions` | Inbox Task questions | Shows a shortcut for open questions in desktop and mobile Inbox Task rows. | Opens the Task’s Plan tab. Existing Task permissions still govern answers. |
 | `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
+| `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. | Project membership and an explicit Task share are still required. |
 | `chat-apps` | Chat apps | Shows integration capability status in Customize → Tools and write-back history in Task Details. | Status checks can run `gh auth status` on the Station host; an unverified result does not prove delivery. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
@@ -570,6 +571,31 @@ journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
 matching samples from one and seven days ago. See the [database storage report
 reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
 privacy details.
+
+### Archive settled conversations
+
+On a personal Station, enable **Conversation database retention** under
+**Settings → Advanced → Feature previews**. Station checks for conversations
+that have been inactive for 30 days. Their titles stay in history and remain
+searchable. Open a conversation to restore its transcript and continue with
+the usual message controls. Deleting the conversation uses the usual delete
+action.
+
+The preview keeps conversations that exceed 64 MiB or 100,000 rows in the
+hot database. Windowed usage reports and message-search drilldowns read
+only hot rows, so archived conversations are missing from them until you
+reopen those conversations.
+
+Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently.
+
+Enable **Database storage report** to see the archive alongside the hot
+database. The hot file can shrink after compaction, while the archive grows as
+it takes ownership of event and content rows. Turning retention off stops
+new moves. You can still open, continue, or delete archived conversations.
+The [configuration reference](../reference/config.md#conversation-database-retention)
+covers the inactivity window and disk budget.
 
 ## Settings your organization manages
 

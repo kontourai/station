@@ -6998,6 +6998,7 @@ export class OrchestrationService {
     persisted: ProviderSession | undefined,
     options?: { eventMethods: readonly string[]; includeLatestEvent?: boolean },
   ): Promise<OrchestrationSessionDetail> {
+    this.options.eventStore?.restoreArchivedConversation(threadId);
     // Legacy detail callers keep full replay; fact readers name their methods.
     const events = options
       ? (this.options.eventStore?.listEventPayloads(
@@ -10840,6 +10841,9 @@ export class OrchestrationService {
         rejectedReceipt,
       );
     }
+
+    if (command.type === 'sendTurn')
+      this.options.eventStore?.restoreArchivedConversation(commandThreadId);
 
     if (
       command.type !== 'adoptSession' &&
@@ -18759,6 +18763,40 @@ export class OrchestrationService {
     const previous = this.lastEngineActivityAt.get(event.threadId);
     if (previous === undefined || at > previous)
       this.lastEngineActivityAt.set(event.threadId, at);
+  }
+
+  isConversationMaintenanceIdle(): boolean {
+    return (
+      this.startsUnderway.size === 0 &&
+      this.sendTurnsInDispatch.size === 0 &&
+      this.materializingSessions.size === 0 &&
+      ![...this.sessionAdapters.keys()].some((id) =>
+        this.conversationArchiveBlocked(id),
+      )
+    );
+  }
+
+  conversationArchiveBlocked(threadId: string): boolean {
+    if (
+      this.startsUnderway.has(threadId) ||
+      this.sendTurnsInDispatch.has(threadId) ||
+      this.materializingSessions.has(threadId) ||
+      this.parkingThreads.has(threadId) ||
+      this.quarantinedThreads.has(threadId) ||
+      this.isPeerDelegationActivityRecord(threadId) ||
+      this.sessionExecutionCoordinator.hasActiveTurn(threadId) ||
+      this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId)
+    )
+      return true;
+    const children = this.childWork.read(
+      threadId,
+      this.sessionReadModel.get(threadId)?.provider,
+    );
+    return (
+      (children?.observability === 'reported' && children.running.length > 0) ||
+      this.conversationActivity?.readForThread(threadId)?.runningChildWork
+        ?.followUpPending === true
+    );
   }
 
   private isParkableIdleSession(

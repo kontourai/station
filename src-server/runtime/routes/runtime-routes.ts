@@ -887,6 +887,7 @@ import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
+import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -4468,6 +4469,41 @@ export function configureRuntimeRoutes(
         description:
           'Inspect database sizes and keep one local size sample per day.',
       });
+  const boards = new BoardStore(
+    join(context.configLoader.getProjectHomeDir(), 'boards'),
+  );
+  const retentionPreview = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'conversation-retention',
+        label: 'Conversation database retention',
+        description:
+          'Move older settled conversations to local archive storage. Database compaction can briefly increase disk activity.',
+      });
+  if (retentionPreview && context.timers && context.orchestrationEventStore) {
+    const store = context.orchestrationEventStore;
+    store.onClosing(
+      startConversationRetention({
+        store,
+        path: store.databasePath,
+        enabled: () =>
+          retentionPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        idle: () =>
+          context.orchestrationService.isConversationMaintenanceIdle(),
+        runtimeBlocker: () => {
+          const taskBound = context.taskGraphService.taskBoundConversationIds();
+          return (threadId) =>
+            taskBound.has(threadId) ||
+            boards.hasPinnedSessionWidgets(threadId) ||
+            context.orchestrationService.conversationArchiveBlocked(threadId);
+        },
+        logger: context.logger,
+      }),
+    );
+  }
   const storageReport = storagePreview
     ? createStorageReport(context.configLoader.getProjectHomeDir())
     : undefined;
@@ -13803,7 +13839,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/board',
     createBoardRoutes(
-      new BoardStore(join(context.configLoader.getProjectHomeDir(), 'boards')),
+      boards,
       // Delta review micro-round item 2: this composition is now extracted
       // into `createOrchestrationBoardAuthorization` (own file, own
       // wiring-smoke test) rather than an inline object literal here — see

@@ -7275,6 +7275,11 @@ missing sample after startup and hourly thereafter. Turning the preview off
 skips future samples and keeps the existing history. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
+The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
+conversation retention has created it. The largest Sessions estimate covers the
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
+
 The report and its sample history are excluded from Station telemetry and the
 downloadable diagnostics bundle.
 

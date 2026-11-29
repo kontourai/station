@@ -300,6 +300,7 @@ import {
   canonicalTerminalOutcome,
   terminalEngineFamily,
 } from './canonical-terminal-outcome.js';
+import { hasRunningChildWorkFromHistory } from './child-work-history.js';
 import { createSqliteContextCompactionStore } from './context-compaction.js';
 import {
   ConversationContextBoundaryConflictError,
@@ -335,6 +336,10 @@ import {
   createConversationHandoffModule,
   readConversationContextSeedPin,
 } from './conversation-handoff-module.js';
+import {
+  CONVERSATION_RETENTION_SCHEMA,
+  ConversationRetention,
+} from './conversation-retention.js';
 import {
   type ConversationSessionLineage,
   ConversationSessionLineageConflictError,
@@ -422,7 +427,10 @@ import type {
   RecoveryLedger,
   RecoveryLedgerCoordinator,
 } from './recovery-ledger-binding.js';
-import { projectSessionLifecycle } from './session-lifecycle-service.js';
+import {
+  activeTurnIdForEvents,
+  projectSessionLifecycle,
+} from './session-lifecycle-service.js';
 import {
   SESSION_OWNER_ATTRIBUTION_METADATA_KEY,
   UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
@@ -492,6 +500,7 @@ import {
   messageTenantScopeKey,
   querySessionOwner,
   queryTranscriptMessages,
+  SESSION_OWNER_SQL,
 } from './transcript-search-queries.js';
 import {
   isPersonAuthoredTurn,
@@ -2904,11 +2913,12 @@ export class EventStore {
   /** Set only while the projection is computed for the cache above. */
   private deferAttachmentHydration = false;
   /** Kept private: room history receives a separate connection, never this DB. */
-  private readonly databasePath: string;
+  readonly databasePath: string;
   private usageExportActivation?: () => string;
   private steerReceipts?: SqliteKernelStorage;
   private htmlReplyPageStore?: ReturnType<typeof createHtmlReplyPages>;
   private readonly db: InstanceType<typeof DatabaseSync>;
+  private readonly retention: ConversationRetention;
   private readonly readStatements = new Map<
     string,
     ReturnType<EventStore['db']['prepare']>
@@ -3174,6 +3184,7 @@ export class EventStore {
         });
       },
     });
+    this.retention = new ConversationRetention(this.db, dbPath);
     // Set the PRAGMA too, not only the constructor option.
     //
     // scheduler-ledger.ts already carries this lesson at its own open: Node's
@@ -3222,6 +3233,8 @@ export class EventStore {
     // contention handling and the header persists the mode either way.
     applyWalJournalMode(this.db, { store: 'orchestration event store' });
     try {
+      // Archive cleanup relies on durable hot commits even after a restore.
+      this.db.exec('PRAGMA synchronous = FULL');
       this.db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
       this.db.exec(CANCELLATION_FENCE_SCHEMA);
       this.db.exec(OWNERSHIP_TREE_SCHEMA);
@@ -3417,6 +3430,7 @@ export class EventStore {
       this.db.exec(WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION);
       ensureWorktreeOutputSettlementOwnerColumn(this.db);
       this.db.exec(EVENT_CONTENT_MIGRATION);
+      this.db.exec(CONVERSATION_RETENTION_SCHEMA);
       this.sweepOrphanedEventContent();
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
@@ -5165,12 +5179,14 @@ export class EventStore {
     const wanted = [...new Set(digests)].filter(isRuntimeEventContentDigest);
     for (let start = 0; start < wanted.length; start += 400) {
       const slice = wanted.slice(start, start + 400);
-      const rows = this.db
-        .prepare(
-          `SELECT digest, kind, body FROM orchestration_event_content
+      const rows = this.retention.read(threadId, (db) =>
+        db
+          .prepare(
+            `SELECT digest, kind, body FROM orchestration_event_content
            WHERE thread_id = ? AND digest IN (${slice.map(() => '?').join(',')})`,
-        )
-        .all(threadId, ...slice) as Array<{
+          )
+          .all(threadId, ...slice),
+      ) as Array<{
         digest: string;
         kind: 'string' | 'json';
         body: string;
@@ -5472,6 +5488,7 @@ export class EventStore {
     let replayedSequence: number | undefined;
     try {
       this.reserveEventAppendWriter();
+      this.retention.restore(event.threadId);
       coCommit?.();
       // A participant that swallowed an error SQLite answered by rolling
       // back the whole transaction (SQLITE_FULL, IOERR, NOMEM) returns into
@@ -7856,6 +7873,7 @@ export class EventStore {
     let absent: boolean;
     try {
       this.reserveEventAppendWriter();
+      this.retention.restore(event.threadId);
       nextSequence = this.nextSequence(event.threadId);
       globalSequence = this.nextGlobalSequence();
       const result = this.db
@@ -8109,14 +8127,16 @@ export class EventStore {
     const payload = omitTranscriptBodies
       ? "CASE WHEN json_valid(payload) THEN json_remove(payload, '$.prompt', '$.attachments', '$.outputText', '$.delta') ELSE payload END"
       : 'payload';
-    const rows = this.readStatement(
-      `SELECT ${payload} AS payload FROM orchestration_events WHERE thread_id = ?
+    const rows = this.retention.read(threadId, (db) =>
+      (db === this.db ? this.readStatement.bind(this) : db.prepare.bind(db))(
+        `SELECT ${payload} AS payload FROM orchestration_events WHERE thread_id = ?
        ${methods ? `AND (method IN (${methods.map(() => '?').join(', ')}) ${includeLatest ? 'OR sequence = (SELECT MAX(sequence) FROM orchestration_events WHERE thread_id = ?)' : ''})` : ''}
        ORDER BY sequence ASC`,
-    ).all(
-      threadId,
-      ...(methods ?? []),
-      ...(methods && includeLatest ? [threadId] : []),
+      ).all(
+        threadId,
+        ...(methods ?? []),
+        ...(methods && includeLatest ? [threadId] : []),
+      ),
     ) as Array<{ payload: string }>;
     return rows.map(({ payload }) => {
       const event = JSON.parse(payload);
@@ -8323,8 +8343,9 @@ export class EventStore {
     threadId: string,
     clock: 'provider' | 'observation' = 'provider',
   ): CanonicalRuntimeEvent[] {
-    const rows = this.readStatement(
-      `SELECT CASE
+    const rows = this.retention.read(threadId, (db) =>
+      (db === this.db ? this.readStatement.bind(this) : db.prepare.bind(db))(
+        `SELECT CASE
          WHEN method = 'turn.started' THEN json_remove(payload, '$.prompt', '$.attachments', '$.metadata')
          WHEN method = 'turn.completed' THEN json_remove(payload, '$.outputText')
          WHEN method = 'tool.completed' THEN json_remove(payload, '$.output', '$.result', '$.images', '$.attachments', '$.metadata')
@@ -8340,7 +8361,8 @@ export class EventStore {
          OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1)
          OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? AND provider != 'station-agent' LIMIT 1))
        ORDER BY sequence ASC`,
-    ).all(threadId, threadId, threadId) as Array<{
+      ).all(threadId, threadId, threadId),
+    ) as Array<{
       payload: string;
       observed_at: string | null;
     }>;
@@ -8354,12 +8376,16 @@ export class EventStore {
 
   listEvents(threadId?: string): PersistedRuntimeEvent[] {
     const rows = threadId
-      ? this.readStatement(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
+      ? this.retention.read(threadId, (db) =>
+          (db === this.db
+            ? this.readStatement.bind(this)
+            : db.prepare.bind(db))(
+            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
              FROM orchestration_events
              WHERE thread_id = ?
              ORDER BY sequence ASC`,
-        ).all(threadId)
+          ).all(threadId),
+        )
       : this.readStatement(
           `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
              FROM orchestration_events
@@ -9397,15 +9423,17 @@ export class EventStore {
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw new Error('turn event limit must be a positive integer');
     }
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.retention
+      .read(threadId, (db) =>
+        db
+          .prepare(
+            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
          FROM orchestration_events WHERE thread_id = ? AND turn_id = ?
          ORDER BY sequence ASC${limit === undefined ? '' : ' LIMIT ?'}`,
-        )
-        .all(threadId, turnId, ...(limit === undefined ? [] : [limit])) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+          )
+          .all(threadId, turnId, ...(limit === undefined ? [] : [limit])),
+      )
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -12750,6 +12778,9 @@ export class EventStore {
       const conversationId = 'cs.conversation_id';
       // Environment identity is server-owned, independent of the requesting client.
       const environmentId = `COALESCE((
+        SELECT environment_id FROM orchestration_retention
+        WHERE thread_id = h.thread_id AND archived_at IS NOT NULL
+      ), (
         SELECT json_extract(e.payload, '$.metadata.environmentId')
         FROM orchestration_events e
         WHERE e.thread_id = h.thread_id
@@ -12902,6 +12933,8 @@ export class EventStore {
    * events.
    */
   countEventsByThread(threadId: string): number {
+    const archived = this.retention.archivedEventCount(threadId);
+    if (archived !== undefined) return archived;
     const row = this.readStatement(
       `SELECT COUNT(*) AS c
          FROM orchestration_events
@@ -13065,16 +13098,18 @@ export class EventStore {
     threadId: string,
     limit: number,
   ): PersistedRuntimeEvent[] {
-    const rows = this.db
-      .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
+    const rows = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
          FROM orchestration_events
          WHERE thread_id = ?
          ORDER BY sequence DESC
          LIMIT ?`,
-      )
-      .all(threadId, limit) as any[];
-    return rows.reverse().map((row: any) => this.mapEventRow(row));
+        )
+        .all(threadId, limit),
+    );
+    return rows.reverse().map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -13208,7 +13243,22 @@ export class EventStore {
   }
 
   findSessionOwnerUserId(threadId: string): string | undefined {
-    return querySessionOwner(this.db, threadId);
+    // SQLite short-circuits the marker probe when the hot index finds an owner.
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE((${SESSION_OWNER_SQL}), (
+           SELECT 1 FROM orchestration_retention
+           WHERE thread_id = ?1 AND archived_at IS NOT NULL
+         )) AS owner_or_archived`,
+      )
+      .get(threadId);
+    const ownerOrArchived = row?.owner_or_archived;
+    if (typeof ownerOrArchived === 'string') return ownerOrArchived;
+    if (ownerOrArchived !== 1) return undefined;
+
+    return this.retention.read(threadId, (db) =>
+      querySessionOwner(db, threadId),
+    );
   }
 
   /**
@@ -13223,9 +13273,10 @@ export class EventStore {
     ownerUserId?: string;
     unattributedAgent: boolean;
   } {
-    const row = this.db
-      .prepare(
-        `SELECT
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT
            (SELECT json_extract(payload, '$.metadata.userId')
               FROM orchestration_events
              WHERE thread_id = ?1
@@ -13240,10 +13291,9 @@ export class EventStore {
                AND json_valid(payload)
                AND json_extract(payload, '$.metadata.${SESSION_OWNER_ATTRIBUTION_METADATA_KEY}') = '${UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION}'
                AND method IN ('session.started', 'session.configured')) AS unattributed`,
-      )
-      .get(threadId) as
-      | { user_id?: unknown; unattributed?: number }
-      | undefined;
+        )
+        .get(threadId),
+    ) as { user_id?: unknown; unattributed?: number } | undefined;
     return {
       ...(typeof row?.user_id === 'string' ? { ownerUserId: row.user_id } : {}),
       unattributedAgent: row?.unattributed === 1,
@@ -13374,6 +13424,7 @@ export class EventStore {
     threadId: string,
     options: { afterSequence: number; limit: number },
   ): PersistedRuntimeEventPage {
+    this.restoreArchivedConversation(threadId);
     // #5077: the page and the thread's high water come from one read
     // snapshot, so no event in the page can lie above the reported bound.
     const owned = !this.db.isTransaction;
@@ -13636,6 +13687,7 @@ export class EventStore {
     threadId: string,
     options: { cursor?: string; turnLimit: number; direction?: 'newest' },
   ): PersistedRuntimeEventWindow {
+    this.restoreArchivedConversation(threadId);
     if (requestsNewestWindow(options))
       return this.listNewestEventWindow([threadId], options);
     const cursor = decodeEventWindowCursor(options.cursor, threadId);
@@ -13881,6 +13933,7 @@ export class EventStore {
     threadIds: readonly string[],
     options: { cursor?: string; turnLimit: number; direction?: 'newest' },
   ): PersistedRuntimeEventWindow {
+    if (threadIds[0]) this.restoreArchivedConversation(threadIds[0]);
     if (requestsNewestWindow(options))
       return this.listNewestEventWindow(threadIds, options);
     const ids = [...threadIds];
@@ -18370,6 +18423,156 @@ export class EventStore {
     return this.recoverySql;
   }
 
+  restoreArchivedConversation(threadId: string): void {
+    if (
+      !this.conversationSessionIds(threadId).some((id) =>
+        this.retention.isArchived(id),
+      )
+    )
+      return;
+    writeTransaction(this.db, 'restore_conversation_archive', () => {
+      this.reserveEventAppendWriter();
+      for (const id of this.conversationSessionIds(threadId))
+        this.retention.restore(id);
+    });
+  }
+
+  pruneConversationArchiveCopies(): void {
+    if (!this.db.isTransaction) this.retention.prune();
+  }
+
+  isConversationMaintenanceIdle(): boolean {
+    if (
+      this.storeClosed ||
+      this.db.isTransaction ||
+      this.backgroundWriteTails.size
+    )
+      return false;
+    const last = this.db
+      .prepare(
+        'SELECT observed_at FROM orchestration_events ORDER BY global_sequence DESC LIMIT 1',
+      )
+      .get();
+    if (
+      typeof last?.observed_at === 'string' &&
+      Date.now() - Date.parse(last.observed_at) < 60_000
+    )
+      return false;
+    return !this.db
+      .prepare(
+        "SELECT 1 FROM orchestration_turn_boundaries WHERE state IN ('lifecycle', 'reserved', 'prepared', 'invoking', 'accepted') LIMIT 1",
+      )
+      .get();
+  }
+
+  runConversationRetention(input: {
+    days: number;
+    now: number;
+    runtimeBlocked: (threadId: string) => boolean;
+    onMoved?: Parameters<ConversationRetention['run']>[0]['onMoved'];
+  }) {
+    return this.retention.run({
+      ...input,
+      lineage: (threadId) => ({
+        conversationId:
+          this.conversationForSession(threadId)?.conversationId ?? threadId,
+        members: this.conversationSessionIds(threadId),
+      }),
+      blocked: (threadId) =>
+        input.runtimeBlocked(threadId) || this.archiveBlocked(threadId),
+    });
+  }
+
+  private archiveBlocked(threadId: string): boolean {
+    if (this.backgroundWriteTails.has(threadId)) return true;
+    const conversationId =
+      this.conversationForSession(threadId)?.conversationId ?? threadId;
+    if (
+      this.db
+        .prepare(
+          `SELECT 1 FROM delegation_result_deliveries
+       WHERE state IN ('pending', 'claimed') AND
+         (parent_conversation_id = ?1 OR child_conversation_id = ?1 OR child_session_id = ?2)
+       LIMIT 1`,
+        )
+        .get(conversationId, threadId)
+    )
+      return true;
+    if (this.readProjectTaskRoomExecutionBinding(threadId)) return true;
+    if (this.listOpenRequestIdsByThreads([threadId]).get(threadId)?.length)
+      return true;
+    if (
+      this.db
+        .prepare(
+          `SELECT 1 FROM orchestration_turn_boundaries WHERE thread_id = ? AND state != 'settled' LIMIT 1`,
+        )
+        .get(threadId)
+    )
+      return true;
+    const session = this.readSessionByThread(threadId);
+    if (!session) return true;
+    if (this.retention.isArchived(threadId)) return false;
+    if (session.ephemeral || session.controlMode === 'read-only-attached')
+      return true;
+    const events = this.listSessionLifecycleInputs(threadId);
+    if (
+      activeTurnIdForEvents(events) ||
+      !isSessionLifecycleStateAtRest(
+        projectSessionLifecycle({ session, events }).lifecycleState,
+      )
+    )
+      return true;
+    if (
+      this.listEventPayloads(
+        threadId,
+        ['session.started', 'session.configured'],
+        false,
+        true,
+      ).some(
+        (event) =>
+          (event.method === 'session.started' ||
+            event.method === 'session.configured') &&
+          (event.metadata?.pinned === true ||
+            event.metadata?.status === 'pinned' ||
+            typeof event.metadata?.taskId === 'string'),
+      )
+    )
+      return true;
+
+    const children = this.ownedSessionActivities([threadId]).get(threadId);
+    if (children?.runningChildCount || children?.pendingStopCount) return true;
+    // Background-boundary and remote delegates are outside the foreground
+    // ownership fold. Require positive settlement for those children too.
+    if (
+      this.db
+        .prepare(
+          `SELECT 1 FROM orchestration_session_ownership edge
+         LEFT JOIN provider_session_state child ON child.thread_id = edge.child_session_id
+         WHERE edge.parent_session_id = ?1 AND edge.background_boundary = 1
+           AND (child.status IS NULL OR child.status NOT IN ('closed', 'dead'))
+       UNION ALL
+       SELECT 1 FROM delegation_result_owners owner
+         LEFT JOIN provider_session_state child
+           ON child.thread_id = COALESCE(
+             (SELECT session_id FROM orchestration_conversation_sessions
+                WHERE conversation_id = owner.child_conversation_id ORDER BY ordinal DESC LIMIT 1),
+             owner.child_conversation_id)
+         WHERE owner.parent_conversation_id = ?2 AND
+           (child.status IS NULL OR child.status NOT IN ('closed', 'dead'))
+       LIMIT 1`,
+        )
+        .get(threadId, conversationId)
+    )
+      return true;
+
+    const reports =
+      this.listChildWorkHistoryForThreads([threadId]).get(threadId) ?? [];
+    return hasRunningChildWorkFromHistory(
+      threadId,
+      reports.map((event) => event.payload),
+    );
+  }
+
   /**
    * #2312: every Session in `threadId`'s conversation lineage, `threadId`
    * included, sorted. A thread with no lineage row is its own conversation.
@@ -18464,6 +18667,8 @@ export class EventStore {
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      this.retention.restore(threadId);
+      this.retention.forget(threadId);
       this.createSkillExperienceSnapshots().deleteThread(threadId);
       const owned = new Set([
         threadId,
@@ -18751,6 +18956,14 @@ export class EventStore {
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
+    }
+    try {
+      this.retention.pruneThread(threadId);
+    } catch (error) {
+      logger.warn('Conversation archive cleanup deferred', {
+        threadId,
+        error: errorMessage(error),
+      });
     }
     for (const notify of committed) {
       try {

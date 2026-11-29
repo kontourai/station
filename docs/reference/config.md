@@ -257,6 +257,42 @@ ctime, to recover silent armed watchers and mtime-preserving rewrites. Setting
 also start it immediately. Poll observations can lag by five seconds plus
 event-loop delays; foreground config reads still check the current signature.
 
+## Conversation database retention
+
+Set `STATION_CONVERSATION_RETENTION_DAYS` in the Station server's environment
+and restart it to change the inactivity window. The default is **30 days**.
+The setting accepts integers from **1 to 3650**. An invalid value prevents
+the pass and is reported in the server log. The **Conversation database
+retention** Feature Preview is off by default and offered on personal Stations.
+
+Station checks once a minute. A pass scans up to 64 candidates and moves at
+most 24 conversations, 100,000 rows and 64 MiB of event and content payloads.
+During the preview, a conversation that exceeds 64 MiB or 100,000 rows stays
+in the hot database. Activity in any execution Session keeps the whole
+conversation hot. Open turns,
+running children, unresolved requests and approvals, pinned sessions, Task
+bindings, and pending or claimed delegation results also keep it hot.
+Pinned Session Board widgets also keep the Session hot.
+
+Conversation history and its titles stay in the hot database. Canonical event
+and spilled content rows are stored in
+`<STATION_HOME>/data/orchestration.sqlite.archive.sqlite`. Keep both databases
+together when backing up or moving an inactive Station home. Use a version
+that supports the archive when reopening that home. The existing
+attachment blob policy still applies to separately stored attachments.
+
+Windowed usage reports and message-search drilldowns read only hot rows.
+Archived conversations are missing from both until reopened. Retention copies
+`tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently.
+
+Compaction runs in an idle window. SQLite can need twice the hot database size
+in free space for the one-time conversion to incremental auto-vacuum. Station
+defers the conversion if disk space or write access is unavailable, bounds
+each worker to five minutes, and runs incremental vacuum and a WAL truncate
+checkpoint on later idle passes. The server log records committed moves and compaction failures.
+
 ## Delegated child start deadline
 
 Set `STATION_DELEGATED_START_DEADLINE_MS` in the Station server's environment
