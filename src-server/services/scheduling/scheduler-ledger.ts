@@ -113,16 +113,19 @@ export interface StoredSchedulerJob {
 const PAUSE_REASON_MAX_CHARS = 300;
 
 /**
- * The one failure the `count` newest failed occurrences share: each
- * occurrence's newest attempt, compared as recorded. Absent when they differ
- * or one recorded nothing, because then no single reason is true of them all.
+ * How the `count` newest failed occurrences ended, each occurrence's newest
+ * attempt compared as recorded. `shared` is the one reason they all recorded;
+ * `differed` is true only when every one recorded a reason and they were not
+ * all the same. A run that recorded nothing makes both false: then nothing
+ * shows they agreed or differed.
  */
-function sharedFailureReason(
+function failureReasons(
   runs: readonly SchedulerLogEntry[],
   count: number,
-): string | undefined {
+): { shared?: string; differed: boolean } {
   const decided = new Set<string>();
   const reasons = new Set<string>();
+  let missing = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     if (decided.size === count) break;
     const run = runs[index]!;
@@ -130,11 +133,15 @@ function sharedFailureReason(
     const occurrence = runOccurrenceId(run);
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
-    reasons.add(run.error?.trim() ?? '');
+    const reason = run.error?.trim() ?? '';
+    if (reason) reasons.add(reason);
+    else missing = true;
   }
+  if (missing || decided.size < count) return { differed: false };
   const [only] = reasons;
-  if (reasons.size !== 1 || !only) return undefined;
-  return only.slice(0, PAUSE_REASON_MAX_CHARS);
+  if (reasons.size === 1 && only)
+    return { shared: only.slice(0, PAUSE_REASON_MAX_CHARS), differed: false };
+  return { differed: reasons.size > 1 };
 }
 
 /** Why a targeted occurrence was recorded missed instead of run. */
@@ -1879,6 +1886,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           );
           if (failures < threshold) continue;
           const lastRun = runs.at(-1);
+          const reasons = failureReasons(runs, failures);
           const announcement: FatigueAnnouncement = {
             id: `${row.job_id}:${lastRun ? runOccurrenceId(lastRun) : 'none'}`,
             jobId: row.job_id,
@@ -1897,8 +1905,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           const owed = this.db
             .prepare(
               `INSERT OR IGNORE INTO scheduler_fatigue_announcements(
-                 id, job_id, job_name, failures, created_at, reason
-               ) VALUES (?, ?, ?, ?, ?, ?)`,
+                 id, job_id, job_name, failures, created_at, reason,
+                 reasons_differed
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               announcement.id,
@@ -1906,7 +1915,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               row.name,
               failures,
               new Date().toISOString(),
-              sharedFailureReason(runs, failures) ?? null,
+              reasons.shared ?? null,
+              reasons.differed ? 1 : 0,
             ) as { changes?: number };
           if (owed.changes === 1) created.push(announcement);
         }
@@ -2183,11 +2193,17 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   ): SchedulerJob['pausedItself'] {
     const row = this.db
       .prepare(
-        `SELECT failures, created_at, reason FROM scheduler_fatigue_announcements
+        `SELECT failures, created_at, reason, reasons_differed
+           FROM scheduler_fatigue_announcements
           WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`,
       )
       .get(jobId) as
-      | { failures: number; created_at: string; reason: string | null }
+      | {
+          failures: number;
+          created_at: string;
+          reason: string | null;
+          reasons_differed: number | null;
+        }
       | undefined;
     if (!row) return undefined;
     const resetMs = resetAt === undefined ? Number.NaN : Date.parse(resetAt);
@@ -2197,6 +2213,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       failures: row.failures,
       at: row.created_at,
       ...(row.reason ? { reason: row.reason } : {}),
+      // Null on a pause stored before this was recorded: unknown, so absent.
+      ...(row.reasons_differed === null
+        ? {}
+        : { reasonsDiffered: row.reasons_differed === 1 }),
     };
   }
 
@@ -4429,6 +4449,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     };
     // Pauses stored before the reason was kept have none.
     add('ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason TEXT');
+    add(
+      'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reasons_differed INTEGER',
+    );
     add('ALTER TABLE external_monitor_triggers ADD COLUMN task_id TEXT');
     add('ALTER TABLE external_monitor_triggers ADD COLUMN session_id TEXT');
     add('ALTER TABLE external_monitor_triggers ADD COLUMN turn_id TEXT');
@@ -4791,7 +4814,8 @@ const SCHEDULER_LEDGER_SCHEMA = `
     delivered_at TEXT,
     lease_until_ms INTEGER,
     lease_token TEXT,
-    reason TEXT
+    reason TEXT,
+    reasons_differed INTEGER
   );
   CREATE TABLE IF NOT EXISTS scheduler_ledger_meta (
     key TEXT PRIMARY KEY,

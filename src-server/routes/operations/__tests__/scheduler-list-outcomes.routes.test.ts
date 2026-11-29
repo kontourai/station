@@ -237,6 +237,7 @@ describe('GET /jobs paused itself', () => {
       failures: threshold,
       at: expect.any(String),
       reason: 'The turn stopped.',
+      reasonsDiffered: false,
     });
 
     await new Promise((resolve) => setTimeout(resolve, 5));

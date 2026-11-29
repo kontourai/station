@@ -35,7 +35,10 @@ const CREATOR = { userId: 'human:local:operator' };
 
 function harness(startedConversation?: string) {
   const root = makeTempDir('station-automation-');
-  const outcomes: ScheduledConversationRunOutcome['kind'][] = [];
+  // `failed-silent` is a failed turn that recorded no reason.
+  const outcomes: Array<
+    ScheduledConversationRunOutcome['kind'] | 'failed-silent'
+  > = [];
   const runs: ScheduledConversationRunInput[] = [];
   const schedule = vi.fn().mockResolvedValue(undefined);
   const scheduler = new BuiltinScheduler({
@@ -47,6 +50,8 @@ function harness(startedConversation?: string) {
         if (startedConversation)
           input.onConversationStarted(startedConversation);
         const kind = outcomes.shift() ?? 'completed';
+        if (kind === 'failed-silent')
+          return { kind: 'failed', error: '', conversationId: 'chat-1' };
         return kind === 'completed'
           ? { kind, output: '{}', conversationId: 'chat-1' }
           : kind === 'failed'
@@ -952,6 +957,48 @@ describe('the reason an automation paused itself', () => {
     expect(paused).not.toHaveProperty('reason');
   });
 
+  test('five failures with differing reasons store that they differed, and a resume clears it', async () => {
+    const h = harness();
+    await pausedDigest(h, [
+      'failed',
+      'indeterminate',
+      'failed',
+      'indeterminate',
+      'failed',
+    ]);
+    expect((await h.job()).pausedItself).toMatchObject({
+      failures: threshold,
+      reasonsDiffered: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    expect((await h.job()).pausedItself).toBeUndefined();
+  });
+
+  test('runs that agree, or that recorded no reason, are stored as not differing', async () => {
+    const same = harness();
+    await pausedDigest(same);
+    expect((await same.job()).pausedItself).toMatchObject({
+      reason: 'The run’s turn stopped.',
+      reasonsDiffered: false,
+    });
+    // One of the five recorded nothing: nothing shows they differed.
+    const silent = harness();
+    await pausedDigest(silent, [
+      'failed',
+      'failed',
+      'failed-silent',
+      'failed',
+      'indeterminate',
+    ]);
+    const paused = (await silent.job()).pausedItself;
+    expect(paused).toMatchObject({
+      failures: threshold,
+      reasonsDiffered: false,
+    });
+    expect(paused).not.toHaveProperty('reason');
+  });
+
   test('a ledger created before reasons were kept gains the column and keeps its pause', async () => {
     const root = makeTempDir('station-automation-old-pause-');
     const { DatabaseSync } = await import('node:sqlite');
@@ -973,6 +1020,8 @@ describe('the reason an automation paused itself', () => {
         kind: 'available',
         value: [{ id: 'old', failures: 5 }],
       });
+      // An old pause reads as unknown, never as "they agreed".
+      expect(ledger.listViews().kind).toBe('available');
     } finally {
       ledger.close();
     }
@@ -984,6 +1033,7 @@ describe('the reason an automation paused itself', () => {
           .all() as Array<{ name: string }>
       ).map((column) => column.name);
       expect(columns).toContain('reason');
+      expect(columns).toContain('reasons_differed');
     } finally {
       after.close();
     }
