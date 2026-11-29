@@ -5217,6 +5217,14 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
+For the operator in person only (the authority New Project's own form needs;
+a read-only paired credential, an agent and Station's internal principal are
+not), an entry also carries `isGitRepository`: true when its `.git` is a real
+directory holding `HEAD` or a worktree's `gitdir:` file, false when it is
+not, and absent for folders past the first 500 of a wide listing. A symlink
+named `.git` is never followed. Every other caller gets the listing exactly
+as above.
+
 | Status | Error | Cause |
 | --- | --- | --- |
 | 404 | `Folder not found` | Missing path |
