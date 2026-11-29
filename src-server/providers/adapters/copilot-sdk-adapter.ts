@@ -202,6 +202,12 @@ interface ActiveTurn {
   messageId?: string;
   /** An interrupt was asked for: an aborted idle ends the turn even unechoed. */
   interruptRequested: boolean;
+  /**
+   * The finish reason the runtime reported for the root agent's latest model
+   * call (`assistant.usage`'s `finishReason`, in the OpenAI vocabulary). A
+   * turn whose last call ended `length` stopped at the output limit.
+   */
+  lastFinishReason?: string;
   settled: Promise<void>;
   settle: () => void;
 }
@@ -820,6 +826,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       }
       return;
     }
+    if (event.type === 'assistant.usage' && active && !event.agentId)
+      active.lastFinishReason = event.data.finishReason;
     for (const body of record.translator.translate(event, {
       threadId,
       turnId,
@@ -874,7 +882,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           : {
               method: 'turn.completed',
               turnId: active.turnId,
-              finishReason: 'stop',
+              finishReason:
+                active.lastFinishReason === 'length' ? 'max-tokens' : 'stop',
             },
       );
     }
