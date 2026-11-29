@@ -637,7 +637,6 @@ export function createConfigRoutes(
           403,
         );
       }
-      }
       // The first-run record is a TRANSITION, not a setting (review M1), and
       // a first-signed-in default for new chats is recorded once. Left on
       // this route either rule could be skipped: an `orchestration:operate`
