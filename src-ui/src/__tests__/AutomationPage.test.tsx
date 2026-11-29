@@ -516,6 +516,15 @@ describe('the log and the strip', () => {
       '',
       `/automations/digest?run=${encodeURIComponent('schedule:built-in:digest:f2')}`,
     );
+    const second = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f2',
+      ),
+    );
+    second.unmount();
+    // The log id alone, for a run that recorded no output of its own.
+    window.history.replaceState({}, '', '/automations/digest?run=f2-1');
     render(<AutomationPage name="digest" />);
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('data-run-id')).toBe(
