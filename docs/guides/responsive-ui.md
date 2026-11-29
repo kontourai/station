@@ -50,8 +50,7 @@ by themselves produce a complete visual dialog.
   media query;
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
-- the phone-sheet drag handle, behind the Sheet gestures device preview
-  (see [Sheet drag handle](#sheet-drag-handle)).
+- the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
 
 Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
@@ -99,7 +98,7 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-With the Sheet gestures developer preview on, a phone-width surface renders a
+A phone-width surface renders a
 drag handle centred over its panel's top edge
 ([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
 snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
@@ -541,7 +540,7 @@ Android device.
 
 ### Chat list swipe actions
 
-The Sheet gestures device preview also enables a left swipe on touch inbox rows
+The Swipe actions device preview enables a left swipe on touch inbox rows
 in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the

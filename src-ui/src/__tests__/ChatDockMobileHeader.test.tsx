@@ -1,4 +1,7 @@
-import { ChildChatPresentationContext } from '../components/chat-dock/ChildChatNavigationContext';
+import {
+  ChildChatPresentationContext,
+  type ChildChatTarget,
+} from '../components/chat-dock/ChildChatNavigationContext';
 /**
  * @vitest-environment jsdom
  */
@@ -139,6 +142,8 @@ function renderHeader(
     hasConversation?: boolean;
     inboxActive?: boolean;
     childTrail?: string;
+    /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
+    childTitle?: string;
     reportedStart?: string;
   } = {},
 ) {
@@ -147,7 +152,16 @@ function renderHeader(
     <ChildChatPresentationContext.Provider
       value={
         overrides.childTrail
-          ? { trail: overrides.childTrail, pane: null }
+          ? {
+              trail: overrides.childTrail,
+              pane: null,
+              currentChild: overrides.childTitle
+                ? ({
+                    title: overrides.childTitle,
+                    threadId: 'child-thread',
+                  } as ChildChatTarget)
+                : undefined,
+            }
           : null
       }
     >
@@ -774,4 +788,25 @@ test('Inbox title takes precedence over an open child breadcrumb', () => {
     screen.getByText('Chats', { selector: '.chat-dock__mobile-title' }),
   ).toBeTruthy();
   expect(screen.queryByText('Parent / Child')).toBeNull();
+});
+
+test('a subagent on screen says whose it is under its title, in place of the agent line', () => {
+  renderHeader({
+    agentIdentity: { name: 'Codex', slug: 'codex' },
+    childTrail: 'Survey the repo',
+    childTitle: 'Survey the repo',
+  });
+  expect(
+    document.querySelector('.chat-dock__mobile-child-origin')?.textContent,
+  ).toBe('Subagent of New chat');
+  // The parent's agent line would name the wrong chat's agent here.
+  expect(document.querySelector('.chat-dock__mobile-eyebrow')).toBeNull();
+});
+
+test('without a subagent on screen there is no origin line', () => {
+  renderHeader({ agentIdentity: { name: 'Codex', slug: 'codex' } });
+  expect(document.querySelector('.chat-dock__mobile-child-origin')).toBeNull();
+  expect(
+    document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+  ).toContain('Codex');
 });

@@ -412,7 +412,7 @@ the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
 Enabling it also reveals six independent previews: **Flow delivery preview**,
-**Veritas readiness preview**, **Trust preview**, **Sheet gestures preview**,
+**Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, and **Inbox row actions preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
@@ -424,18 +424,12 @@ the Station-wide Feature previews above.
 metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
 shelf at the top of Chats (saved per authority on this browser).
 
-**Sheet gestures preview** adds a drag handle to the top edge of sheets that
-open from the bottom of a phone-width screen. Drag it up to expand the sheet to
-nearly full height, drag it down to close the sheet, or tap it to switch
-between the two heights. Closing this way is the same as choosing the sheet's
-close button. Confirmation prompts and sheets that cannot be dismissed get no
-handle, and the handle can only be dragged with touch or a pointer; the close
-button and Escape still close every sheet.
-
-The same preview lets you swipe a conversation left in the inbox to reveal
+**Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.
 Swiping reveals the controls; tap one to act. Swipe right to hide them.
-The row’s Details menu offers the same actions with the preview off.
+The row’s Details menu offers the same actions with the preview off. On a
+phone, the same swipe on a notification in the bell panel reveals its
+available actions.
 
 **Station routes preview** adds **Routes** to the Devices page: every address
 this device reaches the current Station on, which one is in use, which failed

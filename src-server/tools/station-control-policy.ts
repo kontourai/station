@@ -1474,7 +1474,7 @@ const REFUSAL_MESSAGES: Record<StationControlRefusalCode, string> = {
   station_control_route_unmapped:
     'No station-control tool reaches this Station route, so Station refuses it for internal callers.',
   station_control_posture_not_allowed:
-    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode, else the Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
+    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode; a new delegated task starts at your own chat's approval level, and any other new Session at its Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
   // The copy when the reason is not known (the spawn-side recheck, whose
   // refusal crosses the dispatch as a code only).
   station_control_network_restricted:

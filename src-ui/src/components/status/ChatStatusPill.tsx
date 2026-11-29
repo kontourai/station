@@ -137,6 +137,7 @@ export function ChatStatusPill({
   onRepair,
   onResync,
   onRecoveryFocus,
+  onOpenAgents,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -149,6 +150,12 @@ export function ChatStatusPill({
   onResync?: () => void;
   /** Focus the recovered composer without changing its write permission. */
   onRecoveryFocus?: () => boolean;
+  /**
+   * Opens this chat's Agents list (the pane beside the chat, or its phone
+   * sheet). With it, a pill naming running agents opens that list rather
+   * than its own popover, so there is one list of agent work.
+   */
+  onOpenAgents?: () => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
@@ -240,6 +247,7 @@ export function ChatStatusPill({
       ? runningChildren
       : undefined;
   const hasDetails = !!children || hasCheckBack;
+  const opensAgents = !!children && !!onOpenAgents;
   const shownAction = hasDetails ? 'details' : shown?.action;
   useEffect(() => {
     if (shownAction !== 'details') setExpanded(false);
@@ -320,6 +328,7 @@ export function ChatStatusPill({
     if (current.action === 'reveal-approval') onRevealApproval?.();
     else if (current.action === 'repair') onRepair?.();
     else if (current.action === 'resync') onResync?.();
+    else if (opensAgents) onOpenAgents?.();
     else if (shownAction === 'details') setExpanded((open) => !open);
   };
   const actionable = Boolean(
@@ -412,11 +421,17 @@ export function ChatStatusPill({
                       ? `${current.label} — repair the connection`
                       : current.action === 'resync'
                         ? `${current.label} — resync this conversation`
-                        : hasCheckBack && current.kind === 'waiting'
-                          ? `Waiting · ${checkBack?.nextTime}`
-                          : current.label
+                        : opensAgents
+                          ? `${current.label} — open Agents`
+                          : hasCheckBack && current.kind === 'waiting'
+                            ? `Waiting · ${checkBack?.nextTime}`
+                            : current.label
                 }
-                aria-expanded={shownAction === 'details' ? expanded : undefined}
+                aria-expanded={
+                  shownAction === 'details' && !opensAgents
+                    ? expanded
+                    : undefined
+                }
                 aria-controls={
                   shownAction === 'details' && expanded ? detailsId : undefined
                 }

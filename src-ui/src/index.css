@@ -1184,7 +1184,7 @@ button:hover:where(:not(:disabled)) {
    global reset in tokens.css (animation-duration 0.01ms, iteration-count 1)
    fully collapses it — see mobile-css-ratchet on page-local at-rules. */
 
-/* Sheet gestures device preview (useResponsiveSheetGesture). The handle is a
+/* The phone-sheet drag handle (useResponsiveSheetGesture). The handle is a
    sibling of the panel, fixed by the hook over the panel's top edge: a
    44px-tall hit area reaching 28px above the panel, with the grip drawn just
    inside it. `touch-action: none` keeps Android from claiming the touch as a
