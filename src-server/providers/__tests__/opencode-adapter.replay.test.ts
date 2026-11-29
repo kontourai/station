@@ -57,6 +57,7 @@ import {
   openCodeAskFitsTool,
 } from '../adapters/opencode-serve-session.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { summarizeAdapterTurns } from './adapter-cut-off-summary.js';
 import {
   loadOpenCodeFixture,
   type OpenCodeReplayRecord,
@@ -330,6 +331,44 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         modelId: 'mock-1',
         assistantMessageId: 'msg_1d71adc1f001pAM06JQG2JhsQi',
       },
+    });
+    expect(h.replay.misses).toEqual([]);
+  });
+
+  // The recorded basic turn with its one model step reporting what the engine
+  // reports for a reply it cut off at the output limit (`finish: "length"`,
+  // the `session.step.ended` enum in the 2.3.0 OpenAPI document).
+  test('a turn whose last step the engine ended at the output limit completes as max-tokens', async () => {
+    const h = await setup({
+      scenario: 'basic',
+      rewrite: (record) =>
+        record.event?.type === 'session.step.ended'
+          ? {
+              ...record,
+              event: {
+                ...record.event,
+                data: {
+                  ...record.event.data,
+                  finish: 'length',
+                  rawFinish: 'length',
+                },
+              },
+            }
+          : record,
+    });
+    await h.start();
+    const { turnId } = await h.adapter.sendTurn({
+      threadId: 'thread-1',
+      input: 'hello basic',
+    });
+    const completed = await h.waitFor(completedFor(turnId));
+    expect(completed).toMatchObject({
+      finishReason: 'max-tokens',
+      outputText: 'mock reply: hello basic',
+    });
+    expect(summarizeAdapterTurns('opencode', 'thread-1', h.events)).toEqual({
+      lastTurnCutOff: 'max-tokens',
+      word: 'Cut off',
     });
     expect(h.replay.misses).toEqual([]);
   });
