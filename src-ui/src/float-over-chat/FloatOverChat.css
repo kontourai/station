@@ -279,9 +279,25 @@
 }
 
 .float-over-chat__resize--southwest {
-  bottom: -8px;
+  bottom: -4px;
   cursor: nesw-resize;
-  left: -8px;
+  height: 28px;
+  left: -4px;
+  width: 28px;
+}
+
+.float-over-chat__resize--southwest::after {
+  background: var(--background);
+  border-bottom: 2px solid var(--foreground);
+  border-left: 2px solid var(--foreground);
+  border-radius: 2px;
+  bottom: 7px;
+  content: "";
+  height: 11px;
+  left: 7px;
+  pointer-events: none;
+  position: absolute;
+  width: 11px;
 }
 
 .float-over-chat__resize--southeast {
