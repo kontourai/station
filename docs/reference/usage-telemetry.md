@@ -11,11 +11,12 @@ destinations differ, no option is selected and **Save choice** is disabled until
 an option is chosen. **See exactly what is sent** opens what Anonymous usage
 counts include. **Save choice** saves the choice, then records the notice. The
 × closes the card and decides nothing: it records no notice and writes no
-choice, so anonymous counts stay paused until a choice is saved there or in
-Settings → Privacy & sharing, and the card says so while no notice has been
-shown. All the browser keeps is that the card was closed. The card is shown once
-on a new Station's Home, even when the notice was already printed to the log (a
-log line does not count as seen), and on any other Home only while a notice for
+choice, so where no notice has been recorded, anonymous counts stay paused until
+a choice is saved there or in Settings → Privacy & sharing, and the card says so.
+A start from a terminal records its printed notice, which already allows counts.
+All the browser keeps is that the card was closed. The card is shown once
+on a new Station's Home, even when the notice was already printed to the log (the
+card is still shown), and on any other Home only while a notice for
 the current wording is outstanding. Settings → Privacy & sharing uses the same
 labels:
 
@@ -53,15 +54,14 @@ are excluded from first run. Their separate controls, existing built-in choices,
 connection details and local history live in the collapsed **Advanced** section.
 Advanced retains independent choices and the same three option labels. Importing a `full` setting does not acknowledge unseen details. Settings requires an explicit Detailed choice bound to the displayed revision before it creates that acknowledgement; a changed revision requires choosing Detailed again.
 
-**Not now**, close, Escape and backdrop dismissal preserve the existing setting
-(the new-install default is `lite`). Merely displaying the dialog, even past
+Closing the card preserves the existing setting (the new-install default is
+`lite`) and records nothing. Merely displaying the card, even past
 its ten-second send interval, records nothing and does not enable daily counts.
-A notice is recorded only after an interaction with the visibly presented
-surface: Save choice, Not now, close, Escape or backdrop dismissal. Save first
+A notice is recorded only by Save choice on the visibly presented card. Save first
 persists the chosen preference, then records the displayed notice revision;
 saving Don't share therefore cannot temporarily enable a count. Closing during
 a pending Save does not record early; that save owns the notice after persistence.
-Dismissal closes immediately. A visible-notice write can complete afterward.
+Closing never writes a notice.
 A usage-sharing-only save applies through the Station settings store without
 waiting for Agent configuration or nearby discovery.
 A failed choice
@@ -75,7 +75,7 @@ DNT still refuses notice writes. CLI/headless starts are unchanged: printing
 the notice counts as showing it. Under a managed policy with `limits.telemetry:
 false`, neither `station start` nor a headless server prints the notice or
 records it as shown. A status fetch alone never records presentation. A current
-notice prevents another prompt on remount; a changed notice revision prompts
+notice means the card is not shown on a Home with work; a changed notice revision shows it
 again. Off remains available in Settings. Resetting Station settings preserves
 sharing choices.
 
@@ -159,7 +159,7 @@ leaving it unset preserves the empty constant. A build address under
 `/v1/lite/` only receives Lite daily counts and fixed-choice feedback.
 The existing Full acknowledgement covers operator only. Author Full requires a
 separate receipt bound to Kontour, the current inventory and the displayed
-build destination. The shared dialog and Settings save each required acknowledgement before
+build destination. The shared choice (Home's card) and Settings save each required acknowledgement before
 changing either built-in preference to Full. A refusal prevents the preference
 write; an acknowledgement for one destination never authorizes the other.
 
@@ -247,7 +247,7 @@ acknowledgements were reset because the earlier lede overstated anonymity; the
 accurate pseudonymous disclosure must be acknowledged again before Full resumes.
 Under DNT, the disclosure offers Off, Lite, and Full saves without writing an
 acknowledgement. Full saved this way remains pending; after DNT is removed the
-dialog appears again and sends nothing until Full is allowed. The acknowledgement
+card appears again on Home and sends nothing until Full is allowed. The acknowledgement
 API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).

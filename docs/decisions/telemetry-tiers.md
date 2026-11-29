@@ -384,30 +384,9 @@ tier-lowering reasons. DNT permits neither path.
 
 ### Usage sharing presentation
 
-A card under the Home composer presents Anonymous usage counts (the default),
-Don't share, and Detailed usage to help improve Station, with the setting now in
-force selected (nothing is selected while the two destinations differ). It covers
-Kontour and a configured additional endpoint together; plugin destinations remain
-outside first-run. It is the first card of Home's one slot, ahead of the offer to
-import Codex prompts and the tip about apps. It is shown on a Home with nothing
-in it yet, once per browser for each Station, whether or not a notice was already
-printed to the log (a log line does not count as seen), and on any other Home
-only while a notice for the current wording is still outstanding. A paired
-device that cannot record a notice is not shown it.
+A card under the Home composer presents Anonymous usage counts (the default), Don't share, and Detailed usage to help improve Station, with the setting now in force selected (nothing is selected while the two destinations differ). It covers Kontour and a configured additional endpoint together; plugin destinations remain outside first-run. It is the first card of Home's one slot, ahead of the offer to import Codex prompts and the tip about apps. On a Home with nothing in it yet it is shown once per browser for each Station, even when a notice was already printed to the log. On any other Home it is shown only while a notice for the current wording is outstanding. A caller that cannot record a notice, such as a QR-paired phone, is not shown it.
 
-Anonymous counts remain suppressed until a visibly presented prompt is explicitly
-acted on. Save choice is that act: it persists the choice first, then records the
-notice; Off stays blocked throughout. Closing the card with its × is not: it
-decides nothing, so it records no notice, writes no choice and sends nothing. All
-it stores is, in that browser, that this card was closed (with the notice
-revision it showed, so changed wording shows it again), and it reveals the next
-card. Until a choice is saved there or in Privacy & sharing, counts stay
-suppressed, and the card says so ("Nothing is sent until you choose") while no
-notice has been shown. Merely viewing the card or Privacy & sharing records
-nothing. Printed CLI/headless notices retain their existing shown semantics.
-Amended with the card: the first-run dialog's Closing or Not now used to record
-the shown notice, which let the default start sending on a dismissal; a
-dismissal is no longer consent.
+Anonymous counts remain suppressed until a visibly presented prompt is explicitly acted on. Save choice is that act: it persists the choice first, then records the notice; Off stays blocked throughout. Closing the card with its × is not consent: it records no notice, writes no choice and sends nothing. It stores only, in that browser, that the card was closed for that notice revision (changed wording shows it again), and it reveals the next card. While no notice has been recorded, no counts are sent until a choice is saved there or in Privacy & sharing, and the card says so. Merely viewing the card or Privacy & sharing records nothing. Printed CLI/headless notices retain their existing shown semantics, so a Station started from a terminal may already be allowed to send counts, and the card does not claim otherwise. Amended while building: the first-run dialog's close and Not now recorded the shown notice, so a dismissal let the default start sending; a dismissal is no longer consent.
 
 DNT explains that nothing is shared and that the choice applies if it is disabled;
 existing notice-write and acknowledgement restrictions still apply.

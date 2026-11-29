@@ -792,8 +792,10 @@ An agent's setup warning names that agent; other ready agents can still run.
 You can start from Home while usage sharing is still undecided. On a new
 Station, one card under the message field asks about it, with your current
 setting selected and **See exactly what is sent**. **Save choice** keeps what you
-picked. Closing the card with × decides nothing: no usage counts are sent until
-you choose, here or in **Settings → Privacy & sharing**. After it, Home can offer
+picked. Closing the card with × decides nothing and records nothing. If Station
+has not shown its usage notice yet, no usage counts are sent until you save a
+choice, here or in **Settings → Privacy & sharing**. A Station started from a
+terminal shows that notice when it starts. After it, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this
