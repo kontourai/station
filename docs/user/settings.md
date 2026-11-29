@@ -594,7 +594,7 @@ Enable **Database storage report** to see the archive alongside the hot
 database. The hot file can shrink after compaction, while the archive grows as
 it takes ownership of event and content rows. Turning retention off stops
 new moves. You can still open, continue, or delete archived conversations.
-The [configuration reference](../reference/config.md#conversation-database-retention)
+The [configuration reference](https://github.com/kontourai/station/blob/main/docs/reference/config.md#conversation-database-retention)
 covers the inactivity window and disk budget.
 
 ## Settings your organization manages

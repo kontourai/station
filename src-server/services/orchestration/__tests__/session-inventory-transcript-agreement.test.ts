@@ -236,7 +236,9 @@ describe('the Session inventory lists tool results exactly as the transcript sho
     } finally {
       store.close?.();
     }
-  });
+    // 1,000 seeded sessions take ~22-25 s locally; the 30 s default left a
+    // loaded CI shard no headroom (#5741).
+  }, 60_000);
 
   test('one call id carrying 10k events reuses its projection across pages and reads only the new late result', ({
     skip,

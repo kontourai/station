@@ -3233,8 +3233,6 @@ export class EventStore {
     // contention handling and the header persists the mode either way.
     applyWalJournalMode(this.db, { store: 'orchestration event store' });
     try {
-      // Archive cleanup relies on durable hot commits even after a restore.
-      this.db.exec('PRAGMA synchronous = FULL');
       this.db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
       this.db.exec(CANCELLATION_FENCE_SCHEMA);
       this.db.exec(OWNERSHIP_TREE_SCHEMA);
