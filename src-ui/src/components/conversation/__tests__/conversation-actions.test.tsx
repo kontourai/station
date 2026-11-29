@@ -245,8 +245,15 @@ test('slow Stop requests share one notice until both are acknowledged', async ()
       isCurrent: connection.isCurrent,
     },
   }));
-  const first = Promise.withResolvers<Response>();
-  const second = Promise.withResolvers<Response>();
+  function pendingResponse() {
+    let respond!: (response: Response) => void;
+    const promise = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    return { promise, respond };
+  }
+  const first = pendingResponse();
+  const second = pendingResponse();
   vi.stubGlobal(
     'fetch',
     vi
@@ -267,14 +274,14 @@ test('slow Stop requests share one notice until both are acknowledged', async ()
         message: expect.stringContaining('2 actions'),
       }),
     ]);
-    first.resolve(Response.json({ success: true, data: {} }));
+    first.respond(Response.json({ success: true, data: {} }));
     await stopFirst;
     expect(toastStore.getSnapshot()).toEqual([
       expect.objectContaining({
         message: expect.stringContaining('an action'),
       }),
     ]);
-    second.resolve(Response.json({ success: true, data: {} }));
+    second.respond(Response.json({ success: true, data: {} }));
     await stopSecond;
     expect(toastStore.getSnapshot()).toHaveLength(0);
   } finally {
