@@ -590,6 +590,17 @@ connects the detected engine and creates its Agent through the same find-or-crea
 route as the New Chat picker's per-row Enable, so a second device or a second
 choice adds no duplicate.
 
+**Signing in keeps the message.** **Sign in** on a Claude Code or Codex row opens a
+sheet that starts the engine's own login for its default account (the
+account-login routes with no profile reference), shows the wait, and closes by itself
+once the engine says it is signed in; the engine's own command is the by-hand way,
+and Station checks again on its own. With installed engines and none signed in,
+**Start** reads **Sign in and start**: it opens that sheet, keeps the message in the
+field, and sends it on that engine once it can run. The hint under the field says
+Station will record that engine as the default for new chats, only when none is
+stored. **Use** on an engine whose sign-in Station cannot check starts with it
+without a sign-in.
+
 **A row never claims more than Station verified.** **Signed in** appears only
 when the engine's own sign-in check says so (its met `<command>-auth`
 prerequisite). An engine that is ready but has no sign-in check Station can run
