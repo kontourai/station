@@ -80,6 +80,7 @@ export function RowMenu({
   const [position, setPosition] = useState<{
     top: number;
     left: number;
+    width: number;
   } | null>(null);
   // Marks where the menu's fixed positioning starts. Inside a transformed
   // ancestor (the phone drawer slides in with a transform) `fixed` is relative
@@ -108,13 +109,19 @@ export function RowMenu({
       setOpen(false);
       return;
     }
+    // Until it is placed the menu sits at the origin, where nothing narrows
+    // it, so this is the width its content wants. The width is then fixed:
+    // a menu placed near the right edge would otherwise shrink to the room
+    // left of its anchor (a long pull request title once went from 600px to
+    // 200px). It is capped to what the viewport can hold.
     const size = menuRef.current?.getBoundingClientRect();
     const height = size?.height ?? 0;
-    const width = size?.width ?? 0;
+    const width = Math.min(size?.width ?? 0, window.innerWidth - 16);
     const origin = originRef.current?.getBoundingClientRect();
     const toLocal = (viewport: { top: number; left: number }) => ({
       top: viewport.top - (origin?.top ?? 0),
       left: viewport.left - (origin?.left ?? 0),
+      width,
     });
     const beside = placeBeside?.()?.getBoundingClientRect();
     if (beside) {
@@ -124,7 +131,7 @@ export function RowMenu({
             8,
             Math.min(beside.top, window.innerHeight - 8 - height),
           ),
-          left: beside.right + 4,
+          left: Math.min(beside.right + 4, window.innerWidth - 8 - width),
         }),
       );
       return;
@@ -273,8 +280,12 @@ export function RowMenu({
           className="row-menu__menu"
           style={
             position
-              ? { top: position.top, left: position.left }
-              : { visibility: 'hidden' }
+              ? {
+                  top: position.top,
+                  left: position.left,
+                  width: position.width,
+                }
+              : { visibility: 'hidden', top: 0, left: 0 }
           }
           onKeyDown={onMenuKeyDown}
         >
