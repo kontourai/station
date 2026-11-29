@@ -136,6 +136,24 @@ A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
 appears there. Read-only records keep their existing limits.
+Instructions sent to that child are user messages in its transcript, not a
+separate list: the instruction panel publishes Station's recorded
+instructions and the one this device is sending
+(`components/chat/childInstructionTimeline.ts`), and the transcript places
+them. Engine transcripts carry no times, so a prompt the engine recorded with
+the same text (Codex records a steer as the child's prompt) is the one proven
+position. In recorded order, each instruction that was not refused claims the
+first later such prompt and is drawn there once, in place of the engine's
+copy; the child's task (the first prompt of a transcript read from its start)
+is never claimed. An unclaimed instruction goes just before the next claimed
+one, or after the last message. Each row carries the shared delivery note
+(delivered, Not sent, May have reached the agent; the one being sent offers
+Check and Discard) and names its sender or app only where they are not this
+viewer on this app. Station pages instructions from the first one sent, so
+**Show later instructions** sits after the transcript. A failed read of them
+keeps its Retry beside the composer. A parent card's expanded subagent, which
+has no transcript beside it, keeps the attributed **Station instructions to**
+list.
 While a child covers its parent, the parent retains its draft but publishes no
 header controls or active-reader shortcuts.
 

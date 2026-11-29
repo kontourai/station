@@ -66,23 +66,30 @@ describe('self-configuring Agent example', () => {
     expect(JSON.parse(example![1]!)).toEqual(JSON.parse(content));
   });
 
-  it('refuses the unsupported delegation block through the same loader', async () => {
+  it('loads a delegation block that only restricts, and refuses an unsupported key in it, through the same loader', async () => {
     const content = JSON.parse(
       readFileSync('examples/self-configuring-agent/agent.json', 'utf8'),
     );
     const home = makeExample('home', {
       'agents/workspace-bootstrapper/agent.json': JSON.stringify({
         ...content,
-        delegation: { maxDepth: 2 },
+        delegation: { maxDepth: 1, denyApprovals: true },
+      }),
+      'agents/allowlisted/agent.json': JSON.stringify({
+        ...content,
+        delegation: { allowedTools: ['station-control_list_agents'] },
       }),
     });
     await expect(
       loadAgentConfig(home, 'workspace-bootstrapper'),
-    ).rejects.toMatchObject({
+    ).resolves.toMatchObject({
+      delegation: { maxDepth: 1, denyApprovals: true },
+    });
+    await expect(loadAgentConfig(home, 'allowlisted')).rejects.toMatchObject({
       errors: expect.arrayContaining([
         expect.objectContaining({
           keyword: 'additionalProperties',
-          params: { additionalProperty: 'delegation' },
+          params: { additionalProperty: 'allowedTools' },
         }),
       ]),
     });
