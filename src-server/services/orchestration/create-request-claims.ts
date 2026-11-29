@@ -284,7 +284,10 @@ export class CreateRequestClaims {
       sessionId?: string;
       hasSessionStartRecord: (sessionId: string) => Promise<boolean> | boolean;
     },
-    effect: (sessionId: string) => Promise<T>,
+    effect: (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ) => Promise<T>,
   ): Promise<T> {
     if (!input.authority.userId || !input.requestKey)
       throw new Error(
@@ -334,7 +337,16 @@ export class CreateRequestClaims {
       `${this.#file}.${key}.owner`,
     );
     try {
+      let canAdoptUnstartedWorktree = false;
       const claim = await this.#update(async (ledger) => {
+        const prior = ledger.claims[key];
+        canAdoptUnstartedWorktree =
+          kind === 'delegation' &&
+          prior?.sessionIdentityOrigin === 'server' &&
+          prior.digest === digest &&
+          !prior.starting &&
+          !prior.result &&
+          prior.tombstoneAt === undefined;
         const now = Date.now();
         for (const [id, row] of Object.entries(ledger.claims)) {
           const unmarked =
@@ -445,7 +457,7 @@ export class CreateRequestClaims {
         let result: T;
         try {
           result = await activeCreate.run(active, () =>
-            effect(claim.sessionId),
+            effect(claim.sessionId, canAdoptUnstartedWorktree),
           );
         } finally {
           active.open = false;
@@ -496,7 +508,10 @@ export async function runDelegationCreate(
   input: DelegateTaskInput,
   authority: SessionReadAuthority,
   existingAttemptSessionId: string | undefined,
-  create: (sessionId: string) => Promise<DelegatedTaskHandle>,
+  create: (
+    sessionId: string,
+    canAdoptUnstartedWorktree: boolean,
+  ) => Promise<DelegatedTaskHandle>,
   hasSessionStartRecord: (sessionId: string) => Promise<boolean>,
 ): Promise<DelegatedTaskHandle> {
   const claims = input.delegationAttemptClaimStore?.createRequests;

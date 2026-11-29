@@ -11,6 +11,7 @@ import {
   sep,
 } from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
+import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
   isSessionLifecycleState,
   sessionLifecycleOutcome,
@@ -28,8 +29,10 @@ import {
   worktreeProvisionDuration,
   worktreeProvisionTotal,
 } from '../../telemetry/metrics.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { spawnGit } from '../../utils/git-exec.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import {
   type LiveRepository,
@@ -37,13 +40,32 @@ import {
   requireLiveRepository,
 } from './git-read-repository.js';
 
+const logger = createLogger({ name: 'worktree-provisioning' });
+
 export type WorktreeTerminalState = 'completed' | 'failed' | 'cancelled';
+
+export { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
+
+export class WorktreeUnavailableError extends Error {
+  readonly code = WORKTREE_UNAVAILABLE_CODE;
+
+  constructor(cause?: unknown) {
+    super(
+      `${WORKTREE_UNAVAILABLE_CODE}: ${cause instanceof Error ? cause.message : 'The Project worktree is unavailable.'}`,
+      { cause },
+    );
+    this.name = 'WorktreeUnavailableError';
+  }
+}
 
 export interface WorktreeProvisionRequest {
   repoPath: string;
   threadId: string;
   providerKind: EngineId;
   isolation?: WorkspaceIsolationConfig;
+  signal?: AbortSignal;
+  /** The caller holds a resumed create claim and verified no Session started. */
+  adoptUnstartedWorktree?: true;
 }
 
 /** #4507: provisioning a Task-owned worktree, one per Task. */
@@ -818,7 +840,7 @@ export class WorktreeProvisioningService {
       branchPrefix:
         request.isolation.policy?.branchPrefix ?? DEFAULT_TASK_BRANCH_PREFIX,
     });
-    const found = await this.registeredTaskWorktree(
+    const found = await this.registeredOwnerWorktree(
       request.repoPath,
       ownerKey,
       owner,
@@ -1655,15 +1677,64 @@ export class WorktreeProvisioningService {
 
     const startedAt = performance.now();
     try {
-      const metadata = await this.createWorktree({
-        repoPath: request.repoPath,
-        ownerKey: request.threadId,
-        policy: validateWorktreePolicy(request.isolation.policy),
-      });
+      request.signal?.throwIfAborted();
+      const policy = validateWorktreePolicy(request.isolation.policy);
+      const registered = request.adoptUnstartedWorktree
+        ? await this.registeredOwnerWorktree(
+            request.repoPath,
+            request.threadId,
+            undefined,
+            policy,
+          )
+        : undefined;
+      let metadata: WorktreeSessionMetadata;
+      if (registered?.kind === 'registered') {
+        const inspection = await this.inspectSessionWorktree(
+          registered.metadata,
+          request.threadId,
+        );
+        if (
+          inspection.kind !== 'present' ||
+          inspection.dirty ||
+          inspection.checkedOutElsewhere ||
+          inspection.head !== registered.currentBaseCommit
+        )
+          throw new Error(
+            'The reserved Session worktree cannot be safely adopted.',
+          );
+        metadata = { ...registered.metadata, baseCommit: inspection.head };
+      } else {
+        metadata = await this.createWorktree({
+          repoPath: request.repoPath,
+          ownerKey: request.threadId,
+          policy,
+          signal: request.signal,
+        });
+      }
+      // Git must settle its registration before a cancelled checkout can be removed.
+      if (request.signal?.aborted) {
+        const reason: unknown = request.signal.reason;
+        try {
+          await this.discardUnstarted(metadata);
+        } catch (cleanupError) {
+          if (reason instanceof Error)
+            Reflect.set(reason, 'cause', cleanupError);
+          logger.warn(
+            `LEAKED WORKTREE: could not remove cancelled worktree at ${metadata.path}`,
+            {
+              worktreePath: metadata.path,
+              worktreeBranch: metadata.branch,
+              worktreeRepoPath: metadata.repoPath,
+              cleanupError: errorMessage(cleanupError),
+            },
+          );
+        }
+        throw reason;
+      }
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
         provider_kind: request.providerKind,
-        reason: 'created',
+        reason: registered?.kind === 'registered' ? 'adopted' : 'created',
       });
       return metadata;
     } catch (error) {
@@ -1678,6 +1749,17 @@ export class WorktreeProvisioningService {
         provider_kind: request.providerKind,
       });
     }
+  }
+
+  async discardUnstarted(metadata: WorktreeSessionMetadata): Promise<void> {
+    await this.cleanup({
+      metadata: {
+        ...metadata,
+        cleanupPolicy: 'cleanup',
+        preserveOnFailure: false,
+      },
+      terminalState: 'cancelled',
+    });
   }
 
   async preserve(request: WorktreeCleanupRequest): Promise<'preserved'> {
@@ -1830,13 +1912,17 @@ export class WorktreeProvisioningService {
    * its derived branch, if any. Only an exact path and branch match counts;
    * anything else at that path is left for creation to refuse.
    */
-  private async registeredTaskWorktree(
+  private async registeredOwnerWorktree(
     repoPath: string,
     ownerKey: string,
-    owner: WorktreeTaskOwner,
+    owner: WorktreeTaskOwner | undefined,
     policy: ReturnType<typeof validateWorktreePolicy>,
   ): Promise<
-    | { kind: 'registered'; metadata: WorktreeSessionMetadata }
+    | {
+        kind: 'registered';
+        metadata: WorktreeSessionMetadata;
+        currentBaseCommit?: string;
+      }
     | {
         kind: 'absent';
         repoRoot: string;
@@ -1930,6 +2016,15 @@ export class WorktreeProvisioningService {
         return absent;
       return {
         kind: 'registered',
+        ...(owner
+          ? {}
+          : {
+              currentBaseCommit: await this.resolveBaseCommit(
+                repo,
+                { ...env, GIT_NO_REPLACE_OBJECTS: '1' },
+                policy.baseRef,
+              ),
+            }),
         metadata: {
           mode: 'worktree',
           repoPath: repoRoot,
@@ -1939,12 +2034,36 @@ export class WorktreeProvisioningService {
           cleanupPolicy: policy.cleanupPolicy,
           preserveOnFailure: policy.preserveOnFailure,
           createdAt: new Date().toISOString(),
-          owner,
+          ...(owner ? { owner } : {}),
         },
       };
     } finally {
       await repository.dispose();
     }
+  }
+
+  private async resolveBaseCommit(
+    repo: string[],
+    env: NodeJS.ProcessEnv,
+    baseRef: string,
+  ): Promise<string> {
+    const baseCommit = (
+      await this.git.run(
+        [
+          ...repo,
+          'rev-parse',
+          '--verify',
+          '--end-of-options',
+          `${baseRef}^{commit}`,
+        ],
+        { env },
+      )
+    ).stdout.trim();
+    if (!FULL_COMMIT.test(baseCommit)) {
+      throw new Error('Cannot resolve the worktree base to a full Git commit');
+    }
+
+    return baseCommit;
   }
 
   private async createWorktree(request: {
@@ -1964,8 +2083,10 @@ export class WorktreeProvisioningService {
      * --force` reuses that one registration instead of refusing it.
      */
     reuseOwnMissingPath?: boolean;
+    signal?: AbortSignal;
   }): Promise<WorktreeSessionMetadata> {
-    const policy = request.policy;
+    const { policy, signal } = request;
+    signal?.throwIfAborted();
     // The Project's folder is member-writable: a `.git` file there can name
     // any repository on this computer, and provisioning would branch and
     // check out whichever one git finds. Only the folder's own repository
@@ -2025,23 +2146,11 @@ export class WorktreeProvisioningService {
         throw new Error(`Worktree branch already exists: ${branch}`);
       }
 
-      const baseCommit = (
-        await this.git.run(
-          [
-            ...repo,
-            'rev-parse',
-            '--verify',
-            '--end-of-options',
-            `${policy.baseRef}^{commit}`,
-          ],
-          { env },
-        )
-      ).stdout.trim();
-      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(baseCommit)) {
-        throw new Error(
-          'Cannot resolve the worktree base to a full Git commit',
-        );
-      }
+      const baseCommit = await this.resolveBaseCommit(
+        repo,
+        env,
+        policy.baseRef,
+      );
 
       const worktreeBaseDir = resolveWorktreeBaseDir(
         repoRoot,
@@ -2067,6 +2176,7 @@ export class WorktreeProvisioningService {
           'The repository changed while Station was preparing the worktree',
         );
       }
+      signal?.throwIfAborted();
       try {
         await this.git.run(
           reattach

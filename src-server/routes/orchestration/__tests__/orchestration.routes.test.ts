@@ -3112,6 +3112,41 @@ describe('Orchestration Routes', () => {
     },
   );
 
+  test.each([
+    ['/delegations', { prompt: 'Start work' }],
+    ['/delegations/task:1/continue', { message: 'Resume work' }],
+  ] as const)(
+    '%s returns 409 with the worktree refusal code',
+    async (path, body) => {
+      const { WorktreeUnavailableError } = await import(
+        '../../../services/projects/worktree-provisioning-service.js'
+      );
+      const refusal = vi.fn().mockRejectedValue(new WorktreeUnavailableError());
+      const app = createOrchestrationRoutes({} as never, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => 'bound-user',
+        delegateTask: refusal,
+        continueDelegatedTask: refusal,
+      });
+      const response = await app.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...body,
+          clientTurnId: 'worktree-required',
+          target: { environment: { kind: 'current' }, agent: 'station' },
+        }),
+      });
+      expect(refusal).toHaveBeenCalledOnce();
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        code: 'worktree_unavailable',
+      });
+    },
+  );
+
   test('POST /delegations answers a stale expectedEngine with its code and 409, not an uncoded 400', async () => {
     const { ExecutionEngineChangedError } = await import(
       '../../../services/execution-target/execution-target-resolver.js'

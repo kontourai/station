@@ -38,6 +38,7 @@ import {
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
   type EnvironmentRef,
   EXECUTION_ENGINE_CHANGED_CODE,
   type ExecutionModelRequest,
@@ -266,6 +267,10 @@ import {
   type TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
+import {
+  WORKTREE_UNAVAILABLE_CODE,
+  WorktreeUnavailableError,
+} from '../../services/projects/worktree-provisioning-service.js';
 import { CLIENT_SESSION_ID_PATTERN } from '../../services/ssh/client-connection-presence.js';
 import {
   orchestrationStreamDuration,
@@ -463,6 +468,18 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegation_lineage_unavailable',
   'delegated_tool_blocked',
 ]);
+
+const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
+);
+
+function projectWorkspaceUnreachable(error: unknown): boolean {
+  const cause = error instanceof WorktreeUnavailableError ? error.cause : error;
+  return (
+    cause instanceof ProjectWorktreeDirectoryError &&
+    cause.reason === 'unreachable'
+  );
+}
 
 function delegationRefusal(c: Context, error: unknown): Response | undefined {
   const code = errorCode(error);
@@ -3750,9 +3767,7 @@ export function createOrchestrationRoutes(
         );
       // A stalled/unreachable server-side mount is temporary infrastructure
       // unavailability, not malformed client input (archive#2552).
-      const unreachableWorkspace =
-        error instanceof ProjectWorktreeDirectoryError &&
-        error.reason === 'unreachable';
+      const unreachableWorkspace = projectWorkspaceUnreachable(error);
       // This attempt provably sent no files. Release only its lease in case
       // the winner is still sending a shared stage under the same key.
       if (
@@ -5429,13 +5444,15 @@ export function createOrchestrationRoutes(
           },
           403,
         );
-      // The caller's stated engine no longer holds: a conflict with the
-      // current binding, carrying its code so a delegating caller can tell it
-      // from malformed input. Nothing was started.
-      if (wrappedCode === EXECUTION_ENGINE_CHANGED_CODE)
+      if (
+        wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
+        wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
+        (wrappedCode !== undefined &&
+          continuationWorkspaceCodes.has(wrappedCode))
+      )
         return c.json(
           { success: false, error: errorMessage(error), code: wrappedCode },
-          409,
+          projectWorkspaceUnreachable(error) ? 503 : 409,
         );
       return c.json(
         {
@@ -6174,9 +6191,17 @@ export function createOrchestrationRoutes(
             },
             403,
           );
-        // `delegatedInputAnswers`: a bound answer whose request is gone or
-        // replaced, or a Station that cannot bind one. Closed codes only.
         const bindingCode = errorCode(error);
+        if (
+          bindingCode === WORKTREE_UNAVAILABLE_CODE ||
+          (bindingCode !== undefined &&
+            continuationWorkspaceCodes.has(bindingCode))
+        )
+          return c.json(
+            { success: false, error: errorMessage(error), code: bindingCode },
+            409,
+          );
+        // A delegated input answer must still address the same live request.
         if (bindingCode === 'input_binding_model_change')
           return c.json(
             { success: false, error: errorMessage(error), code: bindingCode },
