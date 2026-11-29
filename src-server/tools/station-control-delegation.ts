@@ -6815,7 +6815,7 @@ export async function delegateTask(
                 },
               }
             : workspace;
-          let sourceProjectDirectory = workspace.cwd;
+          let sourceProjectDirectory = provisionWorkspace.cwd;
           try {
             worktree = await provisionProjectWorktree(
               provisionWorkspace,
@@ -6825,9 +6825,9 @@ export async function delegateTask(
                 admitWorktreeProvisioning: async (_threadId, provision) => {
                   sourceProjectDirectory =
                     input.dispatchCwdAdmission?.recheck(
-                      workspace.cwd,
+                      provisionWorkspace.cwd,
                       'session',
-                    ) ?? workspace.cwd;
+                    ) ?? provisionWorkspace.cwd;
                   return provision();
                 },
                 provisionWorktree: async (request) =>
