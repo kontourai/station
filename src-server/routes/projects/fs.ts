@@ -25,6 +25,8 @@ const WINDOWS_DRIVES_PATH = '\\';
  */
 const GIT_MARKER_CHECK_LIMIT = 500;
 const GIT_MARKER_CHECK_CONCURRENCY = 32;
+/** A worktree's `.git` file is one short line; read no more than this of it. */
+const POINTER_READ_BYTES = 4096;
 
 const DRIVE_ROOT_PATTERN = /^[A-Za-z]:\\?$/;
 const DRIVE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -86,8 +88,8 @@ async function listWindowsDrives(): Promise<string[]> {
 
 /**
  * Whether `folder` is a Git repository by structure, not by name alone: its
- * `.git` is a real directory that holds a `HEAD` file, or a real file that
- * starts "gitdir:" (a worktree's). An ordinary file or folder called `.git`
+ * `.git` is a real directory that holds a `HEAD` file, or a real file whose
+ * "gitdir:" line names a directory that exists and holds one (a worktree's). An ordinary file or folder called `.git`
  * does not count, and a symlink named `.git` is never followed.
  */
 async function isGitRepositoryByStructure(
@@ -100,14 +102,23 @@ async function isGitRepositoryByStructure(
     if (info.isDirectory())
       return (await lstat(pathTools.join(marker, 'HEAD'))).isFile();
     if (!info.isFile()) return false;
+    // A worktree's pointer: "gitdir: <path>", one line, short. The path must
+    // name a directory that exists and holds a HEAD, or it points nowhere.
     const handle = await open(marker, 'r');
+    let text: string;
     try {
-      const buffer = Buffer.alloc(8);
-      const { bytesRead } = await handle.read(buffer, 0, 8, 0);
-      return buffer.toString('utf8', 0, bytesRead) === 'gitdir: ';
+      const buffer = Buffer.alloc(POINTER_READ_BYTES);
+      const { bytesRead } = await handle.read(buffer, 0, POINTER_READ_BYTES, 0);
+      text = buffer.toString('utf8', 0, bytesRead);
     } finally {
       await handle.close();
     }
+    const match = /^gitdir:[ \t]*([^\r\n]+)/.exec(text);
+    const pointer = match?.[1]?.trim();
+    if (!pointer) return false;
+    const target = pathTools.resolve(folder, pointer);
+    if (!(await stat(target)).isDirectory()) return false;
+    return (await lstat(pathTools.join(target, 'HEAD'))).isFile();
   } catch {
     return false;
   }

@@ -312,8 +312,31 @@ describe('FS Routes', () => {
         join(parent, 'a-repo', '.git', 'HEAD'),
         'ref: refs/heads/main\n',
       );
+      // A worktree: its pointer names a git directory that exists, by a
+      // relative path as git writes it.
+      mkdirSync(join(parent, 'main-git', 'worktrees', 'wt'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(parent, 'main-git', 'worktrees', 'wt', 'HEAD'),
+        'ref: refs/heads/wt\n',
+      );
       mkdirSync(join(parent, 'a-worktree'));
-      writeFileSync(join(parent, 'a-worktree', '.git'), 'gitdir: elsewhere\n');
+      writeFileSync(
+        join(parent, 'a-worktree', '.git'),
+        'gitdir: ../main-git/worktrees/wt\n',
+      );
+      // Pointers that are not worktrees: empty, unresolved, and one that
+      // names a folder holding no HEAD.
+      for (const [name, text] of [
+        ['empty-pointer', 'gitdir: '],
+        ['empty-pointer-newline', 'gitdir: \n'],
+        ['dangling-pointer', 'gitdir: ../nowhere/at/all\n'],
+        ['pointer-without-head', 'gitdir: ../main-git\n'],
+      ] as const) {
+        mkdirSync(join(parent, name));
+        writeFileSync(join(parent, name, '.git'), text);
+      }
       mkdirSync(join(parent, 'text-file-called-git'));
       writeFileSync(
         join(parent, 'text-file-called-git', '.git'),
@@ -332,6 +355,11 @@ describe('FS Routes', () => {
           'a-plain-folder': false,
           'a-repo': true,
           'a-worktree': true,
+          'dangling-pointer': false,
+          'empty-pointer': false,
+          'empty-pointer-newline': false,
+          'main-git': false,
+          'pointer-without-head': false,
           'empty-git-folder': false,
           'text-file-called-git': false,
         });
@@ -362,7 +390,12 @@ describe('FS Routes', () => {
             'a-plain-folder',
             'a-repo',
             'a-worktree',
+            'dangling-pointer',
             'empty-git-folder',
+            'empty-pointer',
+            'empty-pointer-newline',
+            'main-git',
+            'pointer-without-head',
             'text-file-called-git',
           ]);
           for (const entry of body.data.entries)
@@ -373,7 +406,7 @@ describe('FS Routes', () => {
       },
     );
 
-    test('a symlink named .git is never followed', async () => {
+    test('a symlink named .git is never followed', async (ctx) => {
       const parent = mkdtempSync(join(tmpdir(), 'station-browse-link-'));
       try {
         const target = join(parent, 'elsewhere', '.git');
@@ -383,7 +416,9 @@ describe('FS Routes', () => {
         try {
           symlinkSync(target, join(parent, 'linked', '.git'), 'dir');
         } catch {
-          return; // this host cannot make symlinks; nothing to follow
+          // Reported as skipped, not passed: nothing was proven on this host.
+          ctx.skip('this host cannot make symlinks');
+          return;
         }
         const body = await json(await listingAs(OPERATOR)(parent));
         expect(marked(body).linked).toBe(false);
