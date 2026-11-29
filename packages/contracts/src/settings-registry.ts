@@ -484,7 +484,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Java location',
     help: 'Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.',
     description:
-      'Absolute path of a Java runtime folder (a JAVA_HOME) for Android’s SDK tools, which Station needs to list Android emulators. Leave empty to use JAVA_HOME, then a java on PATH, then Android Studio’s bundled Java, then system JDKs. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+      'Absolute path of a Java installation folder (a JAVA_HOME) for Android’s SDK tools, which Station needs to list Android emulators. Leave empty to use JAVA_HOME, then a java on PATH, then Android Studio’s bundled Java, then system JDKs. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
     placeholder: '/path/to/jdk',
   }),
   defineSetting({
