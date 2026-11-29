@@ -93,6 +93,10 @@
   margin-top: 0;
   font-size: var(--k-text-sm);
 }
+.home-card__below .usage-telemetry-disclosure__included-content h3 {
+  font-size: var(--k-text-md);
+  margin: 0;
+}
 .home-card__below .usage-telemetry-disclosure__included-content p {
   margin: 0;
 }
@@ -111,5 +115,9 @@
   }
   .home-card__footer > * {
     min-height: 44px;
+  }
+  /* The link stays at the left; only the choice spans the card. */
+  .home-card__footer > :first-child:not(:last-child) {
+    align-self: flex-start;
   }
 }
