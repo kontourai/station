@@ -989,3 +989,29 @@ describe('the reason an automation paused itself', () => {
     }
   });
 });
+
+describe('deleting an automation', () => {
+  test('removes the automation and keeps the runs it recorded, with the chat they ran in', async () => {
+    const { scheduler, runs } = harness('chat-started');
+    await scheduler.addJob({
+      name: 'digest',
+      schedule: { kind: 'every', everyMs: 60 * 60_000 },
+      prompt: 'Summarize',
+      target: { kind: 'dedicated', agent: 'helper' },
+      createdBy: CREATOR,
+    });
+    await scheduler.runJob('digest');
+    expect(runs).toHaveLength(1);
+
+    await scheduler.removeJob('digest');
+
+    expect(await scheduler.listJobs()).toHaveLength(0);
+    const kept = await scheduler.listRunLogs();
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      job: 'digest',
+      success: true,
+      runTarget: { kind: 'dedicated', conversationId: 'chat-started' },
+    });
+  });
+});
