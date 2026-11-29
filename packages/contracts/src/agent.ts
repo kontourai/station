@@ -87,6 +87,8 @@ export interface AgentTools {
   mcpMode?: 'add' | 'replace';
   /** MCP loading preference; supported by Claude native tool search. */
   mcpLoading?: 'on-demand' | 'always';
+  /** Include Station's tool guidance when available. Defaults to true. */
+  stationInstructions?: boolean;
   available?: string[];
   /**
    * Tools that run without asking in ATTENDED chat. Patterns may name the

@@ -178,6 +178,10 @@
           "type": "boolean",
           "description": "Include built-in browser tools. Defaults to true."
         },
+        "stationInstructions": {
+          "type": "boolean",
+          "description": "Include Station tool guidance when available. Defaults to true."
+        },
         "mcpMode": { "type": "string", "enum": ["add", "replace"] },
         "mcpLoading": {
           "type": "string",

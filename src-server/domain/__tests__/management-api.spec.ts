@@ -110,6 +110,31 @@ describe('Agent CRUD operations', () => {
     expect(updated.model).toBe('new-model');
   });
 
+  it('toggles Station instructions without changing existing tool settings', async () => {
+    const { slug } = await loader.createAgent({
+      name: 'Guidance switch',
+      prompt: 'Write clearly.',
+      tools: { mcpServers: ['station-control'], browser: false },
+    });
+
+    const off = await loader.updateAgent(slug, {
+      tools: { stationInstructions: false },
+    } as Partial<AgentSpec>);
+    expect(off.tools).toEqual({
+      mcpServers: ['station-control'],
+      browser: false,
+      stationInstructions: false,
+    });
+
+    await loader.updateAgent(slug, {
+      tools: { mcpServers: ['station-control', 'editor'] },
+    });
+    expect((await loader.loadAgent(slug)).tools).toEqual({
+      mcpServers: ['station-control', 'editor'],
+      stationInstructions: false,
+    });
+  });
+
   it('deletes an agent', async () => {
     const spec: AgentSpec = {
       name: 'To Delete',

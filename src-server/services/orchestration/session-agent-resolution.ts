@@ -105,12 +105,6 @@ interface SessionAgentResolverOptions {
   isCoordinatorSession?: (threadId: string) => boolean;
   coordinatorGenerationForSession?: (threadId: string) => number;
   /**
-   * The `station-orchestration-instructions` Feature Preview. Read at each
-   * resolution, never cached: off (or absent) stamps no receipt and attaches
-   * no `stationInstructions`.
-   */
-  stationInstructionsEnabled?: () => boolean;
-  /**
    * #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted` (the
    * `codex-tool-families` preview and a qualified Codex version). Asked only
    * for a new Codex Session on the header-token path; when it answers true
@@ -314,8 +308,7 @@ class ToolApprovalDeliveryError extends Error {}
 
 /**
  * Station-owned orchestration instructions for this session, composed from
- * the station-control tools it is actually offered. Preview-gated, and only
- * when station-control resolved onto the definition.
+ * the station-control tools it is actually offered, when enabled for the Agent.
  *
  * Channel: Claude with an authored prompt appends after it
  * (`definition.stationInstructions`); setting an append with no authored
@@ -334,7 +327,17 @@ async function resolveStationInstructions(args: {
   spec: AgentSpec;
 }): Promise<void> {
   const { options, input, definition, report, authoredPrompt, spec } = args;
-  if (options.stationInstructionsEnabled?.() !== true) return;
+  if (spec.tools?.stationInstructions === false) {
+    report.stationInstructions = {
+      version: 1,
+      sections: [],
+      bytes: 0,
+      channel: 'none',
+      delivered: false,
+      reason: 'agent-disabled',
+    };
+    return;
+  }
   const control = definition.toolServers?.find(
     (server) => server.id === 'station-control',
   );
@@ -349,7 +352,19 @@ async function resolveStationInstructions(args: {
   // resume fallback never reaches this.
   const codexBoundCatalog = boundChannel && !control.coordinatorDerived;
   const assurance = stationControlAssuranceFor(provider, codexBoundCatalog);
-  if (!assurance) return;
+  if (!assurance) {
+    if (provider === 'opencode') {
+      report.stationInstructions = {
+        version: 1,
+        sections: [],
+        bytes: 0,
+        channel: 'none',
+        delivered: false,
+        reason: 'opencode-assurance-unavailable',
+      };
+    }
+    return;
+  }
   const catalog = stationControlToolCatalog().map((tool) => tool.name);
   const controlTools = effectiveStationControlTools(
     control,
@@ -416,7 +431,12 @@ async function resolveStationInstructions(args: {
     definition.systemPrompt !== undefined
   ) {
     definition.stationInstructions = composed.text;
-    report.stationInstructions = { ...base, channel: 'system-prompt-append' };
+    report.stationInstructions = {
+      ...base,
+      channel: 'system-prompt-append',
+      bytes: Buffer.byteLength(composed.text),
+      appendText: composed.text,
+    };
     return;
   }
   if (input.resumeCursor !== undefined) return;
@@ -425,10 +445,12 @@ async function resolveStationInstructions(args: {
     ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
       'session';
   if (!firstTurnChannel) return;
+  const firstTurnText = wrapFirstTurnStationInstructions(composed.text);
   report.stationInstructions = {
     ...base,
     channel: 'first-turn',
-    firstTurnText: wrapFirstTurnStationInstructions(composed.text),
+    bytes: Buffer.byteLength(firstTurnText),
+    firstTurnText,
   };
 }
 

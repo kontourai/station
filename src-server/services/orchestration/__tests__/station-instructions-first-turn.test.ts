@@ -1,10 +1,6 @@
 /**
- * Station's orchestration instructions on a Session's genuine first turn:
- * the real resolver stamps the `first-turn` receipt, the adapter spreads it
- * into `session.started` metadata, and the real OrchestrationService composes
- * it into the first turn's ambient context after the authored prompt. Asserted
- * at the adapter's `sendTurn` input through a real EventStore. Wording is
- * Lane A's; these tests only pin presence, order and the first-turn rule.
+ * The resolver and orchestration service record the adapter handoff and
+ * expose the first turn's guidance through the durable provenance fold.
  */
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -15,6 +11,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
+import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
@@ -36,15 +33,19 @@ import { createSessionAgentResolver } from '../session-agent-resolution.js';
 
 const AUTHORED_PROMPT = 'You are the authored test agent.';
 
-class FakeCodexAdapter implements ProviderAdapterShape {
-  readonly provider = 'codex' as const;
-  readonly metadata: ProviderAdapterMetadata = {
-    displayName: 'Codex',
-    description: 'test',
-    capabilities: ['agent-runtime'],
-    engineId: engineId('codex'),
-    builtin: true,
-  };
+class GuidingAdapter implements ProviderAdapterShape {
+  constructor(readonly provider: 'claude' | 'codex' = 'codex') {}
+
+  systemPromptAppend?: string;
+  get metadata(): ProviderAdapterMetadata {
+    return {
+      displayName: 'Guiding test engine',
+      description: 'test',
+      capabilities: ['agent-runtime'],
+      engineId: engineId(this.provider),
+      builtin: true,
+    };
+  }
   readonly sessions = new Map<string, ProviderSession>();
   readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   /** What the adapter's channel stage reports for toolServers, if anything. */
@@ -56,7 +57,14 @@ class FakeCodexAdapter implements ProviderAdapterShape {
         method: 'turn.started',
         threadId: input.threadId,
         turnId,
+        invocationId: input.invocationId,
         prompt: input.displayInput ?? input.input,
+      });
+      this.publish({
+        method: 'turn.completed',
+        threadId: input.threadId,
+        turnId,
+        invocationId: input.invocationId,
       });
       return { threadId: input.threadId, turnId };
     },
@@ -65,7 +73,7 @@ class FakeCodexAdapter implements ProviderAdapterShape {
   publish(event: Record<string, unknown>) {
     this.events.push({
       eventId: randomUUID(),
-      provider: 'codex',
+      provider: this.provider,
       createdAt: new Date().toISOString(),
       ...event,
     } as unknown as CanonicalRuntimeEvent);
@@ -76,7 +84,7 @@ class FakeCodexAdapter implements ProviderAdapterShape {
   ): Promise<ProviderSession> {
     const now = new Date().toISOString();
     const session: ProviderSession = {
-      provider: 'codex',
+      provider: this.provider,
       threadId: input.threadId,
       status: 'ready',
       createdAt: now,
@@ -88,6 +96,8 @@ class FakeCodexAdapter implements ProviderAdapterShape {
     const delivery = input.metadata?.[
       SESSION_CAPABILITY_DELIVERY_METADATA_KEY
     ] as SessionCapabilityDeliveryMetadata | undefined;
+    this.systemPromptAppend = input.agent?.stationInstructions;
+    const instructions = delivery?.stationInstructions;
     this.publish({
       method: 'session.started',
       threadId: input.threadId,
@@ -100,6 +110,14 @@ class FakeCodexAdapter implements ProviderAdapterShape {
           ? {
               [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]: {
                 ...delivery,
+                ...(instructions?.channel === 'system-prompt-append'
+                  ? {
+                      stationInstructions: {
+                        ...instructions,
+                        delivered: this.systemPromptAppend !== undefined,
+                      },
+                    }
+                  : {}),
                 ...(this.toolServersReport
                   ? { toolServers: this.toolServersReport }
                   : {}),
@@ -158,13 +176,13 @@ describe('Station orchestration instructions on the first turn', () => {
   let tmp: string;
   let eventStore: EventStore;
   let service: OrchestrationService | undefined;
-  let previewOn: boolean;
+  let stationInstructions: boolean | undefined;
   let available: string[] | undefined;
 
   beforeEach(() => {
     tmp = makeTempDir('station-instructions-first-turn-');
     eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
-    previewOn = true;
+    stationInstructions = undefined;
     available = undefined;
   });
   afterEach(async () => {
@@ -173,12 +191,13 @@ describe('Station orchestration instructions on the first turn', () => {
     eventStore.close();
   });
 
-  function start(adapter: FakeCodexAdapter) {
+  function start(adapter: GuidingAdapter) {
     const { selfIntegration } = createRuntimeSelfIntegration();
     service = new OrchestrationService({
       adapterRegistry: registry(adapter),
       eventBus: new EventBus(),
       eventStore,
+      noProjectChatStationHome: tmp,
       logger: { debug: vi.fn(), warn: vi.fn() },
       resolveSessionAgent: createSessionAgentResolver({
         loadAgentSpec: async () => ({
@@ -186,6 +205,7 @@ describe('Station orchestration instructions on the first turn', () => {
           prompt: AUTHORED_PROMPT,
           tools: {
             mcpServers: ['station-control'],
+            stationInstructions,
             ...(available ? { available } : {}),
           },
         }),
@@ -197,7 +217,6 @@ describe('Station orchestration instructions on the first turn', () => {
             env: { STATION_PORT: '7777' },
           }) as ToolDef,
         resolveSkillDir: async () => null,
-        stationInstructionsEnabled: () => previewOn,
       }),
     });
     return service;
@@ -207,12 +226,13 @@ describe('Station orchestration instructions on the first turn', () => {
     orchestration: OrchestrationService,
     threadId: string,
     resumeCursor?: unknown,
+    provider: 'claude' | 'codex' = 'codex',
   ) {
     await orchestration.dispatch({
       type: 'startSession',
       input: {
         threadId,
-        provider: 'codex',
+        provider,
         metadata: { agentSlug: 'test-agent' },
         ...(resumeCursor !== undefined ? { resumeCursor } : {}),
       },
@@ -226,7 +246,7 @@ describe('Station orchestration instructions on the first turn', () => {
 
   async function send(
     orchestration: OrchestrationService,
-    adapter: FakeCodexAdapter,
+    adapter: GuidingAdapter,
     threadId: string,
     input: string,
   ) {
@@ -240,7 +260,7 @@ describe('Station orchestration instructions on the first turn', () => {
         .listEvents(threadId)
         .some(
           (event) =>
-            event.method === 'turn.started' &&
+            event.method === 'turn.completed' &&
             event.turnId === `${threadId}-turn-${calls + 1}`,
         ),
     );
@@ -269,8 +289,26 @@ describe('Station orchestration instructions on the first turn', () => {
     return text as string;
   }
 
+  function turnReceipts(threadId: string) {
+    return assembleTurnProvenanceEnvelopes(
+      eventStore
+        .listEvents(threadId)
+        .map((row) => row.payload as CanonicalRuntimeEvent),
+    ).map(({ contextInjection }) =>
+      contextInjection?.state === 'observed'
+        ? contextInjection.value.stationInstructions
+        : undefined,
+    );
+  }
+
   test('composed into the first turn after the authored prompt, and not on the second turn', async () => {
-    const adapter = new FakeCodexAdapter();
+    const adapter = new GuidingAdapter();
+    adapter.toolServersReport = {
+      source: 'agent',
+      requested: ['station-control'],
+      delivered: ['station-control'],
+      undelivered: [],
+    };
     const orchestration = start(adapter);
     await startSession(orchestration, 'thread-guide');
     const text = receiptText('thread-guide');
@@ -305,23 +343,66 @@ describe('Station orchestration instructions on the first turn', () => {
 
     const second = await send(orchestration, adapter, 'thread-guide', 'Again');
     expect(second?.input).toBe('Again');
+    const sentText = first?.input.match(
+      /<station_instructions>[\s\S]*?<\/station_instructions>/,
+    )?.[0];
+    expect(sentText).toBeDefined();
+    expect(turnReceipts('thread-guide')).toEqual([
+      expect.objectContaining({
+        channel: 'first-turn',
+        delivered: true,
+        bytes: Buffer.byteLength(sentText!),
+        text: sentText,
+      }),
+      undefined,
+    ]);
   });
 
-  test('preview off: the first turn carries only the authored prompt', async () => {
-    previewOn = false;
-    const adapter = new FakeCodexAdapter();
+  test('Claude reports its system-prompt append on the first turn', async () => {
+    const adapter = new GuidingAdapter('claude');
     const orchestration = start(adapter);
-    await startSession(orchestration, 'thread-off');
-    // The report landed (so the check below is not vacuous), without a receipt.
-    expect(deliveryOf('thread-off')?.systemPrompt).toBeDefined();
-    expect(deliveryOf('thread-off')?.stationInstructions).toBeUndefined();
-    const first = await send(orchestration, adapter, 'thread-off', 'Hello');
-    expect(first?.input).toContain(AUTHORED_PROMPT);
-    expect(first?.input).not.toContain('<station_instructions>');
+    await startSession(orchestration, 'thread-claude', undefined, 'claude');
+    await send(orchestration, adapter, 'thread-claude', 'Hello');
+    expect(adapter.systemPromptAppend).toContain(
+      "This is Station's guidance. If the person's explicit instruction conflicts with it, follow the person.",
+    );
+    expect(turnReceipts('thread-claude')).toEqual([
+      expect.objectContaining({
+        channel: 'system-prompt-append',
+        delivered: true,
+        bytes: Buffer.byteLength(adapter.systemPromptAppend!),
+        text: adapter.systemPromptAppend,
+      }),
+    ]);
   });
+
+  test.each(['claude', 'codex'] as const)(
+    '%s composes and delivers no guidance when the Agent switch is off',
+    async (provider) => {
+      stationInstructions = false;
+      const adapter = new GuidingAdapter(provider);
+      const orchestration = start(adapter);
+      const threadId = 'thread-off';
+      await startSession(orchestration, threadId, undefined, provider);
+      expect(deliveryOf(threadId)?.stationInstructions).toEqual({
+        version: 1,
+        sections: [],
+        bytes: 0,
+        channel: 'none',
+        delivered: false,
+        reason: 'agent-disabled',
+      });
+      const first = await send(orchestration, adapter, threadId, 'Hello');
+      expect(first?.input).not.toContain('<station_instructions>');
+      expect(adapter.systemPromptAppend).toBeUndefined();
+      expect(turnReceipts(threadId)).toEqual([
+        { version: 1, channel: 'none', reason: 'agent-disabled' },
+      ]);
+    },
+  );
 
   test('withheld when the latest toolServers report lists station-control undelivered', async () => {
-    const adapter = new FakeCodexAdapter();
+    const adapter = new GuidingAdapter();
     adapter.toolServersReport = {
       source: 'agent',
       requested: ['station-control'],
@@ -348,7 +429,7 @@ describe('Station orchestration instructions on the first turn', () => {
   });
 
   test('withheld when a present delivered list omits station-control, delivered when it lists it', async () => {
-    const omitted = new FakeCodexAdapter();
+    const omitted = new GuidingAdapter();
     omitted.toolServersReport = {
       source: 'agent',
       requested: ['station-control', 'other'],
@@ -363,7 +444,7 @@ describe('Station orchestration instructions on the first turn', () => {
     ).not.toContain(omittedText);
     await first.shutdown();
 
-    const listed = new FakeCodexAdapter();
+    const listed = new GuidingAdapter();
     listed.toolServersReport = {
       source: 'agent',
       requested: ['station-control'],
@@ -379,7 +460,7 @@ describe('Station orchestration instructions on the first turn', () => {
   });
 
   test('withheld when engine recovery before the first turn reports station-control undelivered', async () => {
-    const adapter = new FakeCodexAdapter();
+    const adapter = new GuidingAdapter();
     const orchestration = start(adapter);
     await startSession(orchestration, 'thread-recovered');
     const text = receiptText('thread-recovered');
@@ -419,7 +500,7 @@ describe('Station orchestration instructions on the first turn', () => {
   });
 
   test('a successor resuming the native transcript is not re-told; a fresh one is', async () => {
-    const adapter = new FakeCodexAdapter();
+    const adapter = new GuidingAdapter();
     const orchestration = start(adapter);
     const conversationId = 'thread-lineage';
     await startSession(orchestration, conversationId);

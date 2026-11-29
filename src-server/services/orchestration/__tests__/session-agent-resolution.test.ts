@@ -1591,7 +1591,6 @@ describe('Station orchestration instructions (resolution receipt)', () => {
   function resolverFor(
     spec: Partial<AgentSpec>,
     options: {
-      enabled?: () => boolean;
       codexBound?: () => boolean;
       families?: () => Promise<boolean>;
     } = {},
@@ -1610,7 +1609,6 @@ describe('Station orchestration instructions (resolution receipt)', () => {
             } as ToolDef)
           : null,
       resolveSkillDir: async () => null,
-      stationInstructionsEnabled: options.enabled ?? (() => true),
       codexBoundToolsEnabled: options.codexBound,
       codexToolFamiliesAdmitted: options.families,
     });
@@ -1685,6 +1683,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receipt.sections.length).toBeGreaterThan(0);
     expect(receipt.sections).toEqual(composed?.sections.map((s) => s.id));
     expect(receipt.firstTurnText).toBeUndefined();
+    expect(receipt.appendText).toBe(result.agent?.stationInstructions);
     // The authored prompt's own receipt is untouched: never reads as Agent text.
     expect(
       (result.metadata as Record<string, any>)[
@@ -1747,7 +1746,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receipt.firstTurnText).toContain(composedFor('codex')?.text);
   });
 
-  test('Codex with both previews on names the device tools its bound channel offers; device preview off names none', async () => {
+  test('Codex with the bound tools preview on names the device tools its bound channel offers; device preview off names none', async () => {
     const on = receiptOf(
       await resolverFor(
         { prompt: '' },
@@ -1836,42 +1835,22 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receiptOf(result)).toBeUndefined();
   });
 
-  test('preview off stamps nothing at all, and is read at each resolution', async () => {
-    let on = false;
-    const resolver = resolverFor(
-      { prompt: 'Authored.' },
-      { enabled: () => on },
+  test('OpenCode records the missing guidance assurance even with Station Control configured', async () => {
+    const result = await resolverFor({ prompt: 'Authored.' })(
+      baseInput({ provider: 'opencode' }),
     );
-    for (const provider of ['claude', 'codex'] as const) {
-      const off = await resolver(baseInput({ provider }));
-      expect(receiptOf(off)).toBeUndefined();
-      expect(off.agent?.stationInstructions).toBeUndefined();
-    }
-    on = true;
-    expect(
-      receiptOf(await resolver(baseInput({ provider: 'codex' }))),
-    ).toBeDefined();
-    on = false;
-    expect(
-      receiptOf(await resolver(baseInput({ provider: 'codex' }))),
-    ).toBeUndefined();
-    // An absent selector is off as well.
-    const { selfIntegration } = createRuntimeSelfIntegration();
-    const unwired = createSessionAgentResolver({
-      loadAgentSpec: async () =>
-        agentSpec({ prompt: 'x', tools: { mcpServers: ['station-control'] } }),
-      resolveToolServer: async () =>
-        ({
-          ...selfIntegration,
-          command: 'node',
-          args: [builtinStationControlServerPath()],
-          env: { STATION_PORT: '7777' },
-        }) as ToolDef,
-      resolveSkillDir: async () => null,
+    expect(result.agent?.toolServers?.map(({ id }) => id)).toContain(
+      'station-control',
+    );
+    expect(result.agent?.stationInstructions).toBeUndefined();
+    expect(receiptOf(result)).toEqual({
+      version: 1,
+      sections: [],
+      bytes: 0,
+      channel: 'none',
+      delivered: false,
+      reason: 'opencode-assurance-unavailable',
     });
-    expect(
-      receiptOf(await unwired(baseInput({ provider: 'codex' }))),
-    ).toBeUndefined();
   });
 
   test('a resumed engine thread is stamped with no first-turn text', async () => {
