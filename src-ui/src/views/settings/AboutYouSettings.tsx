@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import './AboutYouSettings.css';
@@ -163,12 +164,15 @@ export function AboutYouSettings() {
         {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
       </div>
       {loadError ? (
-        <p role="alert" className="about-you__error">
-          {loadError}{' '}
-          <Button variant="link" onClick={() => void owner?.refresh()}>
-            Try again
-          </Button>
-        </p>
+        <ErrorState
+          variant="compact"
+          title={loadError}
+          action={
+            <Button variant="link" onClick={() => void owner?.refresh()}>
+              Try again
+            </Button>
+          }
+        />
       ) : null}
       {error ? (
         <p role="alert" className="about-you__error">
