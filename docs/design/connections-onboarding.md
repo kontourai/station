@@ -570,7 +570,8 @@ First run has no wizard, launcher card, "Set up Station" card or coachmark tour.
 Home is the first-run surface. Under the message field it lists what Station
 found on the computer it runs on, with the one step each row needs: **Sign in**
 for an installed engine that is signed out, **Add** for one that is detected but
-not connected, or a plain state. Two plain links go on: **Add a project** and
+not connected, or a plain state. Plain links go on: **Change default** (shown once a
+default for new chats is recorded; it opens the same chooser as Customize's "New chats start on …" line, and only a pick writes anything), **Add a project** and
 **Connect something else**. Customize › Engines is where setup lives afterwards.
 See [the first-run design](first-release-first-run.md).
 
