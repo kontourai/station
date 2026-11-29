@@ -61,6 +61,7 @@ function PinnedRow({
   open,
   rowRef,
   menuItems,
+  menuNote,
   onSelect,
   onOpenRequest,
   onContextMenu,
@@ -73,6 +74,8 @@ function PinnedRow({
   open: boolean;
   rowRef: RefObject<HTMLDivElement | null>;
   menuItems: readonly RowMenuItem[];
+  /** Why the menu's items cannot run, when pins cannot be changed. */
+  menuNote?: string;
   onSelect: () => void;
   onOpenRequest: (open: boolean) => void;
   onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -102,6 +105,7 @@ function PinnedRow({
         {!collapsed && (
           <RowMenu
             items={menuItems}
+            note={menuNote}
             label={`${entry.label} actions`}
             triggerClassName="sidebar__board-menu-trigger"
             triggerContent={<span aria-hidden="true">⋯</span>}
@@ -133,7 +137,7 @@ export default function PinnedRows({
   activePath,
   onAfterNavigate,
 }: PinnedRowsProps) {
-  const { pinned, unpin, move } = useCustomizePins();
+  const { pinned, unpin, move, unavailableReason } = useCustomizePins();
   const items = new Map(
     useCustomizeGroups().flatMap((group) =>
       group.items.map((item) => [item.id, item] as const),
@@ -166,12 +170,13 @@ export default function PinnedRows({
           `[data-pinned-id="${neighbour.id}"] .sidebar__project-btn`,
         )) ||
       (container ? buttonBefore(container) : null);
-    unpin(id);
-    announcePin(`${label} unpinned`);
+    // Said, and focus moved, only if the change was sent; the announcement
+    // waits for the Station to confirm it, and a failed write says nothing.
+    const sent = unpin(id, () => announcePin(`${label} unpinned`));
     // The row leaves the page, so focus goes to the row beside it, or to the
     // last control above the list. After the commit, so the menu's own focus
     // return has already run.
-    requestAnimationFrame(() => next?.focus());
+    if (sent) requestAnimationFrame(() => next?.focus());
   };
 
   const moveRow = (
@@ -180,9 +185,10 @@ export default function PinnedRows({
     index: number,
     direction: 'up' | 'down',
   ) => {
-    move(id, direction);
-    announcePin(
-      `${label} moved to position ${index + (direction === 'up' ? 0 : 2)} of ${pinned.length}`,
+    move(id, direction, () =>
+      announcePin(
+        `${label} moved to position ${index + (direction === 'up' ? 0 : 2)} of ${pinned.length}`,
+      ),
     );
   };
 
@@ -194,12 +200,14 @@ export default function PinnedRows({
       id: 'unpin',
       label: 'Unpin from sidebar',
       icon: <PinMark />,
+      unavailable: !!unavailableReason,
       onSelect: () => unpinRow(entry.id, entry.label, index),
     },
     {
       id: 'up',
       label: 'Move up',
       icon: <ArrowUpGlyph />,
+      unavailable: !!unavailableReason,
       disabled: index === 0,
       onSelect: () => moveRow(entry.id, entry.label, index, 'up'),
     },
@@ -207,6 +215,7 @@ export default function PinnedRows({
       id: 'down',
       label: 'Move down',
       icon: <ArrowDownGlyph />,
+      unavailable: !!unavailableReason,
       disabled: index === pinned.length - 1,
       onSelect: () => moveRow(entry.id, entry.label, index, 'down'),
     },
@@ -225,6 +234,7 @@ export default function PinnedRows({
           open={openId === entry.id}
           rowRef={rowRef(entry.id)}
           menuItems={menuFor(entry, index)}
+          menuNote={unavailableReason ?? undefined}
           onSelect={() => {
             navigate(entry.route);
             if (isMobile) onAfterNavigate?.();

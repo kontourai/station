@@ -80,6 +80,7 @@ export function AccountPreferencesProvider({
     pending: Map<number, PendingWrite>;
     id: number;
     revision?: string;
+    onResult?: (saved: boolean) => void;
   };
   const query = useQuery({
     queryKey,
@@ -119,6 +120,7 @@ export function AccountPreferencesProvider({
     },
     onSuccess: async (data, write) => {
       write.pending.delete(write.id);
+      write.onResult?.(true);
       if (Object.hasOwn(write.patch, 'modelPickerPreferences'))
         for (const queued of write.pending.values())
           if (queued.revision === write.revision)
@@ -131,6 +133,7 @@ export function AccountPreferencesProvider({
     },
     onError: (error, write) => {
       write.pending.delete(write.id);
+      write.onResult?.(false);
       if (write.scope.isCurrent()) {
         publishPending();
         // A refused pin leaves the list as it was before the press. Read what
@@ -166,8 +169,15 @@ export function AccountPreferencesProvider({
   const mutate = mutation.mutate;
   const available = eligible && query.isSuccess && query.isFetchedAfterMount;
   const save = useCallback(
-    (patch: AccountPreferencesPatch, onlyMissing = false) => {
-      if (!eligible || !scope?.isCurrent()) return;
+    (
+      patch: AccountPreferencesPatch,
+      onlyMissing = false,
+      onResult?: (saved: boolean) => void,
+    ) => {
+      if (!eligible || !scope?.isCurrent()) {
+        onResult?.(false);
+        return;
+      }
       const id = ++nextWrite.current;
       const write: PendingWrite = {
         patch,
@@ -178,6 +188,7 @@ export function AccountPreferencesProvider({
         client: queryClient,
         pending,
         id,
+        onResult,
         revision:
           [...pending.values()].find((item) =>
             Object.hasOwn(item.patch, 'modelPickerPreferences'),

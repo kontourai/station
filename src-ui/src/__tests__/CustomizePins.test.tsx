@@ -12,7 +12,14 @@ import type {
   AccountPreferences,
   AccountPreferencesPatch,
 } from '@kontourai/station-contracts/account-preferences';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -74,6 +81,12 @@ import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
 import UnpinHeaderAction from '../views/customize/UnpinHeaderAction';
 
+/** How the next writes end: confirmed, failed, or held for the test to confirm. */
+const writes: { mode: 'ok' | 'fail' | 'hold'; held: Array<() => void> } = {
+  mode: 'ok',
+  held: [],
+};
+
 const saved: AccountPreferencesPatch[] = [];
 
 function Account({
@@ -92,10 +105,28 @@ function Account({
   const [values, setValues] = useState<AccountPreferences>(
     pins === undefined ? {} : { customizePins: pins },
   );
-  const save = useCallback((patch: AccountPreferencesPatch) => {
-    saved.push(patch);
-    setValues((current) => applyAccountPreferencePatch(current, patch));
-  }, []);
+  const save = useCallback(
+    (
+      patch: AccountPreferencesPatch,
+      _onlyMissing?: boolean,
+      onResult?: (saved: boolean) => void,
+    ) => {
+      saved.push(patch);
+      // A confirmed write changes what is shown and then says so; a failed one
+      // changes nothing; a held one waits for the test to release it.
+      if (writes.mode === 'fail') {
+        onResult?.(false);
+        return;
+      }
+      const confirm = () => {
+        setValues((current) => applyAccountPreferencePatch(current, patch));
+        onResult?.(true);
+      };
+      if (writes.mode === 'hold') writes.held.push(confirm);
+      else confirm();
+    },
+    [],
+  );
   return (
     <AccountPreferencesContext.Provider
       value={{
@@ -118,6 +149,8 @@ function Account({
 
 beforeEach(() => {
   saved.length = 0;
+  writes.mode = 'ok';
+  writes.held.length = 0;
 });
 afterEach(cleanup);
 
@@ -257,6 +290,14 @@ describe('the Customize landing’s Pin', () => {
     ).toBe("This Station can't save pins yet.");
     await user.click(button);
     expect(saved).toEqual([]);
+    // A pinned card is the same control, now an Unpin: unavailable too, and it
+    // does not unpin.
+    const pinnedCard = pinButton('Tools');
+    expect(pinnedCard.getAttribute('aria-pressed')).toBe('true');
+    expect(pinnedCard.getAttribute('aria-disabled')).toBe('true');
+    await user.click(pinnedCard);
+    expect(saved).toEqual([]);
+    expect(pinButton('Tools').getAttribute('aria-pressed')).toBe('true');
   });
 
   test('a full list still lets a pinned item be unpinned, and keeps ids this client cannot show', async () => {
@@ -341,6 +382,89 @@ describe('the header’s Unpin from sidebar', () => {
     expect(
       screen.queryByRole('button', { name: 'Unpin from sidebar' }),
     ).toBeNull();
+  });
+
+  test('stays, focusable and aria-disabled with the reason, when pins cannot be changed, and pressing it does nothing', async () => {
+    const user = userEvent.setup();
+    render(
+      <Account pins={['providers']} refused>
+        <div className={PAGE_HEADER_CLASS}>
+          <h1>Providers</h1>
+          <UnpinHeaderAction id="providers" />
+        </div>
+        <PinAnnouncer />
+      </Account>,
+    );
+    const quiet = screen.getByRole('status').textContent;
+    const button = screen.getByRole('button', { name: 'Unpin from sidebar' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(
+      document.getElementById(button.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe("This Station can't save pins yet.");
+    await user.click(button);
+    await user.keyboard('{Enter}');
+    // No write, no focus move, no announcement; the button is still there.
+    expect(saved).toEqual([]);
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByRole('status').textContent).toBe(quiet);
+    expect(screen.getByRole('button', { name: 'Unpin from sidebar' })).toBe(
+      button,
+    );
+  });
+
+  test('says "unpinned" only once the write is confirmed, and says nothing if it fails', async () => {
+    const user = userEvent.setup();
+    const tree = () => (
+      <Account pins={['providers']}>
+        <div className={PAGE_HEADER_CLASS}>
+          <h1>Providers</h1>
+          <UnpinHeaderAction id="providers" />
+        </div>
+        <PinAnnouncer />
+      </Account>
+    );
+    writes.mode = 'hold';
+    const first = render(tree());
+    const quiet = screen.getByRole('status').textContent;
+    await user.click(
+      screen.getByRole('button', { name: 'Unpin from sidebar' }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(quiet);
+    act(() => writes.held.forEach((confirm) => confirm()));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent?.trim()).toBe(
+        'Providers unpinned',
+      ),
+    );
+    first.unmount();
+    // A failed write: the button stays (nothing changed) and nothing is said.
+    writes.mode = 'fail';
+    // A different item, so an earlier announcement cannot be what is read.
+    render(
+      <Account pins={['tools']}>
+        <div className={PAGE_HEADER_CLASS}>
+          <h1>Tools</h1>
+          <UnpinHeaderAction id="tools" />
+        </div>
+        <PinAnnouncer />
+      </Account>,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Unpin from sidebar' }),
+    );
+    expect(saved.at(-1)).toEqual({
+      customizePinOp: { op: 'unpin', id: 'tools' },
+    });
+    expect(screen.getAllByRole('status').at(-1)?.textContent?.trim()).not.toBe(
+      'Tools unpinned',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Unpin from sidebar' }),
+    ).toBeTruthy();
   });
 
   test('is not drawn for an item that is not pinned', () => {

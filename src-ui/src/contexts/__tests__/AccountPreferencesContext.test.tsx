@@ -17,6 +17,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
 import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
@@ -767,8 +768,22 @@ test('a held appearance belongs to its account: switching person drops it', asyn
 
 function PinsProbe() {
   const account = useAccountPreferences();
+  const [outcome, setOutcome] = useState('none');
   return (
     <>
+      <output aria-label="Outcome">{outcome}</output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save(
+            { customizePinOp: { op: 'pin', id: 'tools' } },
+            false,
+            (saved) => setOutcome(String(saved)),
+          )
+        }
+      >
+        Pin Tools and report
+      </button>
       <output aria-label="Refused">{String(account.pinsRefused)}</output>
       <output aria-label="Pins">
         {(account.data?.values.customizePins ?? []).join(',')}
@@ -894,4 +909,42 @@ test('a schema refusal of a pin operation marks this Station as unable to save p
   );
   toast.mockRestore();
   again.unmount();
+});
+
+test('a pin write reports once whether the Station confirmed it: true when it did', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  expect(screen.getByLabelText('Outcome').textContent).toBe('none');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('true'),
+  );
+  view.unmount();
+});
+
+test('a pin write that fails reports false, and never true', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(new Error('Offline'));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('false'),
+  );
+  view.unmount();
 });

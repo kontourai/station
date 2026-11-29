@@ -11,6 +11,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -144,6 +145,12 @@ import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext'
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
+/** How the next writes end: confirmed, failed, or held for the test to confirm. */
+const writes: { mode: 'ok' | 'fail' | 'hold'; held: Array<() => void> } = {
+  mode: 'ok',
+  held: [],
+};
+
 /** Every patch the sidebar asked to save, in order. */
 const saved: AccountPreferencesPatch[] = [];
 
@@ -151,20 +158,41 @@ const saved: AccountPreferencesPatch[] = [];
 function Account({
   pins,
   status = 'account',
+  refused = false,
   children,
 }: {
   /** `undefined`: a Station too old to store pins leaves the field out. */
   pins: string[] | undefined;
   status?: 'account' | 'device' | 'error';
+  /** The Station refused a pin operation as one it does not know. */
+  refused?: boolean;
   children: ReactNode;
 }) {
   const [values, setValues] = useState<AccountPreferences>(
     pins === undefined ? {} : { customizePins: pins },
   );
-  const save = useCallback((patch: AccountPreferencesPatch) => {
-    saved.push(patch);
-    setValues((current) => applyAccountPreferencePatch(current, patch));
-  }, []);
+  const save = useCallback(
+    (
+      patch: AccountPreferencesPatch,
+      _onlyMissing?: boolean,
+      onResult?: (saved: boolean) => void,
+    ) => {
+      saved.push(patch);
+      // A confirmed write changes what is shown and then says so; a failed one
+      // changes nothing; a held one waits for the test to release it.
+      if (writes.mode === 'fail') {
+        onResult?.(false);
+        return;
+      }
+      const confirm = () => {
+        setValues((current) => applyAccountPreferencePatch(current, patch));
+        onResult?.(true);
+      };
+      if (writes.mode === 'hold') writes.held.push(confirm);
+      else confirm();
+    },
+    [],
+  );
   return (
     <AccountPreferencesContext.Provider
       value={{
@@ -174,6 +202,7 @@ function Account({
         waitingForConnection: false,
         error: false,
         conflict: false,
+        pinsRefused: refused,
         data: status === 'account' ? { schemaVersion: 1, values } : undefined,
         // Not asserted on here: `saved` records what the sidebar asked for.
         save,
@@ -188,6 +217,7 @@ function Account({
 function renderSidebar(
   pins: string[] | undefined,
   status?: 'account' | 'device' | 'error',
+  refused?: boolean,
 ) {
   return render(
     <QueryClientProvider
@@ -196,7 +226,7 @@ function renderSidebar(
       }
     >
       <KeyboardShortcutsProvider>
-        <Account pins={pins} status={status}>
+        <Account pins={pins} status={status} refused={refused}>
           <ProjectSidebar />
         </Account>
       </KeyboardShortcutsProvider>
@@ -240,6 +270,8 @@ beforeEach(() => {
   state.engines = [];
   state.tools = [];
   saved.length = 0;
+  writes.mode = 'ok';
+  writes.held.length = 0;
   navigate.mockClear();
   window.localStorage.clear();
   deviceSettingsStore.reloadFromStorage();
@@ -547,6 +579,84 @@ describe('exactly one sidebar row is current', () => {
     await screen.findByRole('button', { name: 'Providers' });
     await screen.findByRole('button', { name: 'Customize' });
     expect(currentRows()).toEqual(['Customize']);
+  });
+});
+
+describe('when pins cannot be changed, every control in a pinned row says so and does nothing', () => {
+  const REASON = "This Station can't save pins yet.";
+
+  test('Unpin, Move up and Move down stay focusable, are aria-disabled with the reason, and do nothing', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['providers', 'tools', 'engines'], 'account', true);
+    await screen.findByRole('button', { name: 'Tools' });
+    const quiet = announcement();
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    const menu = screen.getByRole('menu', { name: 'Tools actions' });
+    // One reason, above the items, and each item points at it.
+    const note = within(menu).getByText(REASON);
+    for (const name of ['Unpin from sidebar', 'Move up', 'Move down']) {
+      const item = within(menu).getByRole('menuitem', { name });
+      expect(item.getAttribute('aria-disabled'), name).toBe('true');
+      expect((item as HTMLButtonElement).disabled, name).toBe(false);
+      expect(item.getAttribute('aria-describedby'), name).toContain(note.id);
+      item.focus();
+      expect(document.activeElement, name).toBe(item);
+      // Pressing does nothing: no write, no announcement, the menu stays,
+      // focus stays on the item, the rows stay as they were.
+      await user.click(item);
+      await user.keyboard('{Enter}');
+      expect(saved, name).toEqual([]);
+      expect(announcement(), name).toBe(quiet);
+      expect(
+        screen.getByRole('menu', { name: 'Tools actions' }),
+        name,
+      ).toBeTruthy();
+      expect(document.activeElement, name).toBe(item);
+      expect(pinnedNames(), name).toEqual(['Providers', 'Tools', 'Engines']);
+    }
+  });
+
+  test('a menu on a station that can save pins has no note and no unavailable item', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['providers', 'tools']);
+    await screen.findByRole('button', { name: 'Tools' });
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    expect(screen.queryByText(REASON)).toBeNull();
+    for (const item of screen.getAllByRole('menuitem'))
+      expect(item.getAttribute('aria-disabled')).toBeNull();
+  });
+});
+
+describe('a pin change is announced only once the Station confirms it', () => {
+  test('Unpin says nothing while the write is pending, and says "unpinned" when it is confirmed', async () => {
+    const user = userEvent.setup();
+    writes.mode = 'hold';
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    const quiet = announcement();
+    screen.getByRole('button', { name: 'Tools actions' }).focus();
+    await user.keyboard('{Enter}{Enter}');
+    expect(saved).toHaveLength(1);
+    expect(announcement()).toBe(quiet);
+    act(() => writes.held.forEach((confirm) => confirm()));
+    await waitFor(() => expect(announcement()).toBe('Tools unpinned'));
+  });
+
+  test('a write that fails leaves no “unpinned” or “moved” behind, and the rows are as they were', async () => {
+    const user = userEvent.setup();
+    writes.mode = 'fail';
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    const quiet = announcement();
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move down' }));
+    await user.click(screen.getByRole('button', { name: 'Engines actions' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Unpin from sidebar' }),
+    );
+    expect(saved).toHaveLength(2);
+    expect(announcement()).toBe(quiet);
+    expect(pinnedNames()).toEqual(['Tools', 'Engines']);
   });
 });
 

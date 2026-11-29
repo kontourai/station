@@ -17,6 +17,13 @@ export interface RowMenuItem {
   /** `trigger` is the menu's ⋯ button, focused again as the menu closes. */
   onSelect: (trigger: HTMLButtonElement) => void;
   disabled?: boolean;
+  /**
+   * The item cannot run now, for the reason in the menu's `note`. Unlike
+   * `disabled` it stays focusable (`aria-disabled`), so the reason can be
+   * reached from the keyboard; pressing it does nothing and leaves the menu
+   * open.
+   */
+  unavailable?: boolean;
   /** A destructive item, drawn in the danger colour. */
   danger?: boolean;
   /** Items sharing a group render under that group's heading. */
@@ -47,6 +54,7 @@ export function RowMenu({
   open: controlledOpen,
   onOpenRequest,
   placeBeside,
+  note,
 }: {
   items: readonly RowMenuItem[] | (() => readonly RowMenuItem[]);
   label?: string;
@@ -68,6 +76,8 @@ export function RowMenu({
    * nothing: a host whose rows the menu acts on needs them to stay put.
    */
   placeBeside?: () => HTMLElement | null;
+  /** Why any `unavailable` item cannot run, shown above the items. */
+  note?: string;
 }) {
   const [innerOpen, setInnerOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
@@ -90,6 +100,7 @@ export function RowMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const noteId = `${menuId}-note`;
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -289,6 +300,11 @@ export function RowMenu({
           }
           onKeyDown={onMenuKeyDown}
         >
+          {note ? (
+            <p id={noteId} className="row-menu__note">
+              {note}
+            </p>
+          ) : null}
           {groups.map((group, groupIndex) => {
             const headingId = group.name
               ? `${menuId}-group-${groupIndex}`
@@ -308,9 +324,15 @@ export function RowMenu({
                     role="menuitem"
                     className="row-menu__item"
                     data-danger={item.danger || undefined}
-                    aria-describedby={headingId}
+                    aria-describedby={
+                      [headingId, item.unavailable && note ? noteId : undefined]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    aria-disabled={item.unavailable || undefined}
                     disabled={item.disabled}
                     onClick={() => {
+                      if (item.unavailable) return;
                       // Back to the trigger: if the action leaves the row in
                       // place (a failed snooze), focus must not fall to body.
                       close(true);

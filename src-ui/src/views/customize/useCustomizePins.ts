@@ -1,4 +1,7 @@
-import { CUSTOMIZE_PINS_MAX } from '@kontourai/station-contracts/account-preferences';
+import {
+  CUSTOMIZE_PINS_MAX,
+  type CustomizePinOp,
+} from '@kontourai/station-contracts/account-preferences';
 import { useMemo } from 'react';
 import {
   APP_DESTINATION_REGISTRY,
@@ -34,10 +37,17 @@ export interface CustomizePins {
   unavailableReason: string | null;
   /** Why this item cannot be pinned now (the above, or a full list), or `null`. */
   pinBlockedReason: (id: string) => string | null;
-  pin: (id: string) => void;
-  unpin: (id: string) => void;
-  /** Swap a pinned item with the pinned item above or below it. */
-  move: (id: string, direction: 'up' | 'down') => void;
+  /**
+   * Each change answers whether it was sent. One that cannot run (pins are
+   * unavailable, the item is already pinned, the list is full, there is no
+   * neighbour) answers `false` and does nothing: no write, no optimistic
+   * change. `onSaved` runs once the Station confirms the write, never if it
+   * fails, so a caller says "unpinned" only when it was.
+   */
+  pin: (id: string, onSaved?: () => void) => boolean;
+  unpin: (id: string, onSaved?: () => void) => boolean;
+  /** Place a pinned item immediately before the one above it, or after the one below. */
+  move: (id: string, direction: 'up' | 'down', onSaved?: () => void) => boolean;
 }
 
 /**
@@ -83,6 +93,12 @@ export function useCustomizePins(): CustomizePins {
         ];
   const { save } = account;
   const isPinned = (id: string) => pinned.some((entry) => entry.id === id);
+  const send = (change: CustomizePinOp, onSaved?: () => void) => {
+    save({ customizePinOp: change }, false, (saved) => {
+      if (saved) onSaved?.();
+    });
+    return true;
+  };
   return {
     pinned,
     isPinned,
@@ -92,16 +108,17 @@ export function useCustomizePins(): CustomizePins {
       (stored.length >= CUSTOMIZE_PINS_MAX && !stored.includes(id)
         ? REASONS.full
         : null),
-    pin: (id) => {
-      if (unavailableReason || stored.includes(id)) return;
-      if (stored.length >= CUSTOMIZE_PINS_MAX) return;
-      save({ customizePinOp: { op: 'pin', id } });
+    pin: (id, onSaved) => {
+      if (unavailableReason || stored.includes(id)) return false;
+      if (stored.length >= CUSTOMIZE_PINS_MAX) return false;
+      return send({ op: 'pin', id }, onSaved);
     },
-    unpin: (id) => {
-      if (!unavailableReason) save({ customizePinOp: { op: 'unpin', id } });
+    unpin: (id, onSaved) => {
+      if (unavailableReason) return false;
+      return send({ op: 'unpin', id }, onSaved);
     },
-    move: (id, direction) => {
-      if (unavailableReason) return;
+    move: (id, direction, onSaved) => {
+      if (unavailableReason) return false;
       const shown = pinned.map((entry) => entry.id);
       const at = shown.indexOf(id);
       // Up means "immediately before the item above", down "immediately after
@@ -109,15 +126,16 @@ export function useCustomizePins(): CustomizePins {
       // and repeats a move another device made changes nothing.
       const over =
         at < 0 ? undefined : shown[at + (direction === 'up' ? -1 : 1)];
-      if (over)
-        save({
-          customizePinOp: {
-            op: 'move',
-            id,
-            place: direction === 'up' ? 'before' : 'after',
-            over,
-          },
-        });
+      if (!over) return false;
+      return send(
+        {
+          op: 'move',
+          id,
+          place: direction === 'up' ? 'before' : 'after',
+          over,
+        },
+        onSaved,
+      );
     },
   };
 }

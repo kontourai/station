@@ -482,7 +482,9 @@
 }
 
 .customize-card__pin[aria-disabled="true"]:hover + .customize-card__pin-reason,
-.customize-card__pin[aria-disabled="true"]:focus + .customize-card__pin-reason {
+.customize-card__pin[aria-disabled="true"]:focus + .customize-card__pin-reason,
+.customize-unpin[aria-disabled="true"]:hover + .customize-card__pin-reason,
+.customize-unpin[aria-disabled="true"]:focus + .customize-card__pin-reason {
   display: block;
 }
 
@@ -505,7 +507,17 @@
 
 /* "Unpin from sidebar" leads the header's actions, ahead of the page's own
    primary action, whichever mounts first. */
-.customize-unpin {
+.customize-unpin-wrap {
+  position: relative;
+  display: inline-flex;
   order: -1;
+}
+
+.customize-unpin {
   gap: var(--k-space-2);
+}
+
+.customize-unpin[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
