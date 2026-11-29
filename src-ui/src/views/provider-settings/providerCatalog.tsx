@@ -5,6 +5,10 @@ import {
   type Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import type { ReactNode } from 'react';
+import {
+  ACP_SLOW_DETAIL,
+  ACP_SLOW_LABEL,
+} from '../../components/acp-connections/utils';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
 import type { ProviderConnection, ProviderTypeOption } from './types';
 import './provider-status-dot.css';
@@ -240,6 +244,8 @@ export const MODEL_PROVIDER_CHOICES: ModelProviderChoice[] = [
 
 export type ProviderReadiness =
   | 'Ready'
+  | typeof ACP_SLOW_LABEL
+  | 'Unavailable'
   | 'Sign in required'
   /** A key is pasted into this page -- there is no sign-in to perform. */
   | 'API key required'
@@ -287,6 +293,7 @@ interface ProviderCatalogInputBase {
   brand?: string;
   enabled: boolean;
   status: string;
+  acpProbeStatus?: { status: 'slow' | 'unavailable'; reason?: string };
   href: string;
   prerequisites?: Prerequisite[];
   /** Provider-specific setup copy when no stronger readiness applies. */
@@ -515,6 +522,19 @@ export function resolveProviderPresentation(
       // into the reason this particular connection is not usable.
       detail: blocker.description?.trim() || presentation.fallbackDetail,
       actionLabel: presentation.actionLabel,
+    };
+  }
+
+  if (input.acpProbeStatus) {
+    const slow = input.acpProbeStatus.status === 'slow';
+    return {
+      brand,
+      readiness: slow ? ACP_SLOW_LABEL : 'Unavailable',
+      tone: slow ? 'warn' : 'error',
+      detail: slow
+        ? ACP_SLOW_DETAIL
+        : (input.acpProbeStatus.reason ?? 'The engine check failed.'),
+      actionLabel: 'Retry check',
     };
   }
 

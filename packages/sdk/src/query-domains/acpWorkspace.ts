@@ -104,8 +104,12 @@ export interface ACPConnectionInfo {
    * as MCP servers. Absent/empty ⇒ passthrough is off (the default).
    */
   provideToolServers?: string[];
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
   /**
-   * Why the connection is unavailable, from the probe's most recent failure
+   * Why the check failed, from the probe's most recent failure
    * (`acp-manager-view.ts`). Absent whenever the connection is available or
    * no probe has failed. `GET /api/acp/connections` has always carried it;
    * this type finally admits it so a setup surface can say what happened
@@ -193,6 +197,10 @@ export interface ACPConnectionProbeStatus {
   id: string;
   name: string;
   status: string;
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
   lastError?: {
     message: string;
     phase: string;
