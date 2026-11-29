@@ -175,6 +175,26 @@ function renderList(props: Props = {}) {
   return { view, scroller, geometry, base, rerender };
 }
 
+function clampScrollTop(
+  scroller: HTMLElement,
+  geometry: { scrollHeight: number; clientHeight: number },
+) {
+  let scrollTop = Math.min(
+    scroller.scrollTop,
+    geometry.scrollHeight - geometry.clientHeight,
+  );
+  Object.defineProperty(scroller, 'scrollTop', {
+    configurable: true,
+    get: () => scrollTop,
+    set: (top: number) => {
+      scrollTop = Math.max(
+        0,
+        Math.min(top, geometry.scrollHeight - geometry.clientHeight),
+      );
+    },
+  });
+}
+
 /** The reader scrolls the transcript to `top` with a wheel. */
 function readerScrollsTo(scroller: HTMLElement, top: number) {
   fireEvent.wheel(scroller);
@@ -568,17 +588,7 @@ describe('content that grows after the pin', () => {
 
   test('late row growth follows the tail after successive one-pixel viewport clamps', () => {
     const { scroller, geometry } = renderList();
-    let scrollTop = 1_600;
-    Object.defineProperty(scroller, 'scrollTop', {
-      configurable: true,
-      get: () => scrollTop,
-      set: (top: number) => {
-        scrollTop = Math.max(
-          0,
-          Math.min(top, geometry.scrollHeight - geometry.clientHeight),
-        );
-      },
-    });
+    clampScrollTop(scroller, geometry);
     fireEvent.scroll(scroller);
     geometry.clientHeight = 404;
     deliverResize(scroller);
@@ -610,6 +620,40 @@ describe('content that grows after the pin', () => {
 });
 
 describe('a pinned transcript clamped by layout', () => {
+  test.each(['wheel', 'touchStart', 'pointerDown', 'keyDown'] as const)(
+    'fractional %s reader motion survives a recent clamped pin',
+    (input) => {
+      vi.useFakeTimers({ toFake: ['performance'] });
+      const { scroller, geometry, base, rerender } = renderList();
+      clampScrollTop(scroller, geometry);
+      scroller.scrollTop = 1_599;
+      deliverResize(scroller.querySelector('.chat-message-anchor')!);
+      expect(scroller.scrollTop).toBe(1_600);
+      fireEvent[input](scroller, {
+        deltaY: -0.4,
+        pointerType: 'mouse',
+        button: 0,
+        key: 'ArrowUp',
+      });
+      for (const top of [1_599.6, 1_599.2, 1_598.8]) {
+        scroller.scrollTop = top;
+        fireEvent.scroll(scroller);
+      }
+      geometry.scrollHeight = 2_050;
+      rerender({
+        activeSession: {
+          ...base,
+          messages: [
+            ...base.messages.slice(0, -1),
+            { role: 'assistant', content: 'a streamed token', timestamp: 9 },
+          ],
+        },
+      });
+      expect(scroller.scrollTop).toBe(1_598.8);
+      expect(scrollToBottomButton()).not.toBeNull();
+    },
+  );
+
   test('lands short with no reader input: re-pinned', () => {
     const { scroller } = renderList();
     scroller.scrollTop = 1_600;

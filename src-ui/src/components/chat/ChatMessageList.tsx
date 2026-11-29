@@ -1627,7 +1627,7 @@ function ChatMessageListComponent({
       performance.now() - echo.at <= PROGRAMMATIC_SCROLL_ECHO_MS &&
       Math.abs(target.scrollTop - echo.top) <= PROGRAMMATIC_SCROLL_ECHO_PX
     ) {
-      lastKnownScrollTopRef.current = target.scrollTop;
+      if (!readerActing()) lastKnownScrollTopRef.current = target.scrollTop;
       return;
     }
     // A pinned transcript that lands a little short with no reader input was
