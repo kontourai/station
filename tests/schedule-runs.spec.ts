@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
+import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { STATUS_READY } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const runId = 'schedule:built-in:daily-report:log-1';
@@ -20,6 +22,23 @@ async function mockScheduleRunsApi(
     await rejectUnexpectedFixtureRequest(route);
   });
   await page.route('**/scheduler/**', rejectUnexpectedFixtureRequest);
+  await installE2EMockedStationConnection(page);
+  await page.route('**/api/system/status', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'application/json',
+          body: STATUS_READY,
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/scheduler/events', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'text/event-stream',
+          body: ': no scheduler events in this history fixture\n\n',
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
   const job = {
     name: 'daily-report',
     provider: 'built-in',
