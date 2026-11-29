@@ -274,14 +274,15 @@ function NewProjectDetails({
   // prefilled draft falls back to Start empty, as the chooser would.
   const folderUsable = offerFolder;
   const cloneUsable = scope !== null;
-  const { setSource } = draft;
+  const unusable =
+    (source === 'folder' && !folderUsable) ||
+    (source === 'clone' && !cloneUsable);
+  // The same transition as choosing Start empty, so the folder or clone the
+  // client cannot use is not left behind in what Create sends.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the source becomes unusable; `moveTo` closes over the current draft.
   useEffect(() => {
-    if (
-      (source === 'folder' && !folderUsable) ||
-      (source === 'clone' && !cloneUsable)
-    )
-      setSource('empty');
-  }, [source, folderUsable, cloneUsable, setSource]);
+    if (unusable) moveTo('empty');
+  }, [unusable]);
 
   function choose(next: NewProjectSource) {
     if (
@@ -290,6 +291,10 @@ function NewProjectDetails({
     )
       return;
     setPicked(true);
+    moveTo(next);
+  }
+
+  function moveTo(next: NewProjectSource) {
     if (next === source) return;
     // An empty project has no folder or URL to take a name from, so the one
     // the person saw stays theirs.
@@ -375,7 +380,9 @@ function NewProjectForm({
   // A folder is the one source that needs more than a name: without it there
   // is nothing for the project to work in.
   const needsFolder =
-    draft.source === 'folder' && !draft.normalizedDirectory && !saved;
+    draft.source === 'folder' &&
+    !saved &&
+    (!draft.normalizedDirectory || draft.folder.state === 'missing');
   const needsUrl = cloning && !draft.cloneUrl.trim() && !saved;
   const failed = !saved && cloning && Boolean(clone?.failure);
 

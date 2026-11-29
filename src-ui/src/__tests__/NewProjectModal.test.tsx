@@ -1929,6 +1929,31 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(createProjectButton()).toHaveProperty('disabled', true);
   });
 
+  test('a path that does not exist blocks Create even with a name typed by hand', async () => {
+    reposQueryState.data = {
+      workspace: '/code/nope',
+      workspaceIsRepo: false,
+      repos: [],
+      answered: false,
+      folderMissing: true,
+    };
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/nope' },
+    });
+    await screen.findByText("That folder doesn't exist on Kontour Station");
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'My Own Name' },
+    });
+
+    expect(createProjectButton()).toHaveProperty('disabled', true);
+    // And submitting the form some other way (Enter in a field) does nothing.
+    fireEvent.submit(createProjectButton().closest('form') as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(createProjectMock).not.toHaveBeenCalled();
+  });
+
   test('a repository root git could not read is not called a repository, and does not stop naming', async () => {
     // The server saw a .git entry but git gave no branch or count.
     reposQueryState.data = {
@@ -2478,7 +2503,7 @@ describe('NewProjectModal: one question, three sources', () => {
       expect(screen.queryByLabelText(/Project folder/)).toBeNull();
     });
 
-    test('starts empty when a folder was prefilled or restored', () => {
+    test('starts empty when a folder was prefilled, and sends no folder', async () => {
       window.history.pushState({}, '', '/projects/new?directory=/code/x');
       try {
         render(<NewProjectModal isOpen onClose={onCloseMock} />);
@@ -2486,6 +2511,17 @@ describe('NewProjectModal: one question, three sources', () => {
         expect(
           screen.getByRole('radio', { name: /^Start empty/ }),
         ).toHaveProperty('checked', true);
+
+        fireEvent.change(screen.getByLabelText('Name'), {
+          target: { value: 'Prefilled' },
+        });
+        fireEvent.click(createProjectButton());
+
+        await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+        const sent = createProjectMock.mock.calls[0]?.[0];
+        expect(sent?.name).toBe('Prefilled');
+        expect(sent?.workingDirectory).toBeUndefined();
+        expect(sent?.repositoryAcquisitionId).toBeUndefined();
       } finally {
         window.history.pushState({}, '', '/');
       }
