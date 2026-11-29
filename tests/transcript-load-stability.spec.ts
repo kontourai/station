@@ -37,6 +37,7 @@ import {
  */
 
 test.use({
+  serviceWorkers: 'block',
   viewport: { width: 390, height: 844 },
   video: { mode: 'on', size: { width: 390, height: 844 } },
 });
@@ -100,32 +101,7 @@ function gate(): Gate & { wait(): Promise<void> } {
   };
 }
 
-async function openThrottledConversation(
-  page: Page,
-  { holdMarkdownRenderer = true }: { holdMarkdownRenderer?: boolean } = {},
-) {
-  const conversationOpen = gate();
-  const lateChunks = gate();
-  await installTranscriptFrameSampler(page);
-  // The product's own opt-in layout tracer runs alongside the sampler, so its
-  // dump explains a failing frame (who scrolled, what resized, which phase).
-  await page.addInitScript(() =>
-    localStorage.setItem('debug', 'app:transcript-layout'),
-  );
-  await mockChatShell(page);
-  await installMockOrchestrationSse(page);
-  const turns = buildLongSessionTurns({
-    threadId: THREAD_ID,
-    turnCount: 400,
-    replyText: markdownReply,
-  });
-  const requestedWindows: string[] = [];
-  await mockLongTranscriptConversation(page, {
-    threadId: THREAD_ID,
-    title: 'Load stability',
-    turns: () => turns,
-    onWindow: (url) => requestedWindows.push(url),
-  });
+async function mockTranscriptSupportReads(page: Page, threadId: string) {
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -147,14 +123,14 @@ async function openThrottledConversation(
   await page.route(
     (url) =>
       url.pathname === '/api/terminal/runs' &&
-      url.searchParams.get('conversationId') === THREAD_ID,
+      url.searchParams.get('conversationId') === threadId,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ json: { success: true, data: { runs: [] } } })
         : rejectUnexpectedFixtureRequest(route),
   );
   await page.route(
-    `**/api/orchestration/agent-schedule/${THREAD_ID}`,
+    `**/api/orchestration/agent-schedule/${threadId}`,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({
@@ -172,7 +148,7 @@ async function openThrottledConversation(
   await page.route(
     (url) =>
       url.pathname ===
-      `/api/orchestration/session-reads/${THREAD_ID}/turn-directory`,
+      `/api/orchestration/session-reads/${threadId}/turn-directory`,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({
@@ -185,6 +161,33 @@ async function openThrottledConversation(
           })
         : rejectUnexpectedFixtureRequest(route),
   );
+}
+
+async function openThrottledConversation(
+  page: Page,
+  { holdMarkdownRenderer = true }: { holdMarkdownRenderer?: boolean } = {},
+) {
+  const conversationOpen = gate();
+  const lateChunks = gate();
+  await installTranscriptFrameSampler(page);
+  await page.addInitScript(() =>
+    localStorage.setItem('debug', 'app:transcript-layout'),
+  );
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  const turns = buildLongSessionTurns({
+    threadId: THREAD_ID,
+    turnCount: 400,
+    replyText: markdownReply,
+  });
+  const requestedWindows: string[] = [];
+  await mockLongTranscriptConversation(page, {
+    threadId: THREAD_ID,
+    title: 'Load stability',
+    turns: () => turns,
+    onWindow: (url) => requestedWindows.push(url),
+  });
+  await mockTranscriptSupportReads(page, THREAD_ID);
   // Registered after the fixture, so these run first and fall back to it.
   await page.route(
     `**/api/conversations/${THREAD_ID}/open`,
@@ -804,6 +807,7 @@ test.describe('wheeling back to the newest message', () => {
         title: 'Wheel to end',
         turns: () => turns,
       });
+      await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
       await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
