@@ -58,14 +58,13 @@ export function findAndroidSdkRoot(
   },
 ): string | undefined {
   const { env, homeDir, platform } = deps;
+  const localAppData =
+    env.LOCALAPPDATA ??
+    (homeDir ? join(homeDir, 'AppData', 'Local') : undefined);
   const studioDefault =
     platform === 'win32'
-      ? env.LOCALAPPDATA || homeDir
-        ? join(
-            env.LOCALAPPDATA ?? join(homeDir!, 'AppData', 'Local'),
-            'Android',
-            'Sdk',
-          )
+      ? localAppData
+        ? join(localAppData, 'Android', 'Sdk')
         : undefined
       : homeDir
         ? platform === 'darwin'
