@@ -569,7 +569,7 @@ sample. Station continues ordinary work when it shows a warning.
 The report shows unavailable details when a store is busy, uses rollback
 journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
 matching samples from one and seven days ago. See the [database storage report
-reference](../reference/api.md#database-storage-report) for measurement and
+reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
 privacy details.
 
 ## Settings your organization manages
