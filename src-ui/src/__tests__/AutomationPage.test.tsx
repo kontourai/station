@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   fetched: true,
   accounts: undefined as unknown,
   signIn: undefined as unknown,
+  readFailed: false,
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -44,10 +45,16 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  useEngineAccountsQuery: () => ({ data: state.accounts }),
+  useEngineAccountsQuery: () => ({
+    data: state.accounts,
+    isError: state.readFailed,
+  }),
 }));
 vi.mock('@kontourai/station-sdk/engine-sign-in', () => ({
-  useEngineSignInQuery: () => ({ data: state.signIn }),
+  useEngineSignInQuery: () => ({
+    data: state.signIn,
+    isError: state.readFailed,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => state.agents }));
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -156,6 +163,7 @@ beforeEach(() => {
   state.fetched = true;
   state.accounts = undefined;
   state.signIn = undefined;
+  state.readFailed = false;
   state.preview = [
     '2026-11-23T15:00:00.000Z',
     '2026-11-24T15:00:00.000Z',
@@ -468,6 +476,67 @@ describe('the log and the strip', () => {
     );
   });
 
+  test('an active run still shows when seventeen finished ones sort ahead of it', () => {
+    state.runs = [
+      logRun(
+        'active',
+        day(1),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+      ...Array.from({ length: 17 }, (_, index) =>
+        logRun(`c${index}`, day(index + 5)),
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    // The strip keeps its sixteen finished runs, and the active one is listed.
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Show \d+ more/ }));
+    expect(
+      within(screen.getByRole('list', { name: 'Runs' }))
+        .getAllByRole('listitem')
+        .some((item) => item.getAttribute('data-run-id')?.endsWith(':active')),
+    ).toBe(true);
+  });
+
+  test('a link to an attempt a retry superseded lands on the row that replaced it', async () => {
+    state.runs = [
+      logRun('r1', day(5), {
+        status: 'failed',
+        attempt: 1,
+        failureMessage: 'first try',
+      }),
+      logRun(
+        'r1',
+        '2026-11-05T15:01:00.000Z',
+        { status: 'completed', attempt: 2 },
+        { legacyLogId: 'r1-2' },
+      ),
+    ];
+    const replacement = 'schedule:built-in:digest:r1';
+    for (const link of [
+      // The first attempt's canonical id, then its log id.
+      encodeURIComponent('schedule:built-in:digest:r1'),
+      'r1-1',
+    ]) {
+      window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+      const { unmount } = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByRole('listitem')
+            .some((item) => item === document.activeElement),
+        ).toBe(true),
+      );
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        replacement,
+      );
+      unmount();
+    }
+  });
+
   test('a link to a run the short log hides opens the whole log at that run', async () => {
     state.runs = manyRuns(9);
     window.history.replaceState({}, '', '/automations/digest?run=m0-1');
@@ -625,6 +694,45 @@ describe('when Station paused the automation itself', () => {
     ).toBeTruthy();
   });
 
+  test('describes only the runs that led to the pause: a later manual failure changes nothing', () => {
+    pausedItself({
+      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
+    });
+    const caused = failedRuns(['same', 'same', 'same', 'same', 'same']);
+    const later = logRun('later', '2026-11-22T15:00:00.000Z', {
+      status: 'failed',
+      failureMessage: 'a different manual failure',
+    });
+    state.runs = [...caused, later];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText('Each run below says what Station recorded.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/ended in different ways/)).toBeNull();
+  });
+
+  test('says nothing about how they ended when the runs behind the pause cannot be established', () => {
+    pausedItself({
+      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
+    });
+    // Only three runs before the pause, and one of them differs: not five.
+    state.runs = failedRuns(['a', 'a', 'b']);
+    const { unmount } = render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText('Each run below says what Station recorded.'),
+    ).toBeTruthy();
+    unmount();
+    // A success among the newest five before the pause breaks the cohort.
+    state.runs = [
+      logRun('ok', '2026-11-15T15:00:00.000Z'),
+      ...failedRuns(['a', 'b', 'c', 'd']),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText('Each run below says what Station recorded.'),
+    ).toBeTruthy();
+  });
+
   test('puts a refusal Station knows in plain words, not quoted raw', () => {
     pausedItself({
       pausedItself: {
@@ -757,6 +865,31 @@ describe('when Station paused the automation itself', () => {
         expect(who().getByText('Codex needs attention.')).toBeTruthy();
         unmount();
       }
+    });
+
+    test('a turned-off engine whose account is also signed out is Turned off first', () => {
+      pausedItself();
+      codexAgent({
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      });
+      state.accounts = accountsWith('unauthenticated');
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Turned off')).toBeTruthy();
+      expect(screen.queryByText('Not signed in')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Enable Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+    });
+
+    test('a read that failed says nothing, even when it kept an earlier answer', () => {
+      pausedItself();
+      codexAgent();
+      state.accounts = accountsWith('unauthenticated');
+      state.readFailed = true;
+      render(<AutomationPage name="digest" />);
+      expect(screen.queryByText('Not signed in')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Set up Codex' })).toBeTruthy();
     });
 
     test('a turned-off engine is flagged Turned off, not signed out', () => {

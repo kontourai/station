@@ -62,15 +62,18 @@ export function useEngineSignedOut(
     on && !credential,
   );
   if (!on) return undefined;
+  // A read that failed says nothing, whatever it retained from before.
   if (credential) {
-    const data = accounts.data;
+    const data = accounts.isError ? undefined : accounts.data;
     if (!data) return undefined;
     const active = data.accounts.find(
       (account) => account.ref === data.activeProfileRef,
     );
     return active ? active.authState === 'unauthenticated' : undefined;
   }
-  return view.data ? view.data.status.state === 'unauthenticated' : undefined;
+  return view.data && !view.isError
+    ? view.data.status.state === 'unauthenticated'
+    : undefined;
 }
 
 /**
@@ -88,6 +91,13 @@ export function engineCondition(
   const enginePath = id
     ? `/customize/engines/${encodeURIComponent(id)}`
     : '/customize/engines';
+  // A turned-off engine comes first: signing in to it would not run anything.
+  if (agent.unavailableFix?.kind === 'engine-disabled')
+    return {
+      flag: 'Turned off',
+      reason: null,
+      step: { label: `Enable ${engine}`, path: enginePath },
+    };
   if (signedOut === true)
     return {
       flag: 'Not signed in',
@@ -112,7 +122,5 @@ export function engineCondition(
           path,
         }
       : null;
-  if (agent.unavailableFix?.kind === 'engine-disabled')
-    return { flag: 'Turned off', reason: null, step };
   return { flag: null, reason: runnability.reason, step };
 }

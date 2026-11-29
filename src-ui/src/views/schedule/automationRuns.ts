@@ -28,6 +28,21 @@ export interface AutomationRun {
   conversationId?: string;
   /** The run, for the output it recorded. */
   run: RunSummary;
+  /**
+   * Every id a link may name this occurrence by: its newest attempt's run id,
+   * log id and output id, and those of the attempts it superseded.
+   */
+  aliases: string[];
+}
+
+/** The ids one attempt answers to. */
+function idsOf(run: RunSummary): string[] {
+  const legacy = run.metadata?.legacyLogId;
+  return [
+    run.runId,
+    ...(typeof legacy === 'string' ? [legacy] : []),
+    ...(run.outputRef?.artifactId ? [run.outputRef.artifactId] : []),
+  ];
 }
 
 /** A run's occurrence: its row id without the attempt suffix. */
@@ -76,20 +91,26 @@ export function automationRuns(
     .sort(
       (left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt),
     );
-  const seen = new Set<string>();
+  const byOccurrence = new Map<string, AutomationRun>();
   const rows: AutomationRun[] = [];
   let finished = 0;
   for (const run of own) {
     const occurrence = occurrenceOf(run);
-    if (seen.has(occurrence)) continue;
-    seen.add(occurrence);
+    const shown = byOccurrence.get(occurrence);
+    if (shown) {
+      // A superseded attempt: its ids still find the occurrence's row.
+      shown.aliases.push(...idsOf(run));
+      continue;
+    }
     const outcome = outcomeOf(run);
+    // The window is finished runs; an active receipt is still listed however
+    // far back it sorts, so the scan goes on past the window for those.
     if (outcome !== 'running') {
-      if (finished === limit) break;
+      if (finished >= limit) continue;
       finished += 1;
     }
     const durationSecs = run.metadata?.durationSecs;
-    rows.push({
+    const row: AutomationRun = {
       id: run.runId,
       outcome,
       startedAt: run.startedAt,
@@ -104,7 +125,10 @@ export function automationRuns(
         ? { conversationId: runConversationId(run) }
         : {}),
       run,
-    });
+      aliases: idsOf(run),
+    };
+    byOccurrence.set(occurrence, row);
+    rows.push(row);
   }
   return rows;
 }
@@ -128,7 +152,11 @@ export function skippedReason(): string {
   return `it was more than ${hours} hours late.`;
 }
 
-/** The row a `?run=` link names: its run id, its log id, or its output's id. */
+/**
+ * The row a `?run=` link names: by run id, log id or output id, for the
+ * newest attempt of an occurrence or one it superseded (which lands on the
+ * row that replaced it).
+ */
 export function findRunTarget(
   rows: readonly AutomationRun[],
   target: string | null,
@@ -143,11 +171,8 @@ export function findRunTarget(
   } catch {
     // An undecodable link names no run.
   }
-  return rows.find(
-    (row) =>
-      row.id === target ||
-      row.run.metadata?.legacyLogId === logId ||
-      row.run.outputRef?.artifactId === logId,
+  return rows.find((row) =>
+    row.aliases.some((alias) => alias === target || alias === logId),
   );
 }
 
@@ -168,14 +193,29 @@ export function pausedReasonLine(
       known ? known.summary : `“${paused.reason}”`
     }`;
   }
-  const recorded = new Set(
-    rows
-      .filter((row) => row.outcome === 'failed' || row.outcome === 'unknown')
-      .slice(0, paused.failures)
-      .map((row) => row.reason?.trim())
-      .filter(Boolean),
-  );
-  return recorded.size > 1
+  // Only the runs that led to the pause say how they ended: the newest
+  // `failures` finished runs at or before it. A run started after the pause
+  // (by hand, while it was off) is not one of them. When that set cannot be
+  // established, or a run in it recorded no reason, nothing is claimed.
+  const pausedAt = Date.parse(paused.at);
+  const cohort = rows
+    .filter(
+      (row) =>
+        row.outcome !== 'running' &&
+        row.outcome !== 'skipped' &&
+        (!Number.isFinite(pausedAt) || Date.parse(row.startedAt) <= pausedAt),
+    )
+    .slice(0, paused.failures);
+  const established =
+    cohort.length === paused.failures &&
+    cohort.every(
+      (row) =>
+        (row.outcome === 'failed' || row.outcome === 'unknown') &&
+        Boolean(row.reason?.trim()),
+    );
+  const differ =
+    established && new Set(cohort.map((row) => row.reason?.trim())).size > 1;
+  return differ
     ? 'They ended in different ways. Each run below says why.'
     : 'Each run below says what Station recorded.';
 }

@@ -203,7 +203,8 @@ p.automation-page__muted {
 }
 
 .automation-page__flag {
-  display: flex;
+  display: inline-flex;
+  margin-inline-start: var(--k-space-2);
   align-items: center;
   gap: var(--k-space-1);
   color: var(--k-negative);
@@ -240,13 +241,6 @@ p.automation-page__muted {
   margin-inline-end: auto;
 }
 
-@media (max-width: 480px) {
-  .delete-automation__pause {
-    flex: 1 0 100%;
-    margin-inline-end: 0;
-  }
-}
-
 /* ── Log extras ── */
 
 .automation-page__more {
@@ -257,7 +251,10 @@ p.automation-page__muted {
   overflow-wrap: anywhere;
 }
 
+/* A cause with no short name is the agent's own sentence, on its own line. */
 .automation-page__flag--line {
+  display: flex;
+  margin-inline-start: 0;
   margin-top: var(--k-space-1);
 }
 

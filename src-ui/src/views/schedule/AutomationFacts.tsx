@@ -147,8 +147,12 @@ export function WhoRunsIt({
     job.target?.conversationId && !job.projectId
       ? job.target.conversationId
       : undefined;
+  // An agent with no engine binding runs on Station's own engine.
+  const engineName =
+    agent?.engineDisplayName ??
+    (agent?.execution?.agentConnectionId ? undefined : 'Station');
   const engine = agent
-    ? [agent.engineDisplayName, agent.model].filter(Boolean).join(' · ')
+    ? [engineName, agent.model].filter(Boolean).join(' · ')
     : '';
   return (
     <PageSection
