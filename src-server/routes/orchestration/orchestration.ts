@@ -78,6 +78,7 @@ import {
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
 } from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
@@ -191,6 +192,7 @@ import {
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
+import { ConcurrentEngineStartCapacityError } from '../../services/infra/resource-posture.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -5305,6 +5307,18 @@ export function createOrchestrationRoutes(
           },
           429,
         );
+      if (errorCode(error) === RESOURCE_ENGINE_START_CAPACITY_CODE) {
+        const capacity = new ConcurrentEngineStartCapacityError();
+        return c.json(
+          {
+            success: false,
+            error: capacity.message,
+            code: capacity.code,
+            ...providerFailure(capacity.kind, capacity.failurePhase),
+          },
+          503,
+        );
+      }
       const refused =
         delegationRefusal(c, error) ?? dispatchCwdRefusalFor(c, error);
       if (refused) return refused;
