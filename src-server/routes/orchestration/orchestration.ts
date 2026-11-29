@@ -192,7 +192,6 @@ import {
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
-import { ConcurrentEngineStartCapacityError } from '../../services/infra/resource-posture.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -5308,13 +5307,13 @@ export function createOrchestrationRoutes(
           429,
         );
       if (errorCode(error) === RESOURCE_ENGINE_START_CAPACITY_CODE) {
-        const capacity = new ConcurrentEngineStartCapacityError();
         return c.json(
           {
             success: false,
-            error: capacity.message,
-            code: capacity.code,
-            ...providerFailure(capacity.kind, capacity.failurePhase),
+            error:
+              'Another engine is already starting. Try again after it settles.',
+            code: RESOURCE_ENGINE_START_CAPACITY_CODE,
+            ...providerFailure('busy', 'refused'),
           },
           503,
         );
