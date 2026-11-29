@@ -177,7 +177,11 @@ export function UsageSharingIncluded(
         confirmation?: 'save' | 'host' | 'none';
       }
     | { counts: SharingCounts }
-  ) & { heading?: string },
+  ) & {
+    heading?: string;
+    /** Without its own heading, where the control that opened it names it. */
+    bare?: boolean;
+  },
 ) {
   const daily = 'counts' in props;
   const heading = props.heading ?? "What's included";
@@ -186,7 +190,7 @@ export function UsageSharingIncluded(
       aria-label={heading}
       className="usage-telemetry-disclosure__included-content"
     >
-      <h3>{heading}</h3>
+      {!props.bare && <h3>{heading}</h3>}
       {!daily && props.data.authorDisclosure && (
         <p>
           Shared with Kontour at:{' '}
@@ -344,7 +348,7 @@ export function UsageSharingChoices({
       )}
       {!firstRun && <p>Changes wait until you select Save.</p>}
       {host && <p>Also shared with: {host}</p>}
-      {dnt && (
+      {dnt && !card && (
         <PageCallout
           calloutId="usage-sharing-dnt"
           ariaLabel="Do Not Track"

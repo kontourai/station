@@ -1,6 +1,6 @@
 import { useSkillsQuery } from '@kontourai/station-sdk';
 import { useSetupImportSourcesQuery } from '@kontourai/station-sdk/setup-imports-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
@@ -28,6 +28,9 @@ import { HomeCard } from './HomeCard';
  *
  * Nothing is drawn until the usage-sharing read has answered, so the tip never
  * appears for a moment and is then replaced by a choice that was already due.
+ * Nothing about apps appears on a first visit either: the tip waits until an
+ * earlier card has been settled, or for the next visit, so a viewer who is not
+ * asked about usage sharing (a paired phone) does not meet it first.
  */
 export function HomeCardSlot({
   fresh,
@@ -46,6 +49,19 @@ export function HomeCardSlot({
     ...stationViewReadQueryOptions,
     enabled: fresh,
   });
+  // Whether a first Home was already shown here, read once on the first
+  // visit's first render and written after it, so it never changes mid-visit.
+  const seenBefore = useRef<boolean>(undefined);
+  if (fresh && seenBefore.current === undefined)
+    seenBefore.current = isDismissed('home-visited');
+  const [settledThisVisit, setSettledThisVisit] = useState(false);
+  useEffect(() => {
+    if (fresh) dismiss('home-visited');
+  }, [fresh, dismiss]);
+  const settle = (id: Parameters<typeof dismiss>[0], revision?: string) => {
+    dismiss(id, revision);
+    setSettledThisVisit(true);
+  };
 
   if (!usage.settled) return null;
 
@@ -58,7 +74,7 @@ export function HomeCardSlot({
     return (
       <UsageSharingCard
         usage={usage}
-        onSettled={() => dismiss('usage-sharing', revision)}
+        onSettled={() => settle('usage-sharing', revision)}
       />
     );
   if (!fresh || sources.isLoading) return null;
@@ -68,8 +84,8 @@ export function HomeCardSlot({
       (source) => source.id === 'codex-prompts' && source.available,
     ) ?? false;
   if (codexPrompts && !isDismissed('codex-import'))
-    return <CodexImportOffer onSettled={() => dismiss('codex-import')} />;
-  if (!isDismissed('apps-tip'))
+    return <CodexImportOffer onSettled={() => settle('codex-import')} />;
+  if (!isDismissed('apps-tip') && (seenBefore.current || settledThisVisit))
     return (
       <AppsTip
         onDiscover={() => {
@@ -162,6 +178,7 @@ function AppsTip({
       testId="apps-tip"
       title="Apps give Station a screen for one job"
       icon={<DashboardGlyph />}
+      iconTone="accent"
       dismissLabel="Dismiss the apps tip"
       onDismiss={onSettled}
       action={

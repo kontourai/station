@@ -118,8 +118,23 @@
   border-color: var(--k-brand);
   background: color-mix(in srgb, var(--k-brand) 10%, var(--k-panel));
 }
+/* The radios take the brand colour, and each title reads at the card's body
+   size and weight; the descriptions stay small and muted. */
+.usage-telemetry-disclosure__choices--cards input {
+  accent-color: var(--k-brand);
+}
+.usage-telemetry-disclosure__choices--cards label > span {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.usage-telemetry-disclosure__choices--cards small {
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+}
 @media (max-width: 640px) {
+  /* Stacked, each box is as tall as its own content. */
   .usage-telemetry-disclosure__choices--cards {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
   }
 }

@@ -79,3 +79,37 @@
   justify-content: space-between;
   gap: var(--k-space-2);
 }
+
+/* The tip about apps draws its glyph in the accent colour, in a tinted square. */
+.home-card__icon--accent {
+  padding: var(--k-space-1);
+  border-radius: var(--k-radius-sm);
+  background: color-mix(in srgb, var(--k-brand) 12%, var(--k-panel));
+  color: var(--k-brand);
+}
+
+/* What "See exactly what is sent" opens reads at the card's small size. */
+.home-card__below .usage-telemetry-disclosure__included-content {
+  margin-top: 0;
+  font-size: var(--k-text-sm);
+}
+.home-card__below .usage-telemetry-disclosure__included-content p {
+  margin: 0;
+}
+.home-card__below .usage-telemetry-disclosure__technical > summary {
+  font-size: var(--k-text-sm);
+}
+
+@media (max-width: 640px) {
+  /* The link, then Save choice as wide as the card and 44px tall. */
+  .home-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .home-card__footer > span:empty {
+    display: none;
+  }
+  .home-card__footer > * {
+    min-height: 44px;
+  }
+}

@@ -1,6 +1,7 @@
 import {
   PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
   type TelemetryTier,
+  telemetrySendingForbidden,
 } from '@kontourai/station-contracts/product-telemetry';
 import {
   authenticatedFetch,
@@ -47,28 +48,39 @@ import {
 } from './UsageSharingChoices';
 
 /**
- * What Home's card says about the setting it shows selected. Nothing is sent
- * until a notice has been shown, so while none has, the card says so: it must
- * not read as if counts were already going out.
+ * The card's first line, from what is true now. "No notice" means no
+ * publisher Station may send to holds a receipt for the current wording: a
+ * publisher that is absent, has no destination, is under Do Not Track or is
+ * turned off by a managed policy does not count. Detailed does not wait for that notice, so a
+ * confirmed Detailed choice never says that nothing is sent.
  */
-function usageSharingCardLede(
-  choice: TelemetryTier | undefined,
-  dnt: boolean,
-  noticeShown: boolean,
-): string {
-  const setting =
-    choice === 'lite'
-      ? 'Station is set to send anonymous usage counts.'
-      : choice === 'full'
-        ? 'Station is set to send detailed usage.'
-        : choice === 'off'
-          ? 'Station is set not to send usage.'
-          : 'Your choices differ between the two destinations. Choosing an option changes both.';
-  const waiting =
-    choice !== 'off' && !dnt && !noticeShown
-      ? ' Nothing is sent until you choose.'
-      : '';
-  return `${setting}${waiting} Choose once; you can change it in Settings → Privacy & sharing.`;
+function usageSharingCardLede(state: {
+  choice: TelemetryTier | undefined;
+  dnt: boolean;
+  noNotice: boolean;
+  /** Detailed is saved but has no current acknowledgement. */
+  unconfirmed: boolean;
+}): string {
+  const tail =
+    ' Choose once; you can change it in Settings → Privacy & sharing.';
+  if (state.dnt)
+    return 'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.';
+  switch (state.choice) {
+    case undefined:
+      return `Your choices differ between the two destinations. Choosing an option changes both.${tail}`;
+    case 'off':
+      return `Station is set not to send usage.${tail}`;
+    case 'lite':
+      return state.noNotice
+        ? `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${tail}`
+        : `Station is set to send anonymous usage counts.${tail}`;
+    case 'full':
+      if (!state.unconfirmed)
+        return `Station is set to send detailed usage.${tail}`;
+      return state.noNotice
+        ? `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${tail}`
+        : `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${tail}`;
+  }
 }
 
 export function UsageSharingPrompt({
@@ -360,13 +372,25 @@ export function UsageSharingPrompt({
     </>
   );
   if (card) {
-    const noticeShown = (['kontour', 'operator'] as const).every((id) => {
-      const current = status.data;
+    const current = status.data;
+    const eligible = (['kontour', 'operator'] as const).filter((id) => {
+      const state = current?.publishers[id];
       return (
-        !current?.publishers[id] ||
-        current.liteNotices?.[id]?.inventoryRevision ===
-          current.liteInventoryRevision
+        state !== undefined &&
+        !telemetrySendingForbidden(state) &&
+        state.endpointConfigured !== false
       );
+    });
+    const noNotice =
+      eligible.length > 0 &&
+      eligible.every(
+        (id) =>
+          current?.liteNotices?.[id]?.inventoryRevision !==
+          current?.liteInventoryRevision,
+      );
+    const unconfirmed = eligible.some((id) => {
+      const state = current?.publishers[id];
+      return state?.userChoice === 'full' && state.reason === 'disclosure';
     });
     const counts = status.data?.liteInventory;
     return (
@@ -381,7 +405,7 @@ export function UsageSharingPrompt({
           <>
             {body}
             {choice === 'lite' && counts && showSent && (
-              <UsageSharingIncluded counts={counts} />
+              <UsageSharingIncluded counts={counts} bare />
             )}
             <div className="home-card__footer">
               {choice === 'lite' && counts ? (
@@ -414,7 +438,14 @@ export function UsageSharingPrompt({
           </>
         }
       >
-        <p>{usageSharingCardLede(initialChoice, dnt, noticeShown)}</p>
+        <p>
+          {usageSharingCardLede({
+            choice: initialChoice,
+            dnt,
+            noNotice,
+            unconfirmed,
+          })}
+        </p>
       </HomeCard>
     );
   }

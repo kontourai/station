@@ -132,8 +132,18 @@ async function hostFixture(
     callerScope?: string;
     /** A notice already shown on the host, as a terminal start records it. */
     noticeAlreadyShown?: boolean;
+    /** Only these publishers hold a receipt for the current notice. */
+    noticeFor?: Array<'kontour' | 'operator'>;
+    /** Kontour has a (Lite-only) destination, as an official build does. */
+    authorEndpoint?: boolean;
+    /** The host runs with Do Not Track on. */
+    doNotTrack?: boolean;
+    /** The operator's Detailed disclosure has been acknowledged. */
+    confirmDetailed?: boolean;
   } = {},
 ) {
+  if (options.authorEndpoint)
+    build.endpoint = 'https://telemetry.kontourai.io/v1/lite/station';
   const home = makeTempDir('station-home-card-');
   const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
   await loader.loadAppConfig();
@@ -148,17 +158,24 @@ async function hostFixture(
     appConfig: bridge.config,
     version: '1.2.3',
     logger,
-    env: {},
+    env: options.doNotTrack ? { DO_NOT_TRACK: '1' } : {},
     fetch: async (_url: string, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
       return new Response(null, { status: 204 });
     },
   });
-  if (options.noticeAlreadyShown) {
+  const noticeFor =
+    options.noticeFor ??
+    (options.noticeAlreadyShown ? (['kontour', 'operator'] as const) : []);
+  for (const publisher of noticeFor) {
     const { liteInventoryRevision } = await service.telemetryStatus();
-    await service.recordLiteNotice('kontour', liteInventoryRevision);
-    await service.recordLiteNotice('operator', liteInventoryRevision);
+    await service.recordLiteNotice(publisher, liteInventoryRevision);
   }
+  if (options.confirmDetailed)
+    await service.acknowledgeDisclosure(
+      (await service.disclosure()).inventoryRevision,
+      'operator',
+    );
   const app = new Hono();
   const callerScope = options.callerScope;
   if (callerScope)
@@ -411,7 +428,7 @@ test('closing usage sharing records no notice, writes no choice and sends nothin
     // What the browser keeps is only that the card was closed.
     expect(
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
-    ).toEqual({ 'usage-sharing': expect.any(String) });
+    ).toEqual({ 'usage-sharing': expect.any(String), 'home-visited': '' });
   } finally {
     await finish(host, view);
   }
@@ -443,27 +460,88 @@ test('saving a choice records the notice and writes the choice, then the next ca
   }
 });
 
-test('the card does not read as if counts were going out before a notice was shown', async () => {
-  const host = await hostFixture();
-  const { view } = mount(host);
-  try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    expect(card.textContent).toContain(
-      'Station is set to send anonymous usage counts. Nothing is sent until you choose.',
+const TAIL = ' Choose once; you can change it in Settings → Privacy & sharing.';
+const lede = (card: HTMLElement) =>
+  card.querySelector('.home-card__main > p')?.textContent;
+
+test.each([
+  [
+    "Don't share",
+    { choices: { operator: 'off', kontour: 'off' } },
+    `Station is set not to send usage.${TAIL}`,
+  ],
+  [
+    'destinations that differ',
+    { choices: { operator: 'lite', kontour: 'off' } },
+    `Your choices differ between the two destinations. Choosing an option changes both.${TAIL}`,
+  ],
+  [
+    'Anonymous with no notice recorded',
+    {},
+    `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${TAIL}`,
+  ],
+  [
+    'Anonymous with a notice recorded (a start from a terminal)',
+    { noticeAlreadyShown: true },
+    `Station is set to send anonymous usage counts.${TAIL}`,
+  ],
+  [
+    'Anonymous when only one publisher holds a receipt',
+    { noticeFor: ['kontour'], authorEndpoint: true },
+    `Station is set to send anonymous usage counts.${TAIL}`,
+  ],
+  [
+    'Do Not Track',
+    { doNotTrack: true },
+    'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.',
+  ],
+  [
+    'confirmed Detailed with no Lite notice',
+    {
+      choices: { operator: 'full', kontour: 'full' },
+      confirmDetailed: true,
+    },
+    `Station is set to send detailed usage.${TAIL}`,
+  ],
+  [
+    'Detailed not yet confirmed, no notice',
+    { choices: { operator: 'full', kontour: 'full' } },
+    `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${TAIL}`,
+  ],
+  [
+    'Detailed not yet confirmed, notice recorded',
+    {
+      choices: { operator: 'full', kontour: 'full' },
+      noticeAlreadyShown: true,
+    },
+    `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${TAIL}`,
+  ],
+] as const)(
+  'the first line says what is true: %s',
+  async (_state, options, expected) => {
+    const host = await hostFixture(
+      options as Parameters<typeof hostFixture>[0],
     );
-  } finally {
-    await finish(host, view);
-  }
-});
+    const { view } = mount(host);
+    try {
+      const card = await screen.findByTestId('usage-sharing-card');
+      expect(lede(card)).toBe(expected);
+      // Under Do Not Track the lede says it, so there is no second callout.
+      if (options && 'doNotTrack' in options)
+        expect(
+          screen.queryByRole('region', { name: 'Do Not Track' }),
+        ).toBeNull();
+    } finally {
+      await finish(host, view);
+    }
+  },
+);
 
 test('a notice printed to the log does not count as seen: a first visit still shows the card', async () => {
   const host = await hostFixture({ noticeAlreadyShown: true });
   const { view } = mount(host);
   try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    // Counts are already allowed by that notice, so the card does not say
-    // they are held back.
-    expect(card.textContent).not.toContain('Nothing is sent until you choose');
+    await screen.findByTestId('usage-sharing-card');
     expect(
       screen.getByRole('radio', { name: SHARING_LABELS.lite }),
     ).toHaveProperty('checked', true);
@@ -555,6 +633,45 @@ test('Discover apps opens Apps › Discover and ends the tip', async () => {
     fireEvent.click(within(tip).getByRole('button', { name: 'Discover apps' }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'apps', tab: 'discover' });
     await waitFor(() => expect(shown()).toEqual([]));
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('the first Home in a browser shows no tip when no earlier card was settled; the next visit does', async () => {
+  available(false);
+  const host = await hostFixture({
+    callerScope: pairingScopePresetString('read-only'),
+  });
+  const first = mount(host);
+  try {
+    await waitFor(() => expect(host.client.isFetching()).toBe(0));
+    expect(shown()).toEqual([]);
+    first.view.unmount();
+
+    const second = mount(host);
+    await screen.findByTestId('apps-tip');
+    expect(shown()).toEqual(['apps-tip']);
+    second.view.unmount();
+  } finally {
+    await finish(host, { unmount: () => {} });
+  }
+});
+
+test('on a first visit the tip follows a card that was settled during it', async () => {
+  const host = await hostFixture({
+    callerScope: pairingScopePresetString('read-only'),
+  });
+  const { view } = mount(host);
+  try {
+    // No usage card for this caller, so the Codex offer is the first card.
+    await screen.findByTestId('codex-import-offer');
+    expect(screen.queryByTestId('apps-tip')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss the Codex prompts offer' }),
+    );
+    await screen.findByTestId('apps-tip');
+    expect(shown()).toEqual(['apps-tip']);
   } finally {
     await finish(host, view);
   }

@@ -1922,6 +1922,41 @@ async function assertSharingRowRhythm(surface: Locator) {
     await expect(label.locator('small')).toBeVisible();
 }
 
+/**
+ * Home's card: three boxes side by side on a wide screen, one per row (each as
+ * tall as its own text) on a narrow one. Either way each is at least 44px and
+ * shows its description.
+ */
+async function assertSharingCardChoices(card: Locator) {
+  const labels = card.locator('.usage-telemetry-disclosure__choices > label');
+  await expect(labels).toHaveCount(3);
+  const boxes = await labels.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { top, height, bottom } = node.getBoundingClientRect();
+      return { top, height, bottom };
+    }),
+  );
+  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+  if (Math.abs(boxes[1].top - boxes[0].top) <= 1) {
+    for (const box of boxes) {
+      expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
+    }
+  } else {
+    for (let index = 1; index < boxes.length; index += 1)
+      expect(boxes[index].top).toBeGreaterThanOrEqual(
+        boxes[index - 1].bottom - 1,
+      );
+    expect(
+      Math.abs(
+        boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
+      ),
+    ).toBeLessThanOrEqual(1);
+  }
+  for (const label of await labels.all())
+    await expect(label.locator('small')).toBeVisible();
+}
+
 function telemetryConsentScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (
@@ -2134,7 +2169,7 @@ function telemetryConsentScreens(): Screen[] {
               ).toBeVisible();
             if (dnt)
               await expect(
-                card.getByRole('region', { name: 'Do Not Track' }),
+                card.getByText(/Do Not Track is on, so nothing is shared/),
               ).toBeVisible();
             if (endpoint)
               await expect(
@@ -2172,7 +2207,7 @@ function telemetryConsentScreens(): Screen[] {
               await page.evaluate(() =>
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
-            await assertSharingRowRhythm(card);
+            await assertSharingCardChoices(card);
             if (mode === 'dialog-mixed') {
               await expect(card.getByText(/choices differ/)).toBeVisible();
               for (const radio of await card.getByRole('radio').all())

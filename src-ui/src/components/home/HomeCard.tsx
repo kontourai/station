@@ -17,6 +17,7 @@ export function HomeCard({
   onDismiss,
   dismissLabel,
   dismissDisabled = false,
+  iconTone,
   below,
   children,
 }: {
@@ -29,6 +30,8 @@ export function HomeCard({
   /** Names what closing does, so two cards never share one control name. */
   dismissLabel: string;
   dismissDisabled?: boolean;
+  /** `accent`: the glyph in a tinted square, as the tip about apps draws it. */
+  iconTone?: 'accent';
   /** Full width under the header, for a card whose choices need the room. */
   below?: ReactNode;
   children: ReactNode;
@@ -40,7 +43,10 @@ export function HomeCard({
       aria-labelledby={titleId}
       data-testid={testId}
     >
-      <span className="home-card__icon" aria-hidden="true">
+      <span
+        className={`home-card__icon${iconTone ? ` home-card__icon--${iconTone}` : ''}`}
+        aria-hidden="true"
+      >
         {icon}
       </span>
       <div className="home-card__main">

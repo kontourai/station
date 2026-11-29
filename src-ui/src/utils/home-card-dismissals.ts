@@ -12,7 +12,15 @@ import { isRecord } from './isRecord';
  * closing the usage-sharing card records no notice and makes no choice: what
  * Station may send is decided only by the choices that card saves.
  */
-export type HomeCardId = 'usage-sharing' | 'codex-import' | 'apps-tip';
+export type HomeCardId =
+  | 'usage-sharing'
+  | 'codex-import'
+  | 'apps-tip'
+  /**
+   * Not a card: that a first Home was shown in this browser for this Station,
+   * so the tip about apps can wait for the next visit.
+   */
+  | 'home-visited';
 
 const STORAGE_KEY = 'station.home-cards.dismissed.v1';
 const storageKey = (namespace?: string | null) =>
@@ -60,7 +68,12 @@ function read(namespace: string | null): Dismissals {
       window.localStorage.getItem(storageKey(namespace)) ?? '{}',
     );
     if (isRecord(parsed))
-      for (const id of ['usage-sharing', 'codex-import', 'apps-tip'] as const) {
+      for (const id of [
+        'usage-sharing',
+        'codex-import',
+        'apps-tip',
+        'home-visited',
+      ] as const) {
         const revision = parsed[id];
         if (typeof revision === 'string') stored[id] = revision;
       }

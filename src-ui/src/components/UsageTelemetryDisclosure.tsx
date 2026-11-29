@@ -497,12 +497,13 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
           (state) => state?.tier === 'off',
         )
       : query.data.telemetryEnabled === false);
-  // Never prompt a caller for a decision it cannot complete. Outside DNT,
-  // every way the prompt resolves (Save choice, Not now) records the shown
-  // notice, which needs `recordNotice`; under DNT a kept or lowered choice
-  // resolves it locally, which needs `lower`. A QR-paired phone has neither
-  // outside DNT, so neither the standalone dialog nor the first-run step
-  // mounts for it, and no snooze is written. Settings still shows the choice.
+  // Never prompt a caller for a decision it cannot complete: `actionable`
+  // says whether this caller can finish a choice. Only Save choice records the
+  // shown notice, which needs `recordNotice`; closing the Home card records
+  // nothing. Under DNT a kept or lowered choice resolves it locally, which
+  // needs `lower`. A QR-paired phone has neither outside DNT, so no card or
+  // dialog is offered to it, and no snooze is written. Settings still shows
+  // the choice.
   const capabilities = query.data?.capabilities;
   const actionable =
     !capabilities ||
