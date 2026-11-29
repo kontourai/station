@@ -136,6 +136,7 @@ function AutomationDetail({
       {actions.notice && (
         <PageCallout
           calloutId="automation-action-error"
+          className="automation-page__callout"
           tone="error"
           role="alert"
           ariaLabel="Action failed"

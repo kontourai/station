@@ -43,6 +43,7 @@ export function PausedNotice({
   return (
     <PageCallout
       calloutId="automation-paused-itself"
+      className="automation-page__callout"
       tone="error"
       ariaLabel="Why it paused"
       title={`Paused itself after ${paused.failures} runs in a row that didn't work`}

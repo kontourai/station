@@ -594,7 +594,10 @@ test.describe('Schedule Page', () => {
     await expect(
       page.getByText('Summarize weekly work and risks'),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Automations', exact: true }).click();
+    await page
+      .locator('#station-main')
+      .getByRole('link', { name: 'Automations', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/automations$/);
     await expect(weekly).toBeVisible();
 
