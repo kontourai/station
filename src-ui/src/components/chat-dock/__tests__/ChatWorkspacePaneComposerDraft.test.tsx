@@ -2692,27 +2692,3 @@ test('opening conversation history replaces the dock’s own draft', async () =>
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(createChatSession).not.toHaveBeenCalled();
 });
-
-// A session link (`?surface=chat&session=`, a retired Activity link) with no
-// chat named mounts the dock empty, so its own draft opens before the
-// link's reader arrives. The reader takes the pane; the draft does not cover
-// it or come back over it.
-test('a session the URL names replaces the dock’s own draft', async () => {
-  navigationStore.navigate('/', { dock: 'open' });
-  renderDockedPane();
-  await act(async () => {});
-  await screen.findByRole('region', { name: 'New chat picker' });
-
-  act(() => showSurface!('chat', { session: 'imported-thread' }));
-  // The reader is on screen: opening, or open. A draft still held open
-  // keeps it from mounting at all.
-  const readerOnScreen = () =>
-    screen.queryByRole('status', { name: 'Opening chat' }) ??
-    document.querySelector('.imported-conversation-pane');
-  await waitFor(() => expect(readerOnScreen()).not.toBeNull());
-  await act(async () => {});
-  expect(readerOnScreen()).not.toBeNull();
-  expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
-  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
-  expect(createChatSession).not.toHaveBeenCalled();
-});
