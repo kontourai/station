@@ -1824,8 +1824,11 @@ describe('NewProjectModal: one question, three sources', () => {
         screen.getByText('Git repository', { exact: false }).textContent,
       ).toBe('Git repository · branch main · 3 uncommitted changes'),
     );
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-      'Marketing Site',
+    // The name follows the folder one render after the line does.
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Marketing Site',
+      ),
     );
     expect(
       screen.getByText('Taken from the folder name until you edit it.'),
