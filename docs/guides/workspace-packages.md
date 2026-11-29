@@ -95,8 +95,8 @@ station cloud verify-workspace --archive=/private/import/acme.workspace.enc \
 The package runner's Git steps read no user configuration, with one deliberate
 exception: they run with `GIT_CONFIG_GLOBAL` set to the empty string and
 `GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home is never read.
-The content-policy queries (`core.autocrlf`, `core.eol`, `core.filemode`, the
-attribute lists) are the exception: they consult the account's Git configuration
+The content-policy queries (`ls-files`, `check-attr` and the three settings
+`core.autocrlf`, `core.eol` and `core.filemode`) are the exception: they consult the account's Git configuration
 on purpose, and the package refuses to carry what they read.
 
 Verification checks HEAD, branch, staged index entries, Git content policy, and
