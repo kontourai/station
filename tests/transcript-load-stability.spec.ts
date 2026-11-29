@@ -696,6 +696,41 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   await markTimeline(page, 'landed');
   const timeline = await attachTimeline(page, testInfo, 'jump-timeline');
   const jumpAt = timeline.marks.find((mark) => mark.label === 'jump')!.t;
+  const trace = await page.evaluate(() =>
+    (
+      window as Window & {
+        __stationTranscriptTrace?: {
+          dump(): {
+            records: Array<{
+              t: number;
+              label?: string;
+              clientHeight: number;
+            }>;
+          };
+        };
+      }
+    ).__stationTranscriptTrace!.dump(),
+  );
+  const glideStart = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-start',
+  );
+  const glideEnd = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-end',
+  );
+  expect(glideStart).toBeDefined();
+  expect(glideEnd).toBeDefined();
+  const glideFrames = timeline.frames.filter(
+    (frame) => frame.t >= glideStart!.t && frame.t < glideEnd!.t,
+  );
+  expect(glideFrames.length).toBeGreaterThanOrEqual(2);
+  expect(
+    Math.max(
+      ...glideFrames.map((frame) =>
+        Math.abs(frame.clientHeight - glideStart!.clientHeight),
+      ),
+    ),
+    'the transcript viewport stays the same size throughout the glide',
+  ).toBeLessThanOrEqual(2);
   // Frames after the key press: the press itself is the only input.
   const travel = inputFreeFramesAfter(timeline, jumpAt);
   const tops = travel.map((frame) => frame.scrollTop);
@@ -714,6 +749,24 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   for (let index = 1; index < tops.length; index += 1)
     expect(tops[index]).toBeGreaterThanOrEqual(tops[index - 1] - 1);
   expect(final.distanceFromBottom).toBeLessThanOrEqual(2);
+  await expect(transcript).toBeFocused();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        colorScheme,
+      );
+      await waitForStableTranscript(page);
+      const screenshotName = `scroll-glide-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: testInfo.outputPath(screenshotName) });
+      await testInfo.attach(screenshotName, {
+        contentType: 'image/png',
+        path: testInfo.outputPath(screenshotName),
+      });
+    }
+  }
 });
 
 test('Markdown that arrived before the transcript paints parsed, not as source that grows', async ({
