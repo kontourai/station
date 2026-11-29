@@ -9,11 +9,8 @@ import type {
   RepositoryAcquisition,
   RepositoryAcquisitionRequest,
 } from '@kontourai/station-contracts/project';
+import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import {
-  ensurePrivateEmptyGitConfig,
-  PrivateGitConfigError,
-} from '@kontourai/station-shared/private-empty-git-config';
 import { z } from 'zod/v3';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
 import { JsonFileStore } from '../infra/json-store.js';
@@ -50,10 +47,6 @@ const recordSchema = z
 
 export class RepositoryAcquisitionConflict extends Error {}
 export class RepositoryAcquisitionInputError extends Error {}
-
-/** What the person is told when Station would not run git without a private config. */
-export const PRIVATE_CONFIG_REFUSAL =
-  "Station could not make its private Git configuration safe, so it did not run Git. Check this Station home's permissions.";
 
 function validateSource(
   request: Pick<
@@ -170,26 +163,9 @@ async function workingDirectory(
 /** Domain receipt owns clone outcome; Activity may project it but cannot replace it. */
 export class RepositoryAcquisitionService {
   private readonly root: string;
-  private readonly gitConfigDirectory: string;
 
   constructor(homeDir: string) {
     this.root = join(homeDir, 'repository-acquisitions');
-    this.gitConfigDirectory = join(homeDir, 'security', 'git');
-  }
-
-  /**
-   * The environment every git step after a clone runs under: no user config,
-   * through an empty file only this user can write, in a private folder under
-   * the Station home. It is checked (and made again if need be) on every call,
-   * so git never runs against a config another account could have filled. If
-   * it cannot be verified this throws `PrivateGitConfigError` and git is not
-   * run.
-   */
-  private hardenedGitEnv(): Record<string, string> {
-    return {
-      GIT_CONFIG_GLOBAL: ensurePrivateEmptyGitConfig(this.gitConfigDirectory),
-      GIT_CONFIG_NOSYSTEM: '1',
-    };
   }
 
   private store(id: string) {
@@ -381,9 +357,6 @@ export class RepositoryAcquisitionService {
         'The selected directory no longer matches this acquisition.',
       );
     }
-    // Before any git step: a config that cannot be verified is a refusal of
-    // its own, not a changed checkout.
-    const gitEnv = this.hardenedGitEnv();
     try {
       const repository = await requireProjectRepository(
         record.checkoutPath,
@@ -401,7 +374,7 @@ export class RepositoryAcquisitionService {
       const options = {
         cwd: record.checkoutPath,
         timeout: 10000,
-        env: gitEnv,
+        env: { ...NO_GLOBAL_GIT_CONFIG_ENV },
       };
       const commit = (
         await execGit(['rev-parse', '--verify', 'HEAD^{commit}'], options)
@@ -509,22 +482,6 @@ export class RepositoryAcquisitionService {
       };
       const admitted = await this.publish(acquiring, assertCurrent);
       if (admitted.phase === 'cancelled') return admitted;
-      try {
-        // Fail before the clone, with a clear reason, rather than after it.
-        this.hardenedGitEnv();
-      } catch (error) {
-        if (!(error instanceof PrivateGitConfigError)) throw error;
-        assertCurrent();
-        return await this.publish(
-          {
-            ...acquiring,
-            phase: 'failed',
-            error: PRIVATE_CONFIG_REFUSAL,
-            updatedAt: new Date().toISOString(),
-          },
-          assertCurrent,
-        );
-      }
       let ready: RepositoryAcquisition;
       try {
         const args = [
@@ -579,7 +536,7 @@ export class RepositoryAcquisitionService {
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
-          env: this.hardenedGitEnv(),
+          env: { ...NO_GLOBAL_GIT_CONFIG_ENV },
         });
         assertCurrent();
         const selectedDirectory = await workingDirectory(acquiring);
@@ -592,16 +549,14 @@ export class RepositoryAcquisitionService {
           canonicalRemote,
           updatedAt: new Date().toISOString(),
         };
-      } catch (error) {
+      } catch {
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
           error:
-            error instanceof PrivateGitConfigError
-              ? PRIVATE_CONFIG_REFUSAL
-              : 'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
           updatedAt: new Date().toISOString(),
         };
         return await this.publish(failed, assertCurrent);

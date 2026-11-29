@@ -1,10 +1,8 @@
-import { PrivateGitConfigError } from '@kontourai/station-shared/private-empty-git-config';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import {
-  PRIVATE_CONFIG_REFUSAL,
   RepositoryAcquisitionConflict,
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
@@ -223,11 +221,6 @@ function denied(c: Context) {
 }
 
 function failure(c: Context, error: unknown) {
-  if (error instanceof PrivateGitConfigError) {
-    // Git was not run: the same sentence the receipt carries, never the cause
-    // (it can name host paths).
-    return c.json({ success: false, error: PRIVATE_CONFIG_REFUSAL }, 503);
-  }
   if (error instanceof RepositoryAcquisitionConflict) {
     return c.json(
       {

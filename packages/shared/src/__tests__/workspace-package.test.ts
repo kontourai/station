@@ -32,6 +32,7 @@ import * as packageIo from '../workspace-package-io.js';
 
 const roots: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -764,37 +765,60 @@ describe('restored workspace verification', { timeout: 30000 }, () => {
 });
 
 describe('the git the package runner uses (#5721)', () => {
-  test('runs against a real local repository through a private empty config, not the null device', () => {
-    const { source } = fixture();
+  /** A user's global git config, planted where git looks for it. */
+  function plantGlobalConfig(root: string) {
+    const home = join(root, 'planted-home');
+    mkdirSync(home, { recursive: true });
+    writeFileSync(
+      join(home, 'included.gitconfig'),
+      '[user]\n  email = planted-include@example.invalid\n',
+    );
+    writeFileSync(
+      join(home, '.gitconfig'),
+      [
+        '[user]',
+        '  name = PLANTED-GLOBAL',
+        '[include]',
+        `  path = ${join(home, 'included.gitconfig').replaceAll('\\', '/')}`,
+        '[includeIf "gitdir:**"]',
+        `  path = ${join(home, 'included.gitconfig').replaceAll('\\', '/')}`,
+        '',
+      ].join('\n'),
+    );
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
+    vi.stubEnv('XDG_CONFIG_HOME', join(home, 'xdg'));
+  }
+
+  test('runs against a real local repository on every host, reading no global config', () => {
+    const { root, source } = fixture();
+    plantGlobalConfig(root);
+
+    // Control: plain git in this environment DOES read the planted config.
+    expect(
+      execFileSync('git', ['-C', source, 'config', '--get', 'user.name'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim(),
+    ).toBe('PLANTED-GLOBAL');
+
+    // The runner works (it failed on Windows with the null device) ...
     const top = packageIo
       .packageGit(source, ['rev-parse', '--show-toplevel'])
       .toString()
       .trim();
     expect(realpathSync(top)).toBe(realpathSync(source));
-
-    // The config it reads is the owned empty file under the Station home.
-    const owned = join(
-      process.env.STATION_HOME ?? '',
-      'security',
-      'git',
-      'empty-gitconfig',
-    );
-    expect(readFileSync(owned, 'utf8')).toBe('');
-  });
-
-  test('a file someone filled between runs is made empty again before the next git step', () => {
-    const { source } = fixture();
-    const owned = join(
-      process.env.STATION_HOME ?? '',
-      'security',
-      'git',
-      'empty-gitconfig',
-    );
-    packageIo.packageGit(source, ['rev-parse', '--show-toplevel']);
-    writeFileSync(owned, '[core]\n  hooksPath = /elsewhere\n');
-
-    packageIo.packageGit(source, ['rev-parse', '--show-toplevel']);
-
-    expect(readFileSync(owned, 'utf8')).toBe('');
+    // ... and no step of it can see the planted key, directly or by include.
+    expect(() =>
+      packageIo.packageGit(source, ['config', '--get', 'user.name']),
+    ).toThrow('Workspace Git operation failed');
+    expect(() =>
+      packageIo.packageGit(source, ['config', '--get', 'user.email']),
+    ).toThrow('Workspace Git operation failed');
+    expect(
+      packageIo
+        .packageGit(source, ['config', '--list', '--show-origin'])
+        .toString(),
+    ).not.toMatch(/PLANTED|planted-include|planted-home/);
   });
 });

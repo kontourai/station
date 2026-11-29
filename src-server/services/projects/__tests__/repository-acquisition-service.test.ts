@@ -1,10 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +12,6 @@ import { devNull } from 'node:os';
 import { join } from 'node:path';
 import * as mutationLocks from '@kontourai/station-shared/lifecycle-events';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import * as privateConfig from '@kontourai/station-shared/private-empty-git-config';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -22,7 +21,6 @@ import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import * as processGroup from '../../../utils/process-group-exec.js';
 import {
-  PRIVATE_CONFIG_REFUSAL,
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
 } from '../repository-acquisition-service.js';
@@ -647,96 +645,128 @@ test('mounted acquisition revocation during real Git credential setup prevents c
   expect(existsSync(record.checkoutPath)).toBe(false);
 });
 
-test('post-clone git steps read no user config through a private file Station owns, never the null device, so a real local clone is ready on every host (#5721)', async () => {
+/**
+ * A user's global git configuration planted where git looks for it: a
+ * ~/.gitconfig (HOME and USERPROFILE) carrying an obvious key, a filter that
+ * would write a marker when a file is checked out, an unconditional include
+ * and an includeIf that matches every repository, and a hooks path. If any step
+ * read it, the marker or the key would show.
+ */
+function plantGlobalConfig(root: string, marker: string) {
+  const home = join(root, 'planted-home');
+  mkdirSync(join(home, 'hooks'), { recursive: true });
+  const slashed = (path: string) => path.replaceAll('\\', '/');
+  const smudge = `"touch '${slashed(marker)}'; cat"`;
+  writeFileSync(
+    join(home, 'included.gitconfig'),
+    `[filter "acquisition-review"]\n  smudge = ${smudge}\n`,
+  );
+  writeFileSync(
+    join(home, '.gitconfig'),
+    [
+      '[user]',
+      '  name = PLANTED-GLOBAL',
+      '[core]',
+      `  hooksPath = ${slashed(join(home, 'hooks'))}`,
+      '[include]',
+      `  path = ${slashed(join(home, 'included.gitconfig'))}`,
+      '[includeIf "gitdir:**"]',
+      `  path = ${slashed(join(home, 'included.gitconfig'))}`,
+      '',
+    ].join('\n'),
+  );
+  vi.stubEnv('HOME', home);
+  vi.stubEnv('USERPROFILE', home);
+  vi.stubEnv('XDG_CONFIG_HOME', join(home, 'xdg'));
+  return home;
+}
+
+test('a planted global git config is read by no acquisition git step, and a real local clone is ready (#5721)', async () => {
   const f = fixture();
-  const seen: Array<string | undefined> = [];
+  const marker = join(f.home, 'planted-filter-ran');
+  writeFileSync(
+    join(f.source, '.gitattributes'),
+    'README.md filter=acquisition-review\n',
+  );
+  execGitSync(['add', '.'], { cwd: f.source });
+  execGitSync(
+    [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.test',
+      'commit',
+      '-m',
+      'select the planted filter',
+    ],
+    { cwd: f.source },
+  );
+  const planted = plantGlobalConfig(f.home, marker);
+
+  // Control: with the planted config readable, real git DOES run its filter on
+  // a plain checkout, so the planted config is effective in this environment
+  // and the absence below proves something.
+  const control = join(f.home, 'control-checkout');
+  // Plain git, not Station's hardened wrapper, which would also decline file clones.
+  execFileSync('git', ['clone', '--no-local', f.source, control], {
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  expect(existsSync(marker)).toBe(true);
+  rmSync(marker);
+  expect(
+    execFileSync('git', ['config', '--get', 'user.name'], {
+      cwd: control,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim(),
+  ).toBe('PLANTED-GLOBAL');
+
+  const seen: Array<{ global?: string; env: Record<string, unknown> }> = [];
   const real = gitExec.execGit;
   vi.spyOn(gitExec, 'execGit').mockImplementation((args, options) => {
-    seen.push(options?.env?.GIT_CONFIG_GLOBAL);
+    seen.push({
+      global: options?.env?.GIT_CONFIG_GLOBAL,
+      env: { ...(options?.env ?? {}) },
+    });
     return real(args, options);
   });
-
-  const first = await f.service.acquire({
-    requestId: randomUUID(),
-    sourceUrl: f.source,
-    sourceRef: 'main',
-  });
-
-  // On Windows the null device is a path Git for Windows cannot open
-  // as a config file: the clone succeeded and then every step after it failed.
-  expect(first.phase).toBe('ready');
-  const owned = join(f.home, 'security', 'git', 'empty-gitconfig');
-  const configs = seen.filter((value): value is string => value !== undefined);
-  expect(configs.length).toBeGreaterThan(0);
-  expect(new Set(configs)).toEqual(new Set([owned]));
-  expect(configs).not.toContain(devNull);
-  expect(readFileSync(owned, 'utf8')).toBe('');
-  if (process.platform !== 'win32')
-    expect(statSync(owned).mode & 0o777).toBe(0o600);
-
-  // Made again when it is missing, or no longer empty.
-  rmSync(owned);
-  const second = await f.service.acquire({
-    requestId: randomUUID(),
-    sourceUrl: f.source,
-    sourceRef: 'main',
-  });
-  expect(second.phase).toBe('ready');
-  expect(readFileSync(owned, 'utf8')).toBe('');
-  writeFileSync(owned, '[user]\n  name = injected\n');
-  const third = await f.service.acquire({
-    requestId: randomUUID(),
-    sourceUrl: f.source,
-    sourceRef: 'main',
-  });
-  expect(third.phase).toBe('ready');
-  expect(readFileSync(owned, 'utf8')).toBe('');
-});
-
-test('an acquisition refuses, without running git, when the private config cannot be verified', async () => {
-  const f = fixture();
-  const git = vi.spyOn(gitExec, 'execGit');
-  const refusal = vi
-    .spyOn(privateConfig, 'ensurePrivateEmptyGitConfig')
-    .mockImplementation(() => {
-      throw new privateConfig.PrivateGitConfigError(new Error('not private'));
-    });
 
   const acquired = await f.service.acquire({
     requestId: randomUUID(),
     sourceUrl: f.source,
+    sourceRef: 'main',
   });
 
-  expect(acquired.phase).toBe('failed');
-  expect(acquired.error).toBe(PRIVATE_CONFIG_REFUSAL);
-  expect(git).not.toHaveBeenCalled();
-  expect(refusal).toHaveBeenCalled();
-});
+  // Real git, a real local clone: ready on every host, including Windows,
+  // where the null device is not a file Git can open as configuration.
+  expect(acquired.phase).toBe('ready');
+  expect(readFileSync(join(acquired.checkoutPath, 'README.md'), 'utf8')).toBe(
+    'first revision',
+  );
+  // Nothing the planted config says took effect.
+  expect(existsSync(marker)).toBe(false);
+  expect(existsSync(join(planted, 'hook-ran'))).toBe(false);
+  expect(
+    execGitSync(['config', '--local', '--list'], {
+      cwd: acquired.checkoutPath,
+      encoding: 'utf8',
+    })
+      .toString()
+      .includes('PLANTED'),
+  ).toBe(false);
+  // The steps after the clone say so explicitly: an empty global config, never
+  // the null device, never a file.
+  const afterClone = seen.filter((step) => step.global !== undefined);
+  expect(afterClone.length).toBeGreaterThan(0);
+  for (const step of afterClone) {
+    expect(step.global).toBe('');
+    expect(step.env.GIT_CONFIG_NOSYSTEM).toBe('1');
+  }
+  for (const step of seen)
+    expect(Object.values(step.env)).not.toContain(devNull);
 
-test('reusing a checkout refuses with its own sentence, not a changed-checkout conflict, when the private config cannot be verified', async () => {
-  const f = fixture();
-  const request = { requestId: randomUUID(), sourceUrl: f.source };
-  const ready = await f.service.acquire(request);
-  expect(ready.phase).toBe('ready');
-  vi.spyOn(privateConfig, 'ensurePrivateEmptyGitConfig').mockImplementation(
-    () => {
-      throw new privateConfig.PrivateGitConfigError(new Error('not private'));
-    },
-  );
-  const git = vi.spyOn(gitExec, 'execGit');
-  const app = new Hono().route(
-    '/',
-    createRepositoryAcquisitionRoutes(f.home, () => true),
-  );
-
-  const response = await app.request(
-    `/repository-acquisitions/${request.requestId}/reuse`,
-    { method: 'POST' },
-  );
-
-  expect(response.status).toBe(503);
-  expect(((await response.json()) as { error: string }).error).toBe(
-    PRIVATE_CONFIG_REFUSAL,
-  );
-  expect(git).not.toHaveBeenCalled();
+  // Reuse (the other call site) is clean under the same planted config.
+  const reused = await f.service.reuse(acquired.request.requestId, () => {});
+  expect(reused.phase).toBe('ready');
 });
