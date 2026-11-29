@@ -811,10 +811,11 @@ in. Nothing found is changed until you choose its step.
 default** is a third link, shown only once Station has recorded a default for new
 chats and at least one Agent can be chosen. It opens the same "New chats start
 on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent is one of the listed engines the **Default for new chats** tag moves
-to its row. A default that is not one of the listed engines (Station's own
-assistant, for example) has no row to carry the tag, so Home says "New chats
-start on" and its name under the links instead.
+if that Agent runs on one of the listed engines the **Default for new chats** tag moves
+to its row. A default with no listed row to carry the tag (Station's own
+assistant, for example, or any default while the list is loading or could not be
+refreshed) is named under the links instead as "New chats start on" and its name,
+with ", which can't start right now" when it cannot start.
 
 **About you** is optional and lives in **Settings**. Each choice saves as you make
 it, and **Clear answers** removes them. Station adds what you pick
