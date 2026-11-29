@@ -48,6 +48,13 @@ test('owned child activity follows its turn lifecycle across summary reads and r
   try {
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
+    const ownership = {
+      delegation: {
+        parentSessionId: 'parent',
+        parentConversationId: 'parent',
+      },
+      stationDelegationProvenance: 'caller-derived',
+    };
     for (const id of ['parent', 'child']) {
       store.appendEvent({
         eventId: `${id}-started`,
@@ -56,22 +63,42 @@ test('owned child activity follows its turn lifecycle across summary reads and r
         method: 'session.started',
         sessionId: id,
         createdAt: '2026-01-01T00:00:00.000Z',
-        metadata:
-          id === 'child'
-            ? {
-                delegation: {
-                  parentSessionId: 'parent',
-                  parentConversationId: 'parent',
-                },
-                stationDelegationProvenance: 'caller-derived',
-              }
-            : {},
+        metadata: id === 'child' ? ownership : {},
       });
       service.seedSessionRecord({
         threadId: id,
         provider: 'acp',
-        status: 'running',
+        status: id === 'child' ? 'ready' : 'running',
       });
+      if (id === 'child') {
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'idle', children: 0 }),
+        );
+        store.reserveOwnershipStart('unmaterialized-child', ownership);
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'idle', children: 0 }),
+        );
+        expect(
+          store.ownedSessionActivities(['parent'], 'retention').get('parent')
+            ?.runningChildCount,
+        ).toBe(2);
+        const start = store
+          .sessionTurnBoundaryAuthority()
+          .claimSessionStart(
+            'unmaterialized-child',
+            '2026-01-01T00:00:02.000Z',
+          );
+        if (start.kind !== 'owner') throw new Error('Expected start owner');
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'running', children: 1 }),
+        );
+        expect(start.claim.notInvoked()).toEqual({ kind: 'applied' });
+        service.seedSessionRecord({
+          threadId: id,
+          provider: 'acp',
+          status: 'running',
+        });
+      }
       store.appendEvent({
         eventId: `${id}-turn`,
         provider: 'acp',

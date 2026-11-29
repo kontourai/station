@@ -3453,9 +3453,15 @@ describe('OrchestrationService', () => {
         stationDelegationProvenance: 'caller-derived',
         delegation: { parentSessionId: threadId },
       });
+      const childStart = eventStore
+        .sessionTurnBoundaryAuthority()
+        .claimSessionStart('held-finish-owned-child', new Date().toISOString());
+      if (childStart.kind !== 'owner') throw new Error('Expected start owner');
       expect(holdService.readFinishedAlertHold(threadId)).toEqual([
         'owned-session',
       ]);
+
+      expect(childStart.claim.notInvoked()).toEqual({ kind: 'applied' });
 
       expect(holdService.isDelegatedChildSession(threadId)).toBe(false);
       eventStore.delegationResultStore().arm({

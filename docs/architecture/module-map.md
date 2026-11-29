@@ -2726,9 +2726,12 @@ Ownership candidate and activity reads use one SQLite snapshot. Inventory and co
 summaries report `running` while verified owned descendants run or stop
 obligations remain pending, retaining the own fold in `ownedWork`.
 Descendant work activity uses the same event-based lifecycle projection as
-the descendant's own summary. An attached adapter or stale provider status
-does not keep a finished child running. Pending starts, unresolved provider
-invocations and stop obligations still keep the parent busy.
+the descendant's own summary. An attached child awaiting its first turn and
+a finished child with stale provider status both count as idle. A start
+reservation enrolls the child for cancellation. The parent shows activity
+when a child has an admitted start, an unresolved invocation, active work,
+or a pending stop obligation. Parking and archival checks also account for
+children whose starts are still reserved.
 Turn coordination continues to describe the parent's own turn.
 `ownedWork.pendingStops` exposes grouped custody, reason and count;
 `ownedWork.state` distinguishes `running`, `stopping`, `waiting-on-peer` and

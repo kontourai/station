@@ -16845,6 +16845,7 @@ export class EventStore {
 
   ownedSessionActivities(
     parentIds: readonly string[],
+    purpose: 'activity' | 'retention' = 'activity',
   ): Map<string, OwnedSessionActivity> {
     return this.readOwnershipSnapshot(() => {
       const result = new Map<string, OwnedSessionActivity>();
@@ -16928,21 +16929,22 @@ export class EventStore {
             ['prepared', 'invoking', 'accepted', 'indeterminate'].includes(
               current.owner.state,
             );
-          // An idle adapter may remain attached. Work activity follows the same
-          // event fold as the child's summary, not its persisted provider status.
+          const childEvents = (events.get(childId) ?? []).map(
+            (event) => event.payload,
+          );
+          const lifecycle = session
+            ? projectSessionLifecycle({ session, events: childEvents })
+                .lifecycleState
+            : undefined;
+          // Retention also protects ownership reserved before invocation.
           const active =
-            starting.has(childId) ||
             pendingInvocation ||
-            (session
-              ? !isSessionLifecycleStateAtRest(
-                  projectSessionLifecycle({
-                    session,
-                    events: (events.get(childId) ?? []).map(
-                      (event) => event.payload,
-                    ),
-                  }).lifecycleState,
-                )
-              : current.active);
+            (purpose === 'retention' && starting.has(childId)) ||
+            (lifecycle !== undefined &&
+              !isSessionLifecycleStateAtRest(lifecycle) &&
+              (lifecycle !== 'queued' ||
+                purpose === 'retention' ||
+                activeTurnIdForEvents(childEvents) !== undefined));
           if (
             active &&
             !isCascadeStopSettled(current, this.hasSessionBinding(childId))
@@ -18595,7 +18597,9 @@ export class EventStore {
     )
       return true;
 
-    const children = this.ownedSessionActivities([threadId]).get(threadId);
+    const children = this.ownedSessionActivities([threadId], 'retention').get(
+      threadId,
+    );
     if (children?.runningChildCount || children?.pendingStopCount) return true;
     // Background-boundary and remote delegates are outside the foreground
     // ownership fold. Require positive settlement for those children too.
