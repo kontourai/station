@@ -371,6 +371,35 @@ describe('starting a login', () => {
   });
 });
 
+describe('the default account', () => {
+  test('signs in under the environment its sessions run with, and is checked under it', async () => {
+    const { manager, children, spawned, verify } = harness();
+    const sessionEnv = { CODEX_HOME: '/configured/codex-home' };
+    await manager.start('codex', '/global/codex', () => true, sessionEnv);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    // The CLI starts with the session's own home, not one derived from the directory.
+    expect(spawned[0].env).toEqual({ ...BASE_ENV, ...sessionEnv });
+    children[0].emitExit(0);
+    await vi.waitFor(() =>
+      expect(manager.status('/global/codex')?.phase).toBe('completed'),
+    );
+    // Before the spawn and after the exit, the engine is asked under that environment.
+    expect(verify.mock.calls).toEqual([
+      ['codex', '/global/codex', sessionEnv],
+      ['codex', '/global/codex', sessionEnv],
+    ]);
+  });
+
+  test('with no override, the CLI is given none (the engine reads its own default home)', async () => {
+    const { manager, spawned } = harness();
+    await manager.start('codex', '/global/codex', () => true, {});
+
+    expect(spawned[0].env).toEqual(BASE_ENV);
+    expect(spawned[0].env).not.toHaveProperty('CODEX_HOME');
+  });
+});
+
 describe('completion is the engine’s answer, not the exit code', () => {
   test('a clean exit with no account signed in is a failure', async () => {
     const { manager, children, verify } = harness({
@@ -384,7 +413,7 @@ describe('completion is the engine’s answer, not the exit code', () => {
       expect(manager.status(PROFILE_DIR)?.phase).toBe('failed'),
     );
 
-    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR);
+    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR, undefined);
     expect(manager.status(PROFILE_DIR)?.reason).toMatch(/still signed out/);
   });
 

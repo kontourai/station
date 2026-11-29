@@ -7798,8 +7798,12 @@ selected profile. `status: unavailable` reports persistence failure without
 making the live limits unreadable. Full metadata and identity remain live only.
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
-an existing saved profile and `engine:login` or a verified operator. No default
-account login is admitted. POST `{}` starts the observed provider-owned login;
+`engine:login` or a verified operator. A saved profile signs in under its own
+config home. Omit the reference to sign in the default account: the login runs
+under the environment that account's sessions run with (the connection's config
+home when it sets one, otherwise none), so the credential lands where a chat
+looks for it. A default account that is already signed in is refused, as a
+profile is, so a login never replaces the account a chat runs on. POST `{}` starts the observed provider-owned login;
 POST `{code}` relays a Claude browser code to its CLI stdin. GET projects status;
 DELETE cancels. The server checks current authority before private work and
 publication. Credentials and private CLI output are never returned. Refused

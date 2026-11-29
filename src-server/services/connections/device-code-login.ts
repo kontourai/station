@@ -120,6 +120,7 @@ export interface DeviceCodeLoginDeps {
   verify: (
     engine: EnrolmentEngine,
     profileDir: string,
+    homeEnv?: Record<string, string>,
   ) => Promise<{ state: EnrolmentAuthState; detail?: string }>;
   now: () => Date;
   /** Returns a cancel function. Injected so deadline tests need no real clock. */
@@ -151,7 +152,8 @@ function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
     },
     baseEnv: () => augmentedSpawnEnv(),
     capabilities: (engine) => engineLoginCapabilities(engine),
-    verify: (engine, profileDir) => verifyEnrolment(engine, profileDir),
+    verify: (engine, profileDir, homeEnv) =>
+      verifyEnrolment(engine, profileDir, undefined, homeEnv),
     now: () => new Date(),
     schedule: (run, delayMs) => {
       const timer = setTimeout(run, delayMs);
@@ -286,6 +288,8 @@ export function parseDeviceCodePrompt(
 interface LoginSession {
   record: DeviceCodeLoginRecord;
   readonly profileDir: string;
+  /** The home override this login runs and verifies under, when it is not the profile's own. */
+  readonly homeEnv?: Record<string, string>;
   child?: DeviceCodeChildProcess;
   /** Set the moment a terminal phase is decided, so a later exit cannot revise it. */
   settled: boolean;
@@ -341,11 +345,17 @@ export class DeviceCodeLoginManager {
    * the session enters the map. A cancel or shutdown that arrives during those
    * awaits has no session to act on, so it is recorded against the pending
    * start and honoured at that re-check.
+   *
+   * `homeEnv` replaces the profile's own config-home override for the login
+   * and for every sign-in check around it. The default account passes the
+   * environment its sessions run under (nothing, when it has no override), so
+   * the CLI signs in where a chat will look for the credential.
    */
   async start(
     engine: EnrolmentEngine,
     profileDir: string,
     isCurrent: () => boolean = () => true,
+    homeEnv?: Record<string, string>,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
     if (this.#closed) {
@@ -368,6 +378,7 @@ export class DeviceCodeLoginManager {
         profileDir,
         pending,
         isCurrent,
+        homeEnv,
       );
     } finally {
       this.#pending.delete(pending);
@@ -379,6 +390,7 @@ export class DeviceCodeLoginManager {
     profileDir: string,
     pending: PendingStart,
     isCurrent: () => boolean,
+    homeEnv: Record<string, string> | undefined,
   ): Promise<DeviceCodeStartResult> {
     const capabilities = await this.#deps.capabilities(engine);
     const interruptedDuringProbe = this.#startInterruption(pending, isCurrent);
@@ -397,7 +409,7 @@ export class DeviceCodeLoginManager {
     // approves the code, and a later "authenticated" could not be told apart
     // from the credential that was already there. Refusing here is what lets
     // `#onExit` read `authenticated` as this login's own result.
-    const current = await this.#currentAuthState(engine, profileDir);
+    const current = await this.#currentAuthState(engine, profileDir, homeEnv);
     const interruptedDuringVerification = this.#startInterruption(
       pending,
       isCurrent,
@@ -430,6 +442,7 @@ export class DeviceCodeLoginManager {
     const startedAt = this.#deps.now();
     const session: LoginSession = {
       profileDir,
+      ...(homeEnv ? { homeEnv } : {}),
       settled: false,
       cancelTimers: [],
       record: {
@@ -478,7 +491,7 @@ export class DeviceCodeLoginManager {
         env: enrolmentChildEnv(
           engine,
           baseEnv,
-          enrolmentHomeEnv(engine, profileDir),
+          homeEnv ?? enrolmentHomeEnv(engine, profileDir),
         ),
       });
     } catch {
@@ -622,7 +635,11 @@ export class DeviceCodeLoginManager {
     // successful write gets a non-zero one. Only the engine knows.
     let verification: { state: EnrolmentAuthState; detail?: string };
     try {
-      verification = await this.#deps.verify(engine, profileDir);
+      verification = await this.#deps.verify(
+        engine,
+        profileDir,
+        session.homeEnv,
+      );
     } catch {
       verification = { state: 'unknown' };
     }
@@ -656,9 +673,10 @@ export class DeviceCodeLoginManager {
   async #currentAuthState(
     engine: EnrolmentEngine,
     profileDir: string,
+    homeEnv: Record<string, string> | undefined,
   ): Promise<EnrolmentAuthState> {
     try {
-      return (await this.#deps.verify(engine, profileDir)).state;
+      return (await this.#deps.verify(engine, profileDir, homeEnv)).state;
     } catch {
       return 'unknown';
     }

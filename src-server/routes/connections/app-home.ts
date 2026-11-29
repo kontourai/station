@@ -460,7 +460,7 @@ export function createAppHomeRoutes(deps?: {
           ref: item.ref,
           label: item.label,
           authState: state,
-          login: item.ref === null ? 'unavailable' : login,
+          login,
         });
       }
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
@@ -537,15 +537,6 @@ export function createAppHomeRoutes(deps?: {
     }
   });
   app.get('/agent/:id/account-login', async (c) => {
-    if (!c.req.query('profileRef'))
-      return c.json(
-        {
-          success: false,
-          error:
-            'Add a saved account to sign in here. The default account is managed by the host CLI.',
-        },
-        400,
-      );
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
     const target = await accountTarget(
       param(c, 'id'),
@@ -560,15 +551,6 @@ export function createAppHomeRoutes(deps?: {
     return c.json({ success: true, data: { login: login ?? null } });
   });
   app.delete('/agent/:id/account-login', async (c) => {
-    if (!c.req.query('profileRef'))
-      return c.json(
-        {
-          success: false,
-          error:
-            'Add a saved account to sign in here. The default account is managed by the host CLI.',
-        },
-        400,
-      );
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
     const target = await accountTarget(
       param(c, 'id'),
@@ -583,15 +565,6 @@ export function createAppHomeRoutes(deps?: {
     return c.json({ success: true, data: { login: login ?? null } });
   });
   app.post('/agent/:id/account-login', async (c) => {
-    if (!c.req.query('profileRef'))
-      return c.json(
-        {
-          success: false,
-          error:
-            'Add a saved account to sign in here. The default account is managed by the host CLI.',
-        },
-        400,
-      );
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
     try {
       const target = await accountTarget(
@@ -631,9 +604,15 @@ export function createAppHomeRoutes(deps?: {
         );
       else await mkdir(target.dir, { recursive: true, mode: 0o700 });
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      // The default account signs in where its sessions look for the
+      // credential: under the environment they run with (nothing, without an
+      // override), never under a config home Station invented for it.
+      const homeEnv = target.ref === undefined ? target.env : undefined;
       if (target.engine.provider === 'claude') {
-        const login = await browserCodeLoginManager().start(target.dir, () =>
-          currentAccountRequest(c.req.raw),
+        const login = await browserCodeLoginManager().start(
+          target.dir,
+          () => currentAccountRequest(c.req.raw),
+          homeEnv,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         return c.json({ success: true, data: { login } });
@@ -642,6 +621,7 @@ export function createAppHomeRoutes(deps?: {
         target.engine.provider,
         target.dir,
         () => currentAccountRequest(c.req.raw),
+        homeEnv,
       );
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       if (result.kind === 'started' || result.kind === 'existing')

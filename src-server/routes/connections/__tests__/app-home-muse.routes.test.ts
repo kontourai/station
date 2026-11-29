@@ -127,7 +127,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
     }>(res);
     expect(body.data.engine).toBe('muse');
     expect(body.data.accounts).toEqual([
-      expect.objectContaining({ ref: null, login: 'unavailable' }),
+      expect.objectContaining({ ref: null, login: 'device-code' }),
       expect.objectContaining({ ref: 'profile-a', login: 'device-code' }),
     ]);
   });
@@ -160,7 +160,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
       XDG_CONFIG_HOME: profileDir,
     });
     // The sign-in state was asked of the PROFILE home before anything ran.
-    expect(verify).toHaveBeenCalledWith('muse', profileDir);
+    expect(verify).toHaveBeenCalledWith('muse', profileDir, undefined);
     expect(existsSync(profileDir)).toBe(true);
 
     spawned.emitPrompt();

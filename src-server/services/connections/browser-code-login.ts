@@ -83,7 +83,16 @@ export class BrowserCodeLoginManager {
       child.once('exit', () => clearTimeout(kill));
     }
   }
-  async start(dir: string, current: () => boolean) {
+  /**
+   * `homeEnv` replaces the account's own config-home override. The default
+   * account passes the environment its sessions run under (nothing, when it has
+   * no override), so Claude signs in where a chat will look for the credential.
+   */
+  async start(
+    dir: string,
+    current: () => boolean,
+    homeEnv?: Record<string, string>,
+  ) {
     for (const [key, session] of this.sessions) {
       if (
         !this.live(session) &&
@@ -112,7 +121,7 @@ export class BrowserCodeLoginManager {
         throw new Error(
           'This Claude installation does not offer browser sign-in.',
         );
-      const auth = await this.deps.verify('claude', dir);
+      const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
       if (auth.state !== 'unauthenticated')
         throw new Error(
           auth.state === 'authenticated'
@@ -143,7 +152,7 @@ export class BrowserCodeLoginManager {
           {
             env: {
               ...env,
-              ...enrolmentHomeEnv('claude', dir),
+              ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
               BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
             },
             windowsHide: true,
@@ -232,7 +241,12 @@ export class BrowserCodeLoginManager {
         if (!this.live(session)) return;
         session.record = { ...session.record, phase: 'verifying' };
         try {
-          const verified = await this.deps.verify('claude', dir);
+          const verified = await this.deps.verify(
+            'claude',
+            dir,
+            undefined,
+            homeEnv,
+          );
           this.finish(
             session,
             code === 0 && verified.state === 'authenticated'
