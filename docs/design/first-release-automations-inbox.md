@@ -72,7 +72,7 @@ On a phone: "Next up" shows three rows, with no sideways scroll.
 On a phone: The same page in one column.
 
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
-2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions, so Run now and Pause or Resume are the buttons and Edit joins Duplicate and Delete behind ⋯, as the phone render draws. _(layout; slice 5.14)_
+2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_
 3. **"Weekdays at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. Amended while building: the page uses the list's schedule sentence, so the same rule reads the same everywhere. _(copy; slice 5.14)_
 4. **The next five runs.** They come from the existing schedule preview. _(layout; slice 5.14)_
 5. **"What it does" shows the prompt verbatim.** _(layout; slice 5.14)_
@@ -126,7 +126,7 @@ On a phone: The same card in one column.
 On a phone: Station's shared confirmation dialog at full width, with Pause instead kept. Amended while building: Station's dialogs share one component, which is a full-width panel on a phone, and the phone render had dropped Pause instead only for room.
 
 1. **It names what happens: "It won't run again. Its chat and past results stay where they are."** Whether deleting a job keeps its conversation needs a backend check. _(copy, backend check first; slice 5.14)_
-2. **"Pause instead" is the reversible alternative.** Deleting cannot be undone. Pausing can. Amended while building: a dialog footer shows at most two labelled actions, so Pause instead sits under the message and the footer holds Cancel and Delete. _(layout; slice 5.14)_
+2. **"Pause instead" is the reversible alternative.** Deleting cannot be undone. Pausing can. Amended while building: a dialog footer shows at most two labelled actions (#3045), so Pause instead is a link-style action under the hint "To stop it for a while, pause it instead." and the footer holds Cancel and Delete. _(layout; slice 5.14)_
 3. **Delete is in the danger colour.** _(layout; slice 5.14)_
 
 ### `automations-inbox-10` Bell popover

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import './automation-page.css';
 
 /**
@@ -27,6 +28,8 @@ export function DeleteAutomationDialog({
   onCancel: () => void;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // On a phone the link keeps its look and gains a 44px touch area.
+  const touch = useIsMobile();
   return (
     <Dialog
       title={`Delete “${label}”?`}
@@ -63,8 +66,12 @@ export function DeleteAutomationDialog({
             To stop it for a while, pause it instead.
           </p>
           <Button
-            variant="ghost"
-            className="delete-automation__pause"
+            variant="link"
+            className={
+              touch
+                ? 'delete-automation__pause delete-automation__pause--touch'
+                : 'delete-automation__pause'
+            }
             disabled={pending}
             onClick={onPause}
           >

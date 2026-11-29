@@ -234,9 +234,22 @@ p.automation-page__muted {
   font-size: var(--k-text-sm);
 }
 
-/* The reversible alternative sits under the message, in its own row. */
+/* The reversible alternative: a link under the hint, its label flush with the
+   text above it (the link variant's own inline padding is pulled back). */
 .delete-automation__pause {
-  margin-top: var(--k-space-2);
+  position: relative;
+  margin-top: var(--k-space-1);
+  margin-inline-start: calc(-1 * var(--k-space-2));
+}
+
+/* A 44px touch area that does not change how the link looks. */
+.delete-automation__pause--touch::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
 }
 
 /* ── Log extras ── */

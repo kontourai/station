@@ -958,6 +958,47 @@ describe('Delete', () => {
     expect(remove.mutate).not.toHaveBeenCalled();
   });
 
+  test('the footer holds Cancel and Delete, Cancel has focus, and Pause instead is a link under the hint', () => {
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    const dialog = screen.getByRole('alertdialog');
+    const footer = dialog.querySelector('.station-dialog__footer')!;
+    expect(
+      within(footer as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Delete']);
+    expect(document.activeElement).toBe(
+      within(footer as HTMLElement).getByRole('button', { name: 'Cancel' }),
+    );
+    const pause = within(dialog).getByRole('button', { name: 'Pause instead' });
+    expect(footer.contains(pause)).toBe(false);
+    expect(pause.className).toContain('button--link');
+    // It follows the hint it completes, and comes before the footer.
+    const hint = within(dialog).getByText(
+      'To stop it for a while, pause it instead.',
+    );
+    expect(
+      hint.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      pause.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('Pause instead cannot be pressed while the delete is in flight', () => {
+    remove.isPending = true;
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pause instead',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
   test('an automation that is already paused is not offered Pause instead', () => {
     state.jobs = [job({ enabled: false })];
     render(<AutomationPage name="digest" />);
@@ -984,5 +1025,53 @@ describe('Delete', () => {
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
     );
+  });
+});
+
+describe('the header actions', () => {
+  const menuLabels = () => {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'More actions for Daily repo digest',
+      }),
+    );
+    return screen.getAllByRole('menuitem').map((item) => item.textContent);
+  };
+
+  test('an active automation shows Run now and Pause, with Edit first behind the menu', () => {
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+
+  test('a paused automation shows Run now and Resume', () => {
+    state.jobs = [job({ enabled: false })];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+
+  test('a one-time automation that has had its run shows Run now alone', () => {
+    state.jobs = [
+      job({
+        enabled: false,
+        schedule: {
+          kind: 'at',
+          timeMs: Date.parse('2026-11-10T15:00:00.000Z'),
+        },
+        cron: undefined,
+        lastRun: '2026-11-10T15:00:05.000Z',
+        recentOutcomes: { outcomes: ['worked'], more: false },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /^(Pause|Resume)$/ }),
+    ).toBeNull();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
   });
 });
