@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -14,17 +14,18 @@ import { createServerLogReader } from '../server-log-reader.js';
 import { createStorageReport } from '../storage-report.js';
 
 describe('database storage report', () => {
+  // Created first, so its after-hook removes the home after connections close.
+  const tempDir = trackTempDirs();
   let home: string;
   const connections: DatabaseSync[] = [];
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), 'station-storage-test-'));
+    home = tempDir('station-storage-test-');
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     for (const db of connections.splice(0)) db.close();
-    rmSync(home, { recursive: true, force: true });
   });
 
   function open(path: string, wal = true) {
