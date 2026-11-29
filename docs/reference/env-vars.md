@@ -26,6 +26,7 @@ for defaults, platform support and refusal behavior, including
 `STATION_WORKLOAD_PRESSURE_PERCENT`, the share of a scope's memory limit at
 which Station reports it near the limit. The two memory budgets
 override the matching saved Station setting.
+`STATION_WORKLOAD_IDLE_RECYCLE_MIB` also applies to [best-effort macOS recycling](config.md#idle-engine-memory-recycling).
 
 | Variable | Default | Description | Source |
 |----------|---------|-------------|--------|

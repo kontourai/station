@@ -2028,6 +2028,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         cwd,
         launchEnv,
         connection: config,
+        workloadSessionId: input.threadId,
         ...(tmpDir ? { tmpDir } : {}),
         credentialEnv: () => engineCredentialEnvFor(config),
         // #3957: not offered, because OpenCode's own tools already write

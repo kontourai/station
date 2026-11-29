@@ -257,6 +257,16 @@ ctime, to recover silent armed watchers and mtime-preserving rewrites. Setting
 also start it immediately. Poll observations can lag by five seconds plus
 event-loop delays; foreground config reads still check the current signature.
 
+## Idle engine memory recycling
+
+Set `STATION_WORKLOAD_IDLE_RECYCLE_MIB` in the server environment before
+starting Station. It defaults to `2048` MiB and accepts whole numbers from
+`256` through `65536`. Invalid values use the default. The idle sweep can
+park a resumable Session early when its Linux engine scope's working set
+exceeds the threshold. On macOS, an attributed engine process's resident
+memory is a best-effort estimate. A running turn, child work, or open request
+keeps the engine in place. See [workload budgets](../guides/development.md#linux-service-workload-budgets).
+
 ## Delegated child start deadline
 
 Set `STATION_DELEGATED_START_DEADLINE_MS` in the Station server's environment

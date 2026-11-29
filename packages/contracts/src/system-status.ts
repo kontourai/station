@@ -364,6 +364,11 @@ export interface WorkloadBudgetStatus {
     swapMaxBytes: number;
     tasksMax: number;
   };
+  /** Aggregate hard memory ceiling while enforced. */
+  slice?: {
+    unit: string;
+    memoryMaxBytes: number;
+  };
   sources?: { memory: WorkloadBudgetSource; totalMemory: WorkloadBudgetSource };
   settings: { memoryMiB?: number; totalMemoryMiB?: number };
   settingsError?: string;
