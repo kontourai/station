@@ -576,6 +576,12 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Check',
     fixed('the workload budget'),
   ),
+  storage_report: entry(
+    'Read',
+    'Reading',
+    'Read',
+    fixed('the database storage report'),
+  ),
   get_troubleshoot_playbook: read(fixed('the troubleshooting guide')),
   draft_troubleshoot_report: entry(
     'Drafted',

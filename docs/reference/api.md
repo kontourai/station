@@ -7237,6 +7237,52 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 
 ## Additional System Routes
 
+### Database storage report
+
+`GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
+for the operator or a current, bound Station Control caller acting for the
+operator on a personal Station. Station Control exposes the same read as
+`storage_report`. The **Database storage report** preview defaults to off.
+The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
+`previewId: "storage-report"` and the settings link. Callers without operator
+authority receive HTTP 403.
+
+The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
+`stores` and `largestSessions`. Inventory walks the Station home for regular
+`.sqlite` and `.db` files without following symlinks. Paths are relative to
+the Station home. A file from another product within the home is a footprint
+observation. The report makes no reclaimability claim. It never deletes a
+database or WAL.
+
+Each store reports `fileBytes` and `walBytes` from the file system. Where
+available, `pages.count × pages.size` measures the committed SQLite page
+image, which can differ from the main file size when SQLite has uncheckpointed
+WAL frames. `pages.freelistCount` counts free pages within that image.
+`largestTables` gives the five largest ordinary or shadow tables by occupied
+pages including indexes, with exact row counts. The scan uses zero-wait
+read-only connections on WAL files with existing sidecars and a bounded
+subprocess. Busy stores, rollback-mode files, missing sidecars, and unfinished
+detail scans can leave SQLite fields null. WAL reads can delay checkpoint
+progress during inspection.
+
+`largestSessions` ranks up to ten orchestration Session IDs by stored event
+payload bytes plus their stored out-of-line event content. The estimate
+excludes SQLite overhead, attachments and external engine data. A null value
+means the estimate is unavailable.
+
+`growth1DayBytes` and `growth7DaysBytes` compare the current file plus WAL
+size with the sample on the UTC date one or seven days earlier. Growth is
+null when the matching sample is absent and can be negative after storage
+shrinks. The Station records up to eight daily samples under
+`data/storage-report/` while the preview is enabled. Station checks for a
+missing sample after startup and hourly thereafter. Turning the preview off
+skips future samples and keeps the existing history. The only warnings are
+`size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
+
+The report and its sample history are excluded from Station telemetry and the
+downloadable diagnostics bundle.
+
+
 ### Get Runtime Info
 
 `GET /api/system/runtime` returns `{runtime}` for the server's implementation
