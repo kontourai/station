@@ -1,0 +1,55 @@
+import type { MouseEvent, ReactNode } from 'react';
+
+/**
+ * One labelled sidebar row: the quiet sidebar's rows and the Customize items a
+ * person pinned (`PinnedRows`) are the same control.
+ */
+export function QuietRow({
+  label,
+  accessibleLabel = label,
+  title,
+  icon,
+  current,
+  collapsed,
+  trailing,
+  anchor,
+  className = '',
+  onSelect,
+  onContextMenu,
+}: {
+  label: string;
+  /** The row's name when it says more than its visible label. */
+  accessibleLabel?: string;
+  /** The rail's tooltip, when it says more than the row's name. */
+  title?: string;
+  icon: ReactNode;
+  current: boolean;
+  collapsed: boolean;
+  trailing?: ReactNode;
+  /** The first-run tour's anchor for this row. */
+  anchor?: string;
+  className?: string;
+  onSelect: () => void;
+  onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`sidebar__project-btn${
+        current ? ' sidebar__project-btn--active' : ''
+      }${className}`}
+      aria-current={current ? 'page' : undefined}
+      aria-label={accessibleLabel}
+      title={collapsed ? (title ?? accessibleLabel) : undefined}
+      data-first-run-anchor={anchor}
+      onClick={onSelect}
+      onContextMenu={onContextMenu}
+    >
+      <span className="sidebar__nav-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="sidebar__project-name">{label}</span>
+      {trailing}
+    </button>
+  );
+}

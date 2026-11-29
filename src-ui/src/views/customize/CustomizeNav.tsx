@@ -2,6 +2,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { CustomizeItemLink } from './CustomizeItemLink';
 import { OVERVIEW_GLYPH } from './customize-glyphs';
 import { useCustomizeGroups } from './useCustomizeGroups';
+import { useCustomizePins } from './useCustomizePins';
 import './customize.css';
 
 /**
@@ -10,6 +11,7 @@ import './customize.css';
  */
 export function CustomizeNav({ activeId }: { activeId: string | null }) {
   const groups = useCustomizeGroups();
+  const { isPinned } = useCustomizePins();
   const { navigate } = useNavigation();
   return (
     <nav className="customize-nav" aria-label="Customize">
@@ -48,6 +50,7 @@ export function CustomizeNav({ activeId }: { activeId: string | null }) {
                 <CustomizeItemLink
                   item={item}
                   current={item.id === activeId}
+                  pinned={isPinned(item.id)}
                   className="customize-nav__item"
                 />
               </li>

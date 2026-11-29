@@ -16,7 +16,10 @@ export function applyAccountPreferencePatch(
     if (onlyMissing && Object.hasOwn(current, key)) continue;
     if (
       patch[key] === null ||
-      (key === 'chatDefaultSendMode' && patch[key] === DEFAULT_CHAT_SEND_MODE)
+      (key === 'chatDefaultSendMode' &&
+        patch[key] === DEFAULT_CHAT_SEND_MODE) ||
+      // The server stores no list for no pins, so the optimistic read does too.
+      (key === 'customizePins' && patch[key]?.length === 0)
     )
       delete values[key];
     else if (

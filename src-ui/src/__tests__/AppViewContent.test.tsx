@@ -26,6 +26,8 @@ vi.mock('../contexts/onboarding-setup-store', async (importOriginal) => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   FullScreenLoader: ({ label }: { label: string }) => <div>{label}</div>,
+  // Read for the flags that decide which Customize items this Station offers.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
 
 vi.mock('../components/modals/NewProjectModal', () => ({
@@ -160,7 +162,9 @@ vi.mock('../app-shell/ProjectLayoutRenderer', () => ({
   ProjectLayoutRenderer: () => <div>Layout</div>,
 }));
 
+import type { AccountPreferencesPatch } from '@kontourai/station-contracts/account-preferences';
 import { AppViewContent } from '../app-shell/AppViewContent';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
 const baseProps = {
   agents: [],
@@ -534,5 +538,74 @@ describe('AppViewContent — catalogue pages', () => {
       />,
     );
     expect(await screen.findByText('Registry')).toBeTruthy();
+  });
+});
+
+describe('AppViewContent — Unpin from sidebar in a pinned item’s header', () => {
+  const saved: AccountPreferencesPatch[] = [];
+  const withPins = (
+    pins: string[],
+    view: Parameters<typeof AppViewContent>[0]['currentView'],
+  ) => (
+    <AccountPreferencesContext.Provider
+      value={{
+        status: 'account',
+        saving: false,
+        retrying: false,
+        waitingForConnection: false,
+        error: false,
+        conflict: false,
+        data: { schemaVersion: 1, values: { customizePins: pins } },
+        save: (patch) => saved.push(patch),
+        retry: () => {},
+      }}
+    >
+      <AppViewContent {...baseProps} currentView={view} />
+    </AccountPreferencesContext.Provider>
+  );
+  const unpin = () =>
+    screen.queryAllByRole('button', { name: 'Unpin from sidebar' });
+
+  test('sits in the page header of a pinned item, and unpins it', async () => {
+    saved.length = 0;
+    render(withPins(['providers'], { type: 'connections-models' }));
+    const [button] = await screen.findAllByRole('button', {
+      name: 'Unpin from sidebar',
+    });
+    expect(button.closest('.page__actions')).not.toBeNull();
+    fireEvent.click(button);
+    expect(saved).toEqual([{ customizePins: null }]);
+  });
+
+  test('is not there for an item that is not pinned, or on a page inside the item', async () => {
+    render(withPins(['tools'], { type: 'connections-models' }));
+    await screen.findByText('ProviderSettings');
+    expect(unpin()).toEqual([]);
+    const { unmount } = render(
+      withPins(['providers'], {
+        type: 'connections-model-edit',
+        id: 'x',
+      } as never),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(unpin()).toEqual([]);
+    unmount();
+  });
+
+  test('follows the route between two pinned items, one button each time', async () => {
+    const { rerender } = render(
+      withPins(['providers', 'agents'], { type: 'connections-models' }),
+    );
+    expect(
+      await screen.findAllByRole('button', { name: 'Unpin from sidebar' }),
+    ).toHaveLength(1);
+    rerender(withPins(['providers', 'agents'], { type: 'agents' }));
+    await screen.findByTestId('agents-view');
+    expect(
+      await screen.findAllByRole('button', { name: 'Unpin from sidebar' }),
+    ).toHaveLength(1);
+    rerender(withPins(['providers', 'agents'], { type: 'settings' }));
+    await screen.findByTestId('settings-view');
+    expect(unpin()).toEqual([]);
   });
 });

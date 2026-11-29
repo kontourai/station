@@ -1,0 +1,491 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+/**
+ * Customize items pinned to the sidebar (`navigation-09`). Drives the real
+ * `ProjectSidebar` with the person's pins held in the real account-preference
+ * projection (`applyAccountPreferencePatch`), so a move or an unpin changes
+ * what the next render reads, the way a saved preference does. Every
+ * reordering case uses the keyboard alone.
+ */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactNode, useCallback, useState } from 'react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
+}));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => vi.fn(),
+  useShowSurfacePage: () => vi.fn(),
+}));
+vi.mock('../contexts/RegionModelContext', () => ({
+  useRegionModelOptional: () => null,
+}));
+
+const state = vi.hoisted(() => ({
+  previews: [] as Array<{ id: string; enabled: boolean }>,
+  pathname: '/',
+  engines: [] as unknown[],
+  tools: [] as unknown[],
+}));
+const navigate = vi.hoisted(() => vi.fn());
+
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({
+    projects: [{ id: 'p1', slug: 'notes-api', name: 'Notes API' }],
+    isLoading: false,
+  }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/NavigationContext', () => {
+  const navigation = () => ({
+    selectedProject: null,
+    selectedProjectLayout: null,
+    navigate,
+    setProject: vi.fn(),
+    setLayout: vi.fn(),
+    setDockState: vi.fn(),
+    pathname: state.pathname,
+  });
+  return {
+    useNavigation: (
+      selector?: (value: ReturnType<typeof navigation>) => unknown,
+    ) => (selector ? selector(navigation()) : navigation()),
+    useNavigationActions: navigation,
+  };
+});
+vi.mock('../contexts/AuthorityPersistenceContext', async (importActual) => ({
+  ...(await importActual<
+    typeof import('../contexts/AuthorityPersistenceContext')
+  >()),
+  useAuthorityPersistence: () => ({ namespace: 'station-a' }),
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://test.local' }),
+  useHostRequestAuthorityScope: () => undefined,
+}));
+vi.mock('../hooks/useBranding', () => ({
+  useBranding: () => ({ appName: 'Station' }),
+}));
+vi.mock('../platform/PlatformProfileContext', () => ({
+  usePlatformProfile: () => ({ isTauri: false }),
+}));
+vi.mock('../contexts/ManagedPolicyContext', () => ({
+  useManagedPolicySummary: () => undefined,
+}));
+vi.mock('../hooks/useIsMobile', async (importActual) => ({
+  ...(await importActual<typeof import('../hooks/useIsMobile')>()),
+  useIsMobile: () => false,
+}));
+vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useConnectedServerUpdateContext')
+  >()),
+  useConnectedServerUpdateContext: () => ({
+    apiBase: '',
+    scopeKey: 'pinned-sidebar-test',
+    connectionName: 'Test Station',
+    kind: 'remote-server',
+    reachability: 'unknown',
+    identity: null,
+    identityReady: false,
+    identitySettled: false,
+    nativeObservationPending: false,
+    claimedOwnerUnresolved: false,
+    isCurrent: () => false,
+  }),
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: state.previews }),
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useCoreUpdateStatusQuery: () => ({ data: undefined }),
+  useProjectLayoutsQuery: () => ({ data: [] }),
+  useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
+  useBoardAvailabilityQuery: () => ({ data: undefined }),
+  useAttentionQuery: () => ({ data: { pendingCount: 0 } }),
+  useTasksQuery: () => ({ data: [] }),
+  useReadMarkerSummaryQuery: () => ({ data: undefined }),
+  usePersonalLayoutsQuery: () => ({ data: [] }),
+  useCreatePersonalLayoutMutation: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+  }),
+  useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  useAgentsQuery: () => ({ data: [] }),
+  useSkillsQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => ({ data: [] }),
+  useEngineConnectionsQuery: () => ({ data: state.engines }),
+  useIntegrationsQuery: () => ({ data: state.tools }),
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+  useACPConnectionsQuery: () => ({ data: [] }),
+  useACPConnectionRegistryQuery: () => ({ data: [] }),
+}));
+
+import type {
+  AccountPreferences,
+  AccountPreferencesPatch,
+} from '@kontourai/station-contracts/account-preferences';
+import PinnedRows from '../components/project-sidebar/PinnedRows';
+import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { applyAccountPreferencePatch } from '../lib/account-preference-values';
+import { deviceSettingsStore } from '../lib/device-settings-store';
+
+/** Every patch the sidebar asked to save, in order. */
+const saved: AccountPreferencesPatch[] = [];
+
+/** The person's preferences, applying each save the way the provider's projection does. */
+function Account({
+  pins,
+  status = 'account',
+  children,
+}: {
+  pins: string[];
+  status?: 'account' | 'device';
+  children: ReactNode;
+}) {
+  const [values, setValues] = useState<AccountPreferences>(
+    pins.length > 0 ? { customizePins: pins } : {},
+  );
+  const save = useCallback((patch: AccountPreferencesPatch) => {
+    saved.push(patch);
+    setValues((current) => applyAccountPreferencePatch(current, patch));
+  }, []);
+  return (
+    <AccountPreferencesContext.Provider
+      value={{
+        status,
+        saving: false,
+        retrying: false,
+        waitingForConnection: false,
+        error: false,
+        conflict: false,
+        data: status === 'account' ? { schemaVersion: 1, values } : undefined,
+        save,
+        retry: () => {},
+      }}
+    >
+      {children}
+    </AccountPreferencesContext.Provider>
+  );
+}
+
+function renderSidebar(pins: string[], status?: 'account' | 'device') {
+  return render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <KeyboardShortcutsProvider>
+        <Account pins={pins} status={status}>
+          <ProjectSidebar />
+        </Account>
+      </KeyboardShortcutsProvider>
+    </QueryClientProvider>,
+  );
+}
+
+/** The pinned list's own live region; the sidebar has another for projects. */
+const announcement = () =>
+  within(document.querySelector('.sidebar__pinned') as HTMLElement).getByRole(
+    'status',
+  ).textContent;
+const nav = () =>
+  screen.getByRole('navigation', { name: 'Primary navigation' });
+/** The names of the pinned rows, top to bottom. */
+const pinnedNames = () =>
+  Array.from(
+    document.querySelectorAll('.sidebar__pinned .sidebar__project-name'),
+  ).map((node) => node.textContent);
+const engineInError = {
+  id: 'codex',
+  kind: 'agent',
+  type: 'codex',
+  name: 'Codex',
+  enabled: true,
+  status: 'error',
+  capabilities: ['agent-runtime'],
+  config: {},
+  prerequisites: [],
+  setup: { state: 'configured', detected: true, configured: true },
+};
+
+beforeEach(() => {
+  state.previews = [{ id: 'quiet-sidebar', enabled: true }];
+  state.pathname = '/';
+  state.engines = [];
+  state.tools = [];
+  saved.length = 0;
+  navigate.mockClear();
+  window.localStorage.clear();
+  deviceSettingsStore.reloadFromStorage();
+});
+
+describe('pinned Customize items in the sidebar', () => {
+  test('sit under Automations and above Projects, in the order pinned, each opening its item', async () => {
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    await screen.findByRole('button', { name: 'Automations' });
+    const order = within(nav())
+      .getAllByRole('button')
+      .map(
+        (button) =>
+          button.getAttribute('aria-label') ??
+          button.querySelector('.sidebar__project-name')?.textContent ??
+          '',
+      )
+      .filter((name) =>
+        [
+          'Home',
+          'Automations',
+          'Tools',
+          'Engines',
+          'New Project',
+          'Notes API',
+        ].includes(name),
+      );
+    expect(order).toEqual([
+      'Home',
+      'Automations',
+      'Tools',
+      'Engines',
+      'New Project',
+      'Notes API',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines');
+  });
+
+  test('also show with the quiet sidebar off, where a Pin must still do something', async () => {
+    state.previews = [{ id: 'quiet-sidebar', enabled: false }];
+    renderSidebar(['providers']);
+    const row = await screen.findByRole('button', { name: 'Providers' });
+    // Above the Projects list, as with the preview on.
+    expect(
+      row.compareDocumentPosition(
+        screen.getByRole('button', { name: 'Notes API' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // And it is the old sidebar: no quiet New chat row.
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+  });
+
+  test('add nothing when nothing is pinned, or when no person holds the preference', async () => {
+    const { unmount } = renderSidebar([]);
+    await screen.findByRole('button', { name: 'Settings' });
+    expect(document.querySelector('.sidebar__pinned')).toBeNull();
+    unmount();
+    renderSidebar(['tools'], 'device');
+    await screen.findByRole('button', { name: 'Settings' });
+    expect(document.querySelector('.sidebar__pinned')).toBeNull();
+  });
+
+  test('mark the open item as the current page', async () => {
+    state.pathname = '/customize/engines';
+    renderSidebar(['tools', 'engines']);
+    const engines = await screen.findByRole('button', { name: 'Engines' });
+    expect(engines.getAttribute('aria-current')).toBe('page');
+    expect(
+      screen
+        .getByRole('button', { name: 'Tools' })
+        .getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  test('carry the item’s own attention dot, and only when it needs attention', async () => {
+    state.engines = [engineInError];
+    renderSidebar(['engines', 'tools']);
+    const engines = await screen.findByRole('button', {
+      name: 'Engines, needs attention',
+    });
+    expect(engines.querySelector('.sidebar__pinned-dot')).not.toBeNull();
+    // The row still reads Engines.
+    expect(engines.querySelector('.sidebar__project-name')?.textContent).toBe(
+      'Engines',
+    );
+    const tools = screen.getByRole('button', { name: 'Tools' });
+    expect(tools.querySelector('.sidebar__pinned-dot')).toBeNull();
+  });
+
+  test('skip an item this Station does not offer, and keep it when the others move', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'a-newer-item', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    expect(pinnedNames()).toEqual(['Tools', 'Engines']);
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move down' }));
+    // The id this client cannot show is still in the saved list, in place.
+    expect(saved).toEqual([
+      { customizePins: ['engines', 'a-newer-item', 'tools'] },
+    ]);
+    expect(pinnedNames()).toEqual(['Engines', 'Tools']);
+  });
+});
+
+describe('a pinned row’s menu, from the keyboard alone', () => {
+  test('Move up reorders the pins, keeps focus on the row’s ⋯ and announces the move', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines']);
+    const automations = await screen.findByRole('button', {
+      name: 'Automations',
+    });
+    automations.focus();
+    // Tab order: Tools, Tools ⋯, Engines, Engines ⋯.
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Tools' }),
+    );
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    const trigger = screen.getByRole('button', { name: 'Engines actions' });
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Enter}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    // Focus enters the menu on its first item, and the arrows rove it.
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Unpin from sidebar' }),
+    );
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Move up' }),
+    );
+    await user.keyboard('{Enter}');
+    expect(saved).toEqual([{ customizePins: ['engines', 'tools'] }]);
+    expect(pinnedNames()).toEqual(['Engines', 'Tools']);
+    expect(screen.queryByRole('menu')).toBeNull();
+    // Still on the Engines row's ⋯, so the next press can move it again.
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Engines actions' }),
+    );
+    expect(announcement()).toBe('Engines moved to position 1 of 2');
+  });
+
+  test('Move down reorders the pins the other way', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines', 'providers']);
+    await screen.findByRole('button', { name: 'Tools' });
+    screen.getByRole('button', { name: 'Tools actions' }).focus();
+    // Move up is disabled on the first row, so the arrows skip it.
+    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+    expect(saved).toEqual([
+      { customizePins: ['engines', 'tools', 'providers'] },
+    ]);
+    expect(pinnedNames()).toEqual(['Engines', 'Tools', 'Providers']);
+    expect(announcement()).toBe('Tools moved to position 2 of 3');
+  });
+
+  test('the first row cannot move up and the last cannot move down', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    expect(
+      (screen.getByRole('menuitem', { name: 'Move up' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('menuitem', { name: 'Move down' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Engines actions' }));
+    expect(
+      (screen.getByRole('menuitem', { name: 'Move down' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  test('the context-menu gesture opens the same menu, and Escape closes it back onto the row', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines']);
+    const row = await screen.findByRole('button', { name: 'Engines' });
+    fireEvent.contextMenu(row);
+    const menu = screen.getByRole('menu', { name: 'Engines actions' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Unpin from sidebar', 'Move up', 'Move down']);
+    expect(navigate).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(row);
+    expect(saved).toEqual([]);
+  });
+
+  test('Unpin removes the row, saves the shorter list and moves focus to the row beside it', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    screen.getByRole('button', { name: 'Tools actions' }).focus();
+    await user.keyboard('{Enter}{Enter}');
+    expect(saved).toEqual([{ customizePins: ['engines'] }]);
+    expect(pinnedNames()).toEqual(['Engines']);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Engines' }),
+      ),
+    );
+    expect(announcement()).toBe('Tools unpinned');
+  });
+
+  test('unpinning the last row clears the saved list and focus stays above it', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools']);
+    await screen.findByRole('button', { name: 'Tools' });
+    screen.getByRole('button', { name: 'Tools actions' }).focus();
+    await user.keyboard('{Enter}{Enter}');
+    // An empty list is saved as no pins at all.
+    expect(saved).toEqual([{ customizePins: null }]);
+    await waitFor(() =>
+      expect(document.querySelector('.sidebar__pinned')).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Automations' }),
+      ),
+    );
+  });
+});
+
+describe('the collapsed rail', () => {
+  test('keeps each pinned row as an icon and draws no menu', () => {
+    state.engines = [engineInError];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Account pins={['engines']}>
+          <PinnedRows
+            collapsed
+            isMobile={false}
+            navigate={navigate}
+            activePath="/"
+          />
+        </Account>
+      </QueryClientProvider>,
+    );
+    const row = screen.getByRole('button', {
+      name: 'Engines, needs attention',
+    });
+    expect(row.getAttribute('title')).toBe('Engines, needs attention');
+    expect(
+      screen.queryByRole('button', { name: 'Engines actions' }),
+    ).toBeNull();
+    fireEvent.contextMenu(row);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+});

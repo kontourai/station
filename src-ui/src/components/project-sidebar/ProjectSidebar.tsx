@@ -36,6 +36,7 @@ import { useBranding } from '../../hooks/useBranding';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
+import { useCustomizePins } from '../../views/customize/useCustomizePins';
 import {
   projectLiveCount,
   projectLiveLabel,
@@ -71,6 +72,10 @@ const loadWaitingOnYouSource = () =>
 
 // The quiet sidebar's rows (`quiet-sidebar` preview) load only while it is on.
 const loadQuietSidebar = () => import('./QuietSidebar');
+
+// The Customize items a person pinned load only once they have one, with the
+// quiet sidebar on or off.
+const loadPinnedRows = () => import('./PinnedRows');
 
 const loadProjectSidebarBoards = () =>
   import('./ProjectSidebarBoards').then((module) => ({
@@ -219,6 +224,7 @@ function ProjectSidebarImpl() {
   // and why.
   const projectOverviewOn = useProjectOverviewPreview();
   const quiet = useQuietSidebarPreview(durableAuthorityNamespace);
+  const hasPins = useCustomizePins().pinned.length > 0;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
   const liveLanesByProject = useMemo(
     () =>
@@ -435,6 +441,20 @@ function ProjectSidebarImpl() {
               activePath={pathname}
               onAfterNavigate={() => setMobileOpen(false)}
             />
+            {hasPins && (
+              <LazyBoundary
+                key={`pinned:${durableAuthorityNamespace ?? ''}`}
+                load={loadPinnedRows}
+                pending={null}
+                componentProps={{
+                  collapsed: effectiveCollapsed,
+                  isMobile,
+                  navigate,
+                  activePath: pathname,
+                  onAfterNavigate: () => setMobileOpen(false),
+                }}
+              />
+            )}
             <div className="sidebar__section-label sidebar__section-label--projects">
               <span className="sidebar__section-label-text">Projects</span>
               <button

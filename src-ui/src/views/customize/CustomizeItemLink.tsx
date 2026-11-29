@@ -1,20 +1,23 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { PinGlyph } from '../../components/icons/Glyph';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { CustomizeItem } from './useCustomizeGroups';
 
 /**
- * One Customize item as a link: icon, name, then its count and attention
- * dot. The dot's meaning joins the link's accessible name, because a dot
+ * One Customize item as a link: icon, name, a pin glyph when it is pinned to
+ * the sidebar, then its count and attention dot. The dot's meaning joins the link's accessible name, because a dot
  * alone says nothing to assistive technology.
  */
 export function CustomizeItemLink({
   item,
   current = false,
+  pinned = false,
   className,
   trailing,
 }: {
   item: CustomizeItem;
   current?: boolean;
+  pinned?: boolean;
   className: string;
   trailing?: ReactNode;
 }) {
@@ -34,6 +37,14 @@ export function CustomizeItemLink({
     >
       {item.icon ?? null}
       <span className="customize-item__label">{item.label}</span>
+      {pinned ? (
+        <>
+          <span className="customize-item__pin" aria-hidden="true">
+            <PinGlyph />
+          </span>
+          <span className="sr-only">, pinned</span>
+        </>
+      ) : null}
       {item.needsAttention ? (
         <span className="customize-item__dot" aria-hidden="true" />
       ) : null}

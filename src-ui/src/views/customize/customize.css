@@ -415,3 +415,64 @@
   min-inline-size: var(--touch-target-min, 0px);
   color: var(--k-action);
 }
+
+/* A card's Pin sits in its top-right corner (`navigation-08` change 5). */
+.customize-card__pin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-block-size: max(1.75rem, var(--touch-target-min, 0px));
+  min-inline-size: max(1.75rem, var(--touch-target-min, 0px));
+  margin: calc(var(--k-space-2) * -1) calc(var(--k-space-2) * -1) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-md);
+  background: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-md);
+  cursor: pointer;
+}
+
+.customize-card__pin:hover:not(:disabled) {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.customize-card__pin:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+.customize-card__pin:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Pinned: the glyph is filled and takes the action colour. */
+.customize-card__pin--on {
+  color: var(--k-action);
+}
+
+.customize-card__pin--on svg {
+  fill: currentColor;
+}
+
+/* The left list marks a pinned item with the same glyph, before its dot. */
+.customize-item__pin {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.customize-item__pin svg {
+  fill: currentColor;
+}
+
+/* "Unpin from sidebar" leads the header's actions, ahead of the page's own
+   primary action, whichever mounts first. */
+.customize-unpin {
+  order: -1;
+  gap: var(--k-space-2);
+}

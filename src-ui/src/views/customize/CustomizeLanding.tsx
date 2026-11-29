@@ -27,6 +27,7 @@ import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
 import { AskStationButton } from './AskStationButton';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
+import { PinToggle } from './PinToggle';
 import { type CustomizeItem, useCustomizeGroups } from './useCustomizeGroups';
 import {
   useCustomizeSummaries,
@@ -234,7 +235,7 @@ function CustomizeCard({
       <span className="customize-card__icon" aria-hidden="true">
         {item.icon}
       </span>
-      {/* The body takes the width, so a Pin button can sit beside it. */}
+      {/* The body takes the width, so the Pin button sits beside it. */}
       <div className="customize-card__body">
         <h3 className="customize-card__title">
           <InlineLink to={item.route}>{item.label}</InlineLink>
@@ -268,6 +269,7 @@ function CustomizeCard({
           </p>
         )}
       </div>
+      <PinToggle id={item.id} label={item.label} />
     </li>
   );
 }

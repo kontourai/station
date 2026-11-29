@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import {
@@ -16,6 +15,7 @@ import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
 import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
@@ -36,53 +36,6 @@ interface QuietSidebarPartProps {
   onAfterNavigate?: () => void;
   /** Closes the phone drawer without handing focus back to its trigger. */
   onCloseForChat?: () => void;
-}
-
-function QuietRow({
-  label,
-  accessibleLabel = label,
-  title,
-  icon,
-  current,
-  collapsed,
-  trailing,
-  anchor,
-  className = '',
-  onSelect,
-}: {
-  label: string;
-  /** The row's name when it says more than its visible label. */
-  accessibleLabel?: string;
-  /** The rail's tooltip, when it says more than the row's name. */
-  title?: string;
-  icon: ReactNode;
-  current: boolean;
-  collapsed: boolean;
-  trailing?: ReactNode;
-  /** The first-run tour's anchor for this row. */
-  anchor?: string;
-  className?: string;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`sidebar__project-btn${
-        current ? ' sidebar__project-btn--active' : ''
-      }${className}`}
-      aria-current={current ? 'page' : undefined}
-      aria-label={accessibleLabel}
-      title={collapsed ? (title ?? accessibleLabel) : undefined}
-      data-first-run-anchor={anchor}
-      onClick={onSelect}
-    >
-      <span className="sidebar__nav-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="sidebar__project-name">{label}</span>
-      {trailing}
-    </button>
-  );
 }
 
 /**
