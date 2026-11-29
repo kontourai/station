@@ -181,6 +181,13 @@ export interface AppConfig {
    * `ANDROID_SDK_ROOT`, then Android Studio's default location.
    */
   androidSdkPath?: string;
+  /**
+   * The Java runtime folder (a JAVA_HOME) Android's SDK tools run on. Read
+   * when each device operation runs, so a saved change applies without a
+   * restart. Precedence: this value, then `JAVA_HOME`, then a `java` on
+   * PATH, then Android Studio's bundled runtime, then system JDKs.
+   */
+  javaHomePath?: string;
   disableDefaultSkillRegistries?: boolean;
   approvalGuardian?: ApprovalGuardianConfig;
   /**

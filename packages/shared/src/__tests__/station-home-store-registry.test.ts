@@ -55,6 +55,8 @@ const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
   'outside-grants':
     "the bubblewrap probe's write target in the throwaway Station home it builds under /var/tmp",
   Android: 'Android SDK under the OS user home',
+  'android-studio':
+    "Android Studio's install (its bundled Java) under the OS user home",
   AppData: 'Windows AppData under the OS user home',
   Applications: 'macOS Applications under the OS user home',
   Library: 'macOS Library under the OS user home',

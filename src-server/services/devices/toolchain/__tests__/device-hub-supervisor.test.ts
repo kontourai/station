@@ -22,6 +22,7 @@ import {
   deviceHubEnvironment,
   type SupervisedChild,
 } from '../device-hub-supervisor.js';
+import { setConfiguredJavaHomeReader } from '../device-java-runtime.js';
 import {
   findAndroidSdkRoot,
   setConfiguredAndroidSdkReader,
@@ -30,6 +31,7 @@ import {
 const runDirs: string[] = [];
 afterEach(() => {
   setConfiguredAndroidSdkReader(undefined);
+  setConfiguredJavaHomeReader(undefined);
   for (const dir of runDirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -66,6 +68,11 @@ function harness(
 ) {
   const runDir = mkdtempSync(join(tmpdir(), 'station-hub-run-'));
   runDirs.push(runDir);
+  // Hermetic Java: a JAVA_HOME that has java, so the host's own JDKs (CI
+  // runners keep several) never change the hub's environment here.
+  const javaHome = join(runDir, 'jdk');
+  mkdirSync(join(javaHome, 'bin'), { recursive: true });
+  writeFileSync(join(javaHome, 'bin', 'java'), '');
   const killed: HubHelper[] = [];
   const killedRoots: string[] = [];
   const children: FakeChild[] = [];
@@ -141,6 +148,7 @@ function harness(
     env: {
       PATH: '/usr/bin',
       HOME: '/home/me',
+      JAVA_HOME: javaHome,
       STATION_API_KEY: 'secret',
       ANTHROPIC_API_KEY: 'k',
     },
@@ -232,6 +240,7 @@ describe('device hub supervisor', () => {
     expect(env).toEqual({
       PATH: '/usr/bin',
       HOME: '/home/me',
+      JAVA_HOME: join(h.runDir, 'jdk'),
       NODE_OPTIONS: `--require ${JSON.stringify(guardPath)}`,
       STATION_HUB_GUARD_SECRET: secret,
       TMPDIR: join(h.runDir, 'tmp'),
@@ -244,7 +253,12 @@ describe('device hub supervisor', () => {
     expect(readFileSync(guardPath, 'utf8')).toContain('x-station-hub-secret');
     // Station's own requests carry the same per-launch secret.
     expect(connection.headers).toEqual({ 'x-station-hub-secret': secret });
-    expect(deviceHubEnvironment({ STATION_TOKEN: 'x' })).toEqual({});
+    expect(
+      deviceHubEnvironment(
+        { STATION_TOKEN: 'x' },
+        { exists: () => false, listDir: () => [] },
+      ),
+    ).toEqual({});
   });
 
   test('the hub gets the Android SDK at its default location when no variable names it', () => {
@@ -547,5 +561,72 @@ describe('Android SDK location from Station settings', () => {
     saved = second;
     await h.supervisor.ensureStarted();
     expect(h.children).toHaveLength(1);
+  });
+});
+
+describe('Java for the Android SDK tools in the hub environment', () => {
+  const tempDir = trackTempDirs();
+  function jdk(name: string): string {
+    const home = join(tempDir('station-jdk-'), name);
+    mkdirSync(join(home, 'bin'), { recursive: true });
+    writeFileSync(join(home, 'bin', 'java'), '');
+    return home;
+  }
+
+  test("the hub gets Android Studio's Java when Station's environment has none", () => {
+    const studio = join('/home/me', 'android-studio', 'jbr');
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me' },
+      {
+        platform: 'linux',
+        exists: (path) => path === join(studio, 'bin', 'java'),
+        listDir: () => [],
+        configuredAndroidSdk: undefined,
+      },
+    );
+    expect(env.JAVA_HOME).toBe(studio);
+    expect(env.PATH?.split(delimiter)).toEqual([
+      join(studio, 'bin'),
+      '/usr/bin',
+    ]);
+  });
+
+  test('an environment that already provides Java is passed through unchanged', () => {
+    const onPath = { PATH: '/usr/bin', HOME: '/home/me' };
+    expect(
+      deviceHubEnvironment(onPath, {
+        platform: 'linux',
+        exists: (path) => path === '/usr/bin/java',
+        listDir: () => [],
+        configuredAndroidSdk: undefined,
+      }),
+    ).toEqual(onPath);
+    const named = jdk('named');
+    const withHome = { PATH: '/usr/bin', HOME: '/home/me', JAVA_HOME: named };
+    expect(
+      deviceHubEnvironment(withHome, {
+        platform: 'linux',
+        configuredAndroidSdk: undefined,
+      }),
+    ).toEqual(withHome);
+  });
+
+  test('the Java setting wins and a change restarts an idle hub on its next use', async () => {
+    const first = jdk('first');
+    const second = jdk('second');
+    let saved = first;
+    setConfiguredJavaHomeReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => true });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.JAVA_HOME).toBe(first);
+    expect(h.children[0]?.env.PATH?.split(delimiter)[0]).toBe(
+      join(first, 'bin'),
+    );
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.JAVA_HOME).toBe(second);
   });
 });

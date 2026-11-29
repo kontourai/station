@@ -314,6 +314,10 @@
       "type": "string",
       "description": "HTTP address of the local device helper Station uses to list and capture simulators and emulators."
     },
+    "javaHomePath": {
+      "type": "string",
+      "description": "Java runtime folder (a JAVA_HOME) for Android's SDK tools; takes precedence over JAVA_HOME and applies without a restart."
+    },
     "androidSdkPath": {
       "type": "string",
       "description": "Android SDK folder Station's device tools use; takes precedence over ANDROID_HOME and ANDROID_SDK_ROOT, and applies without a restart."
