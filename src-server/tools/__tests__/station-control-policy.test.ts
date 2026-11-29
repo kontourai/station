@@ -79,6 +79,8 @@ const DECISION_2_OPERATOR_READS = [
   'list_automation_rules',
   'list_automation_deliveries',
   'list_automation_episodes',
+  // Database diagnostics include sizes for Sessions across the Station.
+  'storage_report',
 ];
 // Decision 2 (slice B): reads scoped to the principal the caller's session
 // acts for. Transcribed from the slice B brief, independently of the table.

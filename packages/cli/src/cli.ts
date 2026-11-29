@@ -42,6 +42,7 @@ import { runCloudCommand } from './commands/cloud.js';
 import { configGet, configSet } from './commands/config.js';
 import { runCoreCommand } from './commands/core.js';
 import {
+  configureApiCredential,
   configureClientOrigin,
   configureRequestTimeout,
   getResolvedApiBase,
@@ -471,6 +472,7 @@ const INDIVIDUAL_COMMANDS = [
   'cloud',
   'upgrade',
   'doctor',
+  'storage',
   'link',
   'shortcut',
   'config',
@@ -868,6 +870,22 @@ function buildProgram(
     });
   });
   register('dev', (rawArgs) => runDevCommand(rawArgs));
+  register('storage', async (rawArgs) => {
+    const parsed = parseCoreArgs(rawArgs);
+    if (parsed.positionals.length) throw new Error('Usage: station storage');
+    const apiBase = resolveApiBase(parsed);
+    configureApiCredential(parsed, apiBase);
+    try {
+      printJson(await requestJson(apiBase, '/api/diagnostics/storage'));
+    } catch (error) {
+      const refusal = error as { status?: number; code?: string };
+      if (refusal.status === 404 && refusal.code !== 'feature_preview_disabled')
+        throw new Error(
+          'This Station does not offer the database storage report. Update the Station if it is running an older version.',
+        );
+      throw error;
+    }
+  });
   register('doctor', async (rawArgs) => {
     if (isBundledDistribution()) {
       await runTargetCommand(rawArgs.filter((arg) => arg !== '--json'));

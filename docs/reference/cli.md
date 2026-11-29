@@ -3970,6 +3970,15 @@ Checkpoint capture itself only runs when the `workspaceCheckpoints` setting
 is on (off by default) — `status` reporting no threads does not mean the
 feature is broken, it means nothing has been captured.
 
+### `storage`
+
+Run `station storage` to print the targeted Station's database storage report
+as JSON. It uses the normal [target flags](#choosing-which-station-a-command-talks-to)
+and requires operator access on a personal Station. Enable **Database storage
+report** in **Settings → Advanced → Feature previews**. A refused request exits
+nonzero. See the [database storage report reference](api.md#database-storage-report)
+for fields and thresholds.
+
 ### `doctor`
 
 Check that all required prerequisites are installed: Node.js, npm, git, and
