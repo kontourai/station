@@ -57,7 +57,7 @@ test('Developer tools reveals off-by-default independent opt-ins; disabling it w
   });
   const trust = screen.getByRole('switch', { name: 'Trust preview' });
   const sheetGestures = screen.getByRole('switch', {
-    name: 'Sheet gestures preview',
+    name: 'Swipe actions preview',
   });
   const inboxRowActions = screen.getByRole('switch', {
     name: 'Inbox row actions preview',
