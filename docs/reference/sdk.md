@@ -2709,7 +2709,7 @@ folder git could not read do not. All three fields are optional.
 
 `useFileSystemBrowseQuery` entries (`GET /api/fs/browse`) carry an optional
 `isGitRepository`, true only for a folder whose `.git` is a real directory
-holding `HEAD` or a worktree's `gitdir:` file (a symlink is never followed).
+holding `HEAD` or a worktree's `gitdir:` file naming an existing git directory (a symlink is never followed).
 Only the operator in person, the authority New Project's own form needs, is
 told; every other caller, including a read-only paired credential, gets the
 listing without it. Absent means unknown, never "not a repository", and a
