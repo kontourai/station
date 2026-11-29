@@ -8,6 +8,7 @@ import {
   openSync,
   renameSync,
   rmSync,
+  type Stats,
 } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -41,10 +42,7 @@ export interface PrivateGitConfigOptions {
 }
 
 /** Owner-only by mode and owner, from an lstat (a link is never trusted). */
-function posixOwnerOnly(
-  info: ReturnType<typeof lstatSync>,
-  kind: 'directory' | 'file',
-): boolean {
+function posixOwnerOnly(info: Stats, kind: 'directory' | 'file'): boolean {
   if (kind === 'directory' ? !info.isDirectory() : !info.isFile()) return false;
   if (typeof process.getuid === 'function' && info.uid !== process.getuid())
     return false;
