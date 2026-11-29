@@ -133,7 +133,7 @@ function dispatchCwdAdmission(
               remote: ref.remote,
               directory,
             }
-          : admitted !== undefined
+          : directory !== undefined || admitted !== undefined
             ? { ...ref, directory: directory ?? admitted }
             : ref;
       const again = scope.target(probe, action);

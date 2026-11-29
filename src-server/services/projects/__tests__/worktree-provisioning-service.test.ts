@@ -620,6 +620,7 @@ describe('WorktreeProvisioningService', () => {
     expect(adopted).toMatchObject({
       path: original.path,
       branch: original.branch,
+      baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
     });
     expect(git(repoPath, ['branch', '--list'])).toBe(branches);
     writeFileSync(join(original.path, 'operator-edit'), 'retain this');

@@ -6557,6 +6557,7 @@ export async function delegateTask(
             releaseWorktreeStart = cancel?.release;
           }
           const provisioner = new WorktreeProvisioningService();
+          let sourceProjectDirectory = workspace.cwd;
           try {
             worktree = await provisionProjectWorktree(
               workspace,
@@ -6564,12 +6565,17 @@ export async function delegateTask(
               resolved.provider,
               {
                 admitWorktreeProvisioning: async (_threadId, provision) => {
-                  input.dispatchCwdAdmission?.recheck(workspace.cwd, 'session');
+                  sourceProjectDirectory =
+                    input.dispatchCwdAdmission?.recheck(
+                      workspace.cwd,
+                      'session',
+                    ) ?? workspace.cwd;
                   return provision();
                 },
                 provisionWorktree: async (request) =>
                   provisioner.provision({
                     ...request,
+                    repoPath: sourceProjectDirectory,
                     ...(canAdoptUnstartedWorktree &&
                     !(await orchestrationService.hasSessionStartRecord(
                       sessionId,
@@ -6590,6 +6596,7 @@ export async function delegateTask(
               ownerThreadId: sessionId,
               projectSlug: workspace.projectSlug,
               cwd: worktree.path,
+              sourceProjectDirectory,
               worktree,
             });
             startCwd = worktree.path;

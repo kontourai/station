@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -27,6 +28,7 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type {
@@ -36,7 +38,10 @@ import type {
 } from '../../providers/adapter-shape.js';
 import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../providers/sessions/async-event-queue.js';
-import { DispatchCwdRefusedError } from '../../services/orchestration/dispatch-cwd-admission.js';
+import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
+import { createStationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
+import { bindStationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import { createRuntimeResourcePostureController } from '../../services/infra/resource-posture.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { ForegroundInvocationAdmission } from '../../services/orchestration/foreground-invocation-admission.js';
@@ -652,12 +657,14 @@ const delegatedWorktreeTarget = {
   },
 };
 
-async function worktreeExecutionFixture() {
+async function worktreeExecutionFixture(
+  resourcePosture?: ReturnType<typeof createRuntimeResourcePostureController>,
+) {
   const root = realpathSync(makeTempDir('delegate-worktree-'));
   const repo = join(root, 'repo');
   mkdirSync(repo);
   const git = async (...args: string[]) =>
-    (await execGit(args, { cwd: repo })).stdout.trim();
+    (await execGit(args, { cwd: repo })).stdout;
   await git('init', '--quiet');
   await git(
     '-c',
@@ -682,12 +689,39 @@ async function worktreeExecutionFixture() {
     },
     eventBus: new EventBus(),
     eventStore,
+    resourcePosture,
     listProjects: () => [{ slug: 'workspace', workingDirectory: repo }],
     resolveStationDefaultWorkspaceIsolation: async () => 'worktree',
     logger: { debug: vi.fn(), warn: vi.fn() },
   });
   service.initialize();
-  return { repo, git, head, status, adapter, service, eventStore };
+  return { root, repo, git, head, status, adapter, service, eventStore };
+}
+
+async function delegatedWorktreeRoutes(
+  service: OrchestrationService,
+  scope?: ReturnType<typeof createStationControlDispatchScope>,
+) {
+  const { delegateTask } = await import('../station-control-delegation.js');
+  return createOrchestrationRoutes(service, {
+    eventBus: new EventBus(),
+    logger: { debug: vi.fn() },
+    getUserId: () => 'worktree-owner',
+    delegateTask: (input) => delegateTask(input, service),
+    ...(scope ? { stationControlDispatchScope: scope } : {}),
+  });
+}
+
+function requestDelegatedWorktree(app: Pick<Hono, 'request'>) {
+  return app.request('/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...delegatedWorktreeTarget,
+      prompt: 'Run in an isolated checkout',
+      clientTurnId: 'delegate-worktree',
+    }),
+  });
 }
 
 describe('Station Control canonical Environment + Agent execution', () => {
@@ -1100,7 +1134,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
     try {
       const { delegateTask } = await import('../station-control-delegation.js');
       const recheck = vi.fn((directory: string | undefined) => {
-        expect(directory ?? repo).toBe(repo);
+        expect(directory).toBe(repo);
         return repo;
       });
       const handle = await delegateTask(
@@ -1118,10 +1152,9 @@ describe('Station Control canonical Environment + Agent execution', () => {
       expect(start.cwd).toBeDefined();
       expect(start.cwd).not.toBe(repo);
       expect(start.metadata?.dispatchCanonicalCwd).toBe(start.cwd);
-      expect(recheck).toHaveBeenCalledWith(undefined, 'session');
       expect(start.metadata?.worktree).toMatchObject({
         path: start.cwd,
-        baseCommit: head,
+        baseCommit: head.trim(),
       });
       expect(
         (
@@ -1136,64 +1169,203 @@ describe('Station Control canonical Environment + Agent execution', () => {
     }
   });
 
-  test.each(['scope', 'adapter'] as const)(
-    'removes the delegated worktree on definite %s refusal',
-    async (refusal) => {
-      const { git, head, status, adapter, service, eventStore } =
-        await worktreeExecutionFixture();
+  test.each(['during provisioning', 'after start preparation'] as const)(
+    'refuses a scoped delegated start when the Project is repointed %s',
+    async (stage) => {
+      const resourcePosture = createRuntimeResourcePostureController();
+      const { root, repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture(resourcePosture);
+      let projectDirectory = repo;
+      const replacement = join(root, 'replacement');
+      mkdirSync(replacement);
+      await execGit(['init', '--quiet'], { cwd: replacement });
+      const scope = createStationControlDispatchScope({
+        resolveRecord: () => undefined,
+        sessionOwnerId: () => undefined,
+        sessionExists: () => false,
+        sessionRunsHost: () => false,
+        conversationThreads: () => [],
+        conversationSessionIds: () => [],
+        defaultSessionDirectory: () => undefined,
+        projectIdForSlug: (slug) =>
+          slug === 'workspace' ? 'project-id' : undefined,
+        projectDirectories: () => [
+          {
+            id: 'project-id',
+            slug: 'workspace',
+            workingDirectory: projectDirectory,
+          },
+        ],
+        sessionCwd: () => undefined,
+        ownerMay: (ownerId, projectId) =>
+          ownerId === 'worktree-owner' && projectId === 'project-id',
+      });
+      const run = SpawnGitCommandRunner.prototype.run;
+      const provision = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (
+            stage === 'during provisioning' &&
+            args.includes('worktree') &&
+            args.includes('add')
+          )
+            projectDirectory = replacement;
+          return result;
+        });
+      const reserve = resourcePosture.reserveEngineStart.bind(resourcePosture);
+      const engineAdmission = vi
+        .spyOn(resourcePosture, 'reserveEngineStart')
+        .mockImplementation(() => {
+          if (stage === 'after start preparation')
+            projectDirectory = replacement;
+          return reserve();
+        });
       try {
         const worktrees = await git('worktree', 'list', '--porcelain');
         const branches = await git('branch', '--list');
-        const { delegateTask } = await import(
-          '../station-control-delegation.js'
-        );
-
-        if (refusal === 'adapter')
-          adapter.startSession.mockRejectedValueOnce(
-            new SessionStartRefusedError(
-              'Adapter declined the start',
-              PROVIDER_SESSION_START_FAILED_CODE,
-            ),
-          );
-        await expect(
-          delegateTask(
-            {
-              ...delegatedWorktreeTarget,
-              prompt: 'Refused before the adapter starts',
-              ...(refusal === 'scope'
-                ? {
-                    dispatchCwdAdmission: {
-                      recheck(directory) {
-                        if (directory !== undefined) return directory;
-                        throw new DispatchCwdRefusedError(
-                          'Scope withdrawn',
-                          'station_control_out_of_scope',
-                        );
-                      },
-                    },
-                  }
-                : {}),
+        const app = new Hono();
+        app.use('*', async (c, next) => {
+          bindStationControlRequestAuthority(c.req.raw, {
+            kind: 'caller',
+            caller: {
+              sessionId: 'parent-session',
+              assurance: 'delegated-custody',
+              localProjectId: 'project-id',
+              projectIdSource: 'session-record',
+              principal: {
+                id: 'worktree-owner',
+                source: 'session-owner',
+                elevationEligible: true,
+              },
             },
-            service,
-          ),
-        ).rejects.toThrow(
-          refusal === 'scope' ? 'Scope withdrawn' : /Adapter declined|engine/i,
-        );
+            boundOperator: false,
+          });
+          await next();
+        });
+        app.route('/', await delegatedWorktreeRoutes(service, scope));
 
-        expect(adapter.startSession).toHaveBeenCalledTimes(
-          refusal === 'scope' ? 0 : 1,
-        );
+        const response = await requestDelegatedWorktree(app);
+
+        expect(projectDirectory).toBe(replacement);
+        expect(response.status, await response.clone().text()).toBe(403);
+        expect(await response.json()).toMatchObject({
+          success: false,
+          code: 'station_control_out_of_scope',
+        });
+        expect(adapter.startSession).not.toHaveBeenCalled();
         expect(adapter.sendTurn).not.toHaveBeenCalled();
         expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
         expect(await git('branch', '--list')).toBe(branches);
         expect(await git('rev-parse', 'HEAD')).toBe(head);
         expect(await git('status', '--porcelain')).toBe(status);
       } finally {
+        engineAdmission.mockRestore();
+        provision.mockRestore();
         await service.shutdown();
         eventStore.close();
       }
     },
   );
+
+  test('returns worktree_unavailable after provisioning fails without touching the base checkout', async () => {
+    const { repo, git, head, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      writeFileSync(join(repo, 'operator-edit'), 'preserve this');
+      const status = await git('status', '--porcelain');
+      const response = await requestDelegatedWorktree(
+        await delegatedWorktreeRoutes(service),
+      );
+
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        code: 'worktree_unavailable',
+        error: expect.stringContaining('dirty repository'),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('refuses a Task room start on a worktree-isolated Project', async () => {
+    const { adapter, service, eventStore, git } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const { delegateTask } = await import('../station-control-delegation.js');
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Work on this Task',
+            taskRoomInvocationAdmission: {
+              roomBinding: { projectId: 'project-id', taskId: 'room-task' },
+              recheck: async () => {},
+            },
+          },
+          service,
+        ),
+      ).rejects.toMatchObject({
+        code: 'worktree_unavailable',
+        message: expect.stringContaining(
+          'Task-room starts cannot provision a worktree',
+        ),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('removes the delegated worktree on definite adapter refusal', async () => {
+    const { git, head, status, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const branches = await git('branch', '--list');
+      const { delegateTask } = await import('../station-control-delegation.js');
+
+      adapter.startSession.mockRejectedValueOnce(
+        new SessionStartRefusedError(
+          'Adapter declined the start',
+          PROVIDER_SESSION_START_FAILED_CODE,
+        ),
+      );
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Run in an isolated checkout',
+          },
+          service,
+        ),
+      ).rejects.toThrow(/Adapter declined|engine/i);
+
+      expect(adapter.startSession).toHaveBeenCalledOnce();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+      expect(await git('branch', '--list')).toBe(branches);
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
 
   test.each(['foreground', 'delegated'] as const)(
     'Stop during %s worktree provisioning cancels the start and a later message starts in isolation',

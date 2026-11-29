@@ -1688,9 +1688,8 @@ export class WorktreeProvisioningService {
         : undefined;
       let metadata: WorktreeSessionMetadata;
       if (registered?.kind === 'registered') {
-        metadata = registered.metadata;
         const inspection = await this.inspectSessionWorktree(
-          metadata,
+          registered.metadata,
           request.threadId,
         );
         if (
@@ -1702,6 +1701,7 @@ export class WorktreeProvisioningService {
           throw new Error(
             'The reserved Session worktree cannot be safely adopted.',
           );
+        metadata = { ...registered.metadata, baseCommit: inspection.head };
       } else {
         metadata = await this.createWorktree({
           repoPath: request.repoPath,

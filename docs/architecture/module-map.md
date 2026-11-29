@@ -1658,10 +1658,11 @@ one. It decides on the directory the start is bound to: the Session's own
 `cwd`, or, when the Session has none, the directory its ACP connection
 configures (`resolveConnectionDefaultCwd`, wired by
 [runtime initialization](../../src-server/runtime/bootstrap/runtime-initialize.ts)
-from the config the adapter reads). A directory Station provisioned itself,
-such as a worktree, is not substituted. The admitted canonical path is written
-to the Session's start metadata as `dispatchCanonicalCwd`; a caller-supplied
-value is removed first. Recovery and the credential-profile restart compare
+from the config the adapter reads). For a delegated worktree, the scope
+check uses the source Project directory and separately verifies the worktree
+path. Station records the canonical execution directory in the Session's
+start metadata as `dispatchCanonicalCwd` after removing any caller-supplied
+value. Recovery and the credential-profile restart compare
 the re-resolved folder with that record before starting an engine, and a
 continuation child in the same folder inherits it. An adopted attached-session
 child (Continue in Station, #3386) records its resolved folder the same way,

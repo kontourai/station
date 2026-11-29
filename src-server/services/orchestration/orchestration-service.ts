@@ -10135,18 +10135,6 @@ export class OrchestrationService {
                     const binding = context.dispatchCwdAdmission
                       ? await this.dispatchCwdBinding(input, internal)
                       : undefined;
-                    this.assertDispatchCwdAtSpawn(
-                      input,
-                      context.dispatchCwdAdmission,
-                      binding,
-                      Boolean(
-                        internal?.foregroundInvocationAdmission
-                          ?.provisionedWorkspace ??
-                          readExecutionWorkspaceBinding(
-                            internal?.executionWorkspace,
-                          ),
-                      ),
-                    );
                     // A canceled detached preparation cannot enter the provider boundary.
                     throwIfAborted(startSignal);
                     return withTenantExecutionContext(
@@ -10179,6 +10167,18 @@ export class OrchestrationService {
                             await receiver?.recheck();
                             throwIfAborted(startSignal);
                             verifyReceiver();
+                            this.assertDispatchCwdAtSpawn(
+                              input,
+                              context.dispatchCwdAdmission,
+                              binding,
+                              Boolean(
+                                internal?.foregroundInvocationAdmission
+                                  ?.provisionedWorkspace ??
+                                  readExecutionWorkspaceBinding(
+                                    internal?.executionWorkspace,
+                                  ),
+                              ),
+                            );
                           },
                           startSignal,
                         ),
@@ -14292,21 +14292,24 @@ export class OrchestrationService {
 
   /**
    * #2873: the directory a start is bound to, for the dispatch route's scope
-   * decision. `undefined` where Station chose the directory itself: a
-   * workspace it provisioned for this thread (a worktree), or the home
-   * default. A start with no directory at all is left to its engine
+   * decision. A delegated worktree is checked against the Project directory
+   * used to provision it. Other Station-chosen directories may be omitted.
+   * A start with no directory at all is left to its engine
    * connection, so that connection's default is read instead.
    */
   private async dispatchCwdBinding(
     input: ProviderSessionStartInput,
     internal: OrchestrationDispatchInternalOptions | undefined,
   ): Promise<[string | undefined, DispatchCwdOrigin]> {
+    const executionWorkspace = readExecutionWorkspaceBinding(
+      internal?.executionWorkspace,
+    );
     if (
       internal?.foregroundInvocationAdmission?.provisionedWorkspace ??
-      readExecutionWorkspaceBinding(internal?.executionWorkspace) ??
+      executionWorkspace ??
       internal?.receiverExecutionAdmission?.admitted
     )
-      return [undefined, 'session'];
+      return [executionWorkspace?.sourceProjectDirectory, 'session'];
     // Truthiness, as the ACP adapter's own chain (`input.cwd || connection`):
     // an empty `cwd` is no directory, so the connection's default applies.
     if (input.cwd)
@@ -14331,10 +14334,9 @@ export class OrchestrationService {
 
   /**
    * #2873: the last check before an engine is spawned for a new session.
-   * With the route's admission, its decision is run again and must still
-   * name the canonical folder `prepareStart` recorded; without one, a
-   * recorded folder (carried from the conversation's previous session) must
-   * still resolve to itself.
+   * For a provisioned worktree, recheck scope and independently verify the
+   * recorded execution directory. Other scoped starts must still match the
+   * canonical folder recorded during preparation.
    */
   private assertDispatchCwdAtSpawn(
     input: ProviderSessionStartInput,
@@ -14343,7 +14345,12 @@ export class OrchestrationService {
     provisionedWorktree: boolean,
   ): void {
     if (provisionedWorktree || !admission || !binding) {
-      if (admission && binding) admission.recheck(...binding);
+      if (admission && binding) {
+        const [sourceDirectory] = binding;
+        const current = admission.recheck(...binding);
+        if (sourceDirectory !== undefined && current !== sourceDirectory)
+          throw dispatchCwdMovedError(sourceDirectory, current);
+      }
       assertDispatchCwdUnmoved(input, input.cwd);
       return;
     }
