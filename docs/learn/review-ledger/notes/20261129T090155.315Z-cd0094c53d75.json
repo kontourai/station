@@ -1,0 +1,7 @@
+{
+  "revision": "6011a81de1ef3edd07dc018819fe847fcd68e0c9",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate after the module map's DestinationRegistry section changed. The bundle still holds 139 shipped topics; only that section's text differs. station-docs.md describes the bundle's shape and how it is generated, and both are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}
