@@ -1,8 +1,24 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import {
+  bindRuntimeLocalOperator,
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   fileTreeOps: { add: vi.fn() },
@@ -216,7 +232,6 @@ describe('FS Routes', () => {
         name: 'Projects',
         path: 'C:\\Projects',
         isDirectory: true,
-        isGitRepository: false,
       },
     ]);
   });
@@ -239,64 +254,164 @@ describe('FS Routes', () => {
         name: 'app',
         path: 'C:\\Projects\\app',
         isDirectory: true,
-        isGitRepository: false,
       },
     ]);
   });
 
-  test('GET /browse marks which folders are Git repositories, for a real folder and a worktree file', async () => {
-    const parent = mkdtempSync(join(tmpdir(), 'station-browse-git-'));
-    try {
+  describe('which folders are Git repositories', () => {
+    const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
+      kind: 'credential',
+      credential: 'operator',
+      authority: 'operator-credential',
+      source: 'bearer',
+    };
+    const REMOTE_READ_ONLY: RuntimeAuthenticatedRequestPrincipal = {
+      kind: 'credential',
+      credential: 'phone',
+      authority: 'device-credential',
+      deviceId: 'phone',
+      source: 'session',
+      pairingSource: 'pairing-code',
+    };
+    const INTERNAL: RuntimeAuthenticatedRequestPrincipal = {
+      kind: 'internal',
+      credential: 'internal-token',
+      authority: undefined,
+      source: 'bearer',
+      locality: 'home-possession',
+    };
+
+    function listingAs(
+      principal: RuntimeAuthenticatedRequestPrincipal,
+      headers: Record<string, string> = {},
+    ) {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+        bindRuntimeLocalOperator(c.req.raw);
+        await next();
+      });
+      app.route('/', createFsRoutes());
+      return (path: string) =>
+        app.request(`/browse?path=${encodeURIComponent(path)}`, { headers });
+    }
+
+    function marked(body: {
+      data: { entries: Array<{ name: string; isGitRepository?: boolean }> };
+    }) {
+      return Object.fromEntries(
+        body.data.entries.map((entry) => [entry.name, entry.isGitRepository]),
+      );
+    }
+
+    function folderOfRepositories() {
+      const parent = mkdtempSync(join(tmpdir(), 'station-browse-git-'));
+      // A real repository, a worktree's pointer file, and three look-alikes.
       mkdirSync(join(parent, 'a-repo', '.git'), { recursive: true });
+      writeFileSync(
+        join(parent, 'a-repo', '.git', 'HEAD'),
+        'ref: refs/heads/main\n',
+      );
       mkdirSync(join(parent, 'a-worktree'));
       writeFileSync(join(parent, 'a-worktree', '.git'), 'gitdir: elsewhere\n');
+      mkdirSync(join(parent, 'text-file-called-git'));
+      writeFileSync(
+        join(parent, 'text-file-called-git', '.git'),
+        'not a repository\n',
+      );
+      mkdirSync(join(parent, 'empty-git-folder', '.git'), { recursive: true });
       mkdirSync(join(parent, 'a-plain-folder'));
-      const body = await json(
-        await createFsRoutes().request(
-          `/browse?path=${encodeURIComponent(parent)}`,
-        ),
-      );
-      const marked = Object.fromEntries(
-        body.data.entries.map(
-          (entry: { name: string; isGitRepository?: boolean }) => [
-            entry.name,
-            entry.isGitRepository,
-          ],
-        ),
-      );
-      expect(marked).toEqual({
-        'a-plain-folder': false,
-        'a-repo': true,
-        'a-worktree': true,
-      });
-    } finally {
-      rmSync(parent, { recursive: true, force: true });
+      return parent;
     }
-  });
 
-  test('GET /browse leaves folders past the check limit unmarked, never marked as not Git', async () => {
-    const parent = mkdtempSync(join(tmpdir(), 'station-browse-wide-'));
-    try {
-      for (let index = 0; index < 505; index += 1) {
-        mkdirSync(join(parent, `d${String(index).padStart(3, '0')}`));
+    test('the operator in person is told which folders are repositories, by structure', async () => {
+      const parent = folderOfRepositories();
+      try {
+        const body = await json(await listingAs(OPERATOR)(parent));
+        expect(marked(body)).toEqual({
+          'a-plain-folder': false,
+          'a-repo': true,
+          'a-worktree': true,
+          'empty-git-folder': false,
+          'text-file-called-git': false,
+        });
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
       }
-      const body = await json(
-        await createFsRoutes().request(
-          `/browse?path=${encodeURIComponent(parent)}`,
-        ),
-      );
-      const entries = body.data.entries as Array<{
-        isGitRepository?: boolean;
-      }>;
-      expect(entries).toHaveLength(505);
-      expect(
-        entries.filter((entry) => entry.isGitRepository === false),
-      ).toHaveLength(500);
-      expect(
-        entries.filter((entry) => !('isGitRepository' in entry)),
-      ).toHaveLength(5);
-    } finally {
-      rmSync(parent, { recursive: true, force: true });
-    }
+    });
+
+    test.each([
+      ['a read-only remote credential', REMOTE_READ_ONLY, {}],
+      ["Station's internal principal acting for an agent", INTERNAL, {}],
+      [
+        "an agent's call on the operator's credential",
+        OPERATOR,
+        { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
+      ],
+    ] as const)(
+      '%s gets the listing as before, with no Git fact about any folder',
+      async (_label, principal, headers) => {
+        const parent = folderOfRepositories();
+        try {
+          const res = await listingAs(principal, { ...headers })(parent);
+          expect(res.status).toBe(200);
+          const body = await json(res);
+          expect(
+            body.data.entries.map((entry: { name: string }) => entry.name),
+          ).toEqual([
+            'a-plain-folder',
+            'a-repo',
+            'a-worktree',
+            'empty-git-folder',
+            'text-file-called-git',
+          ]);
+          for (const entry of body.data.entries)
+            expect(entry).not.toHaveProperty('isGitRepository');
+        } finally {
+          rmSync(parent, { recursive: true, force: true });
+        }
+      },
+    );
+
+    test('a symlink named .git is never followed', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'station-browse-link-'));
+      try {
+        const target = join(parent, 'elsewhere', '.git');
+        mkdirSync(target, { recursive: true });
+        writeFileSync(join(target, 'HEAD'), 'ref: refs/heads/main\n');
+        mkdirSync(join(parent, 'linked'));
+        try {
+          symlinkSync(target, join(parent, 'linked', '.git'), 'dir');
+        } catch {
+          return; // this host cannot make symlinks; nothing to follow
+        }
+        const body = await json(await listingAs(OPERATOR)(parent));
+        expect(marked(body).linked).toBe(false);
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    test('folders past the check limit are left unmarked, never marked as not Git', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'station-browse-wide-'));
+      try {
+        for (let index = 0; index < 505; index += 1) {
+          mkdirSync(join(parent, `d${String(index).padStart(3, '0')}`));
+        }
+        const body = await json(await listingAs(OPERATOR)(parent));
+        const entries = body.data.entries as Array<{
+          isGitRepository?: boolean;
+        }>;
+        expect(entries).toHaveLength(505);
+        expect(
+          entries.filter((entry) => entry.isGitRepository === false),
+        ).toHaveLength(500);
+        expect(
+          entries.filter((entry) => !('isGitRepository' in entry)),
+        ).toHaveLength(5);
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
   });
 });

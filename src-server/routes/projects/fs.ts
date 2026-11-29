@@ -1,6 +1,7 @@
-import { readdir, stat } from 'node:fs/promises';
+import { open, lstat, readdir, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { Hono } from 'hono';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
@@ -83,14 +84,30 @@ async function listWindowsDrives(): Promise<string[]> {
   return drives.filter((letter): letter is string => letter !== null);
 }
 
-/** Whether `folder` holds a `.git` directory, or the file a worktree has. */
-async function hasGitMarker(
+/**
+ * Whether `folder` is a Git repository by structure, not by name alone: its
+ * `.git` is a real directory that holds a `HEAD` file, or a real file that
+ * starts "gitdir:" (a worktree's). An ordinary file or folder called `.git`
+ * does not count, and a symlink named `.git` is never followed.
+ */
+async function isGitRepositoryByStructure(
   pathTools: typeof posix,
   folder: string,
 ): Promise<boolean> {
   try {
-    await stat(pathTools.join(folder, '.git'));
-    return true;
+    const marker = pathTools.join(folder, '.git');
+    const info = await lstat(marker);
+    if (info.isDirectory())
+      return (await lstat(pathTools.join(marker, 'HEAD'))).isFile();
+    if (!info.isFile()) return false;
+    const handle = await open(marker, 'r');
+    try {
+      const buffer = Buffer.alloc(8);
+      const { bytesRead } = await handle.read(buffer, 0, 8, 0);
+      return buffer.toString('utf8', 0, bytesRead) === 'gitdir: ';
+    } finally {
+      await handle.close();
+    }
   } catch {
     return false;
   }
@@ -111,7 +128,10 @@ async function markGitRepositories<T extends { path: string }>(
       if (!entry) continue;
       marked[index] = {
         ...entry,
-        isGitRepository: await hasGitMarker(pathTools, entry.path),
+        isGitRepository: await isGitRepositoryByStructure(
+          pathTools,
+          entry.path,
+        ),
       };
     }
   };
@@ -179,7 +199,13 @@ export function createFsRoutes(options: { platform?: string } = {}) {
           path: resolvedPath,
           parent: browseParentOf(platform, resolvedPath),
           selectable: true,
-          entries: await markGitRepositories(pathTools, directories),
+          // Which folders are repositories is a fact about the host beyond
+          // folder names, so only the authority New Project's own form needs
+          // (the one `GET /api/coding/repos` asks for with no Project) gets
+          // it. Every other caller gets the listing exactly as before.
+          entries: isOperatorInPersonNotAgent(c.req.raw)
+            ? await markGitRepositories(pathTools, directories)
+            : directories,
         },
       });
     } catch (error: unknown) {
