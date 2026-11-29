@@ -521,6 +521,30 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     );
   });
 
+  test('a turn cut off at the output limit names its chat and points to where the reply stopped', async () => {
+    chatTitleOf = (id) =>
+      id === 'thread-1' ? 'Review the importer' : undefined;
+    const schedule = vi
+      .spyOn(notificationService, 'scheduleEnveloped')
+      .mockResolvedValue({} as never);
+    await emit('orchestration:event', {
+      event: baseEvent({ method: 'turn.started' }),
+    });
+    await emit('orchestration:event', {
+      event: baseEvent({ finishReason: 'max-tokens' }),
+    });
+    expect(schedule).toHaveBeenCalledWith(
+      'turn-completion',
+      expect.objectContaining({
+        category: 'turn-completed',
+        title: "Your agent's reply was cut off",
+        body: 'Open “Review the importer” to see where the reply stopped.',
+        priority: 'normal',
+      }),
+      expect.anything(),
+    );
+  });
+
   describe('#2324 (D1): a turn the engine opened on its own', () => {
     const provider = {
       metadata: { trigger: 'provider' },
@@ -1535,7 +1559,7 @@ describe('wireTurnCompletionNotifications: one finished alert per completion epi
     expect(titles()).toEqual(["Your agent's reply was cut off"]);
     expect(schedule.mock.calls[0]?.[1]).toMatchObject({
       category: 'turn-completed',
-      body: 'Open the chat to read the reply.',
+      body: 'Open the chat to see where the reply stopped.',
       dedupeTag: 'turn-completion:thread-1:turn-1',
     });
   });

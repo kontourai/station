@@ -384,7 +384,7 @@ async function deliverTurnCompletionPush(input: {
                 : outcome === 'replied'
                   ? 'Your agent replied'
                   : 'Your agent finished',
-      body: `Open ${chat} to ${cutOff ? 'read the reply' : next}.`,
+      body: `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',
       dedupeTag: `turn-completion:${threadId}:${turnId}`,

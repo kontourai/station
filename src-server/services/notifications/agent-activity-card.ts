@@ -31,6 +31,14 @@ export type AgentActivityPhase =
   | 'completed'
   | 'failed';
 
+/**
+ * The row label for a `completed` session whose latest reply stopped at the
+ * output limit. The phase stays `completed` on the wire: a plugin that does
+ * not know the label draws it in its neutral colour, and the sender's totals
+ * keep its counts right.
+ */
+const CUT_OFF_STATUS = 'Cut off';
+
 /** The plugin's `ActivityPhase.status` row labels (matched exactly on the phone). */
 const PHASE_STATUS: Record<AgentActivityPhase, string> = {
   starting: 'Connecting',
@@ -95,6 +103,12 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
    * returns to its parent. Done shows, without an "Agent finished" alert.
    */
   finishQuiet?: true;
+  /**
+   * The session's latest turn stopped at the engine's output limit
+   * (`lastTurnCutOff`). Read only for a `completed` phase: the phase stays
+   * `completed`, and the row and alert say the reply was cut off.
+   */
+  cutOff?: true;
 }
 
 /**
@@ -169,6 +183,8 @@ export interface AgentActivitySnapshot {
    * session awaiting its release) or announced elsewhere (`finishQuiet`).
    */
   quietFinish?: true;
+  /** Done, but the latest reply stopped at the output limit (`AgentActivitySessionFacts.cutOff`). */
+  cutOff?: true;
 }
 
 /** One alertable entry: an approval/input request, or a recent finish. */
@@ -181,6 +197,8 @@ export interface AgentActivityAlertEntry {
   title: string;
   project: string;
   enteredAt: number;
+  /** A `completed` entry whose latest reply stopped at the output limit. */
+  cutOff?: true;
 }
 
 /** A session a tap opens: sent only when both parts pass the contract grammar. */
@@ -270,6 +288,23 @@ export function agentActivityEntryId(input: {
     .digest('hex');
 }
 
+const CUT_OFF_ALERT_TITLE = 'Reply cut off';
+
+/** A `completed` entry whose latest reply stopped at the output limit. */
+function isCutOff(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): boolean {
+  return entry.phase === 'completed' && entry.cutOff === true;
+}
+
+function statusLabel(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): string {
+  return isCutOff(entry) ? CUT_OFF_STATUS : PHASE_STATUS[entry.phase];
+}
+
 const ALERT_TITLE: Partial<Record<AgentActivityPhase, string>> = {
   waiting_for_approval: 'Approval needed',
   waiting_for_input: 'Input needed',
@@ -300,7 +335,7 @@ export function buildAgentActivityCard(input: {
     .slice(0, MAX_ROWS)
     .map((session) =>
       [
-        clean(PHASE_STATUS[session.phase], STATUS_MAX),
+        clean(statusLabel(session), STATUS_MAX),
         clean(session.title, TITLE_MAX) || 'Untitled session',
         clean(session.project, PROJECT_MAX),
       ].join('\t'),
@@ -340,6 +375,7 @@ export function buildAgentActivityCard(input: {
         title: clean(s.title, TITLE_MAX) || 'Untitled session',
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
+        ...(isCutOff(s) ? { cutOff: true as const } : {}),
       };
     });
   return {
@@ -370,7 +406,9 @@ export function agentActivityAlertFields(
     return {
       alert_id: first.id,
       alert_title: clean(
-        ALERT_TITLE[first.phase] ?? 'Agent activity',
+        isCutOff(first)
+          ? CUT_OFF_ALERT_TITLE
+          : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
@@ -384,12 +422,12 @@ export function agentActivityAlertFields(
   const title =
     attention === entries.length
       ? `${entries.length} agents need you`
-      : attention === 0
+      : attention === 0 && !entries.some(isCutOff)
         ? `${entries.length} agents finished`
         : `${entries.length} agent updates`;
   const lines = entries
     .slice(0, ALERT_LIST_MAX)
-    .map((e) => `${PHASE_STATUS[e.phase]}: ${e.title}`);
+    .map((e) => `${statusLabel(e)}: ${e.title}`);
   if (entries.length > ALERT_LIST_MAX)
     lines.push(`and ${entries.length - ALERT_LIST_MAX} more`);
   let body = lines.join('\n');
