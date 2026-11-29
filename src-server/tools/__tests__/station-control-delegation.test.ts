@@ -11,11 +11,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { agentId, engineId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
-import { PORTABLE_EXECUTION_CONSENT_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import {
+  PORTABLE_EXECUTION_CONSENT_METADATA_KEY,
   PROVIDER_SESSION_START_FAILED_CODE,
-  RESOURCE_ENGINE_START_CANCELLED_CODE,
-} from '@kontourai/station-contracts/provider-failure';
+} from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CANCELLED_CODE } from '@kontourai/station-contracts/provider-failure';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -1372,8 +1372,14 @@ describe('Station Control canonical Environment + Agent execution', () => {
     async (kind) => {
       const { repo, git, head, status, adapter, service, eventStore } =
         await worktreeExecutionFixture();
-      const entered = Promise.withResolvers<string>();
-      const proceed = Promise.withResolvers<void>();
+      let checkoutEntered!: (path: string) => void;
+      const entered = new Promise<string>((resolve) => {
+        checkoutEntered = resolve;
+      });
+      let proceed!: () => void;
+      const continueGit = new Promise<void>((resolve) => {
+        proceed = resolve;
+      });
       const run = SpawnGitCommandRunner.prototype.run;
       const paused = vi
         .spyOn(SpawnGitCommandRunner.prototype, 'run')
@@ -1384,8 +1390,8 @@ describe('Station Control canonical Environment + Agent execution', () => {
         ) {
           const result = await run.call(this, args, options);
           if (args.includes('worktree') && args.includes('add')) {
-            entered.resolve(args.at(-2)!);
-            await proceed.promise;
+            checkoutEntered(args.at(-2)!);
+            await continueGit;
           }
           return result;
         });
@@ -1427,7 +1433,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           code: RESOURCE_ENGINE_START_CANCELLED_CODE,
         });
         const path = await Promise.race([
-          entered.promise,
+          entered,
           start.then(() => {
             throw new Error('Start completed without pausing Git checkout.');
           }),
@@ -1443,7 +1449,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           { userId: input.userId, personStop: true },
         );
         expect(stopped.result).toMatchObject({ outcome: 'pending-turn-start' });
-        proceed.resolve();
+        proceed();
         await rejected;
 
         expect(adapter.startSession).not.toHaveBeenCalled();
@@ -1460,7 +1466,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
         expect(path).not.toBe(repo);
         expect(adapter.sendTurn).toHaveBeenCalledTimes(1);
       } finally {
-        proceed.resolve();
+        proceed();
         paused.mockRestore();
         await service.shutdown();
         eventStore.close();
