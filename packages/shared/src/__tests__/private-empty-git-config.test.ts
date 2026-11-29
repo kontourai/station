@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -236,9 +237,8 @@ describe('a private empty git config', () => {
       const directory = join(scratch(), 'security', 'git');
       const file = ensurePrivateEmptyGitConfig(directory);
       writeFileSync(file, '');
-      // chmod through the shell-free API: open the file up.
-      spawnSync('chmod', ['666', file]);
-      spawnSync('chmod', ['777', directory]);
+      chmodSync(file, 0o666);
+      chmodSync(directory, 0o777);
 
       ensurePrivateEmptyGitConfig(directory);
 
