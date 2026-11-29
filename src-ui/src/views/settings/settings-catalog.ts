@@ -492,6 +492,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
   },
+  {
+    id: 'android-sdk-location',
+    title: 'Android SDK location',
+    section: 'host-runtime',
+    keywords: ['android sdk android_home emulator adb avd path'],
+    configKeys: ['androidSdkPath'],
+  },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
   // three were previously scattered through one undifferentiated card, so

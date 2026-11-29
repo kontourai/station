@@ -24,19 +24,32 @@ import { isValidMobileDeviceId } from '../../mobile-device/mobile-device-host.js
 import { type DeviceCaller, mayPerformDeviceAction } from '../device-shares.js';
 import type { DeviceHubConnection } from './device-hub-connection.js';
 import { DeviceHubSupervisor } from './device-hub-supervisor.js';
-import { probeDevicePlatforms } from './device-platform-readiness.js';
+import {
+  configuredAndroidSdkRoot,
+  probeDevicePlatforms,
+} from './device-platform-readiness.js';
 
 const PLATFORM_PROBE_TTL_MS = 30_000;
 
 /** Status is polled while installs run; `xcrun` need not be. */
 function cachedPlatformProbe(): () => Promise<DevicePlatformReadiness[]> {
   let cached:
-    | { at: number; value: Promise<DevicePlatformReadiness[]> }
+    | {
+        at: number;
+        sdk: string | undefined;
+        value: Promise<DevicePlatformReadiness[]>;
+      }
     | undefined;
   return () => {
     const now = Date.now();
-    if (!cached || now - cached.at > PLATFORM_PROBE_TTL_MS)
-      cached = { at: now, value: probeDevicePlatforms() };
+    // A saved Android SDK location is answered on the next read, not 30s on.
+    const sdk = configuredAndroidSdkRoot();
+    if (
+      !cached ||
+      cached.sdk !== sdk ||
+      now - cached.at > PLATFORM_PROBE_TTL_MS
+    )
+      cached = { at: now, sdk, value: probeDevicePlatforms() };
     return cached.value;
   };
 }
@@ -85,6 +98,8 @@ export class DeviceToolchainService {
   readonly #setupPath: string;
   readonly #configured: boolean;
   readonly #probePlatforms: () => Promise<DevicePlatformReadiness[]>;
+  /** Unknown until the device sessions exist: treated as busy. */
+  #hubIdle: () => boolean = () => false;
 
   constructor(options: DeviceToolchainServiceOptions) {
     this.#setupPath = join(options.stationHome, 'devices', 'setup.json');
@@ -99,6 +114,7 @@ export class DeviceToolchainService {
     this.supervisor =
       options.supervisor ??
       new DeviceHubSupervisor({
+        mayRestartForSdkChange: () => this.#hubIdle(),
         resolveLaunch: () => {
           const entry = this.toolchain.installedEntry('expo-device-hub');
           return entry
@@ -121,6 +137,14 @@ export class DeviceToolchainService {
    * Browser pane's host Chromium must never reach them (Station-listener
    * deny), and they can never be registered as local targets.
    */
+  /**
+   * Tell the hub when it serves no open device, so a changed Android SDK
+   * location can restart it without closing anyone's device.
+   */
+  setHubIdleCheck(idle: () => boolean): void {
+    this.#hubIdle = idle;
+  }
+
   listeningPorts(): number[] {
     return this.supervisor.listeningPorts();
   }

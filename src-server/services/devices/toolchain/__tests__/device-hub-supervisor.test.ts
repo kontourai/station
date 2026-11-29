@@ -14,15 +14,22 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
+import { standardAdbDirs } from '../../device-host-tools.js';
 import type { HubHelper } from '../device-hub-helpers.js';
 import {
   DeviceHubSupervisor,
   deviceHubEnvironment,
   type SupervisedChild,
 } from '../device-hub-supervisor.js';
+import {
+  findAndroidSdkRoot,
+  setConfiguredAndroidSdkReader,
+} from '../device-platform-readiness.js';
 
 const runDirs: string[] = [];
 afterEach(() => {
+  setConfiguredAndroidSdkReader(undefined);
   for (const dir of runDirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -54,6 +61,7 @@ function harness(
   options: {
     print?: (index: number) => string | undefined;
     version?: string;
+    mayRestartForSdkChange?: () => boolean;
   } = {},
 ) {
   const runDir = mkdtempSync(join(tmpdir(), 'station-hub-run-'));
@@ -116,6 +124,9 @@ function harness(
       rmSync(helper.stateFile, { force: true });
     },
     spawn,
+    ...(options.mayRestartForSdkChange
+      ? { mayRestartForSdkChange: options.mayRestartForSdkChange }
+      : {}),
     resolveRuntime: async () => ({ nodePath: '/usr/bin/node' }),
     probeReady: async () => true,
     now: () => clock,
@@ -406,5 +417,135 @@ describe('device hub supervisor', () => {
     writeHelperState(h.runDir, 'UDID-1', 90_001, 3100);
     await h.supervisor.stop();
     expect(h.killedRoots).toEqual(['/home/devices/tools/expo-device-hub']);
+  });
+});
+
+describe('Android SDK location from Station settings', () => {
+  const tempDir = trackTempDirs();
+  // The SDK folders really exist: the lookup checks them on disk.
+  function sdks() {
+    const root = tempDir('station-android-sdks-');
+    const first = join(root, 'first');
+    const second = join(root, 'second');
+    mkdirSync(first);
+    mkdirSync(second);
+    return { first, second, missing: join(root, 'missing') };
+  }
+
+  test('the setting wins over the environment Station started with', () => {
+    const { first } = sdks();
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me', ANDROID_HOME: '/opt/env-sdk' },
+      { platform: 'linux', configuredAndroidSdk: first },
+    );
+    expect(env.ANDROID_HOME).toBe(first);
+    expect(env.PATH?.split(delimiter)).toEqual([
+      join(first, 'platform-tools'),
+      join(first, 'emulator'),
+      '/usr/bin',
+    ]);
+    expect(
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: { ANDROID_HOME: '/opt/env-sdk' },
+        homeDir: '/home/me',
+        exists: () => true,
+        configured: first,
+      }),
+    ).toBe(first);
+    expect(standardAdbDirs({ ANDROID_HOME: '/opt/env-sdk' }, first)).toEqual([
+      join(first, 'platform-tools'),
+    ]);
+  });
+
+  test('a configured folder that does not exist is missing, not replaced by another SDK', () => {
+    const { missing } = sdks();
+    const source = { PATH: '/usr/bin', HOME: '/home/me' };
+    expect(
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: { ANDROID_HOME: '/opt/env-sdk' },
+        homeDir: '/home/me',
+        exists: (path) => path !== missing,
+        configured: missing,
+      }),
+    ).toBeUndefined();
+    expect(
+      deviceHubEnvironment(source, {
+        platform: 'linux',
+        // The default location exists, so only the configured choice stops it.
+        exists: (path) => path !== missing,
+        configuredAndroidSdk: missing,
+      }),
+    ).toEqual(source);
+  });
+
+  test('a change saved after startup reaches every lookup without a restart', () => {
+    const { first, second } = sdks();
+    let saved: string | undefined;
+    setConfiguredAndroidSdkReader(() => saved);
+    const lookup = () =>
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: {},
+        homeDir: '/home/me',
+        exists: (path) => path === first || path === second,
+      });
+    expect(lookup()).toBeUndefined();
+    saved = first;
+    expect(lookup()).toBe(first);
+    expect(standardAdbDirs({})).toEqual([join(first, 'platform-tools')]);
+    expect(deviceHubEnvironment({ PATH: '/usr/bin' }).ANDROID_HOME).toBe(first);
+    saved = `  ${second}  `;
+    expect(lookup()).toBe(second);
+    saved = '';
+    expect(lookup()).toBeUndefined();
+  });
+
+  test('an idle hub restarts with the changed SDK on its next use', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => true });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.ANDROID_HOME).toBe(first);
+    // Unchanged: the running hub is reused.
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.ANDROID_HOME).toBe(second);
+    expect(h.children[1]?.env.PATH?.split(delimiter)[0]).toBe(
+      join(second, 'platform-tools'),
+    );
+  });
+
+  test('a hub serving an open device keeps its SDK until the device closes', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    let idle = false;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => idle });
+    await h.supervisor.ensureStarted();
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    expect(h.supervisor.state().state).toBe('running');
+    idle = true;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.ANDROID_HOME).toBe(second);
+  });
+
+  test('without an idle check a running hub is never restarted for the SDK', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness();
+    await h.supervisor.ensureStarted();
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
   });
 });

@@ -267,6 +267,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'surface-trust': 'station',
   'attached-sessions-outside-projects': 'station',
   'device-helper-url': 'station',
+  'android-sdk-location': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
   'usage-limit-auto-resume': 'station',

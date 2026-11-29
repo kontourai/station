@@ -188,6 +188,7 @@ import { DeviceHostRegistry } from '../../services/devices/hosts/device-host-reg
 import { RemoteDeviceHostServices } from '../../services/devices/hosts/device-host-services.js';
 import { DeviceHostStore } from '../../services/devices/hosts/device-host-store.js';
 import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-device-tools.js';
+import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
@@ -5221,6 +5222,15 @@ export function configureRuntimeRoutes(
         : undefined;
     // #1970: Station's own supervised hub. An explicitly configured hub URL
     // still wins; the managed one is started on demand, never at boot.
+    // The Android SDK location is read from live config on every device
+    // operation (readiness, adb lookups, each hub launch), so a saved change
+    // applies without restarting Station.
+    setConfiguredAndroidSdkReader(() => {
+      const value = resolveEffectiveAppSetting('androidSdkPath', {
+        config: context.getLiveAppConfig?.() ?? context.appConfig,
+      })?.value;
+      return typeof value === 'string' ? value : undefined;
+    });
     const devices = new DeviceToolchainService({
       stationHome: context.configLoader.getProjectHomeDir(),
       configuredHubUrl: configuredDeviceHubUrl,
@@ -5404,6 +5414,12 @@ export function configureRuntimeRoutes(
                   : JSON.stringify(error),
           }),
       });
+    // A changed Android SDK location restarts the local hub only while no
+    // device session is open, so nobody's open device is closed under them.
+    if (deviceSessions) {
+      const sessions = deviceSessions;
+      devices.setHubIdleCheck(() => sessions.list().length === 0);
+    }
     const agentDeviceSessions = deviceSessions;
     const agentDeviceSurfaces = liveSurfaceRegistry;
     let agentDeviceAutomation: DeviceAutomation | undefined;
