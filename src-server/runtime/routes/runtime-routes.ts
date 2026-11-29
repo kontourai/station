@@ -193,6 +193,7 @@ import { DeviceHostRegistry } from '../../services/devices/hosts/device-host-reg
 import { RemoteDeviceHostServices } from '../../services/devices/hosts/device-host-services.js';
 import { DeviceHostStore } from '../../services/devices/hosts/device-host-store.js';
 import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-device-tools.js';
+import { setConfiguredJavaHomeReader } from '../../services/devices/toolchain/device-java-runtime.js';
 import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
@@ -5334,6 +5335,13 @@ export function configureRuntimeRoutes(
     // applies without restarting Station.
     setConfiguredAndroidSdkReader(() => {
       const value = resolveEffectiveAppSetting('androidSdkPath', {
+        config: context.getLiveAppConfig?.() ?? context.appConfig,
+      })?.value;
+      return typeof value === 'string' ? value : undefined;
+    });
+    // Java for avdmanager, which lists Android emulators: same live read.
+    setConfiguredJavaHomeReader(() => {
+      const value = resolveEffectiveAppSetting('javaHomePath', {
         config: context.getLiveAppConfig?.() ?? context.appConfig,
       })?.value;
       return typeof value === 'string' ? value : undefined;

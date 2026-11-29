@@ -18,6 +18,11 @@ Limits, refusal codes, the single-frame API and evidence live in the
    location (`~/Android/Sdk` on Linux, `~/Library/Android/sdk` on macOS).
    A changed setting applies without restarting Station. If a device is open,
    the device helper keeps using its SDK until no device is open.
+   Station lists Android emulators with the SDK's Command-line Tools, which
+   run on Java. Install **Android SDK Command-line Tools** in Android
+   Studio's SDK Manager. Station uses Android Studio's bundled Java on its
+   own; to use another, set **Settings → Advanced → Java location** or
+   `JAVA_HOME`.
 3. Open **Device** and follow setup to turn on Station's device helper.
    Station installs it with its own bundled Node.js and npm, so a current
    Station needs no separate Node.js installation. If an install fails, setup

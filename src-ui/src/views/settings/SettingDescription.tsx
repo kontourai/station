@@ -38,6 +38,8 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Local device helper address. Applies after restarting Station.',
   androidSdkPath:
     'Android SDK folder for emulators. Applies without restarting Station.',
+  javaHomePath:
+    'Java for Android’s SDK tools. Applies without restarting Station.',
   disableDefaultSkillRegistries:
     'Use only your skill registries after restarting Station.',
   surfaceTrustFromVeritasEvidence:

@@ -24,6 +24,7 @@ import { isValidMobileDeviceId } from '../../mobile-device/mobile-device-host.js
 import { type DeviceCaller, mayPerformDeviceAction } from '../device-shares.js';
 import type { DeviceHubConnection } from './device-hub-connection.js';
 import { DeviceHubSupervisor } from './device-hub-supervisor.js';
+import { configuredJavaHome } from './device-java-runtime.js';
 import {
   configuredAndroidSdkRoot,
   probeDevicePlatforms,
@@ -36,14 +37,14 @@ function cachedPlatformProbe(): () => Promise<DevicePlatformReadiness[]> {
   let cached:
     | {
         at: number;
-        sdk: string | undefined;
+        sdk: string;
         value: Promise<DevicePlatformReadiness[]>;
       }
     | undefined;
   return () => {
     const now = Date.now();
     // A saved Android SDK location is answered on the next read, not 30s on.
-    const sdk = configuredAndroidSdkRoot();
+    const sdk = `${configuredAndroidSdkRoot() ?? ''}\n${configuredJavaHome() ?? ''}`;
     if (
       !cached ||
       cached.sdk !== sdk ||

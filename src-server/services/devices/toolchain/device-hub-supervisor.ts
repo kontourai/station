@@ -54,6 +54,10 @@ import {
   readHubHelpers,
 } from './device-hub-helpers.js';
 import {
+  defaultJavaLookupDeps,
+  findJavaRuntime,
+} from './device-java-runtime.js';
+import {
   configuredAndroidSdkRoot,
   findAndroidSdkRoot,
 } from './device-platform-readiness.js';
@@ -98,20 +102,60 @@ export const HUB_ENV_ALLOWLIST: readonly string[] = [
   'ProgramFiles',
 ];
 
+interface HubEnvironmentOptions {
+  platform?: NodeJS.Platform;
+  exists?: (path: string) => boolean;
+  /** Directory listing for system JDK discovery; defaults to readdir. */
+  listDir?: (path: string) => string[];
+  /** Defaults to the registered Station setting (`androidSdkPath`). */
+  configuredAndroidSdk?: string | undefined;
+  /** Defaults to the registered Station setting (`javaHomePath`). */
+  configuredJavaHome?: string | undefined;
+}
+
 export function deviceHubEnvironment(
   source: NodeJS.ProcessEnv = process.env,
-  options: {
-    platform?: NodeJS.Platform;
-    exists?: (path: string) => boolean;
-    /** Defaults to the registered Station setting (`androidSdkPath`). */
-    configuredAndroidSdk?: string | undefined;
-  } = {},
+  options: HubEnvironmentOptions = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of HUB_ENV_ALLOWLIST) {
     const value = source[key];
     if (value !== undefined) env[key] = value;
   }
+  return withJavaRuntime(withAndroidSdk(env, source, options), options);
+}
+
+/**
+ * avdmanager, which the hub lists Android emulators with, is a Java program.
+ * Give the hub the Java runtime the readiness probe found. An environment
+ * whose JAVA_HOME or PATH already provides Java is passed through unchanged.
+ */
+function withJavaRuntime(
+  env: NodeJS.ProcessEnv,
+  options: HubEnvironmentOptions,
+): NodeJS.ProcessEnv {
+  const platform = options.platform ?? process.platform;
+  const runtime = findJavaRuntime({
+    ...defaultJavaLookupDeps(env, platform, options.exists ?? existsSync),
+    ...(options.listDir ? { listDir: options.listDir } : {}),
+    ...('configuredJavaHome' in options
+      ? { configured: options.configuredJavaHome }
+      : {}),
+  });
+  if (runtime.kind !== 'home' || runtime.source === 'env') return env;
+  const runtimeDir = runtime.home;
+  env.JAVA_HOME = runtimeDir;
+  const bin = join(runtimeDir, 'bin');
+  const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+  env.PATH = [bin, ...path.filter((dir) => dir !== bin)].join(delimiter);
+  return env;
+}
+
+function withAndroidSdk(
+  env: NodeJS.ProcessEnv,
+  source: NodeJS.ProcessEnv,
+  options: HubEnvironmentOptions,
+): NodeJS.ProcessEnv {
   const exists = options.exists ?? existsSync;
   // The Station setting is the most explicit choice, so it wins over the
   // environment Station was started with.
@@ -159,9 +203,12 @@ function withAndroidSdkOnPath(
   return env;
 }
 
-/** The Android SDK a hub launched with `env` uses, for change detection. */
-function hubAndroidSdk(env: NodeJS.ProcessEnv): string | undefined {
-  return env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT;
+/**
+ * The Android SDK and Java a hub launched with `env` uses, for change
+ * detection: a changed Station setting for either restarts an idle hub.
+ */
+function hubAndroidSdk(env: NodeJS.ProcessEnv): string {
+  return `${env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT ?? ''}\n${env.JAVA_HOME ?? ''}`;
 }
 
 /** A dead loopback port: npm/prebuild-install downloads cannot go anywhere. */
