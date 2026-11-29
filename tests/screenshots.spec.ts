@@ -2254,7 +2254,11 @@ function telemetryConsentScreens(): Screen[] {
                 ...(typeof name === 'string' ? { exact: true } : {}),
               });
               await expect(button).toBeInViewport();
-              await button.click({ trial: true });
+              // Mixed choices select nothing, so the confirm button waits
+              // for a choice; every other prompt can confirm at once.
+              if (mode === 'dialog-mixed' && typeof name !== 'string')
+                await expect(button).toBeDisabled();
+              else await button.click({ trial: true });
             }
             return;
           }
