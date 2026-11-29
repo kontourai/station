@@ -2190,6 +2190,21 @@ test('switches between mobile tasks and restores the exact active chat context',
   await page.setViewportSize({ width: 390, height: 844 });
   await installJourneyProfile(page);
   await seedMobileTaskSwitcher(page);
+  await page.route(
+    '**/agents/station/conversations/delegated-review/messages',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: [
+                { role: 'user', content: 'Transcript fixture 0: prompt.' },
+                { role: 'assistant', content: 'Delegated review is ready.' },
+              ],
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
   await dismissSetupLauncher(page);
@@ -2291,6 +2306,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   await expect
     .poll(() => new URL(page.url()).searchParams.get('chat'))
     .toBe('delegated-review');
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByText('Delegated review is ready.', { exact: true }),
+  ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
   expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
   expect(new URL(page.url()).searchParams.get('maximize')).toBeNull();
