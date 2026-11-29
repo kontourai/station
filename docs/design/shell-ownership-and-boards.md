@@ -310,12 +310,20 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   load your account preferences, so pins can't be changed right now." when
   they did not load; "This Station can't save pins yet." on a Station too old
   to store them; and "You can pin up to 32 items. Unpin one to pin this." when
-  the list is full. A change is one operation (pin, unpin, swap two
-  neighbours) that the Station applies to the list it holds, so a device that
-  is behind cannot erase pins another device made.
+  the list is full. A change is one operation that the Station applies to the list it
+  holds: pin an item, unpin it, or place it immediately before or after
+  another pinned item (Move up is "before the item above", Move down "after
+  the item below"). A move states the order the person meant, so a device
+  that is behind cannot erase pins another device made, and repeating a move
+  another device already made changes nothing. An operation is never sent
+  with another preference, and the Station refuses such a patch whole. A
+  Station that refuses a pin operation as one it does not know is remembered
+  for the session as unable to save pins.
 - **Customize and Settings** are labelled rows pinned to the bottom, with the
   account control beside Settings. Customize is current on its page and on
-  every item it lists, and carries a dot when any of those items does
+  every item it lists, except an item with its own pinned row: on that
+  item's page the pinned row is the one current row and Customize is not,
+  in both sidebars. Customize carries a dot when any of those items does
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
 - The **collapsed rail** keeps every row as an icon: New chat, Home,

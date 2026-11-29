@@ -79,11 +79,14 @@ const saved: AccountPreferencesPatch[] = [];
 function Account({
   pins,
   status = 'account',
+  refused = false,
   children,
 }: {
   /** `undefined`: a Station too old to store pins leaves the field out. */
   pins: string[] | undefined;
   status?: 'account' | 'device' | 'error';
+  /** The Station refused a pin operation as one it does not know. */
+  refused?: boolean;
   children: ReactNode;
 }) {
   const [values, setValues] = useState<AccountPreferences>(
@@ -102,6 +105,7 @@ function Account({
         waitingForConnection: false,
         error: false,
         conflict: false,
+        pinsRefused: refused,
         data: status === 'account' ? { schemaVersion: 1, values } : undefined,
         save,
         retry: () => {},
@@ -237,6 +241,23 @@ describe('the Customize landing’s Pin', () => {
       expect(saved).toEqual([]);
     },
   );
+
+  test('a Station that refused a pin operation as unknown says it cannot save pins, though it answered with a list', async () => {
+    const user = userEvent.setup();
+    render(
+      <Account pins={['tools']} refused>
+        <CustomizeLanding />
+      </Account>,
+    );
+    const button = pinButton('Engines');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      document.getElementById(button.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe("This Station can't save pins yet.");
+    await user.click(button);
+    expect(saved).toEqual([]);
+  });
 
   test('a full list still lets a pinned item be unpinned, and keeps ids this client cannot show', async () => {
     const user = userEvent.setup();

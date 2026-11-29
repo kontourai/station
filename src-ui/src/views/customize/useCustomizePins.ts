@@ -71,7 +71,7 @@ export function useCustomizePins(): CustomizePins {
   // leaves it out, and refuses the write.
   const unavailableReason =
     account.status === 'account'
-      ? list === undefined
+      ? list === undefined || account.pinsRefused
         ? REASONS.unsupported
         : null
       : REASONS[
@@ -104,9 +104,20 @@ export function useCustomizePins(): CustomizePins {
       if (unavailableReason) return;
       const shown = pinned.map((entry) => entry.id);
       const at = shown.indexOf(id);
+      // Up means "immediately before the item above", down "immediately after
+      // the item below": the order the person meant, so a device that is behind
+      // and repeats a move another device made changes nothing.
       const over =
         at < 0 ? undefined : shown[at + (direction === 'up' ? -1 : 1)];
-      if (over) save({ customizePinOp: { op: 'move', id, over } });
+      if (over)
+        save({
+          customizePinOp: {
+            op: 'move',
+            id,
+            place: direction === 'up' ? 'before' : 'after',
+            over,
+          },
+        });
     },
   };
 }

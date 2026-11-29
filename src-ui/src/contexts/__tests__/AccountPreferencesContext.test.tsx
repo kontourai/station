@@ -35,6 +35,7 @@ import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../DeviceSettingsContext';
+import { toastStore } from '../ToastContext';
 
 const fixture = vi.hoisted(() => ({
   namespace: 'person-a' as string | null,
@@ -768,6 +769,7 @@ function PinsProbe() {
   const account = useAccountPreferences();
   return (
     <>
+      <output aria-label="Refused">{String(account.pinsRefused)}</output>
       <output aria-label="Pins">
         {(account.data?.values.customizePins ?? []).join(',')}
       </output>
@@ -842,4 +844,54 @@ test('a refused pin drops the guess and reads what the Station holds now', async
   );
   expect(fixture.get.mock.calls.length).toBeGreaterThanOrEqual(2);
   view.unmount();
+});
+
+test('a 400 that is not a schema refusal of the pin leaves pins available, and says so with a toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'bad', { code: 'something_else' }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() => expect(toast).toHaveBeenCalled());
+  expect(screen.getByLabelText('Refused').textContent).toBe('false');
+  toast.mockRestore();
+  view.unmount();
+});
+
+test('a schema refusal of a pin operation marks this Station as unable to save pins, for the session, with no toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'refused', {
+      code: 'invalid_account_preferences',
+    }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  expect(toast).not.toHaveBeenCalled();
+  // Remembered for the session: a remount of the provider still knows.
+  view.unmount();
+  const again = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  toast.mockRestore();
+  again.unmount();
 });

@@ -342,7 +342,14 @@ describe('pinned Customize items in the sidebar', () => {
     // The operation names the two items shown; the Station keeps the id this
     // client cannot show where it is.
     expect(saved).toEqual([
-      { customizePinOp: { op: 'move', id: 'tools', over: 'engines' } },
+      {
+        customizePinOp: {
+          op: 'move',
+          id: 'tools',
+          place: 'after',
+          over: 'engines',
+        },
+      },
     ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools']);
   });
@@ -378,7 +385,14 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     );
     await user.keyboard('{Enter}');
     expect(saved).toEqual([
-      { customizePinOp: { op: 'move', id: 'engines', over: 'tools' } },
+      {
+        customizePinOp: {
+          op: 'move',
+          id: 'engines',
+          place: 'before',
+          over: 'tools',
+        },
+      },
     ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools']);
     expect(screen.queryByRole('menu')).toBeNull();
@@ -397,7 +411,14 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     // Move up is disabled on the first row, so the arrows skip it.
     await user.keyboard('{Enter}{ArrowDown}{Enter}');
     expect(saved).toEqual([
-      { customizePinOp: { op: 'move', id: 'tools', over: 'engines' } },
+      {
+        customizePinOp: {
+          op: 'move',
+          id: 'tools',
+          place: 'after',
+          over: 'engines',
+        },
+      },
     ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools', 'Providers']);
     expect(announcement()).toBe('Tools moved to position 2 of 3');

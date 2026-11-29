@@ -34,6 +34,13 @@ import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { toastStore } from './ToastContext';
 
+/**
+ * The Stations that refused a pin operation as a preference they do not know,
+ * for this session. A Station's answer does not change under a running page,
+ * so it is remembered rather than asked again with every press.
+ */
+const stationsRefusingPins = new Set<string>();
+
 /** Mounted inside the verified authority boundary; no account values persist to device storage. */
 export function AccountPreferencesProvider({
   children,
@@ -129,8 +136,20 @@ export function AccountPreferencesProvider({
         // A refused pin leaves the list as it was before the press. Read what
         // the Station holds now: another device may have changed it, which is
         // often why a pin was refused. Other preferences are left as they were.
-        if (Object.hasOwn(write.patch, 'customizePinOp'))
+        const pinWrite = Object.hasOwn(write.patch, 'customizePinOp');
+        if (pinWrite)
           void write.client.invalidateQueries({ queryKey: write.queryKey });
+        // A schema refusal of a pin operation means this Station cannot store
+        // pins. The card now says so, so no toast repeats it.
+        if (
+          pinWrite &&
+          error instanceof StationHttpError &&
+          error.status === 400 &&
+          error.code === 'invalid_account_preferences'
+        ) {
+          stationsRefusingPins.add(write.apiBase);
+          return;
+        }
         toastStore.show(
           error instanceof StationHttpError && error.status === 409
             ? 'Preferences changed on another device. Reload them in Settings before trying again.'
@@ -298,6 +317,7 @@ export function AccountPreferencesProvider({
           mutation.error instanceof StationHttpError &&
           mutation.error.status === 409,
         data: available ? projected : undefined,
+        pinsRefused: stationsRefusingPins.has(apiBase),
         save,
         requestScope: scope,
         retry: () => {

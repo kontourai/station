@@ -12,6 +12,12 @@ interface PreferenceState {
   waitingForConnection: boolean;
   error: boolean;
   conflict: boolean;
+  /**
+   * This Station refused a pin operation as one it does not know (an older
+   * Station that parses its preferences strictly). Remembered for the session,
+   * so Pin says so instead of failing on every press.
+   */
+  pinsRefused?: boolean;
   data?: AccountPreferencesView;
   save: (patch: AccountPreferencesPatch, onlyMissing?: boolean) => void;
   retry: () => void;

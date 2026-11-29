@@ -98,14 +98,18 @@ export const CUSTOMIZE_PINS_MAX = 32;
 
 /**
  * One person action on the pinned list: pin an item (it goes last), unpin it,
- * or swap it with a neighbour. An operation whose item is missing from the
- * list it meets changes nothing, so a stale reorder never brings back an item
- * another device unpinned.
+ * or place it immediately before or after another pinned item.
+ *
+ * A move states the order the person meant ("Tools before Agents"), not a
+ * position, so a device that is behind and repeats a move another device
+ * already made changes nothing, instead of undoing it. An operation whose
+ * items are missing from the list it meets changes nothing, so a stale reorder
+ * never brings back an item another device unpinned.
  */
 export type CustomizePinOp =
   | { op: 'pin'; id: string }
   | { op: 'unpin'; id: string }
-  | { op: 'move'; id: string; over: string };
+  | { op: 'move'; id: string; place: 'before' | 'after'; over: string };
 
 /**
  * Apply one operation to a pinned list. Answers `null` for a pin the list has
@@ -122,10 +126,14 @@ export function applyCustomizePinOp(
     return list.length >= CUSTOMIZE_PINS_MAX ? null : [...list, change.id];
   }
   if (change.op === 'unpin') return list.filter((id) => id !== change.id);
-  const next = [...list];
-  const from = next.indexOf(change.id);
-  const to = next.indexOf(change.over);
-  if (from < 0 || to < 0 || from === to) return next;
-  [next[from], next[to]] = [next[to], next[from]];
-  return next;
+  if (
+    change.id === change.over ||
+    !list.includes(change.id) ||
+    !list.includes(change.over)
+  )
+    return [...list];
+  const without = list.filter((id) => id !== change.id);
+  const at = without.indexOf(change.over);
+  without.splice(change.place === 'before' ? at : at + 1, 0, change.id);
+  return without;
 }

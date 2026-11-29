@@ -133,7 +133,14 @@ const pinList = z
 const pinOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('pin'), id: pinId }).strict(),
   z.object({ op: z.literal('unpin'), id: pinId }).strict(),
-  z.object({ op: z.literal('move'), id: pinId, over: pinId }).strict(),
+  z
+    .object({
+      op: z.literal('move'),
+      id: pinId,
+      place: z.enum(['before', 'after']),
+      over: pinId,
+    })
+    .strict(),
 ]);
 const pinsDocument = storedDocument({ customizePins: pinList });
 type StoredValues = Record<string, unknown>;
@@ -308,6 +315,15 @@ export class AccountPreferencesStore {
       customizePinOp,
       ...patch
     }: AccountPreferencesPatch = parsed.data;
+    // A pin operation is refused (and the whole patch with it) when it comes
+    // with any other preference. The documents are written one after another,
+    // so a pin the list has no room for would otherwise leave its companions
+    // saved behind a 422.
+    if (
+      customizePinOp !== undefined &&
+      (chatDefaultSendMode !== undefined || Object.keys(patch).length > 0)
+    )
+      throw new InvalidAccountPreferencesError();
     const mainPatch: Record<string, unknown> = {};
     const appearancePatch: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(patch))

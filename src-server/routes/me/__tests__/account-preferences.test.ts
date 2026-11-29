@@ -393,7 +393,14 @@ describe('account preference HTTP persistence', () => {
         'agents',
       ]);
       expect(
-        (await send(f, { op: 'move', id: 'agents', over: 'tools' })).status,
+        (
+          await send(f, {
+            op: 'move',
+            id: 'agents',
+            place: 'before',
+            over: 'tools',
+          })
+        ).status,
       ).toBe(200);
       expect(await pins(f, undefined, restarted)).toEqual([
         'providers',
@@ -426,7 +433,14 @@ describe('account preference HTTP persistence', () => {
       // This device still shows Tools and asks to move Engines above it, then
       // to unpin it again. Neither does anything to the list.
       expect(
-        (await send(f, { op: 'move', id: 'engines', over: 'tools' })).status,
+        (
+          await send(f, {
+            op: 'move',
+            id: 'engines',
+            place: 'before',
+            over: 'tools',
+          })
+        ).status,
       ).toBe(200);
       // The reorder alone brings nothing back.
       expect(await pins(f)).toEqual(['providers', 'engines']);
@@ -444,14 +458,8 @@ describe('account preference HTTP persistence', () => {
 
     test('belong to one person and tenant, and sit beside the other preferences', async () => {
       const f = await fixture();
-      expect(
-        (
-          await f.call({
-            theme: 'light',
-            customizePinOp: { op: 'pin', id: 'engines' },
-          })
-        ).status,
-      ).toBe(200);
+      expect((await f.call({ theme: 'light' })).status).toBe(200);
+      expect((await send(f, { op: 'pin', id: 'engines' })).status).toBe(200);
       for (const headers of [
         { 'x-test-person': 'other' },
         { 'x-test-tenant': 'other' },
@@ -488,7 +496,15 @@ describe('account preference HTTP persistence', () => {
       ['an unknown operation', { op: 'sort', id: 'tools' }],
       ['an id with a capital', { op: 'pin', id: 'Tools' }],
       ['an empty id', { op: 'pin', id: '' }],
-      ['a move with no neighbour', { op: 'move', id: 'tools' }],
+      [
+        'a move with no neighbour',
+        { op: 'move', id: 'tools', place: 'before' },
+      ],
+      ['a move with no side', { op: 'move', id: 'tools', over: 'agents' }],
+      [
+        'a move to an unknown side',
+        { op: 'move', id: 'tools', place: 'above', over: 'agents' },
+      ],
       ['an extra field', { op: 'pin', id: 'tools', first: true }],
       ['a value that is not an operation', 'tools'],
     ])('refuse %s and keep the pins it had', async (_name, customizePinOp) => {
@@ -496,6 +512,90 @@ describe('account preference HTTP persistence', () => {
       await pinAll(f, ['agents']);
       expect((await send(f, customizePinOp)).status).toBe(400);
       expect(await pins(f)).toEqual(['agents']);
+    });
+
+    test('a move states the order meant, so a stale device repeating another device’s reorder changes nothing', async () => {
+      const f = await fixture();
+      await pinAll(f, ['agents', 'tools']);
+      // Both devices show [agents, tools]. Device A moves Tools up: Tools
+      // goes before Agents. Device B, still stale, moves Agents down: Agents
+      // goes after Tools. Both mean Tools first, and both succeed.
+      expect(
+        (
+          await send(f, {
+            op: 'move',
+            id: 'tools',
+            place: 'before',
+            over: 'agents',
+          })
+        ).status,
+      ).toBe(200);
+      expect(await pins(f)).toEqual(['tools', 'agents']);
+      expect(
+        (
+          await send(f, {
+            op: 'move',
+            id: 'agents',
+            place: 'after',
+            over: 'tools',
+          })
+        ).status,
+      ).toBe(200);
+      expect(await pins(f)).toEqual(['tools', 'agents']);
+    });
+
+    test('a move places the item immediately before or after the other, wherever each was', async () => {
+      const f = await fixture();
+      await pinAll(f, ['a', 'b', 'c', 'd']);
+      const move = (id: string, place: 'before' | 'after', over: string) =>
+        send(f, { op: 'move', id, place, over });
+      await move('d', 'before', 'b');
+      expect(await pins(f)).toEqual(['a', 'd', 'b', 'c']);
+      await move('a', 'after', 'c');
+      expect(await pins(f)).toEqual(['d', 'b', 'c', 'a']);
+      // Itself, or an item that is not pinned: nothing.
+      await move('b', 'before', 'b');
+      await move('b', 'before', 'gone');
+      await move('gone', 'after', 'b');
+      expect(await pins(f)).toEqual(['d', 'b', 'c', 'a']);
+    });
+
+    test('refuse a pin operation that comes with another preference, and write none of it', async () => {
+      const f = await fixture();
+      await pinAll(f, ['agents']);
+      for (const companion of [
+        { theme: 'light' },
+        { chatDefaultSendMode: 'steer' },
+        { density: 'compact' },
+      ]) {
+        const response = await f.call({
+          ...companion,
+          customizePinOp: { op: 'pin', id: 'tools' },
+        });
+        expect(response.status).toBe(400);
+      }
+      const after = (await (await f.call()).json()) as {
+        data: { values: Record<string, unknown> };
+      };
+      expect(after.data.values).toEqual({ customizePins: ['agents'] });
+    });
+
+    test('a pin refused for a full list saves nothing beside it', async () => {
+      const f = await fixture();
+      await pinAll(
+        f,
+        Array.from({ length: 32 }, (_, i) => `item-${i}`),
+      );
+      const response = await f.call({
+        theme: 'light',
+        customizePinOp: { op: 'pin', id: 'tools' },
+      });
+      expect(response.status).toBe(400);
+      const after = (await (await f.call()).json()) as {
+        data: { values: Record<string, unknown> };
+      };
+      expect(after.data.values).not.toHaveProperty('theme');
+      expect((after.data.values.customizePins as string[]).length).toBe(32);
     });
 
     test('refuse a whole list: a device that read the list earlier must not write it back', async () => {
@@ -507,14 +607,8 @@ describe('account preference HTTP persistence', () => {
 
     test('are kept in a file of their own, so an older server never opens them', async () => {
       const f = await fixture();
-      expect(
-        (
-          await f.call({
-            theme: 'light',
-            customizePinOp: { op: 'pin', id: 'providers' },
-          })
-        ).status,
-      ).toBe(200);
+      expect((await f.call({ theme: 'light' })).status).toBe(200);
+      expect((await send(f, { op: 'pin', id: 'providers' })).status).toBe(200);
       const dir = join(f.home, 'config', 'account-preferences');
       const files = (await readdir(dir)).filter((name) =>
         name.endsWith('.json'),
