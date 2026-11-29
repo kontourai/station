@@ -240,7 +240,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   the dock to its toolbar, since there is no chat behind it; a draft someone
   asked for (New chat, a Project or plugin request) dismisses as before, back
   to the dock's own draft with its text kept. A chat that was picked but
-  could not be opened keeps its recovery prompt in its place. A phone (which
+  could not be opened keeps its recovery prompt in its place, and a session
+  a link names (a notification, or an older Activity link) opens its reader:
+  the dock does not open its own draft while that session is on its way in.
+  A phone (which
   shows its Chats list) and a full-screen layout keep their own no-chat
   state, and with no Agents the card remains and says so
   ([`ChatDock`](../../src-ui/src/components/chat-dock/ChatDock.tsx),
