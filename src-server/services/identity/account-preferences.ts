@@ -114,6 +114,16 @@ const appearanceDocument = storedDocument(appearanceFields);
 const chatDocument = storedDocument({
   chatDefaultSendMode: z.literal('steer'),
 });
+// The Customize pins sit in their own sibling for the same reason: an older
+// server parses the main file strictly and would fail every preference after
+// one unknown key. Ids are parsed as ids, not checked against today's items
+// (the items live in the UI); a list names each id once.
+const pinId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+const pinList = z
+  .array(pinId)
+  .max(32)
+  .refine((ids) => new Set(ids).size === ids.length);
+const pinsDocument = storedDocument({ customizePins: pinList });
 type StoredValues = Record<string, unknown>;
 function known(
   values: StoredValues,
@@ -141,6 +151,7 @@ const patchSchema = z
     chatAnswerWidth: fields.chatAnswerWidth.nullable().optional(),
     chatDockAutoHide: fields.chatDockAutoHide.nullable().optional(),
     chatDefaultSendMode: z.enum(['queue', 'steer']).nullable().optional(),
+    customizePins: pinList.nullable().optional(),
     confirmConversationDelete: fields.confirmConversationDelete
       .nullable()
       .optional(),
@@ -230,6 +241,7 @@ export class AccountPreferencesStore {
     main: StoredValues,
     appearance: StoredValues,
     chat: StoredValues = {},
+    pins: StoredValues = {},
   ) {
     return withRevision({
       schemaVersion: 1,
@@ -237,6 +249,7 @@ export class AccountPreferencesStore {
         ...known(main, MAIN_KEYS),
         ...known(appearance, APPEARANCE_KEYS),
         ...known(chat, ['chatDefaultSendMode']),
+        ...known(pins, ['customizePins']),
       } as AccountPreferencesView['values'],
     });
   }
@@ -249,12 +262,19 @@ export class AccountPreferencesStore {
       readJsonFile(this.appearancePath(owner), EMPTY, limits),
     );
     const chat = this.readChat(owner);
-    return this.view(main.values, appearance.values, chat.values);
+    const pins = this.readPins(owner);
+    return this.view(main.values, appearance.values, chat.values, pins.values);
   }
 
   private readChat(owner: Owner) {
     return chatDocument.parse(
       readJsonFile(this.path(owner, '.chat'), EMPTY, limits),
+    );
+  }
+
+  private readPins(owner: Owner) {
+    return pinsDocument.parse(
+      readJsonFile(this.path(owner, '.sidebar'), EMPTY, limits),
     );
   }
 
@@ -266,8 +286,11 @@ export class AccountPreferencesStore {
   ): Promise<AccountPreferencesView> {
     const parsed = patchSchema.safeParse(input);
     if (!parsed.success) throw new InvalidAccountPreferencesError();
-    const { chatDefaultSendMode, ...patch }: AccountPreferencesPatch =
-      parsed.data;
+    const {
+      chatDefaultSendMode,
+      customizePins,
+      ...patch
+    }: AccountPreferencesPatch = parsed.data;
     const mainPatch: Record<string, unknown> = {};
     const appearancePatch: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(patch))
@@ -336,6 +359,26 @@ export class AccountPreferencesStore {
               }),
             limits,
           );
-    return this.view(main.values, appearance.values, chat.values);
+    // An empty list is no pins: it clears the key rather than storing [].
+    const pins =
+      customizePins === undefined
+        ? this.readPins(owner)
+        : await mutateJsonFile(
+            this.path(owner, '.sidebar'),
+            EMPTY as { schemaVersion: 1; values: StoredValues },
+            (raw) =>
+              pinsDocument.parse({
+                schemaVersion: 1,
+                values: applyPatch(
+                  pinsDocument.parse(raw).values,
+                  {
+                    customizePins: customizePins?.length ? customizePins : null,
+                  },
+                  onlyMissing,
+                ),
+              }),
+            limits,
+          );
+    return this.view(main.values, appearance.values, chat.values, pins.values);
   }
 }

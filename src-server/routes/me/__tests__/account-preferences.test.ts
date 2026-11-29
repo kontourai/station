@@ -358,6 +358,120 @@ describe('account preference HTTP persistence', () => {
     },
   );
 
+  describe('Customize pins', () => {
+    const pins = async (
+      f: Awaited<ReturnType<typeof fixture>>,
+      headers?: Record<string, string>,
+      target?: Hono,
+    ) =>
+      (
+        (await (await f.call(undefined, headers, target)).json()) as {
+          data: { values: { customizePins?: string[] } };
+        }
+      ).data.values.customizePins;
+
+    test('round-trips the pin order across devices and restart, and a reorder replaces it whole', async () => {
+      const f = await fixture();
+      expect(await pins(f)).toBeUndefined();
+      expect(
+        (
+          await f.call(
+            { customizePins: ['providers', 'tools', 'agents'] },
+            { 'x-test-device': 'phone' },
+          )
+        ).status,
+      ).toBe(200);
+      const restarted = new Hono().route('/api/me', f.build());
+      expect(await pins(f, { 'x-test-device': 'desktop' }, restarted)).toEqual([
+        'providers',
+        'tools',
+        'agents',
+      ]);
+      // Moving Tools to the top is a whole-list write, and the order it
+      // names is the order it reads back.
+      expect(
+        (await f.call({ customizePins: ['tools', 'providers', 'agents'] }))
+          .status,
+      ).toBe(200);
+      expect(await pins(f, undefined, restarted)).toEqual([
+        'tools',
+        'providers',
+        'agents',
+      ]);
+    });
+
+    test('belong to one person and tenant, and sit beside the other preferences', async () => {
+      const f = await fixture();
+      expect(
+        (await f.call({ theme: 'light', customizePins: ['engines'] })).status,
+      ).toBe(200);
+      for (const headers of [
+        { 'x-test-person': 'other' },
+        { 'x-test-tenant': 'other' },
+      ])
+        expect(await pins(f, headers)).toBeUndefined();
+      // A patch that names no pins leaves them, and one that names only pins
+      // leaves the rest.
+      expect((await f.call({ theme: 'dark' })).status).toBe(200);
+      expect(await pins(f)).toEqual(['engines']);
+      expect((await f.call({ customizePins: ['tools'] })).status).toBe(200);
+      expect(await (await f.call()).json()).toMatchObject({
+        data: { values: { theme: 'dark', customizePins: ['tools'] } },
+      });
+    });
+
+    test.each([[null], [[]]])(
+      'clears every pin with %j, and nothing else',
+      async (reset) => {
+        const f = await fixture();
+        expect(
+          (
+            await f.call({
+              theme: 'light',
+              customizePins: ['engines', 'tools'],
+            })
+          ).status,
+        ).toBe(200);
+        expect((await f.call({ customizePins: reset })).status).toBe(200);
+        const after = (await (await f.call()).json()) as {
+          data: { values: Record<string, unknown> };
+        };
+        expect(after.data.values).not.toHaveProperty('customizePins');
+        expect(after.data.values).toMatchObject({ theme: 'light' });
+      },
+    );
+
+    test.each([
+      ['a repeated id', ['tools', 'tools']],
+      ['an id with a capital', ['Tools']],
+      ['an empty id', ['']],
+      ['more than 32 pins', Array.from({ length: 33 }, (_, i) => `item-${i}`)],
+      ['a value that is not a list', 'tools'],
+    ])('refuses %s and keeps the pins it had', async (_name, customizePins) => {
+      const f = await fixture();
+      expect((await f.call({ customizePins: ['agents'] })).status).toBe(200);
+      expect((await f.call({ customizePins })).status).toBe(400);
+      expect(await pins(f)).toEqual(['agents']);
+    });
+
+    test('are kept in a file of their own, so an older server never opens them', async () => {
+      const f = await fixture();
+      expect(
+        (await f.call({ theme: 'light', customizePins: ['providers'] })).status,
+      ).toBe(200);
+      const dir = join(f.home, 'config', 'account-preferences');
+      const files = (await readdir(dir)).filter((name) =>
+        name.endsWith('.json'),
+      );
+      const mainFile = files.find((name) => /^[a-f0-9]{64}\.json$/.test(name))!;
+      expect(files).toHaveLength(2);
+      expect(JSON.parse(await readFile(join(dir, mainFile), 'utf8'))).toEqual({
+        schemaVersion: 1,
+        values: { theme: 'light' },
+      });
+    });
+  });
+
   test('density and motion persist across devices and restart, validate choices, and reset (#4692)', async () => {
     const f = await fixture();
     expect(

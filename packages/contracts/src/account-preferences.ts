@@ -45,6 +45,14 @@ export type AccountPreferences = Partial<
    */
   colorTheme?: string;
   chatDefaultSendMode?: ChatSendMode;
+  /**
+   * The Customize items this person pinned to the sidebar, in the order the
+   * sidebar lists them. Stored as ids, not checked against today's items: the
+   * items live in the UI, and a client newer than this server may name one this
+   * server has never heard of. The UI skips an id it does not know and keeps it
+   * in the list. A list is replaced whole; an empty list is no pins.
+   */
+  customizePins?: string[];
   smoothReveal?: boolean;
   bufferedDelivery?: boolean;
   interactiveApprovalModes?: InteractiveApprovalDefaults;
