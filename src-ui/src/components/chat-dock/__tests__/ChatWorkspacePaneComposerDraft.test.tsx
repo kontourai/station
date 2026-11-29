@@ -2760,6 +2760,26 @@ describe('a request that fills only an empty draft', () => {
     expect(createChatSession).not.toHaveBeenCalled();
   });
 
+  test('what a closed draft held does not carry over to the next draft', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    act(() => pickerProps.at(-1)!.onDraftChange('', true));
+    act(() => pickerProps.at(-1)!.onClose());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'New chat picker' }),
+      ).toBeNull(),
+    );
+    // A new draft opens; nothing has been reported for it yet.
+    await openPlainDraft();
+    act(() => {
+      dispatchNewChatIntent(ask);
+    });
+    await waitFor(() =>
+      expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+    );
+  });
+
   test('opens a draft with the request when none is open, still not starting it', async () => {
     renderDockedPane();
     act(() => {
