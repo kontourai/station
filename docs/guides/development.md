@@ -261,6 +261,31 @@ a browser that already holds a session keeps its Device. Sign one browser out
 by revoking its Device. Each fresh profile that redeems a link adds a Device
 toward the identityless-Device quota, so revoke ones you no longer use.
 
+### Use a dev UI with a running local Station
+
+Choose an unused IPv4 loopback port for the dev UI. The target Station must
+already admit that exact origin through its startup options, for example
+`--allowed-origin=http://127.0.0.1:40493`. Use this option only with a worktree
+you trust. If the target is already running without that origin, use its
+installed UI or arrange an operator-approved restart with the explicit option.
+
+From the dev worktree, start Vite with the target's **actual UI listener** as
+its proxy destination. Then select the running target's home when opening
+the dev UI:
+
+```bash
+STATION_DEV_API_PORT=38000 npm run dev:ui -- --port 40493 --strictPort
+./station open --home=<target-home> --dev-ui-port=40493
+```
+
+The example uses the default Nightly UI port. Custom installations can use
+different ports. The open command probes both paths before minting a link and
+refuses a proxy that identifies a different Station. Use the command without
+`--print` to keep the one-time credential out of terminal output. Use the
+operator's browser for the installed UI on the target Station's own ports.
+The Browser pane blocks those ports and can open the explicitly admitted dev
+origin on its separate port.
+
 ### Running a second Station in development mode
 
 To edit Station's own code while a browser workspace shows the change live, run
@@ -515,7 +540,7 @@ decides which), and keeps systemd's own `systemdResult` (`success` under
 `continue`). Its `oomKillsSource` is `close` for the exact read before the
 stop, or `last-poll` when systemd had already collected the scope (a terminal
 whose shell exited on hangup, since only engine scopes have holders): then a
-kill in the scope's final second can be missing.
+kill after the last poll can be missing.
 
 The same poll logs every rise in a running scope's count at once, as "A
 process in a workload scope was killed for memory", for every engine and
@@ -531,6 +556,13 @@ names the culprit. `GET /api/system/workload` keeps the latest snapshot as
 `lastOomKillProcesses`. The `station.workload.scope.oom_kills` metric counts
 each kill once, `source: live` when a poll saw it and `close` when only the
 close-time read did.
+
+The monitor checks live OOM counters and leader identity in batches, with a
+one-second delay after each pass. A scope qualifies for five-second pressure
+sampling after 60 seconds of consecutive samples with no active pressure and
+a raw memory charge more than five percentage points below the warning
+threshold. A new OOM kill prompts an immediate pressure sample and restarts
+the quiet window.
 
 A scope is near its limit when its working set, `memory.current` less
 `memory.stat` `inactive_file`, reaches `STATION_WORKLOAD_PRESSURE_PERCENT` of
@@ -1137,6 +1169,36 @@ gh api repos/kontourai/station/rules/branches/main
   trailer.
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
+
+## Conversation database retention
+
+The retention preview joins the runtime's activity checks with durable
+ownership, request, and turn facts in
+[`EventStore`](../../src-server/services/orchestration/event-store.ts).
+The hot write lock covers eligibility, archive copy, and the hot commit.
+[`ConversationRetention`](../../src-server/services/orchestration/conversation-retention.ts)
+commits a complete cold copy before removing the hot rows and publishing the
+archive marker. A crash before that hot commit leaves the original readable.
+Reopen restores the original event ids, sequences, and content in a hot
+transaction. Maintenance then reclaims redundant cold copies. Routine Station
+home backups require all instances to stop, so they capture both databases
+together.
+
+The preview keeps conversations that exceed the 64 MiB or 100,000-row move
+budget in the hot database. Windowed usage reports and message-search
+drilldowns read only hot rows. Archived conversations are missing from both
+until reopened.
+
+Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently. Each
+mutation takes the same SQLite writer lock. Archive restore preserves the
+rows that were present when the copy committed.
+
+The promotion checks include large-history write latency during a move,
+compaction interrupted by new runtime activity, exact archive replay after
+restart, and archived history in analytics and search. See the
+[configuration reference](../reference/config.md#conversation-database-retention).
 
 ## Verification
 

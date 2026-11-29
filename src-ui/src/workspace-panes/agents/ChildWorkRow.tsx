@@ -7,23 +7,14 @@ import {
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
-  useOrchestrationSessionQuery,
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
-import {
-  cacheInclusiveTotalTokens,
-  foldUsageEvents,
-} from '@kontourai/station-shared/usage-fold';
 import { type CSSProperties, useMemo, useState } from 'react';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
-import {
-  childChatTarget,
-  useChildChatNavigation,
-} from '../../components/chat-dock/ChildChatNavigationContext';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
-import { ArrowRightGlyph } from '../../components/icons/Glyph';
+import { ArrowRightGlyph, TerminalGlyph } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
@@ -67,40 +58,6 @@ function provenanceText(provenance: ChildWorkProvenance): string {
     case 'none':
       return 'No parent';
   }
-}
-
-/**
- * Lifetime accounting is read only on expansion.
- */
-function DelegateUsage({
-  threadId,
-  running,
-}: {
-  threadId: string;
-  running: boolean;
-}) {
-  const detail = useOrchestrationSessionQuery(threadId, {
-    enabled: true,
-    staleTime: running ? 0 : 30_000,
-    refetchInterval: running ? 2_000 : undefined,
-    retry: false,
-    cancelWhenInactive: true,
-  });
-  const usage = useMemo(
-    () => (detail.data ? foldUsageEvents(detail.data.events) : null),
-    [detail.data],
-  );
-  if (!usage) return null;
-  // station#4196/#3201: a provider-declared cache-inclusive total, else the
-  // provider's own total — and no clause at all when neither was reported.
-  const tokens =
-    cacheInclusiveTotalTokens(usage.provider, usage) ?? usage.totalTokens;
-  return (
-    <p className="child-work-row__usage">
-      {tokens !== undefined && `${tokens.toLocaleString()} tokens · `}
-      {usage.toolCalls} tool {usage.toolCalls === 1 ? 'use' : 'uses'}
-    </p>
-  );
 }
 
 function DelegateActivity({
@@ -153,7 +110,6 @@ export function ChildWorkRow({
   const target = useOptionalConversationConnection();
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
-  const openChild = useChildChatNavigation();
   const { item } = row;
   const running = item.status === 'running';
   const interrupt = useInterruptDelegatedTaskMutation();
@@ -198,8 +154,7 @@ export function ChildWorkRow({
   const handle = item.result?.handle;
   const sessionHandle = handle?.kind === 'session' ? handle : undefined;
   const usage = childWorkUsageClauses(item.usage);
-  const expandable =
-    !running || Boolean(summary) || isDelegate || usage.length > 0;
+  const expandable = !running || Boolean(summary) || usage.length > 0;
 
   const stop = () => {
     if (row.stop === 'delegate-interrupt')
@@ -210,9 +165,10 @@ export function ChildWorkRow({
         taskId: item.childId,
       });
   };
-  // One "open": a delegate opens its own session, an engine subagent its
-  // transcript (#3163). A row that can open does so on a tap, like a chat in
-  // a list; one that cannot (a command, a monitor) expands its details.
+  // One "open": a delegate opens its own session, running or settled, and an
+  // engine subagent its transcript (#3163). A row that can open does so on a
+  // tap, like a chat in a list; one that cannot (a command, a monitor)
+  // expands its details.
   // Child-task operations are outside the peer conversation protocol, as
   // for `TaskRow`: on a peer, or a Station no longer current, they wait for
   // that Station's own window.
@@ -222,24 +178,22 @@ export function ChildWorkRow({
     unavailable && station
       ? `Open on ${station.stationName} to ${action}`
       : undefined;
-  const openable = Boolean(sessionHandle || transcript) && !unavailable;
+  const openable =
+    (isDelegate || Boolean(sessionHandle || transcript)) && !unavailable;
   const open = () => {
-    if (openChild && target) {
-      openChild({ ...childChatTarget(item, target), title: row.title });
-      return;
-    }
     if (onOpenChild) onOpenChild(item, row.title);
-    else if (sessionHandle) onOpenSession(sessionHandle.threadId);
+    else onOpenSession(sessionHandle?.threadId ?? item.childId);
   };
   const status = childWorkDisplayStatus(item);
   // What ran it, in the words the composer uses: the model, then the kind.
+  // A command or monitor has no model; its kind says it is not an agent.
   const identity = [
     model === null
       ? 'Model not reported'
       : model
         ? modelIdentityLabel(model.id)
         : undefined,
-    isAgent && !isDelegate ? kind : undefined,
+    isDelegate ? undefined : kind,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -266,7 +220,12 @@ export function ChildWorkRow({
         }
       >
         <span className="child-work-row__glyph">
-          <ChildWorkIdentity provider={row.provider} agent={agent} />
+          {/* A shell command is not an agent: it borrows no engine's mark. */}
+          {isAgent ? (
+            <ChildWorkIdentity provider={row.provider} agent={agent} />
+          ) : (
+            <TerminalGlyph />
+          )}
         </span>
         <span className="child-work-row__text">
           <strong className="child-work-row__title">{row.title}</strong>
@@ -350,7 +309,7 @@ export function ChildWorkRow({
               <span>{summary}</span>
             </p>
           )}
-          {!running && !isDelegate && item.result?.source !== 'tool-return' && (
+          {!running && item.result?.source !== 'tool-return' && (
             <p className="child-work-row__note">
               No returned result was reported.
             </p>
@@ -363,9 +322,6 @@ export function ChildWorkRow({
           )}
           {usage.length > 0 && (
             <p className="child-work-row__usage">{usage.join(' · ')}</p>
-          )}
-          {isDelegate && (
-            <DelegateUsage threadId={item.childId} running={running} />
           )}
         </div>
       )}

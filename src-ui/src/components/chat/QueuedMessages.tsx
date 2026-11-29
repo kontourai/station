@@ -800,6 +800,7 @@ export function QueuedMessages({
           {(!nextFirst || entry.state !== 'queued') && (
             <MessageDeliveryNote
               variant="inline"
+              autoCheck={false}
               state={
                 entry.state === 'queued'
                   ? 'received'

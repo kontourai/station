@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduler } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -118,6 +118,7 @@ import {
   ACP_SESSION_STARTED_FRESH_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
+  DELEGATION_GRANT_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   isAcpFamilyEngine,
@@ -197,6 +198,10 @@ import {
 } from '@kontourai/station-contracts/turn-provenance-context';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
 import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  PARALLEL_WRITER_WARNING_CODE,
+  type ParallelWriterDecision,
+  type ParallelWriterPolicy,
   resolveWorkspaceIsolationMode,
   type WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -334,6 +339,7 @@ import {
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   canonicalPath,
@@ -344,6 +350,7 @@ import {
   resolveHomeDir,
   safeHomeDirectory,
 } from '../../utils/paths.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { type AgentPolicyService } from '../agents/agent-policy-service.js';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import type {
@@ -781,6 +788,7 @@ interface OrchestrationDispatchInternalOptions {
    */
   receiverExecutionAdmission?: ReceiverExecutionEffectAdmission;
   executionWorkspace?: ExecutionWorkspaceBinding;
+  delegationLaunch?: SessionCommandInternalOptions['delegationLaunch'];
   /** Skip the modelOptions per-provider support check for this one command. */
   skipModelOptionSupportCheck?: boolean;
   /**
@@ -801,6 +809,7 @@ interface OrchestrationDispatchInternalOptions {
    * server decision, not a client hint.
    */
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
+  parallelWriterDecision?: ParallelWriterDecision;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
   /**
@@ -1299,6 +1308,9 @@ interface OrchestrationServiceOptions {
     provider: string,
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
+  readProjectParallelWriterPolicy?: (
+    slug: string,
+  ) => Promise<ParallelWriterPolicy | undefined>;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
@@ -1521,6 +1533,7 @@ interface OrchestrationServiceOptions {
   logger: {
     debug(message: string, meta?: Record<string, unknown>): void;
     warn(message: string, meta?: Record<string, unknown>): void;
+    info?(message: string, meta?: Record<string, unknown>): void;
     /**
      * Optional (archive#1897 logging slice 3): binds a session-scoped
      * child logger — see `sessionLogger()` below — so a session's own
@@ -2924,6 +2937,10 @@ export class OrchestrationService {
   readonly sessionCommands: SessionCommandModule;
   /** #2436: the conversation's server-ordered approval posture. */
   private readonly approvalPosture: ApprovalPosture;
+  private readonly activeDelegationGrants = new Map<
+    string,
+    NonNullable<SessionCommandInternalOptions['delegationLaunch']>
+  >();
   private readonly sessionCommandImplementation: SessionCommandImplementation;
   readonly sessionQueries: SessionQueryModule;
   /** Authoritative inventory-to-session open state; routes do not restitch it. */
@@ -4580,11 +4597,16 @@ export class OrchestrationService {
       this.options.idleSessionParkAfterMs ?? IDLE_SESSION_PARK_AFTER_MS;
     if (parkAfterMs > 0) {
       this.idleSweepTimer = setInterval(() => {
-        void this.sweepIdleSessions().catch((error) => {
-          this.options.logger.warn('Idle session sweep failed', {
-            error: errorMessage(error),
+        const startedAt = beginSyncWork();
+        try {
+          void this.sweepIdleSessions().catch((error) => {
+            this.options.logger.warn('Idle session sweep failed', {
+              error: errorMessage(error),
+            });
           });
-        });
+        } finally {
+          endSyncWork('timer.idle-session-sweep', startedAt);
+        }
       }, this.options.idleSessionSweepMs ?? IDLE_SESSION_SWEEP_MS);
       this.idleSweepTimer.unref?.();
     }
@@ -7003,6 +7025,7 @@ export class OrchestrationService {
     persisted: ProviderSession | undefined,
     options?: { eventMethods: readonly string[]; includeLatestEvent?: boolean },
   ): Promise<OrchestrationSessionDetail> {
+    this.options.eventStore?.restoreArchivedConversation(threadId);
     // Legacy detail callers keep full replay; fact readers name their methods.
     const events = options
       ? (this.options.eventStore?.listEventPayloads(
@@ -9605,10 +9628,17 @@ export class OrchestrationService {
           // #2493: confinement is the caller's own authority (a grant the
           // route minted from the request, never JSON) or a recorded
           // concrete `never`; everything else is `workspace`.
-          const confinement = this.approvalPosture.startConfinement(
-            postureInput.threadId,
-            context.fullAccessGrant,
-          );
+          const delegationLaunch = internal?.delegationLaunch;
+          const inheritedHost =
+            delegationLaunch?.grant.access === 'full-access' &&
+            delegationLaunch.current() &&
+            !managedCeilingRefuses('never');
+          const confinement = inheritedHost
+            ? 'host'
+            : this.approvalPosture.startConfinement(
+                postureInput.threadId,
+                context.fullAccessGrant,
+              );
           const priorApplied = this.approvalPosture.appliedOf(
             postureInput.threadId,
           );
@@ -9667,7 +9697,9 @@ export class OrchestrationService {
                   },
                 }
               : {}),
-            modelOptions: postureInput.modelOptions,
+            modelOptions: inheritedHost
+              ? { ...postureInput.modelOptions, approvalMode: 'never' }
+              : postureInput.modelOptions,
             confinement,
           });
           const { modelOptions: _startOptions, ...startWithoutOptions } =
@@ -9824,6 +9856,16 @@ export class OrchestrationService {
               },
             };
           }
+          if (internal?.parallelWriterDecision) {
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [PARALLEL_WRITER_DECISION_METADATA_KEY]:
+                  internal.parallelWriterDecision,
+              },
+            };
+          }
           if (internal?.reviewIsolation) {
             startInput = {
               ...startInput,
@@ -9848,6 +9890,22 @@ export class OrchestrationService {
             confinement,
             metadata: {
               ...startInput.metadata,
+              ...(delegationLaunch
+                ? {
+                    [DELEGATION_GRANT_METADATA_KEY]: {
+                      grantedVia: 'standing-delegation-grant',
+                      grantId: delegationLaunch.grant.id,
+                      access: inheritedHost ? 'full-access' : 'confined',
+                      scope: delegationLaunch.grant.scope.kind,
+                      worktree: delegationLaunch.grant.ownWorktree,
+                      egress: 'open',
+                      highRiskGitWrites:
+                        delegationLaunch.highRiskGitWrites === true,
+                      expiry: delegationLaunch.grant.expiry,
+                      grantor: delegationLaunch.grant.createdBy,
+                    },
+                  }
+                : {}),
               [STATION_CONFINEMENT_METADATA_KEY]: hostGranted
                 ? 'host'
                 : 'workspace',
@@ -9877,6 +9935,23 @@ export class OrchestrationService {
             confinement,
             isolationMode,
           );
+          if (delegationLaunch?.codexGit) {
+            if (
+              startInput.confinementPlan?.mechanism !== 'codex-sandbox' ||
+              (await this.options.confinedNetworkPolicy?.()) !== undefined
+            )
+              throw new Error(
+                'Delegated Codex coding cannot enforce the configured network restriction.',
+              );
+            startInput = {
+              ...startInput,
+              confinementPlan: {
+                ...startInput.confinementPlan,
+                requiredLevel: 'os-profile',
+                delegatedCodexGit: delegationLaunch.codexGit,
+              },
+            };
+          }
           // archive#2821 hardening L3: `stripReservedCapabilityMetadata`
           // above removed `sessionVisibility` from EVERY caller's metadata,
           // trusted or not, because it cannot tell them apart. Only an
@@ -10196,6 +10271,24 @@ export class OrchestrationService {
                                   internal?.forkContextRequester ?? context,
                                 );
                                 internal?.beforeProviderStart?.(input.threadId);
+                                if (internal?.delegationLaunch) {
+                                  if (!internal.delegationLaunch.current())
+                                    throw new Error(
+                                      'Delegation grant expired or was revoked before start.',
+                                    );
+                                  this.activeDelegationGrants.set(
+                                    input.threadId,
+                                    internal.delegationLaunch,
+                                  );
+                                  this.options.logger.info?.(
+                                    'Delegation grant used',
+                                    {
+                                      grantId:
+                                        internal.delegationLaunch.grant.id,
+                                      sessionId: input.threadId,
+                                    },
+                                  );
+                                }
                                 verifyReceiver();
                                 return invokeProvider(() =>
                                   adapter.startSession(input),
@@ -10296,11 +10389,13 @@ export class OrchestrationService {
           // start metadata (already reserved-stripped and consent
           // re-stamped in `prepareStart`, so no public caller can forge
           // or clear it) so binding keys and project identity ride
-          // along. Only for portable starts; legacy starts publish
-          // nothing new here.
+          // along. Parallel writer decisions need the same durable start record
+          // even when the adapter does not echo the metadata.
           const consent = portableConsentOfStartedMetadata(input.metadata);
-          if (consent) {
+          if (consent)
             this.portableConsentByThread.set(input.threadId, consent);
+          else this.portableConsentByThread.delete(input.threadId);
+          if (consent || internal?.parallelWriterDecision) {
             this.projectAndPublishEvent({
               eventId: crypto.randomUUID(),
               provider: adapter.provider,
@@ -10311,13 +10406,6 @@ export class OrchestrationService {
               ...(input.cwd ? { cwd: input.cwd } : {}),
               metadata: { ...input.metadata },
             });
-          } else {
-            // A fresh non-portable start supersedes any cached verdict for
-            // this thread id: the prepared metadata just survived the
-            // reserved-key strip with no consent re-stamp, so no portable
-            // execution begins here, and a recreated id must not inherit a
-            // dead session's positive.
-            this.portableConsentByThread.delete(input.threadId);
           }
         },
         ensureStartedSessionCurrent: async (adapter, session, signal) => {
@@ -10575,6 +10663,13 @@ export class OrchestrationService {
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
   ): void {
+    const delegationLaunch = this.activeDelegationGrants.get(threadId);
+    if (delegationLaunch && !delegationLaunch.current()) {
+      throw new SendTurnRefusedError(
+        'Delegation grant expired or was revoked. Start a new session to continue under the current policy.',
+        'conflict',
+      );
+    }
     assertInheritedDelegationToolPolicy(
       this.firstStartedMetadataOfThread(threadId)?.delegation,
     );
@@ -10845,6 +10940,9 @@ export class OrchestrationService {
         rejectedReceipt,
       );
     }
+
+    if (command.type === 'sendTurn')
+      this.options.eventStore?.restoreArchivedConversation(commandThreadId);
 
     if (
       command.type !== 'adoptSession' &&
@@ -16403,6 +16501,7 @@ export class OrchestrationService {
     }
     this.retireServerLogReads(threadId);
     this.stationControlPullRequests?.retireSession(threadId);
+    this.activeDelegationGrants.delete(threadId);
     this.sessionAdapters.delete(threadId);
     this.lastEngineActivityAt.delete(threadId);
     this.threadProviders.delete(threadId);
@@ -17636,7 +17735,9 @@ export class OrchestrationService {
       metadata: {
         ...withoutOptions.metadata,
         [STATION_CONFINEMENT_METADATA_KEY]:
-          stamp === 'host' ? 'host' : 'workspace',
+          stamp === 'host' && !this.activeDelegationGrants.has(input.threadId)
+            ? 'host'
+            : 'workspace',
         // #1796: the grantor rides forward with the stamp it explains.
         ...(grantor
           ? { [STATION_CONFINEMENT_GRANTOR_METADATA_KEY]: grantor }
@@ -17836,7 +17937,62 @@ export class OrchestrationService {
    * `workspace`: the grant it recorded has been taken back. The operator's
    * stamps, and stamps with no recorded grantor, apply as written.
    */
+  delegationGrantPosture(threadId: string) {
+    const launch = this.activeDelegationGrants.get(threadId);
+    if (!launch || !this.delegationParentActive(threadId)) return null;
+    const { grant } = launch;
+    return {
+      grantId: grant.id,
+      scope: grant.scope.kind,
+      access: launch.current() ? grant.access : 'expired',
+      ownWorktree: grant.ownWorktree,
+      network: 'open' as const,
+      highRiskGitWrites: launch.highRiskGitWrites === true,
+      expiresAt:
+        grant.expiry.kind === 'duration'
+          ? grant.createdAt + grant.expiry.seconds * 1000
+          : null,
+    };
+  }
+
+  delegationGrantChildren(id: string): string[] {
+    return [...this.activeDelegationGrants].flatMap(([threadId, launch]) =>
+      launch.grant.id === id && this.delegationParentActive(threadId)
+        ? [threadId]
+        : [],
+    );
+  }
+
+  delegationParentActive(threadId: string): boolean {
+    const status = this.sessionReadModel.get(threadId)?.status;
+    return (
+      this.sessionAdapters.has(threadId) &&
+      status !== 'closed' &&
+      status !== 'dead' &&
+      this.sessionAdapters.get(threadId)?.engineEnded?.(threadId) !== true
+    );
+  }
+
+  delegationParentHasFullAccess(threadId: string): boolean {
+    const actor = this.readStartConfinementGrantor(threadId);
+    const decision = this.approvalPosture.decision(threadId);
+    return (
+      !managedCeilingRefuses('never') &&
+      this.delegationParentActive(threadId) &&
+      !this.activeDelegationGrants.has(threadId) &&
+      this.readStartConfinementStampAsWritten(threadId) === 'host' &&
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' &&
+      (!decision || decision.approvalMode === 'never') &&
+      (actor?.kind === 'operator' ||
+        (actor?.kind === 'device' &&
+          this.options.isFullAccessGrantorCurrent?.(actor.deviceId) === true))
+    );
+  }
+
   private readStartConfinementStamp(threadId: string): unknown {
+    const delegated = this.activeDelegationGrants.get(threadId);
+    if (delegated?.grant.access === 'full-access')
+      return delegated.current() ? 'host' : 'workspace';
     const stamp = this.readStartConfinementStampAsWritten(threadId);
     if (stamp !== 'host' || !this.options.isFullAccessGrantorCurrent)
       return stamp;
@@ -18091,6 +18247,91 @@ export class OrchestrationService {
         predecessor
       ? detail
       : null;
+  }
+
+  private readonly delegatedWorkspaceStarts = createKeyedSerialQueue();
+
+  serializeDelegatedWorkspaceStart<T>(
+    cwd: string,
+    start: () => Promise<T>,
+  ): Promise<T> {
+    return this.delegatedWorkspaceStarts.run(
+      this.workspaceFolderKey(cwd),
+      start,
+    );
+  }
+
+  private workspaceFolderKey(cwd: string): string {
+    try {
+      return realpathSync(cwd);
+    } catch {
+      return resolve(cwd);
+    }
+  }
+
+  async projectParallelWriterPolicy(
+    slug: string,
+  ): Promise<ParallelWriterPolicy> {
+    const policy = await this.options.readProjectParallelWriterPolicy?.(slug);
+    return policy === 'refuse' || policy === 'share-with-warning'
+      ? policy
+      : 'isolate';
+  }
+
+  findActiveWorkspaceWriters(
+    cwd: string,
+    excluded: ReadonlySet<string>,
+  ): string[] {
+    const folder = this.workspaceFolderKey(cwd);
+    const store = this.options.eventStore;
+    const activeTurns = new Set(this.listActiveTurnThreadIds());
+    const candidates = new Set([
+      ...activeTurns,
+      ...this.sessionAdapters.keys(),
+    ]);
+    return [...candidates].filter((id) => {
+      if (excluded.has(id)) return false;
+      const adapter = this.sessionAdapters.get(id);
+      if (!activeTurns.has(id) && !adapter?.hasOpenEngineWork?.(id)) {
+        const children = this.childWork.read(id, adapter?.provider);
+        if (
+          children?.observability !== 'reported' ||
+          children.running.length === 0
+        )
+          return false;
+      }
+      const live = this.sessionReadModel.get(id);
+      const session = live?.cwd ? live : store?.readSessionByThread(id);
+      if (
+        !session?.cwd ||
+        session.controlMode === 'read-only-attached' ||
+        this.workspaceFolderKey(session.cwd) !== folder ||
+        adapter?.isSessionWorkspaceReadOnly?.(id)
+      )
+        return false;
+      return true;
+    });
+  }
+
+  recordParallelWriterDecision(
+    threadId: string,
+    decision: ParallelWriterDecision,
+  ): void {
+    const session =
+      this.sessionReadModel.get(threadId) ??
+      this.options.eventStore?.readSessionByThread(threadId);
+    if (!session) return;
+    this.projectAndPublishEvent({
+      eventId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      provider: session.provider,
+      threadId,
+      method: 'runtime.warning',
+      severity: 'warning',
+      code: PARALLEL_WRITER_WARNING_CODE,
+      message: decision.reason,
+      details: { ...decision },
+    });
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */
@@ -18412,11 +18653,17 @@ export class OrchestrationService {
         event.eventId,
         true,
       );
-    const projectedEvent = this.observeCommittedEvent(
-      event,
-      committed,
-      quarantined,
-    );
+    const startedAt = beginSyncWork();
+    let projectedEvent: CanonicalRuntimeEvent;
+    try {
+      projectedEvent = this.observeCommittedEvent(
+        event,
+        committed,
+        quarantined,
+      );
+    } finally {
+      endSyncWork('events.projection', startedAt);
+    }
     if (!isCoalescableDelta(event))
       this.sessionExecutionCoordinator.observe(projectedEvent);
     const turnSettled =
@@ -18794,6 +19041,40 @@ export class OrchestrationService {
     const previous = this.lastEngineActivityAt.get(event.threadId);
     if (previous === undefined || at > previous)
       this.lastEngineActivityAt.set(event.threadId, at);
+  }
+
+  isConversationMaintenanceIdle(): boolean {
+    return (
+      this.startsUnderway.size === 0 &&
+      this.sendTurnsInDispatch.size === 0 &&
+      this.materializingSessions.size === 0 &&
+      ![...this.sessionAdapters.keys()].some((id) =>
+        this.conversationArchiveBlocked(id),
+      )
+    );
+  }
+
+  conversationArchiveBlocked(threadId: string): boolean {
+    if (
+      this.startsUnderway.has(threadId) ||
+      this.sendTurnsInDispatch.has(threadId) ||
+      this.materializingSessions.has(threadId) ||
+      this.parkingThreads.has(threadId) ||
+      this.quarantinedThreads.has(threadId) ||
+      this.isPeerDelegationActivityRecord(threadId) ||
+      this.sessionExecutionCoordinator.hasActiveTurn(threadId) ||
+      this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId)
+    )
+      return true;
+    const children = this.childWork.read(
+      threadId,
+      this.sessionReadModel.get(threadId)?.provider,
+    );
+    return (
+      (children?.observability === 'reported' && children.running.length > 0) ||
+      this.conversationActivity?.readForThread(threadId)?.runningChildWork
+        ?.followUpPending === true
+    );
   }
 
   private isParkableIdleSession(

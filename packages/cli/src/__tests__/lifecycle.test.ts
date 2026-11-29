@@ -2887,9 +2887,9 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
-  it.each([true, false])(
-    'prints a first-start notice before asynchronous server receipt publication (new=%s)',
-    async (fresh) => {
+  it.each(['fresh', 'shown', 'saved'] as const)(
+    'prints confirmation instructions only for an outstanding telemetry choice (%s)',
+    async (state) => {
       ensureDir(TEST_CWD);
       ensureBuildOutputs('notice-test');
       ensureDir(join(TEST_ALT_HOME, 'config'));
@@ -2913,7 +2913,17 @@ describe('lifecycle instance state', () => {
             ),
           }),
         );
-      if (!fresh) receipt('2020-01-01T00:00:00.000Z');
+      if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
+      if (state === 'saved')
+        writeFileSync(
+          join(TEST_ALT_HOME, 'config', 'app.json'),
+          JSON.stringify({
+            defaultModel: 'fixture',
+            invokeModel: 'fixture',
+            structureModel: 'fixture',
+            telemetryTier: { kontour: 'lite', operator: 'off' },
+          }),
+        );
       const spawn = vi
         .fn()
         .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
@@ -2943,7 +2953,7 @@ describe('lifecycle instance state', () => {
         stderr.mock.calls.filter(([message]) =>
           String(message).includes('Station usage sharing:'),
         ),
-      ).toHaveLength(fresh ? 1 : 0);
+      ).toHaveLength(state === 'saved' ? 0 : 1);
     },
   );
 

@@ -4,6 +4,7 @@ import os from 'node:os';
 import { join } from 'node:path';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { ParallelWriterDecision } from '@kontourai/station-contracts/workspace-isolation';
 import {
   acquireFileMutationLockAsync,
   inspectLock,
@@ -43,6 +44,7 @@ interface Claim {
   digest: string;
   sessionId: string;
   sessionIdentityOrigin?: 'server' | 'provided';
+  parallelWriterIsolation?: ParallelWriterDecision;
   starting?: true;
   startedAt?: number;
   tombstoneAt?: number;
@@ -149,8 +151,26 @@ const activeCreate = new AsyncLocalStorage<{
   open: boolean;
   sessionId: string;
   mark: () => Promise<void>;
+  parallelWriterIsolation?: ParallelWriterDecision;
+  reserveParallelWriterIsolation: (
+    decision: ParallelWriterDecision,
+  ) => Promise<void>;
   refused: () => Promise<void>;
 }>();
+export function reservedParallelWriterIsolation():
+  | ParallelWriterDecision
+  | undefined {
+  const active = activeCreate.getStore();
+  return active?.open ? active.parallelWriterIsolation : undefined;
+}
+
+export async function reserveParallelWriterIsolation(
+  decision: ParallelWriterDecision,
+): Promise<void> {
+  const active = activeCreate.getStore();
+  if (active?.open) await active.reserveParallelWriterIsolation(decision);
+}
+
 /** Called immediately before session start or an initial turn on an existing session. */
 export async function markCreateRequestStarting(
   sessionId: string,
@@ -435,6 +455,14 @@ export class CreateRequestClaims {
         const active = {
           open: true,
           sessionId: claim.sessionId,
+          parallelWriterIsolation: claim.parallelWriterIsolation,
+          reserveParallelWriterIsolation: async (
+            decision: ParallelWriterDecision,
+          ) => {
+            await this.#update((ledger) => {
+              ledger.claims[key].parallelWriterIsolation = decision;
+            });
+          },
           refused: async () => {
             await this.#update((ledger) => {
               delete ledger.claims[key].starting;

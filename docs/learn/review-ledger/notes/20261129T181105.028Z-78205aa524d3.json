@@ -1,0 +1,7 @@
+{
+  "revision": "b49213bf16e50732fdd947fb9fd9d4c22c5e5973",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared desktop and mobile Inbox grouping. The Settled shelf keeps pinned rows while the saved pin takes effect again on reopen. Legacy Just finished grouping stays as documented.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/mobile-activity-groups.ts"]}
+  ]
+}

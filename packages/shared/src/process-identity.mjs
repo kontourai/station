@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFile as readFileAsync } from 'node:fs/promises';
 import { dirname, join, win32 } from 'node:path';
 import {
   windowsPowerShell7Path,
@@ -646,17 +647,10 @@ export function lookupProcessBirthFingerprint(pid, dependencies = {}) {
       );
     }
     if (platform === 'linux') {
-      const stat = readFile(`/proc/${pid}/stat`, 'utf8').trim();
-      const commandEnd = stat.lastIndexOf(')');
-      if (commandEnd < 2) return null;
-      const fieldsAfterCommand = stat
-        .slice(commandEnd + 1)
-        .trim()
-        .split(/\s+/);
-      const startTime = fieldsAfterCommand[19];
-      const bootId = readFile('/proc/sys/kernel/random/boot_id', 'utf8').trim();
-      if (!/^\d+$/.test(startTime ?? '') || !bootId) return null;
-      return `linux:${bootId}:${startTime}`;
+      return linuxBirthFingerprint(
+        readFile(`/proc/${pid}/stat`, 'utf8'),
+        readFile(LINUX_BOOT_ID_PATH, 'utf8'),
+      );
     }
     const [command, args] = posixBirthInvocation(pid, platform);
     return (
@@ -696,13 +690,36 @@ function defaultExecFileAsync(command, args, options) {
   });
 }
 
+const LINUX_BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id';
+let linuxBootId;
+
+function linuxBirthFingerprint(stat, bootId) {
+  const commandEnd = stat.lastIndexOf(')');
+  if (commandEnd < 2) return null;
+  const startTime = stat
+    .slice(commandEnd + 1)
+    .trim()
+    .split(/\s+/)[19];
+  const boot = bootId.trim();
+  if (!/^\d+$/.test(startTime ?? '') || !boot) return null;
+  return `linux:${boot}:${startTime}`;
+}
+
+function readLinuxBootId() {
+  return (linuxBootId ??= readFileAsync(LINUX_BOOT_ID_PATH, 'utf8').catch(
+    (error) => {
+      linuxBootId = undefined;
+      throw error;
+    },
+  ));
+}
+
 /**
  * Async twin of `lookupProcessBirthFingerprint` (#2646): identical platform
  * probes and identical null semantics, but the child-process probe uses the
  * callback `execFile` so a caller on the server's event loop is not blocked
- * for up to `PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS` per lookup. The Linux path
- * stays a synchronous procfs read — no child process is involved and the read
- * is microseconds.
+ * for up to `PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS` per lookup. Linux reads
+ * procfs asynchronously and reuses the boot ID for the life of the process.
  */
 export async function lookupProcessBirthFingerprintAsync(
   pid,
@@ -711,7 +728,7 @@ export async function lookupProcessBirthFingerprintAsync(
   const {
     platform = process.platform,
     exec = defaultExecFileAsync,
-    readFile = readFileSync,
+    readFile,
     timeoutMs,
   } = dependencies;
   try {
@@ -727,7 +744,11 @@ export async function lookupProcessBirthFingerprintAsync(
       );
     }
     if (platform === 'linux') {
-      return lookupProcessBirthFingerprint(pid, { platform, readFile });
+      const [stat, bootId] = await Promise.all([
+        (readFile ?? readFileAsync)(`/proc/${pid}/stat`, 'utf8'),
+        readFile ? readFile(LINUX_BOOT_ID_PATH, 'utf8') : readLinuxBootId(),
+      ]);
+      return linuxBirthFingerprint(stat, bootId);
     }
     const [command, args] = posixBirthInvocation(pid, platform);
     const stdout = await exec(command, args, {

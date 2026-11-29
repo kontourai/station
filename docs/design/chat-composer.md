@@ -310,8 +310,10 @@ Send starts a fresh Session with recent authorized conversation text and the
 draft as its first message. The selected connection and source Session are
 checked again at dispatch. Busy or queued work is resolved before switching.
 A refused send leaves the draft and attachments in the composer. If delivery is
-unconfirmed, **Retry Send** uses the same request. After reload, **Check status**
-looks up that attempt before offering a retry. Station retains the exact request
+unconfirmed, **Retry Send** uses the same request. After reload, Station
+automatically checks that attempt in the background before offering **Retry Send**
+or **Withdraw Send**, falling back to **Check status** only if background checks
+cannot confirm it. Station retains the exact request
 in browser storage under the verified Station and person. If the retained
 request expires before Station reserves it, **Withdraw Send** fences that request
 and leaves the draft in the composer.
@@ -625,8 +627,8 @@ opens a point-anchored row menu (Pin to top / Unpin, View details, Copy
 chat/session/task ID, and triage actions), mobile selection adds Pin/Unpin and
 single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
 inbox (waking a snoozed row on pin and preserving folded families and attention
-counts). Mark done is one
-verb over three records: with Open and Settled inbox enabled it settles an
+counts). Settling a pinned conversation moves it to Settled, and reopening
+it returns it to Pinned. Mark done is one verb over three records: with Open and Settled inbox enabled it settles an
 eligible conversation (the person's resolution, across devices) and hides a
 third-party Session per person on the host; otherwise, and for work still
 running or waiting on the person, it dismisses on this device. None of them

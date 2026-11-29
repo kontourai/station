@@ -8,6 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { availableParallelism, totalmem } from 'node:os';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import type {
   WorkloadBudgetStatus,
   WorkloadHolderUnplacedReason,
@@ -40,9 +41,12 @@ import {
   workloadScopeOomKills,
 } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type ResolvedWorkloadMemoryBudget,
   readScopeMemory,
+  readScopeMemoryEvents,
+  readScopePressure,
   resolveWorkloadMemoryBudget,
   type ScopeMemoryReading,
   WORKLOAD_SESSION_ENV,
@@ -102,17 +106,21 @@ interface ActiveWorkload {
   oomKillsPolled?: number;
   /** A count seen once and not yet announced (see pollOomKills). */
   oomKillsPending?: number;
-  /** When a poll first saw the count rise (within the 1 s poll interval). */
+  /** When a poll first saw the count rise. */
   lastOomKillAt?: string;
   /** The scope's largest processes when that poll saw the count rise. */
   lastOomKillProcesses?: WorkloadScopeProcess[];
   /** Set while the scope is under memory pressure (see observePressure). */
   pressure?: WorkloadScopePressure;
+  pressureQuietSince?: number;
+  nextPressurePollAt?: number;
   /**
    * An engine scope's processes whose OOM score was raised above the
    * engine's (see raiseCommandOomScores), pruned to those still in it.
    */
   oomScoreRaised?: Set<string>;
+  lastScopePids?: { text: string; pids: string[] };
+  oomScoreCheckedPids?: string[];
   /** Set once raising a command's OOM score failed: no further attempts. */
   oomScoreRaiseFailed?: boolean;
   /** Unknown activity keeps the launch's inherited kernel score. */
@@ -590,7 +598,11 @@ async function readScope(
 
 /** `oom_kill` from a cgroup's `memory.events`, or undefined when unreadable. */
 async function readOomKills(controlGroup: string): Promise<number | undefined> {
-  return (await readScope(controlGroup))?.oomKills;
+  return (
+    await readScopeMemoryEvents(`${cgroupRoot}${controlGroup}`).catch(
+      () => undefined,
+    )
+  )?.oomKills;
 }
 
 /** The scope's control group once systemd has loaded it. */
@@ -633,6 +645,15 @@ async function processStart(pid: string): Promise<string | undefined> {
   return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
 }
 
+function holderNeedsObservation(entry: ActiveWorkload): boolean {
+  return Boolean(
+    entry.holderLaunched &&
+      holderBinaries &&
+      entry.holderReason !== 'holder-gone' &&
+      (entry.holder || (entry.holderMisses ?? 0) < HOLDER_SEARCH_LIMIT),
+  );
+}
+
 /**
  * Tracks an engine scope's holder in the scope's own processes. Until found,
  * each poll searches cgroup.procs for a pid other than the leader whose
@@ -646,22 +667,9 @@ async function processStart(pid: string): Promise<string | undefined> {
  */
 async function observeHolder(
   entry: ActiveWorkload,
-  controlGroup: string,
+  pids: string[] | undefined,
 ): Promise<void> {
-  if (
-    !entry.holderLaunched ||
-    !holderBinaries ||
-    entry.holderReason === 'holder-gone'
-  )
-    return;
-  let pids: string[];
-  try {
-    pids = (await readFile(`${cgroupRoot}${controlGroup}/cgroup.procs`, 'utf8'))
-      .split('\n')
-      .filter((pid) => /^\d+$/.test(pid) && Number(pid) !== entry.pid);
-  } catch {
-    return;
-  }
+  if (!pids || !holderNeedsObservation(entry)) return;
   const known = entry.holder;
   if (known) {
     if (
@@ -678,8 +686,8 @@ async function observeHolder(
     );
     return;
   }
-  if ((entry.holderMisses ?? 0) >= HOLDER_SEARCH_LIMIT) return;
   for (const pid of pids) {
+    if (Number(pid) === entry.pid) continue;
     if (!(await isHolderCommandLine(pid))) continue;
     const start = await processStart(pid);
     if (start === undefined) continue;
@@ -716,12 +724,25 @@ async function isHolderCommandLine(pid: string): Promise<boolean> {
 async function scopePids(
   controlGroup: string,
   limit: number,
+  entry?: ActiveWorkload,
 ): Promise<string[] | undefined> {
   try {
-    return (await readFile(`${cgroupRoot}${controlGroup}/cgroup.procs`, 'utf8'))
-      .split('\n')
-      .filter((pid) => /^\d+$/.test(pid))
-      .slice(0, limit);
+    const text = await readFile(
+      `${cgroupRoot}${controlGroup}/cgroup.procs`,
+      'utf8',
+    );
+    const startedAt = beginSyncWork();
+    try {
+      if (entry?.lastScopePids?.text === text) return entry.lastScopePids.pids;
+      const pids = text
+        .split('\n')
+        .filter((pid) => /^\d+$/.test(pid))
+        .slice(0, limit);
+      if (entry) entry.lastScopePids = { text, pids };
+      return pids;
+    } finally {
+      endSyncWork('workload.scope-pids', startedAt);
+    }
   } catch {
     return undefined;
   }
@@ -731,6 +752,7 @@ async function scopePids(
 const SNAPSHOT_PID_LIMIT = 512;
 /** The largest processes a snapshot keeps. */
 const SNAPSHOT_TOP = 3;
+const SNAPSHOT_READ_BATCH_SIZE = 8;
 /** A snapshot that takes longer is dropped rather than delaying the poll. */
 const SNAPSHOT_TIMEOUT_MS = 500;
 
@@ -742,34 +764,52 @@ const SNAPSHOT_TIMEOUT_MS = 500;
 async function largestProcesses(
   controlGroup: string,
 ): Promise<WorkloadScopeProcess[] | undefined> {
+  const controller = new AbortController();
+  const { signal } = controller;
   const snapshot = (async () => {
     const pids = await scopePids(controlGroup, SNAPSHOT_PID_LIMIT);
     if (!pids) return undefined;
-    const rows = await Promise.all(
-      pids.map(async (pid) => {
-        const status = await readFile(
-          `${procRoot}/${pid}/status`,
-          'utf8',
-        ).catch(() => undefined);
-        const name = status && /^Name:\s*(.*)$/m.exec(status)?.[1]?.trim();
-        const rssKiB = status && /^VmRSS:\s*(\d+)\s*kB/m.exec(status)?.[1];
-        // Kernel threads and exited processes have no resident size.
-        if (!name || !rssKiB) return undefined;
-        return {
-          pid: Number(pid),
-          name: name.slice(0, 64),
-          rssBytes: Number(rssKiB) * 1024,
-        };
-      }),
-    );
-    return rows
-      .filter((row): row is WorkloadScopeProcess => row !== undefined)
-      .sort((a, b) => b.rssBytes - a.rssBytes)
-      .slice(0, SNAPSHOT_TOP);
+    const rows: WorkloadScopeProcess[] = [];
+    for (
+      let offset = 0;
+      offset < pids.length && !signal.aborted;
+      offset += SNAPSHOT_READ_BATCH_SIZE
+    ) {
+      const batch = await Promise.all(
+        pids
+          .slice(offset, offset + SNAPSHOT_READ_BATCH_SIZE)
+          .map(async (pid) => {
+            const status = await readFile(`${procRoot}/${pid}/status`, {
+              encoding: 'utf8',
+              signal,
+            }).catch(() => undefined);
+            const startedAt = beginSyncWork();
+            try {
+              const name =
+                status && /^Name:\s*(.*)$/m.exec(status)?.[1]?.trim();
+              const rssKiB =
+                status && /^VmRSS:\s*(\d+)\s*kB/m.exec(status)?.[1];
+              if (!name || !rssKiB) return;
+              return {
+                pid: Number(pid),
+                name: name.slice(0, 64),
+                rssBytes: Number(rssKiB) * 1024,
+              };
+            } finally {
+              endSyncWork('workload.process-snapshot', startedAt);
+            }
+          }),
+      );
+      for (const row of batch) if (row) rows.push(row);
+    }
+    return rows.sort((a, b) => b.rssBytes - a.rssBytes).slice(0, SNAPSHOT_TOP);
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), SNAPSHOT_TIMEOUT_MS);
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(undefined);
+    }, SNAPSHOT_TIMEOUT_MS);
     timer.unref?.();
   });
   try {
@@ -916,17 +956,16 @@ export function setWorkloadTurnActive(
  * CAP_SYS_RESOURCE), so each poll raises every other process in the scope
  * to the engine's value plus COMMAND_OOM_SCORE_RAISE instead. A process the
  * same user owns may raise another's score. Processes the engine forks
- * after a poll inherit the engine's score until the next one (1 s); their
+ * after a poll inherit the engine's score until the next one; their
  * own children inherit the raised score. The holder is left alone, since
  * killing it frees nothing. A first failure stops further attempts for the
  * scope.
  */
 async function raiseCommandOomScores(
   entry: ActiveWorkload,
-  controlGroup: string,
+  pids: string[] | undefined,
 ): Promise<void> {
-  if (!entry.sessionId || entry.pid === undefined || entry.oomScoreRaiseFailed)
-    return;
+  if (!pids || entry.pid === undefined || entry.oomScoreRaiseFailed) return;
   const leader = String(entry.pid);
   const leaderScore = entry.engineOomScore ?? (await readOomScoreAdj(leader));
   if (leaderScore === undefined) return;
@@ -936,13 +975,15 @@ async function raiseCommandOomScores(
   );
   // An engine already at the kernel's maximum cannot be put behind anything.
   if (target <= leaderScore) return;
-  const pids = await scopePids(controlGroup, SNAPSHOT_PID_LIMIT);
-  if (!pids) return;
-  const raised = entry.oomScoreRaised ?? new Set<string>();
-  entry.oomScoreRaised = raised;
-  const present = new Set(pids);
-  for (const pid of raised) if (!present.has(pid)) raised.delete(pid);
-  for (const pid of pids) {
+  const raised = (entry.oomScoreRaised ??= new Set<string>());
+  if (entry.oomScoreCheckedPids !== pids) {
+    const present = new Set(pids);
+    for (const pid of raised) if (!present.has(pid)) raised.delete(pid);
+    entry.oomScoreCheckedPids = pids;
+  }
+  const count = Math.min(pids.length, SNAPSHOT_PID_LIMIT);
+  for (let index = 0; index < count; index++) {
+    const pid = pids[index];
     if (pid === leader || pid === entry.holder?.pid || raised.has(pid))
       continue;
     if (entry.holderLaunched && (await isHolderCommandLine(pid))) continue;
@@ -988,6 +1029,8 @@ function announceNotice(
 
 /** Points below the threshold a scope must fall to leave pressure. */
 const PRESSURE_EXIT_MARGIN_PERCENT = 5;
+const PRESSURE_QUIET_WINDOW_MS = 60_000;
+const QUIET_PRESSURE_POLL_MS = 5_000;
 
 function scopeKind(entry: ActiveWorkload): 'engine' | 'command' {
   return entry.sessionId ? 'engine' : 'command';
@@ -1012,10 +1055,27 @@ async function observePressure(
     typeof reading.maxBytes === 'number'
       ? reading.maxBytes
       : entry.memoryMaxBytes;
-  if (!memoryMaxBytes) return;
+  if (!memoryMaxBytes) {
+    entry.pressureQuietSince = undefined;
+    return;
+  }
   const thresholdPercent = limits?.pressurePercent ?? DEFAULT_PRESSURE_PERCENT;
   const workingSetBytes = reading.workingSetBytes ?? reading.currentBytes;
   const share = (workingSetBytes / memoryMaxBytes) * 100;
+  const exitPercent = thresholdPercent - PRESSURE_EXIT_MARGIN_PERCENT;
+  if (
+    !entry.pressure &&
+    (reading.currentBytes / memoryMaxBytes) * 100 < exitPercent
+  ) {
+    const now = clock.now();
+    entry.pressureQuietSince ??= now;
+    if (now - entry.pressureQuietSince >= PRESSURE_QUIET_WINDOW_MS)
+      entry.nextPressurePollAt = now + QUIET_PRESSURE_POLL_MS;
+  } else {
+    entry.pressureQuietSince = undefined;
+  }
+  if (!entry.pressure && share < thresholdPercent) return;
+  if (entry.pressure && share >= exitPercent) return;
   const context = {
     unit: entry.unit,
     ...(entry.sessionId ? { sessionId: entry.sessionId } : {}),
@@ -1026,7 +1086,6 @@ async function observePressure(
     ...(reading.memoryEvents ? { limitEvents: reading.memoryEvents.max } : {}),
   };
   if (!entry.pressure) {
-    if (share < thresholdPercent) return;
     const largest = await largestProcesses(controlGroup);
     entry.pressure = {
       since: new Date(clock.now()).toISOString(),
@@ -1055,7 +1114,6 @@ async function observePressure(
     });
     return;
   }
-  if (share >= thresholdPercent - PRESSURE_EXIT_MARGIN_PERCENT) return;
   const since = entry.pressure.since;
   entry.pressure = undefined;
   workloadScopeMemoryPressure.add(1, {
@@ -1123,7 +1181,7 @@ async function leaderAlive(entry: ActiveWorkload): Promise<boolean> {
 }
 
 /**
- * One pass over running scopes: record each scope's kernel OOM kill count,
+ * Record a running scope's kernel OOM kill count,
  * report a rise at once (reportLiveOomKills), track memory pressure, raise
  * an engine's commands' OOM scores, and announce kills inside a running
  * engine's scope to its listeners. Under `OOMPolicy=continue` the kernel
@@ -1131,71 +1189,128 @@ async function leaderAlive(entry: ActiveWorkload): Promise<boolean> {
  * running, so this is the only report of it besides the command's own
  * failure.
  */
-async function pollOomKills(): Promise<void> {
-  await Promise.allSettled(
-    [...active.values()].map(async (entry) => {
-      // A scope whose cleanup failed is being torn down: polling it would
-      // spawn systemctl for it every second.
-      if (entry.closing || entry.cleanup || entry.pid === undefined) return;
-      const controlGroup = await resolveControlGroup(entry);
-      if (!controlGroup) return;
-      await observeHolder(entry, controlGroup);
-      if (entry.sessionId) {
-        await updateEngineOomPolicy(entry);
-        updateOomdPreference(entry);
+async function pollScope(entry: ActiveWorkload): Promise<void> {
+  // A scope whose cleanup failed is being torn down: polling it would
+  // spawn systemctl for it every second.
+  if (entry.closing || entry.cleanup || entry.pid === undefined) return;
+  const controlGroup = await resolveControlGroup(entry);
+  if (!controlGroup || entry.closing || state !== 'ready') return;
+  if (entry.sessionId) {
+    const pids =
+      holderNeedsObservation(entry) || !entry.oomScoreRaiseFailed
+        ? await scopePids(controlGroup, Infinity, entry)
+        : undefined;
+    await observeHolder(entry, pids);
+    await updateEngineOomPolicy(entry);
+    updateOomdPreference(entry);
+    await raiseCommandOomScores(entry, pids).catch(() => {});
+  }
+  const directory = `${cgroupRoot}${controlGroup}`;
+  const events = await readScopeMemoryEvents(directory).catch(() => undefined);
+  if (entry.closing || state !== 'ready') return;
+  const oomKills = events?.oomKills;
+  const seenKills = entry.oomKillsPolled ?? 0;
+  if (oomKills !== undefined) entry.oomKillsPolled = oomKills;
+  if (oomKills !== undefined && oomKills > seenKills) {
+    entry.pressureQuietSince = undefined;
+    await reportLiveOomKills(
+      entry,
+      controlGroup,
+      oomKills,
+      oomKills - seenKills,
+    );
+  }
+  if (
+    clock.now() >= (entry.nextPressurePollAt ?? 0) ||
+    (oomKills !== undefined && oomKills > seenKills)
+  ) {
+    entry.nextPressurePollAt = undefined;
+    const thresholdPercent =
+      limits?.pressurePercent ?? DEFAULT_PRESSURE_PERCENT;
+    const reading = await readScopePressure(
+      directory,
+      thresholdPercent - PRESSURE_EXIT_MARGIN_PERCENT,
+      entry.memoryMaxBytes,
+    ).catch(() => undefined);
+    if (reading)
+      await observePressure(entry, controlGroup, {
+        ...reading,
+        memoryEvents: events?.memoryEvents,
+      });
+    else entry.pressureQuietSince = undefined;
+  }
+  if (entry.noticeListeners.size === 0) return;
+  if (oomKills === undefined || oomKills <= entry.oomKillsReported) return;
+  // A kill is a command's only once the engine is seen alive after it:
+  // a count waits one poll as pending, and the next poll that finds the
+  // exact engine alive announces that earlier count, while any newer
+  // kills wait in turn. Announcing at once could take the engine's own
+  // death (a poll landing between the kernel's kill and the exit reaching
+  // Station) for a command kill and hide it from the close-time verdict,
+  // which counts only unannounced kills. A steady stream of command kills
+  // is still announced, one poll behind.
+  const pending = entry.oomKillsPending;
+  if (pending === undefined || pending <= entry.oomKillsReported) {
+    entry.oomKillsPending = oomKills;
+    return;
+  }
+  if (entry.closing) return;
+  const alive = await leaderAlive(entry);
+  if (!alive || entry.closing) return;
+  const kill: ChildWorkloadOomKill = Object.freeze({
+    oomKills: pending,
+    newKills: pending - entry.oomKillsReported,
+    ...(entry.memoryMaxBytes === undefined
+      ? {}
+      : { memoryMaxBytes: entry.memoryMaxBytes }),
+  });
+  entry.oomKillsReported = pending;
+  entry.oomKillsPending = oomKills > pending ? oomKills : undefined;
+  // Already logged when first seen (reportLiveOomKills).
+  logger.debug('Workload OOM kill announced to its engine', {
+    unit: entry.unit,
+    ...kill,
+  });
+  announceNotice(entry, {
+    kind: 'oom-kill',
+    kill,
+    ...(entry.lastOomKillProcesses
+      ? { largestProcesses: entry.lastOomKillProcesses }
+      : {}),
+  });
+}
+
+// Bound filesystem requests and systemctl children in flight, and give ready
+// requests a turn between batches even when the probes resolve immediately.
+const MONITOR_BATCH_SIZE = 8;
+
+async function forEachMonitorBatch(
+  visit: (entry: ActiveWorkload) => Promise<void>,
+): Promise<void> {
+  const entries = [...active.values()];
+  for (
+    let offset = 0;
+    offset < entries.length && state === 'ready';
+    offset += MONITOR_BATCH_SIZE
+  ) {
+    const startedAt = beginSyncWork();
+    const pending: Promise<void>[] = [];
+    try {
+      const end = Math.min(offset + MONITOR_BATCH_SIZE, entries.length);
+      for (let index = offset; index < end; index++) {
+        const entry = entries[index];
+        if (active.get(entry.unit) === entry) pending.push(visit(entry));
       }
-      await raiseCommandOomScores(entry, controlGroup).catch(() => {});
-      const reading = await readScope(controlGroup);
-      const oomKills = reading?.oomKills;
-      const seenKills = entry.oomKillsPolled ?? 0;
-      if (oomKills !== undefined) entry.oomKillsPolled = oomKills;
-      if (oomKills !== undefined && oomKills > seenKills)
-        await reportLiveOomKills(
-          entry,
-          controlGroup,
-          oomKills,
-          oomKills - seenKills,
-        );
-      if (reading) await observePressure(entry, controlGroup, reading);
-      if (entry.noticeListeners.size === 0) return;
-      if (oomKills === undefined || oomKills <= entry.oomKillsReported) return;
-      // A kill is a command's only once the engine is seen alive after it:
-      // a count waits one poll as pending, and the next poll that finds the
-      // exact engine alive announces that earlier count, while any newer
-      // kills wait in turn. Announcing at once could take the engine's own
-      // death (a poll landing between the kernel's kill and the exit reaching
-      // Station) for a command kill and hide it from the close-time verdict,
-      // which counts only unannounced kills. A steady stream of command kills
-      // is still announced, one poll behind.
-      const pending = entry.oomKillsPending;
-      if (pending === undefined || pending <= entry.oomKillsReported) {
-        entry.oomKillsPending = oomKills;
-        return;
-      }
-      if (entry.closing || !(await leaderAlive(entry))) return;
-      const kill: ChildWorkloadOomKill = Object.freeze({
-        oomKills: pending,
-        newKills: pending - entry.oomKillsReported,
-        ...(entry.memoryMaxBytes === undefined
-          ? {}
-          : { memoryMaxBytes: entry.memoryMaxBytes }),
-      });
-      entry.oomKillsReported = pending;
-      entry.oomKillsPending = oomKills > pending ? oomKills : undefined;
-      // Already logged when first seen (reportLiveOomKills).
-      logger.debug('Workload OOM kill announced to its engine', {
-        unit: entry.unit,
-        ...kill,
-      });
-      announceNotice(entry, {
-        kind: 'oom-kill',
-        kill,
-        ...(entry.lastOomKillProcesses
-          ? { largestProcesses: entry.lastOomKillProcesses }
-          : {}),
-      });
-    }),
-  );
+    } finally {
+      endSyncWork('workload.monitor', startedAt);
+    }
+    await Promise.allSettled(pending);
+    if (offset + MONITOR_BATCH_SIZE < entries.length) await yieldToEventLoop();
+  }
+}
+
+function pollOomKills(): Promise<void> {
+  return forEachMonitorBatch(pollScope);
 }
 
 /**
@@ -1207,29 +1322,30 @@ async function monitorPass(): Promise<void> {
   const now = clock.now();
   // MCP transports report close only after inherited stdio pipes close.
   // Observe leader identity independently so retained pipes cannot hide exit.
-  await Promise.allSettled(
-    [...active.values()].map(async (entry) => {
-      if (entry.pid === undefined || entry.closing) return;
-      if (entry.cleanup && now < entry.cleanup.nextAttemptAt) return;
-      const owner = await probeExactProcessIdentityAsync(entry.pid);
-      if (
-        owner.state === 'dead' ||
-        (owner.state === 'exact' &&
-          entry.birth &&
-          owner.identity.start !== entry.birth)
-      )
-        await closeScope(entry, 'monitor');
-    }),
-  );
+  await forEachMonitorBatch(async (entry) => {
+    if (entry.pid === undefined || entry.closing) return;
+    if (entry.cleanup && now < entry.cleanup.nextAttemptAt) return;
+    const owner = await probeExactProcessIdentityAsync(entry.pid);
+    if (
+      owner.state === 'dead' ||
+      (owner.state === 'exact' &&
+        entry.birth &&
+        owner.identity.start !== entry.birth)
+    )
+      await closeScope(entry, 'monitor');
+  });
 }
 
 function monitorLeaders(): void {
   if (!monitorEnabled || monitor || state !== 'ready' || active.size === 0)
     return;
   monitor = setTimeout(async () => {
-    await monitorPass();
-    monitor = undefined;
-    monitorLeaders();
+    try {
+      await monitorPass();
+    } finally {
+      monitor = undefined;
+      monitorLeaders();
+    }
   }, 1000);
   monitor.unref();
 }
@@ -1612,60 +1728,67 @@ async function closeScope(
       if (properties.ActiveState === 'failed')
         await runManager(['reset-failed', entry.unit]);
     }
-    const finiteCounter = (value: string | undefined) => {
-      const parsed = Number(value);
-      return value !== undefined && Number.isSafeInteger(parsed) && parsed >= 0
-        ? parsed
-        : undefined;
-    };
-    const systemdResult = properties.Result ?? 'unavailable';
-    // A scope systemd collected before this read (a terminal whose shell
-    // exited on hangup; command scopes have no holder) keeps what the last
-    // poll saw, labelled so: a kill in its final second can be missing.
-    const recordedKills = oomKills ?? entry.oomKillsPolled;
-    const outcome = {
-      unit: entry.unit,
-      pid: entry.pid,
-      // A process in the scope was OOM-killed. Whether that was the engine
-      // (it died) or a command (it survived) is the engine adapter's verdict,
-      // so the record names only what the kernel did.
-      result: (recordedKills ?? 0) > 0 ? 'oom-kill-in-scope' : systemdResult,
-      systemdResult,
-      ...(recordedKills === undefined
-        ? {}
-        : {
-            oomKills: recordedKills,
-            oomKillsSource:
-              oomKills === undefined
-                ? ('last-poll' as const)
-                : ('close' as const),
-          }),
-      memoryPeakBytes: finiteCounter(properties.MemoryPeak),
-      cpuUsageNSec: finiteCounter(properties.CPUUsageNSec),
-    };
-    // Kills no poll saw while the scope ran: at or just before its end.
-    const closeKills =
-      oomKills === undefined ? 0 : oomKills - (entry.oomKillsPolled ?? 0);
-    if (closeKills > 0)
-      workloadScopeOomKills.add(closeKills, {
-        source: 'close',
-        scope_kind: scopeKind(entry),
+    const startedAt = beginSyncWork();
+    try {
+      const finiteCounter = (value: string | undefined) => {
+        const parsed = Number(value);
+        return value !== undefined &&
+          Number.isSafeInteger(parsed) &&
+          parsed >= 0
+          ? parsed
+          : undefined;
+      };
+      const systemdResult = properties.Result ?? 'unavailable';
+      // A scope systemd collected before this read (a terminal whose shell
+      // exited on hangup; command scopes have no holder) keeps what the last
+      // poll saw, labelled so: a kill after the last poll can be missing.
+      const recordedKills = oomKills ?? entry.oomKillsPolled;
+      const outcome = {
+        unit: entry.unit,
+        pid: entry.pid,
+        // A process in the scope was OOM-killed. Whether that was the engine
+        // (it died) or a command (it survived) is the engine adapter's verdict,
+        // so the record names only what the kernel did.
+        result: (recordedKills ?? 0) > 0 ? 'oom-kill-in-scope' : systemdResult,
+        systemdResult,
+        ...(recordedKills === undefined
+          ? {}
+          : {
+              oomKills: recordedKills,
+              oomKillsSource:
+                oomKills === undefined
+                  ? ('last-poll' as const)
+                  : ('close' as const),
+            }),
+        memoryPeakBytes: finiteCounter(properties.MemoryPeak),
+        cpuUsageNSec: finiteCounter(properties.CPUUsageNSec),
+      };
+      // Kills no poll saw while the scope ran: at or just before its end.
+      const closeKills =
+        oomKills === undefined ? 0 : oomKills - (entry.oomKillsPolled ?? 0);
+      if (closeKills > 0)
+        workloadScopeOomKills.add(closeKills, {
+          source: 'close',
+          scope_kind: scopeKind(entry),
+        });
+      recent.push(outcome);
+      if (recent.length > 64) recent.shift();
+      const failedAttempts = entry.cleanup?.attempts;
+      logger.info('Workload scope settled', {
+        ...outcome,
+        ...(failedAttempts ? { failedCleanupAttempts: failedAttempts } : {}),
       });
-    recent.push(outcome);
-    if (recent.length > 64) recent.shift();
-    const failedAttempts = entry.cleanup?.attempts;
-    logger.info('Workload scope settled', {
-      ...outcome,
-      ...(failedAttempts ? { failedCleanupAttempts: failedAttempts } : {}),
-    });
-    entry.cleanup = undefined;
-    active.delete(entry.unit);
-    abandoned.delete(entry.unit);
-    workloadScopeCleanupAttempts.add(1, {
-      outcome: 'settled',
-      error_kind: 'none',
-      trigger,
-    });
+      entry.cleanup = undefined;
+      active.delete(entry.unit);
+      abandoned.delete(entry.unit);
+      workloadScopeCleanupAttempts.add(1, {
+        outcome: 'settled',
+        error_kind: 'none',
+        trigger,
+      });
+    } finally {
+      endSyncWork('workload.scope-settlement', startedAt);
+    }
   })().catch((error: unknown) => {
     entry.observed?.(undefined);
     entry.closing = undefined;

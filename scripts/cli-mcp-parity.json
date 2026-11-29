@@ -15,6 +15,11 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "project-parallel-writer-policy": {
+      "route": "GET /config/app",
+      "cli": ["config get"],
+      "tools": ["get_config"]
+    },
     "storage report": {
       "route": "GET /api/diagnostics/storage",
       "cli": ["storage"],
@@ -1084,6 +1089,10 @@
     "tasks show-turn": {
       "missing": 4287,
       "want": "Task_show_turn"
+    },
+    "telemetry confirm": {
+      "exempt": "person-only",
+      "reason": "Product usage sharing requires a person's choice through the authenticated configuration API."
     },
     "telemetry producers": {
       "exempt": "person-only",
