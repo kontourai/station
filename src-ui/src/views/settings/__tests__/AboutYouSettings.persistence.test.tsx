@@ -27,6 +27,11 @@ const { trackTempDirs } = await import(
 const { ConfigLoader } = await import(serverModule('domain/config-loader.js'));
 
 import { AboutYouSettings } from '../AboutYouSettings';
+import { resetAboutYouWritesForTests } from '../about-you-writes';
+
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 
 const makeTempDir = trackTempDirs();
 
@@ -58,6 +63,7 @@ beforeEach(async () => {
     watchFiles: false,
   });
   await loader.loadAppConfig();
+  resetAboutYouWritesForTests();
   _setApiBase('http://station.test');
   puts = [];
   hold = false;
@@ -96,16 +102,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(): QueryClient {
+function mount() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  render(
+  const tree = (
     <QueryClientProvider client={client}>
       <AboutYouSettings />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return client;
+  let view = render(tree);
+  return {
+    client,
+    // Leaving Settings and coming back: the same QueryClient, a new mount.
+    leave: () => view.unmount(),
+    back: () => {
+      view = render(tree);
+    },
+  };
 }
 const radio = (name: string) =>
   screen.getByRole('radio', { name }) as HTMLInputElement;
@@ -268,5 +282,67 @@ describe('About you › what stays on disk', () => {
     expect(radio('Engineer').matches(':disabled')).toBe(true);
     await waitFor(() => expect(radio('Researcher').checked).toBe(true));
     expect(radio('Engineer').matches(':disabled')).toBe(false);
+  });
+
+  test('the last choice wins across leaving Settings and coming back with a write still out', async () => {
+    const view = mount();
+    await waitFor(() =>
+      expect(radio('Researcher').matches(':disabled')).toBe(false),
+    );
+    hold = true;
+    pick('Researcher');
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    view.leave();
+    view.back();
+    await waitFor(() =>
+      expect(radio('Researcher').matches(':disabled')).toBe(false),
+    );
+    // The choice still out is what the row shows, and it is not "Saved" yet.
+    expect(radio('Researcher').checked).toBe(true);
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(screen.getByText('Saving…')).toBeTruthy();
+
+    pick('Engineer');
+    // The new mount does not send past the write already out.
+    expect(puts).toHaveLength(1);
+
+    puts[0].release();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    puts[1].release();
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(await persisted()).toEqual({ role: 'engineer' });
+    expect(radio('Engineer').checked).toBe(true);
+  });
+
+  test('a refused write still out when Settings was left puts the saved answers back on return', async () => {
+    await loader.updateAppConfig({ userProfile: { role: 'manager' } });
+    const view = mount();
+    await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
+    hold = true;
+    pick('Engineer');
+    await waitFor(() => expect(puts).toHaveLength(1));
+    view.leave();
+    view.back();
+    puts[0].fail();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Your saved answers are unchanged.',
+    );
+    expect(radio('Manager or lead').checked).toBe(true);
+    expect(radio('Engineer').checked).toBe(false);
+    expect(await persisted()).toEqual({ role: 'manager' });
+  });
+
+  test('coming back after a finished write shows the saved answer, not an older read', async () => {
+    const view = mount();
+    await waitFor(() =>
+      expect(radio('Researcher').matches(':disabled')).toBe(false),
+    );
+    pick('Researcher');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    view.leave();
+    view.back();
+    await waitFor(() => expect(radio('Researcher').checked).toBe(true));
+    expect(await persisted()).toEqual({ role: 'researcher' });
   });
 });

@@ -1,4 +1,3 @@
-import type { UserProfileSettings } from '@kontourai/station-contracts/user-profile';
 import {
   buildUserProfileContextBlock,
   USER_PROFILE_COMFORT_LABELS,
@@ -6,24 +5,24 @@ import {
   USER_PROFILE_ENGINE_REACH_NOTE,
   USER_PROFILE_ROLE_LABELS,
   USER_PROFILE_ROLES,
-  type UserProfileComfort,
-  type UserProfileRole,
 } from '@kontourai/station-contracts/user-profile';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
-import { useConfig, useConfigActions } from '../../contexts/ConfigContext';
+import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useConfigActions,
+  useConfigSnapshot,
+} from '../../contexts/ConfigContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import './AboutYouSettings.css';
+import {
+  type AboutYouProfile,
+  aboutYouWritesFor,
+  isEmptyProfile,
+  profileOf,
+} from './about-you-writes';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsRow } from './settings-catalog';
-
-type Profile = { role?: UserProfileRole; comfort?: UserProfileComfort };
-
-const profileOf = (stored: UserProfileSettings | undefined): Profile => ({
-  ...(stored?.role ? { role: stored.role } : {}),
-  ...(stored?.comfort ? { comfort: stored.comfort } : {}),
-});
-const isEmpty = (profile: Profile) => !profile.role && !profile.comfort;
 
 /**
  * About you: two optional questions whose answers Station adds to the context
@@ -33,34 +32,32 @@ const isEmpty = (profile: Profile) => !profile.role && !profile.comfort;
  * choice cannot be unpicked, so "Clear answers" removes the field (the config
  * route's `null` clear signal), which adds nothing to chats.
  *
- * Writes go one at a time, in the order they were chosen, and a choice made
- * while one is in flight replaces the waiting one (every write carries the
- * whole profile, so the last choice is the one that stays on disk). "Saved"
- * appears only when the latest choice is durable. When a write fails the
- * radios go back to what is stored, so the screen never claims an answer the
- * Station does not hold.
+ * Writes go through one owner per Station (`about-you-writes.ts`) that lives
+ * outside this component, so leaving Settings and coming back cannot start a
+ * second queue beside a write still in flight. It sends them one at a time, in
+ * the order chosen; a choice made while one is in flight replaces the waiting
+ * one (every write carries the whole profile, so the last choice is the one
+ * that stays on disk). "Saved" appears only when the latest choice is durable.
+ * When a write fails the radios go back to what is stored, so the screen never
+ * claims an answer the Station does not hold.
  *
  * The honesty rules hold where they always did: nothing is preselected, an
  * unanswered question writes nothing into the context, the preview is the exact
  * block the server injects, and the reach (Station's own engine only) is stated.
  */
 export function AboutYouSettings() {
-  const config = useConfig();
+  const { config, dataUpdatedAt } = useConfigSnapshot();
   const { updateConfig } = useConfigActions();
-  // What the Station holds, as far as this screen knows: the settled config,
-  // moved forward by each write that succeeded.
-  const [stored, setStored] = useState<Profile>(() =>
-    profileOf(config?.userProfile),
+  const { apiBase } = useApiBase();
+  const owner = aboutYouWritesFor(apiBase);
+  // The most recent screen's writer is the one the owner keeps.
+  useEffect(() => {
+    owner.setWriter((profile) => updateConfig({ userProfile: profile }));
+  });
+  const { shown, stored, status, error } = useSyncExternalStore(
+    owner.subscribe,
+    owner.getSnapshot,
   );
-  // What the radios show: the latest choice while writes are outstanding.
-  const [shown, setShown] = useState<Profile>(stored);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
-    'idle',
-  );
-  const [error, setError] = useState<string | null>(null);
-  const writing = useRef(false);
-  const waiting = useRef<Profile | null>(null);
-  const storedRef = useRef(stored);
   const row = settingsRow('about-you');
   const { role, comfort } = shown;
   const preview = buildUserProfileContextBlock({ role, comfort });
@@ -68,50 +65,22 @@ export function AboutYouSettings() {
   const settledRole = config?.userProfile?.role;
   const settledComfort = config?.userProfile?.comfort;
 
-  // The config can arrive after this mounts, or change from elsewhere. Adopt
-  // it only while no write of ours is outstanding, so it never undoes a choice.
+  // The config can arrive after this mounts, or change from elsewhere. The
+  // owner takes it only while no write of ours is outstanding.
   useEffect(() => {
-    if (!loaded || writing.current || waiting.current) return;
-    const next = profileOf({ role: settledRole, comfort: settledComfort });
-    storedRef.current = next;
-    setStored(next);
-    setShown(next);
-  }, [loaded, settledRole, settledComfort]);
+    if (!loaded) return;
+    owner.adopt(
+      profileOf({ role: settledRole, comfort: settledComfort }),
+      dataUpdatedAt,
+    );
+  }, [owner, loaded, settledRole, settledComfort, dataUpdatedAt]);
 
-  const drain = async () => {
-    if (writing.current) return;
-    writing.current = true;
-    setState('saving');
-    setError(null);
-    try {
-      while (waiting.current) {
-        const next = waiting.current;
-        waiting.current = null;
-        try {
-          // `null` is the route's clear signal: it removes the field.
-          await updateConfig({ userProfile: isEmpty(next) ? null : next });
-          storedRef.current = next;
-          setStored(next);
-        } catch (failure) {
-          if (waiting.current) continue; // the next write carries the whole profile
-          setShown(storedRef.current);
-          setState('error');
-          setError(
-            `Station could not save your answers: ${describeStationFailure(failure).body}`,
-          );
-          return;
-        }
-      }
-      setState('saved');
-    } finally {
-      writing.current = false;
-    }
-  };
-  const choose = (next: Profile) => {
-    setShown(next);
-    waiting.current = next;
-    void drain();
-  };
+  const choose = (next: AboutYouProfile) =>
+    owner.choose(
+      next,
+      (failure) =>
+        `Station could not save your answers: ${describeStationFailure(failure).body}`,
+    );
 
   return (
     <fieldset
@@ -193,12 +162,12 @@ export function AboutYouSettings() {
       )}
       <p className="about-you__reach">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
       <div className="about-you__status" role="status">
-        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}
+        {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
       </div>
       {error ? (
         <p role="alert" className="about-you__error">
           {error}{' '}
-          {isEmpty(stored)
+          {isEmptyProfile(stored)
             ? 'Nothing was saved.'
             : 'Your saved answers are unchanged.'}
         </p>

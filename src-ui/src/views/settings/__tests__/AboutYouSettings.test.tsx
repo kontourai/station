@@ -15,14 +15,20 @@ const config = vi.hoisted(() => ({
   current: undefined as unknown,
   updateConfig: vi.fn(),
 }));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 vi.mock('../../../contexts/ConfigContext', () => ({
   useConfig: () => config.current,
+  useConfigSnapshot: () => ({ config: config.current, dataUpdatedAt: 1 }),
   useConfigActions: () => ({ updateConfig: config.updateConfig }),
 }));
 
+import { resetAboutYouWritesForTests } from '../about-you-writes';
 import { AboutYouSettings } from '../AboutYouSettings';
 
 beforeEach(() => {
+  resetAboutYouWritesForTests();
   config.current = {};
   config.updateConfig.mockReset();
   config.updateConfig.mockResolvedValue(undefined);
