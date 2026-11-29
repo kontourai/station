@@ -154,10 +154,11 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  /* A narrow field shows the whole path on more lines, not its first half. */
+  /* A narrow field cuts a long path from its start, so the folder name at
+     the end stays in view (`…codemarketing-site`). */
   .path-autocomplete__path {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    direction: rtl;
+    text-align: left;
   }
   .path-autocomplete__dropdown {
     position: static;

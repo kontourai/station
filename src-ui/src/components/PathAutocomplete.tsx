@@ -636,7 +636,7 @@ export function PathAutocomplete({
                   )}
                 </span>
                 <span className="path-autocomplete__path">
-                  {suggestion.path}
+                  <bdi>{suggestion.path}</bdi>
                 </span>
               </span>
             </button>

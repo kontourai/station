@@ -6,7 +6,6 @@ import {
   looksLikeGitUrl,
   looksLikeWorkspacePath,
   normalizeWorkingDirectory,
-  repositoryNameFromUrl,
 } from '../project-form-utils';
 
 describe('project-form-utils path handling', () => {
@@ -90,21 +89,19 @@ describe('clone source handling', () => {
     expect(looksLikeGitUrl(source)).toBe(false);
   });
 
-  test('the repository name is the last segment without .git', () => {
-    expect(repositoryNameFromUrl('https://github.com/acme/notes-api.git')).toBe(
-      'notes-api',
-    );
-    expect(repositoryNameFromUrl('git@github.com:acme/notes-api.git')).toBe(
-      'notes-api',
-    );
-    expect(repositoryNameFromUrl('C:\\mirrors\\notes-api.git')).toBe(
-      'notes-api',
-    );
-    expect(repositoryNameFromUrl('https://github.com/acme/notes-api/')).toBe(
-      'notes-api',
-    );
-    expect(repositoryNameFromUrl('')).toBe('');
-  });
+  test.each([
+    ['https://github.com/acme/notes-api.git', 'Notes API'],
+    ['git@github.com:acme/notes-api.git', 'Notes API'],
+    ['C:\\mirrors\\notes-api.git', 'Notes API'],
+    ['https://github.com/acme/notes-api/', 'Notes API'],
+    ['https://github.com/acme/marketing-site.GIT', 'Marketing Site'],
+    ['', ''],
+  ])(
+    'the project name taken from %j is %j (the last segment, without .git)',
+    (source, name) => {
+      expect(inferProjectNameFromRepositoryUrl(source)).toBe(name);
+    },
+  );
 
   test('the suggested project name is spelled like a folder name', () => {
     expect(

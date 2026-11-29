@@ -29,7 +29,7 @@ function useSettledDirectory(
 }
 
 /** What the server said about the folder in the field. */
-export type FolderDetection =
+type FolderDetection =
   /** No folder is chosen, or this source does not ask. */
   | { state: 'idle' }
   /** Still typing, or the question is out. Nothing is claimed. */

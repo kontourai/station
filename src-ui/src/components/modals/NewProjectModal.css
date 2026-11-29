@@ -234,7 +234,9 @@
        overlay's definite content height; min-height:0 then lets the form's
        plain wrapper become the one bounded scrollport. */
     height: auto;
-    max-height: calc(100% - 2.5rem);
+    /* The shared mobile surface sets `max-height: 100% !important`; the sheet
+       keeps a gap above it so the screen underneath still shows. */
+    max-height: calc(100% - 2.5rem) !important;
     min-height: 0;
     overflow: hidden;
     padding: 1.1rem;

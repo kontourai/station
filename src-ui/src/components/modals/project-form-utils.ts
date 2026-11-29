@@ -132,7 +132,7 @@ export function looksLikeGitUrl(value: string): boolean {
 }
 
 /** The repository's own name in a clone source (`notes-api` for `…/notes-api.git`). */
-export function repositoryNameFromUrl(value: string): string {
+function repositoryNameFromUrl(value: string): string {
   const leaf = value
     .trim()
     .replace(/[\\/]+$/, '')
