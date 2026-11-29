@@ -1414,7 +1414,6 @@ export class StationRuntime {
       }) ?? false
     );
   }
-  private stationInstructionsPreview?: FeaturePreviewSelector;
   private coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   /**
@@ -2097,12 +2096,6 @@ export class StationRuntime {
         label: 'OpenCode native engine',
         description:
           'Run new OpenCode chats as their own engine: OpenCode 2 over its own local server where Station verified its API, otherwise over ACP as today. Existing chats keep their engine.',
-      });
-      this.stationInstructionsPreview = this.featurePreviews.bind({
-        id: 'station-orchestration-instructions',
-        label: 'Station orchestration instructions',
-        description:
-          'Tell Agents on Claude, Codex and ACP engines when and how to use Station orchestration tools such as delegate_task. Adds a few thousand characters to the first turn or system prompt of each new Session.',
       });
       if (
         !isHostedTenantExecutionRequired() &&
@@ -4831,11 +4824,6 @@ export class StationRuntime {
                   : undefined,
             );
           },
-          stationInstructionsEnabled: () =>
-            this.stationInstructionsPreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) ?? false,
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
           stationControlCallerRecords: () =>

@@ -870,10 +870,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       );
       // The composed session resolver asks the same admission question for
       // the instructions' families line.
-      await subject.featurePreviews.setEnabled(
-        'station-orchestration-instructions',
-        true,
-      );
       const instructions = async () => {
         const resolved =
           await subject.orchestrationService.options.resolveSessionAgent({
@@ -954,10 +950,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as any;
     await subject.featurePreviews.setEnabled(
       'codex-bound-browser-device-tools',
-      true,
-    );
-    await subject.featurePreviews.setEnabled(
-      'station-orchestration-instructions',
       true,
     );
     const adapter = subject.codexAdapter;
