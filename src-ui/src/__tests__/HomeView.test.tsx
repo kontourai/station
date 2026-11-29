@@ -219,6 +219,8 @@ vi.mock('../contexts/open-chats-store', async () => {
 });
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // The first-run start asks whether Station can record a default for new chats.
+  useNewChatDefaultCapability: () => ({ data: false }),
   useGitStatusQuery: () => ({ data: undefined, isLoading: false }),
   useSessionInventoryQuery: () => ({ data: undefined, isLoading: false }),
   // #4695: a live Session row reads its agent-reported plan; none here.
