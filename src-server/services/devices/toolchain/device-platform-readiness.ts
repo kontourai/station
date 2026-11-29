@@ -47,23 +47,42 @@ function defaultDeps(): PlatformProbeDeps {
   };
 }
 
-function androidSdkRoot(deps: PlatformProbeDeps): string | undefined {
+/**
+ * Where this host's Android SDK is: `ANDROID_HOME`, `ANDROID_SDK_ROOT`, then
+ * Android Studio's default location. The readiness probe and the device hub
+ * both read this, so a host reported ready is one the hub can use.
+ */
+export function findAndroidSdkRoot(
+  deps: Pick<PlatformProbeDeps, 'platform' | 'env' | 'exists'> & {
+    homeDir: string | undefined;
+  },
+): string | undefined {
+  const { env, homeDir, platform } = deps;
+  const localAppData =
+    env.LOCALAPPDATA ??
+    (homeDir ? join(homeDir, 'AppData', 'Local') : undefined);
+  const studioDefault =
+    platform === 'win32'
+      ? localAppData
+        ? join(localAppData, 'Android', 'Sdk')
+        : undefined
+      : homeDir
+        ? platform === 'darwin'
+          ? join(homeDir, 'Library', 'Android', 'sdk')
+          : join(homeDir, 'Android', 'Sdk')
+        : undefined;
   const candidates = [
-    deps.env.ANDROID_HOME,
-    deps.env.ANDROID_SDK_ROOT,
-    deps.platform === 'darwin'
-      ? join(deps.homeDir, 'Library', 'Android', 'sdk')
-      : deps.platform === 'win32'
-        ? join(
-            deps.env.LOCALAPPDATA ?? join(deps.homeDir, 'AppData', 'Local'),
-            'Android',
-            'Sdk',
-          )
-        : join(deps.homeDir, 'Android', 'Sdk'),
+    env.ANDROID_HOME,
+    env.ANDROID_SDK_ROOT,
+    studioDefault,
   ].filter(
     (value): value is string => typeof value === 'string' && value !== '',
   );
   return candidates.find((root) => deps.exists(root));
+}
+
+function androidSdkRoot(deps: PlatformProbeDeps): string | undefined {
+  return findAndroidSdkRoot(deps);
 }
 
 export async function probeDevicePlatforms(

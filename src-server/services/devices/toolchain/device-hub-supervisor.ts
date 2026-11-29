@@ -30,8 +30,8 @@
  *   `crashed` and restarts stop until a person starts it again.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { DeviceHubProcessState } from '@kontourai/station-contracts/device-toolchain';
 import { errorMessage } from '../../../utils/error-message.js';
@@ -53,6 +53,7 @@ import {
   killOwnedHubHelper,
   readHubHelpers,
 } from './device-hub-helpers.js';
+import { findAndroidSdkRoot } from './device-platform-readiness.js';
 import {
   type DeviceToolRuntime,
   type DeviceToolRuntimeOptions,
@@ -96,11 +97,37 @@ export const HUB_ENV_ALLOWLIST: readonly string[] = [
 
 export function deviceHubEnvironment(
   source: NodeJS.ProcessEnv = process.env,
+  options: {
+    platform?: NodeJS.Platform;
+    exists?: (path: string) => boolean;
+  } = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of HUB_ENV_ALLOWLIST) {
     const value = source[key];
     if (value !== undefined) env[key] = value;
+  }
+  // The hub finds adb and the emulator through ANDROID_HOME and PATH. Station
+  // started from a desktop launcher or service often has neither, while the
+  // readiness probe still finds the SDK at Android Studio's default location
+  // and reports Android ready. Give the hub that same SDK (SSH device hosts
+  // already do this in their launch script). An environment that names an
+  // SDK is passed through unchanged, PATH included.
+  if (env.ANDROID_HOME || env.ANDROID_SDK_ROOT) return env;
+  const platform = options.platform ?? process.platform;
+  const sdk = findAndroidSdkRoot({
+    platform,
+    env: source,
+    homeDir: platform === 'win32' ? source.USERPROFILE : source.HOME,
+    exists: options.exists ?? existsSync,
+  });
+  if (sdk) {
+    env.ANDROID_HOME = sdk;
+    const dirs = [join(sdk, 'platform-tools'), join(sdk, 'emulator')];
+    const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+    env.PATH = [...dirs.filter((dir) => !path.includes(dir)), ...path].join(
+      delimiter,
+    );
   }
   return env;
 }

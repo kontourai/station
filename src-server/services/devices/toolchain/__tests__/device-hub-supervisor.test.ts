@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { HubHelper } from '../device-hub-helpers.js';
@@ -234,6 +234,37 @@ describe('device hub supervisor', () => {
     // Station's own requests carry the same per-launch secret.
     expect(connection.headers).toEqual({ 'x-station-hub-secret': secret });
     expect(deviceHubEnvironment({ STATION_TOKEN: 'x' })).toEqual({});
+  });
+
+  test('the hub gets the Android SDK at its default location when no variable names it', () => {
+    const sdk = join('/home/me', 'Android', 'Sdk');
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me' },
+      { platform: 'linux', exists: (path) => path === sdk },
+    );
+    expect(env.ANDROID_HOME).toBe(sdk);
+    expect(env.PATH).toBe(
+      [join(sdk, 'platform-tools'), join(sdk, 'emulator'), '/usr/bin'].join(
+        delimiter,
+      ),
+    );
+  });
+
+  test('an environment that names an SDK passes through unchanged, and nothing is added without one', () => {
+    const source = {
+      PATH: '/usr/bin',
+      HOME: '/home/me',
+      ANDROID_SDK_ROOT: '/opt/sdk',
+    };
+    expect(
+      deviceHubEnvironment(source, { platform: 'linux', exists: () => true }),
+    ).toEqual(source);
+    expect(
+      deviceHubEnvironment(
+        { PATH: '/usr/bin', HOME: '/home/me' },
+        { platform: 'linux', exists: () => false },
+      ),
+    ).toEqual({ PATH: '/usr/bin', HOME: '/home/me' });
   });
 
   test('each launch gets a fresh secret', async () => {

@@ -12,7 +12,9 @@ Limits, refusal codes, the single-frame API and evidence live in the
 
 1. Use a personal Station. Hosted Stations do not offer devices.
 2. On the device host, install Xcode with a simulator runtime (iOS) or the
-   Android SDK with an emulator image (Android).
+   Android SDK with an emulator image (Android). Station uses the SDK named
+   by `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or else Android Studio's default
+   location (`~/Android/Sdk` on Linux, `~/Library/Android/sdk` on macOS).
 3. Open **Device** and follow setup to turn on Station's device helper.
    Station installs it with its own bundled Node.js and npm, so a current
    Station needs no separate Node.js installation. If an install fails, setup
