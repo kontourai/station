@@ -9,39 +9,43 @@
   gap: var(--k-space-3);
 }
 
-/* Console Kit's `.status` is a tone block; beside a title it stays compact. */
-.automation-page__status {
+/* The list's dot and word, in a pill beside the title. */
+.automation-pill {
   display: inline-flex;
-  min-width: 0;
-  font-size: var(--k-text-sm);
-}
-
-/* Station's own pause: the reason on the left, the one step on the right. */
-.automation-page__paused {
-  display: flex;
   align-items: center;
-  gap: var(--k-space-3);
-  margin-bottom: var(--k-space-4);
-  padding: var(--k-space-3) var(--k-space-4);
-  border: 1px solid var(--k-negative);
-  border-radius: var(--k-radius-md);
-  background: var(--k-negative-soft);
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: 999px;
+  background: var(--k-panel);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
 }
 
-.automation-page__paused-glyph {
-  display: inline-flex;
-  align-self: flex-start;
-  color: var(--k-negative);
+.automation-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--k-positive);
 }
 
-.automation-page__paused-text {
-  flex: 1 1 auto;
-  min-width: 0;
+.automation-pill--active {
+  border-color: var(--k-positive);
+  color: var(--k-positive);
 }
 
-.automation-page__paused-text p {
-  margin: var(--k-space-1) 0 0;
-  overflow-wrap: anywhere;
+.automation-pill--running .automation-pill__dot {
+  background: var(--k-active);
+}
+
+.automation-pill--paused .automation-pill__dot {
+  border: 1.5px solid var(--k-text-muted);
+  background: transparent;
+}
+
+.automation-pill--done .automation-pill__dot,
+.automation-pill--missed .automation-pill__dot {
+  background: var(--k-text-muted);
 }
 
 .automation-page__grid {
@@ -219,14 +223,28 @@ p.automation-page__muted {
 
 /* ── Delete ── */
 
+/* The message is the dialog's own ink; the hint is secondary and never larger. */
 .delete-automation__hint {
   margin: var(--k-space-2) 0 0;
   color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
-/* Pause instead leads the footer; Cancel and Delete stay at its end. */
+/* Pause instead leads the footer; Cancel and Delete stay at its end. When the
+   row does not fit, Pause instead takes a row of its own above them. */
+.delete-automation .station-dialog__footer {
+  flex-wrap: wrap;
+}
+
 .delete-automation__pause {
   margin-inline-end: auto;
+}
+
+@media (max-width: 480px) {
+  .delete-automation__pause {
+    flex: 1 0 100%;
+    margin-inline-end: 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -234,43 +252,71 @@ p.automation-page__muted {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .automation-page__paused {
-    flex-wrap: wrap;
-  }
-
-  .automation-page__paused-text {
-    flex-basis: calc(100% - 2.5rem);
-  }
-
-  .automation-page__next {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .automation-strip--page .automations-strip__cell {
     width: 0.875rem;
     height: 1.5rem;
   }
+}
 
-  /* A run reads as a card: when and outcome on the first line, the reason
-     and the link below it. */
+@media (max-width: 760px) {
+  /* The run is one tap: the whole row opens its chat, with a chevron in
+     place of the words. */
   .automation-page__run {
+    position: relative;
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
     row-gap: var(--k-space-1);
   }
 
-  .automation-page__run-what {
-    grid-column: 2 / -1;
-    grid-row: 2;
-  }
-
-  .automation-page__run-length {
-    grid-column: 3;
+  .automation-page__run-glyph {
     grid-row: 1;
   }
 
+  .automation-page__run-when {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .automation-page__run-what {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .automation-page__run-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .automation-page__run-chevron {
+    display: inline;
+    color: var(--k-text-muted);
+    font-size: var(--k-text-lg);
+  }
+
   .automation-page__run-link {
-    grid-column: 2 / -1;
-    grid-row: 3;
-    text-align: left;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    text-align: right;
+  }
+
+  .automation-page__run-link .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .automation-page__run-length {
+    display: none;
+  }
+
+  .automation-page__next {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .automation-page__next li:nth-child(n + 4) {
+    display: none;
   }
 }

@@ -163,6 +163,27 @@ export function JobDetail({
     [fetchOutput, reversedRuns],
   );
 
+  // The run a link names, by its run id, the log id a notification carries,
+  // or its output's id: the one row that takes focus.
+  const targetRunId = useMemo(() => {
+    if (!autoOpenRun) return undefined;
+    const qualifiedLogId = autoOpenRun.startsWith('schedule:')
+      ? autoOpenRun.split(':').at(-1)
+      : autoOpenRun;
+    let logId = qualifiedLogId;
+    try {
+      logId = qualifiedLogId ? decodeURIComponent(qualifiedLogId) : undefined;
+    } catch {
+      // An undecodable link names no run.
+    }
+    return reversedRuns.find(
+      (run) =>
+        run.runId === autoOpenRun ||
+        run.metadata?.legacyLogId === logId ||
+        run.outputRef?.artifactId === logId,
+    )?.runId;
+  }, [autoOpenRun, reversedRuns]);
+
   useEffect(() => {
     if (previousAutoOpenRun.current === autoOpenRun) return;
     previousAutoOpenRun.current = autoOpenRun;
@@ -170,29 +191,11 @@ export function JobDetail({
   }, [autoOpenRun]);
 
   useEffect(() => {
-    if (
-      !autoOpenRun ||
-      lastAutoFocused.current === autoOpenRun ||
-      !reversedRuns.length
-    )
+    if (!autoOpenRun || !targetRunId || lastAutoFocused.current === autoOpenRun)
       return;
-    const qualifiedLogId = autoOpenRun?.startsWith('schedule:')
-      ? autoOpenRun.split(':').at(-1)
-      : autoOpenRun;
-    const decodedLogId = qualifiedLogId
-      ? decodeURIComponent(qualifiedLogId)
-      : qualifiedLogId;
-    const idx = reversedRuns.findIndex(
-      (run) =>
-        run.runId === autoOpenRun ||
-        run.metadata?.legacyLogId === decodedLogId ||
-        run.outputRef?.artifactId === decodedLogId,
-    );
-    if (idx >= 0) {
-      lastAutoFocused.current = autoOpenRun;
-      focusedRunRef.current?.focus();
-    }
-  }, [autoOpenRun, reversedRuns]);
+    lastAutoFocused.current = autoOpenRun;
+    focusedRunRef.current?.focus();
+  }, [autoOpenRun, targetRunId]);
 
   const handleDownload = () => {
     if (!outputContent || viewIdx === null) return;
@@ -315,7 +318,7 @@ export function JobDetail({
               r.metadata?.schedulerState === 'indeterminate'
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : runStatusVisual(r.status);
-            const focused = r.runId === autoOpenRun;
+            const focused = r.runId === targetRunId;
             const StatusGlyph =
               visual.tone === 'ok'
                 ? CheckGlyph

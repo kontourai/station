@@ -4,6 +4,7 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
 /** Runs the page's strip and log show. */
 const AUTOMATION_PAGE_RUNS = 16;
@@ -56,7 +57,9 @@ function runConversationId(run: RunSummary): string | undefined {
 
 /**
  * This automation's latest runs, newest first, one per occurrence (a run that
- * retried is one, decided by its newest attempt).
+ * retried is one, decided by its newest attempt). The window is `limit`
+ * finished runs: a run that is still going is listed too and takes no place
+ * in it, so the strip keeps its full history while one runs.
  */
 export function automationRuns(
   runs: readonly RunSummary[],
@@ -75,11 +78,16 @@ export function automationRuns(
     );
   const seen = new Set<string>();
   const rows: AutomationRun[] = [];
+  let finished = 0;
   for (const run of own) {
     const occurrence = occurrenceOf(run);
     if (seen.has(occurrence)) continue;
     seen.add(occurrence);
     const outcome = outcomeOf(run);
+    if (outcome !== 'running') {
+      if (finished === limit) break;
+      finished += 1;
+    }
     const durationSecs = run.metadata?.durationSecs;
     rows.push({
       id: run.runId,
@@ -97,7 +105,6 @@ export function automationRuns(
         : {}),
       run,
     });
-    if (rows.length === limit) break;
   }
   return rows;
 }
@@ -112,10 +119,65 @@ export function runsSummary(rows: readonly AutomationRun[]): string {
   return `${worked} of the last ${finished.length} worked`;
 }
 
-/** The plain words for a run that was skipped, from the lateness cutoff. */
+/**
+ * What a skipped run says. Station records that the occurrence was more than
+ * the cutoff late, not why, so this does not claim Station was off.
+ */
 export function skippedReason(): string {
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
-  return `Station was off; the run was more than ${hours} hours late`;
+  return `it was more than ${hours} hours late.`;
+}
+
+/** The row a `?run=` link names: its run id, its log id, or its output's id. */
+export function findRunTarget(
+  rows: readonly AutomationRun[],
+  target: string | null,
+): AutomationRun | undefined {
+  if (!target) return undefined;
+  const qualified = target.startsWith('schedule:')
+    ? target.split(':').at(-1)
+    : target;
+  let logId = qualified;
+  try {
+    logId = qualified ? decodeURIComponent(qualified) : qualified;
+  } catch {
+    // An undecodable link names no run.
+  }
+  return rows.find(
+    (row) =>
+      row.id === target ||
+      row.run.metadata?.legacyLogId === logId ||
+      row.run.outputRef?.artifactId === logId,
+  );
+}
+
+/**
+ * The second line of the notice for a pause Station made. A reason the runs
+ * shared is quoted as recorded (the translator names a refusal it knows in
+ * plain words). Without one, the runs' own recorded reasons decide what is
+ * said: they differ, or Station has nothing more to say than what each run
+ * recorded (an older pause, or runs that recorded no reason).
+ */
+export function pausedReasonLine(
+  paused: NonNullable<SchedulerJob['pausedItself']>,
+  rows: readonly AutomationRun[],
+): string {
+  if (paused.reason) {
+    const known = describeProviderDefaultFailure(paused.reason);
+    return `All ${paused.failures} ended the same way: ${
+      known ? known.summary : `“${paused.reason}”`
+    }`;
+  }
+  const recorded = new Set(
+    rows
+      .filter((row) => row.outcome === 'failed' || row.outcome === 'unknown')
+      .slice(0, paused.failures)
+      .map((row) => row.reason?.trim())
+      .filter(Boolean),
+  );
+  return recorded.size > 1
+    ? 'They ended in different ways. Each run below says why.'
+    : 'Each run below says what Station recorded.';
 }
 
 /** The two limits an automation has, in words, from the policy constants. */

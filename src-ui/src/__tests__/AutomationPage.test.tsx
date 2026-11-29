@@ -6,6 +6,8 @@
  * two real limits; the notice and its one step when Station paused it; and
  * the delete confirmation that offers Pause instead.
  */
+
+import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   fireEvent,
   render,
@@ -21,6 +23,10 @@ const state = vi.hoisted(() => ({
   jobsError: false,
   preview: undefined as string[] | undefined,
   agents: [] as Array<Record<string, unknown>>,
+  scope: null as { apiBase: string; authorityKey: string } | null,
+  fetched: true,
+  accounts: undefined as unknown,
+  signIn: undefined as unknown,
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -35,7 +41,13 @@ const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 const openConversation = vi.hoisted(() => vi.fn());
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () => state.scope,
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: () => ({ data: state.accounts }),
+}));
+vi.mock('@kontourai/station-sdk/engine-sign-in', () => ({
+  useEngineSignInQuery: () => ({ data: state.signIn }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => state.agents }));
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -62,6 +74,7 @@ vi.mock('../hooks/useScheduler', () => ({
     data: state.runs,
     isLoading: false,
     isError: false,
+    isFetchedAfterMount: state.fetched,
     refetch: vi.fn(),
   }),
   usePreviewSchedule: () => ({ data: state.preview }),
@@ -139,6 +152,10 @@ beforeEach(() => {
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
+  state.scope = null;
+  state.fetched = true;
+  state.accounts = undefined;
+  state.signIn = undefined;
   state.preview = [
     '2026-11-23T15:00:00.000Z',
     '2026-11-24T15:00:00.000Z',
@@ -155,6 +172,7 @@ beforeEach(() => {
       model: 'large',
     },
   ];
+  window.history.replaceState({}, '', '/automations/digest');
   for (const mutation of [run, toggle, remove]) {
     mutation.mutate.mockReset();
     mutation.isPending = false;
@@ -256,12 +274,11 @@ describe('Runs', () => {
     expect(within(items[0]!).getByText('Worked')).toBeTruthy();
     expect(within(items[1]!).getByText('Failed')).toBeTruthy();
     expect(within(items[1]!).getByText('Codex isn’t signed in')).toBeTruthy();
-    expect(within(items[2]!).getByText('Skipped')).toBeTruthy();
-    expect(
-      within(items[2]!).getByText(
-        'Station was off; the run was more than 6 hours late',
-      ),
-    ).toBeTruthy();
+    // Station records the lateness, not its cause: it does not say it was off.
+    expect(items[2]!.textContent).toContain(
+      'Skipped: it was more than 6 hours late.',
+    );
+    expect(items[2]!.textContent).not.toMatch(/was off/i);
     // Not known to have failed: says so instead of calling it failed.
     expect(within(items[3]!).getByText('Outcome unknown')).toBeTruthy();
     expect(within(items[3]!).queryByText('Failed')).toBeNull();
@@ -278,7 +295,7 @@ describe('Runs', () => {
     ).getAllByRole('listitem');
     expect(within(items[2]!).queryByRole('button')).toBeNull();
     fireEvent.click(
-      within(items[0]!).getByRole('button', { name: 'Open in chat' }),
+      within(items[0]!).getByRole('button', { name: /open in chat/i }),
     );
     await waitFor(() =>
       expect(openConversation).toHaveBeenCalledWith('chat-1', undefined, {
@@ -295,7 +312,7 @@ describe('Runs', () => {
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem')[0]!;
     fireEvent.click(
-      within(first).getByRole('button', { name: 'Open in chat' }),
+      within(first).getByRole('button', { name: /open in chat/i }),
     );
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe(
@@ -371,11 +388,152 @@ describe('Runs', () => {
     ).getAllByRole('listitem');
     expect(within(items[1]!).queryByRole('button')).toBeNull();
     fireEvent.click(
-      within(items[0]!).getByRole('button', { name: 'Open task' }),
+      within(items[0]!).getByRole('button', { name: /open task/i }),
     );
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith('/tasks/task%2Fone'),
     );
+  });
+});
+
+describe('the log and the strip', () => {
+  const day = (n: number) =>
+    `2026-11-${String(n).padStart(2, '0')}T15:00:00.000Z`;
+  const manyRuns = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      logRun(`m${index}`, day(index + 1)),
+    );
+
+  test('shows the five newest runs and the rest behind Show more', () => {
+    state.runs = manyRuns(9);
+    render(<AutomationPage name="digest" />);
+    const log = () =>
+      within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
+        'listitem',
+      );
+    expect(log()).toHaveLength(5);
+    // Newest first: the ninth run is on top.
+    expect(log()[0]!.getAttribute('data-run-id')).toContain('m8');
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 more' }));
+    expect(log()).toHaveLength(9);
+    expect(screen.queryByRole('button', { name: /Show \d+ more/ })).toBeNull();
+    // The strip counts all of them, whatever the log shows.
+    expect(
+      screen.getByRole('img', { name: '9 of the last 9 worked' }),
+    ).toBeTruthy();
+  });
+
+  test('a run that is still going takes no place in the strip’s sixteen', () => {
+    state.runs = [
+      ...manyRuns(17),
+      logRun(
+        'live',
+        day(20),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
+    // It is listed, as running, above the finished ones.
+    const first = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem')[0]!;
+    expect(within(first).getByText('Running')).toBeTruthy();
+  });
+
+  test('a link to a run focuses its row, by its run id or by the log id a toast carries', async () => {
+    state.runs = manyRuns(3);
+    const canonical = 'schedule:built-in:digest:m1';
+    window.history.replaceState(
+      {},
+      '',
+      `/automations/digest?run=${encodeURIComponent(canonical)}`,
+    );
+    const first = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        canonical,
+      ),
+    );
+    first.unmount();
+    window.history.replaceState({}, '', '/automations/digest?run=m2-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m2',
+      ),
+    );
+  });
+
+  test('a link to a run the short log hides opens the whole log at that run', async () => {
+    state.runs = manyRuns(9);
+    window.history.replaceState({}, '', '/automations/digest?run=m0-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m0',
+      ),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(9);
+  });
+
+  test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
+    state.jobs = [job({ target: undefined })];
+    state.runs = [
+      logRun(
+        'f1',
+        day(5),
+        {
+          outputRef: {
+            source: 'schedule',
+            providerId: 'built-in',
+            runId: 'x',
+            artifactId: 'f1-1',
+            kind: 'output',
+          },
+        },
+        { runTarget: undefined },
+      ),
+      logRun('f2', day(6), {}, { runTarget: undefined }),
+    ];
+    window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+    const first = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f1',
+      ),
+    );
+    first.unmount();
+    window.history.replaceState(
+      {},
+      '',
+      `/automations/digest?run=${encodeURIComponent('schedule:built-in:digest:f2')}`,
+    );
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f2',
+      ),
+    );
+  });
+
+  test('does not say there are no runs until a fresh read has answered', () => {
+    state.runs = [];
+    state.fetched = false;
+    const first = render(<AutomationPage name="digest" />);
+    expect(screen.queryByText('No runs yet.')).toBeNull();
+    expect(screen.getByLabelText('Loading runs')).toBeTruthy();
+    first.unmount();
+    state.fetched = true;
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 });
 
@@ -401,7 +559,7 @@ describe('when Station paused the automation itself', () => {
       screen.getByText("Paused itself after 5 runs in a row that didn't work"),
     ).toBeTruthy();
     expect(
-      screen.getByText('Every one ended the same way: Codex isn’t signed in'),
+      screen.getByText('All 5 ended the same way: “Codex isn’t signed in”'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
@@ -412,14 +570,64 @@ describe('when Station paused the automation itself', () => {
     expect(screen.getByText(/^No runs while paused\./)).toBeTruthy();
   });
 
-  test('says the runs ended in different ways when no single reason is stored', () => {
+  const failedRuns = (messages: Array<string | undefined>) =>
+    messages.map((message, index) =>
+      logRun(`f${index}`, `2026-11-${10 + index}T15:00:00.000Z`, {
+        status: 'failed',
+        ...(message ? { failureMessage: message } : {}),
+      }),
+    );
+
+  test('says the runs ended in different ways only when their recorded reasons differ', () => {
     pausedItself({
       pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
     });
+    state.runs = failedRuns(['a', 'a', 'a', 'a', 'b']);
     render(<AutomationPage name="digest" />);
     expect(
       screen.getByText(
         'They ended in different ways. Each run below says why.',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('says what Station recorded when no reason is stored and the runs do not differ', () => {
+    pausedItself({
+      pausedItself: { failures: 5, at: '2026-11-20T02:00:00.000Z' },
+    });
+    // An older pause, or runs that recorded no reason: nothing shows they differ.
+    state.runs = failedRuns([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    const { unmount } = render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText('Each run below says what Station recorded.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/ended in different ways/)).toBeNull();
+    unmount();
+    state.runs = failedRuns(['same', 'same', 'same', 'same', 'same']);
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText('Each run below says what Station recorded.'),
+    ).toBeTruthy();
+  });
+
+  test('puts a refusal Station knows in plain words, not quoted raw', () => {
+    pausedItself({
+      pausedItself: {
+        failures: 5,
+        at: '2026-11-20T02:00:00.000Z',
+        reason: AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+      },
+    });
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText(
+        /^All 5 ended the same way: Couldn’t start: more than one model connection is turned on/,
       ),
     ).toBeTruthy();
   });
@@ -460,6 +668,98 @@ describe('when Station paused the automation itself', () => {
     render(<AutomationPage name="digest" />);
     fireEvent.click(screen.getByRole('button', { name: 'Enable Codex' }));
     expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+  });
+
+  describe('Station’s own record of a signed-out engine', () => {
+    function codexAgent(extra: Record<string, unknown> = {}) {
+      state.agents = [
+        {
+          slug: 'helper',
+          name: 'Codex',
+          engineDisplayName: 'Codex',
+          engineConnectionType: 'codex',
+          available: false,
+          unavailableReason: 'Codex needs attention.',
+          unavailableFix: { kind: 'connection-broken', target: 'codex' },
+          ...extra,
+        },
+      ];
+      state.scope = { apiBase: '', authorityKey: 'a' };
+    }
+    const who = () =>
+      within(
+        screen
+          .getByRole('heading', { name: 'Who runs it' })
+          .closest('section')!,
+      );
+    const accountsWith = (authState: string) => ({
+      engine: 'codex',
+      activeProfileRef: 'main',
+      accounts: [
+        { ref: 'main', label: 'Main', authState, login: 'device-code' },
+      ],
+    });
+
+    test('a credential-profile engine whose active account is signed out says so, and the step signs in', () => {
+      pausedItself();
+      codexAgent();
+      state.accounts = accountsWith('unauthenticated');
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Not signed in')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+    });
+
+    test('an engine with its own sign-in reads the sign-in view', () => {
+      pausedItself();
+      codexAgent({
+        engineConnectionType: 'acp',
+        unavailableFix: { kind: 'connection-broken', target: 'acp-1' },
+      });
+      state.signIn = {
+        connectionId: 'acp-1',
+        engineName: 'Codex',
+        status: {
+          state: 'unauthenticated',
+          source: 'refusal',
+          checkable: true,
+        },
+      };
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Not signed in')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/acp-1');
+    });
+
+    test('never says Not signed in without the read: unread, signed in or unknown keep the agent’s own words', () => {
+      pausedItself();
+      codexAgent();
+      for (const accounts of [
+        undefined,
+        accountsWith('authenticated'),
+        accountsWith('unknown'),
+      ]) {
+        state.accounts = accounts;
+        const { unmount } = render(<AutomationPage name="digest" />);
+        expect(screen.queryByText('Not signed in')).toBeNull();
+        expect(
+          screen.getByRole('button', { name: 'Set up Codex' }),
+        ).toBeTruthy();
+        expect(who().getByText('Codex needs attention.')).toBeTruthy();
+        unmount();
+      }
+    });
+
+    test('a turned-off engine is flagged Turned off, not signed out', () => {
+      pausedItself();
+      codexAgent({
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      });
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Turned off')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Enable Codex' })).toBeTruthy();
+    });
   });
 
   test('offers no step when the agent can run, only Resume', () => {

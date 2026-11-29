@@ -34,7 +34,7 @@ export function DeleteAutomationDialog({
       onClose={onCancel}
       role="alertdialog"
       size="sm"
-      panelClassName="station-dialog--danger"
+      panelClassName="station-dialog--danger delete-automation"
       initialFocusRef={cancelRef}
       initialFocusPolicy="always"
       historyMode="none"
