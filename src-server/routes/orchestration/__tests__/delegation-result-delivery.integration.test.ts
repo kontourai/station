@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 /**
  * #3158: a delegated child's result reaches its parent conversation once.
  *
@@ -10,8 +12,7 @@ import { randomUUID } from 'node:crypto';
  * parent's turn start (deduplicated on `clientTurnId`, as the durable chat
  * turn claim is) and its receipted steer.
  */
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { InterruptTurnResult } from '@kontourai/station-contracts/orchestration';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
@@ -491,8 +492,9 @@ describe('delegated task result delivery (#3158)', () => {
 
   async function startFakeEngine(h: Harness) {
     const adapter = new GateTestAdapter();
-    const writer = {
+    const writer: AgentSpec = {
       name: 'Writer',
+      prompt: '',
       execution: {
         agentConnectionId: engineConnectionId('claude'),
         turnStallWindowMs: 200,
