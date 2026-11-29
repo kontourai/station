@@ -9,7 +9,7 @@ const preview: Plugin = {
   name: 'file-preview-read',
   setup(builder) {
     const modules: Record<string, string> = {
-      'workspace-file-preview': `export const useProjectWorkspaceFilePreviewQuery=()=>({isLoading:false,isError:false,data:{path:'notes.txt',status:'ready',renderKind:'text',lineRange:window.returnedStart===undefined?undefined:{start:window.returnedStart,end:window.returnedStart+199},content:Array.from({length:200},(_,i)=>'Line '+(i+1)).join('\\n')}});
+      'workspace-file-preview': `export const useProjectWorkspaceFilePreviewQuery=()=>({isLoading:false,isError:false,data:{path:'notes.txt',status:'ready',renderKind:'text',lineRange:window.returnedStart===undefined?undefined:{start:window.returnedStart,end:window.returnedStart+199},content:Array.from({length:200},(_,index)=>'Line '+(index+1)+(window.longLines?' column'.repeat(80):'')).join('\\n')}});
         export const useProjectWorkspaceFileChangesQuery=()=>({data:{state:'unchanged',base:'HEAD'}});
         export const isRepositoryBusyError=()=>false;export const isWorkspaceFilePreviewImageDataUrl=()=>false;export const WORKSPACE_FILE_PREVIEW_MAX_BYTES=524288;export const downloadProjectWorkspaceFilePreview=()=>{};`,
       NavigationContext:
@@ -42,18 +42,21 @@ test.each(
     { width: 390, height: 844, hasTouch: true },
     { width: 1440, height: 900, hasTouch: false },
   ].flatMap((viewport) =>
-    ['light', 'dark'].map((theme) => ({ ...viewport, theme })),
+    ['light', 'dark'].flatMap((theme) =>
+      [true, false].map((wrap) => ({ ...viewport, theme, wrap })),
+    ),
   ),
 )(
-  'Go to line moves only the file scroller at $width pixels in $theme',
-  async ({ width, height, hasTouch, theme }) => {
+  'Go to line keeps focus visible inside the file scrollers at $width pixels in $theme (wrap: $wrap)',
+  async ({ width, height, hasTouch, theme, wrap }) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       `
     import React from 'react';
     import {createRoot} from 'react-dom/client';
     import {FilePreviewPane} from './src-ui/src/workspace-panes/FilePreviewPane';
+    window.longLines = ${!wrap};
     function App(){
-      return <div id="outer" style={{height:400,overflow:'auto'}}><div style={{paddingTop:80,paddingBottom:500}}><div style={{height:260,display:'flex',flexDirection:'column'}}><FilePreviewPane projectSlug="demo" stateKey="file-goto" state={{version:'1.0',projectSlug:'demo',path:'notes.txt',wrap:true}}/></div></div></div>;
+      return <><div id="outer" style={{height:400,flexShrink:0,overflow:'auto'}}><div style={{paddingTop:80,paddingBottom:500}}><div style={{height:260,display:'flex',flexDirection:'column'}}><FilePreviewPane projectSlug="demo" stateKey="file-goto" state={{version:'1.0',projectSlug:'demo',path:'notes.txt',wrap:${wrap}}}/></div></div></div><div style={{height:1000,flexShrink:0}}/></>;
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `,
@@ -72,16 +75,31 @@ test.each(
       );
       const output = resolve('.kontourai/file-line-scroll');
       mkdirSync(output, { recursive: true });
+      await page.mouse.move(width - 4, height - 4);
+      await page.mouse.wheel(0, 40);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0);
+      if (!wrap) {
+        const horizontalOffset = await page
+          .locator('pre')
+          .evaluate((element) => {
+            element.scrollLeft = 180;
+            return element.scrollLeft;
+          });
+        expect(horizontalOffset).toBeGreaterThan(0);
+      }
       await page.getByRole('button', { name: 'More file actions' }).click();
       await page.getByRole('menuitem', { name: 'Go to line…' }).click();
       await page.getByLabel('Line', { exact: true }).fill('180');
       await page.screenshot({
-        path: resolve(output, `${width}-${theme}-input.png`),
+        path: resolve(output, `${width}-${theme}-${wrap}-input.png`),
       });
       const before = await page.evaluate(() => ({
         outer: document.querySelector('#outer')!.scrollTop,
         page: window.scrollY,
       }));
+      expect(before.page).toBeGreaterThan(0);
       await page.getByRole('button', { name: 'Go', exact: true }).click();
       await expect
         .poll(() => page.getByRole('form', { name: 'Go to line' }).count())
@@ -96,10 +114,36 @@ test.each(
           '[data-station-performance-surface="workspace-file-preview"]',
         )!;
         const row = document.querySelector<HTMLElement>('[data-line="180"]')!;
+        const code = row.closest('pre')!;
+        const link = row.querySelector('a')!;
+        const outer = document.querySelector('#outer')!;
         return {
           outer: document.querySelector('#outer')!.scrollTop,
           page: window.scrollY,
           top: surface.scrollTop,
+          focusLeft:
+            link.getBoundingClientRect().left -
+            code.getBoundingClientRect().left -
+            code.clientLeft,
+          focusRight:
+            link.getBoundingClientRect().right -
+            code.getBoundingClientRect().left -
+            code.clientLeft -
+            code.clientWidth,
+          focusTop:
+            link.getBoundingClientRect().top -
+            Math.max(
+              surface.getBoundingClientRect().top,
+              outer.getBoundingClientRect().top,
+              0,
+            ),
+          focusBottom:
+            link.getBoundingClientRect().bottom -
+            Math.min(
+              surface.getBoundingClientRect().bottom,
+              outer.getBoundingClientRect().bottom,
+              window.innerHeight,
+            ),
           center:
             row.getBoundingClientRect().top +
             row.getBoundingClientRect().height / 2 -
@@ -112,8 +156,12 @@ test.each(
       expect(Math.abs(geometry.center)).toBeLessThanOrEqual(2);
       expect(geometry.outer).toBe(before.outer);
       expect(geometry.page).toBe(before.page);
+      expect(geometry.focusLeft).toBeGreaterThanOrEqual(0);
+      expect(geometry.focusRight).toBeLessThanOrEqual(1);
+      expect(geometry.focusTop).toBeGreaterThanOrEqual(0);
+      expect(geometry.focusBottom).toBeLessThanOrEqual(0);
       await page.screenshot({
-        path: resolve(output, `${width}-${theme}-jump.png`),
+        path: resolve(output, `${width}-${theme}-${wrap}-jump.png`),
       });
     } finally {
       await browser.close();

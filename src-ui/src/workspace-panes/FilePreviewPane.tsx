@@ -241,6 +241,8 @@ function centerFilePreviewLine(target: HTMLElement): void {
     '[data-station-performance-surface="workspace-file-preview"]',
   );
   if (!surface) return;
+  const code = target.closest<HTMLElement>('.workspace-file-preview__code');
+  if (code) code.scrollLeft = 0;
   const targetBounds = target.getBoundingClientRect();
   surface.scrollTop +=
     targetBounds.top -
