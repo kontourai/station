@@ -261,6 +261,31 @@ a browser that already holds a session keeps its Device. Sign one browser out
 by revoking its Device. Each fresh profile that redeems a link adds a Device
 toward the identityless-Device quota, so revoke ones you no longer use.
 
+### Use a dev UI with a running local Station
+
+Choose an unused IPv4 loopback port for the dev UI. The target Station must
+already admit that exact origin through its startup options, for example
+`--allowed-origin=http://127.0.0.1:40493`. Use this option only with a worktree
+you trust. If the target is already running without that origin, use its
+installed UI or arrange an operator-approved restart with the explicit option.
+
+From the dev worktree, start Vite with the target's **actual UI listener** as
+its proxy destination. Then select the running target's home when opening
+the dev UI:
+
+```bash
+STATION_DEV_API_PORT=38000 npm run dev:ui -- --port 40493 --strictPort
+./station open --home=<target-home> --dev-ui-port=40493
+```
+
+The example uses the default Nightly UI port. Custom installations can use
+different ports. The open command probes both paths before minting a link and
+refuses a proxy that identifies a different Station. Use the command without
+`--print` to keep the one-time credential out of terminal output. Use the
+operator's browser for the installed UI on the target Station's own ports.
+The Browser pane blocks those ports and can open the explicitly admitted dev
+origin on its separate port.
+
 ### Running a second Station in development mode
 
 To edit Station's own code while a browser workspace shows the change live, run
