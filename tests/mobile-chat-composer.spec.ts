@@ -2201,6 +2201,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   await switcher.click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
   await expect(menu).toBeVisible();
+  await menu.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
+  });
   await expect(page.getByText(/credential|connect an account/i)).toHaveCount(0);
   // Match the conversation and its Project. The same title appears in two
   // lanes, so the visible status distinguishes the rows.
@@ -2354,6 +2359,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   const compactDialog = page.getByRole('region', {
     name: 'Chats',
     exact: true,
+  });
+  await compactDialog.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
   });
   const compactBox = await compactDialog.boundingBox();
   expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
