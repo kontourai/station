@@ -117,9 +117,33 @@ function CheckButton({
 function EngineCheck({ id, label, words, route }: ProblemFixProps) {
   const connections = useACPConnectionsQuery();
   const reconnect = useReconnectACPConnectionMutation();
+  // An unreadable list is not "this engine is not ACP": say so, with the
+  // read's own Retry, rather than sending the person somewhere else.
+  if (connections.isError)
+    return (
+      <button
+        type="button"
+        className="customize-card__fix"
+        aria-label={`Retry reading engines, ${words}`}
+        onClick={() => void connections.refetch()}
+      >
+        Retry
+      </button>
+    );
+  if (!connections.data)
+    return (
+      <button
+        type="button"
+        className="customize-card__fix"
+        aria-busy="true"
+        disabled
+      >
+        {label}
+      </button>
+    );
   // Only an engine added as an ACP connection can be re-probed from here; any
   // other engine's check is on its own page.
-  if (!connections.data?.some((connection) => connection.id === id))
+  if (!connections.data.some((connection) => connection.id === id))
     return (
       <InlineLink to={route} label={`${label}, ${words}`}>
         {label}
@@ -366,15 +390,20 @@ export function CustomizeLanding() {
   const engines = useEngineConnectionsQuery();
   const models = useModelConnectionsQuery();
   const tools = useIntegrationsQuery();
-  const reads = [engines, models, tools];
   const problems = groups.flatMap((group) =>
     group.items.flatMap((item) => item.problems),
   );
+  // The engines' Retry check reads the added-engine list; when that read
+  // fails it is part of the failed read too.
+  const acp = useACPConnectionsQuery({
+    enabled: problems.some((problem) => problem.fix.check?.kind === 'engine'),
+  });
+  const reads = [engines, models, tools];
   // Nothing needs you only once every read behind a dot has answered. A
   // failed read is shown beside whatever is already known, never instead of
   // it, and never lets "nothing needs you" through.
   const settled = agentsLoaded && reads.every((read) => read.isSuccess);
-  const failed = reads.some((read) => read.isError);
+  const failed = reads.some((read) => read.isError) || acp.isError;
   const canStartChat =
     selectFirstChatTarget({
       agents,
@@ -396,6 +425,7 @@ export function CustomizeLanding() {
                 onClick={() => {
                   for (const read of reads)
                     if (read.isError) void read.refetch();
+                  if (acp.isError) void acp.refetch();
                 }}
               >
                 Retry

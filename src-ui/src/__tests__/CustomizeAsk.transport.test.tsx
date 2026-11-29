@@ -23,9 +23,14 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { OPEN_NEW_CHAT_EVENT, readNewChatIntent } from '../lib/newChatIntent';
+import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
+import {
+  newChatIntentCarriesPayload,
+  OPEN_NEW_CHAT_EVENT,
+  readNewChatIntent,
+} from '../lib/newChatIntent';
 
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
@@ -89,15 +94,38 @@ function send(text: string, slug: string | undefined) {
   });
 }
 
-/** The dock at its boundary: a composer fed by the new-chat intent. */
+/**
+ * The dock at its boundary: a composer fed by the new-chat intent, answering
+ * a request as `ChatDock.requestNewChat` does. A plain "show me New chat"
+ * with a draft open reveals and focuses that draft and keeps its text; a
+ * request that carries something replaces the draft (the dock has no
+ * confirmation for that). It publishes whether a draft is open, as the dock
+ * does. The real dock is not mounted here: it is a five-thousand-line
+ * component that needs the navigation, region, orchestration and pane
+ * providers, so the live run against the real dock is the evidence for what it
+ * does.
+ */
 function StandInDock({ listening = true }: { listening?: boolean }) {
   const [draft, setDraft] = useState('');
   const [agent, setAgent] = useState<string | undefined>();
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    publishDockNewChatDraftOpen(open);
+    return () => publishDockNewChatDraftOpen(false);
+  }, [open]);
   useEffect(() => {
     if (!listening) return;
     const onIntent = (event: Event) => {
       const intent = readNewChatIntent(event);
       event.preventDefault();
+      if (openRef.current && !newChatIntentCarriesPayload(intent)) {
+        box.current?.focus();
+        return;
+      }
+      openRef.current = true;
+      setOpen(true);
       const slug = intent.selection?.agentSlug;
       setDraft(intent.initialPrompt ?? '');
       setAgent(slug);
@@ -109,6 +137,7 @@ function StandInDock({ listening = true }: { listening?: boolean }) {
   return (
     <div>
       <textarea
+        ref={box}
         aria-label="Message"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -241,5 +270,68 @@ describe('Ask Station to set something up', () => {
     ).toContain('system_status');
     expect(chatRequests()).toHaveLength(0);
     vi.useRealTimers();
+  });
+});
+
+describe('a repeat Ask', () => {
+  const ask = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ask Station to set something up' }),
+    );
+  const composer = () =>
+    screen.getByLabelText('Message') as HTMLTextAreaElement;
+
+  test('keeps what the person edited in the open draft, focuses it, and still sends nothing', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock />
+      </>,
+    );
+    ask();
+    fireEvent.change(composer(), { target: { value: 'Add a local model' } });
+    ask();
+    expect(composer().value).toBe('Add a local model');
+    expect(document.activeElement).toBe(composer());
+    expect(chatRequests()).toHaveLength(0);
+    // The edited draft is still the person's to send.
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(chatRequests()).toHaveLength(1);
+    expect(JSON.parse(String(chatRequests()[0][1]?.body)).message).toBe(
+      'Add a local model',
+    );
+  });
+
+  test('a draft the person had already open is kept too, never replaced by the seed', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock />
+      </>,
+    );
+    // Their own draft opens the dock first (a bare New chat).
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OPEN_NEW_CHAT_EVENT, {
+          detail: { initialPrompt: 'My own question' },
+          cancelable: true,
+        }),
+      );
+    });
+    expect(composer().value).toBe('My own question');
+    ask();
+    expect(composer().value).toBe('My own question');
+    expect(chatRequests()).toHaveLength(0);
+  });
+
+  test('with no draft open it opens the seed as before', () => {
+    render(
+      <>
+        <AskStationButton />
+        <StandInDock />
+      </>,
+    );
+    ask();
+    expect(composer().value).toContain('system_status');
   });
 });

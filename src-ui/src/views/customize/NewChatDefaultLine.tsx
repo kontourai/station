@@ -16,6 +16,7 @@ import {
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
+import { resolveAgentExecution } from '../../utils/execution';
 import { log } from '../../utils/logger';
 
 /**
@@ -52,7 +53,9 @@ export function NewChatDefaultLine() {
   const canStart = choices.some((agent) => agent.slug === current?.slug);
   // The model, named as the composer chip names it, only when the Agent
   // records one; the engine's own default is not a model worth naming.
-  const modelId = current?.execution?.modelId;
+  // The composer chip's own fallback: the Agent's execution model, else the
+  // model it records on itself.
+  const modelId = current ? resolveAgentExecution(current).model : undefined;
   const modelLabel = modelId ? resolveModelLabel(modelId) : null;
   const named =
     current && modelLabel && modelLabel !== 'Default'
@@ -73,7 +76,10 @@ export function NewChatDefaultLine() {
           </>
         ) : (
           'The Agent new chats start on is no longer here.'
-        )}{' '}
+        )}
+        {/* A no-break space keeps Change with the words before it, so a phone
+            never leaves it alone on a line. */}
+        &nbsp;
         {choices.length > 0 && !choosing ? (
           <button
             type="button"

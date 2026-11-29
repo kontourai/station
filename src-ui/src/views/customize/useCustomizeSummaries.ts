@@ -1,3 +1,4 @@
+import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   useAgentsQuery,
@@ -7,6 +8,8 @@ import {
   useModelConnectionsQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
+import { selectChatReadyAgents } from '../../components/agent-selection-policy';
+import { useAgents } from '../../contexts/AgentsContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import {
   deriveConnectionHealth,
@@ -50,21 +53,31 @@ function loginNotChecked(engine: Pick<ConnectionConfig, 'prerequisites'>) {
  * rows read. "Signed in" is a login Station verified; "ready" is an engine
  * that can run with no login to check; "not checked" is an enabled engine
  * whose login Station could not check (it is not a failure). Engines off,
- * refused by policy or failing are none of these. Null while the read is
- * pending.
+ * refused by policy or failing are none of these. Station's own engine is
+ * ready when its Agent can start a chat. Null while the read is pending.
  */
-export function useEngineStates(): {
+function useEngineStates(): {
   signedIn: string[];
   ready: string[];
   notChecked: string[];
+  stationReady: boolean;
 } | null {
   const { data } = useEngineConnectionsQuery();
+  const agents = useAgents();
   const managedStateFor = useManagedEngineStateFor();
   if (!data) return null;
+  // Station's own engine, by the same decision the ready banner makes: an
+  // Agent that can start a chat now.
+  const station = agents.filter((agent) => agent.slug === STATION_AGENT_ID);
   const states = {
     signedIn: [] as string[],
     ready: [] as string[],
     notChecked: [] as string[],
+    stationReady:
+      selectChatReadyAgents({
+        agents: station,
+        agentConnections: data as ConnectionConfig[],
+      }).length > 0,
   };
   for (const engine of data) {
     if (engine.setup?.state === 'available' || !engine.enabled) continue;
@@ -78,6 +91,25 @@ export function useEngineStates(): {
     else if (ready) states.ready.push(engine.name);
   }
   return states;
+}
+
+type EngineStates = NonNullable<ReturnType<typeof useEngineStates>>;
+
+/**
+ * "Claude Code and Codex signed in · Station ready · OpenCode not checked":
+ * what can run, then what was not checked. Nothing to say reads as such.
+ */
+function engineSummary(states: EngineStates | null, count: number): string {
+  const parts = [
+    states?.signedIn.length ? `${nameList(states.signedIn)} signed in` : null,
+    states?.stationReady ? 'Station ready' : null,
+    states?.ready.length ? `${nameList(states.ready)} ready` : null,
+    states?.notChecked.length
+      ? `${nameList(states.notChecked)} not checked`
+      : null,
+  ].filter(Boolean);
+  if (parts.length > 0) return parts.join(' · ');
+  return count === 0 ? 'No engines added yet' : 'No engine is signed in';
 }
 
 /** The engines whose sign-in Station verified; the ready banner names them. */
@@ -108,24 +140,7 @@ export function useCustomizeSummaries(): Readonly<
     guidance: Array.isArray(skills)
       ? plural(skills.length, 'skill', 'skills')
       : null,
-    engines: engines
-      ? [
-          engineStates?.signedIn.length
-            ? `${nameList(engineStates.signedIn)} signed in`
-            : null,
-          engineStates?.ready.length
-            ? `${nameList(engineStates.ready)} ready`
-            : null,
-          engineStates?.notChecked.length
-            ? `${nameList(engineStates.notChecked)} not checked`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') ||
-        (engines.length === 0
-          ? 'No engines added yet'
-          : 'No engine is signed in')
-      : null,
+    engines: engines ? engineSummary(engineStates, engines.length) : null,
     providers: models
       ? models.length === 0
         ? 'No providers added yet'

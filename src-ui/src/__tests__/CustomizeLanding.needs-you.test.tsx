@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   models: [] as unknown[],
   modelsFailed: false,
   acp: [] as Array<{ id: string }>,
+  acpRead: 'data' as 'data' | 'error' | 'pending',
   catalog: [] as unknown[],
   checking: { engine: false, provider: false, tool: false },
   tools: [] as unknown[] | undefined,
@@ -47,6 +48,7 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   refetchEngines: vi.fn(),
   refetchModels: vi.fn(),
+  refetchAcp: vi.fn(),
   reconnectEngine: vi.fn(),
   testProvider: vi.fn(),
   reconnectTool: vi.fn(),
@@ -119,7 +121,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useSshEnvironmentsQuery: () => ({ data: [] }),
   sshEnvironmentsToKnownEnvironments: () => [],
-  useACPConnectionsQuery: () => ({ data: state.acp }),
+  useACPConnectionsQuery: () => ({
+    data: state.acpRead === 'data' ? state.acp : undefined,
+    isError: state.acpRead === 'error',
+    refetch: state.refetchAcp,
+  }),
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   useACPConnectionProbeStatusesQuery: () => ({ data: [] }),
   useACPPublicRegistrySourceQuery: () => ({ data: undefined }),
@@ -162,9 +168,31 @@ vi.mock('../lib/newChatIntent', () => ({
   dispatchNewChatIntent: newChatIntent,
 }));
 vi.mock('../app-shell/chat-placement', () => ({ showChatPageOrDock: vi.fn() }));
+// The quiet sidebar's footer is the real component; only the two controls
+// that have nothing to do with the dot are stood in.
+vi.mock('../components/updates/UpdatesControl', () => ({
+  UpdatesControl: () => null,
+}));
+vi.mock('../components/project-sidebar/SidebarAccountControl', () => ({
+  SidebarAccountControl: () => null,
+}));
 
+import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
+
+/** The quiet sidebar's Customize row, real, beside the page. */
+function QuietFooter() {
+  return (
+    <QuietSidebarPart
+      part="footer"
+      collapsed={false}
+      isMobile={false}
+      navigate={navigate}
+      activePath="/customize"
+    />
+  );
+}
 
 const CHECKED = '2026-11-20T10:00:00.000Z';
 
@@ -273,6 +301,7 @@ beforeEach(() => {
   state.models = [];
   state.modelsFailed = false;
   state.acp = [];
+  state.acpRead = 'data';
   state.catalog = [];
   state.checking = { engine: false, provider: false, tool: false };
   state.tools = [];
@@ -282,6 +311,7 @@ beforeEach(() => {
   state.record.mockReset();
   state.refetchEngines.mockReset();
   state.refetchModels.mockReset();
+  state.refetchAcp.mockReset();
   state.reconnectEngine.mockReset();
   state.testProvider.mockReset();
   state.reconnectTool.mockReset();
@@ -336,9 +366,17 @@ describe('a fresh Station', () => {
         probe: { ok: false, toolCount: 0, checkedAt: CHECKED },
       },
     ];
-    render(<CustomizeLanding />);
+    render(
+      <>
+        <QuietFooter />
+        <CustomizeLanding />
+      </>,
+    );
     expect(screen.getByText('Ready to go. Nothing needs you.')).toBeTruthy();
     expect(markedCards()).toEqual([]);
+    // Nor does the quiet sidebar's Customize row carry a dot.
+    expect(screen.getByRole('button', { name: 'Customize' })).toBeTruthy();
+    expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
   });
 });
 
@@ -636,6 +674,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
     render(
       <>
         <CustomizeNav activeId="customize" />
+        <QuietFooter />
         <CustomizeLanding />
       </>,
     );
@@ -644,6 +683,11 @@ describe('every recorded failure, through the banner, the card and the roll-up',
     expect(markedCards()).toEqual([item]);
     expect(screen.getByRole('link', { name: fixName })).toBeTruthy();
     expect(navMarks()).toEqual([item]);
+    // The quiet sidebar's own Customize row carries the dot.
+    const customize = screen.getByRole('button', {
+      name: 'Customize, needs attention',
+    });
+    expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();
   });
 
   test('a provider still inside its retry window is not a problem', () => {
@@ -822,6 +866,114 @@ describe('what the cards and the default line say about engines and models', () 
   });
 });
 
+describe('round 2: Station ready, the ACP list and the default line', () => {
+  /** Station's own Agent: no engine connection, runnable. */
+  const stationAgent = () => ({
+    slug: agentId('station'),
+    name: 'Station Assistant',
+    available: true,
+  });
+
+  test('the Engines card says Station ready when its own engine can run, among the engines named', () => {
+    freshStation();
+    state.agents = [...(state.agents as unknown[]), stationAgent()];
+    render(<CustomizeLanding />);
+    expect(
+      screen.getByText('Claude Code and Codex signed in · Station ready'),
+    ).toBeTruthy();
+  });
+
+  test('a Station whose only runnable engine is its own says Station ready, not that no engine is signed in', () => {
+    state.engines = [];
+    state.agents = [stationAgent()];
+    render(<CustomizeLanding />);
+    expect(screen.getByText('Station ready')).toBeTruthy();
+    expect(screen.queryByText('No engine is signed in')).toBeNull();
+    // The same decision as the banner.
+    expect(screen.getByText('Ready to go. Nothing needs you.')).toBeTruthy();
+  });
+
+  test('Station is not ready when its Agent cannot start a chat', () => {
+    state.engines = [];
+    state.agents = [{ ...stationAgent(), available: false }];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText('Station ready')).toBeNull();
+    expect(screen.getByText('No engines added yet')).toBeTruthy();
+  });
+
+  const cursorProblem = () => {
+    freshStation();
+    state.engines = [
+      engine('claude', 'Claude Code'),
+      engine('cursor', 'Cursor', {
+        status: 'error',
+        setup: { state: 'configured', detected: true, configured: true },
+      }),
+    ];
+  };
+
+  test('an unreadable ACP list is told apart from an engine that is not ACP: Retry, not a different fix', () => {
+    cursorProblem();
+    state.acpRead = 'error';
+    render(<CustomizeLanding />);
+    // No navigation link in place of the inline check.
+    expect(
+      screen.queryByRole('link', { name: /Retry check, Cursor/ }),
+    ).toBeNull();
+    // The failed read shows its Retry on the page and beside the problem.
+    expect(screen.getByText("Couldn't check everything")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Retry reading engines, Cursor couldn't start",
+      }),
+    );
+    expect(state.refetchAcp).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.refetchAcp).toHaveBeenCalledTimes(2);
+  });
+
+  test('while the ACP list is still being read the fix waits, disabled, and is not a link', () => {
+    cursorProblem();
+    state.acpRead = 'pending';
+    render(<CustomizeLanding />);
+    expect(
+      screen.queryByRole('link', { name: /Retry check, Cursor/ }),
+    ).toBeNull();
+    const waiting = screen.getByRole('button', { name: 'Retry check' });
+    expect((waiting as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('an engine the settled list does not hold is not ACP, and opens its own page', () => {
+    cursorProblem();
+    state.acpRead = 'data';
+    state.acp = [{ id: 'another' }];
+    render(<CustomizeLanding />);
+    expect(
+      screen.getByRole('link', { name: "Retry check, Cursor couldn't start" }),
+    ).toBeTruthy();
+  });
+
+  test('the default line takes the model the Agent records on itself, as the composer chip does', () => {
+    freshStation();
+    state.agents = [
+      { ...engineAgent('claude', 'Claude Code'), model: 'claude-opus-5' },
+      engineAgent('codex', 'Codex'),
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.getByText(/New chats start on/).textContent).toContain(
+      'New chats start on Claude Code · Opus 5 because it was signed in first.',
+    );
+  });
+
+  test('Change is tied to the words before it by a no-break space', () => {
+    freshStation();
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    expect(change.previousSibling?.textContent).toBe(' ');
+  });
+});
+
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 if (chromiumRequired() && !chromiumAvailable)
@@ -842,6 +994,17 @@ describe.skipIf(!chromiumAvailable)(
         },
       ];
       state.models = [refusedProvider()];
+      // The model makes the sentence long enough to wrap at 390px.
+      state.agents = [
+        {
+          ...engineAgent('claude', 'Claude Code'),
+          execution: {
+            agentConnectionId: engineConnectionId('claude'),
+            modelId: 'claude-opus-5',
+          },
+        },
+        engineAgent('codex', 'Codex'),
+      ];
       const css = ['../index.css', '../views/customize/customize.css']
         .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
         .join('\n');
@@ -881,7 +1044,20 @@ describe.skipIf(!chromiumAvailable)(
           while (hit(middle - reach - 1) && reach < 60) reach += 1;
           let below = 0;
           while (hit(middle + below + 1) && below < 60) below += 1;
-          return { targets, changeHeight: reach + below + 1 };
+          // Change must share a line with the words before it: the text node
+          // just before it (re-parsed, so it holds the nbsp) ends on the same line.
+          const before = change.previousSibling;
+          const words = document.createRange();
+          if (before) words.selectNodeContents(before);
+          const wordRects = [...words.getClientRects()];
+          const lastWords = wordRects[wordRects.length - 1];
+          return {
+            targets,
+            changeHeight: reach + below + 1,
+            sameLine: lastWords
+              ? Math.abs(lastWords.top - box.top) < box.height
+              : false,
+          };
         });
         expect(measured.targets.length).toBeGreaterThan(8);
         for (const target of measured.targets) {
@@ -893,6 +1069,7 @@ describe.skipIf(!chromiumAvailable)(
           );
         }
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
+        expect(measured.sameLine).toBe(true);
       } finally {
         await browser.close();
       }
