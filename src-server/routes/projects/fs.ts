@@ -2,6 +2,7 @@ import { lstat, open, readdir, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { Hono } from 'hono';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { resolvePluginValidateSource } from '../../services/plugins/plugin-validate-source.js';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
@@ -102,21 +103,37 @@ async function isGitRepositoryByStructure(
     if (info.isDirectory())
       return (await lstat(pathTools.join(marker, 'HEAD'))).isFile();
     if (!info.isFile()) return false;
-    // A worktree's pointer: "gitdir: <path>", one line, short. The path must
-    // name a directory that exists and holds a HEAD, or it points nowhere.
+    // A worktree's pointer is exactly "gitdir: <path>" and one optional line
+    // ending, as Git itself reads it, and short. Anything else (no space after
+    // the colon, a second line) is a file Git rejects, so it is not a repository.
     const handle = await open(marker, 'r');
     let text: string;
     try {
-      const buffer = Buffer.alloc(POINTER_READ_BYTES);
-      const { bytesRead } = await handle.read(buffer, 0, POINTER_READ_BYTES, 0);
+      const buffer = Buffer.alloc(POINTER_READ_BYTES + 1);
+      const { bytesRead } = await handle.read(
+        buffer,
+        0,
+        POINTER_READ_BYTES + 1,
+        0,
+      );
+      if (bytesRead > POINTER_READ_BYTES) return false;
       text = buffer.toString('utf8', 0, bytesRead);
     } finally {
       await handle.close();
     }
-    const match = /^gitdir:[ \t]*([^\r\n]+)/.exec(text);
-    const pointer = match?.[1]?.trim();
-    if (!pointer) return false;
-    const target = pathTools.resolve(folder, pointer);
+    const match = /^gitdir: ([^\r\n\0]+)(?:\r?\n)?$/.exec(text);
+    const pointer = match?.[1];
+    if (!pointer?.trim()) return false;
+    // The path was read from folder metadata, not chosen by the operator.
+    // Looking up a network or device path (UNC, \\?\, \\.\, an automount
+    // root) can itself open a connection, so those are refused on the string,
+    // before any filesystem call.
+    const candidate = pathTools.isAbsolute(pointer)
+      ? pointer
+      : pathTools.resolve(folder, pointer);
+    const lookup = resolvePluginValidateSource(candidate);
+    if (!lookup.ok) return false;
+    const target = lookup.path;
     if (!(await stat(target)).isDirectory()) return false;
     return (await lstat(pathTools.join(target, 'HEAD'))).isFile();
   } catch {

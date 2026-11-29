@@ -304,6 +304,74 @@ describe('FS Routes', () => {
       );
     }
 
+    // What a worktree's .git file may hold, and whether Git would accept it.
+    // A pointer is looked up only after its path passes the network and device
+    // path check, so the refused ones never reach the filesystem at all.
+    const POINTERS: Record<string, { text: string; repository: boolean }> = {
+      'crlf-worktree': {
+        text: 'gitdir: ../main-git/worktrees/wt\r\n',
+        repository: true,
+      },
+      'no-newline-worktree': {
+        text: 'gitdir: ../main-git/worktrees/wt',
+        repository: true,
+      },
+      'spaced-worktree': {
+        text: 'gitdir: ../main git/worktrees/wt\n',
+        repository: true,
+      },
+      'empty-pointer': { text: 'gitdir: ', repository: false },
+      'empty-pointer-newline': { text: 'gitdir: \n', repository: false },
+      'dangling-pointer': {
+        text: 'gitdir: ../nowhere/at/all\n',
+        repository: false,
+      },
+      'pointer-without-head': {
+        text: 'gitdir: ../main-git\n',
+        repository: false,
+      },
+      'no-space-pointer': {
+        text: 'gitdir:../main-git/worktrees/wt\n',
+        repository: false,
+      },
+      'two-space-pointer': {
+        text: 'gitdir:  ../main-git/worktrees/wt\n',
+        repository: false,
+      },
+      'extra-line-pointer': {
+        text: 'gitdir: ../main-git/worktrees/wt\nsecond line\n',
+        repository: false,
+      },
+      'two-newlines-pointer': {
+        text: 'gitdir: ../main-git/worktrees/wt\n\n',
+        repository: false,
+      },
+      'oversized-pointer': {
+        text: `gitdir: ../${'a'.repeat(5000)}\n`,
+        repository: false,
+      },
+      'unc-pointer': {
+        text: 'gitdir: \\\\127.0.0.1\\share\\repo\\.git\n',
+        repository: false,
+      },
+      'unc-slashes-pointer': {
+        text: 'gitdir: //127.0.0.1/share/repo/.git\n',
+        repository: false,
+      },
+      'extended-pointer': {
+        text: 'gitdir: \\\\?\\C:\\repo\\.git\n',
+        repository: false,
+      },
+      'device-pointer': {
+        text: 'gitdir: \\\\.\\C:\\repo\\.git\n',
+        repository: false,
+      },
+      'nt-object-pointer': {
+        text: 'gitdir: \\??\\UNC\\host\\share\n',
+        repository: false,
+      },
+    };
+
     function folderOfRepositories() {
       const parent = mkdtempSync(join(tmpdir(), 'station-browse-git-'));
       // A real repository, a worktree's pointer file, and three look-alikes.
@@ -326,16 +394,18 @@ describe('FS Routes', () => {
         join(parent, 'a-worktree', '.git'),
         'gitdir: ../main-git/worktrees/wt\n',
       );
-      // Pointers that are not worktrees: empty, unresolved, and one that
-      // names a folder holding no HEAD.
-      for (const [name, text] of [
-        ['empty-pointer', 'gitdir: '],
-        ['empty-pointer-newline', 'gitdir: \n'],
-        ['dangling-pointer', 'gitdir: ../nowhere/at/all\n'],
-        ['pointer-without-head', 'gitdir: ../main-git\n'],
-      ] as const) {
+      // Worktree pointers as Git reads them: the exact "gitdir: " prefix, one
+      // line, an optional line ending, spaces in the path kept.
+      mkdirSync(join(parent, 'main git', 'worktrees', 'wt'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(parent, 'main git', 'worktrees', 'wt', 'HEAD'),
+        'ref: refs/heads/wt\n',
+      );
+      for (const [name, text] of Object.entries(POINTERS)) {
         mkdirSync(join(parent, name));
-        writeFileSync(join(parent, name, '.git'), text);
+        writeFileSync(join(parent, name, '.git'), text.text);
       }
       mkdirSync(join(parent, 'text-file-called-git'));
       writeFileSync(
@@ -355,13 +425,16 @@ describe('FS Routes', () => {
           'a-plain-folder': false,
           'a-repo': true,
           'a-worktree': true,
-          'dangling-pointer': false,
-          'empty-pointer': false,
-          'empty-pointer-newline': false,
-          'main-git': false,
-          'pointer-without-head': false,
           'empty-git-folder': false,
+          'main git': false,
+          'main-git': false,
           'text-file-called-git': false,
+          ...Object.fromEntries(
+            Object.entries(POINTERS).map(([name, pointer]) => [
+              name,
+              pointer.repository,
+            ]),
+          ),
         });
       } finally {
         rmSync(parent, { recursive: true, force: true });
@@ -386,18 +459,18 @@ describe('FS Routes', () => {
           const body = await json(res);
           expect(
             body.data.entries.map((entry: { name: string }) => entry.name),
-          ).toEqual([
-            'a-plain-folder',
-            'a-repo',
-            'a-worktree',
-            'dangling-pointer',
-            'empty-git-folder',
-            'empty-pointer',
-            'empty-pointer-newline',
-            'main-git',
-            'pointer-without-head',
-            'text-file-called-git',
-          ]);
+          ).toEqual(
+            [
+              'a-plain-folder',
+              'a-repo',
+              'a-worktree',
+              'empty-git-folder',
+              'main git',
+              'main-git',
+              'text-file-called-git',
+              ...Object.keys(POINTERS),
+            ].sort((a, b) => a.localeCompare(b)),
+          );
           for (const entry of body.data.entries)
             expect(entry).not.toHaveProperty('isGitRepository');
         } finally {
@@ -444,6 +517,43 @@ describe('FS Routes', () => {
         expect(
           entries.filter((entry) => !('isGitRepository' in entry)),
         ).toHaveLength(5);
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    test('a network or device path read from a pointer is never looked up', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'station-browse-net-'));
+      try {
+        for (const name of [
+          'unc-pointer',
+          'unc-slashes-pointer',
+          'extended-pointer',
+          'device-pointer',
+          'nt-object-pointer',
+        ]) {
+          mkdirSync(join(parent, name));
+          writeFileSync(join(parent, name, '.git'), POINTERS[name]?.text ?? '');
+        }
+        vi.mocked(stat).mockClear();
+
+        const body = await json(await listingAs(OPERATOR)(parent));
+
+        expect(Object.values(marked(body))).toEqual([
+          false,
+          false,
+          false,
+          false,
+          false,
+        ]);
+        // The only lookups are the folder's own listing and entry checks:
+        // none names a host, a device or an object-namespace path.
+        const looked = vi
+          .mocked(stat)
+          .mock.calls.map(([target]) => String(target));
+        for (const target of looked) {
+          expect(target).not.toMatch(/127\.0\.0\.1|^[\\/]{2}|\\\?|\\\.|UNC/);
+        }
       } finally {
         rmSync(parent, { recursive: true, force: true });
       }
