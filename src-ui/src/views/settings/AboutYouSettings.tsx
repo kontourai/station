@@ -9,7 +9,7 @@ import {
   type UserProfileComfort,
   type UserProfileRole,
 } from '@kontourai/station-contracts/user-profile';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { useConfig, useConfigActions } from '../../contexts/ConfigContext';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -22,51 +22,95 @@ import { settingsRow } from './settings-catalog';
  * of chats that run on its own engine. The answer is stored on this Station
  * (`AppConfig.userProfile`), so the section says so, and it saves as you
  * change it: each choice is written at once and the row shows "Saved". A radio
- * choice cannot be unpicked, so "Clear answers" writes an empty profile, which
- * adds nothing to chats.
+ * choice cannot be unpicked, so "Clear answers" removes the field (the config
+ * route's `null` clear signal), which adds nothing to chats.
+ *
+ * Writes go one at a time, in the order they were chosen, and a choice made
+ * while one is in flight replaces the waiting one (every write carries the
+ * whole profile, so the last choice is the one that stays on disk). "Saved"
+ * appears only when the latest choice is durable. When a write fails the
+ * radios go back to what is stored, so the screen never claims an answer the
+ * Station does not hold.
  *
  * The honesty rules hold where they always did: nothing is preselected, an
  * unanswered question writes nothing into the context, the preview is the exact
  * block the server injects, and the reach (Station's own engine only) is stated.
  */
+type Profile = { role?: UserProfileRole; comfort?: UserProfileComfort };
+
+const profileOf = (stored: UserProfileSettings | undefined): Profile => ({
+  ...(stored?.role ? { role: stored.role } : {}),
+  ...(stored?.comfort ? { comfort: stored.comfort } : {}),
+});
+const isEmpty = (profile: Profile) => !profile.role && !profile.comfort;
+
 export function AboutYouSettings() {
   const config = useConfig();
   const { updateConfig } = useConfigActions();
-  const initial = config?.userProfile;
-  const [role, setRole] = useState<UserProfileRole | undefined>(initial?.role);
-  const [comfort, setComfort] = useState<UserProfileComfort | undefined>(
-    initial?.comfort,
+  // What the Station holds, as far as this screen knows: the settled config,
+  // moved forward by each write that succeeded.
+  const [stored, setStored] = useState<Profile>(() =>
+    profileOf(config?.userProfile),
   );
+  // What the radios show: the latest choice while writes are outstanding.
+  const [shown, setShown] = useState<Profile>(stored);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
   const [error, setError] = useState<string | null>(null);
+  const writing = useRef(false);
+  const waiting = useRef<Profile | null>(null);
+  const storedRef = useRef(stored);
   const row = settingsRow('about-you');
+  const { role, comfort } = shown;
   const preview = buildUserProfileContextBlock({ role, comfort });
+  const loaded = config !== null && config !== undefined;
+  const settledRole = config?.userProfile?.role;
+  const settledComfort = config?.userProfile?.comfort;
 
-  const save = async (next: UserProfileSettings) => {
+  // The config can arrive after this mounts, or change from elsewhere. Adopt
+  // it only while no write of ours is outstanding, so it never undoes a choice.
+  useEffect(() => {
+    if (!loaded || writing.current || waiting.current) return;
+    const next = profileOf({ role: settledRole, comfort: settledComfort });
+    storedRef.current = next;
+    setStored(next);
+    setShown(next);
+  }, [loaded, settledRole, settledComfort]);
+
+  const drain = async () => {
+    if (writing.current) return;
+    writing.current = true;
     setState('saving');
     setError(null);
     try {
-      await updateConfig({ userProfile: next });
+      while (waiting.current) {
+        const next = waiting.current;
+        waiting.current = null;
+        try {
+          // `null` is the route's clear signal: it removes the field.
+          await updateConfig({ userProfile: isEmpty(next) ? null : next });
+          storedRef.current = next;
+          setStored(next);
+        } catch (failure) {
+          if (waiting.current) continue; // the next write carries the whole profile
+          setShown(storedRef.current);
+          setState('error');
+          setError(
+            `Station could not save your answers: ${describeStationFailure(failure).body}`,
+          );
+          return;
+        }
+      }
       setState('saved');
-    } catch (failure) {
-      setState('error');
-      setError(
-        `Station could not save your answers: ${describeStationFailure(failure).body}`,
-      );
+    } finally {
+      writing.current = false;
     }
   };
-  const choose = (
-    nextRole: UserProfileRole | undefined,
-    nextComfort: UserProfileComfort | undefined,
-  ) => {
-    setRole(nextRole);
-    setComfort(nextComfort);
-    void save({
-      ...(nextRole ? { role: nextRole } : {}),
-      ...(nextComfort ? { comfort: nextComfort } : {}),
-    });
+  const choose = (next: Profile) => {
+    setShown(next);
+    waiting.current = next;
+    void drain();
   };
 
   return (
@@ -74,6 +118,7 @@ export function AboutYouSettings() {
       className="about-you"
       id={row.id}
       data-catalog-id={row['data-catalog-id']}
+      disabled={!loaded}
     >
       <legend className="about-you__title">
         {row.title}
@@ -96,7 +141,7 @@ export function AboutYouSettings() {
                 name="about-you-role"
                 value={value}
                 checked={role === value}
-                onChange={() => choose(value, comfort)}
+                onChange={() => choose({ ...shown, role: value })}
               />
               <span>{USER_PROFILE_ROLE_LABELS[value]}</span>
             </label>
@@ -119,7 +164,7 @@ export function AboutYouSettings() {
                 name="about-you-comfort"
                 value={value}
                 checked={comfort === value}
-                onChange={() => choose(role, value)}
+                onChange={() => choose({ ...shown, comfort: value })}
               />
               <span>{USER_PROFILE_COMFORT_LABELS[value]}</span>
             </label>
@@ -152,15 +197,14 @@ export function AboutYouSettings() {
       </div>
       {error ? (
         <p role="alert" className="about-you__error">
-          {error} Nothing was saved.
+          {error}{' '}
+          {isEmpty(stored)
+            ? 'Nothing was saved.'
+            : 'Your saved answers are unchanged.'}
         </p>
       ) : null}
       {role || comfort ? (
-        <Button
-          variant="link"
-          disabled={state === 'saving'}
-          onClick={() => choose(undefined, undefined)}
-        >
+        <Button variant="link" onClick={() => choose({})}>
           Clear answers
         </Button>
       ) : null}

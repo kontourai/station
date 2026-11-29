@@ -67,7 +67,7 @@ describe('Settings › About you', () => {
     expect(config.updateConfig).toHaveBeenCalledTimes(2);
   });
 
-  test('Clear answers writes an empty profile and empties the choices', async () => {
+  test('Clear answers clears the field (null, not an empty profile) and empties the choices', async () => {
     config.current = {
       userProfile: { role: 'manager', comfort: 'comfortable' },
     };
@@ -81,7 +81,7 @@ describe('Settings › About you', () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Clear answers' }));
     await waitFor(() =>
-      expect(config.updateConfig).toHaveBeenCalledWith({ userProfile: {} }),
+      expect(config.updateConfig).toHaveBeenCalledWith({ userProfile: null }),
     );
     for (const radio of screen.getAllByRole('radio'))
       expect((radio as HTMLInputElement).checked).toBe(false);
