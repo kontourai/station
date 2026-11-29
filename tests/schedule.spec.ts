@@ -585,12 +585,18 @@ test.describe('Schedule Page', () => {
       await expect(editDialog).toBeHidden({ timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await expect(editDialog).toBeHidden();
+    // The name opens the automation's own page, which shows the edited
+    // instructions; the back link returns to the list.
     await weekly
-      .getByRole('button', { name: 'Weekly brief', exact: true })
+      .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
+    await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(
-      weekly.getByText('Summarize weekly work and risks'),
+      page.getByText('Summarize weekly work and risks'),
     ).toBeVisible();
+    await page.getByRole('link', { name: 'Automations', exact: true }).click();
+    await expect(page).toHaveURL(/\/automations$/);
+    await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Run now');
     await expect.poll(() => runCalls).toEqual(['weekly-brief']);
@@ -616,7 +622,7 @@ test.describe('Schedule Page', () => {
 
     await menu('Weekly brief copy', 'Delete');
     await expect(page.getByRole('alertdialog')).toContainText(
-      "Delete 'Weekly brief copy'?",
+      'Delete “Weekly brief copy”?',
     );
     await page
       .getByRole('alertdialog')

@@ -141,7 +141,7 @@ async function mockScheduleRunsApi(
 }
 
 test.describe('Schedule run history', () => {
-  test('shows run history and reads output through the runs API', async ({
+  test('opens the automation page and reads output through the runs API', async ({
     page,
   }) => {
     await mockScheduleRunsApi(page);
@@ -162,16 +162,13 @@ test.describe('Schedule run history', () => {
     ).toBeVisible();
     await expect(row.locator('.automations-row__status')).toHaveText('Active');
 
-    const name = row.getByRole('button', { name: 'daily-report', exact: true });
-    await expect(name).toHaveAttribute('aria-expanded', 'false');
-    // The name is the row's disclosure: Enter and Space toggle it.
+    // The name is a link to the automation's own page; Enter follows it.
+    const name = row.getByRole('link', { name: 'daily-report', exact: true });
+    await name.focus();
     await name.press('Enter');
-    await expect(name).toHaveAttribute('aria-expanded', 'true');
-    await name.press('Space');
-    await expect(name).toHaveAttribute('aria-expanded', 'false');
-    await name.click();
-    await expect(name).toHaveAttribute('aria-expanded', 'true');
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
+    await expect(page).toHaveURL(/\/automations\/daily-report$/);
+    await expect(page.getByText('Generate the daily report')).toBeVisible();
+    const runs = page.getByRole('table');
     await expect(runs).toBeVisible();
     await runs.getByRole('button', { name: 'Output' }).click();
     await expect(
@@ -186,15 +183,26 @@ test.describe('Schedule run history', () => {
     await mockScheduleRunsApi(page);
     await page.goto(`/schedule?run=${encodeURIComponent(runId)}`);
 
-    // The link opens that automation's row and its run history.
-    await expect(
-      page
-        .getByTestId('job-row-daily-report')
-        .getByRole('button', { name: 'daily-report', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
+    // The link lands on that automation's page, with the run focused.
+    await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
+    const runs = page.getByRole('table');
     await expect(runs).toBeVisible();
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
+    await expect(focusedRun).toBeFocused();
+    await focusedRun.getByRole('button', { name: 'Output' }).click();
+    await expect(
+      page.getByText('Daily report output from opaque run ref'),
+    ).toBeVisible();
+  });
+
+  test('focuses the run named by the log id a scheduler toast carries', async ({
+    page,
+  }) => {
+    await mockScheduleRunsApi(page);
+    await page.goto('/automations/daily-report?run=log-1');
+    const focusedRun = page
+      .getByRole('table')
+      .locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
@@ -216,10 +224,9 @@ test.describe('Schedule run history', () => {
     await expect(
       row.getByRole('img', { name: 'One run: 1 failed' }),
     ).toBeVisible();
-    await row
-      .getByRole('button', { name: 'daily-report', exact: true })
-      .click();
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
+    await row.getByRole('link', { name: 'daily-report', exact: true }).click();
+    await expect(page).toHaveURL(/\/automations\/daily-report$/);
+    const runs = page.getByRole('table');
     // The cell is named by its own contents: an aria-label of just "Failed"
     // would override them and hide the reason from assistive technology.
     const statusCell = runs.getByRole('cell', {
