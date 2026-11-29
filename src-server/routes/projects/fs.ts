@@ -103,8 +103,8 @@ async function isGitRepositoryByStructure(
     if (info.isDirectory())
       return (await lstat(pathTools.join(marker, 'HEAD'))).isFile();
     if (!info.isFile()) return false;
-    // A worktree's pointer is exactly "gitdir: <path>" and one optional line
-    // ending, as Git itself reads it, and short. Anything else (no space after
+    // A worktree's pointer is exactly "gitdir: <path>" and trailing line
+    // endings (Git strips those, and only those), and short. Anything else (no space after
     // the colon, a second line) is a file Git rejects, so it is not a repository.
     const handle = await open(marker, 'r');
     let text: string;
@@ -121,7 +121,7 @@ async function isGitRepositoryByStructure(
     } finally {
       await handle.close();
     }
-    const match = /^gitdir: ([^\r\n\0]+)(?:\r?\n)?$/.exec(text);
+    const match = /^gitdir: ([^\r\n\0]+)[\r\n]*$/.exec(text);
     const pointer = match?.[1];
     if (!pointer?.trim()) return false;
     // The path was read from folder metadata, not chosen by the operator.
@@ -131,9 +131,20 @@ async function isGitRepositoryByStructure(
     const candidate = pathTools.isAbsolute(pointer)
       ? pointer
       : pathTools.resolve(folder, pointer);
-    const lookup = resolvePluginValidateSource(candidate);
-    if (!lookup.ok) return false;
-    const target = lookup.path;
+    // The check only decides whether to look: the lookup uses the pointer's own
+    // bytes, never the check's tidied copy (it trims the path).
+    if (!resolvePluginValidateSource(candidate).ok) return false;
+    // Windows drops trailing spaces and dots from every name before it opens
+    // one, so a path ending in either would find a folder Git, which reads the
+    // bytes as written, does not. Git rejects those pointers; so does this.
+    if (
+      pathTools === win32 &&
+      pointer
+        .split(/[\\/]/)
+        .some((part) => part !== '.' && part !== '..' && /[ .]$/.test(part))
+    )
+      return false;
+    const target = candidate;
     if (!(await stat(target)).isDirectory()) return false;
     return (await lstat(pathTools.join(target, 'HEAD'))).isFile();
   } catch {

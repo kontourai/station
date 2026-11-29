@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -330,6 +332,18 @@ describe('FS Routes', () => {
         text: 'gitdir: ../main-git\n',
         repository: false,
       },
+      'trailing-space-pointer': {
+        text: 'gitdir: ../main-git/worktrees/wt   \n',
+        repository: false,
+      },
+      'trailing-space-no-newline-pointer': {
+        text: 'gitdir: ../main-git/worktrees/wt   ',
+        repository: false,
+      },
+      'trailing-dot-pointer': {
+        text: 'gitdir: ../main-git/worktrees/wt.\n',
+        repository: false,
+      },
       'no-space-pointer': {
         text: 'gitdir:../main-git/worktrees/wt\n',
         repository: false,
@@ -342,9 +356,10 @@ describe('FS Routes', () => {
         text: 'gitdir: ../main-git/worktrees/wt\nsecond line\n',
         repository: false,
       },
+      // Git strips every trailing line ending (checked against real git below).
       'two-newlines-pointer': {
         text: 'gitdir: ../main-git/worktrees/wt\n\n',
-        repository: false,
+        repository: true,
       },
       'oversized-pointer': {
         text: `gitdir: ../${'a'.repeat(5000)}\n`,
@@ -554,6 +569,81 @@ describe('FS Routes', () => {
         for (const target of looked) {
           expect(target).not.toMatch(/127\.0\.0\.1|^[\\/]{2}|\\\?|\\\.|UNC/);
         }
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    test('agrees with real git about which worktree pointers are a repository', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'station-browse-agree-'));
+      const run = (cwd: string, ...args: string[]) =>
+        execFileSync('git', args, {
+          cwd,
+          encoding: 'utf8',
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'ignore'],
+          env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined },
+        });
+      try {
+        const main = join(parent, 'main');
+        mkdirSync(main);
+        run(main, 'init', '-q', '-b', 'main');
+        writeFileSync(join(main, 'f.txt'), 'x\n');
+        run(main, 'add', 'f.txt');
+        run(
+          main,
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@example.invalid',
+          'commit',
+          '-q',
+          '-m',
+          'i',
+        );
+        run(main, 'worktree', 'add', '-q', join(parent, 'real-wt'), '-b', 'wt');
+        const exact = readFileSync(join(parent, 'real-wt', '.git'), 'utf8')
+          .replace(/^gitdir: /, '')
+          .replace(/\r?\n$/, '');
+        const variants: Record<string, string> = {
+          exact: `gitdir: ${exact}\n`,
+          'no trailing newline': `gitdir: ${exact}`,
+          crlf: `gitdir: ${exact}\r\n`,
+          'one trailing space': `gitdir: ${exact} \n`,
+          'trailing spaces and newline': `gitdir: ${exact}   \n`,
+          'trailing spaces, no newline': `gitdir: ${exact}   `,
+          'trailing dot': `gitdir: ${exact}.\n`,
+          'no space after colon': `gitdir:${exact}\n`,
+          'two spaces after colon': `gitdir:  ${exact}\n`,
+          'extra line': `gitdir: ${exact}\nsecond\n`,
+          'two newlines': `gitdir: ${exact}\n\n`,
+        };
+        const names = Object.keys(variants);
+        names.forEach((name, index) => {
+          mkdirSync(join(parent, `v${index}`));
+          writeFileSync(
+            join(parent, `v${index}`, '.git'),
+            variants[name] ?? '',
+          );
+        });
+        const body = await json(await listingAs(OPERATOR)(parent));
+        const marks = marked(body);
+
+        for (const [index, name] of names.entries()) {
+          let gitAccepts = true;
+          try {
+            run(join(parent, `v${index}`), 'rev-parse', '--git-dir');
+          } catch {
+            gitAccepts = false;
+          }
+          expect(
+            marks[`v${index}`],
+            `${name}: Station says ${marks[`v${index}`]}, git says ${gitAccepts}`,
+          ).toBe(gitAccepts);
+        }
+        // The controls really are the two sides of the question.
+        expect(marks.v0).toBe(true);
+        expect(marks.v4).toBe(false);
       } finally {
         rmSync(parent, { recursive: true, force: true });
       }
