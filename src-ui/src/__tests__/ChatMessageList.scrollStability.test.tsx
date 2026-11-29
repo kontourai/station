@@ -4,6 +4,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../contexts/AgentsContext', () => ({
@@ -113,6 +114,19 @@ function session(messageCount = 10) {
 }
 
 type Props = Partial<Parameters<typeof ChatMessageList>[0]>;
+
+function DisclosureRow({ content }: { content?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}
+    >
+      {content}
+    </button>
+  );
+}
 
 function renderList(props: Props = {}) {
   const base = session();
@@ -737,9 +751,7 @@ describe('a finger on the transcript', () => {
   const withDisclosure = {
     renderOverride: (message: { content?: string }, index: number) =>
       index === 9 ? (
-        <button type="button" aria-expanded="false">
-          {message.content}
-        </button>
+        <DisclosureRow content={message.content} />
       ) : (
         <>{message.content}</>
       ),
@@ -755,9 +767,14 @@ describe('a finger on the transcript', () => {
     return last;
   }
 
-  test.each(['resize', 'scroll before resize'])(
-    'a row the reader opens near the end stays in place with %s',
-    (delivery) => {
+  test.each([
+    ['resize', 'return to end'],
+    ['scroll before resize', 'return to end'],
+    ['resize', 'close row'],
+    ['scroll before resize', 'close row'],
+  ])(
+    'a row the reader opens near the end stays in place with %s, then %s',
+    (delivery, ending) => {
       const { scroller, geometry, base, rerender } = renderList(withDisclosure);
       vi.advanceTimersByTime(2_000);
       scroller.scrollTop = 1_600;
@@ -768,6 +785,7 @@ describe('a finger on the transcript', () => {
         button: 0,
       });
       fireEvent.pointerUp(window, { pointerType: 'mouse' });
+      fireEvent.click(screen.getByRole('button', { expanded: false }));
       // Past the press's own scroll grace: only the interaction window holds.
       vi.advanceTimersByTime(600);
       geometry.scrollHeight = 2_300;
@@ -784,6 +802,20 @@ describe('a finger on the transcript', () => {
       geometry.scrollHeight = 2_400;
       deliverResize(lastRowGrowsTo(scroller, 500));
       expect(scroller.scrollTop).toBe(1_600);
+      if (ending === 'close row') {
+        const toggle = screen.getByRole('button', { expanded: true });
+        fireEvent.pointerDown(toggle, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(window, { pointerType: 'mouse' });
+        fireEvent.click(toggle);
+        geometry.scrollHeight = 2_000;
+        deliverResize(lastRowGrowsTo(scroller, 100));
+        vi.advanceTimersByTime(2_000);
+        geometry.scrollHeight = 2_100;
+        deliverResize(lastRowGrowsTo(scroller, 200));
+        expect(scroller.scrollTop).toBe(2_100);
+        expect(scrollToBottomButton()).toBeNull();
+        return;
+      }
       // A new answer arriving while held is not followed either.
       geometry.scrollHeight = 2_500;
       const answer = { role: 'assistant' as const, timestamp: 99 };
@@ -796,6 +828,7 @@ describe('a finger on the transcript', () => {
       });
       expect(scroller.scrollTop).toBe(1_600);
       // Back at the end, new content is followed again.
+      fireEvent.wheel(scroller, { deltaY: 500 });
       scroller.scrollTop = 2_500 - geometry.clientHeight;
       fireEvent.scroll(scroller);
       geometry.scrollHeight = 2_700;
@@ -825,8 +858,10 @@ describe('a finger on the transcript', () => {
       button: 0,
     });
     fireEvent.pointerUp(window, { pointerType: 'mouse' });
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(600);
     geometry.scrollHeight = 2_300;
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(1_600);
     deliverResize(lastRowGrowsTo(scroller, 400));
     // Inside the interaction window nothing moves...
     expect(scroller.scrollTop).toBe(1_600);
