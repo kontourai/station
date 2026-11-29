@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { PinGlyph } from '../../components/icons/Glyph';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { PinMark } from './pin-mark';
 import type { CustomizeItem } from './useCustomizeGroups';
 
 /**
@@ -40,7 +40,7 @@ export function CustomizeItemLink({
       {pinned ? (
         <>
           <span className="customize-item__pin" aria-hidden="true">
-            <PinGlyph />
+            <PinMark />
           </span>
           <span className="sr-only">, pinned</span>
         </>

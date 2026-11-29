@@ -431,8 +431,13 @@
   border-radius: var(--k-radius-md);
   background: none;
   color: var(--k-text-muted);
-  font-size: var(--k-text-md);
+  font-size: 1.125rem;
   cursor: pointer;
+}
+
+/* Unpinned, the pushpin is a thin outline; pinned, it is filled below. */
+.customize-card__pin svg {
+  stroke-width: 1.3;
 }
 
 .customize-card__pin:hover:not(:disabled) {

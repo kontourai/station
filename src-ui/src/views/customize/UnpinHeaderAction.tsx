@@ -1,6 +1,6 @@
 import { Button } from '../../components/Button';
-import { PinGlyph } from '../../components/icons/Glyph';
 import { PageFrameActions } from '../../components/page-frame';
+import { PinMark } from './pin-mark';
 import { useCustomizePins } from './useCustomizePins';
 import './customize.css';
 
@@ -21,7 +21,7 @@ export default function UnpinHeaderAction({ id }: { id: string }) {
         className="customize-unpin"
         onClick={() => unpin(id)}
       >
-        <PinGlyph /> Unpin from sidebar
+        <PinMark /> Unpin from sidebar
       </Button>
     </PageFrameActions>
   );

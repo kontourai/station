@@ -1,4 +1,4 @@
-import { PinGlyph } from '../../components/icons/Glyph';
+import { PinMark } from './pin-mark';
 import { useCustomizePins } from './useCustomizePins';
 
 /**
@@ -26,7 +26,7 @@ export function PinToggle({ id, label }: { id: string; label: string }) {
       disabled={!pins.available}
       onClick={() => (pinned ? pins.unpin(id) : pins.pin(id))}
     >
-      <PinGlyph />
+      <PinMark />
     </button>
   );
 }
