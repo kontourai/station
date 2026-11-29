@@ -3265,6 +3265,16 @@ fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
 
+`tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
+at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
+`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+cases require actual local Arial. A host without that font skips them; those
+skips establish no font qualification. Windows qualification requires all six
+cases to execute without skips. Closed-sheet Home geometry, draft/focus,
+mobile touch targets and model-picker opening/closing are checked before and
+after the real DM Sans font loads; this does not establish model persistence,
+physical-phone behavior, field CLS or input-to-paint latency.
+
 ### Lane-scoping greps must cover routes AND labels
 
 When a change is judged safe to verify with a narrower Playwright bucket
