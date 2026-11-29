@@ -1660,13 +1660,24 @@ function ChatMessageListComponent({
     }
     // Back at the end: the tail is followed again.
     if (shortBy <= 1) releaseReaderHold();
+    const height = measureGrowth(target);
+    const tailMovedWithContent =
+      height > scrollHeightRef.current &&
+      previousTop !== null &&
+      Math.abs(target.scrollTop - previousTop) <= 1 &&
+      shortBy <= height - scrollHeightRef.current + PINNED_TOLERANCE_PX;
     if (
       !isUserScrolledUpRef.current &&
       !readerHoldRef.current &&
       !acting &&
       shortBy > 0 &&
-      shortBy <= PINNED_TOLERANCE_PX
+      (shortBy <= PINNED_TOLERANCE_PX || tailMovedWithContent)
     ) {
+      if (
+        shortBy > PINNED_TOLERANCE_PX &&
+        performance.now() < readerInputRef.current.interactedUntil
+      )
+        return;
       writeProgrammaticScroll(target, target.scrollHeight);
       markTranscriptPhase('clamp-repin', { shortBy });
       return;
@@ -1692,7 +1703,6 @@ function ChatMessageListComponent({
       shortBy > 1 &&
       previousTop !== null &&
       target.scrollTop < previousTop - 0.5;
-    const height = measureGrowth(target);
     const anchored =
       height > scrollHeightRef.current &&
       previousTop !== null &&
@@ -1731,6 +1741,15 @@ function ChatMessageListComponent({
     return () => element.removeEventListener('scroll', scroll);
   }, [externalScrollContainerRef]);
 
+  const clearMessageRevealHash = useCallback(() => {
+    if (!STATION_MESSAGE_HASH.test(window.location.hash)) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    );
+    setTranscriptRevealHash('');
+  }, []);
   const cancelScrollToBottom = useCallback(() => {
     scrollAnimationRef.current?.cancel();
   }, []);
@@ -1750,7 +1769,13 @@ function ChatMessageListComponent({
     }) => {
       const input = readerInputRef.current;
       const element = messagesContainerRef.current;
-      if (element && externalScrollContainerRef) {
+      if (
+        element &&
+        (externalScrollContainerRef ||
+          (event.type === 'keydown' &&
+            event.key === 'End' &&
+            event.target === element))
+      ) {
         measureGrowth(element);
         growthDeltaRef.current = 0;
         const distance =
@@ -1770,8 +1795,15 @@ function ChatMessageListComponent({
           keyStep > 0 &&
           distance <= keyStep
         ) {
+          cancelTurnNavigation();
+          clearMessageRevealHash();
           cancelScrollToBottom();
+          endOlderRestoreSuppression();
           event.preventDefault?.();
+          setReaderRestoreRequest(null);
+          visibleAnchorRef.current = null;
+          setScrollAnchorVersion((version) => version + 1);
+          releaseReaderHold();
           tailIntentRef.current = true;
           isUserScrolledUpRef.current = false;
           setIsUserScrolledUp(false);
@@ -1865,10 +1897,13 @@ function ChatMessageListComponent({
     },
     [
       endOlderRestoreSuppression,
+      cancelTurnNavigation,
+      clearMessageRevealHash,
       cancelScrollToBottom,
       externalScrollContainerRef,
       messagesContainerRef,
       measureGrowth,
+      releaseReaderHold,
       writeProgrammaticScroll,
     ],
   );
@@ -1948,18 +1983,6 @@ function ChatMessageListComponent({
     };
   }, []);
 
-  // A followed message link holds the transcript on its message until the
-  // reader goes elsewhere. An explicit ask for the latest — like a turn
-  // jump — is elsewhere: strip the hash so the link stops holding after it.
-  const clearMessageRevealHash = useCallback(() => {
-    if (!STATION_MESSAGE_HASH.test(window.location.hash)) return;
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${window.location.pathname}${window.location.search}`,
-    );
-    setTranscriptRevealHash('');
-  }, []);
   // Glide to the newest message, then hand back to tail-follow. The reader
   // stays "scrolled up" for the glide so the pin and the virtualizer's
   // follow cannot snap it; reader input cancels and leaves them in control.
