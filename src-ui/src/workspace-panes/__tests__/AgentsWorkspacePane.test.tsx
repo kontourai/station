@@ -65,8 +65,8 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 import { ChildChatContext } from '../../components/chat-dock/ChildChatNavigationContext';
-import { ConversationConnectionProvider } from '../../components/conversation/ConversationConnectionContext';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../../components/conversation/ConversationConnectionContext';
 import { AgentsWorkspacePane } from '../AgentsWorkspacePane';
 
 function entry(overrides: Partial<BackgroundTaskEntry> = {}) {

@@ -456,9 +456,7 @@ export function AgentsWorkspacePane({
   );
   // A task card whose work has a chat: a delegate's session, or the engine
   // subagent a provider-task card stands for, when it has a transcript.
-  const taskChild = (
-    entry: BackgroundTaskEntry,
-  ): ChildWorkItem | undefined => {
+  const taskChild = (entry: BackgroundTaskEntry): ChildWorkItem | undefined => {
     if (entry.delegateThreadId)
       return {
         producer: 'station-delegate',
@@ -468,7 +466,9 @@ export function AgentsWorkspacePane({
         title: entry.title,
       };
     const item =
-      entry.source === 'provider-task' ? engineItemFor(global, entry) : undefined;
+      entry.source === 'provider-task'
+        ? engineItemFor(global, entry)
+        : undefined;
     return item?.transcript ? item : undefined;
   };
 
@@ -483,23 +483,23 @@ export function AgentsWorkspacePane({
   const taskRow = (entry: BackgroundTaskEntry) => {
     const child = taskChild(entry);
     return (
-    <TaskRow
-      key={entry.id}
-      entry={entry}
-      onOpen={child ? () => openChildWork(child, entry.title) : undefined}
-      agent={delegateIcon(entry.delegateThreadId)}
-      provider={
-        sessionByThread.get(
-          entry.sessionThreadId ?? entry.delegateThreadId ?? '',
-        )?.provider
-      }
-      elapsedMs={backgroundTaskElapsedMs(entry, now)}
-      station={station}
-      // Every row in this pane carries its status, as `ChildWorkRow` does:
-      // All mixes running and finished work in one chat's group.
-      outcomeChip={entry.state}
-      onOpenTranscript={openSession}
-    />
+      <TaskRow
+        key={entry.id}
+        entry={entry}
+        onOpen={child ? () => openChildWork(child, entry.title) : undefined}
+        agent={delegateIcon(entry.delegateThreadId)}
+        provider={
+          sessionByThread.get(
+            entry.sessionThreadId ?? entry.delegateThreadId ?? '',
+          )?.provider
+        }
+        elapsedMs={backgroundTaskElapsedMs(entry, now)}
+        station={station}
+        // Every row in this pane carries its status, as `ChildWorkRow` does:
+        // All mixes running and finished work in one chat's group.
+        outcomeChip={entry.state}
+        onOpenTranscript={openSession}
+      />
     );
   };
   const childRow = (row: ChildWorkRowModel, showProvenance: boolean) => (

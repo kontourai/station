@@ -618,7 +618,9 @@ test('a running delegate opens its own session before any result names it', () =
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
   expect(details(container)).toBeNull();
   // Its Stop stays beside the row.
-  expect(screen.getByRole('button', { name: 'Stop Survey the repo' })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Stop Survey the repo' }),
+  ).toBeTruthy();
 });
 
 test('a background command shows a terminal, never its engine’s mark', () => {
@@ -633,7 +635,9 @@ test('a background command shows a terminal, never its engine’s mark', () => {
   // The same engine's subagent keeps the engine's mark.
   const agent = mount(row({ workKind: 'agent' }, { provider: 'claude' }));
   expect(
-    agent.container.querySelector('.child-work-row__glyph .child-work-identity'),
+    agent.container.querySelector(
+      '.child-work-row__glyph .child-work-identity',
+    ),
   ).toBeTruthy();
 });
 
