@@ -107,50 +107,11 @@
   background: var(--k-panel-raised);
 }
 
-.notification-history__tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-bottom: 1px solid var(--k-line);
-}
-
-.notification-history__tab {
-  display: inline-flex;
-  min-height: var(--touch-target-min, 40px);
-  align-items: center;
-  justify-content: center;
-  gap: var(--k-space-2);
-  margin-bottom: -1px;
-  padding: 0;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--k-text-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
-.notification-history__tab:hover {
-  color: var(--k-text);
-}
-
-.notification-history__tab[aria-selected="true"] {
-  border-bottom-color: var(--k-action);
-  color: var(--k-text);
-}
-
-.notification-history__tab-count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
+/* The strip is the shared `<Tabs fill>` (page-layout.css); only the
+   attention count keeps the caution tone. */
+.notification-history__tabs .page__tab-count {
   background: var(--k-caution-soft);
   color: var(--k-caution);
-  font-size: var(--k-text-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 20px;
-  text-align: center;
 }
 
 .notification-history__content {
@@ -158,6 +119,12 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Loading, error and empty states sit inside the panel's inset, as its
+   header does; rows bring their own. */
+.notification-history__content--state {
+  padding: 0 var(--k-space-4) var(--k-space-4);
 }
 
 .notification-history__error {

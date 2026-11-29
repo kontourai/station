@@ -156,6 +156,7 @@ import {
   deviceAccessFromShares,
   failClosedDeviceAccess,
 } from '../../services/devices/device-access.js';
+import { DeviceAccessProposals } from '../../services/devices/device-access-proposals.js';
 import { DeviceArtifactStaging } from '../../services/devices/device-app-artifacts.js';
 import { DeviceAutomation } from '../../services/devices/device-automation.js';
 import {
@@ -187,6 +188,7 @@ import { DeviceHostRegistry } from '../../services/devices/hosts/device-host-reg
 import { RemoteDeviceHostServices } from '../../services/devices/hosts/device-host-services.js';
 import { DeviceHostStore } from '../../services/devices/hosts/device-host-store.js';
 import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-device-tools.js';
+import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
@@ -901,6 +903,9 @@ import {
   DELEGATION_RESULT_CLIENT_ORIGIN,
   DelegationResultDelivery,
   openDelegationRequests,
+  PARENT_LIFETIME_METHODS,
+  readRemoteDelegatedSettlement,
+  resolveDelegatedStartDeadlineMs,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -1106,6 +1111,7 @@ import {
 import {
   continueDelegatedTask,
   continueExecutionTargetMessage,
+  delegatedTaskReason,
   delegateTask,
   discoverDelegationOptions,
   executeExecutionTargetMessage,
@@ -1114,6 +1120,7 @@ import {
   listDelegatedTasks,
   observeDelegatedTask,
   observeDelegatedTaskEvents,
+  observeRemoteDelegatedChild,
   refreshPeerDelegationActivity,
   respondToDelegatedTaskRequest,
 } from '../../tools/station-control-delegation.js';
@@ -2003,6 +2010,8 @@ export function configureRuntimeRoutes(
     | ReturnType<typeof createDeviceArtifactRoutes>
     | undefined;
   let deviceLoopEnabled = () => false;
+  let accessProposals: DeviceAccessProposals | undefined;
+  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -5218,11 +5227,28 @@ export function configureRuntimeRoutes(
         : undefined;
     // #1970: Station's own supervised hub. An explicitly configured hub URL
     // still wins; the managed one is started on demand, never at boot.
+    // The Android SDK location is read from live config on every device
+    // operation (readiness, adb lookups, each hub launch), so a saved change
+    // applies without restarting Station.
+    setConfiguredAndroidSdkReader(() => {
+      const value = resolveEffectiveAppSetting('androidSdkPath', {
+        config: context.getLiveAppConfig?.() ?? context.appConfig,
+      })?.value;
+      return typeof value === 'string' ? value : undefined;
+    });
     const devices = new DeviceToolchainService({
       stationHome: context.configLoader.getProjectHomeDir(),
       configuredHubUrl: configuredDeviceHubUrl,
     });
     deviceToolchainService = devices;
+    const accessPreview = context.featurePreviews.bind({
+      id: 'device-access-chat-approval',
+      label: 'Device access requests in chat',
+      description:
+        'Let agents ask the Station operator to allow device control.',
+    });
+    accessProposalsEnabled = () =>
+      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -5393,10 +5419,17 @@ export function configureRuntimeRoutes(
                   : JSON.stringify(error),
           }),
       });
+    // A changed Android SDK location restarts the local hub only while no
+    // device session is open, so nobody's open device is closed under them.
+    if (deviceSessions) {
+      const sessions = deviceSessions;
+      devices.setHubIdleCheck(() => sessions.list().length === 0);
+    }
     const agentDeviceSessions = deviceSessions;
     const agentDeviceSurfaces = liveSurfaceRegistry;
     let agentDeviceAutomation: DeviceAutomation | undefined;
     if (agentDeviceSessions && agentDeviceSurfaces && deviceShareAccess) {
+      accessProposals = new DeviceAccessProposals(devices);
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
         projectRoot: (projectId) => {
@@ -5430,6 +5463,8 @@ export function configureRuntimeRoutes(
         createDeviceAgentRoutes({
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
+          accessProposals,
+          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -7454,9 +7489,86 @@ export function configureRuntimeRoutes(
         readSessionDispatchFacts(eventStore, sessionId),
       continueAsRecordedActor,
     });
+    const deliveryPorts = conversationDeliveryPorts(eventStore);
     return new DelegationResultDelivery({
-      ...conversationDeliveryPorts(eventStore),
+      ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      startDeadlineMs: resolveDelegatedStartDeadlineMs(),
+      parentSessionEnded: (threadId) =>
+        eventStore.latestEventByMethods(
+          threadId,
+          PARENT_LIFETIME_METHODS,
+          true,
+          false,
+        )?.method === 'session.exited',
+      readChildStall: (threadId) =>
+        context.orchestrationService.readDelegatedStallEpisode(threadId),
+      subscribe: (listener) => {
+        const unsubscribe = deliveryPorts.subscribe(listener);
+        const unsubscribeProjection = context.eventBus.subscribe((frame) => {
+          if (
+            frame.event !==
+            SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED
+          )
+            return;
+          const threadId = frame.data?.threadId;
+          if (typeof threadId === 'string')
+            listener({ threadId, method: 'projection.updated' });
+        });
+        return () => {
+          unsubscribe();
+          unsubscribeProjection();
+        };
+      },
+      readChild: stationServerEntry(async (owner) => {
+        if (owner.remoteEnvironmentId) {
+          const child = await observeRemoteDelegatedChild(
+            owner.remoteEnvironmentId,
+            owner.taskId,
+            remoteStations,
+          );
+          if (
+            child.taskId !== owner.taskId ||
+            typeof child.currentSessionId !== 'string'
+          )
+            return;
+          return {
+            sessionId: child.currentSessionId,
+            status: child.status,
+            ...(typeof child.stallEpisode === 'string'
+              ? { stallEpisode: child.stallEpisode.slice(0, 512) }
+              : {}),
+            ...(typeof child.reason?.code === 'string'
+              ? { reason: child.reason.code }
+              : {}),
+            settlement: readRemoteDelegatedSettlement(child),
+          };
+        }
+        const sessionId =
+          context.orchestrationService.currentConversationSessionId(
+            owner.childConversationId,
+          );
+        const session = eventStore.readSessionByThread(sessionId);
+        const failure = eventStore.latestEventByMethods(
+          sessionId,
+          ['runtime.error'],
+          true,
+          false,
+        )?.payload;
+        const reason = failure
+          ? delegatedTaskReason({}, [{ ...failure }])?.code
+          : undefined;
+        return {
+          sessionId,
+          status:
+            !session ||
+            session.status === 'connecting' ||
+            session.status === 'ready'
+              ? 'queued'
+              : session.status,
+          ...(reason ? { reason } : {}),
+        };
+      }),
       senderIdentity: (threadId) => sessionSenderIdentity(eventStore, threadId),
       mayReadPullRequestWatch: (owner, authorization) => {
         const inProject = (conversationId: string) => {
@@ -8432,13 +8544,23 @@ export function configureRuntimeRoutes(
           requestType,
           false,
         ),
-      observeDelegatedTask: stationServerEntry((input) =>
-        observeDelegatedTask(
+      observeDelegatedTask: stationServerEntry(async (input) => {
+        const snapshot = await observeDelegatedTask(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
           context.orchestrationService,
           remoteStations,
-        ),
-      ),
+        );
+        if (
+          !input.includeSettlement ||
+          input.environmentId ||
+          !delegationResults
+        )
+          return snapshot;
+        const resultSettlement = delegationResults.readChildSettlement(
+          snapshot.currentSessionId,
+        );
+        return resultSettlement ? { ...snapshot, resultSettlement } : snapshot;
+      }),
       refreshDelegatedTaskActivity: stationServerEntry((input) =>
         refreshPeerDelegationActivity(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -9692,6 +9814,7 @@ export function configureRuntimeRoutes(
       '/api/mobile-devices',
       createDeviceToolchainRoutes({
         service: deviceToolchainService!,
+        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry
@@ -11286,6 +11409,10 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      loadProviderAllowanceReceipts: async () =>
+        (await context.configLoader.loadStoredAppConfig())
+          .providerAllowanceReceipts,
+
       isLoginReadCurrent: (request) =>
         isRuntimeRequestPrincipalCurrent(
           request,

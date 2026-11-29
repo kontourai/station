@@ -579,6 +579,23 @@ function mergeAgentConfigUpdate(
   }
 
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
+  const submittedTools = cleanUpdates.tools;
+  if (submittedTools) {
+    if (
+      typeof submittedTools.stationInstructions === 'boolean' &&
+      Object.keys(submittedTools).length === 1
+    ) {
+      updated.tools = { ...existing.tools, ...submittedTools };
+    } else if (
+      submittedTools.stationInstructions === undefined &&
+      existing.tools?.stationInstructions !== undefined
+    ) {
+      updated.tools = {
+        ...submittedTools,
+        stationInstructions: existing.tools.stationInstructions,
+      };
+    }
+  }
   if (clearsProject) {
     delete updated.project;
   }

@@ -6158,6 +6158,232 @@ function childChatScreens(): Screen[] {
 }
 
 /**
+ * The chat's Agents list, opened from the composer's status pill: the Agents
+ * pane beside the chat at 1440px, the same pane in the phone sheet at 390px.
+ * Three running engine subagents and one finished, reported only in the
+ * session read model, which the pill and the pane both read.
+ */
+function agentsSheetScreens(): Screen[] {
+  const parent = 'gallery-agents-parent';
+  const title = 'Recover epic progress from Claude sessions';
+  const startedAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  const child = (
+    childId: string,
+    childTitle: string,
+    status: 'running' | 'completed',
+    startedMinutes: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    producer: 'engine-subagent',
+    reporterThreadId: parent,
+    childId,
+    status,
+    title: childTitle,
+    workKind: 'agent',
+    kindLabel: 'general-purpose',
+    model: { id: 'claude-sonnet-5-5', source: 'subagent-reply' },
+    backgrounded: true,
+    startedAt: startedAgo(startedMinutes),
+    transcript: {
+      kind: 'claude-subagent',
+      sessionId: parent,
+      agentId: childId,
+    },
+    ...extra,
+  });
+  const running = [
+    child('slice-1-7', 'Slice 1.7 Found on Home (implement)', 'running', 52, {
+      progress: 'Running focused tests for HomeView',
+      latestTool: 'Bash',
+      controls: { stop: 'provider-task-stop' },
+    }),
+    child(
+      'slice-1-3',
+      'Slice 1.3 Customize landing (implement)',
+      'running',
+      23,
+      {
+        progress: 'Editing CustomizeLanding.tsx',
+        latestTool: 'Edit',
+        controls: { stop: 'provider-task-stop' },
+      },
+    ),
+    child('design-review', 'Design review of 1.3', 'running', 4, {
+      model: { id: 'claude-opus-5-5', source: 'subagent-reply' },
+      latestTool: 'Read',
+      controls: { stop: 'provider-task-stop' },
+    }),
+  ];
+  const settled = [
+    child('slice-1-2', 'Slice 1.2 Inbox rows (review)', 'completed', 95, {
+      endedAt: startedAgo(61),
+      usage: { totalTokens: 184_220, toolCalls: 63 },
+    }),
+  ];
+  const summary = {
+    threadId: parent,
+    conversationId: parent,
+    provider: 'claude',
+    status: 'idle',
+    lifecycleState: 'idle',
+    controlMode: 'station-owned',
+    isLoaded: true,
+    isPersisted: true,
+    answerability: { answerable: true },
+    title,
+    displayTitle: title,
+    createdAt: '2026-07-19T10:00:00Z',
+    updatedAt: '2026-07-19T10:05:00Z',
+    childWork: {
+      children: {
+        observability: 'reported',
+        running,
+        settled,
+        observedAt: '2026-07-19T10:05:00Z',
+      },
+    },
+  };
+  return [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme) => {
+      let cleanups: (() => Promise<void>)[] = [];
+      return {
+        name: `agents-sheet-${theme}-${viewport.width}`,
+        title: `Agents from the status pill — ${theme}, ${viewport.width}px`,
+        path: `/?dock=open&chat=${parent}&galleryTheme=${theme}`,
+        viewport,
+        beforeGoto: async (page: Page) => {
+          await clearDockGalleryStorage(page);
+          await page.addInitScript(
+            ({ theme, parent }) => {
+              const params = new URLSearchParams(location.search);
+              if (
+                params.get('chat') !== parent ||
+                params.get('galleryTheme') !== theme
+              )
+                return;
+              const key = 'station-device-settings-v1';
+              const envelope = JSON.parse(
+                localStorage.getItem(key) ?? '{"version":2,"values":{}}',
+              );
+              envelope.values = { ...envelope.values, theme };
+              localStorage.setItem(key, JSON.stringify(envelope));
+              // Opens on This chat whatever an earlier screen chose.
+              localStorage.removeItem('station.agents-pane.scope');
+            },
+            { theme, parent },
+          );
+          await seedActiveChatSession(page, {
+            conversationId: parent,
+            agentSlug: 'demo-agent',
+            title,
+          });
+          await mockRuntimeConversation(page, {
+            id: parent,
+            agentSlug: 'demo-agent',
+            title,
+            provider: 'claude',
+            model: 'test-model',
+            canContinue: true,
+            turns: () =>
+              buildLongSessionTurns({
+                threadId: parent,
+                provider: 'claude',
+                turnCount: 1,
+                replyText: () =>
+                  'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+              }),
+          });
+          const json = (data: unknown) => (route: Route) =>
+            route.request().method() === 'GET'
+              ? route.fulfill({ json: { success: true, data } })
+              : rejectUnexpectedFixtureRequest(route);
+          cleanups = [
+            await withRoute(page, '**/api/me/preferences', (route) => {
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: { schemaVersion: 1, values: { theme } },
+                },
+              });
+            }),
+            await withRoute(
+              page,
+              '**/api/orchestration/sessions/read-model',
+              json([summary]),
+            ),
+            await withRoute(
+              page,
+              `**/api/orchestration/sessions/${parent}`,
+              json({ session: summary, events: [] }),
+            ),
+          ];
+        },
+        afterGoto: async (page: Page) => {
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          const dock = page.locator('#chat-dock');
+          if (viewport.width < 600)
+            await dock
+              .getByRole('button', { name: 'Full screen chat', exact: true })
+              .click();
+          const pill = dock.getByRole('button', {
+            name: '3 agents running — open Agents',
+          });
+          await expect(pill).toBeVisible({ timeout: 20000 });
+          await pill.click();
+          // One list wherever the chat is read: the phone sheet hosts the
+          // same pane the desktop dock shows beside the chat.
+          const list =
+            viewport.width < 600
+              ? page.getByRole('dialog', { name: 'Agents' })
+              : page.locator('.agents-pane');
+          await expect(list).toBeVisible();
+          await expect(
+            list.getByRole('tab', { name: 'This chat' }),
+          ).toHaveAttribute('aria-selected', 'true');
+          await expect(list.locator('.child-work-row')).toHaveCount(4);
+          const stop = list.getByRole('button', {
+            name: 'Stop Slice 1.7 Found on Home (implement)',
+          });
+          const stopBox = (await stop.boundingBox())!;
+          expect(stopBox.width).toBeGreaterThanOrEqual(40);
+          expect(stopBox.height).toBeGreaterThanOrEqual(40);
+          const open = list.getByRole('button', {
+            name: 'Open Slice 1.7 Found on Home (implement)',
+          });
+          const openBox = (await open.boundingBox())!;
+          expect(openBox.height).toBeGreaterThanOrEqual(44);
+          // Inside the visible viewport, with nothing scrolling sideways.
+          const box = (await list.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(-0.5);
+          expect(box.y).toBeGreaterThanOrEqual(-0.5);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
+          expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
+          expect(
+            await list.evaluate(
+              (element) => element.scrollWidth > element.clientWidth + 1,
+            ),
+            'the Agents list fits its width',
+          ).toBe(false);
+          await page.mouse.move(0, 0);
+        },
+        cleanup: async () => {
+          for (const cleanup of cleanups.reverse()) await cleanup();
+        },
+      } satisfies Screen;
+    }),
+  );
+}
+
+/**
  * #4799: the reader's own mentions on the attention page, from their private
  * feed in the exact record shape `GET /api/me/notifications` serves.
  */
@@ -8533,6 +8759,7 @@ const SCREENS: Screen[] = [
   })(),
   ...inventoryDrilldownScreens(),
   ...childChatScreens(),
+  ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),

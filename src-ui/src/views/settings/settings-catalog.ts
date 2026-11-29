@@ -351,7 +351,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'experimental-sheet-gestures',
-    title: 'Sheet gestures preview',
+    title: 'Swipe actions preview',
     section: 'developer-tools',
     conditional: 'developer',
     configKeys: ['experimentalSheetGesturesEnabled'],
@@ -491,6 +491,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
+  },
+  {
+    id: 'android-sdk-location',
+    title: 'Android SDK location',
+    section: 'host-runtime',
+    keywords: ['android sdk android_home emulator adb avd path'],
+    configKeys: ['androidSdkPath'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All

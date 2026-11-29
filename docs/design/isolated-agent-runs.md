@@ -43,6 +43,37 @@ metadata are covered by the
 and [foreground caller test](../../src-server/services/execution-target/__tests__/execution-target-execution.test.ts);
 these fixtures do not establish a live engine or packaged-release journey.
 
+## Fail closed
+
+A start resolved to worktree isolation requires an owned Git worktree
+separate from the Project directory. Station refuses the start with
+`worktree_unavailable` if it cannot verify that checkout. Ordinary
+delegated children on worktree Projects provision their own checkouts.
+Station removes the unused checkout and branch after a definite start
+failure. After a crash before the engine-start marker, a same-key retry
+can adopt the reserved checkout when its registration, branch, base commit,
+and clean status still match. Task-room starts cannot provision that checkout yet. Portable
+offers bind an existing checkout, so portable starts also refuse when
+the receiving Project requires worktree isolation. Shared isolation uses
+the Project directory or its authorized working directory.
+
+After upgrading, Sessions recorded as worktree mode without a checkout
+remain available to read and list. A new turn receives a workspace
+refusal with guidance to start a fresh Session. This includes delegated
+children created before Station enforced worktree isolation. Start a fresh
+Session with worktree isolation to get an owned checkout.
+
+[Start and continuation](../../src-server/services/execution-target/execution-target-execution.ts) ·
+[Delegated start](../../src-server/tools/station-control-delegation.ts) ·
+[Engine start](../../src-server/services/orchestration/orchestration-service.ts)
+
+Stop cancels pending foreground and delegated worktree starts. If Git has already
+begun creating the checkout, Station lets the operation settle and
+removes the unused worktree and branch before returning from the
+cancelled start. A later message still needs a worktree if it resolves
+to worktree isolation.
+[Worktree provisioning](../../src-server/services/projects/worktree-provisioning-service.ts)
+
 ## Worktree output settlement
 
 A Session that started in a worktree of its own has at most one recorded
@@ -215,7 +246,7 @@ Reserved ports `3141` and `3000` remain for user testing. Agent-owned runs must 
 
 ## Git Worktree Rules
 
-If git worktree creation is implemented:
+The proposed isolated-run command would follow these rules:
 
 - Branch names should be deterministic, for example `agent/<source>/<short-run-id>`.
 - Branch collisions should receive a suffix rather than overwriting an existing branch.

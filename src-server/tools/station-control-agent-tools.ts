@@ -49,6 +49,7 @@ export function buildAgentPayload(params: {
   systemPrompt?: string;
   skills?: string[];
   mcpServers?: string[];
+  stationInstructions?: boolean;
 }) {
   return {
     ...(typeof params.name === 'string' ? { name: params.name } : {}),
@@ -58,7 +59,16 @@ export function buildAgentPayload(params: {
       ? { prompt: params.systemPrompt }
       : {}),
     ...(params.skills ? { skills: params.skills } : {}),
-    ...(params.mcpServers ? { tools: { mcpServers: params.mcpServers } } : {}),
+    ...(params.mcpServers || params.stationInstructions !== undefined
+      ? {
+          tools: {
+            ...(params.mcpServers ? { mcpServers: params.mcpServers } : {}),
+            ...(params.stationInstructions !== undefined
+              ? { stationInstructions: params.stationInstructions }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -111,6 +121,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .optional()
         .describe('Agent system prompt'),
       skills: z.array(z.string()).optional(),
+      stationInstructions: z
+        .boolean()
+        .optional()
+        .describe('Include Station tool guidance'),
       mcpServers: z
         .array(z.string())
         .optional()
@@ -143,6 +157,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .optional()
         .describe('Agent system prompt'),
       skills: z.array(z.string()).optional(),
+      stationInstructions: z
+        .boolean()
+        .optional()
+        .describe('Include Station tool guidance'),
       mcpServers: z.array(z.string()).optional(),
     },
     async ({ slug, ...updates }) =>

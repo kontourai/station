@@ -105,6 +105,7 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  * port, never a payload or path).
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
+export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -215,6 +216,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
+  [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
   [RESOURCE_ENGINE_START_CAPACITY_CODE]: 'busy',
   [RESOURCE_ENGINE_START_CANCELLED_CODE]: 'cancelled',
   [ADOPTION_CONTINUATION_IN_PROGRESS_CODE]: 'busy',

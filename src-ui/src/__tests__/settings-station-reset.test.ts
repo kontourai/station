@@ -162,6 +162,8 @@ describe('buildStationResetPlan', () => {
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',
       'mobileDeviceHubUrl',
+      // Clearing it falls back to ANDROID_HOME, then the default location.
+      'androidSdkPath',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',

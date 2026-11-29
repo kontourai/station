@@ -37,6 +37,7 @@ import {
  */
 
 test.use({
+  serviceWorkers: 'block',
   viewport: { width: 390, height: 844 },
   video: { mode: 'on', size: { width: 390, height: 844 } },
 });
@@ -75,6 +76,19 @@ interface Gate {
   readonly released: boolean;
 }
 
+const pendingGates = new WeakMap<
+  Page,
+  { gates: Gate[]; routes: Set<Promise<void>> }
+>();
+
+test.afterEach(async ({ page }) => {
+  const pending = pendingGates.get(page);
+  if (!pending) return;
+  for (const held of pending.gates) held.release();
+  await Promise.all(pending.routes);
+  pendingGates.delete(page);
+});
+
 function gate(): Gate & { wait(): Promise<void> } {
   let open: () => void = () => {};
   const opened = new Promise<void>((resolve) => {
@@ -100,32 +114,7 @@ function gate(): Gate & { wait(): Promise<void> } {
   };
 }
 
-async function openThrottledConversation(
-  page: Page,
-  { holdMarkdownRenderer = true }: { holdMarkdownRenderer?: boolean } = {},
-) {
-  const conversationOpen = gate();
-  const lateChunks = gate();
-  await installTranscriptFrameSampler(page);
-  // The product's own opt-in layout tracer runs alongside the sampler, so its
-  // dump explains a failing frame (who scrolled, what resized, which phase).
-  await page.addInitScript(() =>
-    localStorage.setItem('debug', 'app:transcript-layout'),
-  );
-  await mockChatShell(page);
-  await installMockOrchestrationSse(page);
-  const turns = buildLongSessionTurns({
-    threadId: THREAD_ID,
-    turnCount: 400,
-    replyText: markdownReply,
-  });
-  const requestedWindows: string[] = [];
-  await mockLongTranscriptConversation(page, {
-    threadId: THREAD_ID,
-    title: 'Load stability',
-    turns: () => turns,
-    onWindow: (url) => requestedWindows.push(url),
-  });
+async function mockTranscriptSupportReads(page: Page, threadId: string) {
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -147,14 +136,14 @@ async function openThrottledConversation(
   await page.route(
     (url) =>
       url.pathname === '/api/terminal/runs' &&
-      url.searchParams.get('conversationId') === THREAD_ID,
+      url.searchParams.get('conversationId') === threadId,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ json: { success: true, data: { runs: [] } } })
         : rejectUnexpectedFixtureRequest(route),
   );
   await page.route(
-    `**/api/orchestration/agent-schedule/${THREAD_ID}`,
+    `**/api/orchestration/agent-schedule/${threadId}`,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({
@@ -172,7 +161,7 @@ async function openThrottledConversation(
   await page.route(
     (url) =>
       url.pathname ===
-      `/api/orchestration/session-reads/${THREAD_ID}/turn-directory`,
+      `/api/orchestration/session-reads/${threadId}/turn-directory`,
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({
@@ -185,30 +174,73 @@ async function openThrottledConversation(
           })
         : rejectUnexpectedFixtureRequest(route),
   );
+}
+
+async function openThrottledConversation(
+  page: Page,
+  { holdMarkdownRenderer = true }: { holdMarkdownRenderer?: boolean } = {},
+) {
+  const conversationOpen = gate();
+  const lateChunks = gate();
+  const pendingRoutes = new Set<Promise<void>>();
+  pendingGates.set(page, {
+    gates: [conversationOpen, lateChunks],
+    routes: pendingRoutes,
+  });
+  const trackRoute = async (operation: () => Promise<void>) => {
+    const pending = operation();
+    pendingRoutes.add(pending);
+    try {
+      await pending;
+    } finally {
+      pendingRoutes.delete(pending);
+    }
+  };
+  await installTranscriptFrameSampler(page);
+  await page.addInitScript(() =>
+    localStorage.setItem('debug', 'app:transcript-layout'),
+  );
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  const turns = buildLongSessionTurns({
+    threadId: THREAD_ID,
+    turnCount: 400,
+    replyText: markdownReply,
+  });
+  const requestedWindows: string[] = [];
+  await mockLongTranscriptConversation(page, {
+    threadId: THREAD_ID,
+    title: 'Load stability',
+    turns: () => turns,
+    onWindow: (url) => requestedWindows.push(url),
+  });
+  await mockTranscriptSupportReads(page, THREAD_ID);
   // Registered after the fixture, so these run first and fall back to it.
-  await page.route(
-    `**/api/conversations/${THREAD_ID}/open`,
-    async (route: Route) => {
+  await page.route(`**/api/conversations/${THREAD_ID}/open`, (route: Route) =>
+    trackRoute(async () => {
       await conversationOpen.wait();
       await route.fallback();
-    },
+    }),
   );
   await page.route(
     `**/api/orchestration/conversations/${THREAD_ID}/event-window**`,
-    async (route: Route) => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await route.fallback();
-    },
+    (route: Route) =>
+      trackRoute(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fallback();
+      }),
   );
-  await page.route(LATE_ROW_CHUNKS, async (route: Route) => {
-    if (
-      !holdMarkdownRenderer &&
-      route.request().url().includes('/MarkdownRenderer-')
-    )
-      return route.continue();
-    await lateChunks.wait();
-    await route.continue();
-  });
+  await page.route(LATE_ROW_CHUNKS, (route: Route) =>
+    trackRoute(async () => {
+      if (
+        !holdMarkdownRenderer &&
+        route.request().url().includes('/MarkdownRenderer-')
+      )
+        return route.continue();
+      await lateChunks.wait();
+      await route.continue();
+    }),
+  );
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', {
     rate: CPU_THROTTLE_RATE,
@@ -664,6 +696,41 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   await markTimeline(page, 'landed');
   const timeline = await attachTimeline(page, testInfo, 'jump-timeline');
   const jumpAt = timeline.marks.find((mark) => mark.label === 'jump')!.t;
+  const trace = await page.evaluate(() =>
+    (
+      window as Window & {
+        __stationTranscriptTrace?: {
+          dump(): {
+            records: Array<{
+              t: number;
+              label?: string;
+              clientHeight: number;
+            }>;
+          };
+        };
+      }
+    ).__stationTranscriptTrace!.dump(),
+  );
+  const glideStart = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-start',
+  );
+  const glideEnd = trace.records.find(
+    (record) => record.t >= jumpAt && record.label === 'scroll-to-bottom-end',
+  );
+  expect(glideStart).toBeDefined();
+  expect(glideEnd).toBeDefined();
+  const glideFrames = timeline.frames.filter(
+    (frame) => frame.t >= glideStart!.t && frame.t < glideEnd!.t,
+  );
+  expect(glideFrames.length).toBeGreaterThanOrEqual(2);
+  expect(
+    Math.max(
+      ...glideFrames.map((frame) =>
+        Math.abs(frame.clientHeight - glideStart!.clientHeight),
+      ),
+    ),
+    'the transcript viewport stays the same size throughout the glide',
+  ).toBeLessThanOrEqual(2);
   // Frames after the key press: the press itself is the only input.
   const travel = inputFreeFramesAfter(timeline, jumpAt);
   const tops = travel.map((frame) => frame.scrollTop);
@@ -682,6 +749,24 @@ test('Scroll to bottom glides to the newest message and hands back to follow', a
   for (let index = 1; index < tops.length; index += 1)
     expect(tops[index]).toBeGreaterThanOrEqual(tops[index - 1] - 1);
   expect(final.distanceFromBottom).toBeLessThanOrEqual(2);
+  await expect(transcript).toBeFocused();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        colorScheme,
+      );
+      await waitForStableTranscript(page);
+      const screenshotName = `scroll-glide-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: testInfo.outputPath(screenshotName) });
+      await testInfo.attach(screenshotName, {
+        contentType: 'image/png',
+        path: testInfo.outputPath(screenshotName),
+      });
+    }
+  }
 });
 
 test('Markdown that arrived before the transcript paints parsed, not as source that grows', async ({
@@ -743,15 +828,27 @@ test.describe('a finger on the phone', () => {
       );
       const box = (await transcript.boundingBox())!;
       await markTimeline(page, 'drag');
-      // A real touch drag with its fling: pointer cancelled once panning
-      // starts, momentum after the finger lifts.
-      await cdp.send('Input.synthesizeScrollGesture', {
+      const start = {
         x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        yDistance: 200,
-        speed,
-        gestureSourceType: 'touch',
-        preventFling: false,
+        y: box.y + box.height * 0.05,
+      };
+      const distance = box.height * 0.9;
+      const steps = 10;
+      const stepDurationMs = (distance / speed / steps) * 1_000;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [start],
+      });
+      for (let step = 1; step <= steps; step += 1) {
+        await new Promise((resolve) => setTimeout(resolve, stepDurationMs));
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: start.x, y: start.y + (distance * step) / steps }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
       });
       await waitForStableTranscript(page, 30);
       await markTimeline(page, 'settled');
@@ -784,9 +881,9 @@ test.describe('a finger on the phone', () => {
 // 18px (desktop, virtualized) or 69px (phone) short. Fixed by #3661's
 // measurement; these pin the reader's own path to the end.
 test.describe('wheeling back to the newest message', () => {
-  for (const [label, viewport, turnCount] of [
-    ['desktop, virtualized', { width: 1280, height: 900 }, 400],
-    ['phone, short chat', { width: 390, height: 844 }, 8],
+  for (const [label, viewport, turnCount, virtualized] of [
+    ['desktop, virtualized', { width: 1280, height: 900 }, 400, true],
+    ['phone, short chat', { width: 390, height: 844 }, 8, false],
   ] as const) {
     test(`stays at the newest message (${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -804,6 +901,7 @@ test.describe('wheeling back to the newest message', () => {
         title: 'Wheel to end',
         turns: () => turns,
       });
+      await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
       await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
@@ -812,12 +910,25 @@ test.describe('wheeling back to the newest message', () => {
       await expect(
         transcript.getByText(`Reply ${turnCount - 1}.`, { exact: true }),
       ).toBeVisible({ timeout: 30_000 });
+      if (virtualized) {
+        await transcript.hover();
+        await page.mouse.wheel(0, -600);
+        await expect(
+          page.getByRole('button', { name: 'Scroll to bottom' }),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Earlier messages' }).click();
+        await expect(
+          transcript.getByTestId('virtualized-transcript-spacer'),
+        ).not.toHaveCount(0);
+        await page.getByRole('button', { name: 'Scroll to bottom' }).click();
+      }
       await waitForStableTranscript(page, 30);
       const shortBy = () =>
         transcript.evaluate(
           (element) =>
             element.scrollHeight - element.scrollTop - element.clientHeight,
         );
+      await expect.poll(shortBy).toBeLessThanOrEqual(2);
       await transcript.hover();
       await page.mouse.wheel(0, -1_200);
       const jump = page.getByRole('button', { name: 'Scroll to bottom' });
@@ -832,6 +943,117 @@ test.describe('wheeling back to the newest message', () => {
       await waitForStableTranscript(page, 30);
       await expect.poll(shortBy).toBeLessThanOrEqual(1);
       await expect(jump).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('keyboard End with virtualized history', () => {
+  test.afterEach(async ({ page }, testInfo) => {
+    await attachTimeline(page, testInfo, 'keyboard-end-final-timeline');
+  });
+  for (const settled of [true, false]) {
+    test(`reaches the newest message (${settled ? 'settled history' : 'immediate history handoff'})`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await installTranscriptFrameSampler(page);
+      await page.addInitScript(() =>
+        localStorage.setItem('debug', 'app:transcript-layout'),
+      );
+      await mockChatShell(page);
+      await installMockOrchestrationSse(page);
+      const threadId = 'thread-keyboard-end';
+      const turnCount = 400;
+      const turns = buildLongSessionTurns({
+        threadId,
+        turnCount,
+        replyText: (index) =>
+          `Reply ${index}.\n\n- one\n- two\n- three\n\n${'word '.repeat(40)}`,
+      });
+      const requestedWindows: string[] = [];
+      await mockLongTranscriptConversation(page, {
+        threadId,
+        title: 'Keyboard to end',
+        turns: () => turns,
+        onWindow: (url) => requestedWindows.push(url),
+      });
+      await mockTranscriptSupportReads(page, threadId);
+      await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
+      await dismissSetupLauncher(page);
+      const transcript = page.getByRole('log', {
+        name: 'Conversation transcript',
+      });
+      const newest = transcript.getByText(`Reply ${turnCount - 1}.`, {
+        exact: true,
+      });
+      await expect(newest).toBeVisible({ timeout: 30_000 });
+      await waitForStableTranscript(page, 30);
+      await transcript.hover();
+      await page.mouse.wheel(0, -600);
+      await expect(
+        page.getByRole('button', { name: 'Scroll to bottom' }),
+      ).toBeVisible();
+      await markTimeline(page, 'load-history');
+      await page.getByRole('button', { name: 'Earlier messages' }).click();
+      await expect(
+        transcript.getByTestId('virtualized-transcript-spacer'),
+      ).not.toHaveCount(0);
+      if (settled) await waitForStableTranscript(page, 30);
+      const geometry = () =>
+        transcript.evaluate((element) => ({
+          scrollTop: element.scrollTop,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+          distanceFromBottom:
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+          focused: document.activeElement === element,
+        }));
+      const before = await geometry();
+      await markTimeline(page, 'press-end');
+      await transcript.press('End');
+      await expect(transcript).toBeFocused();
+      await waitForStableTranscript(page, 30);
+      await markTimeline(page, 'end-settled');
+      const after = await geometry();
+      await attachTimeline(page, testInfo, 'keyboard-end-timeline');
+      await testInfo.attach('keyboard-end-geometry.json', {
+        contentType: 'application/json',
+        body: JSON.stringify({ settled, before, after, requestedWindows }),
+      });
+      expect(
+        after.distanceFromBottom,
+        'End reaches the newest message and stays there',
+      ).toBeLessThanOrEqual(2);
+      await expect(newest).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Scroll to bottom' }),
+      ).toHaveCount(0);
+      if (settled) {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          for (const colorScheme of ['light', 'dark'] as const) {
+            await markTimeline(page, `viewport-${width}-${colorScheme}`);
+            await page.emulateMedia({ colorScheme });
+            await waitForStableTranscript(page, 30);
+            expect((await geometry()).distanceFromBottom).toBeLessThanOrEqual(
+              2,
+            );
+            await expect(newest).toBeVisible();
+            await expect(
+              page.getByRole('button', { name: 'Scroll to bottom' }),
+            ).toHaveCount(0);
+            const screenshotName = `keyboard-end-${width}-${colorScheme}.png`;
+            await page.screenshot({
+              path: testInfo.outputPath(screenshotName),
+            });
+            await testInfo.attach(`keyboard-end-${width}-${colorScheme}`, {
+              contentType: 'image/png',
+              path: testInfo.outputPath(screenshotName),
+            });
+          }
+        }
+      }
     });
   }
 });

@@ -1159,6 +1159,54 @@
       "src-ui/src/components/chat/AppearanceProposalCard.css",
       "src-ui/src/lib/custom-appearance/proposal-actions.ts"
     ],
+    "agents-sheet-dark-1440": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-dark-390": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-light-1440": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-light-390": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
     "new-chat-dark-phone": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"

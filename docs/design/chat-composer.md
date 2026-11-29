@@ -136,6 +136,24 @@ A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
 appears there. Read-only records keep their existing limits.
+Instructions sent to that child are user messages in its transcript, not a
+separate list: the instruction panel publishes Station's recorded
+instructions and the one this device is sending
+(`components/chat/childInstructionTimeline.ts`), and the transcript places
+them. Engine transcripts carry no times, so a prompt the engine recorded with
+the same text (Codex records a steer as the child's prompt) is the one proven
+position. In recorded order, each instruction that was not refused claims the
+first later such prompt and is drawn there once, in place of the engine's
+copy; the child's task (the first prompt of a transcript read from its start)
+is never claimed. An unclaimed instruction goes just before the next claimed
+one, or after the last message. Each row carries the shared delivery note
+(delivered, Not sent, May have reached the agent; the one being sent offers
+Check and Discard) and names its sender or app only where they are not this
+viewer on this app. Station pages instructions from the first one sent, so
+**Show later instructions** sits after the transcript. A failed read of them
+keeps its Retry beside the composer. A parent card's expanded subagent, which
+has no transcript beside it, keeps the attributed **Station instructions to**
+list.
 While a child covers its parent, the parent retains its draft but publishes no
 header controls or active-reader shortcuts.
 
@@ -599,7 +617,7 @@ and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
 A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
-With Sheet gestures preview enabled, mobile rows follow the finger on a left
+With the Swipe actions preview enabled, mobile rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
 Swiping only reveals; Snooze still opens its duration picker. With Inbox row
 actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
@@ -969,8 +987,8 @@ and 3 tools running"), even before Station's own count catches up; only a single
 task is named. Each running task appears once in the transcript: work the
 transcript already shows (a subagent card, a call in a tool batch) is counted
 "above" ("9 agents above · 3 tools running"), and the strip's card lists only
-the rest, each with a kind glyph and the activity line the Background tasks
-sheet and Agents pane show (latest tool, progress, elapsed time), ticking live.
+the rest, each with a kind glyph and the activity line the Agents pane
+shows (latest tool, progress, elapsed time), ticking live.
 With everything shown above, no list renders.
 A chat that recorded a local failure (a send refused during a restart, an
 earlier session's error) still reads Running in the inbox and header while the
@@ -1025,10 +1043,12 @@ These controls are owned by [ChatInputArea](../../src-ui/src/components/chat/Cha
 
 While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
-Reported running subagents use overlapping identity marks in the pill and
-show their own model and elapsed time in its details. Open a child with a
-transcript to read it in the same dock. Expanded activity is centered above
-the status pill. A writable child uses the regular message editor, Send arrow,
+Reported running subagents show their engine's mark in the pill, one per
+engine, beside the count. In the dock the pill opens the chat's Agents list
+(the Agents pane, or its phone sheet; see placement.md's One Agents list
+amendment), where each subagent shows its own model and elapsed time and opens
+in the same dock. A host with no Agents list keeps the pill's own activity
+details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
 Once work finishes, the pill shows **Waiting** and the earliest armed check-back
@@ -1097,7 +1117,10 @@ without the directory retain the explicitly labelled loaded-window map.
   the latest; if focus was on it or the steps, focus moves to the transcript.
   This explicit request overrides earlier momentum and row-anchor restorations.
   Fresh wheel, touch, scrollbar or keyboard input interrupts its short glide;
-  Reduced motion returns to the latest immediately.
+  Reduced motion returns to the latest immediately. Before either starts, the
+  scroll control leaves and the composer settles its reserved space, so that
+  removing the control does not resize the transcript during the glide or
+  move it back when the glide finishes.
 
 History replay has its own timeline and shows no rail.
 

@@ -1,12 +1,10 @@
 /* #2459: the Agents pane's child-work row. Lazy: reachable only from the
    AgentsWorkspacePane chunk. */
 
-/* The row wraps like `TaskRow` (BackgroundTasksSheet.css): the text keeps at
-   least --work-row-text-min, and actions that do not fit beside it move to
-   their own line, so a narrow pane never shrinks the title to a letter or
-   draws a button over the meta lines. */
+/* One line of anatomy on every width, like a chat in a list: identity,
+   text, status, chevron, then the row's own stop. Details (a command's) and
+   the stop hint wrap onto their own lines below. */
 .child-work-row {
-  --work-row-text-min: 22rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -19,13 +17,12 @@
 
 .child-work-row__main {
   display: flex;
-  flex: 1 1 var(--work-row-text-min);
+  flex: 1 1 0;
   min-width: 0;
-  min-height: 44px;
-  width: 100%;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  min-height: 56px;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -51,6 +48,7 @@
 .child-work-row__glyph {
   display: inline-flex;
   flex-shrink: 0;
+  align-self: flex-start;
   align-items: center;
   padding-top: 2px;
   color: var(--text-secondary);
@@ -63,13 +61,59 @@
 }
 
 .child-work-row__title {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* A finished child's result, as far as two lines go; opening it reads on. */
+.child-work-row__summary-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: var(--k-text-sm);
+  line-height: 1.35;
+}
+
+/* Status and time, right-aligned on one column whatever the row's height. */
+.child-work-row__status {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--text-secondary);
   font-size: var(--k-text-sm);
   font-weight: 500;
   line-height: 1.35;
-  text-overflow: ellipsis;
+  text-align: end;
   white-space: nowrap;
+}
+.child-work-row__status small {
+  color: var(--text-tertiary);
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.child-work-row__status[data-status="running"] {
+  color: var(--k-active, var(--accent-primary));
+}
+.child-work-row__status:is([data-status="failed"], [data-status="unresolved"]) {
+  color: var(--k-negative, var(--error-text));
+}
+
+.child-work-row__stop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-end: var(--k-space-1);
 }
 
 /* Each fact is its own line; an inline span with nowrap would run past
@@ -94,9 +138,16 @@
 }
 
 .child-work-row__chevron {
+  display: inline-flex;
   flex-shrink: 0;
+  width: 16px;
+  justify-content: center;
   color: var(--text-tertiary);
   font-size: var(--k-text-sm);
+}
+.child-work-row__chevron svg {
+  width: 16px;
+  height: 16px;
 }
 
 .child-work-row__detail {
@@ -128,16 +179,6 @@
   font-size: var(--k-text-sm);
 }
 
-.child-work-row__actions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  justify-content: flex-end;
-  margin-inline: auto var(--k-space-2);
-}
-
 .child-work-row__error {
   width: 100%;
   color: var(--error-text, #c62828);
@@ -152,19 +193,30 @@
   font-size: var(--k-text-sm);
 }
 
-/* #3163: the subagent's own model, or that none was reported. */
-.child-work-row__model {
-  display: block;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The composer's stop, quieter: a list of three running subagents should not
+   read as three alarms. Full danger fill on hover and focus, as the composer. */
+.child-work-row__stop .chat-input__stop-btn {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--k-negative-soft);
+  color: var(--k-negative);
+  cursor: pointer;
 }
-
-.child-work-row__model[data-reported="false"] {
-  color: var(--text-tertiary);
-  font-family: inherit;
-  font-style: italic;
+.child-work-row__stop .chat-input__stop-btn svg {
+  fill: currentColor;
+}
+.child-work-row__stop
+  .chat-input__stop-btn:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--k-negative);
+  color: var(--k-status-contrast);
+}
+.child-work-row__stop .chat-input__stop-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }

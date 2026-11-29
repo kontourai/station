@@ -18,6 +18,7 @@ import {
   childWorkUsageClauses,
   formatChildWorkElapsed,
 } from '../../utils/child-work-display';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { Button } from '../Button';
 import {
@@ -214,7 +215,9 @@ export function SubagentTranscriptCard({
                     : undefined
                 }
               >
-                {item.model ? item.model.id : 'model not reported'}
+                {item.model
+                  ? modelIdentityLabel(item.model.id)
+                  : 'model not reported'}
               </span>
             </span>
           )}

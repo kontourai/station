@@ -69,6 +69,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
     'mobileDeviceHubUrl',
+    'androidSdkPath',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [

@@ -4,6 +4,8 @@
 
 Station can run on a user's own machine or an operator's server. Networked features send data according to their configuration, registration, and use. Built-in Lite daily aggregates are identifier-free. Plugin Lite is opt-in and contains plugin-chosen counts which can encode identifiers; Station adds no identifier. Full product-usage telemetry is pseudonymous: it uses a publisher-specific monthly-rotating hash of a random installation secret, never linked to an account by Station. It is not anonymous; this does not describe every field in OpenTelemetry exports. Desktop builds with an updater contact their configured release feed. Agent execution sends messages, supported attachments, tool results, and selected context to the chosen Model connection or engine. A local executable may use hosted inference or external tools; its service configuration and privacy practices still apply.
 
+The operator can opt in to account allowance reads from an undocumented Anthropic or OpenAI endpoint. Station sends that account’s saved sign-in token only to its named provider endpoint for this read. Each account starts with this choice off. See [Provider honesty](decisions/provider-honesty.md).
+
 ## Data inventory
 
 The linkage, tracking, and purpose columns below are declarations in the source inventory. They are not conclusions derived by the generator. The rows do not yet cover every data flow listed in the review scope.

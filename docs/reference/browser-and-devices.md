@@ -644,6 +644,15 @@ integrity records live in the toolchain source; a setup response is not proof
 that every platform prerequisite is ready. Disabling the managed helper stops
 it and withdraws that choice while retaining its installed files.
 
+**Android SDK location** (`androidSdkPath`) names the Android SDK folder for
+the readiness check, `adb` lookups and the managed helper's launch
+environment. Each reads it from live configuration when it runs, so a saved
+change needs no restart. It takes precedence over `ANDROID_HOME`, then
+`ANDROID_SDK_ROOT`, then Android Studio's default location. A configured
+folder that does not exist reports the SDK missing rather than falling back
+to another SDK. A running managed helper restarts with the new SDK on its
+next use only while no device session is open.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
@@ -731,6 +740,18 @@ call rechecks this authority and requires the operator to enable agent device
 access in **Settings → Advanced → Browser & devices**. Disabling that opt-in also revokes existing surface grants. The in-process device grant targets one host/device
 and cannot be supplied in tool arguments. See the
 [device Agent control decision](../decisions/device-agent-control.md).
+
+When device tools return `agent-access-disabled`, they point to
+`request_device_agent_access` and the Settings link for Device setup. On
+personal hosts with the **Device access requests in chat** preview enabled,
+a bound Session can use that tool to create an operator decision in its
+chat. Approval enables access and starts installing the displayed
+`agent-device` version from npm. Use the proposal ID to check for
+`approved`, `declined`, or `expired`. Requests expire after ten minutes
+and are cleared on Station restart. An already-enabled Station returns
+`already-enabled` without creating a request. A Session with a restricted
+network can submit or check the proposal. Device control still requires an
+unrestricted Session.
 
 `device_list` lists accessible local and configured SSH-host devices and sessions opened by this
 conversation. `device_open` starts a stopped device asynchronously (a `starting`
