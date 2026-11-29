@@ -240,10 +240,17 @@ export const HUB_LAUNCH_ARGS: readonly string[] = [
 /** The hub's full environment: allowlist + guard preload + private temp. */
 export function deviceHubLaunchEnvironment(
   source: NodeJS.ProcessEnv,
-  launch: { guardPath: string; secret: string; tmpDir: string },
+  launch: {
+    guardPath: string;
+    secret: string;
+    tmpDir: string;
+    /** The hub's Android screenshots and video encode with this ffmpeg. */
+    ffmpeg?: string;
+  },
 ): NodeJS.ProcessEnv {
   return {
     ...deviceHubEnvironment(source),
+    ...(launch.ffmpeg ? { SERVE_EMU_FFMPEG: launch.ffmpeg } : {}),
     NODE_OPTIONS: `--require ${JSON.stringify(launch.guardPath)}`,
     [HUB_GUARD_SECRET_ENV]: launch.secret,
     TMPDIR: launch.tmpDir,
@@ -336,6 +343,12 @@ export interface DeviceHubSupervisorOptions {
    * change applies when the hub next starts.
    */
   mayRestartForSdkChange?: () => boolean;
+  /**
+   * The ffmpeg the hub's Android screenshots and video run on, from
+   * Station's own resolver (host install or consented pinned copy; never a
+   * download). Null when there is none. Absent: the hub looks on its PATH.
+   */
+  resolveFfmpeg?: () => Promise<string | null>;
 }
 
 async function defaultProbeReady(
@@ -373,8 +386,10 @@ interface Running {
   launch: HubLaunch;
   port: number;
   startedAtMs: number;
-  /** The Android SDK this hub was launched with. */
-  androidSdk: string | undefined;
+  /** The Android SDK and Java this hub was launched with. */
+  androidSdk: string;
+  /** The ffmpeg path this hub was launched with, or null for none. */
+  ffmpeg: string | null;
 }
 
 export class DeviceHubSupervisor {
@@ -382,12 +397,16 @@ export class DeviceHubSupervisor {
   readonly #options: Required<
     Omit<
       DeviceHubSupervisorOptions,
-      'resolveLaunch' | 'env' | 'bundledNodePath' | 'mayRestartForSdkChange'
+      | 'resolveLaunch'
+      | 'env'
+      | 'bundledNodePath'
+      | 'mayRestartForSdkChange'
+      | 'resolveFfmpeg'
     >
   > &
     Pick<
       DeviceHubSupervisorOptions,
-      'resolveLaunch' | 'env' | 'mayRestartForSdkChange'
+      'resolveLaunch' | 'env' | 'mayRestartForSdkChange' | 'resolveFfmpeg'
     >;
   #state: DeviceHubProcessState = { state: 'stopped' };
   #running: Running | undefined;
@@ -421,6 +440,7 @@ export class DeviceHubSupervisor {
       killHelper: options.killHelper ?? killOwnedHubHelper,
       env: options.env,
       mayRestartForSdkChange: options.mayRestartForSdkChange,
+      resolveFfmpeg: options.resolveFfmpeg,
     };
   }
 
@@ -481,8 +501,7 @@ export class DeviceHubSupervisor {
    */
   ensureStarted(): Promise<DeviceHubConnection> {
     const live = this.connection();
-    if (live && this.#sdkChangedWhileIdle()) return this.restart();
-    if (live) return Promise.resolve(live);
+    if (live) return this.#reuseOrRestart(live);
     if (this.#starting) return this.#starting;
     this.#stopped = false;
     if (
@@ -503,17 +522,41 @@ export class DeviceHubSupervisor {
    * no open device, so restarting it loses nothing. A hub serving a device
    * keeps its SDK until that device closes.
    */
-  #sdkChangedWhileIdle(): boolean {
+  async #launchInputsChangedWhileIdle(): Promise<boolean> {
     const running = this.#running;
     if (!running || this.#starting) return false;
-    const current = hubAndroidSdk(
+    const sdk = hubAndroidSdk(
       deviceHubEnvironment(this.#options.env ?? process.env),
     );
-    if (current === running.androidSdk) return false;
+    const ffmpeg = await this.#ffmpeg();
+    if (sdk === running.androidSdk && ffmpeg === running.ffmpeg) return false;
+    // Re-read: a stop, restart or crash during the ffmpeg lookup wins.
+    if (this.#running !== running || this.#starting) return false;
     try {
       return this.#options.mayRestartForSdkChange?.() === true;
     } catch {
       return false;
+    }
+  }
+
+  /** One reconsideration at a time, so concurrent callers restart once. */
+  #reconsidering: Promise<DeviceHubConnection> | undefined;
+
+  #reuseOrRestart(live: DeviceHubConnection): Promise<DeviceHubConnection> {
+    this.#reconsidering ??= this.#launchInputsChangedWhileIdle()
+      .then((changed) => (changed ? this.restart() : live))
+      .finally(() => {
+        this.#reconsidering = undefined;
+      });
+    return this.#reconsidering;
+  }
+
+  async #ffmpeg(): Promise<string | null> {
+    if (!this.#options.resolveFfmpeg) return null;
+    try {
+      return (await this.#options.resolveFfmpeg()) ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -587,9 +630,12 @@ export class DeviceHubSupervisor {
     const secret = randomBytes(32).toString('hex');
     const tmpDir = hubTmpDir(launch.runDir);
     const guardPath = join(launch.runDir, 'hub-guard.cjs');
+    const ffmpeg = await this.#ffmpeg();
+    if (generation !== this.#generation)
+      throw new DeviceHubStartError('The device hub start was cancelled.');
     const launchEnv = deviceHubLaunchEnvironment(
       this.#options.env ?? process.env,
-      { guardPath, secret, tmpDir },
+      { guardPath, secret, tmpDir, ...(ffmpeg ? { ffmpeg } : {}) },
     );
     let child: SupervisedChild;
     try {
@@ -675,6 +721,7 @@ export class DeviceHubSupervisor {
         port,
         startedAtMs: this.#options.now(),
         androidSdk: hubAndroidSdk(launchEnv),
+        ffmpeg,
       };
       this.#running = running;
       this.#portsCache = undefined;

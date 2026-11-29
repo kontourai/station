@@ -5280,6 +5280,16 @@ export function configureRuntimeRoutes(
     const devices = new DeviceToolchainService({
       stationHome: context.configLoader.getProjectHomeDir(),
       configuredHubUrl: configuredDeviceHubUrl,
+      // The hub's Android screenshots and video run on ffmpeg: the same one
+      // Station's own decoder resolves (host or consented pinned copy).
+      ...(mediaTools
+        ? {
+            resolveFfmpeg: async () => {
+              const resolved = await mediaTools.resolveFfmpegExecutable();
+              return resolved.status === 'ready' ? resolved.paths : null;
+            },
+          }
+        : {}),
     });
     deviceToolchainService = devices;
     const accessPreview = context.featurePreviews.bind({

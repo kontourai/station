@@ -64,6 +64,7 @@ function harness(
     print?: (index: number) => string | undefined;
     version?: string;
     mayRestartForSdkChange?: () => boolean;
+    resolveFfmpeg?: () => Promise<string | null>;
   } = {},
 ) {
   const runDir = mkdtempSync(join(tmpdir(), 'station-hub-run-'));
@@ -134,6 +135,7 @@ function harness(
     ...(options.mayRestartForSdkChange
       ? { mayRestartForSdkChange: options.mayRestartForSdkChange }
       : {}),
+    ...(options.resolveFfmpeg ? { resolveFfmpeg: options.resolveFfmpeg } : {}),
     resolveRuntime: async () => ({ nodePath: '/usr/bin/node' }),
     probeReady: async () => true,
     now: () => clock,
@@ -628,5 +630,62 @@ describe('Java for the Android SDK tools in the hub environment', () => {
     await h.supervisor.ensureStarted();
     expect(h.children).toHaveLength(2);
     expect(h.children[1]?.env.JAVA_HOME).toBe(second);
+  });
+});
+
+describe('ffmpeg for Android screenshots and video', () => {
+  test("the hub gets Station's resolved ffmpeg as SERVE_EMU_FFMPEG", async () => {
+    const h = harness({ resolveFfmpeg: async () => '/opt/station/ffmpeg' });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.SERVE_EMU_FFMPEG).toBe('/opt/station/ffmpeg');
+  });
+
+  test('without an ffmpeg, or when the lookup fails, the hub still starts and is not told one', async () => {
+    const none = harness({ resolveFfmpeg: async () => null });
+    await none.supervisor.ensureStarted();
+    expect(none.children[0]?.env).not.toHaveProperty('SERVE_EMU_FFMPEG');
+    const failing = harness({
+      resolveFfmpeg: async () => {
+        throw new Error('locate failed');
+      },
+    });
+    await failing.supervisor.ensureStarted();
+    expect(failing.children).toHaveLength(1);
+    expect(failing.children[0]?.env).not.toHaveProperty('SERVE_EMU_FFMPEG');
+  });
+
+  test('an ffmpeg that appears later restarts an idle hub once, even with concurrent callers', async () => {
+    let ffmpeg: string | null = null;
+    const h = harness({
+      resolveFfmpeg: async () => ffmpeg,
+      mayRestartForSdkChange: () => true,
+    });
+    await h.supervisor.ensureStarted();
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    await Promise.all([
+      h.supervisor.ensureStarted(),
+      h.supervisor.ensureStarted(),
+      h.supervisor.ensureStarted(),
+    ]);
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.SERVE_EMU_FFMPEG).toBe('/usr/local/bin/ffmpeg');
+  });
+
+  test('a hub serving an open device keeps its ffmpeg until the device closes', async () => {
+    let ffmpeg: string | null = null;
+    let idle = false;
+    const h = harness({
+      resolveFfmpeg: async () => ffmpeg,
+      mayRestartForSdkChange: () => idle,
+    });
+    await h.supervisor.ensureStarted();
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    idle = true;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
   });
 });

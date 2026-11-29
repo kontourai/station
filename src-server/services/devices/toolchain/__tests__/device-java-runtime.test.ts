@@ -159,6 +159,35 @@ describe('Android readiness names what the emulator listing needs', () => {
     });
   });
 
+  test('without ffmpeg Android is not ready: the screen cannot be shown', async () => {
+    const set = new Set([...base, avdmanager, studioJava]);
+    const probe = (hasFfmpeg: () => Promise<boolean>) =>
+      probeDevicePlatforms({
+        platform: 'linux',
+        env: { PATH: '/usr/bin' },
+        homeDir: '/home/me',
+        exists: (path) => set.has(path),
+        hasSimctl: async () => false,
+        listDir: () => [],
+        configuredJavaHome: undefined,
+        hasFfmpeg,
+      }).then((rows) => rows.find((row) => row.platform === 'android'));
+    expect(await probe(async () => false)).toEqual({
+      platform: 'android',
+      ready: false,
+      reason: 'ffmpeg-missing',
+    });
+    expect(
+      await probe(async () => {
+        throw new Error('locate failed');
+      }),
+    ).toMatchObject({ reason: 'ffmpeg-missing' });
+    expect(await probe(async () => true)).toMatchObject({
+      ready: true,
+      reason: 'ready',
+    });
+  });
+
   test("ready with avdmanager and Android Studio's Java", async () => {
     expect(await android([...base, avdmanager, studioJava])).toEqual({
       platform: 'android',
