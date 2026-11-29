@@ -890,9 +890,9 @@ describe('the reason an automation paused itself', () => {
 
   async function pausedDigest(
     h: ReturnType<typeof harness>,
-    failures: ReadonlyArray<'failed' | 'indeterminate'> = Array(threshold).fill(
-      'failed',
-    ),
+    failures: ReadonlyArray<
+      'failed' | 'indeterminate' | 'failed-silent'
+    > = Array(threshold).fill('failed'),
   ) {
     await h.scheduler.addJob({
       name: 'digest',
