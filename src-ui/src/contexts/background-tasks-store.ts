@@ -25,6 +25,7 @@ import {
   type ChildWorkDisplayStatus,
   type ChildWorkItem,
   type ChildWorkRegistryState,
+  childWorkCutOff,
   childWorkDisplayStatus,
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationDelegationContext } from '@kontourai/station-contracts/orchestration';
@@ -94,6 +95,11 @@ export interface BackgroundTaskEntry {
   startedAt?: number;
   endedAt?: number;
   state: BackgroundTaskState;
+  /**
+   * Only on a `completed` delegate: its latest reply stopped at the engine's
+   * output limit (`ChildWorkItem.cutOff`). The card reads "Cut off".
+   */
+  cutOff?: true;
   /** Transcript link for an agent/delegate card. */
   delegateThreadId?: string;
   /**
@@ -194,6 +200,7 @@ function backgroundTaskEntryFromChildWork(
       title: placement.title ?? item.title ?? 'Delegated task',
       startedAt: placement.startedAt,
       state,
+      ...(childWorkCutOff(item) ? { cutOff: true as const } : {}),
     };
   }
   return {
@@ -872,8 +879,10 @@ export function reconcileBackgroundTasksSnapshot(
           // vintages agree on 'unresolved' when nothing settled it.
           state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
           endedAt,
+          ...(childWorkCutOff(child) ? { cutOff: true as const } : {}),
         },
       };
+      if (!childWorkCutOff(child)) delete entries[existing.id]?.cutOff;
       next = pruneFinished(next, entries, existing.chatThreadId);
     }
   }

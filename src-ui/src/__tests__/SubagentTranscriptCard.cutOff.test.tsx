@@ -12,9 +12,11 @@ import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, test } from 'vitest';
 import { SubagentCardsForCalls } from '../components/chat/SubagentTranscriptCard';
 import { TranscriptChildrenContext } from '../components/chat/transcript-child-work';
+import { CheckGlyph, WarningGlyph } from '../components/icons/Glyph';
 
 const TOOL_CALL = 'call_delegate_1';
 const queryClient = new QueryClient();
@@ -88,7 +90,13 @@ describe('a delegated task whose latest reply was cut off', () => {
     expect(status?.classList.contains('subagent-card__status--cut-off')).toBe(
       true,
     );
-    expect(status?.querySelector('svg')).not.toBeNull();
+    // The warning mark itself, not any icon: swapping it for the check fails.
+    expect(status?.querySelector('svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<WarningGlyph />),
+    );
+    expect(status?.querySelector('svg')?.outerHTML).not.toBe(
+      renderToStaticMarkup(<CheckGlyph />),
+    );
   });
 
   test('a delegate that finished whole keeps Run finished and its check', () => {
@@ -97,6 +105,9 @@ describe('a delegated task whose latest reply was cut off', () => {
     expect(card.getAttribute('data-status')).toBe('completed');
     expect(within(card).getByText('Run finished')).toBeTruthy();
     expect(within(card).queryByText('Cut off')).toBeNull();
+    expect(card.querySelector('.subagent-card__status svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<CheckGlyph />),
+    );
   });
 
   test('a batch counts the cut-off ones apart from the finished ones', () => {

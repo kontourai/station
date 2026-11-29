@@ -24,7 +24,7 @@ import {
 } from '../../components/chat-dock/ChildChatNavigationContext';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
-import { ArrowRightGlyph } from '../../components/icons/Glyph';
+import { ArrowRightGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
@@ -308,7 +308,15 @@ export function ChildWorkRow({
           )}
         </span>
         <span className="child-work-row__status" data-status={status}>
-          {childWorkStatusLabel(item)}
+          {/* Finished, but the reply stopped short: the warning mark beside the word. */}
+          {status === 'cut-off' ? (
+            <span className="child-work-row__status-label">
+              <WarningGlyph />
+              {childWorkStatusLabel(item)}
+            </span>
+          ) : (
+            childWorkStatusLabel(item)
+          )}
           {elapsedMs !== undefined && (
             <small>{formatChildWorkElapsed(elapsedMs)}</small>
           )}

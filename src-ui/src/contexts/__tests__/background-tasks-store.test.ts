@@ -828,6 +828,61 @@ describe('reconcileBackgroundTasksSnapshot', () => {
     });
   });
 
+  // The dock's chip reads this entry: a delegate whose latest reply stopped at
+  // the output limit keeps the fact, on a card seeded finished and on one the
+  // client saw running and the snapshot then settles.
+  test('a delegate whose latest reply was cut off carries cutOff on its card, seeded or settled by a snapshot', () => {
+    const session = (threadId: string, cutOff: boolean) => ({
+      provider: 'claude',
+      threadId,
+      status: 'ready',
+      hasActiveTurn: false,
+      createdAt: '2026-09-24T00:00:00.000Z',
+      lastEventAt: '2026-09-24T00:00:03.000Z',
+      displayTitle: 'Explore files',
+      delegation: { taskId: threadId, parentTaskId: 'chat-1' },
+      childWork: {
+        asChild: {
+          producer: 'station-delegate' as const,
+          reporterThreadId: threadId,
+          childId: threadId,
+          status: 'completed' as const,
+          ...(cutOff ? { cutOff: true as const } : {}),
+          parent: { taskId: 'chat-1' },
+          startedAt: '2026-09-24T00:00:00.000Z',
+          endedAt: '2026-09-24T00:00:03.000Z',
+          controls: { stop: 'delegate-interrupt' as const },
+        },
+      },
+    });
+    const seeded = reconcileBackgroundTasksSnapshot(
+      createEmptyBackgroundTasksState(),
+      payload([session('task:cut', true), session('task:whole', false)]),
+    );
+    expect(seeded.entries['task:cut']).toMatchObject({
+      state: 'completed',
+      cutOff: true,
+    });
+    expect(seeded.entries['task:whole']).not.toHaveProperty('cutOff');
+
+    let live = ingestBackgroundTaskEvent(
+      createEmptyBackgroundTasksState(),
+      event('session.started', {
+        threadId: 'task:live',
+        sessionId: 'task:live',
+        metadata: { taskId: 'task:live', parentTaskId: 'chat-1' },
+      }),
+    );
+    live = reconcileBackgroundTasksSnapshot(
+      live,
+      payload([session('task:live', true)]),
+    );
+    expect(live.entries['task:live']).toMatchObject({
+      state: 'completed',
+      cutOff: true,
+    });
+  });
+
   test('a session with no delegation context is ignored (identical reference)', () => {
     const initial = createEmptyBackgroundTasksState();
     const state = reconcileBackgroundTasksSnapshot(

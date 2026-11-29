@@ -6,6 +6,7 @@ import type { StationConnection } from '../../connections/station-connection';
 // the only change a reader could see.
 
 import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -33,7 +34,7 @@ import {
 } from '../../utils/sessionDisplay';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { AgentGlyph, TerminalGlyph } from '../icons/Glyph';
+import { AgentGlyph, TerminalGlyph, WarningGlyph } from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
 
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
@@ -61,14 +62,22 @@ const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
 function outcomeLabel(
   kind: BackgroundTaskEntry['kind'],
   state: BackgroundTaskState,
+  cutOff = false,
 ): string {
+  // A delegate whose latest reply stopped at the output limit is over, but
+  // not whole: it reads as the chat's own status does.
+  if (kind === 'agent' && state === 'completed' && cutOff)
+    return SESSION_STATUS_WORDS.cutOff;
   if (kind === 'agent' && state === 'completed')
     return CHILD_WORK_STATUS_LABEL.completed;
   return OUTCOME_LABEL[state] ?? state;
 }
 
 /** Every status a background-task card or a child-work row can show. */
-export type WorkStatus = BackgroundTaskState | ChildWorkDisplayStatus;
+export type WorkStatus =
+  | BackgroundTaskState
+  | ChildWorkDisplayStatus
+  | 'cut-off';
 
 /**
  * One tone per status, so every successful end reads alike whichever row
@@ -80,6 +89,7 @@ const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   completed: 'positive',
   failed: 'negative',
   interrupted: 'caution',
+  'cut-off': 'caution',
   stopped: 'neutral',
   cancelled: 'neutral',
   unresolved: 'neutral',
@@ -97,12 +107,22 @@ export function WorkStatusPill({
   status: WorkStatus;
   label: string;
 }) {
-  return (
+  const pill = (
     <Badge
       value={label}
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
       className={`work-status-pill work-status-pill--${status}`}
     />
+  );
+  // Finished, but its reply stopped short: the warning mark every surface
+  // gives it, beside the word.
+  return status === 'cut-off' ? (
+    <span className="work-status-mark">
+      <WarningGlyph />
+      {pill}
+    </span>
+  ) : (
+    pill
   );
 }
 
@@ -252,8 +272,12 @@ export function TaskRow({
         </span>
         {outcomeChip && (
           <WorkStatusPill
-            status={outcomeChip}
-            label={outcomeLabel(entry.kind, outcomeChip)}
+            status={
+              outcomeChip === 'completed' && entry.cutOff === true
+                ? 'cut-off'
+                : outcomeChip
+            }
+            label={outcomeLabel(entry.kind, outcomeChip, entry.cutOff === true)}
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
@@ -290,7 +314,11 @@ export function TaskRow({
                 <dd>
                   {entry.state === 'running'
                     ? 'Running'
-                    : outcomeLabel(entry.kind, entry.state)}
+                    : outcomeLabel(
+                        entry.kind,
+                        entry.state,
+                        entry.cutOff === true,
+                      )}
                 </dd>
               </>
             )}

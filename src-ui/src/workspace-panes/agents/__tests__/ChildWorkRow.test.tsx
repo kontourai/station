@@ -17,8 +17,10 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conversationConnection } from '../../../components/conversation/__tests__/fixtures';
+import { WarningGlyph } from '../../../components/icons/Glyph';
 import type { StationConnection } from '../../../connections/station-connection';
 import type { ChildWorkRowModel } from '../childWorkSelectors';
 
@@ -141,9 +143,14 @@ test('a finished delegate whose latest reply was cut off reads Cut off, not Run 
   expect(statusColumn(cutOff.container)?.getAttribute('data-status')).toBe(
     'cut-off',
   );
+  // The warning mark itself beside the word, not any icon.
+  expect(statusColumn(cutOff.container)?.querySelector('svg')?.outerHTML).toBe(
+    renderToStaticMarkup(<WarningGlyph />),
+  );
   cleanup();
   const whole = mount(row(delegate));
   expect(statusColumn(whole.container)?.textContent).toBe('Run finished');
+  expect(statusColumn(whole.container)?.querySelector('svg')).toBeNull();
 });
 
 test('an unreported start and unreported usage render absent, not as zero', () => {

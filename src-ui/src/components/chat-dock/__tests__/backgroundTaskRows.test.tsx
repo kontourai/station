@@ -18,6 +18,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StationConnection } from '../../../connections/station-connection';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -30,6 +31,7 @@ import { useElapsedClock } from '../../../hooks/useElapsedClock';
 import { formatDateTime } from '../../../utils/relativeTime';
 import type { SessionIconAgent } from '../../../utils/sessionDisplay';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
+import { WarningGlyph } from '../../icons/Glyph';
 
 const useOrchestrationSessionQuery = vi.fn();
 const useOrchestrationSessionActivityQuery = vi.fn();
@@ -203,6 +205,28 @@ describe('TaskRow', () => {
     expect(chip?.textContent).toBe('Run finished');
     expect(chip?.classList.contains('tone-positive')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
+  });
+
+  // The dock's chip for a delegate whose latest reply stopped at the output
+  // limit: the word and the warning mark every other surface gives it.
+  test('a settled agent card whose reply was cut off is chipped "Cut off" with the warning mark', () => {
+    const { container } = renderRows({
+      finished: [
+        finishedEntry({ id: 'call-cut', cutOff: true }),
+        finishedEntry({ id: 'call-whole' }),
+      ],
+    });
+    const chips = [...container.querySelectorAll('.work-status-pill')];
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      'Cut off',
+      'Run finished',
+    ]);
+    expect(chips[0]?.classList.contains('tone-caution')).toBe(true);
+    const marks = container.querySelectorAll('.work-status-mark');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<WarningGlyph />),
+    );
   });
 
   test('a settled tool card reads "Completed"; a running card carries no chip', () => {

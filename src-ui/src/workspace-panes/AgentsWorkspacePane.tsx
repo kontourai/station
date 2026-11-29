@@ -61,6 +61,7 @@ import {
   type ChildWorkSelectorInput,
   countWork,
   emptyStateFor,
+  isCutOffRow,
   isListedTaskCard,
   selectAllChatsWork,
   selectChatChildWork,
@@ -744,9 +745,14 @@ function ChatWorkGroup({
   const title = group.outsideChat
     ? 'Started outside a chat'
     : (group.title ?? 'Untitled chat');
+  // A delegate whose latest reply stopped at the output limit is over but not
+  // whole, so the group names it apart from the finished ones.
+  const cutOff = group.finished.filter(isCutOffRow).length;
+  const whole = group.finished.length - cutOff;
   const counts = [
     ...(group.running.length > 0 ? [`${group.running.length} running`] : []),
-    ...(group.finished.length > 0 ? [`${group.finished.length} finished`] : []),
+    ...(whole > 0 ? [`${whole} finished`] : []),
+    ...(cutOff > 0 ? [`${cutOff} cut off`] : []),
   ].join(' · ');
   const openThreadId = group.openThreadId;
   return (
