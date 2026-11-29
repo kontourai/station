@@ -14,10 +14,11 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
   useEngineActivityQuery,
+  useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { Empty, SkeletonBlock } from '../components/state';
@@ -79,6 +80,7 @@ export function EngineAccountOverview({
       engine={engine}
       scope={scope}
       canManage={canManage}
+      canChangeProviderAllowance={grant.kind === 'operator'}
       canLogin={canLogin}
       canReadActivity={canReadActivity}
     />
@@ -90,6 +92,7 @@ function AccountPage({
   engine,
   scope,
   canManage,
+  canChangeProviderAllowance,
   canLogin,
   canReadActivity,
 }: {
@@ -97,6 +100,7 @@ function AccountPage({
   engine: EngineAccountEngine;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   canManage: boolean;
+  canChangeProviderAllowance: boolean;
   canLogin: boolean;
   canReadActivity: boolean;
 }) {
@@ -137,6 +141,9 @@ function AccountPage({
     activityScope === 'account' ? ref : undefined,
   );
   const create = useCreateEngineAccountMutation(connectionId, scope);
+  const providerAllowanceMutation = useProviderAllowanceMutation(scope);
+  const allowance = account?.providerAllowance;
+  const allowanceNoticeId = useId();
   const refresh = () => {
     void accounts.refetch();
     if (canManage) void usage.refetch();
@@ -270,6 +277,46 @@ function AccountPage({
         aria-label="Account usage limits"
       >
         <h3>Allowance</h3>
+        {allowance && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-checked={allowance.enabled}
+                checked={allowance.enabled}
+                disabled={
+                  !canChangeProviderAllowance ||
+                  providerAllowanceMutation.isPending
+                }
+                aria-describedby={allowanceNoticeId}
+                onChange={(event) => {
+                  providerAllowanceMutation.mutate(
+                    {
+                      accountKey: allowance.accountKey,
+                      noticeRevision: event.target.checked
+                        ? allowance.noticeRevision
+                        : null,
+                    },
+                    {
+                      onSuccess: () => {
+                        void accounts.refetch();
+                        void usage.refetch();
+                      },
+                    },
+                  );
+                }}
+              />
+              Show allowance from {allowance.provider}
+            </label>
+            <p id={allowanceNoticeId}>{allowance.notice}</p>
+            {providerAllowanceMutation.isError && (
+              <p role="alert">
+                Provider allowance permission could not be saved.
+              </p>
+            )}
+          </>
+        )}
         {!canManage ? (
           <p>Limit access requires credential-management permission.</p>
         ) : usage.isLoading ? (
@@ -339,7 +386,7 @@ function AccountPage({
           </>
         ) : (
           <p>
-            Limits unavailable
+            Limits unknown
             {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
           </p>
         )}

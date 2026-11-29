@@ -755,8 +755,8 @@ export interface ProviderAdapterShape {
   /** Reads provider-reported connection quota data when the engine supports it. */
   readQuotaSnapshot?(options: {
     connectionId: string;
-    /** Server-only profile selector; never serialized into the snapshot. */
-    credentialProfileRef?: string;
+    /** Omitted follows the active profile. Null selects the default account. */
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult>;
   /** Drops a cached provider read after connection credentials/config change. */
   invalidateQuotaSnapshot?(options?: { connectionId?: string }): void;

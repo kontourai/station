@@ -122,6 +122,8 @@ export interface AppConfig {
   /** Default on, but nothing is sent unless an endpoint is configured. */
   /** Per-publisher explicit choices; absent publishers default to Lite. */
   telemetryTier?: TelemetryTierChoices;
+  /** Operator receipts keyed by the account binding. Null removes a receipt in a patch. */
+  providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
   trustedConsentOrigin?: string;

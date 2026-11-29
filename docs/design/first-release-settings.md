@@ -175,7 +175,7 @@ On a phone: As the previous screen.
 | Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Fleet consumer probes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Member passkeys | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Station orchestration instructions | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
 | Codex browser and device tools | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Codex tool families | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

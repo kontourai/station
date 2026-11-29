@@ -7,6 +7,7 @@ import type {
   ModelOptionCapabilities,
 } from '@kontourai/station-contracts/tool';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { museInitialize } from '../../provider-handshakes.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { ProviderAdapterModelCatalog } from '../adapter-shape.js';
@@ -70,10 +71,7 @@ export async function withMuseDiscoveryHost(
     const remaining = () => Math.max(1, deadline - Date.now());
     const initialized = await connection.request(
       'initialize',
-      {
-        clientInfo: { name: 'station', title: 'Station', version: '1' },
-        capabilities: { experimentalApi: false },
-      },
+      museInitialize(),
       { timeoutMs: remaining() },
     );
     const verdict = deps.checkSchema

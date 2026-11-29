@@ -131,6 +131,15 @@
       "description": "Agent framework runtime. Default: voltagent",
       "default": "voltagent"
     },
+    "providerAllowanceReceipts": {
+      "description": "Operator-accepted provider allowance notice revisions keyed by account binding. Absent entries are off.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-f0-9]{64}$" },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,7}$"
+      }
+    },
     "confinedNetwork": {
       "description": "Network a confined session may reach (#4769). full: open, as before. restricted: only the engine's model endpoint and allowedHosts, through Station's loopback egress broker; a start whose mechanism cannot restrict the network is refused. Default: full",
       "oneOf": [
