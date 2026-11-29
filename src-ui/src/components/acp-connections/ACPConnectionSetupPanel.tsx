@@ -245,7 +245,8 @@ export function ACPConnectionSetupPanel({
           firstContact={awaitingFirstContact}
           canRetryCheck={
             readiness?.statusLabel === 'Setup required' ||
-            readiness?.statusLabel === 'Unavailable'
+            readiness?.statusLabel === 'Unavailable' ||
+            readiness?.isSlow === true
           }
           errorKind={state.errorKind}
           confirmLabel={`Connect ${state.selectedEntry?.name ?? engineName}`}

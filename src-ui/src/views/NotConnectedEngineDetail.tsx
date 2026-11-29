@@ -5,6 +5,10 @@ import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnec
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { useACPConnectionSetupOwner } from '../components/acp-connections/useACPConnectionSetupOwner';
 import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
+import {
+  ACP_SLOW_DETAIL,
+  ACP_SLOW_LABEL,
+} from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
@@ -36,6 +40,7 @@ export function NotConnectedEngineDetail({
   onRemoved: () => void;
 }) {
   const { connection, custom } = engine;
+  const slow = connection.status === 'slow';
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
   const remove = useDeleteACPConnectionMutation();
@@ -76,14 +81,17 @@ export function NotConnectedEngineDetail({
             size={28}
           />
         }
-        badge={{ label: 'Not connected yet', variant: 'warning' }}
+        badge={{
+          label: slow ? ACP_SLOW_LABEL : 'Not connected yet',
+          variant: 'warning',
+        }}
       />
       <div className="agent-editor__section">
         <div className="acp-add-dialog__result" role="status">
-          {/* The header badge already says "Not connected yet". */}
           <span>
-            Station saved this engine but couldn't connect. Its agent appears
-            once it connects.
+            {slow
+              ? ACP_SLOW_DETAIL
+              : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
           </span>
           {connection.lastError ? (
             <span className="acp-add-dialog__result-reason">

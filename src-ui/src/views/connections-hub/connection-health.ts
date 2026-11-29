@@ -21,6 +21,7 @@
  */
 
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
 import {
   type ConnectionVerdict,
   connectionVerdictTone,
@@ -55,6 +56,8 @@ export interface ConnectionHealth extends ResourceStatus {
  */
 const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   Ready: 'ready',
+  [ACP_SLOW_LABEL]: 'degraded',
+  Unavailable: 'failing',
   'Sign in required': 'setup',
   'API key required': 'setup',
   'Credentials required': 'setup',
@@ -83,6 +86,7 @@ export interface ConnectionHealthEvidence {
 export function engineHealthInput(
   connection: AgentConnectionView,
 ): ProviderCatalogInput {
+  const { acpProbeStatus, readinessReason } = connection.config;
   return {
     id: connection.id,
     kind: 'agent',
@@ -91,6 +95,16 @@ export function engineHealthInput(
     enabled: connection.enabled,
     status: connection.status,
     prerequisites: connection.prerequisites,
+    ...(acpProbeStatus === 'slow' || acpProbeStatus === 'unavailable'
+      ? {
+          acpProbeStatus: {
+            status: acpProbeStatus,
+            ...(typeof readinessReason === 'string'
+              ? { reason: readinessReason }
+              : {}),
+          },
+        }
+      : {}),
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }
       : {}),

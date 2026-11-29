@@ -15,6 +15,7 @@ import type {
   ACPConnectionSetupErrorKind,
   ACPConnectionSetupStage,
 } from './useACPConnectionSetup';
+import { ACP_SLOW_DETAIL, ACP_SLOW_LABEL } from './utils';
 
 export function ACPConnectionSetupHeader({
   stage,
@@ -430,9 +431,11 @@ export function ACPConnectionSetupStatus({
         ? null
         : label === 'Setup required'
           ? "Station saved this engine but couldn't connect. Its agent appears once it connects."
-          : label === 'Off'
-            ? 'This engine is configured but turned off.'
-            : 'Station could not make this engine available.';
+          : label === ACP_SLOW_LABEL
+            ? ACP_SLOW_DETAIL
+            : label === 'Off'
+              ? 'This engine is configured but turned off.'
+              : 'Station could not make this engine available.';
     return (
       <div className="acp-add-dialog__result" role="status" aria-live="polite">
         <strong>{label}</strong>
@@ -454,7 +457,7 @@ export function ACPConnectionSetupStatus({
                 Station could not prepare a folder for this engine. Check its
                 working directory under Advanced, then check it again.
               </span>
-            ) : reason.phase !== 'spawn' ? (
+            ) : reason.phase !== 'spawn' && label !== ACP_SLOW_LABEL ? (
               <span className="acp-add-dialog__result-action">
                 The command started but did not finish connecting. Resolve what
                 it reported above in the engine itself, then check it again.

@@ -632,6 +632,11 @@ The first snapshot uses cached server status as its baseline when available;
 an absent or evicted baseline conservatively refreshes those queries. Invalid payloads and expired
 authority have no effect. All status fields are compared.
 
+ACP connection and probe status can report `slow` after one deadline miss
+while the engine was still running. `deadlineMissStreak` counts consecutive
+misses. `lastProbeDurationMs` measures the latest check before process cleanup
+and is absent until a check has run.
+
 An ACP connection can report `stationApprovalRequests: true` when the host
 supports applying chat approval modes to the engine's ACP permission requests.
 This covers Antigravity and other ACP engines using the standard permission

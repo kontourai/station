@@ -130,11 +130,10 @@ export class ACPManager {
     // A registry reload re-adds every saved connection. Replacing a probe
     // whose first start is still running would dispose it mid-start and its
     // success could never register; the same config keeps that probe.
-    if (
-      this.continuing.has(config.id) &&
-      isDeepStrictEqual(this.configs.get(config.id), config)
-    ) {
-      return false;
+    if (isDeepStrictEqual(this.configs.get(config.id), config)) {
+      if (this.continuing.has(config.id)) return false;
+      // A check of the same setup should carry forward its probe history.
+      if (initiator === 'request') return this.reconnect(config.id);
     }
     this.continuing.delete(config.id);
     try {
