@@ -79,15 +79,17 @@ function fakeChild() {
 function codexRoutes(config: Record<string, unknown>) {
   const spawned = fakeChild();
   const spawnLogin = vi.fn(() => spawned.child);
+  const probe = vi.fn(async (command: string, args: string[]) =>
+    command === '/opt/codex/bin/codex' && args.join(' ') === 'login --help'
+      ? { stdout: CODEX_LOGIN_HELP_STDOUT, stderr: '', code: 0 }
+      : null,
+  );
   const capabilities = createEngineLoginCapabilityObserver({
-    runCommand: async (command, args) =>
-      command === '/opt/codex/bin/codex' && args.join(' ') === 'login --help'
-        ? { stdout: CODEX_LOGIN_HELP_STDOUT, stderr: '', code: 0 }
-        : null,
-    findBinary: async (command) =>
+    runCommand: probe as never,
+    findBinary: async (command: string) =>
       command === 'codex' ? '/opt/codex/bin/codex' : null,
     now: () => new Date('2026-11-29T12:00:00.000Z'),
-  } as never);
+  });
   const verify = vi.fn(async () => ({ state: 'unauthenticated' as const }));
   const app = createAppHomeRoutes({
     connectionService: connectionService(config) as never,
