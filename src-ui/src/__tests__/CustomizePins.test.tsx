@@ -70,6 +70,7 @@ import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
+import UnpinHeaderAction from '../views/customize/UnpinHeaderAction';
 
 const saved: AccountPreferencesPatch[] = [];
 
@@ -202,5 +203,31 @@ describe('the Customize list marks a pinned item', () => {
     expect(pinned.querySelector('.customize-item__pin svg')).not.toBeNull();
     const other = screen.getByRole('link', { name: 'Tools' });
     expect(other.querySelector('.customize-item__pin')).toBeNull();
+  });
+});
+
+describe('the header’s Unpin from sidebar', () => {
+  test('is drawn for a pinned item and unpins it', async () => {
+    const user = userEvent.setup();
+    render(
+      <Account pins={['providers', 'tools']}>
+        <UnpinHeaderAction id="providers" />
+      </Account>,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Unpin from sidebar' }),
+    );
+    expect(saved).toEqual([{ customizePins: ['tools'] }]);
+  });
+
+  test('is not drawn for an item that is not pinned', () => {
+    render(
+      <Account pins={['tools']}>
+        <UnpinHeaderAction id="providers" />
+      </Account>,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Unpin from sidebar' }),
+    ).toBeNull();
   });
 });
