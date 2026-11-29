@@ -11,6 +11,7 @@ import {
   sep,
 } from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
+import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
   isSessionLifecycleState,
   sessionLifecycleOutcome,
@@ -43,7 +44,7 @@ const logger = createLogger({ name: 'worktree-provisioning' });
 
 export type WorktreeTerminalState = 'completed' | 'failed' | 'cancelled';
 
-export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
+export { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 
 export class WorktreeUnavailableError extends Error {
   readonly code = WORKTREE_UNAVAILABLE_CODE;

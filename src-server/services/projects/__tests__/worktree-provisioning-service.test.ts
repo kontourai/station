@@ -578,7 +578,7 @@ describe('WorktreeProvisioningService', () => {
         providerKind: 'codex',
         isolation: {
           mode: 'worktree',
-          policy: { worktreeBaseDir, cleanupPolicy: 'preserve' },
+          policy: { worktreeBaseDir, cleanupOnCompletion: false },
         },
         signal: cancel.signal,
       }),

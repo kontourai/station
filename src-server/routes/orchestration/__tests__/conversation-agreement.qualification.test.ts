@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +33,9 @@ import {
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'daily-driver-owner';
@@ -221,12 +224,33 @@ describe('daily-driver real conversation agreement qualification (#3912/#3409/#3
     async (workspaceCase) => {
       const root = mkdtempSync(join(tmpdir(), 'station-dd-real-agreement-'));
       roots.push(root);
-      const projectDirectory = workspaceCase.worktree
-        ? process.cwd()
-        : join(root, 'project');
-      const worktreeDirectory = join(root, 'worktree');
-      if (!workspaceCase.worktree) mkdirSync(projectDirectory);
-      mkdirSync(worktreeDirectory);
+      const projectDirectory = join(root, 'project');
+      mkdirSync(projectDirectory);
+      if (workspaceCase.worktree) {
+        execFileSync('git', ['init', '--quiet'], {
+          cwd: projectDirectory,
+          windowsHide: true,
+        });
+        execFileSync(
+          'git',
+          [
+            '-c',
+            'user.name=Station Test',
+            '-c',
+            'user.email=test@example.invalid',
+            'commit',
+            '--quiet',
+            '--allow-empty',
+            '-m',
+            'fixture',
+          ],
+          { cwd: projectDirectory, windowsHide: true },
+        );
+      }
+      const worktreeService = new WorktreeProvisioningService();
+      let worktree:
+        | Awaited<ReturnType<WorktreeProvisioningService['provision']>>
+        | undefined;
       const workspace: ExecutionTarget['workspace'] | undefined =
         workspaceCase.label === 'directory'
           ? { kind: 'directory', cwd: projectDirectory }
@@ -294,22 +318,28 @@ describe('daily-driver real conversation agreement qualification (#3912/#3409/#3
             INTERNAL_SESSION_READ_SCOPE,
             requested,
           ),
-        provisionWorktree: async () => ({
-          path: worktreeDirectory,
-          repoPath: projectDirectory,
-          branch: 'station/session/qualification',
-          baseRef: 'HEAD',
-          cleanupPolicy: 'cleanup',
-          preserveOnFailure: true,
-          mode: 'worktree',
-          createdAt: '2026-08-24T00:00:00.000Z',
-        }),
+        provisionWorktree: async (request) => {
+          worktree = await worktreeService.provision(request);
+          return worktree;
+        },
+        finalizeWorktree: (request) => worktreeService.finalize(request),
         startSession: async (_access, input) => {
           starts.push(input);
+          const executionWorkspace =
+            worktree && input.cwd
+              ? await captureExecutionWorkspaceBinding({
+                  threadId: input.threadId,
+                  projectSlug: 'qualification-project',
+                  cwd: input.cwd,
+                  worktree,
+                  ownerThreadId: input.threadId,
+                })
+              : undefined;
           const started = await service.startSessionInternal(
             { type: 'start-session', input },
             { userId: OWNER },
             {
+              executionWorkspace,
               conversationIdentity: {
                 conversationId: String(input.metadata?.conversationId),
                 environmentId: String(input.metadata?.environmentId),
@@ -452,7 +482,7 @@ describe('daily-driver real conversation agreement qualification (#3912/#3409/#3
       expect(starts.map((input) => input.threadId)).toEqual([conversationId]);
       if (workspace) {
         expect(starts[0]?.cwd).toBe(
-          workspaceCase.worktree ? worktreeDirectory : projectDirectory,
+          workspaceCase.worktree ? worktree?.path : projectDirectory,
         );
       } else {
         expect(starts[0]?.cwd).toBeUndefined();

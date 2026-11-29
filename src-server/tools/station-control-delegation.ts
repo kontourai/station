@@ -6983,7 +6983,7 @@ export async function delegateTask(
           releaseWorktreeStart?.();
         }
       },
-      (id) => orchestrationService.hasSessionStartRecord(id),
+      async (id) => orchestrationService.hasSessionStartRecord(id),
     );
   } catch (attemptError) {
     // This local service's rejection must identify this exact command/thread;
