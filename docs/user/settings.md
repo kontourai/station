@@ -427,7 +427,9 @@ shelf at the top of Chats (saved per authority on this browser).
 **Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.
 Swiping reveals the controls; tap one to act. Swipe right to hide them.
-The row’s Details menu offers the same actions with the preview off.
+The row’s Details menu offers the same actions with the preview off. On a
+phone, the same swipe on a notification in the bell panel reveals its
+available actions.
 
 **Station routes preview** adds **Routes** to the Devices page: every address
 this device reaches the current Station on, which one is in use, which failed
