@@ -3263,6 +3263,10 @@ write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
 `confinedNetwork` whose shape or any `allowedHosts` entry the egress broker
 cannot read is refused with 400 and nothing is saved (#4769).
+Only the operator can write `projectParallelWriterPolicies`. An unauthorized
+write returns 403 `command-not-granted`. The value is a complete map of Project
+slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
+restore the isolation default for all Projects.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -6705,6 +6709,9 @@ under `/api/system/workload`:
   scope's cgroup counters or `scope.state` `none`, `unattributed` or
   `unmeasured`. Without a verified caller it answers 403
   `station_control_caller_required`.
+
+Both reads include `slice` while Linux enforcement is active. It reports
+the systemd `unit` and the aggregate hard ceiling in `memoryMaxBytes`.
 
 `GET /api/system/workload` also lists running `scopes`, each with the limit
 it was launched with (a saved change reaches only later launches), its OOM

@@ -5422,8 +5422,13 @@ read from cgroup v2 files, including each scope's kernel `oom_kill` count
 (scopes launch with `OOMPolicy=continue`, so a command, not the engine, is
 normally killed). The launcher's 1 s poll logs each kill as it sees it with
 the scope's largest processes, reports near-cap memory pressure on entering
-and leaving it, and raises an engine's commands' `oom_score_adj` above the
-engine's so the kernel takes a command first. Each pressure transition and
+and leaving it, and raises engine commands' `oom_score_adj` above the
+active engine baseline. Orchestration raises the engine leader's score at
+turn settlement and restores it at turn start. The workload status reads
+report the slice's configured aggregate `MemoryMax`.
+The idle sweep uses the existing park path for oversized idle engines,
+rechecking turn, child and request state under the Session lifecycle lock.
+Each pressure transition and
 each kill announced while the engine lives is also a workload notice to the
 engine process's subscribers (`watchChildWorkloadNotices`), never one per poll;
 WorkloadResources knows no adapter. The

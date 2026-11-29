@@ -9,9 +9,10 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from './execution-confinement.js';
 import type { TenantExecutionContext } from './tenancy.js';
-import type {
-  WorkspaceIsolationConfig,
-  WorkspaceIsolationMetadata,
+import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  type WorkspaceIsolationConfig,
+  type WorkspaceIsolationMetadata,
 } from './workspace-isolation.js';
 
 export const PROVIDER_BEDROCK = 'bedrock';
@@ -416,6 +417,7 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_PROVENANCE_METADATA_KEY,
   DELEGATION_GRANT_METADATA_KEY,
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
 ] as const;
 
 /**

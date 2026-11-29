@@ -40,6 +40,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { forceKillProcess, spawnOwnedChild } from '../infra/process-utils.js';
+import { withWorkloadSession } from '../infra/workload-resources.js';
 import { createACPClientApp } from './acp-bridge-client.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
 import { resolveManagedRuntimeLaunch } from './acp-engine-descriptors.js';
@@ -163,6 +164,7 @@ export interface ACPSpawnedLaunch {
 }
 
 export interface ACPProcessOptions {
+  workloadSessionId?: string;
   /**
    * #4520: the connection this process runs, when the caller has it, so a
    * public-registry agent the managed policy stops is refused here too.
@@ -618,7 +620,7 @@ export class ACPProcess extends EventEmitter {
     const args = [...pinned.args, ...(this.outcomeProfile?.args ?? [])];
     const { proc, release } = spawnOwnedChild(bin, args, {
       cwd: this.opts.cwd,
-      env,
+      env: withWorkloadSession(env, this.opts.workloadSessionId),
       stdio: ['pipe', 'pipe', this.opts.onStderr ? 'pipe' : 'inherit'],
     });
     this.proc = proc;
