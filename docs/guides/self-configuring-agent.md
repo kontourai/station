@@ -251,6 +251,14 @@ bound operator caller is not limited to one owner's conversations, as with
 caller that is not bound also stays in its own Session's Project or the global
 space, as dispatch does.
 
+`list_conversations` accepts an Agent slug and an optional `inboxState` of
+`open` or `settled`. The filter uses the same person-scoped settlement record
+as the inbox. It applies to the returned inventory page of Station-owned
+conversations. Check `hasMore` even on an empty filtered page and pass
+`nextCursor` when available. Personal history can indicate more results
+without offering a cursor. Device-local snoozes and filters do not affect
+this result. Filtering requires the **Open and Settled inbox** preview.
+
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the
 person's route, so it needs the **Open and Settled inbox** preview (refused with
