@@ -243,7 +243,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
-  prompt, files, choices, a hand-off or a Task replaces it. Text a draft
+  prompt, files, choices, a hand-off or a Task replaces it, except one that asks
+  to fill only an empty draft (Customize's Ask Station to set something up): the
+  pane that takes it looks at its own draft, text and attachments both, fills an
+  empty one and otherwise focuses the draft and keeps it. Text a draft
   held when it closed without starting opens the next plain New chat for the
   same Project: the dock's Project when the draft closed (a Project
   picked inside the draft does not move it), or none; a draft a sender opened hands

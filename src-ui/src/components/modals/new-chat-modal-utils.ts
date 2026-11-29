@@ -500,7 +500,7 @@ function newChatOrderKey(agent: AgentData): string {
  * takes its engine away. One rule for the picker's rows and the fixed order,
  * so the default for new chats is always a row the picker shows.
  */
-function aliasFoldedAway(
+export function aliasFoldedAway(
   agents: Iterable<AgentData>,
 ): (agent: AgentData) => boolean {
   const engineOwned = new Set<string>();

@@ -2109,3 +2109,40 @@ test('New Task start surface retains its label and Escape closes it', () => {
   });
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+// The draft reports what it holds: its text, and whether it has attachments, so
+// the pane that owns it can tell an empty draft from one that is only files.
+describe('the draft reports its text and its attachments', () => {
+  const renderWith = (extra: Partial<ComponentProps<typeof NewChatModal>>) => {
+    const onDraftChange = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        agents={selectionModelState.agents}
+        projects={[]}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onDraftChange={onDraftChange}
+        {...extra}
+      />,
+    );
+    return onDraftChange;
+  };
+
+  test('files alone: no text, one attachment', () => {
+    const onDraftChange = renderWith({
+      initialFiles: [new File(['x'], 'notes.txt')],
+    });
+    expect(onDraftChange).toHaveBeenLastCalledWith('', true);
+  });
+
+  test('text alone: no attachment', () => {
+    const onDraftChange = renderWith({ initialPrompt: 'Some words' });
+    expect(onDraftChange).toHaveBeenLastCalledWith('Some words', false);
+  });
+
+  test('nothing: empty and no attachment', () => {
+    const onDraftChange = renderWith({});
+    expect(onDraftChange).toHaveBeenLastCalledWith('', false);
+  });
+});
