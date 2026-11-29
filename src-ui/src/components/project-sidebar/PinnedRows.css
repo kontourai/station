@@ -1,7 +1,7 @@
 /* The Customize items a person pinned. A row reuses the Boards section's row
    frame (`ProjectSidebarBoards.css`): the link, then a `⋯` that shows on hover
-   and focus, and a menu in flow under the row. Only the row's own attention
-   dot is new here. */
+   and focus. The menu is the shared floating `RowMenu`, so it is not styled
+   here. Only the row's own attention dot is new. */
 .sidebar__pinned .sidebar__project-btn {
   position: relative;
 }

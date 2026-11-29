@@ -94,3 +94,19 @@
   font-size: var(--k-text-sm);
   white-space: nowrap;
 }
+
+/* A leading mark keeps the labels of a menu that has one on a common edge. */
+.row-menu__glyph {
+  display: inline-flex;
+  flex: none;
+  width: 1rem;
+  color: var(--k-text-muted);
+}
+
+.row-menu__item:has(.row-menu__glyph) {
+  justify-content: flex-start;
+}
+
+.row-menu__item:disabled .row-menu__glyph {
+  color: inherit;
+}

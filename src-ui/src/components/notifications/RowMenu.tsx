@@ -23,6 +23,8 @@ export interface RowMenuItem {
   group?: string;
   /** A secondary line under the label, e.g. the exact time a snooze ends. */
   hint?: string;
+  /** A mark before the label. Decorative: the label names the item. */
+  icon?: ReactNode;
 }
 
 /**
@@ -42,6 +44,9 @@ export function RowMenu({
   triggerClassName,
   triggerContent,
   onOpenChange,
+  open: controlledOpen,
+  onOpenRequest,
+  placeBeside,
 }: {
   items: readonly RowMenuItem[] | (() => readonly RowMenuItem[]);
   label?: string;
@@ -50,11 +55,32 @@ export function RowMenu({
   triggerContent?: ReactNode;
   /** Told when the menu opens and closes (a host hides its hover card). */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Set to let the host own whether the menu is open (a right-click or the
+   * context-menu key on the row opens it as the ⋯ does). The menu then asks
+   * for each change through `onOpenRequest` and does not tell `onOpenChange`.
+   */
+  open?: boolean;
+  onOpenRequest?: (open: boolean) => void;
+  /**
+   * Open beside this element (to its right, level with its top) instead of
+   * under the trigger. The menu is fixed, so it covers what is there and moves
+   * nothing: a host whose rows the menu acts on needs them to stay put.
+   */
+  placeBeside?: () => HTMLElement | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    if (controlled) onOpenRequest?.(value);
+    else setInnerOpen(value);
+  };
   const [position, setPosition] = useState<{
     top: number;
-    right: number;
+    right?: number;
+    left?: number;
   } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -79,6 +105,14 @@ export function RowMenu({
       return;
     }
     const height = menuRef.current?.getBoundingClientRect().height ?? 0;
+    const beside = placeBeside?.()?.getBoundingClientRect();
+    if (beside) {
+      setPosition({
+        top: Math.max(8, Math.min(beside.top, window.innerHeight - 8 - height)),
+        left: beside.right + 4,
+      });
+      return;
+    }
     const below = trigger.bottom + 4;
     const top =
       below + height > window.innerHeight - 8
@@ -96,10 +130,10 @@ export function RowMenu({
   onOpenChangeRef.current = onOpenChange;
   const announced = useRef(false);
   useEffect(() => {
-    if (open === announced.current) return;
+    if (controlled || open === announced.current) return;
     announced.current = open;
     onOpenChangeRef.current?.(open);
-  }, [open]);
+  }, [open, controlled]);
 
   // The first item takes focus once the menu is placed: until then it is
   // hidden (`visibility: hidden`), and focusing a hidden element does
@@ -208,7 +242,11 @@ export function RowMenu({
           className="row-menu__menu"
           style={
             position
-              ? { top: position.top, right: position.right }
+              ? {
+                  top: position.top,
+                  right: position.right,
+                  left: position.left,
+                }
               : { visibility: 'hidden' }
           }
           onKeyDown={onMenuKeyDown}
@@ -241,7 +279,12 @@ export function RowMenu({
                       if (triggerRef.current) item.onSelect(triggerRef.current);
                     }}
                   >
-                    <span>{item.label}</span>
+                    {item.icon ? (
+                      <span className="row-menu__glyph" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    ) : null}
+                    <span className="row-menu__label">{item.label}</span>
                     {item.hint ? (
                       <span className="row-menu__hint">
                         <span className="sr-only">, </span>

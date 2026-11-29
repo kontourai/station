@@ -51,6 +51,7 @@ import { Skeleton } from '../state';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
+import { PinAnnouncer } from './pinAnnouncer';
 import { useQuietSidebarPreview } from './quietSidebarPreview';
 import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
@@ -225,6 +226,10 @@ function ProjectSidebarImpl() {
   const projectOverviewOn = useProjectOverviewPreview();
   const quiet = useQuietSidebarPreview(durableAuthorityNamespace);
   const hasPins = useCustomizePins().pinned.length > 0;
+  // Once a person has had pins the announcer stays, so the words for removing
+  // the last one are said. A sidebar that never had pins draws nothing extra.
+  const hadPins = useRef(false);
+  if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
   const liveLanesByProject = useMemo(
     () =>
@@ -569,6 +574,9 @@ function ProjectSidebarImpl() {
             >
               {reorderAnnouncement}
             </span>
+            {/* Stays mounted once there were pins, so a pin's words are said even
+              when the pinned list that made them is gone. */}
+            {hadPins.current && <PinAnnouncer />}
           </div>
 
           <LazyBoundary

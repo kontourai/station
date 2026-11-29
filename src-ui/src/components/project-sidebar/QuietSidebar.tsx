@@ -1,9 +1,6 @@
 import { flushSync } from 'react-dom';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import {
-  APP_DESTINATION_REGISTRY,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
+import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -11,6 +8,7 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
+import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
@@ -58,6 +56,7 @@ function QuietFooter({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
   const needsAttention = useCustomizeNeedsAttention();
+  const customizeCurrent = useCustomizeButtonCurrent(view);
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -78,7 +77,7 @@ function QuietFooter({
           }
           icon={destinationIcon('customize')}
           anchor="customize"
-          current={customizeItemForView(view) !== null}
+          current={customizeCurrent}
           collapsed={collapsed}
           trailing={
             needsAttention ? (

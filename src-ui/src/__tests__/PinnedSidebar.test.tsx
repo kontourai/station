@@ -153,12 +153,13 @@ function Account({
   status = 'account',
   children,
 }: {
-  pins: string[];
-  status?: 'account' | 'device';
+  /** `undefined`: a Station too old to store pins leaves the field out. */
+  pins: string[] | undefined;
+  status?: 'account' | 'device' | 'error';
   children: ReactNode;
 }) {
   const [values, setValues] = useState<AccountPreferences>(
-    pins.length > 0 ? { customizePins: pins } : {},
+    pins === undefined ? {} : { customizePins: pins },
   );
   const save = useCallback((patch: AccountPreferencesPatch) => {
     saved.push(patch);
@@ -174,6 +175,7 @@ function Account({
         error: false,
         conflict: false,
         data: status === 'account' ? { schemaVersion: 1, values } : undefined,
+        // Not asserted on here: `saved` records what the sidebar asked for.
         save,
         retry: () => {},
       }}
@@ -183,7 +185,10 @@ function Account({
   );
 }
 
-function renderSidebar(pins: string[], status?: 'account' | 'device') {
+function renderSidebar(
+  pins: string[] | undefined,
+  status?: 'account' | 'device' | 'error',
+) {
   return render(
     <QueryClientProvider
       client={
@@ -199,11 +204,16 @@ function renderSidebar(pins: string[], status?: 'account' | 'device') {
   );
 }
 
-/** The pinned list's own live region; the sidebar has another for projects. */
+/** The sidebar's pin announcements: one region that stays mounted. */
 const announcement = () =>
-  within(document.querySelector('.sidebar__pinned') as HTMLElement).getByRole(
-    'status',
-  ).textContent;
+  document
+    .querySelector('[data-pin-announcer]')
+    ?.textContent?.replace(/\u00a0/g, '');
+/** Every sidebar control that claims to be the current page. */
+const currentRows = () =>
+  Array.from(nav().querySelectorAll('[aria-current="page"]')).map(
+    (node) => node.getAttribute('aria-label') ?? node.textContent,
+  );
 const nav = () =>
   screen.getByRole('navigation', { name: 'Primary navigation' });
 /** The names of the pinned rows, top to bottom. */
@@ -329,8 +339,10 @@ describe('pinned Customize items in the sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Tools actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Move down' }));
     // The id this client cannot show is still in the saved list, in place.
+    // The operation names the two items shown; the Station keeps the id this
+    // client cannot show where it is.
     expect(saved).toEqual([
-      { customizePins: ['engines', 'a-newer-item', 'tools'] },
+      { customizePinOp: { op: 'move', id: 'tools', over: 'engines' } },
     ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools']);
   });
@@ -365,7 +377,9 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
       screen.getByRole('menuitem', { name: 'Move up' }),
     );
     await user.keyboard('{Enter}');
-    expect(saved).toEqual([{ customizePins: ['engines', 'tools'] }]);
+    expect(saved).toEqual([
+      { customizePinOp: { op: 'move', id: 'engines', over: 'tools' } },
+    ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools']);
     expect(screen.queryByRole('menu')).toBeNull();
     // Still on the Engines row's ⋯, so the next press can move it again.
@@ -383,7 +397,7 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     // Move up is disabled on the first row, so the arrows skip it.
     await user.keyboard('{Enter}{ArrowDown}{Enter}');
     expect(saved).toEqual([
-      { customizePins: ['engines', 'tools', 'providers'] },
+      { customizePinOp: { op: 'move', id: 'tools', over: 'engines' } },
     ]);
     expect(pinnedNames()).toEqual(['Engines', 'Tools', 'Providers']);
     expect(announcement()).toBe('Tools moved to position 2 of 3');
@@ -410,7 +424,7 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     ).toBe(true);
   });
 
-  test('the context-menu gesture opens the same menu, and Escape closes it back onto the row', async () => {
+  test('the context-menu gesture opens the same menu, and Escape closes it back onto the row’s ⋯', async () => {
     const user = userEvent.setup();
     renderSidebar(['tools', 'engines']);
     const row = await screen.findByRole('button', { name: 'Engines' });
@@ -424,7 +438,9 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     expect(navigate).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Engines actions' }),
+    );
     expect(saved).toEqual([]);
   });
 
@@ -434,7 +450,7 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     await screen.findByRole('button', { name: 'Tools' });
     screen.getByRole('button', { name: 'Tools actions' }).focus();
     await user.keyboard('{Enter}{Enter}');
-    expect(saved).toEqual([{ customizePins: ['engines'] }]);
+    expect(saved).toEqual([{ customizePinOp: { op: 'unpin', id: 'tools' } }]);
     expect(pinnedNames()).toEqual(['Engines']);
     await waitFor(() =>
       expect(document.activeElement).toBe(
@@ -444,22 +460,72 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
     expect(announcement()).toBe('Tools unpinned');
   });
 
-  test('unpinning the last row clears the saved list and focus stays above it', async () => {
+  test('unpinning the last row still announces it, and focus stays above the list', async () => {
     const user = userEvent.setup();
     renderSidebar(['tools']);
     await screen.findByRole('button', { name: 'Tools' });
     screen.getByRole('button', { name: 'Tools actions' }).focus();
     await user.keyboard('{Enter}{Enter}');
-    // An empty list is saved as no pins at all.
-    expect(saved).toEqual([{ customizePins: null }]);
+    expect(saved).toEqual([{ customizePinOp: { op: 'unpin', id: 'tools' } }]);
     await waitFor(() =>
       expect(document.querySelector('.sidebar__pinned')).toBeNull(),
     );
+    // The list that made the announcement is gone; its words are not.
+    expect(announcement()).toBe('Tools unpinned');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Automations' }),
       ),
     );
+  });
+});
+
+describe('a pinned row’s menu is the floating shared menu', () => {
+  test('carries a pushpin for Unpin and a chevron for each move, and opens from the ⋯ too', async () => {
+    const user = userEvent.setup();
+    renderSidebar(['tools', 'engines']);
+    await screen.findByRole('button', { name: 'Tools' });
+    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    const menu = screen.getByRole('menu', { name: 'Tools actions' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Unpin from sidebar',
+      'Move up',
+      'Move down',
+    ]);
+    for (const item of items)
+      expect(item.querySelector('.row-menu__glyph svg')).not.toBeNull();
+    // The menu is the shared fixed-position one, not a block among the rows.
+    expect(menu.classList.contains('row-menu__menu')).toBe(true);
+    expect(menu.closest('.sidebar__pinned')).not.toBeNull();
+  });
+});
+
+describe('exactly one sidebar row is current', () => {
+  test.each([
+    ['on', true],
+    ['off', false],
+  ])(
+    'on a pinned item’s page, the pinned row is current and Customize is not (quiet sidebar %s)',
+    async (_state, quiet) => {
+      state.previews = [{ id: 'quiet-sidebar', enabled: quiet }];
+      state.pathname = '/customize/providers';
+      renderSidebar(['providers', 'tools']);
+      await screen.findByRole('button', { name: 'Providers' });
+      await screen.findByRole('button', { name: 'Customize' });
+      expect(currentRows()).toEqual(['Providers']);
+    },
+  );
+
+  test.each([
+    ['the landing', '/customize', ['providers']],
+    ['an item that is not pinned', '/customize/engines', ['providers']],
+  ])('Customize is current on %s', async (_name, pathname, pins) => {
+    state.pathname = pathname;
+    renderSidebar(pins);
+    await screen.findByRole('button', { name: 'Providers' });
+    await screen.findByRole('button', { name: 'Customize' });
+    expect(currentRows()).toEqual(['Customize']);
   });
 });
 

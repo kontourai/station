@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   APP_DESTINATION_REGISTRY,
-  customizeItemForView,
   type DestinationDefinition,
 } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import './ProjectSidebarFooter.css';
+import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { destinationIcon } from './nav-items';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import { SidebarPopover } from './SidebarPopover';
@@ -40,6 +40,7 @@ export function ProjectSidebarFooter({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Close the utilities popup when its route or presentation changes.
   useEffect(closeMore, [collapsed, activePath, closeMore]);
   const activeView = resolveViewFromPath(activePath);
+  const customizeCurrent = useCustomizeButtonCurrent(activeView);
   const activeDestination =
     APP_DESTINATION_REGISTRY.getDestinationForView(activeView);
   const go = (path: string) => {
@@ -57,11 +58,12 @@ export function ProjectSidebarFooter({
     },
     {
       // Customize is a page: the button marks it current on the landing and
-      // on every item it lists.
+      // on every item it lists, but not on an item that has its own pinned
+      // row, which is then the one current row.
       key: 'customize',
       label: CUSTOMIZE.label(),
       icon: destinationIcon('customize'),
-      current: customizeItemForView(activeView) !== null,
+      current: customizeCurrent,
       onSelect: () => go(CUSTOMIZE.route),
     },
   ];

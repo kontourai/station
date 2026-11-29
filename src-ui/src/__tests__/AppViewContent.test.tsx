@@ -574,7 +574,14 @@ describe('AppViewContent — Unpin from sidebar in a pinned item’s header', ()
     });
     expect(button.closest('.page__actions')).not.toBeNull();
     fireEvent.click(button);
-    expect(saved).toEqual([{ customizePins: null }]);
+    expect(saved).toEqual([
+      { customizePinOp: { op: 'unpin', id: 'providers' } },
+    ]);
+    // The button leaves with the pin; focus goes to the page's own heading,
+    // not to the document.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 1 }),
+    );
   });
 
   // The action is a lazy chunk, so "it is not there" cannot be checked after a
