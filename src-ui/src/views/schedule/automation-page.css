@@ -2,16 +2,11 @@
    Cards are PageSections; this draws what is inside them and the two-column
    frame (the page's own column, then Who runs it). */
 
-.automation-heading {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--k-space-3);
-}
-
 /* The list's dot and word, in a pill beside the title. */
 .automation-pill {
   display: inline-flex;
+  margin-inline-start: var(--k-space-3);
+  vertical-align: middle;
   align-items: center;
   gap: var(--k-space-2);
   padding: var(--k-space-1) var(--k-space-3);
