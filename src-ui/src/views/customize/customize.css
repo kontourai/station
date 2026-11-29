@@ -523,8 +523,9 @@
 
 /* The shared secondary Button's hover (border and fill) still matches an
    aria-disabled button; an unavailable one stays as it rests, like the card's
-   Pin beside it. */
-.customize-unpin[aria-disabled="true"]:hover {
+   Pin beside it. The wrapper in the selector outranks the Button's own hover
+   rule whichever stylesheet loads last. */
+.customize-unpin-wrap .customize-unpin[aria-disabled="true"]:hover {
   border-color: var(--k-line-strong);
   background: transparent;
 }

@@ -188,6 +188,12 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
         <div style={{ padding: 16, display: 'flex', gap: 16 }}>
           <UnpinHeaderAction id="providers" />
           <PinToggle id="tools" label="Tools" />
+          <button
+            type="button"
+            className="button button--secondary button--small control"
+          >
+            Control
+          </button>
         </div>
       </AccountPreferencesContext.Provider>,
     );
@@ -197,7 +203,6 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
       const page = await (
         await browser.newContext({
           viewport: { width: 390, height: 844 },
-          hasTouch: true,
         })
       ).newPage();
       await page.setContent(`<style>${css}</style>${markup}`);
@@ -239,12 +244,28 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
         String(Math.round(parseFloat(reason.fontSize) * 1.4 * 100) / 100) +
           'px',
       );
-      // M2: hovering an unavailable header Unpin changes neither border nor fill.
+      // M2: hovering an unavailable header Unpin changes neither border nor
+      // fill. An available secondary button beside it is the proof that the
+      // pointer's hover does apply here: it does change.
+      const styleOf = (selector: string) =>
+        page.evaluate((sel) => {
+          const c = getComputedStyle(document.querySelector(sel) as Element);
+          return { border: c.borderColor, background: c.backgroundColor };
+        }, selector);
+      const controlRest = await styleOf('.control');
+      const headerRest = await styleOf('.customize-unpin');
       await page.mouse.move(0, 400);
-      await header.hover({ force: true });
-      const hovered = await look('');
-      expect(hovered.border).toBe(resting.border);
-      expect(hovered.background).toBe(resting.background);
+      const hoverOn = async (selector: string) => {
+        const box = (await page.locator(selector).boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+          steps: 5,
+        });
+        await page.waitForTimeout(100);
+      };
+      await hoverOn('.control');
+      expect(await styleOf('.control')).not.toEqual(controlRest);
+      await hoverOn('.customize-unpin');
+      expect(await styleOf('.customize-unpin')).toEqual(headerRest);
       // P1: one unavailable opacity across the two controls.
       expect(resting.opacity).toBe('0.5');
       const cardOpacity = await card.evaluate(
