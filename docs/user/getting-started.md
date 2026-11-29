@@ -1130,9 +1130,13 @@ Once the saved one is resolved, you can submit a new instruction if the
 subagent is still eligible. Some Codex
 subagents cannot accept direct instructions. Older Stations need an update to
 offer this control.
-When the engine transcript is open, sent instructions are collapsed in the
-Station list; open one to read its attributed copy. Unconfirmed instructions
-remain visible, and the engine's prompts remain available in its transcript.
+In the subagent's own chat (**Open chat**), each sent instruction is a message in
+its transcript, marked **Steer**, with the same delivery status. One the engine
+recorded sits at that prompt and appears once; one it has not recorded yet
+follows the latest messages. An instruction sent by someone else, or from
+another app, names its sender or app. **Show later instructions** at the end of
+the transcript reads instructions beyond the first ten. An unconfirmed
+instruction you sent is the last message, with **Check** and **Discard**.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap

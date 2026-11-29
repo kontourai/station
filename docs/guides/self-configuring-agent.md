@@ -1268,11 +1268,13 @@ Use the example `agent.json` as a starting point:
 }
 ```
 
-Do not add a `delegation` block to this file.
-[`schemas/agent.schema.json`](../../schemas/agent.schema.json) has no
-`delegation` field and refuses unknown fields, so a spec that carries one fails
-to load: the Agent is unusable, not only unable to delegate. The runtime derives
-the default child policy described below; this is not an editable Agent setting.
+This example needs no `delegation` block: the runtime derives the default
+child policy described below. An Agent can tighten it with `delegation`
+(`denyApprovals`, `maxDepth` 1, `blockedTools`; see the
+[config reference](../reference/config.md#delegation)). Any other key there is
+refused by [`schemas/agent.schema.json`](../../schemas/agent.schema.json), so a
+spec that carries one fails to load: the Agent is unusable, not only unable to
+delegate.
 
 ## Delegation rules
 
@@ -1318,6 +1320,9 @@ denials in `BUILTIN_DELEGATION_DENIALS`
 ([`agent.ts`](../../packages/contracts/src/agent.ts)): `send_message`,
 `run_job`, and every `add_*`, `create_*`, `update_*`,
 `delete_*`, `remove_*`, `connect_*` and `disconnect_*` station-control tool.
+The delegating Agent's own `delegation` setting can tighten it: `maxDepth` 1,
+extra `blockedTools`, or `denyApprovals`
+([config reference](../reference/config.md#delegation)).
 
 **Behaviour change.** Before this, `POST /api/orchestration/delegations`
 dropped any context, so every `delegate_task` child started as an unrestricted
@@ -1330,11 +1335,14 @@ above), the built-in denials prevent a delegated child from:
 
 - calling the matching create, update, delete, add, or remove station-control tools;
 - starting a scheduled job with `run_job` or messaging further;
-- asking a person for tool approval when the delegating Agent's policy sets
-  `denyApprovals`. A call already allowed by the applicable policy can still
-  run; otherwise it is refused. Without it (the default since 2026-11-28), a
-  delegated child's approval request reaches a person the way its parent's
-  does: it is a pending request in the Inbox and in the child's Session.
+- asking a person for tool approval when the delegating Agent sets
+  `delegation.denyApprovals` (the Agent editor's **Delegated tasks can ask for
+  approval** toggle, turned off; see [Agent configuration](agent-configuration.md#delegated-tasks)).
+  A call already allowed by the applicable policy can still run; otherwise it
+  is refused. Without it (the default since 2026-11-28), a delegated child's
+  approval request reaches a person the way its parent's does: it is a pending
+  request in the Inbox and in the child's Session, on Station's own engine
+  too.
 
 Give such work to a top-level conversation instead of a delegated child.
 
@@ -1404,8 +1412,8 @@ Approval-bound tools still respect the human-in-the-loop path.
   the legacy per-Agent chat route has its own SSE approval flow
 - an optional guardian review layer can allow, deny, or defer risky tool calls before they reach the human path
 - a delegated child's requests go to the same Inbox unless the delegating
-  Agent's policy sets `denyApprovals`; its delivery follows the selected
-  engine's policy contract, not an editable `delegation` JSON block
+  Agent sets `delegation.denyApprovals`; the denial's delivery follows the
+  selected engine's policy contract
 
 See the [Agent approval guide](agent-configuration.md#tool-approval-flow) for ordering and
 the distinction between attended and unattended runs.

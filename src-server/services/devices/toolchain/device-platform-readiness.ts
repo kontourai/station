@@ -37,6 +37,31 @@ function defaultHasSimctl(): Promise<boolean> {
   });
 }
 
+/**
+ * The Station setting naming the Android SDK (`androidSdkPath`), registered
+ * once where Station composes its device services. Read on every lookup, so
+ * a saved change applies to the next device operation without a restart.
+ */
+let readConfiguredAndroidSdk: () => string | undefined = () => undefined;
+
+export function setConfiguredAndroidSdkReader(
+  read: (() => string | undefined) | undefined,
+): void {
+  readConfiguredAndroidSdk = read ?? (() => undefined);
+}
+
+/** The configured Android SDK path, or undefined when none is set. */
+export function configuredAndroidSdkRoot(): string | undefined {
+  let value: string | undefined;
+  try {
+    value = readConfiguredAndroidSdk();
+  } catch {
+    return undefined;
+  }
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed === '' ? undefined : trimmed;
+}
+
 function defaultDeps(): PlatformProbeDeps {
   return {
     platform: process.platform,
@@ -48,15 +73,24 @@ function defaultDeps(): PlatformProbeDeps {
 }
 
 /**
- * Where this host's Android SDK is: `ANDROID_HOME`, `ANDROID_SDK_ROOT`, then
- * Android Studio's default location. The readiness probe and the device hub
- * both read this, so a host reported ready is one the hub can use.
+ * Where this host's Android SDK is: the Station setting, then `ANDROID_HOME`,
+ * `ANDROID_SDK_ROOT`, then Android Studio's default location. The readiness
+ * probe, the device hub and the adb lookups all read this, so a host
+ * reported ready is one they can use.
+ *
+ * A configured path is an explicit choice: when it does not exist the SDK is
+ * missing, rather than another SDK being used in its place.
  */
 export function findAndroidSdkRoot(
   deps: Pick<PlatformProbeDeps, 'platform' | 'env' | 'exists'> & {
     homeDir: string | undefined;
+    /** Defaults to the registered Station setting. */
+    configured?: string | undefined;
   },
 ): string | undefined {
+  const configured =
+    'configured' in deps ? deps.configured : configuredAndroidSdkRoot();
+  if (configured) return deps.exists(configured) ? configured : undefined;
   const { env, homeDir, platform } = deps;
   const localAppData =
     env.LOCALAPPDATA ??

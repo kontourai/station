@@ -42,7 +42,11 @@ export interface AgentFormData {
    */
   toolsOriginal?: Partial<AgentTools> & Record<string, unknown>;
   toolsAvailableEdited?: boolean;
-  /** Preserved and displayed in Advanced; not editable in this UI yet. */
+  /**
+   * Round-trips whole. `denyApprovals` is edited by
+   * `AgentEditorDelegationApprovals`; the other fields are displayed
+   * (`AgentDelegationDenialCatalog`) but not edited here.
+   */
   delegation?: AgentDelegationPolicy;
   execution: {
     agentConnectionId: string;
