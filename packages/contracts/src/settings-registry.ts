@@ -778,6 +778,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: 'connection-default',
   }),
   defineSetting({
+    key: 'providerAllowanceReceipts',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider allowance choices',
+    help: 'Choose whether to show provider allowance on each engine account page.',
+    description:
+      'Controls which accounts may show allowance read from the provider’s undocumented endpoint after the operator accepts the notice.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'confinedNetwork',
     scope: 'station',
     descriptor: { kind: 'composite' },
@@ -1031,13 +1041,12 @@ const INTERNAL_FIELD_SET: ReadonlySet<string> = new Set(
 );
 
 /**
- * Settings that have their own route because a rule governs how they change:
- * the first-run record moves only forward, and a first-signed-in default for
- * new chats is written only while none exists. Every generic writer (the
- * config route and `station config set`, online or `--offline`) refuses them
- * and names the route, so neither rule can be skipped.
+ * Settings whose writes require a dedicated server check. Generic writers,
+ * including offline CLI writes, report the supported entry point.
  */
 export const ROUTE_WRITTEN_APP_CONFIG_KEYS = {
+  providerAllowanceReceipts:
+    'the operator’s engine account page (PUT /config/app)',
   firstRun: 'POST /config/first-run',
   newChatDefault: 'POST /config/new-chat-default',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;

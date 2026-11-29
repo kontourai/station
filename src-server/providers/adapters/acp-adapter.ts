@@ -2130,6 +2130,21 @@ export class AcpAdapter implements ProviderAdapterShape {
         acpProcess.initResult,
       ).activeRun;
       this.requireCurrentGeneration(input.threadId, record.generation);
+      // Withhold first-turn guidance from the start event until we know
+      // whether reattachment replaced the native transcript.
+      const resuming = isAcpResumeCursor(input.resumeCursor);
+      let startMetadata = input.metadata;
+      const delivery = startMetadata?.[
+        SESSION_CAPABILITY_DELIVERY_METADATA_KEY
+      ] as SessionCapabilityDeliveryMetadata | undefined;
+      if (resuming && delivery?.stationInstructions?.channel === 'first-turn') {
+        const report = { ...delivery };
+        delete report.stationInstructions;
+        startMetadata = {
+          ...startMetadata,
+          [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]: report,
+        };
+      }
       record.startedPublished = true;
       this.publish({
         eventId: crypto.randomUUID(),
@@ -2139,7 +2154,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         method: 'session.started',
         sessionId: input.threadId,
         initialState: 'created',
-        metadata: { ...input.metadata, cwd, connectionId: config.id },
+        metadata: { ...startMetadata, cwd, connectionId: config.id },
       });
 
       // archive#895: an authored input.agent.toolServers (including an
@@ -2950,7 +2965,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         metadata: (() => {
           const deliveryMetadata = mergeCapabilityDeliveryMetadata(
             {
-              ...input.metadata,
+              ...(startedFresh ? input.metadata : startMetadata),
               ...effectiveModelMetadata(input.modelId, input.modelOptions),
               ...reportedModelMetadata(reportedModel),
               ...(verifiedModelSelection

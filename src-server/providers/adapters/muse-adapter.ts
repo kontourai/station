@@ -222,7 +222,7 @@ export interface MuseAdapterOptions {
    * profile), so each reads the account the connection runs on.
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ) => Promise<ResolvedAppHome | undefined>;
   /**
    * #1942: the same env, resolved WITHOUT creating anything
@@ -1410,14 +1410,20 @@ export class MuseAdapter implements ProviderAdapterShape {
   private async readMuseQuota(
     serve: MuseServeAdapterOptions,
     connectionId: string,
-    credentialProfileRef: string | undefined,
+    credentialProfileRef: string | null | undefined,
   ): Promise<ConnectionQuotaResult> {
     try {
       // #1942: the profile the connection runs on, resolved with a session's
       // rule: a named profile that cannot be prepared fails the read rather
       // than reporting the global account's allowance.
-      const appHomeEnv = (await this.resolveAppHomeEnv(credentialProfileRef))
-        ?.env;
+      const account = await this.resolveAppHomeEnv(credentialProfileRef);
+      if (
+        credentialProfileRef !== undefined &&
+        account?.profileRef !== credentialProfileRef
+      ) {
+        return { kind: 'unavailable', reason: 'not-reported' };
+      }
+      const appHomeEnv = account?.env;
       return museQuotaResult(
         await withMuseDiscoveryHost(
           this.discoveryDeps(serve, appHomeEnv),
@@ -1614,7 +1620,7 @@ export class MuseAdapter implements ProviderAdapterShape {
    * degrades to the global config with a warning.
    */
   private async resolveAppHomeEnv(
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ): Promise<ResolvedAppHome | undefined> {
     try {
       return await this.options.getAppHomeEnv?.(credentialProfileRef);

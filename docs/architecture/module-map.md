@@ -172,8 +172,9 @@ forms and the separate provider, performance and release boundaries.
 [StationOrchestrationInstructions](../../src-server/runtime/agents/station-orchestration-instructions.ts)
 is a pure composer: from a capability description it returns short, bounded
 sections (orchestration or delegated-child, Sessions, replies, Browser, devices,
-tool loading), their joined text and a digest. It decides what to say, never where
-it is delivered; resolvers and adapters own the channel, the preview and receipts.
+tool loading), their joined text and a digest. The Session resolver applies
+the Agent's switch and chooses the channel. The turn provenance fold exposes
+the recorded text and delivery status.
 
 **Interface and ownership.** Every tool name in the text is gated on the
 `controlTools` set the caller passes, which `effectiveStationControlTools`

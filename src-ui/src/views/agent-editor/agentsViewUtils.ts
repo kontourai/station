@@ -157,6 +157,7 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
       mcpServers: agent.toolsConfig?.mcpServers || [],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: agent.toolsConfig?.available || [],
       autoApprove: agent.toolsConfig?.autoApprove || [],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
@@ -212,6 +213,7 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       mcpServers: [...(agent.toolsConfig?.mcpServers || [])],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: [...(agent.toolsConfig?.available || [])],
       autoApprove: [...(agent.toolsConfig?.autoApprove || [])],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
@@ -332,6 +334,8 @@ function buildToolsPayload(
   if (form.tools.mcpLoading !== undefined)
     next.mcpLoading = form.tools.mcpLoading;
   else delete next.mcpLoading;
+  if (form.tools.stationInstructions !== undefined)
+    next.stationInstructions = form.tools.stationInstructions;
   if (form.toolsAvailableEdited) next.available = [...form.tools.available];
   else put('available', form.tools.available);
   put('autoApprove', form.tools.autoApprove);

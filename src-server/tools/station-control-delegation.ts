@@ -440,6 +440,14 @@ export interface DelegateTaskInput {
   /** Reserved by the server's group owner for exactly one initial dispatch. */
   sessionGroupAdmission?: import('../services/orchestration/cli-session-group.js').CliSessionGroupDispatchAdmission;
   appearanceProposal?: boolean;
+  /** Server callbacks bound by the owning dispatch route. */
+  onLocalStartPending?: (
+    handle: Pick<
+      DelegatedTaskHandle,
+      'conversationId' | 'taskId' | 'environment' | 'target'
+    >,
+  ) => void;
+  onLocalStartRefused?: (sessionId: string, reason: string) => void;
   /** Composed from the verified parent at the local route. */
   delegatedAppearance?: { ownerId: string; parentSessionId: string };
   /** Server-only current-host staging authority, composed by the authenticated route. */
@@ -756,6 +764,7 @@ export interface DelegatedTaskReferenceInput {
   userId?: string;
   /** Internal-only bound for best-effort Activity reconciliation reads. */
   readTimeoutMs?: number;
+  includeSettlement?: '1';
   /** Trusted request authority supplied only by runtime composition. */
   readAuthority?: SessionReadAuthority;
   /** Resolved at the authenticated request seam; never accepted as tool input. */
@@ -1653,6 +1662,7 @@ export interface DelegatedTaskSnapshot {
   status:
     | 'queued'
     | 'running'
+    | 'stalled'
     | 'needs_input'
     | 'review_pending'
     | 'blocked'
@@ -1673,6 +1683,8 @@ export interface DelegatedTaskSnapshot {
   /** Derived delivery disclosure; see `DelegatedCapabilityDelivery`. */
   capabilityDelivery?: DelegatedCapabilityDelivery;
   eventCount: number;
+  /** Identifies the current watchdog observation, when stalled. */
+  stallEpisode?: string;
   lastEvent?: { method: string; createdAt?: string };
   /** #2880: the latest recorded decision and its delivery, if any. */
   lastDecision?: DelegatedTaskDecision;
@@ -3794,6 +3806,18 @@ function receiverEffectAdmissionFor(
   };
 }
 
+function taskStallEpisode(
+  session: Record<string, unknown>,
+): string | undefined {
+  const progress = record(session.turnProgress);
+  const silence = record(progress.progressSilence);
+  const turnId = optionalString(progress.turnId, 256);
+  const detectedAt = optionalString(silence.detectedAt, 64);
+  return turnId && detectedAt
+    ? JSON.stringify([turnId, detectedAt])
+    : undefined;
+}
+
 function taskStatus(
   session: Record<string, unknown>,
 ): DelegatedTaskSnapshot['status'] {
@@ -3801,6 +3825,12 @@ function taskStatus(
   // #2540: a delegated session whose turn finished is at rest and reusable;
   // to the delegator the task is done.
   if (lifecycle === 'idle') return 'completed';
+  if (
+    (lifecycle === 'running' ||
+      (lifecycle === undefined && session.status === 'running')) &&
+    taskStallEpisode(session)
+  )
+    return 'stalled';
   if (
     lifecycle === 'queued' ||
     lifecycle === 'running' ||
@@ -4001,6 +4031,8 @@ export function snapshotFor(options: {
     );
   const lastEvent = events.at(-1);
   const status = taskStatus(session);
+  const stallEpisode =
+    status === 'stalled' ? taskStallEpisode(session) : undefined;
   const capabilityDelivery = delegatedCapabilityDelivery(events);
   const sessionId = String(session.threadId ?? options.metadata.taskId);
   const conversationId = delegatedConversationId(options.metadata, sessionId);
@@ -4010,6 +4042,7 @@ export function snapshotFor(options: {
     sessionId,
     currentSessionId: sessionId,
     status,
+    ...(stallEpisode ? { stallEpisode } : {}),
     environment: {
       id: options.target.environmentId,
       name:
@@ -4103,7 +4136,8 @@ export function snapshotFor(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -4723,7 +4757,8 @@ async function verifyDelegatedTaskListItem(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -4960,9 +4995,30 @@ export async function observeDelegatedTaskEvents(
     events,
     nextCursor: taskEventCursor(rawNextSequence),
     hasMore: page.hasMore,
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
+}
+
+/** Poll an already selected saved Station using the same task read and transport bound. */
+export async function observeRemoteDelegatedChild(
+  environmentId: string,
+  taskId: string,
+  remote: RemoteStationForwarder,
+): Promise<DelegatedTaskSnapshot> {
+  const target = await remote.resolve(environmentId);
+  if (!isRemoteStationTarget(target) || target.environmentId !== environmentId)
+    throw new Error(
+      'The selected Station no longer matches the delegated task',
+    );
+  return normalizeDelegatedIdentity(
+    await getCanonical<DelegatedTaskSnapshot>(
+      target,
+      `/api/orchestration/delegations/${encodeURIComponent(taskId)}?includeSettlement=1`,
+      'The selected Station could not read the delegated task',
+    ),
+  );
 }
 
 /** Read a secret-free, provider-neutral delegated task snapshot. */
@@ -4980,13 +5036,14 @@ export async function observeDelegatedTask(
   localServiceRequiredInHostedMode(target, readAuthority, orchestrationService);
   if (target.kind !== 'current' || !orchestrationService) {
     try {
+      const query = new URLSearchParams(relayQuery(target));
+      if (input.includeSettlement)
+        query.set('includeSettlement', input.includeSettlement);
       const snapshot = normalizeDelegatedIdentity(
         await getCanonical<DelegatedTaskSnapshot>(
           target,
           `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}${
-            target.relayEnvironmentId
-              ? `?${new URLSearchParams(relayQuery(target))}`
-              : ''
+            query.size ? `?${query}` : ''
           }`,
           'The selected Station could not read the delegated task',
           input.readTimeoutMs
@@ -6458,6 +6515,11 @@ export async function delegateTask(
         );
         delegatePrompt += `\n\nAttached files in your workspace (read their bytes; do not transcribe exact values):\n${workspaceFiles.paths.map((path) => JSON.stringify(path)).join('\n')}`;
       }
+      const pendingHandle = () =>
+        input.onLocalStartPending?.({
+          ...handleFor(input, target, project, sessionId),
+          target: bindingTarget,
+        });
       const session = await orchestrationService.readSession(
         sessionId,
         readAuthority,
@@ -6470,6 +6532,7 @@ export async function delegateTask(
           bindingTarget,
           readAuthority.userId,
         );
+        pendingHandle();
         // #2875: the reattach path starts no session, so its version check
         // runs here instead, before the claim advances and before the turn.
         if (preparedWorkspace)
@@ -6614,6 +6677,7 @@ export async function delegateTask(
         // A thrown/indeterminate start may have spawned an engine that can read files.
         retainFiles = true;
         await markCreateRequestStarting(sessionId);
+        pendingHandle();
         const started = await orchestrationService.startSessionInternal(
           {
             type: 'start-session',
@@ -6758,6 +6822,10 @@ export async function delegateTask(
         }
         retainFiles = false;
         if (started.status !== 'accepted') {
+          input.onLocalStartRefused?.(
+            sessionId,
+            started.code ?? 'engine_start_refused',
+          );
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_start_refused');
           const startupGuidance =

@@ -144,6 +144,7 @@ import {
   type SessionReattachConflictReason,
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
   stripReservedOrchestrationMetadata,
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   TASK_BRIEF_METADATA_KEY,
@@ -190,6 +191,10 @@ import {
   type SessionReadAuthority,
   type TenantExecutionContext,
 } from '@kontourai/station-contracts/tenancy';
+import {
+  parseTurnProvenanceStationInstructions,
+  type TurnProvenanceStationInstructions,
+} from '@kontourai/station-contracts/turn-provenance-context';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
 import {
   resolveWorkspaceIsolationMode,
@@ -1765,57 +1770,54 @@ function pendingFirstTurnInstructions(
   return firstTurnInstructions;
 }
 
-/**
- * Station's own orchestration instructions on a session's genuine first turn:
- * the `first-turn` receipt `session-agent-resolution.ts` stamps under
- * `stationInstructions` (preview-gated there). Same first-turn rule as
- * `pendingFirstTurnInstructions`: nothing once a `turn.started` exists. Also
- * nothing when the latest toolServers report says station-control did not
- * reach the engine (listed undelivered, or absent from a present delivered
- * list), since the text names tools the session cannot call.
- */
-function pendingStationInstructions(
+function stationInstructionsForTurn(
   events: readonly { method?: unknown; metadata?: unknown; code?: unknown }[],
-): string | undefined {
-  if (turnStartedSinceEngineContextBegan(events)) return undefined;
-  let text: string | undefined;
+): { text?: string; receipt?: TurnProvenanceStationInstructions } {
+  if (turnStartedSinceEngineContextBegan(events)) return {};
+  let receipt: SessionCapabilityDeliveryMetadata['stationInstructions'];
   let toolServers: SessionCapabilityDeliveryMetadata['toolServers'];
   for (const event of events) {
     if (
       event.method !== 'session.started' &&
       event.method !== 'session.configured'
-    ) {
+    )
       continue;
-    }
-    const metadata =
-      event.metadata && typeof event.metadata === 'object'
-        ? (event.metadata as Record<string, unknown>)
-        : undefined;
+    const metadata = event.metadata as Record<string, unknown> | undefined;
     const report = metadata?.[SESSION_CAPABILITY_DELIVERY_METADATA_KEY] as
       | SessionCapabilityDeliveryMetadata
       | undefined;
-    if (report?.toolServers) toolServers = report.toolServers;
-    const receipt = report?.stationInstructions;
-    if (
-      receipt?.channel === 'first-turn' &&
-      typeof receipt.firstTurnText === 'string'
-    ) {
-      text = receipt.firstTurnText;
-    }
+    if (event.method === 'session.started' || report?.stationInstructions)
+      receipt = report?.stationInstructions;
+    if (event.method === 'session.started' || report?.toolServers)
+      toolServers = report?.toolServers;
   }
-  if (text === undefined) return undefined;
-  if (
-    toolServers?.undelivered?.some((entry) => entry.id === 'station-control')
-  ) {
-    return undefined;
-  }
-  if (
-    Array.isArray(toolServers?.delivered) &&
-    !toolServers.delivered.includes('station-control')
-  ) {
-    return undefined;
-  }
-  return text;
+  if (!receipt) return {};
+  if (receipt.channel === 'none')
+    return { receipt: parseTurnProvenanceStationInstructions(receipt) };
+  const firstTurn = receipt.channel === 'first-turn';
+  const text = firstTurn ? receipt.firstTurnText : receipt.appendText;
+  if (typeof text !== 'string') return {};
+  const withheld =
+    firstTurn &&
+    (toolServers?.undelivered?.some(
+      (entry) => entry.id === 'station-control',
+    ) ||
+      (Array.isArray(toolServers?.delivered) &&
+        !toolServers.delivered.includes('station-control')));
+  const delivered = firstTurn
+    ? withheld
+      ? false
+      : toolServers?.delivered?.includes('station-control') || undefined
+    : receipt.delivered;
+  return {
+    text: firstTurn && !withheld ? text : undefined,
+    receipt: parseTurnProvenanceStationInstructions({
+      ...receipt,
+      bytes: receipt.bytes ?? Buffer.byteLength(text),
+      delivered,
+      text,
+    }),
+  };
 }
 
 /**
@@ -6948,6 +6950,13 @@ export class OrchestrationService {
     );
   }
 
+  readDelegatedStallEpisode(threadId: string): string | undefined {
+    const progress = this.turnProgress.read(threadId);
+    return progress?.progressSilence
+      ? JSON.stringify([progress.turnId, progress.progressSilence.detectedAt])
+      : undefined;
+  }
+
   readSession(
     threadId: string,
     authority: SessionReadScope,
@@ -11025,14 +11034,8 @@ export class OrchestrationService {
           const pendingPrompt = engineEvents
             ? pendingFirstTurnInstructions(engineEvents)
             : undefined;
-          // Station's orchestration instructions ride the same first turn,
-          // right after the authored prompt (preview-gated at resolution).
-          // Whether station-control reached the engine is a delivery fact of
-          // the engine that runs this turn, read from the same log.
-          const stationGuideEvents = engineEvents;
-          const pendingStationGuide = stationGuideEvents
-            ? pendingStationInstructions(stationGuideEvents)
-            : undefined;
+          const { text: pendingStationGuide, receipt: stationInstructions } =
+            stationInstructionsForTurn(engineEvents ?? []);
           // Epic #4003: a Session dispatched for a Task gets its Task brief
           // the same way, on the same genuine first turn, on every engine:
           // after any authored prompt, before ordinary ambient context.
@@ -11060,7 +11063,7 @@ export class OrchestrationService {
           // resent on every model call. Recovery notes are new and still go.
           const resumedNativeConversation =
             genuineFirstTurn &&
-            resumesNativeTranscript(stationGuideEvents ?? current.events);
+            resumesNativeTranscript(engineEvents ?? current.events);
           const workloadLimits =
             engineContextFirstTurn &&
             !resumedNativeConversation &&
@@ -11201,6 +11204,12 @@ export class OrchestrationService {
                     [TASK_BRIEF_COMPOSED_METADATA_KEY]: pendingBrief.digest,
                     [TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY]:
                       pendingBrief.learningContributions,
+                  }
+                : {}),
+              ...(stationInstructions
+                ? {
+                    [STATION_INSTRUCTIONS_TURN_METADATA_KEY]:
+                      stationInstructions,
                   }
                 : {}),
               ...(projectContextComposed
@@ -18163,10 +18172,15 @@ export class OrchestrationService {
       let projected =
         Object.hasOwn(metadata, TASK_BRIEF_COMPOSED_METADATA_KEY) ||
         Object.hasOwn(metadata, TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY) ||
-        Object.hasOwn(metadata, PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY);
+        Object.hasOwn(
+          metadata,
+          PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+        ) ||
+        Object.hasOwn(metadata, STATION_INSTRUCTIONS_TURN_METADATA_KEY);
       delete metadata[TASK_BRIEF_COMPOSED_METADATA_KEY];
       delete metadata[TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY];
       delete metadata[PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY];
+      delete metadata[STATION_INSTRUCTIONS_TURN_METADATA_KEY];
       if (event.invocationId) {
         const stored = this.options.eventStore?.readPreparedTurnIntent(
           event.threadId,
@@ -18212,6 +18226,21 @@ export class OrchestrationService {
             JSON.stringify(
               replay?.[PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY],
             ) === JSON.stringify(projectComposed));
+        const stationInstructions = parseTurnProvenanceStationInstructions(
+          input?.[STATION_INSTRUCTIONS_TURN_METADATA_KEY],
+        );
+        if (
+          stationInstructions &&
+          stored &&
+          (stored.state === 'invoking' ||
+            stored.state === 'accepted' ||
+            JSON.stringify(replay?.[STATION_INSTRUCTIONS_TURN_METADATA_KEY]) ===
+              JSON.stringify(stationInstructions))
+        ) {
+          metadata[STATION_INSTRUCTIONS_TURN_METADATA_KEY] =
+            stationInstructions;
+          projected = true;
+        }
         if (projectWitnessed && projectComposed) {
           metadata[PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY] =
             projectComposed;
