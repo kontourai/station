@@ -607,15 +607,18 @@ test.describe('Project Navigation', () => {
   }) => {
     await page.goto('/projects/new');
     await page.locator('#new-project-name').fill('Delivery notes');
-    await page.getByRole('radio', { name: /^A folder/ }).check();
+    // Drive the tiles the way a person does: click what is drawn.
+    const tile = (title: string) =>
+      page.locator('.new-project-modal__intent', { hasText: title });
+    await tile('A folder').click();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/delivery-notes');
-    await page.getByRole('radio', { name: /^Start empty/ }).check();
+    await tile('Start empty').click();
     await expect(page.locator('#new-project-name')).toHaveValue(
       'Delivery notes',
     );
-    await page.getByRole('radio', { name: /^A folder/ }).check();
+    await tile('A folder').click();
     await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
       '/tmp/delivery-notes',
     );

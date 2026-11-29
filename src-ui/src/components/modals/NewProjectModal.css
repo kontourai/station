@@ -38,10 +38,15 @@
   background: var(--k-panel-raised);
 }
 .new-project-modal__intent > input {
-  /* The tile is the control; the radio stays for keyboards and readers. */
+  /* The tile is the control: the radio covers it, unseen, so a click on the
+     tile lands on the radio and a keyboard or reader still reaches it. */
   position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
 }
 .new-project-modal__intent {
   position: relative;
@@ -277,7 +282,7 @@
   }
 
   /* The footer's primary is Try again on a phone; the block keeps the rest. */
-  .new-project-modal__try-again {
+  .new-project-modal__clone-failure .new-project-modal__try-again {
     display: none;
   }
 }

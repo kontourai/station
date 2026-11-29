@@ -791,6 +791,69 @@ test.describe('Project forms', () => {
     });
   }
 
+  test('a clone failure keeps Details a full touch target, with its reason beside the address, on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const records = new Map<string, unknown>();
+    await page.route(
+      '**/api/projects/repository-acquisitions**',
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          const body = request.postDataJSON() as { requestId: string };
+          const record = {
+            request: body,
+            phase: 'failed',
+            checkoutPath: '',
+            error: 'Repository acquisition failed.',
+          };
+          records.set(body.requestId, record);
+          return route.fulfill(json({ success: true, data: record }));
+        }
+        const id = decodeURIComponent(
+          new URL(request.url()).pathname.split('/').pop() ?? '',
+        );
+        const record = records.get(id);
+        return route.fulfill(
+          record
+            ? json({ success: true, data: record })
+            : json({ success: false, error: 'not found' }, 404),
+        );
+      },
+    );
+    await page.goto('/projects/new');
+    await page
+      .locator('.new-project-modal__intent', { hasText: 'Clone from Git' })
+      .click();
+    await page
+      .getByLabel('Repository URL')
+      .fill('https://git.example.com/acme/notes-api.git');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
+
+    await expect(
+      page.getByText("Station couldn't clone this repository."),
+    ).toBeVisible();
+    const details = page.getByRole('button', { name: 'Details', exact: true });
+    await expect(details).toBeVisible();
+    expect((await details.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    // The footer's primary is Try again; the block does not repeat it.
+    await expect(
+      page.getByRole('button', { name: 'Try again', exact: true }),
+    ).toHaveCount(1);
+    await expect(page.getByLabel('Repository URL')).toHaveAttribute(
+      'aria-describedby',
+      /.+/,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  });
+
   /**
    * #765 residue (F7-class): two independent audit passes saw real pointer
    * clicks on Create ignored while a programmatic click "worked". The state
@@ -817,9 +880,7 @@ test.describe('Project forms', () => {
     await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp/');
     await expect(page.locator('.path-autocomplete__option')).toBeVisible();
-    await expect(page.locator('#new-project-name')).toHaveValue(
-      'Tmp',
-    );
+    await expect(page.locator('#new-project-name')).toHaveValue('Tmp');
 
     for (const name of ['Cancel', 'Create project']) {
       const control = page.getByRole('button', { name, exact: true });
