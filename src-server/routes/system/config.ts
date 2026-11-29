@@ -325,7 +325,13 @@ export function createConfigRoutes(
   // that never ask about a project see no behavior change.
   readProject?: (slug: string) => ProjectConfig | undefined,
   authorizeContributionMutation?: (request: Request) => boolean,
-  onAppConfigPersisted?: (config: AppConfig) => void,
+  onAppConfigPersisted?: (
+    config: AppConfig,
+    confirmation?: {
+      via: 'onboarding' | 'settings' | 'cli';
+      publishers: readonly string[];
+    },
+  ) => void | Promise<void>,
   onTelemetryTierLowering?: (
     publisher: TelemetryPublisherId,
     reason?: TelemetryFeedbackReason,
@@ -1122,7 +1128,7 @@ export function createConfigRoutes(
               const key = publisher as keyof NonNullable<
                 AppConfig['telemetryTier']
               >;
-              const fallback = key.startsWith('publisher:') ? 'off' : 'lite';
+              const fallback = 'off';
               const before =
                 current.telemetryTier?.[key] ?? defaults[key] ?? fallback;
               const after =
@@ -1239,7 +1245,18 @@ export function createConfigRoutes(
           return accepted;
         });
         // Telemetry withdrawal must not wait for unrelated Agent activation.
-        onAppConfigPersisted?.(updated);
+        const via = c.req.query('telemetryConfirmation');
+        await onAppConfigPersisted?.(
+          updated,
+          writesTelemetryChoice
+            ? {
+                via: via === 'onboarding' || via === 'cli' ? via : 'settings',
+                publishers: Object.hasOwn(accepted, 'telemetryEnabled')
+                  ? ['kontour', 'operator']
+                  : Object.keys(accepted.telemetryTier ?? {}),
+              }
+            : undefined,
+        );
         if (!telemetryChoiceOnly && !allowanceChoiceOnly)
           await lanDiscoveryFor(configLoader).configure(updated);
         return updated;

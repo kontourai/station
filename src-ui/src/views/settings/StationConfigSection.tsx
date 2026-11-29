@@ -31,7 +31,7 @@ import type {
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import {
   type SharingCounts,
   type SharingDisclosure,
@@ -191,8 +191,6 @@ export function StationConfigSection({
   showTelemetryOutbox,
   telemetryAdvanced,
   telemetryCounts,
-  telemetryNoticeRef,
-  telemetryNoticeError,
   onTelemetryDetailedIntent,
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
@@ -234,8 +232,6 @@ export function StationConfigSection({
   showTelemetryOutbox?: boolean;
   telemetryAdvanced?: ReactNode;
   telemetryCounts?: SharingCounts;
-  telemetryNoticeRef?: Ref<HTMLElement>;
-  telemetryNoticeError?: boolean;
   onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
   const developerFeatures = useDeveloperFeatures();
@@ -323,8 +319,6 @@ export function StationConfigSection({
           choiceAuthority={telemetryChoiceAuthority}
           onChoiceRetry={onTelemetryChoiceRetry}
           counts={telemetryCounts}
-          noticeRef={telemetryNoticeRef}
-          noticeError={telemetryNoticeError}
           onDetailedIntent={onTelemetryDetailedIntent}
           savedChoices={savedTelemetryChoices}
           statusError={telemetryStatusError}

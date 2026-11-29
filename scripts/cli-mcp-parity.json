@@ -1090,6 +1090,10 @@
       "missing": 4287,
       "want": "Task_show_turn"
     },
+    "telemetry confirm": {
+      "exempt": "person-only",
+      "reason": "Product usage sharing requires a person's choice through the authenticated configuration API."
+    },
     "telemetry producers": {
       "exempt": "person-only",
       "reason": "Telemetry opt-in and producer config (/api/telemetry-producers, /api/usage-telemetry) are the person's consent."

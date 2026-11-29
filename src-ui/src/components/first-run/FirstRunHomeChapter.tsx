@@ -212,7 +212,6 @@ export function FirstRunHomeChapter({
    */
   const [roleTitle, setRoleTitle] = useState<string | undefined>(undefined);
   const stepRegionRef = useRef<HTMLDivElement>(null);
-  const disclosureDismissRef = useRef<(() => void) | null>(null);
   const disclosureChoiceRef = useRef<HTMLInputElement>(null);
   const [steps, setSteps] = useState<ChapterStep[]>(() =>
     planFirstRunChapterSteps({
@@ -394,7 +393,6 @@ export function FirstRunHomeChapter({
     // every route, and the just-closed dialog re-appears over `/agents` —
     // the #765 B1 escalation, reproduced live.
     if (step === 'disclosure') {
-      disclosureDismissRef.current?.();
       dismissUsageTelemetryDisclosure(
         dismissalRevision ?? disclosureData?.inventoryRevision,
       );
@@ -536,7 +534,6 @@ export function FirstRunHomeChapter({
           >
             {step === 'disclosure' ? (
               <UsageTelemetryDisclosureStep
-                dismissNoticeRef={disclosureDismissRef}
                 initialChoiceRef={disclosureChoiceRef}
                 onAdvance={() => {
                   firstRunStore.enterChapter('engines');

@@ -3399,7 +3399,9 @@ shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
 also be recorded for Off or Full without enabling sending or granting Full
 consent. Stale inventory and DNT return 409 without recording a receipt. Both writes require `access:manage` and refuse agent
-principals. See the exact feedback enum and notice behavior in the usage reference.
+principals. A recorded notice never authorizes sending: built-in daily delivery
+requires a saved confirmation (`liteConfirmations` in the status response). See
+the exact feedback enum and notice behavior in the usage reference.
 Verified plugin publishers use the same map and endpoints. Each publisher entry
 also carries its destination, Lite inventory/revision, Full revision and notice
 status; use its own revision for a shown-notice receipt. Full acknowledgements

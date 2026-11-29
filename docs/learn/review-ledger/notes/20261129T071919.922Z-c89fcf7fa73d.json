@@ -1,0 +1,11 @@
+{
+  "revision": "0365bd4a5b3f6c1c7d6ebbaadc1b5db3cd7a127a",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked after the test-only follow-up aligning onboarding, recovery and Lite ping tests with confirmed sharing; no documented behavior changed.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the test-only follow-up aligning onboarding, recovery and Lite ping tests with confirmed sharing; no documented behavior changed.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked after the test-only follow-up aligning onboarding, recovery and Lite ping tests with confirmed sharing; no documented behavior changed.","inputs":["src-server/analytics/__tests__/usage-observation-projection.test.ts"]}
+  ]
+}

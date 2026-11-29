@@ -13156,9 +13156,19 @@ export function configureRuntimeRoutes(
       createConfigProjectReader(context.storageAdapter),
       (request) =>
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
-      (config) => {
-        context.getUsageTelemetry?.()?.reconfigure(config, true);
+      async (config, telemetryConfirmationVia) => {
+        const telemetry = context.getUsageTelemetry?.();
+        telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);
+        if (telemetryConfirmationVia) {
+          try {
+            await telemetry?.refreshLiteConfirmations(telemetryConfirmationVia);
+          } catch (error) {
+            context.logger.warn('Usage sharing confirmation unavailable.', {
+              error,
+            });
+          }
+        }
       },
       async (publisher, reason) => {
         await context
