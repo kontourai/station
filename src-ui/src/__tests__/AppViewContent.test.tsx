@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -577,19 +577,32 @@ describe('AppViewContent — Unpin from sidebar in a pinned item’s header', ()
     expect(saved).toEqual([{ customizePins: null }]);
   });
 
-  test('is not there for an item that is not pinned, or on a page inside the item', async () => {
+  // The action is a lazy chunk. Loading it first and then waiting a beat is what
+  // lets "it is not there" fail when it is: an absence checked before the chunk
+  // arrives would pass whatever the code does.
+  const settled = async () => {
+    await import('../views/customize/UnpinHeaderAction');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+  };
+
+  test('is not there for an item that is not pinned', async () => {
     render(withPins(['tools'], { type: 'connections-models' }));
     await screen.findByText('ProviderSettings');
+    await settled();
     expect(unpin()).toEqual([]);
-    const { unmount } = render(
+  });
+
+  test('is not there on a page inside a pinned item', async () => {
+    render(
       withPins(['providers'], {
         type: 'connections-model-edit',
         id: 'x',
       } as never),
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settled();
     expect(unpin()).toEqual([]);
-    unmount();
   });
 
   test('follows the route between two pinned items, one button each time', async () => {
