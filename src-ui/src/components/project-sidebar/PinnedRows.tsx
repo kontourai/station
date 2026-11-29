@@ -43,6 +43,70 @@ function buttonBefore(container: HTMLElement): HTMLElement | null {
   return found;
 }
 
+/** A pinned row's menu: Unpin from sidebar, Move up and Move down. */
+function PinnedRowMenu({
+  label,
+  menuRef,
+  first,
+  last,
+  onClose,
+  onUnpin,
+  onMove,
+}: {
+  label: string;
+  menuRef: RefObject<HTMLDivElement | null>;
+  first: boolean;
+  last: boolean;
+  onClose: () => void;
+  onUnpin: () => void;
+  onMove: (direction: 'up' | 'down') => void;
+}) {
+  return (
+    <div
+      ref={menuRef}
+      className="menu-surface sidebar__board-menu"
+      role="menu"
+      aria-label={`${label} actions`}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        // Closing the menu is not also a request to close whatever is behind
+        // it.
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <button
+        type="button"
+        className="menu-row"
+        role="menuitem"
+        onClick={onUnpin}
+      >
+        Unpin from sidebar
+      </button>
+      <button
+        type="button"
+        className="menu-row"
+        role="menuitem"
+        disabled={first}
+        onClick={() => onMove('up')}
+      >
+        Move up
+      </button>
+      <button
+        type="button"
+        className="menu-row"
+        role="menuitem"
+        disabled={last}
+        onClick={() => onMove('down')}
+      >
+        Move down
+      </button>
+    </div>
+  );
+}
+
 /**
  * One pinned row: the item's own link with its own attention dot, a `⋯`, and
  * (while open) the menu under it. The rail draws neither the `⋯` nor the menu.
@@ -125,48 +189,15 @@ function PinnedRow({
         )}
       </div>
       {open && (
-        <div
-          ref={menuRef}
-          className="menu-surface sidebar__board-menu"
-          role="menu"
-          aria-label={`${entry.label} actions`}
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            // Closing the menu is not also a request to close whatever is
-            // behind it.
-            event.stopPropagation();
-            onClose();
-          }}
-        >
-          <button
-            type="button"
-            className="menu-row"
-            role="menuitem"
-            onClick={onUnpin}
-          >
-            Unpin from sidebar
-          </button>
-          <button
-            type="button"
-            className="menu-row"
-            role="menuitem"
-            disabled={index === 0}
-            onClick={() => onMove('up')}
-          >
-            Move up
-          </button>
-          <button
-            type="button"
-            className="menu-row"
-            role="menuitem"
-            disabled={index === count - 1}
-            onClick={() => onMove('down')}
-          >
-            Move down
-          </button>
-        </div>
+        <PinnedRowMenu
+          label={entry.label}
+          menuRef={menuRef}
+          first={index === 0}
+          last={index === count - 1}
+          onClose={onClose}
+          onUnpin={onUnpin}
+          onMove={onMove}
+        />
       )}
     </div>
   );
