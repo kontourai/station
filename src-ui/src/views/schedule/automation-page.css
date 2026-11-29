@@ -247,6 +247,29 @@ p.automation-page__muted {
   }
 }
 
+/* ── Log extras ── */
+
+.automation-page__more {
+  margin-top: var(--k-space-2);
+}
+
+.automation-page__run-reason {
+  overflow-wrap: anywhere;
+}
+
+.automation-page__flag--line {
+  margin-top: var(--k-space-1);
+}
+
+.automation-page__run-chevron {
+  display: none;
+}
+
+/* The notice sits above the cards with the page's own gap. */
+.automation-page .automation-page__callout {
+  margin-bottom: var(--k-space-4);
+}
+
 @media (max-width: 760px) {
   .automation-page__grid {
     grid-template-columns: minmax(0, 1fr);
