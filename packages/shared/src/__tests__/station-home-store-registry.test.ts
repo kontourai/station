@@ -54,6 +54,7 @@ const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
   '.Xauthority': 'X11 cookie the bubblewrap sandbox hides (OS user home)',
   'outside-grants':
     "the bubblewrap probe's write target in the throwaway Station home it builds under /var/tmp",
+  '.android': "Android's AVD folder under the OS user home",
   Android: 'Android SDK under the OS user home',
   'android-studio':
     "Android Studio's install (its bundled Java) under the OS user home",
