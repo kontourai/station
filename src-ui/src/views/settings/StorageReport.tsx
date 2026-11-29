@@ -74,7 +74,10 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
                 <p>Some database files could not be inspected.</p>
               )}
               {report.data.stores.length === 0 && (
-                <Empty variant="compact" label="Station found no database files" />
+                <Empty
+                  variant="compact"
+                  label="Station found no database files"
+                />
               )}
               {report.data.stores.map((store) => (
                 <details key={store.path}>
