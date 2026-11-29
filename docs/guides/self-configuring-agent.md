@@ -49,8 +49,9 @@ The server runs on the Station computer, which may differ from the device
 holding the chat. The [ACP guide](acp.md#set-up-an-engine-from-chat) describes
 this handoff and saved-connection recovery. If the preview is disabled, offer
 its returned Settings link; an Agent does not enable it for the person.
-With the separate **Station orchestration instructions** preview on, this
-workflow is included only when the Agent is actually offered these tools.
+Station's orchestration instructions include this workflow only when the
+Agent is actually offered these tools and its `tools.stationInstructions`
+switch is on.
 
 ## Visual replies
 
