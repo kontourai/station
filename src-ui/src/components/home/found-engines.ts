@@ -210,6 +210,9 @@ export function foundEnginesLede(
   ).length;
   const runnable =
     signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  // Nothing can run and Station can add something that does: that is the
+  // next step, ahead of how many are waiting for a sign-in.
+  if (runnable === 0 && addable > 0) return `${found}. Add one to start.`;
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${

@@ -281,9 +281,30 @@ describe('foundEnginesLede', () => {
       connections: [SIGNED_OUT_ACP],
       detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
     });
-    // One needs a sign-in, so that is what is said while it is the open step.
-    expect(foundEnginesLede(rowsWithAdd, 'Studio Mac')).toContain(
-      'One needs you to sign in.',
+    // Nothing can run, so the open step is Add, not the sign-in count.
+    expect(foundEnginesLede(rowsWithAdd, 'Studio Mac')).toBe(
+      'Station found two coding engines on Studio Mac. Add one to start.',
+    );
+    // The mixed case: two signed-out engines and a detected one to Add.
+    const mixed = buildFoundEngines({
+      connections: [SIGNED_OUT_CLAUDE, SIGNED_OUT_ACP],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    expect(mixed.map((row) => row.step)).toEqual([
+      'sign-in-needed',
+      'sign-in-needed',
+      'add',
+    ]);
+    expect(foundEnginesLede(mixed, 'Studio Mac')).toBe(
+      'Station found three coding engines on Studio Mac. Add one to start.',
+    );
+    // With one engine that can run, the sign-in count is still what is said.
+    const withRunnable = buildFoundEngines({
+      connections: [SIGNED_IN_CODEX, SIGNED_OUT_CLAUDE],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    expect(foundEnginesLede(withRunnable, 'Studio Mac')).toBe(
+      'Station found three coding engines on Studio Mac. One needs you to sign in.',
     );
     const onlyAdd = buildFoundEngines({
       connections: [],
