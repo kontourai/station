@@ -191,10 +191,7 @@ export function registerAgentTools(server: StationControlToolRegistry) {
 
   server.tool(
     'list_conversations',
-    "List conversations for an Agent. Use inboxState to filter by the person's Open and Settled inbox record. " +
-      'The filter covers Station-owned conversations in the returned inventory page. ' +
-      'Check hasMore even when the filtered page is empty, and use nextCursor when provided. ' +
-      'Inbox filtering requires the Open and Settled inbox preview.',
+    'List an Agent’s conversations. inboxState filters the returned page using saved inbox state (preview required). Follow nextCursor when available; hasMore can be true on an empty page.',
     {
       agent: z.string().describe('Agent slug'),
       inboxState: z.enum(['open', 'settled']).optional(),
