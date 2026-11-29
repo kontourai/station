@@ -76,6 +76,19 @@ interface Gate {
   readonly released: boolean;
 }
 
+const pendingGates = new WeakMap<
+  Page,
+  { gates: Gate[]; routes: Set<Promise<void>> }
+>();
+
+test.afterEach(async ({ page }) => {
+  const pending = pendingGates.get(page);
+  if (!pending) return;
+  for (const held of pending.gates) held.release();
+  await Promise.all(pending.routes);
+  pendingGates.delete(page);
+});
+
 function gate(): Gate & { wait(): Promise<void> } {
   let open: () => void = () => {};
   const opened = new Promise<void>((resolve) => {
@@ -169,6 +182,20 @@ async function openThrottledConversation(
 ) {
   const conversationOpen = gate();
   const lateChunks = gate();
+  const pendingRoutes = new Set<Promise<void>>();
+  pendingGates.set(page, {
+    gates: [conversationOpen, lateChunks],
+    routes: pendingRoutes,
+  });
+  const trackRoute = async (operation: () => Promise<void>) => {
+    const pending = operation();
+    pendingRoutes.add(pending);
+    try {
+      await pending;
+    } finally {
+      pendingRoutes.delete(pending);
+    }
+  };
   await installTranscriptFrameSampler(page);
   await page.addInitScript(() =>
     localStorage.setItem('debug', 'app:transcript-layout'),
@@ -189,29 +216,31 @@ async function openThrottledConversation(
   });
   await mockTranscriptSupportReads(page, THREAD_ID);
   // Registered after the fixture, so these run first and fall back to it.
-  await page.route(
-    `**/api/conversations/${THREAD_ID}/open`,
-    async (route: Route) => {
+  await page.route(`**/api/conversations/${THREAD_ID}/open`, (route: Route) =>
+    trackRoute(async () => {
       await conversationOpen.wait();
       await route.fallback();
-    },
+    }),
   );
   await page.route(
     `**/api/orchestration/conversations/${THREAD_ID}/event-window**`,
-    async (route: Route) => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await route.fallback();
-    },
+    (route: Route) =>
+      trackRoute(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fallback();
+      }),
   );
-  await page.route(LATE_ROW_CHUNKS, async (route: Route) => {
-    if (
-      !holdMarkdownRenderer &&
-      route.request().url().includes('/MarkdownRenderer-')
-    )
-      return route.continue();
-    await lateChunks.wait();
-    await route.continue();
-  });
+  await page.route(LATE_ROW_CHUNKS, (route: Route) =>
+    trackRoute(async () => {
+      if (
+        !holdMarkdownRenderer &&
+        route.request().url().includes('/MarkdownRenderer-')
+      )
+        return route.continue();
+      await lateChunks.wait();
+      await route.continue();
+    }),
+  );
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', {
     rate: CPU_THROTTLE_RATE,
@@ -746,15 +775,27 @@ test.describe('a finger on the phone', () => {
       );
       const box = (await transcript.boundingBox())!;
       await markTimeline(page, 'drag');
-      // A real touch drag with its fling: pointer cancelled once panning
-      // starts, momentum after the finger lifts.
-      await cdp.send('Input.synthesizeScrollGesture', {
+      const start = {
         x: box.x + box.width / 2,
         y: box.y + box.height / 2,
-        yDistance: 200,
-        speed,
-        gestureSourceType: 'touch',
-        preventFling: false,
+      };
+      const distance = 200;
+      const steps = 10;
+      const stepDurationMs = (distance / speed / steps) * 1_000;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [start],
+      });
+      for (let step = 1; step <= steps; step += 1) {
+        await new Promise((resolve) => setTimeout(resolve, stepDurationMs));
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: start.x, y: start.y + (distance * step) / steps }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
       });
       await waitForStableTranscript(page, 30);
       await markTimeline(page, 'settled');
@@ -787,9 +828,9 @@ test.describe('a finger on the phone', () => {
 // 18px (desktop, virtualized) or 69px (phone) short. Fixed by #3661's
 // measurement; these pin the reader's own path to the end.
 test.describe('wheeling back to the newest message', () => {
-  for (const [label, viewport, turnCount] of [
-    ['desktop, virtualized', { width: 1280, height: 900 }, 400],
-    ['phone, short chat', { width: 390, height: 844 }, 8],
+  for (const [label, viewport, turnCount, virtualized] of [
+    ['desktop, virtualized', { width: 1280, height: 900 }, 400, true],
+    ['phone, short chat', { width: 390, height: 844 }, 8, false],
   ] as const) {
     test(`stays at the newest message (${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -816,12 +857,20 @@ test.describe('wheeling back to the newest message', () => {
       await expect(
         transcript.getByText(`Reply ${turnCount - 1}.`, { exact: true }),
       ).toBeVisible({ timeout: 30_000 });
+      if (virtualized) {
+        await page.getByRole('button', { name: 'Earlier messages' }).click();
+        await expect(
+          transcript.getByTestId('virtualized-transcript-spacer'),
+        ).not.toHaveCount(0);
+        await transcript.press('End');
+      }
       await waitForStableTranscript(page, 30);
       const shortBy = () =>
         transcript.evaluate(
           (element) =>
             element.scrollHeight - element.scrollTop - element.clientHeight,
         );
+      await expect.poll(shortBy).toBeLessThanOrEqual(2);
       await transcript.hover();
       await page.mouse.wheel(0, -1_200);
       const jump = page.getByRole('button', { name: 'Scroll to bottom' });
