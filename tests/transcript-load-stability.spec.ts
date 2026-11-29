@@ -777,9 +777,9 @@ test.describe('a finger on the phone', () => {
       await markTimeline(page, 'drag');
       const start = {
         x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
+        y: box.y + box.height * 0.05,
       };
-      const distance = 200;
+      const distance = box.height * 0.9;
       const steps = 10;
       const stepDurationMs = (distance / speed / steps) * 1_000;
       await cdp.send('Input.dispatchTouchEvent', {
@@ -858,11 +858,16 @@ test.describe('wheeling back to the newest message', () => {
         transcript.getByText(`Reply ${turnCount - 1}.`, { exact: true }),
       ).toBeVisible({ timeout: 30_000 });
       if (virtualized) {
+        await transcript.hover();
+        await page.mouse.wheel(0, -600);
+        await expect(
+          page.getByRole('button', { name: 'Scroll to bottom' }),
+        ).toBeVisible();
         await page.getByRole('button', { name: 'Earlier messages' }).click();
         await expect(
           transcript.getByTestId('virtualized-transcript-spacer'),
         ).not.toHaveCount(0);
-        await transcript.press('End');
+        await page.getByRole('button', { name: 'Scroll to bottom' }).click();
       }
       await waitForStableTranscript(page, 30);
       const shortBy = () =>
