@@ -95,13 +95,12 @@ export function CompanionManaged({
         : []),
     ]);
     const latest = nextState.data;
-    const latestState = latest?.runtime;
     if (
+      nextState.isSuccess &&
       latest &&
       !latest.hasOperationLock &&
       latest.installation?.phase !== 'preparing' &&
-      (!latest.latestAction || latest.latestAction.phase === 'completed') &&
-      latestState !== 'unknown'
+      (!latest.latestAction || latest.latestAction.phase === 'completed')
     )
       return 'settled' as const;
     return 'pending' as const;
@@ -159,7 +158,6 @@ export function CompanionManaged({
         uncertainAction ||
         uncertainRecovered ||
         unknown ||
-        companionState === 'unknown' ||
         preparation.isError),
   );
   const reconcile = useBackgroundStatusReconciliation({

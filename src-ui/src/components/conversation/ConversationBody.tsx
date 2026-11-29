@@ -842,7 +842,7 @@ function LiveConversationBody({
     intervalsMs: [3_000, 6_000],
     check: async () => {
       await onRetryConversationOpen?.();
-      return 'pending';
+      return 'pending' as const;
     },
   });
   const resolvingOpen = openPhase === 'resolving';
