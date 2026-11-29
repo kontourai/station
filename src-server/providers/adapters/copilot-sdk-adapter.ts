@@ -191,6 +191,22 @@ interface PendingPermission {
   resolve: (result: PermissionRequestResult) => void;
 }
 
+/**
+ * Whether a model call (`assistant.usage`'s `interactionType`) is the root
+ * agent's own reply. A session-level call carries no `agentId` but is not the
+ * reply: a sampling request an engine tool made, background work or a
+ * compaction ends at its own limit and says nothing about the reply. Absent:
+ * the runtime did not classify the call, which is how an ordinary reply
+ * arrives. A class this build does not know is not read.
+ */
+function isReplyInteraction(interactionType: string | undefined): boolean {
+  return (
+    interactionType === undefined ||
+    interactionType === 'conversation-agent' ||
+    interactionType === 'conversation-user'
+  );
+}
+
 interface ActiveTurn {
   turnId: string;
   /** The runtime echoed this turn's `user.message` (its `clientTurnId`). */
@@ -826,7 +842,12 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       }
       return;
     }
-    if (event.type === 'assistant.usage' && active && !event.agentId)
+    if (
+      event.type === 'assistant.usage' &&
+      active &&
+      !event.agentId &&
+      isReplyInteraction(event.data.interactionType)
+    )
       active.lastFinishReason = event.data.finishReason;
     for (const body of record.translator.translate(event, {
       threadId,

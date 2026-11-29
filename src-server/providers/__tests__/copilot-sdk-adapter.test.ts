@@ -697,7 +697,11 @@ describe('Copilot SDK adapter: turns', () => {
       calls: [
         { finishReason: 'tool_calls' },
         { finishReason: 'length' },
-      ] as Array<{ finishReason?: string; agentId?: string }>,
+      ] as Array<{
+        finishReason?: string;
+        agentId?: string;
+        interactionType?: string;
+      }>,
       expected: 'max-tokens',
     },
     {
@@ -713,10 +717,37 @@ describe('Copilot SDK adapter: turns', () => {
       calls: [{}],
       expected: 'stop',
     },
+    // A session-level call has no `agentId` but is not the reply: the runtime
+    // classifies it, and its own limit says nothing about the reply before it.
+    {
+      name: 'a session-level sampling call that ended at its limit follows a reply that finished',
+      calls: [
+        { finishReason: 'stop', interactionType: 'conversation-agent' },
+        { finishReason: 'length', interactionType: 'conversation-sampling' },
+      ],
+      expected: 'stop',
+    },
+    {
+      name: 'background and compaction calls that ended at their limit follow a reply that finished',
+      calls: [
+        { finishReason: 'stop', interactionType: 'conversation-agent' },
+        { finishReason: 'length', interactionType: 'conversation-background' },
+        { finishReason: 'length', interactionType: 'conversation-compaction' },
+      ],
+      expected: 'stop',
+    },
+    {
+      name: 'the root reply’s own classified call ended at the output limit',
+      calls: [
+        { finishReason: 'length', interactionType: 'conversation-agent' },
+        { finishReason: 'stop', interactionType: 'conversation-sampling' },
+      ],
+      expected: 'max-tokens',
+    },
   ])('$name: the turn completes as $expected', async ({ calls, expected }) => {
     const h = harness();
     const { session, turnId } = await startedTurn(h);
-    for (const { finishReason, agentId } of calls) {
+    for (const { finishReason, agentId, interactionType } of calls) {
       session.emit({
         type: 'assistant.usage',
         id: session.nextEventId(),
@@ -729,6 +760,7 @@ describe('Copilot SDK adapter: turns', () => {
           inputTokens: 100,
           outputTokens: 20,
           ...(finishReason ? { finishReason } : {}),
+          ...(interactionType ? { interactionType } : {}),
         },
       });
     }
