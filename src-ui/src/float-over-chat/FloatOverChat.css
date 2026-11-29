@@ -150,7 +150,11 @@
 /* The pill is the shared viewer chrome (`.live-surface-controls`), placed
    in the player's corner. Its look lives with that component; here it is
    one tight row of 44px targets, so most of the picture stays in view. */
-.float-over-chat__pill {
+.live-surface-controls.float-over-chat__pill {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 2px;
   position: absolute;
   right: 2px;
