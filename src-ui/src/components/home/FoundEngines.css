@@ -94,3 +94,10 @@
     gap: var(--k-space-1) var(--k-space-4);
   }
 }
+
+/* "Change default" opens the shared chooser in place, directly under the links. */
+.home-found__chooser {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--k-space-3);
+}

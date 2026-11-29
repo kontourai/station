@@ -27,20 +27,49 @@ const sdk = vi.hoisted(() => ({
   usageEngines: [] as string[],
   config: undefined as unknown,
   agents: [] as unknown[],
+  agentsLoaded: true,
+  // The shared chooser's write: what was recorded, and whether Station refuses it.
+  record: vi.fn(),
+  recordFails: false,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useEngineConnectionsQuery: () => ({
-    data:
-      sdk.connectionsLoading || sdk.connectionsError
-        ? undefined
-        : sdk.connections,
-    isLoading: sdk.connectionsLoading,
-    isError: sdk.connectionsError,
-    refetch: sdk.refetch,
-  }),
-  useConnectAndMaterializeEngineMutation: () => ({ mutate: sdk.add }),
-}));
+vi.mock('@kontourai/station-sdk', async () => {
+  const { useState } = await import('react');
+  return {
+    useRecordNewChatDefaultMutation: (options?: {
+      onSuccess?: () => void;
+      onError?: (error: unknown) => void;
+    }) => {
+      const [failed, setFailed] = useState(false);
+      return {
+        isPending: false,
+        isError: failed,
+        mutate: (value: { agent: string; reason: string }) => {
+          sdk.record(value);
+          if (sdk.recordFails) {
+            setFailed(true);
+            options?.onError?.(new Error('refused'));
+            return;
+          }
+          // What the route does: the stored default is now the chosen one.
+          sdk.config = { ...(sdk.config as object), newChatDefault: value };
+          setFailed(false);
+          options?.onSuccess?.();
+        },
+      };
+    },
+    useEngineConnectionsQuery: () => ({
+      data:
+        sdk.connectionsLoading || sdk.connectionsError
+          ? undefined
+          : sdk.connections,
+      isLoading: sdk.connectionsLoading,
+      isError: sdk.connectionsError,
+      refetch: sdk.refetch,
+    }),
+    useConnectAndMaterializeEngineMutation: () => ({ mutate: sdk.add }),
+  };
+});
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: (id: string) => {
     sdk.usageEngines.push(id);
@@ -74,6 +103,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => sdk.agents,
+  useAgentsLoaded: () => sdk.agentsLoaded,
 }));
 vi.mock('../../../contexts/ConfigContext', () => ({
   useConfig: () => sdk.config,
@@ -173,6 +203,9 @@ beforeEach(() => {
   sdk.usageEngines = [];
   sdk.config = undefined;
   sdk.agents = [];
+  sdk.agentsLoaded = true;
+  sdk.record.mockReset();
+  sdk.recordFails = false;
   sdk.add.mockReset();
   sdk.refetch.mockReset();
 });
@@ -362,5 +395,124 @@ describe('Home — what Station found', () => {
     );
     expect(onAddProject).toHaveBeenCalledOnce();
     expect(onConnectElse).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Home — Change default', () => {
+  const READY_CODEX = engine({
+    id: 'codex',
+    name: 'Codex',
+    prerequisites: [
+      prerequisite('codex-cli', 'installed'),
+      prerequisite('codex-auth', 'installed'),
+    ],
+  });
+  const agentFor = (id: string, name: string) => ({
+    slug: `${id}-agent`,
+    name,
+    available: true,
+    engineId: id,
+    engineDisplayName: name,
+    engineConnectionType: id,
+    provenance: { origin: 'engine-detection', engineId: id },
+    execution: { agentConnectionId: id },
+  });
+  function twoReadyEngines() {
+    sdk.connections = [CLAUDE_SIGNED_IN, READY_CODEX];
+    sdk.agents = [
+      agentFor('claude', 'Claude Code'),
+      agentFor('codex', 'Codex'),
+    ];
+    sdk.config = {
+      newChatDefault: { agent: 'claude-agent', reason: 'first-signed-in' },
+    };
+  }
+  const tagRow = () =>
+    screen
+      .getAllByRole('listitem')
+      .find((row) => row.textContent?.includes('Default for new chats'));
+
+  test('the third link sits first, in the links row, and opens the chooser in place under the links', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    const links = screen.getByRole('navigation', { name: 'Next steps' });
+    expect(
+      Array.from(links.querySelectorAll('button')).map((b) => b.textContent),
+    ).toEqual(['Change default', 'Add a project', 'Connect something else']);
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    const select = screen.getByLabelText('New chats start on');
+    // In place: the chooser follows the links in the same section.
+    expect(
+      links.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(links.closest('section')?.contains(select)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+
+  test('picking an Agent records it as chosen, closes the chooser and moves the tag', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    expect(tagRow()?.textContent).toContain('Claude Code');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+
+    expect(sdk.record).toHaveBeenCalledWith({
+      agent: 'codex-agent',
+      reason: 'chosen',
+    });
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(tagRow()?.textContent).toContain('Codex');
+    expect(tagRow()?.textContent).not.toContain('Claude Code');
+  });
+
+  test('a refused write says so, keeps the chooser open and leaves the tag where it was', () => {
+    twoReadyEngines();
+    sdk.recordFails = true;
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    expect(screen.getByText("Couldn't change it. Try again.")).toBeTruthy();
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+    expect(tagRow()?.textContent).toContain('Claude Code');
+  });
+
+  test('Cancel closes it without writing', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(sdk.record).not.toHaveBeenCalled();
+  });
+
+  test('is not offered while no default is stored', () => {
+    twoReadyEngines();
+    sdk.config = {};
+    render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add a project' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Connect something else' }),
+    ).toBeTruthy();
+  });
+
+  test('is not offered while the catalog is unread, or when nothing can be chosen', () => {
+    twoReadyEngines();
+    sdk.agentsLoaded = false;
+    const { unmount } = render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
+    unmount();
+
+    sdk.agentsLoaded = true;
+    sdk.agents = [];
+    render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
   });
 });

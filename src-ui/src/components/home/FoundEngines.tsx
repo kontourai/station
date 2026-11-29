@@ -17,6 +17,10 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
 import { AgentIcon } from '../icons/AgentIcon';
+import {
+  NewChatDefaultChooser,
+  useNewChatDefaultChoices,
+} from '../NewChatDefaultChooser';
 import { ErrorState, SkeletonBlock } from '../state';
 import {
   buildFoundEngines,
@@ -174,13 +178,25 @@ export function FoundEngines({
   const [signingIn, setSigningIn] = useState<FoundEngine | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const choice = useNewChatDefaultChoices();
+  const [changingDefault, setChangingDefault] = useState(false);
   const defaultConnectionId = agents.find(
     (agent) => agent.slug === config?.newChatDefault?.agent,
   )?.execution?.agentConnectionId;
 
   const { rows } = found;
-  // The plain ways on, in order; a further link slots in here.
+  // The plain ways on, in order. "Change default" is offered by the same rule
+  // as Customize's "Change": a default is stored and something can be chosen.
   const links = [
+    ...(choice.canChange
+      ? [
+          {
+            label: 'Change default',
+            onSelect: () => setChangingDefault((open) => !open),
+            expanded: changingDefault,
+          },
+        ]
+      : []),
     { label: 'Add a project', onSelect: onAddProject },
     { label: 'Connect something else', onSelect: onConnectElse },
   ];
@@ -235,12 +251,23 @@ export function FoundEngines({
                 ·
               </span>
             )}
-            <Button variant="link" onClick={link.onSelect}>
+            <Button
+              variant="link"
+              onClick={link.onSelect}
+              {...('expanded' in link
+                ? { 'aria-expanded': link.expanded }
+                : {})}
+            >
               {link.label}
             </Button>
           </Fragment>
         ))}
       </nav>
+      {changingDefault && choice.canChange && (
+        <div className="home-found__chooser">
+          <NewChatDefaultChooser onClose={() => setChangingDefault(false)} />
+        </div>
+      )}
       {signingIn && (
         <Dialog
           title={`Sign in to ${signingIn.name}`}
