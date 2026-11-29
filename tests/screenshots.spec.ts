@@ -2243,16 +2243,15 @@ function telemetryConsentScreens(): Screen[] {
               for (const radio of await dialog.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
             }
+            // Two actions: Not now, and a confirm button named for the
+            // selected choice (Lite, Detailed, or Turn off for Don't share).
             for (const name of [
               'Not now',
-              'Turn off',
-              mode === 'dialog-detailed'
-                ? 'Share detailed usage'
-                : 'Share anonymous counts',
+              /^(?:Share anonymous counts|Share detailed usage|Turn off)$/,
             ]) {
               const button = dialog.getByRole('button', {
                 name,
-                exact: true,
+                ...(typeof name === 'string' ? { exact: true } : {}),
               });
               await expect(button).toBeInViewport();
               await button.click({ trial: true });
