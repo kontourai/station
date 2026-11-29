@@ -6904,6 +6904,13 @@ export class OrchestrationService {
     );
   }
 
+  readDelegatedStallEpisode(threadId: string): string | undefined {
+    const progress = this.turnProgress.read(threadId);
+    return progress?.progressSilence
+      ? JSON.stringify([progress.turnId, progress.progressSilence.detectedAt])
+      : undefined;
+  }
+
   readSession(
     threadId: string,
     authority: SessionReadScope,

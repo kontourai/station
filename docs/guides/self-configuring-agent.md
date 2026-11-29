@@ -558,6 +558,10 @@ Session by its `sessionId`, without creating a task.
   still satisfy its cursor while newer work is active. See the
   [boundary contract](../architecture/module-map.md#sessionturnboundaryauthority)
   for these conservative source limits.
+- Delegated task liveness is reported to the delegating conversation through
+  task result delivery. An engine exit wakes that conversation even without an
+  invocation terminal. A watchdog notice leaves the child running. Treat
+  `stalled` as active work that has stopped producing observable progress.
 - Send and interrupt carry a `requestKey`. Repeating a call that delivered or
   interrupted, with the same key and arguments, returns the first answer
   (`replayed: true`) without acting again; the same key with different arguments
@@ -831,9 +835,12 @@ that could adopt it. See the
    those strings are not scrubbed of paths or other sensitive content the
    worker wrote.
    An agent that delegates through its own Session-bound Station Control
-   connection (Claude Code, Codex, or an ACP engine) does not need to poll for
-   a child it started on this Station. After Station verifies the child's eligible
-   settlement, it attempts delivery of the result to the delegating conversation.
+   connection (Claude Code, Codex, or an ACP engine) receives results from its
+   local children and children sent to a saved SSH or paired Station. After
+   Station verifies an eligible settlement, it attempts delivery to the
+   delegating conversation. For a saved Station, the parent's Station reads
+   the task through the saved Environment at bounded intervals and stops
+   once it has the result or the parent Session ends.
    Unproved terminal association is held; a raw native completion alone is not
    proof of requested-work settlement. The result keeps one delivery identity
    across retries. An idle conversation gets a new turn. A running one is steered if its engine accepts mid-turn input;
@@ -844,15 +851,24 @@ that could adopt it. See the
    delivered text is marked as a Station-delivered task result, not the
    person's message. It quotes the child's recorded output, clipped at 8,000
    characters. Reading a finished child with `get_task` first means the same
-   result is not delivered again. An `interrupt_task` from the delegating
-   conversation that stops a turn, or holds a stop for one being started,
+   result is not delivered again. For a local child, an `interrupt_task` from
+   the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
    such as a `turnId` that is not the running turn, cancels nothing.
    Station gives up after five failed or unconfirmed attempts, for example
    when the delegating conversation has no Agent binding to continue.
-   Children on an SSH or paired Station, children of Station's own agent, and
-   children on a hosted Station are not delivered this way: use `get_task`
-   for those.
+   An engine that exits mid-turn reports `exited` once, even if it never wrote
+   a turn terminal. When the turn watchdog detects silence, the task reports
+   `stalled` in `get_task` and `list_delegated_tasks`. Chat and Home show
+   **No progress** while the observation is active. Station sends one notice
+   per observed episode and clears the status when progress resumes. Open
+   tool calls and approvals suspend stall detection. The child keeps running.
+   A child still queued or connecting past the
+   [start deadline](../reference/config.md#delegated-child-start-deadline)
+   reports `not_started` to its parent with the reason when Station knows it.
+   Automatic settlement from a saved Station requires a receiver that
+   provides settlement evidence. Use `get_task` for older receivers, for
+   children of Station's own agent, and on hosted Stations.
    A Session started from a server-derived caller context records its exact
    initiating Session. Stop, cancel and discard cascade through verified owned
    Sessions, deepest first, using each child's own stop path. A declared

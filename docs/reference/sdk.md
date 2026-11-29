@@ -2377,6 +2377,10 @@ offers — paired-Station selections. The separate `paired-station-chats` previe
 starts a fresh foreground conversation with an explicitly selected receiver
 Project; it does not interpret a source workspace as portable execution authority.
 
+Delegated task snapshots and inventory items can report `stalled` while the
+serving Station's turn watchdog observes silence. The task remains active
+and interruptible. A later read reports `running` after activity resumes.
+
 ### `delegateTask(apiBase, input, options?)` with files
 
 The canonical client accepts optional `attachmentRefs` from

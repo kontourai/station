@@ -12,9 +12,14 @@ import { randomUUID } from 'node:crypto';
  */
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { InterruptTurnResult } from '@kontourai/station-contracts/orchestration';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  type CanonicalRuntimeEvent,
+  SERVER_EVENTS,
+} from '@kontourai/station-contracts/runtime-events';
+import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -30,12 +35,21 @@ import {
   DelegationResultDelivery,
   type DelegationResultDeliveryPorts,
   openDelegationRequests,
+  PARENT_LIFETIME_METHODS,
+  readRemoteDelegatedSettlement,
 } from '../../../services/orchestration/delegation-result-delivery.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../../../services/orchestration/session-lifecycle-service.js';
 import { UntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
+import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
+import type { SshEnvironmentView } from '../../../services/ssh/ssh-environment-service.js';
+import {
+  observeRemoteDelegatedChild,
+  snapshotFor,
+} from '../../../tools/station-control-delegation.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -66,6 +80,7 @@ interface Harness {
   }>;
   steers: Array<{ threadId: string; text: string; clientInputId: string }>;
   warn: ReturnType<typeof vi.fn>;
+  service?: OrchestrationService;
 }
 
 /** The durable chat-turn claim, shared across a simulated restart. */
@@ -88,14 +103,27 @@ const capturedInput = new Set<string>();
 const coordinatorBusy = new Set<string>();
 let sequence = 0;
 
-function harness(path: string): Harness {
+function harness(
+  path: string,
+  liveness?: Pick<
+    DelegationResultDeliveryPorts,
+    'readChild' | 'startDeadlineMs'
+  >,
+): Harness {
   const store = new EventStore(path);
   const bus = new EventBus();
   const starts: Harness['starts'] = [];
   const warn = vi.fn();
   const ledger = new UntrustedContentLedger();
   const steers: Harness['steers'] = [];
+  let harnessState: Harness;
   const ports: DelegationResultDeliveryPorts = {
+    ...liveness,
+    parentSessionEnded: (threadId) =>
+      store.latestEventByMethods(threadId, PARENT_LIFETIME_METHODS)?.method ===
+      'session.exited',
+    readChildStall: (threadId) =>
+      harnessState.service?.readDelegatedStallEpisode(threadId),
     store: store.delegationResultStore(),
     untrustedContentLedger: ledger,
     mayReadPullRequestWatch: (_owner, binding) =>
@@ -177,13 +205,23 @@ function harness(path: string): Harness {
         const event = (frame.data as { event?: CanonicalRuntimeEvent })?.event;
         if (frame.event === 'orchestration:event' && event)
           listener({ threadId: event.threadId, method: event.method });
+        if (
+          frame.event ===
+            SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED &&
+          typeof frame.data?.threadId === 'string'
+        )
+          listener({
+            threadId: frame.data.threadId,
+            method: 'projection.updated',
+          });
       }),
     logger: { warn },
     retryDelaysMs: retryDelays,
   };
   const delivery = new DelegationResultDelivery(ports);
+  harnessState = { store, bus, delivery, starts, steers, warn, ledger };
   delivery.start();
-  return { store, bus, delivery, starts, steers, warn, ledger };
+  return harnessState;
 }
 
 /** Persist, then publish, as the orchestration service does. */
@@ -231,6 +269,7 @@ function routes(
   options: {
     /** What `resolveAgentDispatchActor` says of the caller (default verified). */
     actor?: 'verified' | 'unattributed' | 'none';
+    remoteEnvironmentId?: string;
     /** The interrupt itself is refused (e.g. the task is not interruptible). */
     interruptRefused?: boolean;
     /** Holds the interrupt until the test settles it (refused or not). */
@@ -266,7 +305,7 @@ function routes(
           elevationEligible: true,
         },
       } as never,
-      boundOperator: false,
+      boundOperator: options.remoteEnvironmentId !== undefined,
     });
     await next();
   });
@@ -378,7 +417,12 @@ function routes(
         body: JSON.stringify({
           clientTurnId: randomUUID(),
           prompt,
-          target: { environment: { kind: 'current' }, agent: 'writer' },
+          target: {
+            environment: options.remoteEnvironmentId
+              ? { kind: 'saved', id: options.remoteEnvironmentId }
+              : { kind: 'current' },
+            agent: 'writer',
+          },
           // A model-written claim naming another conversation: ignored.
           delegation: {
             mode: 'isolated-child',
@@ -417,9 +461,10 @@ describe('delegated task result delivery (#3158)', () => {
   const open: Harness[] = [];
   /** Real orchestration services over a harness's store (fix round 6). */
   const services: OrchestrationService[] = [];
-  const setup = (path?: string) => {
+  const setup = (path?: string, liveness?: Parameters<typeof harness>[1]) => {
     const h = harness(
       path ?? join(makeTempDir('delegation-result-'), 'orchestration.sqlite'),
+      liveness,
     );
     open.push(h);
     return h;
@@ -442,6 +487,268 @@ describe('delegated task result delivery (#3158)', () => {
     refuseStarts = undefined;
     indeterminateStarts = 0;
     retryDelays = [];
+  });
+
+  async function startFakeEngine(h: Harness) {
+    const adapter = new GateTestAdapter();
+    const writer = {
+      name: 'Writer',
+      execution: {
+        agentConnectionId: engineConnectionId('claude'),
+        turnStallWindowMs: 200,
+      },
+    };
+    const service = new OrchestrationService({
+      adapterRegistry: createGateTestRegistry(adapter),
+      eventBus: h.bus,
+      eventStore: h.store,
+      resolveSessionAgent: createSessionAgentResolver({
+        loadAgentSpec: async (slug) => (slug === 'writer' ? writer : null),
+        resolveToolServer: async () => null,
+        resolveSkillDir: async () => null,
+      }),
+      loadAgentExecutionConfig: async (slug) =>
+        slug === 'writer' ? writer.execution : undefined,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    h.service = service;
+    services.push(service);
+    await service.dispatch({
+      type: 'startSession',
+      input: {
+        threadId: CHILD,
+        provider: 'claude',
+        metadata: { agentSlug: 'writer' },
+      },
+    });
+    service.initialize();
+    const publish = (method: string, fields: Record<string, unknown> = {}) => {
+      adapter.events.push({
+        eventId: randomUUID(),
+        method,
+        threadId: CHILD,
+        provider: 'claude',
+        createdAt: new Date().toISOString(),
+        ...fields,
+      } as CanonicalRuntimeEvent);
+    };
+    return { service, publish };
+  }
+
+  test('a silent delegated engine wakes its parent once and output clears its stalled status', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup();
+      const { service, publish } = await startFakeEngine(h);
+      await routes(h, PARENT, () => 'running').delegate();
+      const turnId = 'silent-turn';
+      publish('turn.started', { turnId });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const status = async () => {
+        const detail = await service.readSession(
+          CHILD,
+          INTERNAL_SESSION_READ_SCOPE,
+        );
+        expect(detail).toBeTruthy();
+        return snapshotFor({
+          detail: { session: { ...detail!.session } },
+          target: {
+            kind: 'current',
+            environmentId: 'here',
+            environmentName: 'Here',
+            apiBase: 'http://station.test',
+          },
+          metadata: { taskId: CHILD, targetKind: 'agent', targetId: 'writer' },
+        }).status;
+      };
+      expect(await status()).toBe('running');
+      await vi.advanceTimersByTimeAsync(200);
+      await h.delivery.idle();
+      expect(await status()).toBe('stalled');
+      expect(h.starts).toHaveLength(1);
+      expect(h.starts[0]?.text).toContain('may still be working');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(h.starts).toHaveLength(1);
+
+      publish('content.text-delta', {
+        turnId,
+        itemId: 'output',
+        delta: 'working again',
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await status()).toBe('running');
+      expect(h.store.delegationResultStore().listForChild(CHILD)).toEqual([
+        expect.objectContaining({ outcome: 'stalled', state: 'delivered' }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a queued delegated child wakes its parent once at the start deadline with its known reason', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup(undefined, {
+        startDeadlineMs: 10_000,
+        readChild: async () => ({
+          sessionId: CHILD,
+          status: 'queued',
+          reason: 'resource_engine_start_capacity',
+        }),
+      });
+      await routes(h, PARENT, () => 'queued').delegate();
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(h.starts).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await h.delivery.idle();
+      expect(h.starts).toHaveLength(1);
+      expect(h.starts[0]?.text).toContain('resource_engine_start_capacity');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(h.store.delegationResultStore().listForChild(CHILD)).toEqual([
+        expect.objectContaining({ outcome: 'not_started', state: 'delivered' }),
+      ]);
+      expect(h.starts).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('the parent Station polls an SSH child and delivers its settlement without an agent read', async () => {
+    vi.useFakeTimers();
+    try {
+      const environmentId = 'environment-ssh';
+      const apiBase = 'http://127.0.0.1:45123';
+      const now = new Date().toISOString();
+      const ssh: SshEnvironmentView = {
+        profile: {
+          schemaVersion: 1,
+          id: 'ssh-profile',
+          name: 'SSH worker',
+          hostAlias: 'worker',
+          remoteProjectPath: '/workspace',
+          remotePort: 4312,
+          launchMode: 'attach',
+          environmentId,
+          hostIdentity: null,
+          remoteHome: null,
+          verifiedProjectPath: '/workspace',
+          workerProtocolVersion: null,
+          createdAt: now,
+          updatedAt: now,
+          lastConnectedAt: now,
+        },
+        state: {
+          phase: 'connected',
+          localUrl: apiBase,
+          instanceId: 'ssh-instance',
+          bootId: 'ssh-boot',
+          sha: 'ssh-revision',
+          connectedAt: now,
+        },
+      };
+      const forwarder = createRemoteStationForwarder({
+        ssh: { list: () => [ssh], connect: async () => ssh },
+        peers: { get: () => null },
+      });
+      const receiver = setup();
+      let reads = 0;
+      vi.stubGlobal('fetch', async (request: string) => {
+        expect(request).toBe(
+          `${apiBase}/api/orchestration/delegations/${encodeURIComponent(CHILD)}?includeSettlement=1`,
+        );
+        reads += 1;
+        const resultSettlement = receiver.delivery.readChildSettlement(CHILD);
+        return Response.json({
+          success: true,
+          data: {
+            conversationId: CHILD,
+            taskId: CHILD,
+            sessionId: CHILD,
+            currentSessionId: CHILD,
+            status: resultSettlement ? 'completed' : 'running',
+            resultSettlement,
+          },
+        });
+      });
+      const h = setup(undefined, {
+        readChild: async (owner) => {
+          expect(owner.remoteEnvironmentId).toBe(environmentId);
+          const snapshot = await observeRemoteDelegatedChild(
+            environmentId,
+            owner.taskId,
+            forwarder,
+          );
+          return {
+            sessionId: snapshot.currentSessionId,
+            status: snapshot.status,
+            settlement: readRemoteDelegatedSettlement(snapshot),
+          };
+        },
+      });
+      await routes(h, PARENT, () => 'running', {
+        remoteEnvironmentId: environmentId,
+      }).delegate();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reads).toBe(1);
+      expect(h.starts).toHaveLength(0);
+      runChildTurn(receiver, CHILD, 'ssh-turn', 'finished over SSH');
+      await vi.advanceTimersByTimeAsync(15_000);
+      await h.delivery.idle();
+      expect(h.starts).toHaveLength(1);
+      expect(h.starts[0]?.text).toContain('> finished over SSH');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(reads).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  test('a parent exit stops later SSH polls', async () => {
+    vi.useFakeTimers();
+    try {
+      const readChild = vi.fn(async () => ({
+        sessionId: CHILD,
+        status: 'running',
+      }));
+      const h = setup(undefined, { readChild });
+      await routes(h, PARENT, () => 'running', {
+        remoteEnvironmentId: 'environment-ssh',
+      }).delegate();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(readChild).toHaveBeenCalledTimes(1);
+      emit(h, PARENT, 'session.exited');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(readChild).toHaveBeenCalledTimes(1);
+      expect(h.starts).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('an engine exit during a captured turn wakes the parent once without an invocation terminal', async () => {
+    const h = setup();
+    const { publish } = await startFakeEngine(h);
+    await routes(h, PARENT, () => 'running').delegate();
+    const turn = { turnId: 'child-turn-1', invocationId: 'child-invocation-1' };
+    emit(h, CHILD, 'turn.started', turn);
+    publish('session.exited', { sessionId: CHILD, reason: 'process-exit' });
+    await vi.waitFor(() => {
+      expect(
+        h.store.listEventsByMethods(CHILD, ['session.exited']),
+      ).toHaveLength(1);
+    });
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    expect(h.starts[0]?.text).toContain('ended when its Session exited');
+
+    emit(h, CHILD, 'turn.completed', turn);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    expect(h.store.delegationResultStore().listForChild(CHILD)).toEqual([
+      expect.objectContaining({ outcome: 'exited', state: 'delivered' }),
+    ]);
   });
 
   test('a settled child wakes its idle parent exactly once, with its stored output', async () => {

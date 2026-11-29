@@ -255,6 +255,16 @@ ctime, to recover silent armed watchers and mtime-preserving rewrites. Setting
 also start it immediately. Poll observations can lag by five seconds plus
 event-loop delays; foreground config reads still check the current signature.
 
+## Delegated child start deadline
+
+Set `STATION_DELEGATED_START_DEADLINE_MS` in the Station server's environment
+and restart Station to change how long it waits before notifying a delegating
+conversation that a child is still queued or connecting. The default is
+300,000 milliseconds (5 minutes). The accepted range is 10,000 to 3,600,000
+milliseconds, as a whole number. Other values use the default. The deadline
+sends a `not_started` notice and leaves the start under its existing lifecycle
+and cancellation rules. Remote observations use the parent's Station setting.
+
 ## Logging
 
 Station's server logger (`src-server/utils/logger.ts`) writes structured trace/debug/info/warn/error/fatal lines to stdout and, once boot has installed the sink, to a durable NDJSON store under `<STATION_HOME>/logs/server/server-YYYY-MM-DD.ndjson` (one file per UTC day). Retention mirrors the runtime event log: age- and size-bounded, with the active day always protected.
