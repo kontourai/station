@@ -944,10 +944,14 @@ queued follow-ups on it until a turn starts or the user sends one.
 `lastTurnCutOff` (`'max-tokens'`) is set while the latest turn completed with
 `finishReason: 'max-tokens'` and no turn is open after it: the reply is
 incomplete, and `sessionLadderWord` answers "Cut off" instead of "Done".
-Engines that report no finish reason are never marked. Claude Code, ACP
-agents, the Station agent, Ollama and Bedrock report an output-limit stop.
-Codex, Muse Code, OpenCode and Copilot never do (their adapters report only
-`stop`, `cancelled` or `other`), so their cut-off replies still read "Done".
+Engines that report no finish reason are never marked. Claude Code (a
+`max_tokens` or `model_context_window_exceeded` stop), OpenCode and Copilot (a
+`length` finish), ACP agents, the Station agent (an AI SDK `length` finish,
+including the OpenAI-compatible providers), Ollama and Bedrock report an
+output-limit stop. Codex and Muse Code never do: their `turn/completed`
+carries only `completed`, `interrupted` or `failed` (Codex) and `completed`,
+`failed` or `cancelled` (Muse Code), and a context overflow arrives as a
+failed turn, so their cut-off replies still read "Done".
 
 `ConnectionRecoveryProjection.outcomeReason` says why a usage-limit stop did
 not resume on its own: `auto-resume-off`, `superseded`, `request-pending`,

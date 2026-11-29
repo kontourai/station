@@ -7,11 +7,14 @@ import type {
 import {
   type ChildWorkItem,
   type ChildWorkKey,
+  childWorkCutOff,
+  childWorkDisplayStatus,
   childWorkKey,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionEventWindow } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import { formatDuration as formatChildWorkElapsed } from './relativeTime';
 
 /**
@@ -35,6 +38,19 @@ export const CHILD_WORK_STATUS_LABEL: Record<ChildWorkDisplayStatus, string> = {
   // its engine process ended while it ran, an observed end, not a gap.
   interrupted: 'Interrupted',
 };
+
+/**
+ * The status word a child shows: "Cut off" for a finished delegate whose
+ * reply stopped at the engine's output limit (`childWorkCutOff`), otherwise
+ * its status's own word.
+ */
+export function childWorkStatusLabel(
+  item: Pick<ChildWorkItem, 'status' | 'endedBy' | 'cutOff'>,
+): string {
+  return childWorkCutOff(item)
+    ? SESSION_STATUS_WORDS.cutOff
+    : CHILD_WORK_STATUS_LABEL[childWorkDisplayStatus(item)];
+}
 
 /**
  * A status as a count's tail in a group heading ("2 finished · 1 running"),

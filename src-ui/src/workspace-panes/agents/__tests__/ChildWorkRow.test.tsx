@@ -131,6 +131,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test('a finished delegate whose latest reply was cut off reads Cut off, not Run finished', () => {
+  const delegate = {
+    producer: 'station-delegate' as const,
+    status: 'completed' as const,
+  };
+  const cutOff = mount(row({ ...delegate, cutOff: true }));
+  expect(statusColumn(cutOff.container)?.textContent).toBe('Cut off');
+  expect(statusColumn(cutOff.container)?.getAttribute('data-status')).toBe(
+    'cut-off',
+  );
+  cleanup();
+  const whole = mount(row(delegate));
+  expect(statusColumn(whole.container)?.textContent).toBe('Run finished');
+});
+
 test('an unreported start and unreported usage render absent, not as zero', () => {
   const { container } = mount(row());
   const meta = container.querySelector('.child-work-row__meta')?.textContent;

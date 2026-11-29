@@ -1,6 +1,7 @@
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkItem,
+  childWorkCutOff,
   childWorkDisplayStatus,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
@@ -27,9 +28,9 @@ import { ArrowRightGlyph } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
-  CHILD_WORK_STATUS_LABEL,
   childWorkKindLabel,
   childWorkResultText,
+  childWorkStatusLabel,
   childWorkSummaryLabel,
   childWorkUsageClauses,
   formatChildWorkElapsed,
@@ -231,7 +232,11 @@ export function ChildWorkRow({
     if (onOpenChild) onOpenChild(item, row.title);
     else if (sessionHandle) onOpenSession(sessionHandle.threadId);
   };
-  const status = childWorkDisplayStatus(item);
+  // A finished delegate whose reply stopped at the output limit keeps its own
+  // styling hook: it is not a finished child.
+  const status = childWorkCutOff(item)
+    ? 'cut-off'
+    : childWorkDisplayStatus(item);
   // What ran it, in the words the composer uses: the model, then the kind.
   const identity = [
     model === null
@@ -303,7 +308,7 @@ export function ChildWorkRow({
           )}
         </span>
         <span className="child-work-row__status" data-status={status}>
-          {CHILD_WORK_STATUS_LABEL[status]}
+          {childWorkStatusLabel(item)}
           {elapsedMs !== undefined && (
             <small>{formatChildWorkElapsed(elapsedMs)}</small>
           )}

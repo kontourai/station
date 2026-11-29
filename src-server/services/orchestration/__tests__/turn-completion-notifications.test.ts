@@ -1526,6 +1526,29 @@ describe('wireTurnCompletionNotifications: one finished alert per completion epi
     expect(titles()).toEqual(['Your agent finished']);
   });
 
+  // A turn the engine stopped at its output limit is over but incomplete: its
+  // push must not announce a finish.
+  test('a turn cut off at the output limit is pushed as a cut-off reply, not a finish', async () => {
+    await emit({ method: 'turn.started' });
+    await emit({ finishReason: 'max-tokens' });
+    await elapse();
+    expect(titles()).toEqual(["Your agent's reply was cut off"]);
+    expect(schedule.mock.calls[0]?.[1]).toMatchObject({
+      category: 'turn-completed',
+      body: 'Open the chat to read the reply.',
+      dedupeTag: 'turn-completion:thread-1:turn-1',
+    });
+  });
+
+  test('a cut-off reply followed by a whole one in the same episode reads as a finish', async () => {
+    await emit({ method: 'turn.started' });
+    await emit({ finishReason: 'max-tokens' });
+    await emit({ method: 'turn.started', turnId: 'turn-2' });
+    await emit({ turnId: 'turn-2', finishReason: 'stop' });
+    await elapse();
+    expect(titles()).toEqual(['Your agent finished']);
+  });
+
   test('a running subagent holds "finished" until it settles, then one alert goes out', async () => {
     facts.set('thread-1', {
       childWork: {
@@ -1826,6 +1849,24 @@ describe('wireTurnCompletionNotifications: episode record and restart', () => {
     await second.elapse();
     expect(await second.finished()).toHaveLength(1);
     expect(second.episodes.isPending('thread-1')).toBe(false);
+  });
+
+  test('a cut-off finish held across a restart is still pushed as a cut-off reply', async () => {
+    holding.add('thread-1');
+    const first = await boot();
+    first.emit({ method: 'turn.started' });
+    first.emit({ finishReason: 'max-tokens' });
+    await first.elapse();
+    for (const unwire of unwires.splice(0)) unwire();
+    await first.notifications.shutdown();
+
+    const second = await boot();
+    holding.delete('thread-1');
+    await second.elapse();
+    await second.elapse();
+    expect(await second.finished()).toEqual([
+      expect.objectContaining({ title: "Your agent's reply was cut off" }),
+    ]);
   });
 
   test('an unreadable saved record replays nothing and says so, and the next finish still goes out', async () => {
