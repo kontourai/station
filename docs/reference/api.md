@@ -5221,8 +5221,10 @@ For the operator in person only (the authority New Project's own form needs;
 a read-only paired credential, an agent and Station's internal principal are
 not), an entry also carries `isGitRepository`: true when its `.git` is a real
 directory holding `HEAD` or a worktree's `.git` file that is exactly
-`gitdir: <path>` on one line (as Git reads it, under 4 KiB) and names an existing
-directory that holds one, false when it is not, and absent for folders past the
+`gitdir: <path>` on one line followed only by line endings (as Git reads it, under
+4 KiB), with the path taken byte for byte (no trimming, and none ending in a space
+or dot on Windows, which Git rejects), and names an existing directory that holds
+one, false when it is not, and absent for folders past the
 first 500 of a wide listing. A symlink named `.git` is never followed, and a
 pointer to a network or device path (UNC, `\?`, `\.`, an automount root) is
 never looked up. Every other caller gets the listing exactly

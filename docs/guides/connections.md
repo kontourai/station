@@ -1861,14 +1861,16 @@ one fixed sentence that cannot say why, so the form reads "Station couldn't clon
 this repository." and does not guess. A request the Station never answered is
 not called nothing-created: Try again asks the same operation again, and an
 operation the Station has no record of starts a fresh attempt.
-Every git step after the clone reads no user configuration: it runs with
-`GIT_CONFIG_GLOBAL` pointing at an empty file under `security/git` in the
-Station home, which only the Station's own account can write (a protected
-current-user ACL on Windows, 0700 and 0600 elsewhere). Station checks that file
-and its folder before each use and replaces anything that is not an empty regular
-file; if it cannot make them private it does not run Git, and the acquisition
-ends with "Station could not make its private Git configuration safe, so it did
-not run Git."
+The git steps that check out the clone and later re-verify a reused checkout read
+no user configuration: they run with `GIT_CONFIG_GLOBAL` set to the empty string
+(Git's "no global config file") and `GIT_CONFIG_NOSYSTEM=1`, so a
+`.gitconfig` in the account's home, its includes and its filters are never read.
+It is the empty string and not a file because a file would be an input that
+anything running as Station's own account could change, and not the null device
+because Git for Windows cannot open that as a config file, which made every such
+step fail on Windows. The clone itself and the first remote read keep the
+environment they always had. This needs a Git new enough to know
+`GIT_CONFIG_GLOBAL` (2.32 or newer); it was qualified on Git for Windows 2.53.
 Station verifies the clone's origin, resolves its commit and checks it out in
 detached state. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
