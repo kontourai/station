@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { resolve as resolveFilesystemPath } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
@@ -99,6 +99,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
   delegatedRuntimeFailureGuidance,
@@ -115,6 +116,13 @@ import { isHostedTenantExecutionRequired } from '../runtime/bootstrap/runtime-te
 import type { FullAccessGrant } from '../security/coding-authority.js';
 import { WORKING_DIRECTORY_NOT_GRANTED_CODE } from '../security/coding-authority.js';
 import { readConfinementRecord } from '../security/confinement/confinement-provider.js';
+import {
+  type DelegationGrant,
+  type DelegationLaunch,
+  isHighRiskDelegationGitPath,
+  selectDelegationGrant,
+  type VerifiedDelegationGrantParent,
+} from '../security/confinement/delegation-grants.js';
 import { managedEngineRefusalFor } from '../security/managed-engine-limits.js';
 import { legacyWorktreeContinuationRefusal } from '../services/execution-target/continuation-workspace-error.js';
 import {
@@ -195,6 +203,7 @@ import {
 import type { TaskDispatchAgentStart } from '../services/projects/task-dispatcher.js';
 import type { TaskRoomInvocationAdmission } from '../services/projects/task-room-work-module.js';
 import {
+  WorktreeBaseRefError,
   WorktreeProvisioningService,
   WorktreeUnavailableError,
 } from '../services/projects/worktree-provisioning-service.js';
@@ -456,6 +465,7 @@ export interface DelegateTaskInput {
   onLocalStartRefused?: (sessionId: string, reason: string) => void;
   /** Composed from the verified parent at the local route. */
   delegatedAppearance?: { ownerId: string; parentSessionId: string };
+  delegationGrantParent?: VerifiedDelegationGrantParent;
   /** Server-only current-host staging authority, composed by the authenticated route. */
   stagedFiles?: DelegationStagedFiles;
   prompt: string;
@@ -5818,10 +5828,52 @@ export function isInboundDelegationPeer(
   return inboundDeviceKind === 'delegation';
 }
 
+function bindDelegationGrantSelection(
+  readGrants: () => readonly DelegationGrant[],
+  orchestration: OrchestrationService,
+  parent: VerifiedDelegationGrantParent,
+  project: string,
+  agent: string,
+  model: string,
+): () => DelegationGrant | undefined {
+  return () => {
+    if (!parent.credentialCurrent()) return undefined;
+    const grant = selectDelegationGrant(
+      readGrants(),
+      {
+        agent,
+        model,
+        project,
+        parentConversationId: parent.conversationId,
+        parentSessionActive: orchestration.delegationParentActive(
+          parent.sessionId,
+        ),
+      },
+      Date.now(),
+    );
+    if (grant?.scope.kind === 'project' && parent.projectSlug !== project)
+      return undefined;
+    return grant?.access === 'full-access' &&
+      !orchestration.delegationParentHasFullAccess(parent.sessionId)
+      ? undefined
+      : grant;
+  };
+}
+
+function bindDelegationGrantCurrent(
+  read: (() => DelegationGrant | undefined) | undefined,
+  id: string,
+): () => boolean {
+  return () => read?.()?.id === id;
+}
+
 export async function delegateTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
+  readDelegationGrants?: () => readonly DelegationGrant[],
+  operatorOnlyAgent?: (agentId: string) => Promise<boolean>,
+  delegationWorktrees?: WorktreeProvisioningService,
 ): Promise<DelegatedTaskHandle> {
   assertInheritedDelegationToolPolicy(input.delegation);
   input = snapshotTurnSubmissionFields(
@@ -6424,6 +6476,45 @@ export async function delegateTask(
       canAdoptUnstartedWorktree: boolean,
     ): Promise<DelegatedTaskHandle> => {
       const resolvedCwd = resolved.workspace?.cwd;
+      const grantWorkspace = resolved.workspace;
+      const parent = input.delegationGrantParent;
+      const applicableGrant =
+        readDelegationGrants &&
+        parent &&
+        input.delegationProvenance === 'caller-derived' &&
+        input.delegation?.depth === 1 &&
+        input.delegation.parentSessionId === parent.sessionId &&
+        grantWorkspace?.kind === 'project' &&
+        resolved.modelId
+          ? bindDelegationGrantSelection(
+              readDelegationGrants,
+              orchestrationService,
+              parent,
+              grantWorkspace.projectSlug,
+              resolved.agentId,
+              resolved.modelId,
+            )
+          : undefined;
+      const selected = applicableGrant?.();
+      const grant =
+        selected && (await operatorOnlyAgent?.(resolved.agentId))
+          ? selected
+          : undefined;
+      if (
+        grant &&
+        (resolved.provider !== 'codex' || grant.network.mode === 'allowlist')
+      ) {
+        throw new LocalStationRefusal(
+          'delegation_grant_network_unavailable',
+          'The selected delegation grant requires a network policy this engine cannot apply.',
+        );
+      }
+      if (grant && (input.stagedFiles || portableIntent || input.sessionId)) {
+        throw new LocalStationRefusal(
+          'delegation_grant_workspace_unavailable',
+          'This delegation cannot apply its grant to an existing or prepared workspace.',
+        );
+      }
       // #484 phase A: the server-minted admitted coordinate for the provider
       // effect path — the EXACT admitted cwd (execution root when it selects
       // the resource, else the resource's bound path), normalized exactly as
@@ -6671,7 +6762,8 @@ export async function delegateTask(
           | undefined;
         if (
           workspace?.kind === 'project' &&
-          workspace.workspaceIsolation.mode === 'worktree'
+          (workspace.workspaceIsolation.mode === 'worktree' ||
+            grant?.ownWorktree)
         ) {
           if (input.taskRoomInvocationAdmission)
             throw new WorktreeUnavailableError(
@@ -6696,20 +6788,53 @@ export async function delegateTask(
           }
           if (parallelWriterDecision)
             await reserveParallelWriterIsolation(parallelWriterDecision);
-          const provisioner = new WorktreeProvisioningService();
-          let sourceProjectDirectory = workspace.cwd;
+          const worktreeGrant =
+            grant?.ownWorktree || grant?.access === 'confined'
+              ? grant
+              : undefined;
+          if (worktreeGrant) {
+            if (
+              !delegationWorktrees ||
+              applicableGrant?.()?.id !== worktreeGrant.id
+            )
+              throw new LocalStationRefusal(
+                'delegation_grant_workspace_unavailable',
+                'The grant or worktree service is no longer available to start this delegation.',
+              );
+          }
+          const provisioner =
+            delegationWorktrees ?? new WorktreeProvisioningService();
+          const provisionWorkspace = worktreeGrant
+            ? {
+                ...workspace,
+                workspaceIsolation: {
+                  mode: 'worktree' as const,
+                  policy: {
+                    ...workspace.workspaceIsolation.policy,
+                    ...(worktreeGrant.access === 'confined'
+                      ? { cleanupOnCompletion: false }
+                      : {}),
+                    branchPrefix: `station-delegation/${createHash('sha256').update(sessionId).digest('hex').slice(0, 32)}`,
+                    baseRef:
+                      workspace.workspaceIsolation.policy?.baseRef ??
+                      'refs/remotes/origin/HEAD',
+                  },
+                },
+              }
+            : workspace;
+          let sourceProjectDirectory = provisionWorkspace.cwd;
           try {
             worktree = await provisionProjectWorktree(
-              workspace,
+              provisionWorkspace,
               sessionId,
               resolved.provider,
               {
                 admitWorktreeProvisioning: async (_threadId, provision) => {
                   sourceProjectDirectory =
                     input.dispatchCwdAdmission?.recheck(
-                      workspace.cwd,
+                      provisionWorkspace.cwd,
                       'session',
-                    ) ?? workspace.cwd;
+                    ) ?? provisionWorkspace.cwd;
                   return provision();
                 },
                 provisionWorktree: async (request) =>
@@ -6740,10 +6865,22 @@ export async function delegateTask(
               worktree,
             });
             startCwd = worktree.path;
+            workspace = {
+              ...workspace,
+              workspaceIsolation: {
+                ...workspace.workspaceIsolation,
+                mode: 'worktree',
+              },
+            };
           } catch (cause) {
             if (startSignal?.aborted && cause === startSignal.reason)
               throw cause;
             if (cause instanceof DispatchCwdRefusedError) throw cause;
+            if (worktreeGrant && cause instanceof WorktreeBaseRefError)
+              throw new LocalStationRefusal(
+                'delegation_grant_base_ref_unavailable',
+                cause.message,
+              );
             if (parallelWriterDecision) {
               const reason = `Project folder busy and its own worktree is unavailable: ${cause instanceof Error ? cause.message : String(cause)}`;
               for (const id of activeWriters)
@@ -6757,6 +6894,37 @@ export async function delegateTask(
             throw new WorktreeUnavailableError(cause);
           }
         }
+        const delegationLaunch: DelegationLaunch | undefined =
+          grant && workspace?.kind === 'project'
+            ? {
+                grant,
+                highRiskGitWrites: Boolean(
+                  worktree &&
+                    grant.access === 'confined' &&
+                    grant.extraGitWritePaths[workspace.projectSlug]?.some(
+                      isHighRiskDelegationGitPath,
+                    ),
+                ),
+                current: bindDelegationGrantCurrent(applicableGrant, grant.id),
+                ...(grant.access === 'confined'
+                  ? {
+                      codexGit: worktree
+                        ? await codexDelegatedGitPlan(
+                            worktree,
+                            grant.extraGitWritePaths[workspace.projectSlug] ??
+                              [],
+                            true,
+                            grant.highRiskGitWritesConfirmed,
+                          )
+                        : {
+                            writableDirectories: [],
+                            readOnlyPaths: [],
+                            openNetwork: true,
+                          },
+                    }
+                  : {}),
+              }
+            : undefined;
         startSignal?.throwIfAborted();
         // #485: from this point the invocation may happen — classification
         // below (and in the outer catch) flips to `unresolved`.
@@ -6775,9 +6943,11 @@ export async function delegateTask(
               persistSession: true,
               ...(startSignal ? { signal: startSignal } : {}),
               ...(startCwd ? { cwd: startCwd } : {}),
-              ...(workspace?.kind === 'project'
-                ? { workspaceIsolation: workspace.workspaceIsolation }
-                : {}),
+              ...(worktree
+                ? { workspaceIsolation: { mode: 'worktree' as const } }
+                : workspace?.kind === 'project'
+                  ? { workspaceIsolation: workspace.workspaceIsolation }
+                  : {}),
               ...(resolved.modelId ? { modelId: resolved.modelId } : {}),
               ...(resolved.modelOptions
                 ? { modelOptions: { ...resolved.modelOptions } }
@@ -6785,6 +6955,9 @@ export async function delegateTask(
               metadata: {
                 agentId: resolved.agentId,
                 agentSlug: resolved.agentId,
+                ...(worktree
+                  ? { worktree, workspaceIsolation: { mode: 'worktree' } }
+                  : {}),
                 ...(input.title ? { delegationTitle: input.title } : {}),
                 ...(resolved.expectedDefinitionFingerprint
                   ? {
@@ -6803,12 +6976,13 @@ export async function delegateTask(
                 environmentId: target.environmentId,
                 environmentName: target.environmentName,
                 taskId: sessionId,
-                ...(worktree ? { worktree } : {}),
                 ...(project?.slug ? { projectSlug: project.slug } : {}),
                 // Preserve the resolved creation policy for continuation. The
                 // current Project default cannot certify an earlier launch.
-                ...(workspace?.kind === 'project'
-                  ? { workspaceIsolation: workspace.workspaceIsolation }
+                ...(!worktree && workspace?.kind === 'project'
+                  ? {
+                      workspaceIsolation: workspace.workspaceIsolation,
+                    }
                   : {}),
                 // archive#1463: record the resolved project join on every Agent.
                 ...(project?.slugJoin
@@ -6854,6 +7028,7 @@ export async function delegateTask(
             resourceAdmissionIntent: 'delegated_background',
             ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
             ...(executionWorkspace ? { executionWorkspace } : {}),
+            ...(delegationLaunch ? { delegationLaunch } : {}),
             ...(group || releaseWorktreeStart
               ? {
                   beforeProviderStart: (threadId: string) => {

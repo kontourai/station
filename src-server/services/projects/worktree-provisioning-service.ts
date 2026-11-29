@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -34,6 +34,7 @@ import { spawnGit } from '../../utils/git-exec.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
+import { locateGitDirectories } from './git-directory-confinement.js';
 import {
   type LiveRepository,
   RepositoryConfigRefusedError,
@@ -1185,6 +1186,20 @@ export class WorktreeProvisioningService {
       return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
     const checkouts = await this.branchCheckouts(metadata);
     if (!checkouts.registered) return { kind: 'missing' };
+    const dotGit = join(metadata.path, '.git');
+    const layout = await locateGitDirectories(
+      metadata.path,
+      dotGit,
+      await lstat(dotGit, { bigint: true }),
+    );
+    if (layout && dirname(layout.commonDir) === layout.gitDir) {
+      return {
+        kind: 'refused',
+        reason: 'unsafe-config',
+        detail:
+          'This delegated worktree has private Git storage. Use Git in its checkout to manage its output.',
+      };
+    }
     const opened = await this.openCheckedForFinalization(metadata);
     if ('kept' in opened)
       return {
@@ -1704,12 +1719,14 @@ export class WorktreeProvisioningService {
           );
         metadata = { ...registered.metadata, baseCommit: inspection.head };
       } else {
-        metadata = await this.createWorktree({
-          repoPath: request.repoPath,
-          ownerKey: request.threadId,
-          policy,
-          signal: request.signal,
-        });
+        metadata = await this.inRepositoryQueue(request.repoPath, () =>
+          this.createWorktree({
+            repoPath: request.repoPath,
+            ownerKey: request.threadId,
+            policy,
+            signal: request.signal,
+          }),
+        );
       }
       // Git must settle its registration before a cancelled checkout can be removed.
       if (request.signal?.aborted) {
@@ -2047,22 +2064,20 @@ export class WorktreeProvisioningService {
     env: NodeJS.ProcessEnv,
     baseRef: string,
   ): Promise<string> {
-    const baseCommit = (
-      await this.git.run(
-        [
-          ...repo,
-          'rev-parse',
-          '--verify',
-          '--end-of-options',
-          `${baseRef}^{commit}`,
-        ],
-        { env },
-      )
-    ).stdout.trim();
-    if (!FULL_COMMIT.test(baseCommit)) {
-      throw new Error('Cannot resolve the worktree base to a full Git commit');
-    }
-
+    const resolved = await this.git.run(
+      [
+        ...repo,
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        '--end-of-options',
+        `${baseRef}^{commit}`,
+      ],
+      { allowCodes: [0, 1], env },
+    );
+    const baseCommit = resolved.stdout.trim();
+    if (resolved.code !== 0 || !FULL_COMMIT.test(baseCommit))
+      throw new WorktreeBaseRefError(baseRef);
     return baseCommit;
   }
 
@@ -2271,6 +2286,15 @@ export class WorktreeRepositoryConfigError extends Error {
         : "Station did not create an isolated worktree: git could not read this repository's configuration.",
     );
     this.name = 'WorktreeRepositoryConfigError';
+  }
+}
+
+export class WorktreeBaseRefError extends Error {
+  constructor(baseRef: string) {
+    super(
+      `Station could not resolve worktree base ${baseRef} to a Git commit.`,
+    );
+    this.name = 'WorktreeBaseRefError';
   }
 }
 
