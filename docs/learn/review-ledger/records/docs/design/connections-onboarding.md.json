@@ -56,12 +56,6 @@
 
     "src-ui/src/components/chat-start/ChatSetupHelper.tsx",
 
-    "src-ui/src/components/first-run/FirstRunFlow.tsx",
-
-    "src-ui/src/components/first-run/FirstRunHomeChapter.tsx",
-
-    "src-ui/src/components/first-run/first-run-gate.ts",
-
     "src-ui/src/components/modals/AutomaticEnginePreparation.tsx",
 
     "src-ui/src/components/modals/NewChatModal.tsx",
@@ -92,7 +86,9 @@
 
     "src-ui/src/__tests__/local-restart-notice.browser.fixture.tsx",
 
-    "src-ui/src/views/customize/CustomizeLanding.tsx"
+    "src-ui/src/views/customize/CustomizeLanding.tsx",
+
+    "src-ui/src/components/home/FoundEngines.tsx"
   ],
 
   "checks": [

@@ -1,10 +1,7 @@
 import { expect } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  installMockOrchestrationSse,
-} from './helpers/orchestration';
+import { installMockOrchestrationSse } from './helpers/orchestration';
 import { storeConversation } from './helpers/stored-conversation-fixture';
 
 // The row's ⋯ menu is the only way to act on a row: Mark done with its
@@ -19,7 +16,6 @@ test('a Chats row menu marks done with Undo, and snoozes and wakes', async ({
   await storeConversation(page);
 
   await page.goto('/?dock=open&maximize=true');
-  await dismissSetupLauncher(page);
   const list = page.locator('#chat-dock').getByRole('complementary', {
     name: 'Chats',
     exact: true,

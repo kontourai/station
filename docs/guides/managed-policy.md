@@ -385,8 +385,7 @@ Without `remote`:
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
   stays off and cannot be turned on. **Pair device** in Settings, **Pair
-  phone** in the header, **Connect another device** in Connections and in
-  first-run setup, and **Control this Station from another device** under
+  phone** in the header, **Connect another device** in Connections, and **Control this Station from another device** under
   Add a computer are disabled and show the policy's message, with a **Get
   help** link when the policy has a support link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,

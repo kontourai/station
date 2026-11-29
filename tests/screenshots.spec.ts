@@ -791,57 +791,25 @@ async function _fulfillSessionsFilteredEmptyFixture(
 }
 
 /**
- * Marker query param on this screen's own `path` (`/?${ONBOARDING_SETUP_RESET_MARKER}=1`)
- * — see `onboardingSetupBannerSettleHooks`'s doc comment for why the
- * storage-clearing init script gates on it rather than running
- * unconditionally on every navigation.
- */
-const ONBOARDING_SETUP_RESET_MARKER = 'e2e-onboarding-setup-reset';
-
-/**
- * Forces the SetupLauncher onboarding banner (`OnboardingGate.tsx`'s
- * `SetupLauncher`, rendered when `shouldRenderSetupLauncher` reads the
- * system status as unconfigured and the banner has not been dismissed this
- * session) — the mobile-onboarding screen's own state. On THIS suite's real
- * host the ambient `/api/system/status` answer does not trip that predicate
- * (a real dev machine tends to have at least one engine CLI installed), so
- * the desktop/mobile screens above never show it; this mirrors
- * `tests/onboarding-setup-banner.spec.ts`'s own "only vectordb providers
- * configured" fixture (its first case) rather than inventing a shape.
+ * Stages the first-run Home for the mobile-onboarding-setup screen: a Station
+ * with no projects and no engine Station found, so Home shows its first
+ * conversation and the two plain links. The ambient answers on this suite's
+ * real host would not (a real dev machine has projects and engines), so the
+ * system status, the project list and the engine connections are pinned for
+ * this one screen.
  *
  * Same race as `armConnectionsHubBadgeSettle` above: the universal 1200ms
- * post-navigation settle wait has no signal that THIS query is still in
- * flight (no `.skeleton` guards it), so a shot can fire before
- * `/api/system/status` has answered and `shouldRenderSetupLauncher` has had
- * a chance to flip — measured live, intermittently, in consecutive-run
- * checks. Returns a fresh `{ beforeGoto, waitSettled,
- * cleanup }` triple, the same arm-before-navigate shape
- * `connectionsHubBadgeSettleHooks` uses, so the wait is armed before the
- * response it is racing can occur.
+ * post-navigation settle wait has no signal that the status query is still
+ * in flight, so a shot can fire before `/api/system/status` has answered.
+ * Returns a fresh `{ beforeGoto, waitSettled, cleanup }` triple, the same
+ * arm-before-navigate shape `connectionsHubBadgeSettleHooks` uses, so the
+ * wait is armed before the response it is racing can occur.
  *
- * Both registrations below must not leak past this one
- * screen for the rest of the page-long-lived run —
- *  - the `**\/api/system/status` route, exactly `withRoute`'s documented
- *    leak class (see its own doc comment above): fixed the same way, by
- *    handing the caller a named cleanup to `page.unroute` in `afterGoto`'s
- *    `finally`.
- *  - the storage-clearing `page.addInitScript`, which has NO removal API at
- *    all (`page.route`/`addInitScript` both "ACCUMULATE across every
- *    `beforeGoto` in this same, page-long-lived gallery run" —
- *    `clearDockGalleryStorage`'s doc comment) — left unconditional, it
- *    would silently wipe `station-device-settings-v1` on EVERY later
- *    navigation in the run, not just this screen's own, resetting any
- *    later screen's onboarding-dismissed/device-settings state out from
- *    under it. Self-gated instead, on the `ONBOARDING_SETUP_RESET_MARKER`
- *    query param this screen's own `path` carries: the init script reads
- *    `location.search` at document-start (before the app's router has run,
- *    so the ORIGINAL requested URL, not whatever the client-side router
- *    might later normalize it to) and only clears storage when the marker
- *    is present — true only for a navigation to THIS screen's own URL, so
- *    the accumulated script is an inert no-op on every subsequent
- *    navigation to any other screen's path.
+ * The routes must not leak past this one screen for the rest of the
+ * page-long-lived run: `cleanup` unregisters them in the screen's own
+ * `afterGoto` `finally` (see `withRoute`'s doc comment).
  */
-function onboardingSetupBannerSettleHooks(): {
+function firstRunHomeSettleHooks(): {
   beforeGoto: (page: Page) => Promise<void>;
   /** Await inside a screen's own `afterGoto`, before its own assertions. */
   waitSettled: () => Promise<void>;
@@ -858,14 +826,7 @@ function onboardingSetupBannerSettleHooks(): {
         acp: { connected: false, connections: [] },
         providers: {
           configuredChatReady: false,
-          configured: [
-            {
-              id: 'lancedb-builtin',
-              type: 'lancedb',
-              enabled: true,
-              capabilities: ['vectordb'],
-            },
-          ],
+          configured: [],
           detected: { ollama: false, bedrock: false },
         },
         recommendation: {
@@ -879,6 +840,8 @@ function onboardingSetupBannerSettleHooks(): {
         clis: {},
       },
     });
+  const emptyList = (route: Route) =>
+    route.fulfill({ json: { success: true, data: [] } });
   return {
     beforeGoto: async (page) => {
       const armed = page
@@ -891,35 +854,21 @@ function onboardingSetupBannerSettleHooks(): {
         .then(() => undefined)
         .catch(() => {
           console.warn(
-            '[screenshots.spec] onboardingSetupBannerSettleHooks: no GET ' +
+            '[screenshots.spec] firstRunHomeSettleHooks: no GET ' +
               '*/api/system/status response observed within 15s — the ' +
               'settle guard did not fire. Proceeding without it.',
           );
           return undefined;
         });
       settle = () => armed;
-      unroute = await withRoute(page, '**/api/system/status', statusHandler);
-      await page.addInitScript((marker) => {
-        if (!new URLSearchParams(location.search).has(marker)) return;
-        // Clears BOTH the legacy flat key (`onboarding-setup-banner.spec.ts`'s
-        // own recipe) AND the durable envelope key
-        // (`station-device-settings-v1`,
-        // src-ui/src/lib/device-settings-store.ts) that legacy key
-        // one-time-migrates into. The runner's own Playwright
-        // `storageState` (tests/helpers/e2e-browser-storage-state.ts)
-        // seeds the legacy key to '1' for every screen in this suite, and
-        // `deviceSettingsStore`'s migration runs (and deletes the legacy
-        // key) on whichever screen constructs it FIRST in this shared
-        // page's run — measured live: with `mobile-connections` captured
-        // before this screen, the legacy key was already gone and the
-        // envelope already carried `onboardingSetupDismissed: true` by
-        // the time this screen's `beforeGoto` ran, so clearing only the
-        // legacy key here was a no-op and the launcher never appeared.
-        // Clearing the envelope too makes this screen's own state
-        // independent of which screens ran before it.
-        window.localStorage.removeItem('station:onboarding-setup-dismissed');
-        window.localStorage.removeItem('station-device-settings-v1');
-      }, ONBOARDING_SETUP_RESET_MARKER);
+      const unroutes = [
+        await withRoute(page, '**/api/system/status', statusHandler),
+        await withRoute(page, '**/api/projects', emptyList),
+        await withRoute(page, '**/api/connections/agents', emptyList),
+      ];
+      unroute = async () => {
+        for (const undo of unroutes.reverse()) await undo();
+      };
     },
     waitSettled: () => settle(),
     cleanup: () => unroute(),
@@ -8485,52 +8434,28 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   (() => {
-    const { beforeGoto, waitSettled, cleanup } =
-      onboardingSetupBannerSettleHooks();
+    const { beforeGoto, waitSettled, cleanup } = firstRunHomeSettleHooks();
     return {
       name: 'mobile-onboarding-setup',
-      title: 'Mobile — Onboarding setup banner',
-      // The `ONBOARDING_SETUP_RESET_MARKER` query param is this screen's own
-      // self-gate for its storage-clearing init script — see
-      // `onboardingSetupBannerSettleHooks`'s doc comment. Not read by the app's router (`getLegacyPathRedirect` has no
-      // case for `/`, same as the existing `?dock=open` precedent above).
-      path: `/?${ONBOARDING_SETUP_RESET_MARKER}=1`,
+      title: 'Mobile — First-run Home',
+      path: '/',
       viewport: MOBILE,
       beforeGoto,
       afterGoto: async (page) => {
         try {
           await waitSettled();
           await assertNoStrayProjectModal(page);
-          const launcher = page.getByTestId('setup-launcher');
-          await expect(launcher).toBeVisible({ timeout: 15_000 });
-          // See this screen's `volatile: true` baseline entry (archive#4464's
-          // own hand-curated-exception mechanism) for why this
-          // screen's determinism story ends here rather than in a settle
-          // guard: three hypotheses were tried and DISPROVED (a live
-          // `/api/system/status` race — closed by `waitSettled` above; a
-          // CSS `animation` on the card — it has none, `onboarding-fade-up`
-          // belongs to the unrelated `.onboarding-loading__content`
-          // full-page loading state; a `--dock-slot-size`-driven layout
-          // race — measured byte-identical across 4 repeated runs, both
-          // the custom property and the launcher's own `boundingBox()`)
-          // before concluding the ~30px (0.009%) residual is sub-pixel
-          // rasterization noise at the card's rounded border, surviving
-          // even this project's deterministic-rendering Chromium flags
-          // (`--disable-lcd-text`/`--font-render-hinting=none`/
-          // `--disable-partial-raster`/`--disable-skia-runtime-opts` —
-          // playwright.config.ts). This was independently RE-CONFIRMED: 9
-          // standalone/mixed-order
-          // captures of this one screen (route/init-script order ruled
-          // out as the variable)
-          // landed on two distinct stable sha256 values (6 of 9 vs 3 of
-          // 9), with no correlation found to run order, preceding screen,
-          // or anything else under this suite's control — so the
-          // exemption stays.
+          await expect(
+            page.getByRole('heading', {
+              name: 'Start your first conversation',
+            }),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(page.getByTestId('home-found-engines')).toBeVisible();
+          await expect(page.getByRole('dialog')).toHaveCount(0);
         } finally {
-          // See `withRoute`'s doc comment: the status route registered in
-          // `beforeGoto` must be unregistered here or the "unconfigured"
-          // fixture leaks into every screen captured after this one for
-          // the rest of the run.
+          // See `withRoute`'s doc comment: the routes registered in
+          // `beforeGoto` must be unregistered here or the staged Station
+          // leaks into every screen captured after this one.
           await cleanup();
         }
       },

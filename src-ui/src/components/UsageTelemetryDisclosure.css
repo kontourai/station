@@ -70,3 +70,35 @@
 .usage-telemetry-disclosure__included-content ul {
   padding-inline-start: var(--k-space-4);
 }
+
+/*
+ * The disclosure's own typography, inventory scroll and action row. These were
+ * drawn by the first-run chapter's stylesheet; the chapter is gone and the
+ * disclosure carries them itself.
+ */
+.first-run-chapter__lede {
+  margin: 0 0 var(--k-space-4);
+  line-height: 1.5;
+  color: var(--k-text-muted);
+}
+.first-run-disclosure__inventory {
+  margin-bottom: var(--k-space-4);
+}
+.first-run-disclosure__inventory > summary {
+  cursor: pointer;
+  padding: var(--k-space-2) 0;
+  color: var(--k-text-muted);
+}
+/* The inventory scrolls its own body so the two actions stay on screen. */
+.first-run-disclosure__body {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  margin-bottom: var(--k-space-4);
+  padding-right: var(--k-space-2);
+}
+.first-run-chapter__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+}

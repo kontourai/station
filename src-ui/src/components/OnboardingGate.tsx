@@ -1,4 +1,3 @@
-import { OPEN_NEW_CHAT_EVENT, readNewChatIntent } from '../lib/newChatIntent';
 import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
 import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 /**
@@ -32,23 +31,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { getPathForView } from '../app-shell/routing';
 import {
   BANNER_IDS,
   BANNER_PRIORITY,
   bannerStore,
 } from '../contexts/banner-store';
-import { useNavigation } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
-import {
-  shouldRenderSetupLauncher,
-  useOnboardingSetupState,
-} from '../contexts/onboarding-setup-store';
 import { useToast } from '../contexts/ToastContext';
 import { useManagedRemoteClientsLimit } from '../hooks/useManagedRemoteClientsRefusal';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
-import { useRecoveryConfig } from '../hooks/useRecoveryConfig';
 import { useSystemStatus } from '../hooks/useSystemStatus';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import {
@@ -57,14 +48,15 @@ import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   type OpenConnectionsModalDetail,
 } from '../lib/connectionModalEvents';
-import { hasRealSavedConnection } from '../lib/saved-connections';
 import {
   checkServerHealth,
   checkServerHealthDetailed,
   probeServerConnection,
 } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
+import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
+import { primeNativeNotifications } from '../platform/native/notify';
 import { invokeTauri } from '../platform/native/tauriInvoke';
 import {
   nativeProfileBootstrapRecoveryError,
@@ -76,21 +68,8 @@ import {
   useBundledServerStatus,
 } from '../platform/useBundledServerStatus';
 import { Button } from './Button';
-import { buildSetupBannerContent } from './onboardingGateUtils';
-import './OnboardingGate.css';
-import { triggerHaptic } from '../platform/native/haptics';
-import { primeNativeNotifications } from '../platform/native/notify';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
-
-/** Where a setup trip from the banner goes: Customize, or Computers. */
-function isSetupPath(pathname: string): boolean {
-  return (
-    pathname === '/customize' ||
-    pathname.startsWith('/customize/') ||
-    pathname.startsWith('/connections/')
-  );
-}
 
 type ConnectionModalMode =
   | 'list'
@@ -174,7 +153,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const forceRefetch = useForceRefetchSystemStatus(apiBase);
   const profile = usePlatformProfile();
   const bundledStatus = useBundledServerStatus(profile.supervisesBundledServer);
-  const { navigate, pathname, activeChat } = useNavigation();
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
   const [showModal, setShowModal] = useState(false);
@@ -249,19 +227,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     title: string;
     message: string;
   } | null>(null);
-  const {
-    visible: setupBannerVisible,
-    content: setupBannerContent,
-    dismiss,
-    defer: deferSetupBanner,
-    rearm: rearmSetupBanner,
-  } = useOnboardingSetupState();
-  // Identity-scoped recovery read (not the shared bare-key `useConfig`):
-  // under the stable boundary a bare entry would survive its connection.
-  const unconfiguredPhone =
-    profile.isMobile && !hasRealSavedConnection(connections);
-  const { data: config } = useRecoveryConfig({ enabled: !unconfiguredPhone });
-  const wasInConnections = useRef(isSetupPath(pathname));
   const credentialRequired = activeConnection?.credentialState === 'required';
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
   const previousConnectionEvidence = useRef(connectionEvidence);
@@ -444,18 +409,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     setConnectionModalMode('devices');
     setShowModal(true);
   }, []);
-
-  // A deferral covers the trip into Customize's connection items (and the
-  // Computers page); leaving that area again ends
-  // it, so an abandoned setup does not stay hidden for the whole session while
-  // chat is still unready (archive#794).
-  useEffect(() => {
-    const isInConnections = isSetupPath(pathname);
-    if (wasInConnections.current && !isInConnections) {
-      void refetch().finally(rearmSetupBanner);
-    }
-    wasInConnections.current = isInConnections;
-  }, [pathname, rearmSetupBanner, refetch]);
 
   useEffect(() => {
     if (previousConnectionEvidence.current === connectionEvidence) return;
@@ -743,58 +696,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     };
   }, [profile.isDesktop, observedAuthFailure, forceRefetch]);
 
-  useEffect(() => {
-    const startWork = (event: Event) => {
-      if (readNewChatIntent(event).startWithDefault) deferSetupBanner();
-    };
-    window.addEventListener(OPEN_NEW_CHAT_EVENT, startWork);
-    return () => window.removeEventListener(OPEN_NEW_CHAT_EVENT, startWork);
-  }, [deferSetupBanner]);
-
-  // `shouldRenderSetupLauncher` already requires non-null content; the
-  // explicit `&& setupBannerContent` only exists so TypeScript narrows the
-  // prop type here without a cast.
-  const setupLauncherVisible =
-    shouldRenderSetupLauncher({
-      credentialRequired,
-      setupVisible: setupBannerVisible,
-      setupContent: setupBannerContent,
-      pathname,
-      conversationOpen: Boolean(activeChat),
-    }) && setupBannerContent;
-  const connectedNotice: ReactNode =
-    !unconfiguredPhone && setupLauncherVisible ? (
-      <SetupLauncher
-        content={setupBannerContent}
-        firstRun={
-          config?.firstRun?.status === 'pending' ||
-          config?.firstRun?.status === 'skipped'
-        }
-        onOpenTarget={() => {
-          // Going to Connections to *do* the setup is not evidence the setup
-          // worked — defer for this page lifetime instead of recording a
-          // permanent dismissal (archive#794).
-          deferSetupBanner();
-          navigate(
-            setupBannerContent.actionTarget === 'providers'
-              ? getPathForView({ type: 'connections-models' })!
-              : setupBannerContent.actionTarget === 'engine' &&
-                  setupBannerContent.engineConnectionId
-                ? getPathForView({
-                    type: 'connections-engine-edit',
-                    id: setupBannerContent.engineConnectionId,
-                  })!
-                : getPathForView({ type: 'customize' })!,
-          );
-        }}
-        onOpenHub={() => {
-          deferSetupBanner();
-          navigate(getPathForView({ type: 'customize' })!);
-        }}
-        onDismiss={dismiss}
-      />
-    ) : null;
-
   // The shell is invariant across ready, loading, and local-service repair
   // states. Service lifecycle is disclosed in chrome, never by withholding
   // local, cached, settings, or connection-management affordances.
@@ -872,7 +773,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           }}
         />
       )}
-      {connectedNotice}
       {children}
       {stationSetup ? (
         <LazyBoundary
@@ -1010,102 +910,4 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       />
     </>
   );
-}
-
-/**
- * Owns the bounded exchange after the chooser has handed a submitted request
- * back to the shell. The proof stays in the narrowly-scoped pending record;
- * this component only resumes that exact record and clears it on every
- * terminal result. It deliberately does not queue offline work.
- */
-function SetupLauncher({
-  content,
-  firstRun,
-  onOpenTarget,
-  onOpenHub,
-  onDismiss,
-}: {
-  content: ReturnType<typeof buildSetupBannerContent>;
-  /**
-   * #765 B2: "First run" was a hard-coded literal here, with no relation to
-   * the home's durable `config.firstRun.status` — so a readiness flap could
-   * stamp FIRST RUN on a home whose first run finished an hour ago, minutes
-   * into a working session. The eyebrow now derives from the one durable
-   * fact: `pending`/`skipped` homes are genuinely mid-first-run; a
-   * `completed` (or pre-field, already-used) home gets the claim this card
-   * can actually support — setup needs attention.
-   */
-  firstRun: boolean;
-  onOpenTarget: () => void;
-  onOpenHub: () => void;
-  onDismiss: () => void;
-}) {
-  const launcher = (
-    <aside
-      className="onboarding-setup-launcher"
-      data-testid="setup-launcher"
-      aria-label={firstRun ? 'First-run setup reminder' : 'Setup reminder'}
-    >
-      <div className="onboarding-setup-launcher__panel" role="status">
-        {/* Only a genuine first run earns an eyebrow; otherwise the title
-            already says what needs attention. */}
-        {firstRun && (
-          <div className="onboarding-setup-launcher__eyebrow">First run</div>
-        )}
-        <div className="onboarding-setup-launcher__header">
-          <div>
-            <div className="onboarding-setup-launcher__title">
-              {content.title}
-            </div>
-            <div className="onboarding-setup-launcher__description">
-              {content.description}
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss setup reminder"
-            onClick={onDismiss}
-            className="onboarding-setup-launcher__dismiss"
-          >
-            ×
-          </button>
-        </div>
-
-        {content.badges.length > 0 && (
-          <div className="onboarding-setup-launcher__badges">
-            {content.badges.map((badge) => (
-              <span key={badge} className="onboarding-setup-launcher__badge">
-                {badge}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/*
-          SHELL-02/SHELL-12: this card carried the app's fifth primary-button
-          treatment — a hard-coded blue gradient (#3b82f6 -> #2563eb), outside
-          the token system, on the one surface that follows the user from route
-          to route. The audit saw an amber variant here; the colour had changed
-          but the fork had not. It is the shared Button now; the launcher keeps
-          only the full-width layout that is genuinely its own.
-*/}
-        <Button
-          variant="primary"
-          className="onboarding-setup-launcher__primary"
-          onClick={onOpenTarget}
-        >
-          {content.actionLabel}
-        </Button>
-        {/* Dismissal is the × above; a second "continue" button did the same. */}
-        <div className="onboarding-setup-launcher__actions">
-          <Button variant="secondary" size="sm" onClick={onOpenHub}>
-            All connections
-          </Button>
-        </div>
-      </div>
-    </aside>
-  );
-  return typeof document === 'undefined'
-    ? launcher
-    : createPortal(launcher, document.body);
 }

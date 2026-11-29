@@ -123,11 +123,6 @@ describe('ProjectSidebarFooter', () => {
       screen.getByRole('button', { name: /^Profile and settings:/ })
         .textContent,
     ).toBe('AL');
-    expect(
-      screen
-        .getByRole('button', { name: 'Customize' })
-        .getAttribute('data-first-run-anchor'),
-    ).toBe('customize');
   });
 
   test('Automations opens its route', () => {

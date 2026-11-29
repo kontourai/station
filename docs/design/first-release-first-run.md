@@ -31,7 +31,7 @@ Home becomes the only first-run screen, with no wizard, and connecting a phone t
 - When engines are installed but none is signed in, the Start button becomes "Sign in and start", and the message is kept.
 - When nothing is installed, there is one choice among Claude Code, Codex, or Station's own engine plus a provider. Then install and sign-in happen from Home.
 - Pairing a phone has one primary route: scan the QR with the phone's own camera. Typing a code plus address is the fallback, with an address check before the code is spent. Request access sits one row below.
-- Home shows one card under the composer at a time: the usage-sharing choice first, then a tip about apps. Nothing about apps appears on first open.
+- Home shows one card under the composer at a time: the usage-sharing choice first, then the offer to import Codex prompts when Station finds them, then a tip about apps. Nothing about apps appears on first open.
 
 ## Before and after
 
@@ -54,7 +54,7 @@ On a phone: A single column. The composer gets a full-width project picker, engi
 2. **The composer picker shows the stored default.** Fixes the default drifting during setup. Station needs to save the default. _(server work; slice 1.1)_
 3. **A "Default for new chats" tag marks the chosen engine.** Today nothing computes a default, so the tag marks it as new. _(server work; slice 1.1)_
 4. **"Signed in" plus the percentage left, only for Claude Code and Codex.** Only engines with a sign-in check and a usage meter show them. _(layout; slice 1.7)_
-5. **Three plain links replace the 4-step wizard and the Finish setup card.** Guided steps appear only where a real decision exists. _(layout; slice 1.7)_
+5. **Three plain links replace the 4-step wizard and the Finish setup card.** Guided steps appear only where a real decision exists. Amended while building: "Change default" opens, in place, the same chooser as the Customize landing's "New chats start on …" line (`navigation-08` change 3), and shows only once a default is stored. _(layout; slice 1.7)_
 6. **An inline, dismissible usage sharing card with the current setting selected and "See exactly what is sent".** Today's in-app step is skipped whenever a terminal-launched server has printed the notice to its log. This card shows once on the host, and a log line does not count as seen. The components exist. _(server work, new screen state; slice 1.8)_
 
 ### `first-run-02` Home, one engine needs sign-in
@@ -62,7 +62,7 @@ On a phone: A single column. The composer gets a full-width project picker, engi
 On a phone: The row actions wrap under the text, aligned to it.
 
 1. **The default is the engine that is signed in (Codex), not the first one detected.** Today the default is the first runnable agent, so it changes as engines become ready. _(server work; slice 1.1)_
-2. **A "Sign in" button on the Claude Code row.** The fix is one step on the row, with no trip to Customize › Engines. It is the same sign-in sheet that Customize › Engines uses. _(layout; slice 1.7)_
+2. **A "Sign in" button on the Claude Code row.** The fix is one step on the row, with no trip to Customize › Engines. For an engine Station signs in itself (an engine reached as a local command), it is the same sign-in sheet that Customize › Engines uses. For Claude Code and Codex, whose default account Station cannot sign in yet, the button opens the `first-run-04` sheet (slice 1.9). Until then the row gives the engine's own command ("To sign in, run `claude auth login` on Studio Mac."). Amended while building: Customize › Engines signs in only added accounts, not the default one. _(layout; slice 1.7)_
 3. **OpenCode shows "Sign-in not checked", with a reason.** READY never means signed in where Station has no way to check. _(copy; slice 1.7)_
 
 ### `first-run-03` Home, no engine signed in
@@ -77,7 +77,7 @@ On a phone: Same order. The hint sits under the 44px Start button.
 
 On a phone: A bottom sheet with a grab handle, a 44px close and a 44px Cancel.
 
-1. **The waiting state names what happens and closes by itself.** Delegated CLI login with status verification exists, but it is written for added profiles. Backend check: the same path signs in the default account. _(new screen state, backend check first; slice 1.9)_
+1. **The waiting state names what happens and closes by itself.** Delegated CLI login with status verification exists, but it is written for added profiles. Backend check: the same path signs in the default account. It also backs the "Sign in" button on the Claude Code and Codex rows of `first-run-02` (change 2). _(new screen state, backend check first; slice 1.9)_
 2. **A terminal fallback, `claude auth login`, then an automatic re-check.** There is no dead end if the browser hand-off fails. _(layout; slice 1.9)_
 3. **The footer says "Your message is kept".** It ties back to the Sign in and start button. _(copy; slice 1.9)_
 
@@ -113,7 +113,7 @@ On a phone: The product's shared dialog, which every Station dialog uses on a ph
 1. **Titled "Import your Codex prompts as skills".** That is all the importer does. There is no Claude Code import, and drawing one would be invented. _(copy; slice 1.11)_
 2. **Nothing is pre-selected (two are shown picked), and a name conflict is solved inline.** _(new screen state; slice 1.11)_
 3. **The copy promises "undo the whole import".** The rollback exists in the product. Undo is offered in the dialog until it closes, because nothing lists past imports to undo later. _(copy; slice 1.11)_
-4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
+4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home, as the card under the composer after usage sharing and before the apps tip, with Import… and dismiss. Amended while building: the Skills entry is slice 1.11; the Home offer is slice 1.8, which owns that card slot and its dismissal.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
 
 ### `first-run-09` Unpaired device, connect screen
 
@@ -155,7 +155,7 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 | Usage sharing step | Simplify | Becomes a one-time inline card on the host's fresh Home, then Settings › Privacy. |
 | "Which engines do you use?" | Remove | Ready engines are simply available. The Agent is created on first use. |
 | "Choose what powers Station" | Remove | Removed from first run and kept in Settings. By default it is the default engine, and most homes have one valid answer. |
-| "About you" | Simplify | Moves to Settings › Profile as optional. It only affects Station's own engine. |
+| "About you" | Simplify | Moves to Settings › Account as optional, because Profile is dissolved (`first-release-settings.md`). Until Account exists (slice 5.22) it sits in Your account preferences. It applies to every chat on Station's own engine on this Station. Amended while building. |
 | Coachmark tour | Remove | It points at Notifications, Schedule and Customize before there is any work, and its step ids and titles disagree. |
 | Home "Set up Station" re-entry card | Remove | Customize › Overview "needs you" notice and the Customize attention dot are the way back in. |
 | Engine setup inside New Chat | Simplify | The picker lists ready engines. "Connect something else" goes to Customize › Engines. |
@@ -192,5 +192,5 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 - Setup from chat cannot help when no engine is installed, because there is no agent to talk to. No chat screen is specified for that state.
 - A usage sharing disclosure step exists today, but it is skipped when the server was started from a terminal, which records the notice as shown. The design shows the choice once in the app.
 - The usage-sharing card shows the real current setting selected instead of nothing selected. Showing no selection while sharing is on would be dishonest.
-- Home shows one card under the composer at a time: the usage-sharing choice first, then a tip about apps.
+- Home shows one card under the composer at a time: the usage-sharing choice first, then the offer to import Codex prompts when Station finds them, then a tip about apps.
 - The host's connect-a-device dialog is specified once, on the Station page.

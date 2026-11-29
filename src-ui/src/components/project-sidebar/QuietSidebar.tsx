@@ -46,7 +46,6 @@ function QuietRow({
   current,
   collapsed,
   trailing,
-  anchor,
   className = '',
   onSelect,
 }: {
@@ -59,8 +58,6 @@ function QuietRow({
   current: boolean;
   collapsed: boolean;
   trailing?: ReactNode;
-  /** The first-run tour's anchor for this row. */
-  anchor?: string;
   className?: string;
   onSelect: () => void;
 }) {
@@ -73,7 +70,6 @@ function QuietRow({
       aria-current={current ? 'page' : undefined}
       aria-label={accessibleLabel}
       title={collapsed ? (title ?? accessibleLabel) : undefined}
-      data-first-run-anchor={anchor}
       onClick={onSelect}
     >
       <span className="sidebar__nav-icon" aria-hidden="true">
@@ -124,7 +120,6 @@ function QuietFooter({
               : customize.label()
           }
           icon={destinationIcon('customize')}
-          anchor="customize"
           current={customizeItemForView(view) !== null}
           collapsed={collapsed}
           trailing={

@@ -1054,13 +1054,12 @@ the connection clears its saved setup and Station credentials. Existing
 conversations are readable. Use **Continue with another agent** to resume
 the conversation with a connected engine.
 
-The first-run Engines chapter shows the detected, not-yet-connected local Engine subset. Selecting
-one there explicitly connects the Engine and creates its default Agent binding.
-That discovery action is separate from the automatic startup adoption above.
-Catalogue engines Station did not find are listed under **Station also works
-with**, each with its install command and **Check again**, and cannot be
-selected until Station finds them. The list opens on its own when nothing else
-can be chosen.
+A new Station's Home lists the detected, not-yet-connected local Engine subset, each with
+**Add**. Choosing it explicitly connects the Engine and creates its default
+Agent binding; a detected engine is only a suggestion until then. That
+discovery action is separate from the automatic startup adoption above.
+Catalogue engines Station did not find are not listed on Home. The Add engine
+catalogue shows each with its install command and **Check again**.
 
 For the built-in Claude Code Engine, Station chooses between the `claude` executable it finds
 installed on your machine and the Claude Code bundled with the Claude Agent SDK:

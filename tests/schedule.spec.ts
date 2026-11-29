@@ -78,16 +78,9 @@ async function seedScheduleCrudApi(page: Page) {
   });
 
   // archive#947: this suite mocks every scheduler endpoint but left `/api/system/status`
-  // to the live instance, so whether the first-run setup launcher rendered was
-  // decided by whatever the server happened to have configured. On a clean
-  // `--temp-home` instance `providers.configuredChatReady` is false, the
-  // launcher's backdrop covers the page, and every click here dies on
-  // "onboarding-setup-launcher__backdrop intercepts pointer events". Inside the
-  // product bucket the same spec passed only because an earlier spec had already
-  // made the shared instance chat-ready — an ordering dependency, not a pass.
-  // `setupBannerVariant` (src-ui/src/components/onboardingGateUtils.ts) hides the
-  // launcher on `configuredChatReady`, so pin it here the way the other 41 specs
-  // pin their status. Nothing about the schedule assertions changes.
+  // to the live instance, so what the page showed depended on whatever the
+  // server happened to have configured. Pin chat readiness here the way the
+  // other specs pin their status. Nothing about the schedule assertions changes.
   await page.route('**/api/system/status', (route) =>
     route.fulfill({
       json: {

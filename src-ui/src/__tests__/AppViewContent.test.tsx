@@ -6,24 +6,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
-let isBlockingFullScreen = false;
 let providerMounts = 0;
 let providerUnmounts = 0;
-// AppViewContent reads no onboarding state: project creation is never gated
-// by the setup launcher. The hook is still mocked as blocking in the
-// project-new test below, so a gate that starts reading it goes red there.
-vi.mock('../contexts/onboarding-setup-store', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../contexts/onboarding-setup-store')
-  >()),
-  useOnboardingSetupState: () => ({
-    visible: isBlockingFullScreen,
-    isBlockingFullScreen,
-    content: isBlockingFullScreen ? { title: 'Setup' } : null,
-    dismiss: vi.fn(),
-  }),
-}));
-
 vi.mock('@kontourai/station-sdk', () => ({
   FullScreenLoader: ({ label }: { label: string }) => <div>{label}</div>,
 }));
@@ -262,19 +246,6 @@ describe('AppViewContent — R3 un-stacking', () => {
         .closest('[data-route-key]')
         ?.getAttribute('data-route-key'),
     ).toBe('task:task-beta');
-  });
-  test('a setup reminder cannot suppress explicit project creation', async () => {
-    isBlockingFullScreen = true;
-
-    render(
-      <AppViewContent
-        {...baseProps}
-        currentView={{ type: 'project-new' }}
-        projectsLoading={false}
-      />,
-    );
-
-    expect(await screen.findByTestId('new-project-modal')).toBeTruthy();
   });
 });
 

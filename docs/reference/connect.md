@@ -687,7 +687,7 @@ an invitation, a pending request's final approved scope, or another Device's
 permissions. Ordinary Device-use grants, including running commands and full
 access, remain available; protected promotions keep their separate operator path.
 
-At the end of onboarding or in the Connections modal, choose **Connect another device** to invite a phone
+In the Connections modal, choose **Connect another device** to invite a phone
 to the selected Station server. A host that cannot pair other devices (its
 [managed policy](../guides/managed-policy.md#network-exposure) allows no
 remote clients) passes its explanation as `pairingRefusal`: the modal then

@@ -95,18 +95,6 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({ activeConnection: null }),
 }));
 
-vi.mock('../../contexts/onboarding-setup-store', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../contexts/onboarding-setup-store')
-  >()),
-  useOnboardingSetupState: () => ({
-    visible: false,
-    isBlockingFullScreen: false,
-    content: null,
-    dismiss: vi.fn(),
-  }),
-}));
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitPaneStorageKey } from '../../components/split-pane-metrics';

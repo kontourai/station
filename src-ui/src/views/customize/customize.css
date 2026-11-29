@@ -387,19 +387,6 @@
   inset: min(0px, calc((var(--touch-target-min, 0px) - 1lh) / -2)) -0.5rem;
 }
 
-.customize-default__choose {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--k-space-2);
-}
-
-.customize-default__error {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--k-caution);
-}
-
 .customize-landing__note {
   margin: 0;
   color: var(--k-text-muted);

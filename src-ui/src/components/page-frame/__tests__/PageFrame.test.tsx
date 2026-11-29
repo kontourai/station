@@ -164,27 +164,6 @@ describe('PageFrame', () => {
     );
   });
 
-  it('renders the route table’s first-run anchor on the frame root', () => {
-    // The coachmark the first-run tour points at. It moved off the view with
-    // the rest of the page shell (SHELL-11), so the frame is the only thing
-    // that renders it now — `tour-steps.test.ts` reads the same declaration
-    // from the route table and this is the half that proves it reaches DOM.
-    const { container } = render(
-      <PageFrame
-        spec={{ title: 'Schedule', firstRunAnchor: 'schedule' }}
-        routeIdentity="schedule"
-      >
-        <p>body</p>
-      </PageFrame>,
-    );
-
-    expect(
-      container
-        .querySelector('.page-frame')
-        ?.getAttribute('data-first-run-anchor'),
-    ).toBe('schedule');
-  });
-
   it('lets a view publish a slot the route table cannot know, per slot', () => {
     const { container } = render(
       <PageFrame

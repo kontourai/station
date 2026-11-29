@@ -15,7 +15,6 @@ import {
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -250,7 +249,6 @@ async function openChatWith(
   });
   await page.setViewportSize(DESKTOP);
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   await page.addStyleTag({

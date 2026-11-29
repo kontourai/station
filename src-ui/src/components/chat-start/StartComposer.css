@@ -607,3 +607,16 @@
   background: transparent;
   cursor: not-allowed;
 }
+
+/* First-run Home: the lede sits right under the heading, centred and muted. */
+.start-composer__destination .start-composer__lede {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--k-text-muted);
+}
+/* First-run Home: the project chip sits in the bar beside attach and voice. */
+.start-composer--first-run .start-composer__tools > .start-composer__project {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}

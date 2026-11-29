@@ -1,0 +1,126 @@
+import {
+  useEngineConnectionsQuery,
+  useRecordNewChatDefaultMutation,
+} from '@kontourai/station-sdk';
+import { Field, Select } from '@kontourai/ui/react';
+import { useId } from 'react';
+import { useAgents, useAgentsLoaded } from '../contexts/AgentsContext';
+import { useConfig } from '../contexts/ConfigContext';
+import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
+import { resolveAgentExecution } from '../utils/execution';
+import { log } from '../utils/logger';
+import {
+  selectChatReadyAgents,
+  selectGlobalContextAgents,
+} from './agent-selection-policy';
+import { Button } from './Button';
+import {
+  aliasFoldedAway,
+  newChatDefaultRow,
+} from './modals/new-chat-modal-utils';
+import './NewChatDefaultChooser.css';
+
+/**
+ * What the default for new chats is and what it could be changed to. One
+ * reading, shared by every surface that offers to change it (the Customize
+ * line and Home's first-run links), so they cannot disagree about whether
+ * there is a default or what the choices are.
+ *
+ * `canChange` is the one rule for showing a way to change it: Station has
+ * recorded a default, the catalog has been read, and at least one Agent can
+ * be chosen.
+ */
+export function useNewChatDefaultChoices() {
+  const config = useConfig();
+  const agents = useAgents();
+  const agentsLoaded = useAgentsLoaded();
+  const { data: agentConnections = [] } = useEngineConnectionsQuery();
+  const stored = config?.newChatDefault;
+  const global = selectGlobalContextAgents(agents);
+  const folded = aliasFoldedAway(global);
+  const choices = selectChatReadyAgents({
+    agents: global,
+    agentConnections,
+  }).filter((agent) => !folded(agent));
+  const rowSlug = stored ? newChatDefaultRow(global, stored.agent) : undefined;
+  const current = global.find((agent) => agent.slug === rowSlug);
+  return {
+    stored,
+    agentsLoaded,
+    global,
+    choices,
+    current,
+    canStart: choices.some((agent) => agent.slug === current?.slug),
+    canChange: Boolean(stored) && agentsLoaded && choices.length > 0,
+  };
+}
+
+/**
+ * The default's Agent named as the composer chip names it: its name, then its
+ * model when it records one (the engine's own default is not a model worth
+ * naming). The composer chip's own fallback: the Agent's execution model, else
+ * the model it records on itself. Shared so Customize's line and Home name the
+ * default in the same words.
+ */
+export function useNewChatDefaultName(
+  current: ReturnType<typeof useNewChatDefaultChoices>['current'],
+): string | undefined {
+  const { resolveModelLabel } = useCatalogModelLabel();
+  const modelId = current ? resolveAgentExecution(current).model : undefined;
+  const modelLabel = modelId ? resolveModelLabel(modelId) : null;
+  return current && modelLabel && modelLabel !== 'Default'
+    ? `${current.name} · ${modelLabel}`
+    : current?.name;
+}
+
+/**
+ * "New chats start on": a Select over the Agents a chat can start on, and
+ * Cancel. Picking one records it as chosen; on success it calls `onClose`, and
+ * on failure it says so in place and stays open for another try.
+ */
+export function NewChatDefaultChooser({ onClose }: { onClose: () => void }) {
+  const id = useId();
+  const { choices, current, canStart } = useNewChatDefaultChoices();
+  const record = useRecordNewChatDefaultMutation({
+    onSuccess: onClose,
+    onError: (error) =>
+      log.api('Failed to change the default for new chats:', error),
+  });
+  return (
+    <div className="new-chat-default-chooser">
+      <Field label="New chats start on" htmlFor={`${id}-agent`}>
+        <Select
+          id={`${id}-agent`}
+          value={canStart ? current?.slug : ''}
+          disabled={record.isPending}
+          onChange={(event) => {
+            const picked = choices.find(
+              (agent) => agent.slug === event.target.value,
+            );
+            if (picked) record.mutate({ agent: picked.slug, reason: 'chosen' });
+          }}
+        >
+          {canStart ? null : <option value="">Choose an Agent</option>}
+          {choices.map((agent) => (
+            <option key={agent.slug} value={agent.slug}>
+              {agent.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={record.isPending}
+        onClick={onClose}
+      >
+        Cancel
+      </Button>
+      {record.isError ? (
+        <p className="new-chat-default-chooser__error">
+          Couldn't change it. Try again.
+        </p>
+      ) : null}
+    </div>
+  );
+}

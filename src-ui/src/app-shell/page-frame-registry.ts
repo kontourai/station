@@ -90,7 +90,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   schedule: {
     title: 'Automations',
     subtitle: 'Work an agent does on a schedule',
-    firstRunAnchor: 'schedule',
   },
   settings: {
     title: 'Settings',
@@ -114,9 +113,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     // below are named for exactly these two halves.
     subtitle: 'Things that need you, and what happened',
     width: 'narrow',
-    // #2065: the first-run "Decisions are part of the record" step points
-    // here now that the global review queue is retired.
-    firstRunAnchor: 'notifications',
   },
 
   'project-session-board': { width: 'full', body: 'fill' },

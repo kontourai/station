@@ -6352,7 +6352,6 @@ export function configureRuntimeRoutes(
             checkScheduled: () => checkStarterAgentReadiness('station'),
           },
           createStarterSessionOwner(context.orchestrationService),
-          context.getLiveAppConfig,
           owners,
           scheduledChecks,
         )

@@ -167,17 +167,6 @@ async function mockTaskFirstHome(
     }),
   );
   /*
-   * archive#3783: `firstRun.status` decides whether Home renders the first-run
-   * setup CARD (`resolveFirstRunOffer`: 'pending'|'skipped' → offered).
-   * Without the key the chapter returns null, so the card's
-   * `.editor-btn--primary "Set up Station"` — 121x34 on a live instance at
-   * 390x844 — was never in the DOM this fixture's geometry assertion scans.
-   *
-   * 'skipped', not 'pending': 'pending' also sets `autoOpen`, which would pop
-   * the chapter DIALOG over the surface the rest of this test measures. The
-   * launcher suppression above is orthogonal — it feeds `launcherWouldShow`,
-   * which gates auto-open, not the card.
-   *
    * Routed by its OWN pattern rather than only inside the `/api/` handler:
    * `useConfigQuery` requests `${apiBase}/config/app`, and when
    * `apiBase` is same-origin that path never enters the `/api/` handler at
@@ -2553,15 +2542,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.goto('/');
 
       await expect(page.locator('.home-view')).toBeVisible();
-      // archive#3783: the setup card must be ON SCREEN for the geometry scan
-      // below to have seen it. Asserting its presence is what keeps this
-      // coverage from silently reverting to the shape that missed a 121x34
-      // control — a fixture that stops rendering the card would otherwise pass
-      // by scanning one button fewer.
-      await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Open setup' }),
-      ).toBeVisible();
+      // Home has no setup card, wizard or tour to scan: what is on screen is
+      // the page's own work.
+      await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page.locator('.sidebar')).not.toBeVisible();
       await page.getByRole('button', { name: 'Toggle menu' }).click();
       await expect(page.locator('.sidebar--expanded')).toBeVisible();

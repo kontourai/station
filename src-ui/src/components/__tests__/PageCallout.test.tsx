@@ -15,23 +15,25 @@ describe('PageCallout', () => {
   test('names its region, carries its identity, and keeps title above body', () => {
     render(
       <PageCallout
-        calloutId="first-run-setup"
-        ariaLabel="Finish setting up Station"
-        title="Finish setting up Station"
-        action={<button type="button">Set up Station</button>}
+        calloutId="example-callout"
+        ariaLabel="Finish the example"
+        title="Finish the example"
+        action={<button type="button">Open the example</button>}
       >
         Two minutes.
       </PageCallout>,
     );
 
-    const callout = screen.getByLabelText('Finish setting up Station');
-    expect(callout.getAttribute('data-callout-id')).toBe('first-run-setup');
+    const callout = screen.getByLabelText('Finish the example');
+    expect(callout.getAttribute('data-callout-id')).toBe('example-callout');
     expect(callout.className).toContain('page-callout--info');
     // The title is a <p>, not a heading: a callout renders above its page's
     // own <h1>, where a heading either outranks it or lands out of order.
     expect(callout.querySelector('.page-callout__title')?.tagName).toBe('P');
     expect(callout.textContent).toContain('Two minutes.');
-    expect(screen.getByRole('button', { name: 'Set up Station' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open the example' }),
+    ).toBeTruthy();
   });
 
   test.each([

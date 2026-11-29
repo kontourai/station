@@ -58,7 +58,6 @@ import {
 import { Button } from './Button';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
-import { requestFirstRunTour } from './first-run/first-run-store';
 import { LazyBoundary } from './LazyBoundary';
 import { requestNewBoard } from './project-sidebar/new-board-events';
 import { Empty, ErrorState, SkeletonBlock } from './state';
@@ -642,11 +641,6 @@ export function CommandPalette() {
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
     });
-    // archive#2652: the tour is re-triggerable from here, which is also what
-    // its last step tells the user. `requestFirstRunTour` dispatches the same
-    // event `FirstRunFlow` listens on, so the resume rule
-    // (`resolveResumePoint`) is shared with the automatic first run rather
-    // than duplicated for the manual one.
     // #2062 review MED-6: the Boards section is hidden when the viewer has
     // none, and the only `+` lives inside it, so without this there is no way
     // to make the FIRST Board. This does not create one itself — it asks the
@@ -660,21 +654,6 @@ export function CommandPalette() {
       group: 'Actions',
       keywords: ['board', 'new', 'create', 'personal', 'layout', 'page'],
       run: () => requestNewBoard(),
-    });
-    list.push({
-      id: 'action:first-run-tour',
-      label: 'Take the tour',
-      group: 'Actions',
-      keywords: [
-        'tour',
-        'first run',
-        'onboarding',
-        'walkthrough',
-        'evidence',
-        'receipts',
-        'guide',
-      ],
-      run: () => requestFirstRunTour(),
     });
     // #4470: starts a troubleshooting conversation with the Station
     // Assistant (`TroubleshootHost`, same overlays chunk). With no usable

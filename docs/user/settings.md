@@ -45,6 +45,15 @@ sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode
 for the current Session from the composer or save it there as your default.
 
+**About you** in Your account preferences is optional. Pick what you do and how
+much technical detail you want back; each choice saves as you make it, and
+**Clear answers** removes them. A choice still being saved when you leave Settings
+is still sent, in order, so the last choice you made is the one that is kept. A choice is
+sent only to the Station and session it was made on: switching Station or signing
+out drops one still waiting rather than sending it anywhere else. Station adds the answers to every chat on its own
+engine on this Station. Unanswered questions add nothing, and external engines
+build their own context.
+
 ## Project settings
 
 Open a Project's settings to change its defaults, sources and access. Desktop

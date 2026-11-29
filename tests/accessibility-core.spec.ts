@@ -18,6 +18,61 @@ const project = {
   updatedAt: '2026-07-13T00:00:00.000Z',
 };
 
+/**
+ * Engine connections as `/api/connections/agents` returns them, for the
+ * first-run Home: Claude Code with its sign-in verified, and one engine with no
+ * sign-in check. The Home lists them, so the first-run scan reaches real rows.
+ */
+const firstRunEngines = [
+  {
+    id: 'claude',
+    kind: 'agent',
+    type: 'claude',
+    name: 'Claude Code',
+    enabled: true,
+    status: 'ready',
+    capabilities: ['agent-runtime'],
+    config: { engineId: 'claude' },
+    prerequisites: [
+      {
+        id: 'claude-cli',
+        name: 'Claude CLI',
+        description: 'Claude CLI',
+        status: 'installed',
+        category: 'required',
+      },
+      {
+        id: 'claude-auth',
+        name: 'Claude sign-in',
+        description: 'Claude sign-in',
+        status: 'installed',
+        category: 'required',
+      },
+    ],
+    setup: { state: 'ready', detected: true, configured: true },
+  },
+  {
+    id: 'opencode',
+    kind: 'agent',
+    type: 'acp',
+    name: 'OpenCode',
+    enabled: true,
+    status: 'ready',
+    capabilities: ['agent-runtime'],
+    config: {},
+    prerequisites: [
+      {
+        id: 'opencode-cli',
+        name: 'OpenCode CLI',
+        description: 'OpenCode CLI',
+        status: 'installed',
+        category: 'required',
+      },
+    ],
+    setup: { state: 'ready', detected: true, configured: true },
+  },
+];
+
 function json(data: unknown) {
   return {
     status: 200,
@@ -79,12 +134,23 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fulfill(json(firstRun ? [] : [project]));
       return;
     }
+    if (firstRun && path === '/api/connections/agents') {
+      await route.fulfill(json(firstRunEngines));
+      return;
+    }
     if (path === `/api/projects/${project.slug}`) {
       await route.fulfill(json(project));
       return;
     }
     if (path === `/api/projects/${project.slug}/layouts`) {
       await route.fulfill(json([]));
+      return;
+    }
+    // The first-run Home reads a real, pristine Station for everything it
+    // does not stage here (identity, authority, work): empty lists in the
+    // wrong shape would leave it loading.
+    if (firstRun) {
+      await route.fallback();
       return;
     }
     await route.fulfill(json([]));
@@ -96,7 +162,7 @@ test.describe('core journey accessibility gate', () => {
     page,
   }) => {
     // #1046: same measurement artifact the surface loop below documents —
-    // the setup launcher renders over `/`'s own `.route-transition`-wrapped
+    // the first-run Home is `/`'s own `.route-transition`-wrapped
     // HomeView, whose `route-enter` entrance starts at `opacity: 0`. Landing
     // an axe scan mid-entrance intermittently flagged real, passing token
     // pairs (`.home-view__eyebrow`'s --text-muted-on-bg-primary was 5.16:1
@@ -105,12 +171,18 @@ test.describe('core journey accessibility gate', () => {
     // motion here removes the artifact the same way it does for the
     // surface-loop tests; it weakens no assertion and allowlists nothing.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      localStorage.removeItem('station:onboarding-setup-dismissed');
-    });
     await mockCoreApp(page, true);
     await page.goto('/');
-    await expect(page.getByTestId('setup-launcher')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible({ timeout: 20_000 });
+    // A rendered engine row, so the scan covers what the first-run Home lists.
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Claude Code',
+    );
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Sign-in not checked',
+    );
     await expectNoBlockingAccessibilityViolations(page, 'first-run');
   });
 

@@ -286,8 +286,7 @@ every other route. These rules make it a region rather than a special case
   "Go home", the landing after a project is deleted — reveals the Home surface
   (`useShowSurface()('home')`), while a dismissal that means "back to where I
   was" — the settings and profile toggles' return, Escape from Settings or
-  Skills, the store's `setAgent(null)` fallback, the first-run tour's palette
-  step — navigates to `/` and shows whatever occupies `main`. Each site says
+  Skills, the store's `setAgent(null)` fallback — navigates to `/` and shows whatever occupies `main`. Each site says
   which meaning it holds (#1523).
 
 **Layer 2: pane hosts.** Inside a surface, or inside a project layout, a

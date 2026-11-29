@@ -237,6 +237,23 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bcredential entr(?:y|ies)\b/i,
     pending: true,
   },
+  // First run is Home (first-release-first-run.md): the tour, the setup card and
+  // the numbered Home cards are gone, and no copy may bring them back.
+  {
+    term: 'Take the tour',
+    use: 'nothing: Home has no tour',
+    pattern: /\btake the tour\b/i,
+  },
+  {
+    term: 'Set up Station',
+    use: 'what Station found, on Home',
+    pattern: /\bset up station\b/i,
+  },
+  {
+    term: 'Choose your AI',
+    use: 'what Station found, on Home',
+    pattern: /\bchoose your ai\b/i,
+  },
   // Retired by the first-release design (docs/design/first-release.md, "Words
   // that change"; epic #5386). Each stays pending until the slice that
   // removes its last uses lands and deletes the flag. Only distinctive

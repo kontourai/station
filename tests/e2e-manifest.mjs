@@ -2350,17 +2350,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#196 + UX audit RT-02: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created reports firstRun:pending, the guided chapter opens on Home, and deferring it writes firstRun:skipped that survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
-    exceptions: [],
-  },
-  {
-    path: 'tests/first-run-engines.spec.ts',
-    bucket: 'first-run',
-    surface: 'First Run',
-    tierTarget: 'full',
-    primary: true,
-    rationale:
-      "station#3027 + UX audit RT-02/SHELL-12: the 'Which engines do you use?' chapter in a browser. Proves WHERE it renders (inside Home's route content, on the shared dialog surface, never on another route) and WHEN (the durable AppConfig.firstRun record: pending opens it, skipped leaves only Home's card and stays closed for ten seconds, completed offers nothing, and the connect launcher still goes first), that each externalEngines row maps to its rendered state (available pre-ticked and tickable, already-enabled shown as ready with no control, blocked with the server's reason, undetected collapsed), that a confirm issues exactly one create per newly ticked engine and none for an already-bound one, that a failing create does not abort the rest of the batch, and that 'Not now' creates nothing and writes the deferral. Declared after first-run-live.spec.ts so that spec still observes the pristine temp-home boot state; this one is browser-local (route-patched status/agent catalog/app config) and mutates no server state.",
+      '#196 + first-release first run: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created opens on a plain Home (what Station found, no wizard, launcher, setup card, tour or dialog) that records nothing and survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
     exceptions: [],
   },
   {
@@ -2370,7 +2360,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'station#3805: one unmocked browser journey from a newly created, runner-owned home through explicit model setup, first-run completion, real direct-chat Work. The retired Home scheduled-check card is no longer part of this journey. It proves no Project or Task is silently seeded, inherits no telemetry configuration, and uses an explicit healthy resource observation so unrelated host load cannot substitute an honest deferral for this product-path proof.',
+      'station#3805: one unmocked browser journey from a newly created, runner-owned home through explicit model setup, real direct-chat Work. The retired Home scheduled-check card is no longer part of this journey. It proves no Project or Task is silently seeded, inherits no telemetry configuration, and uses an explicit healthy resource observation so unrelated host load cannot substitute an honest deferral for this product-path proof.',
     exceptions: [],
   },
   {
@@ -2440,7 +2430,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Onboarding setup banner is primary and pending product-bucket promotion review.',
+      'Home on a Station that needs setup: a zero-project first run shows Home with no launcher or New Project modal, a runtime with no chat model keeps the app usable, and New Project opens only on an explicit request. Primary and pending product-bucket promotion review.',
     exceptions: [],
   },
   {

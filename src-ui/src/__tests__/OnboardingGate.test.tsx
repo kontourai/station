@@ -488,13 +488,11 @@ import {
   resetUsageTelemetryDisclosureDismissal,
   UsageTelemetryDisclosure,
 } from '../components/UsageTelemetryDisclosure';
-import { onboardingSetupStore } from '../contexts/onboarding-setup-store';
 import { RecoveryQueryBoundary } from '../contexts/RecoveryQueryBoundary';
 import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   openConnectionsModal,
 } from '../lib/connectionModalEvents';
-import { deviceSettingsStore } from '../lib/device-settings-store';
 
 function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
   return {
@@ -567,7 +565,6 @@ describe('OnboardingGate', () => {
     toastMocks.upsertToast.mockReset().mockReturnValue('restart-notice');
     toastMocks.dismissToast.mockReset();
     pairingDeepLinkHookMock.options = undefined;
-    onboardingSetupStore.reset();
     currentPathname = '/';
     pendingLocalSelfProvisionProfileNameMock.mockReset();
     pendingLocalSelfProvisionProfileNameMock.mockReturnValue(undefined);
@@ -864,196 +861,22 @@ describe('OnboardingGate', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  // #765 B2: "First run" was a hard-coded literal on the launcher, so a
-  // readiness flap could stamp FIRST RUN on a home whose first run finished
-  // long ago. The eyebrow must derive from the durable `config.firstRun`
-  // fact, not from the launcher happening to render.
-  test('claims First run only while the home first run is genuinely unanswered', () => {
-    configData = { firstRun: { status: 'completed' } };
-    const { unmount } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    const launcher = screen.getByTestId('setup-launcher');
-    expect(launcher.getAttribute('aria-label')).toBe('Setup reminder');
-    expect(
-      launcher.querySelector('.onboarding-setup-launcher__eyebrow'),
-    ).toBeNull();
-    expect(launcher.textContent).not.toContain('First run');
-    unmount();
-
+  // The setup launcher is gone: a Station that needs setup says so on Home,
+  // in what it found, and nothing here covers the page or follows the person.
+  test('a Station that needs setup mounts no launcher, reminder or dialog over the app', () => {
     configData = { firstRun: { status: 'pending' } };
     render(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
-    expect(screen.getByTestId('setup-launcher').textContent).toContain(
-      'First run',
-    );
-  });
 
-  test('keeps the first-run launcher dismissed when recommendations change', () => {
-    const { rerender } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
-    expect(screen.getByText('Choose what powers Station')).toBeTruthy();
-
-    fireEvent.click(screen.getByLabelText('Dismiss setup reminder'));
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentStatus = createStatus({
-      providers: {
-        configuredChatReady: false,
-        configured: [],
-        detected: {
-          ollama: true,
-          bedrock: false,
-        },
-      },
-      recommendation: {
-        code: 'detected-provider',
-        type: 'providers',
-        actionLabel: 'Add Ollama connection',
-        title: 'Ollama is available',
-        detail:
-          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
-        detectedProviderType: 'ollama',
-        detectedProviderLabel: 'Ollama',
-      },
-    });
-
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
     expect(screen.getByText('App')).toBeTruthy();
-  });
-
-  test('keeps the first-run reminder non-blocking for the current app surface', () => {
-    const onUnderlyingAction = vi.fn();
-    render(
-      <OnboardingGate>
-        <button type="button" onClick={onUnderlyingAction}>
-          Install plugin
-        </button>
-      </OnboardingGate>,
-    );
-
-    expect(screen.getByTestId('setup-launcher').tagName).toBe('ASIDE');
-    expect(
-      document.querySelector('.onboarding-setup-launcher__backdrop'),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Install plugin' }));
-    expect(onUnderlyingAction).toHaveBeenCalledOnce();
-  });
-
-  test('does not cover visible provider actions on the 390px connections route', () => {
-    currentPathname = '/customize/providers';
-    const onAddProvider = vi.fn();
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 390,
-    });
-
-    render(
-      <OnboardingGate>
-        <button type="button" onClick={onAddProvider}>
-          Add provider
-        </button>
-      </OnboardingGate>,
-    );
-
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
-    expect(onAddProvider).toHaveBeenCalledOnce();
-  });
-
-  test('routes setup actions to provider setup instead of the server connection modal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Providers'));
-
-    expect(navigate).toHaveBeenCalledWith('/customize/providers');
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    expect(screen.queryByText('Connection manager')).toBeNull();
-  });
-
-  // archive#794: the launcher used to record a *persisted* dismissal when the user
-  // navigated to Connections to do the setup, so it vanished for good — while
-  // Connections still read "chat: setup needed" and its own copy promised it
-  // "disappears automatically once chat is ready".
-  test('navigating to Customize defers the launcher without recording a dismissal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Providers'));
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    expect(deviceSettingsStore.get('onboardingSetupDismissed')).toBe(false);
-  });
-
-  test('the explicit dismiss action still records a persisted dismissal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByLabelText('Dismiss setup reminder'));
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    // Dismissal now persists through the device-settings store (archive#
-    // settings-revamp) rather than its own raw localStorage key.
-    expect(deviceSettingsStore.get('onboardingSetupDismissed')).toBe(true);
-  });
-
-  // archive#794: a deferral covers the trip into Connections. Leaving that
-  // area without finishing setup must bring the launcher back, or the same
-  // "gone while chat is still unready" complaint returns, session-scoped.
-  test('re-arms the launcher when the user leaves the Customize area', async () => {
-    const { rerender } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Providers'));
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentPathname = '/customize/providers';
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentPathname = '/';
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    await act(async () => {
-      await refetch.mock.results.at(-1)?.value;
-    });
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
+    expect(screen.queryByLabelText('Dismiss setup reminder')).toBeNull();
+    expect(screen.queryByText('Open Providers')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   test('keeps one connection modal owner above the app shell', () => {
@@ -1371,19 +1194,6 @@ describe('OnboardingGate', () => {
       expect(screen.queryByTestId('engine-picker')).toBeNull();
       expect(screen.getByText('App')).toBeTruthy();
     });
-  });
-
-  test('defers the setup launcher when opening all connections', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('All connections'));
-
-    expect(navigate).toHaveBeenCalledWith('/customize');
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
   });
 
   test('does not interrupt work with a global coding-engine sign-in reminder', () => {
