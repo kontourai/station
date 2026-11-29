@@ -23,7 +23,7 @@ Limits, refusal codes, the single-frame API and evidence live in the
    Studio's SDK Manager. Station uses Android Studio's bundled Java on its
    own; to use another, set **Settings → Advanced → Java location** or
    `JAVA_HOME`. A new AVD appears right away as a stopped device; **Start**
-   boots it.
+   boots it. Android screens also need `ffmpeg` installed on the device host.
 3. Open **Device** and follow setup to turn on Station's device helper.
    Station installs it with its own bundled Node.js and npm, so a current
    Station needs no separate Node.js installation. If an install fails, setup
