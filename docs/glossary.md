@@ -493,6 +493,7 @@ release delivery.
 | A configured LLM endpoint | **Model connection** (Customize › Providers) |
 | A configured agent CLI or custom engine | **Engine** (Customize › Engines) |
 | The page that lists the agents, what they run on and what they can reach | **Customize** (`/customize`), six items in three groups: **Your agents**, **What they run on**, **What they can reach** |
+| A Customize item kept in the sidebar for one person | **Pinned** item (verbs: **Pin** on its Customize card; **Unpin from sidebar**, **Move up**, **Move down** on its row) |
 | A selectable inference option within a connection | **Model** |
 | This device's saved binding to one Station | **Station** (verbs: Add / Edit / **Forget**) |
 | A project's named view | **Layout** |

@@ -694,8 +694,9 @@ commands/URLs/headers.
 **Intent and Interface.** `createDestinationRegistry(definitions)` composes one
 immutable destination inventory. Callers read registered destinations, advertised
 destinations for an explicit flag set, ordered sidebar, Customize-navigation or
-command-palette projections, exact root routes, and the destination owning a
-`NavigationView`. Labels and badges resolve when projected, after locale, branding, and
+command-palette projections, exact root routes, the destination owning a
+`NavigationView`, and the Customize items a person pinned
+(`resolveCustomizePins`). Labels and badges resolve when projected, after locale, branding, and
 live attention facts exist. The built-in application composition is
 `APP_DESTINATION_REGISTRY`.
 
@@ -703,8 +704,14 @@ live attention facts exist. The built-in application composition is
 exact-route owners, duplicate management-view owners, and duplicate sidebar or palette
 order slots. A destination's `aliases` are retired ids published plugins may still name
 (`registry` for Apps, `connections` for Customize): `get` answers to them, no projection
-lists them, and an alias that is empty or already an id or another alias is rejected. Customize rows have unique order within each group and cannot also be
-sidebar entries or hidden from navigation. The Customize page's groups are
+lists them, and an alias that is empty or already an id or another alias is rejected. Customize rows have unique order within each group and cannot declare a
+static `sidebar` slot or be hidden from navigation, so no Customize item is a sidebar
+row for everyone. A Customize row is a sidebar entry for the person who pinned it:
+`resolveCustomizePins(ids, flags)` maps that person's saved ids onto the advertised
+Customize items, in the order saved, and skips an id that names no advertised
+Customize item (an unknown id, a place that is not a Customize item, a surface whose
+preview is off) or repeats one already listed. The ids are account data
+(`customizePins`, `AccountPreferencesStore`), never part of the registry. The Customize page's groups are
 `CUSTOMIZE_NAV_GROUP_ORDER` (Your agents, What they run on, What they can reach), and its
 projection orders by group, then by order within the group. `customizeItemForView`
 names the item a view belongs to, from the same management ownership, so the page's
@@ -722,13 +729,14 @@ palette after static destination projection.
 **Seam, Implementation, callers, and tests.** The UI shell composes built-in
 descriptors. `routing.ts` consumes exact routes and semantic management ownership;
 `ProjectSidebarNav`, the Customize page (`app-shell/CustomizeShell.tsx` and
-`views/customize/`), the sidebar footer's Customize button, `CommandPalette`, and the
+`views/customize/`), the sidebar footer's Customize button, the sidebar's pinned rows
+(`PinnedRows`, from `useCustomizePins`), `CommandPalette`, and the
 notification header badge consume their ordered projections. Icons are a presentation Adapter keyed by the registry's finite
 icon vocabulary. Future trusted plugin surface contributions must enter at registry
 composition and pass the same validation; there is no mutable global `register()`
 operation or renderer callback in persisted plugin data. Contract coverage is
-`src-ui/src/app-shell/__tests__/destination-registry.test.ts` plus sidebar, palette,
-routing, and header suites. **Do not reintroduce:** component-local static destination
+`src-ui/src/app-shell/__tests__/destination-registry.test.ts` (including the pins'
+resolution) plus sidebar (`PinnedSidebar.test.tsx`), palette, routing, and header suites. **Do not reintroduce:** component-local static destination
 arrays, route-to-sidebar switch statements, hard-coded badge copy outside the registry,
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.

@@ -402,3 +402,117 @@
   min-inline-size: var(--touch-target-min, 0px);
   color: var(--k-action);
 }
+
+/* A card's Pin sits in its top-right corner (`navigation-08` change 5). */
+.customize-card__pin-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  margin: calc(var(--k-space-2) * -1) calc(var(--k-space-2) * -1) 0 0;
+}
+
+.customize-card__pin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-block-size: max(1.75rem, var(--touch-target-min, 0px));
+  min-inline-size: max(1.75rem, var(--touch-target-min, 0px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-md);
+  background: none;
+  color: var(--k-text-muted);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.customize-card__pin:hover:not([aria-disabled="true"]) {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.customize-card__pin:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+/* Unavailable: faded as every disabled control is, still focusable, and its
+   reason appears beside it. */
+.customize-card__pin[aria-disabled="true"],
+.customize-unpin[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.customize-pin-reason {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: var(--layer-popover);
+  display: none;
+  inline-size: max-content;
+  max-inline-size: min(16rem, 70vw);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  box-shadow: var(--k-elevation-overlay);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+}
+
+:is(.customize-card__pin, .customize-unpin)[aria-disabled="true"]:is(
+    :hover,
+    :focus
+  )
+  + .customize-pin-reason {
+  display: block;
+}
+
+/* Pinned: the glyph is filled and takes the action colour. */
+.customize-card__pin--on {
+  color: var(--k-action);
+}
+
+.customize-card__pin--on svg {
+  fill: currentColor;
+}
+
+/* The left list marks a pinned item with the outline pushpin, before its dot.
+   The mark only appears for a pinned item, so it needs no fill to show state. */
+.customize-item__pin {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* "Unpin from sidebar" leads the header's actions, ahead of the page's own
+   primary action, whichever mounts first. */
+.customize-unpin-wrap {
+  position: relative;
+  display: inline-flex;
+  order: -1;
+}
+
+/* The header button sits at the start of the row on a phone, so its reason
+   hangs from the start edge, not the end edge the card's does. */
+.customize-unpin-wrap .customize-pin-reason {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
+.customize-unpin {
+  gap: var(--k-space-2);
+}
+
+/* The shared secondary Button's hover (border and fill) still matches an
+   aria-disabled button; an unavailable one stays as it rests, like the card's
+   Pin beside it. The wrapper in the selector outranks the Button's own hover
+   rule whichever stylesheet loads last. */
+.customize-unpin-wrap .customize-unpin[aria-disabled="true"]:hover {
+  border-color: var(--k-line-strong);
+  background: transparent;
+}

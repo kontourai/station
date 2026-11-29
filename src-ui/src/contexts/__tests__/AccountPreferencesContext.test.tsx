@@ -17,6 +17,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
 import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
@@ -28,12 +29,14 @@ import {
 import { AccountPreferencesSection } from '../../views/settings/AccountPreferencesSection';
 import { SettingsPageRow } from '../../views/settings/SettingsPageRow';
 import { settingsRow } from '../../views/settings/settings-catalog';
+import { useAccountPreferences } from '../AccountPreferencesContext';
 import { AccountPreferencesProvider } from '../AccountPreferencesProvider';
 import { activeChatsStore } from '../active-chats-store';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../DeviceSettingsContext';
+import { toastStore } from '../ToastContext';
 
 const fixture = vi.hoisted(() => ({
   namespace: 'person-a' as string | null,
@@ -761,4 +764,187 @@ test('a held appearance belongs to its account: switching person drops it', asyn
   expect(seen()).toEqual({ theme: 'system', colorTheme: 'station' });
   expect(deviceSettingsStore.getAppearanceSource()).not.toBe('cache');
   other.unmount();
+});
+
+function PinsProbe() {
+  const account = useAccountPreferences();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <>
+      <output aria-label="Outcome">{outcome}</output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save(
+            { customizePinOp: { op: 'pin', id: 'tools' } },
+            false,
+            (saved) => setOutcome(String(saved)),
+          )
+        }
+      >
+        Pin Tools and report
+      </button>
+      <output aria-label="Refused">{String(account.pinsRefused)}</output>
+      <output aria-label="Pins">
+        {(account.data?.values.customizePins ?? []).join(',')}
+      </output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save({ customizePinOp: { op: 'pin', id: 'tools' } })
+        }
+      >
+        Pin Tools
+      </button>
+    </>
+  );
+}
+
+function pinsTree(qc: QueryClient) {
+  return (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <PinsProbe />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+}
+
+test('a pin is saved as one operation, shown at once, and settles on the list the Station answers with', async () => {
+  fixture.get.mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: ['agents'] },
+  });
+  // Another device pinned Engines since this one read; the answer has it.
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['agents', 'engines', 'tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  expect(screen.getByLabelText('Pins').textContent).toBe('agents,tools');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(
+      'agents,engines,tools',
+    ),
+  );
+  expect(fixture.patch.mock.calls[0]?.[1]).toEqual({
+    customizePinOp: { op: 'pin', id: 'tools' },
+  });
+  view.unmount();
+});
+
+test('a refused pin drops the guess and reads what the Station holds now', async () => {
+  fixture.get
+    .mockReset()
+    .mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { customizePins: ['agents'] },
+    })
+    .mockResolvedValue({
+      schemaVersion: 1,
+      values: { customizePins: ['agents', 'engines'] },
+    });
+  fixture.patch.mockRejectedValueOnce(new StationHttpError(422));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents,engines'),
+  );
+  expect(fixture.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+  view.unmount();
+});
+
+test('a 400 that is not a schema refusal of the pin leaves pins available, and says so with a toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'bad', { code: 'something_else' }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() => expect(toast).toHaveBeenCalled());
+  expect(screen.getByLabelText('Refused').textContent).toBe('false');
+  toast.mockRestore();
+  view.unmount();
+});
+
+test('a schema refusal of a pin operation marks this Station as unable to save pins, for the session, with no toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'refused', {
+      code: 'invalid_account_preferences',
+    }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  expect(toast).not.toHaveBeenCalled();
+  // Remembered for the session: a remount of the provider still knows.
+  view.unmount();
+  const again = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  toast.mockRestore();
+  again.unmount();
+});
+
+test('a pin write reports once whether the Station confirmed it: true when it did', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  expect(screen.getByLabelText('Outcome').textContent).toBe('none');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('true'),
+  );
+  view.unmount();
+});
+
+test('a pin write that fails reports false, and never true', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(new Error('Offline'));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('false'),
+  );
+  view.unmount();
 });

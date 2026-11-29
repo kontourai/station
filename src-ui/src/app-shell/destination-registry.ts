@@ -124,11 +124,67 @@ export interface DestinationRegistry {
   getCustomizeNav(
     enabledPreviewFlags?: ReadonlySet<string>,
   ): readonly CustomizeNavEntry[];
+  /**
+   * The Customize items a person pinned, in the order they pinned them. A
+   * pin is a person's choice, so a Customize item is a sidebar entry through
+   * one and never through a static `sidebar` slot. An id that names no
+   * advertised Customize item, or repeats one already listed, is skipped.
+   */
+  resolveCustomizePins(
+    pinnedIds: readonly string[],
+    enabledPreviewFlags?: ReadonlySet<string>,
+  ): readonly CustomizeNavEntry[];
   getPalette(
     enabledPreviewFlags?: ReadonlySet<string>,
   ): readonly DestinationDefinition[];
   getDestinationForView(view: NavigationView): DestinationDefinition | null;
   resolveExactRoute(pathname: string): NavigationView | null;
+}
+
+/** The advertised Customize items, in group then item order. */
+function customizeNavEntries(
+  advertised: readonly DestinationDefinition[],
+): readonly CustomizeNavEntry[] {
+  return Object.freeze(
+    advertised
+      .filter((definition) => definition.customizeNav)
+      .map((definition) =>
+        Object.freeze({
+          id: definition.id,
+          group: definition.customizeNav!.group,
+          order: definition.customizeNav!.order,
+          label: definition.customizeNav!.label ?? definition.label(),
+          route: definition.customizeNav!.route ?? definition.route,
+        }),
+      )
+      // Order slots are unique within each group, so group then order is total.
+      .sort(
+        (left, right) =>
+          CUSTOMIZE_NAV_GROUP_ORDER.indexOf(left.group) -
+            CUSTOMIZE_NAV_GROUP_ORDER.indexOf(right.group) ||
+          left.order - right.order,
+      ),
+  );
+}
+
+/**
+ * The Customize items whose ids a person pinned, in the order they pinned
+ * them. An id that names no item, or repeats one already listed, is skipped.
+ */
+function pinnedCustomizeEntries(
+  entries: readonly CustomizeNavEntry[],
+  pinnedIds: readonly string[],
+): readonly CustomizeNavEntry[] {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const resolved: CustomizeNavEntry[] = [];
+  for (const id of pinnedIds) {
+    const entry = byId.get(id);
+    if (!entry) continue;
+    resolved.push(entry);
+    // Each item once, whatever a stored list repeats.
+    byId.delete(id);
+  }
+  return Object.freeze(resolved);
 }
 
 /**
@@ -205,7 +261,10 @@ export function createDestinationRegistry(
     if (definition.customizeNav) {
       // Same composition rule the panel/Manage split already carries: a
       // destination is a PLACE in the left panel or a Customize entry,
-      // never both, so one surface cannot advertise itself twice.
+      // never both, so one surface cannot advertise itself twice. A person's
+      // pin is not a second declaration: it is their data, resolved against
+      // this list by `resolveCustomizePins`, and it only ever adds a row for
+      // that person.
       if (definition.sidebar) {
         throw new Error(
           `Destination ${definition.id} is both a panel place and a Customize nav entry`,
@@ -276,7 +335,6 @@ export function createDestinationRegistry(
       ),
     );
   const defaultFlags = new Set<string>();
-
   return Object.freeze({
     get: (id: string) => byId.get(id) ?? null,
     getRegistered: () => registered,
@@ -290,26 +348,12 @@ export function createDestinationRegistry(
           .sort((left, right) => left.sidebar!.order - right.sidebar!.order),
       ),
     getCustomizeNav: (flags = defaultFlags) =>
-      Object.freeze(
-        advertised(flags)
-          .filter((definition) => definition.customizeNav)
-          .map((definition) =>
-            Object.freeze({
-              id: definition.id,
-              group: definition.customizeNav!.group,
-              order: definition.customizeNav!.order,
-              label: definition.customizeNav!.label ?? definition.label(),
-              route: definition.customizeNav!.route ?? definition.route,
-            }),
-          )
-          // Order slots are unique within each group, so group then order is total.
-          .sort(
-            (left, right) =>
-              CUSTOMIZE_NAV_GROUP_ORDER.indexOf(left.group) -
-                CUSTOMIZE_NAV_GROUP_ORDER.indexOf(right.group) ||
-              left.order - right.order,
-          ),
-      ),
+      customizeNavEntries(advertised(flags)),
+    resolveCustomizePins: (
+      pinnedIds: readonly string[],
+      flags: ReadonlySet<string> = defaultFlags,
+    ) =>
+      pinnedCustomizeEntries(customizeNavEntries(advertised(flags)), pinnedIds),
     getPalette: (flags = defaultFlags) =>
       Object.freeze(
         advertised(flags)

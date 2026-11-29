@@ -9,12 +9,14 @@
  *
  * jsdom evaluates no media query and computes no layout, so this renders the
  * real parts, puts their markup into Chromium inside the expanded drawer with
- * the cascade-resolved stylesheets, and measures at 390px.
+ * the cascade-resolved stylesheets, and measures at 390px. A Customize item
+ * pinned to the sidebar (`navigation-09`) is one of the rows measured.
  */
 
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ContextType } from 'react';
 import {
   afterAll,
   afterEach,
@@ -46,7 +48,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: [] }),
   useSkillsQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({ data: [] }),
-  // A disabled engine, so the Customize row carries its dot.
+  // An engine whose last check failed, so the Customize row carries its dot
+  // (an engine turned off on purpose raises none).
   useEngineConnectionsQuery: () => ({
     data: [
       {
@@ -54,12 +57,12 @@ vi.mock('@kontourai/station-sdk', () => ({
         kind: 'agent',
         type: 'codex',
         name: 'Codex',
-        enabled: false,
-        status: 'ready',
+        enabled: true,
+        status: 'error',
         capabilities: ['agent-runtime'],
         config: {},
         prerequisites: [],
-        setup: { state: 'ready', detected: true, configured: true },
+        setup: { state: 'configured', detected: true, configured: true },
       },
     ],
   }),
@@ -99,13 +102,16 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   }),
 }));
 
+import PinnedRows from '../components/project-sidebar/PinnedRows';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
+  '../components/project-sidebar/PinnedRows.css',
   '../components/project-sidebar/ProjectSidebarFooter.css',
   '../components/project-sidebar/QuietSidebar.css',
   '../components/updates/Updates.css',
@@ -113,6 +119,19 @@ const css = [
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 assertNoImportsSurvive(css);
+
+/** A person with Providers pinned. */
+const PINS_ACCOUNT: ContextType<typeof AccountPreferencesContext> = {
+  status: 'account',
+  saving: false,
+  retrying: false,
+  waitingForConnection: false,
+  error: false,
+  conflict: false,
+  data: { schemaVersion: 1, values: { customizePins: ['providers'] } },
+  save: () => {},
+  retry: () => {},
+};
 
 /** The drawer's body and footer as the quiet sidebar renders them. */
 function drawerMarkup(): string {
@@ -126,6 +145,9 @@ function drawerMarkup(): string {
     <>
       <div className="sidebar__body">
         <QuietSidebarPart part="places" {...props} />
+        <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
+          <PinnedRows {...props} />
+        </AccountPreferencesContext.Provider>
         <QuietSidebarPart part="apps" {...props} />
       </div>
       <QuietSidebarPart part="footer" {...props} />
@@ -142,8 +164,19 @@ function drawerMarkup(): string {
 
 const TARGETS = [
   ['Automations', '[aria-label="Automations"]'],
-  ['Daily brief', '.sidebar__board-row-main .sidebar__project-btn'],
-  ['Daily brief actions', '.sidebar__board-menu-trigger'],
+  ['Providers', '[data-pinned-id="providers"] .sidebar__project-btn'],
+  [
+    'Providers actions',
+    '[data-pinned-id="providers"] .sidebar__board-menu-trigger',
+  ],
+  [
+    'Daily brief',
+    '.sidebar__board-row:not([data-pinned-id]) .sidebar__project-btn',
+  ],
+  [
+    'Daily brief actions',
+    '.sidebar__board-row:not([data-pinned-id]) .sidebar__board-menu-trigger',
+  ],
   ['Discover', '[aria-label="Discover"]'],
   ['Customize', '[aria-label="Customize, needs attention"]'],
   ['Settings', '[aria-label="Settings"]'],

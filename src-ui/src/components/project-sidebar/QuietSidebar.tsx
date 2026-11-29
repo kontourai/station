@@ -1,10 +1,6 @@
-import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import {
-  APP_DESTINATION_REGISTRY,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
+import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -12,10 +8,12 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
+import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
 import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
@@ -38,49 +36,6 @@ interface QuietSidebarPartProps {
   onCloseForChat?: () => void;
 }
 
-function QuietRow({
-  label,
-  accessibleLabel = label,
-  title,
-  icon,
-  current,
-  collapsed,
-  trailing,
-  className = '',
-  onSelect,
-}: {
-  label: string;
-  /** The row's name when it says more than its visible label. */
-  accessibleLabel?: string;
-  /** The rail's tooltip, when it says more than the row's name. */
-  title?: string;
-  icon: ReactNode;
-  current: boolean;
-  collapsed: boolean;
-  trailing?: ReactNode;
-  className?: string;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`sidebar__project-btn${
-        current ? ' sidebar__project-btn--active' : ''
-      }${className}`}
-      aria-current={current ? 'page' : undefined}
-      aria-label={accessibleLabel}
-      title={collapsed ? (title ?? accessibleLabel) : undefined}
-      onClick={onSelect}
-    >
-      <span className="sidebar__nav-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="sidebar__project-name">{label}</span>
-      {trailing}
-    </button>
-  );
-}
-
 /**
  * Whether any Customize item needs attention: the same per-item dots the
  * Customize list draws (`useCustomizeGroups`), so the sidebar dot and the
@@ -101,6 +56,7 @@ function QuietFooter({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
   const needsAttention = useCustomizeNeedsAttention();
+  const customizeCurrent = useCustomizeButtonCurrent(view);
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -120,7 +76,7 @@ function QuietFooter({
               : customize.label()
           }
           icon={destinationIcon('customize')}
-          current={customizeItemForView(view) !== null}
+          current={customizeCurrent}
           collapsed={collapsed}
           trailing={
             needsAttention ? (
