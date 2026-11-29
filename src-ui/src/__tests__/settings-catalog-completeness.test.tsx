@@ -2666,11 +2666,13 @@ describe('settings catalog completeness', () => {
         name: label,
       });
       const telemetryPosts = () =>
-        vi.mocked(authenticatedFetch).mock.calls.filter(
-          ([url, init]) =>
-            String(url).includes('/api/usage-telemetry/') &&
-            init?.method === 'POST',
-        );
+        vi
+          .mocked(authenticatedFetch)
+          .mock.calls.filter(
+            ([url, init]) =>
+              String(url).includes('/api/usage-telemetry/') &&
+              init?.method === 'POST',
+          );
       expect((choice as HTMLSelectElement).value).toBe('off');
       expect(updateConfig).not.toHaveBeenCalled();
       expect(telemetryPosts()).toEqual([]);
