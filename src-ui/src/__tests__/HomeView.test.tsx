@@ -1555,6 +1555,9 @@ describe('HomeView', () => {
     // nothing else can be chosen, and the project picker sits in the composer bar.
     expect(screen.queryByText(/^Runs on /)).toBeNull();
     expect(
+      screen.queryByRole('button', { name: /this chat.s folder/ }),
+    ).toBeNull();
+    expect(
       screen
         .getByRole('form', { name: 'Start work' })
         .querySelector('.start-composer__tools .start-composer__project'),
