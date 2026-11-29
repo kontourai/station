@@ -1145,6 +1145,36 @@ gh api repos/kontourai/station/rules/branches/main
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
 
+## Conversation database retention
+
+The retention preview joins the runtime's activity checks with durable
+ownership, request, and turn facts in
+[`EventStore`](../../src-server/services/orchestration/event-store.ts).
+The hot write lock covers eligibility, archive copy, and the hot commit.
+[`ConversationRetention`](../../src-server/services/orchestration/conversation-retention.ts)
+commits a complete cold copy before removing the hot rows and publishing the
+archive marker. A crash before that hot commit leaves the original readable.
+Reopen restores the original event ids, sequences, and content in a hot
+transaction. Maintenance then reclaims redundant cold copies. Routine Station
+home backups require all instances to stop, so they capture both databases
+together.
+
+The preview keeps conversations that exceed the 64 MiB or 100,000-row move
+budget in the hot database. Windowed usage reports and message-search
+drilldowns read only hot rows. Archived conversations are missing from both
+until reopened.
+
+Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently. Each
+mutation takes the same SQLite writer lock. Archive restore preserves the
+rows that were present when the copy committed.
+
+The promotion checks include large-history write latency during a move,
+compaction interrupted by new runtime activity, exact archive replay after
+restart, and archived history in analytics and search. See the
+[configuration reference](../reference/config.md#conversation-database-retention).
+
 ## Verification
 
 Before editing, route the intended paths with `gate:for`. Use the changed

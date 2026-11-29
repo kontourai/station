@@ -1445,6 +1445,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2238: starts real Station children against one SQLite claims
   // store to prove construction preserves live ownership.
   'src-server/routes/chat/__tests__/chat-turn-dedup.test.ts',
+  // Owns SQLite compaction and a SIGKILL-injected retention transaction in child processes.
+  'src-server/services/orchestration/__tests__/conversation-retention.test.ts',
   // #3581: runs the real `/chat` stream as an owner process over SQLite,
   // SIGKILLs it before or after its agent call, and retries the same client
   // turn from a reopened store. Single-shot children; no wall-clock bound.
