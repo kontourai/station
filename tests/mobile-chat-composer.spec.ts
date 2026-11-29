@@ -3827,7 +3827,7 @@ for (const viewport of [
       }),
     ).toBeVisible();
     await expect(
-      mobileHeader.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+      mobileHeader.getByRole('button', { name: 'Chats', exact: true }),
     ).toBeVisible();
     for (const control of await mobileHeader.getByRole('button').all()) {
       const box = await control.boundingBox();
