@@ -6,13 +6,13 @@ import {
 } from '@kontourai/station-contracts/scheduler';
 
 /** Runs the page's strip and log show. */
-export const AUTOMATION_PAGE_RUNS = 16;
+const AUTOMATION_PAGE_RUNS = 16;
 
 /** The next runs the page lists. */
 const NEXT_RUNS_SHOWN = 5;
 
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
-export type PageRunOutcome = SchedulerRunOutcome | 'running';
+type PageRunOutcome = SchedulerRunOutcome | 'running';
 
 export interface AutomationRun {
   /** The run's own id, the key rows and `?run=` links use. */
