@@ -1277,6 +1277,45 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     expect(completed).toMatchObject({ finishReason: 'stop' });
   });
 
+  // The same gap, with the engine's history saying the final assistant
+  // message stopped at the output limit (`finish: "length"`, the history
+  // schema's enum): the live step frame never arrived, so history is the only
+  // place the turn's cut-off can be read.
+  test('a turn that ended while the feed was down reads its cut-off finish from history', async () => {
+    const h = await setup({
+      scenario: 'reconnect',
+      fallbacks: ['basic', 'catalog', 'mcp'],
+      omit: (record) =>
+        (record.tap === 'B' &&
+          record.kind === 'sse' &&
+          record.event?.type !== 'server.connected') ||
+        (record.kind === 'http' &&
+          record.method === 'GET' &&
+          record.t < 6000 &&
+          (record.path === '/api/session/active' ||
+            record.path?.includes('/message?order=asc') === true)),
+      historyRewrite: (recorded) =>
+        recorded.map((message) => {
+          const record = message as Record<string, unknown>;
+          return record.type === 'assistant'
+            ? { ...record, finish: 'length', rawFinish: 'length' }
+            : message;
+        }),
+    });
+    await h.start();
+    const { turnId } = await h.adapter.sendTurn({
+      threadId: 'thread-1',
+      input: 'DO_SLOW stream',
+    });
+    const completed = await h.waitFor(completedFor(turnId), 10_000);
+    expect(turnText(h.events, turnId)).toBe(finalAssistantText('reconnect'));
+    expect(completed).toMatchObject({ finishReason: 'max-tokens' });
+    expect(summarizeAdapterTurns('opencode', 'thread-1', h.events)).toEqual({
+      lastTurnCutOff: 'max-tokens',
+      word: 'Cut off',
+    });
+  });
+
   test('synthetic text, tool, text parts within one assistant message retain both text ordinals', async () => {
     const h = await setup({
       scenario: 'basic',

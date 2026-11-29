@@ -1733,11 +1733,18 @@ export class OpenCodeNativeSession {
   /** The execution ended during the gap: its outcome is history's idle entry. */
   private settleFromHistory(turn: NativeTurn, messages: unknown): void {
     let outcome: string | undefined;
+    // How the turn's last model step ended, as history keeps it: the live
+    // step frame may have fallen in the gap.
+    let lastFinish = turn.lastStepFinish;
     const bound = this.historyBound(turn);
     for (const item of ownArray(messages) ?? []) {
       const message = ownRecord(item);
-      if (message && bound(message) === 'in' && message.type === 'idle')
-        outcome = readString(message.outcome);
+      if (!message || bound(message) !== 'in') continue;
+      if (message.type === 'idle') outcome = readString(message.outcome);
+      else if (message.type === 'assistant') {
+        const finish = readString(message.finish);
+        if (finish) lastFinish = finish;
+      }
     }
     this.closeOpenTools(turn);
     // OpenCode says the session runs nothing: the execution Station stopped ended.
@@ -1747,7 +1754,12 @@ export class OpenCodeNativeSession {
     else
       this.settle(turn, {
         method: 'turn.completed',
-        finishReason: outcome === 'succeeded' ? 'stop' : 'other',
+        finishReason:
+          outcome !== 'succeeded'
+            ? 'other'
+            : lastFinish === 'length'
+              ? 'max-tokens'
+              : 'stop',
       });
   }
 
