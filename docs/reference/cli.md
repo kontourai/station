@@ -637,7 +637,7 @@ local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
 ```text
-station open [--home=<directory>] [--instance=<name>] [--print]
+station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]
 ```
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
@@ -657,6 +657,11 @@ home names it and points at `--home`; several live instances require
 `--instance=<name>`; an instance with no recorded browser address points at
 its owning app; and a host with no browser opener says so instead of hanging.
 Without `--print`, success prints only the bare address.
+
+Use `--dev-ui-port` for an already running dev UI on IPv4 loopback. Before
+minting a link, the command checks that the proxy reaches the selected Station
+and that Station admits the exact origin. See
+[Use a dev UI with a running local Station](../guides/development.md#use-a-dev-ui-with-a-running-local-station).
 
 ### `triage`
 
