@@ -179,6 +179,18 @@ export interface ReposResult {
    * folder that is not a repository root, and when git could not be read.
    */
   workspaceStatus?: { branch: string; uncommittedChanges: number };
+  /**
+   * `false` when this is the empty stand-in for a read that did not succeed,
+   * so "no repositories" can be told from "could not read". Absent on a real
+   * answer.
+   */
+  answered?: boolean;
+  /**
+   * True when the server said the folder does not exist
+   * (`409 folder-missing`, the form's slugless read). Implies
+   * `answered: false`.
+   */
+  folderMissing?: boolean;
 }
 
 /** Server answer to a branch checkout: the branch HEAD now names. */
@@ -272,7 +284,10 @@ export function useReposQuery(
         }path=${encodeURIComponent(workspace)}`,
       );
       const result = (await response.json()) as GitEnvelope<ReposResult>;
-      if (!result.success || !result.data) return empty;
+      if (!result.success || !result.data)
+        return result.code === 'folder-missing'
+          ? { ...empty, answered: false, folderMissing: true }
+          : { ...empty, answered: false };
       return result.data;
     },
     {
@@ -287,6 +302,8 @@ interface GitEnvelope<T> {
   success: boolean;
   data?: T;
   error?: string;
+  /** The server's machine code for a refusal, when it sent one. */
+  code?: string;
 }
 
 /**

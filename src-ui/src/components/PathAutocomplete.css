@@ -136,6 +136,14 @@
   text-transform: uppercase;
 }
 
+/* The Git tag is a word, not a code: sentence case in the UI font, outlined. */
+.path-autocomplete__badge--git {
+  border: 1px solid var(--border-primary);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .path-autocomplete__path {
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -146,6 +154,11 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A narrow field shows the whole path on more lines, not its first half. */
+  .path-autocomplete__path {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .path-autocomplete__dropdown {
     position: static;
     margin-top: 0.35rem;
@@ -164,6 +177,8 @@
 
 /* A Browse button with words in it sizes to them, at the same height. */
 .path-autocomplete__browse-btn--labelled {
+  color: var(--text-primary);
+  background: var(--bg-primary);
   inline-size: auto;
   min-block-size: 44px;
   padding-inline: var(--k-space-4);

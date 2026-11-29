@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   looksLikeGitUrl,
   normalizeWorkingDirectory,
-  repositoryNameFromUrl,
 } from '../components/modals/project-form-utils';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../utils/errorText';
@@ -13,14 +12,29 @@ import { useRepositoryAcquisition } from './useRepositoryAcquisition';
 type HostScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 type NewProjectModalState = ReturnType<typeof useNewProjectModalState>;
 
-/** Why a clone did not give the project a folder, in the person's words. */
+/**
+ * Why a clone did not give the project a folder, in the person's words. The
+ * server's record does not say why a clone failed, so the form does not
+ * guess: it says it could not clone, and Details carries the record.
+ */
 interface CloneFailure {
-  /** What the clone was of: the repository's name. */
-  name: string;
-  reason: string;
+  /** The one sentence about what happened. */
+  title: string;
+  /** The server's own sentence, when it gave one worth reading. */
+  reason?: string;
   /** What Details shows, for a person reporting the problem. */
   details: string[];
+  /**
+   * Whether the Station confirmed nothing was made. A refusal, a recorded
+   * failure and an operation it has no record of are confirmed; a request
+   * that went unanswered is not.
+   */
+  nothingCreated: boolean;
+  /** Try again starts a new clone rather than asking after the old one. */
+  startFresh: boolean;
 }
+
+const COULDNT_CLONE = "Station couldn't clone this repository.";
 
 /**
  * The clone behind New Project's "Clone from Git": one Create that clones the
@@ -31,12 +45,10 @@ interface CloneFailure {
 export function useNewProjectClone({
   state,
   scope,
-  stationName,
   createProject,
 }: {
   state: NewProjectModalState;
   scope: HostScope;
-  stationName: string;
   /** Makes the project once its folder is ready. */
   createProject: () => void;
 }) {
@@ -113,31 +125,48 @@ export function useNewProjectClone({
     setRepositoryAcquisition,
   ]);
 
+  // The Station has no record of an operation it was asked about: a 404 on
+  // the operation itself is its own confirmation that nothing was started.
+  const operationStatus = (acquisition.operation.error as { status?: unknown })
+    ?.status;
+  const operationAbsent = operationStatus === 404;
   const failure: CloneFailure | null = (() => {
     if (!active) return null;
-    const name =
-      repositoryNameFromUrl(draft.cloneUrl) ||
-      repositoryNameFromUrl(acquisition.failedRecord?.request.sourceUrl ?? '');
     const failedRecord = acquisition.failedRecord;
-    if (failedRecord) {
-      const hasRef = Boolean(failedRecord.request.sourceRef);
+    if (failedRecord)
       return {
-        name,
-        reason: `The server says this repository doesn't exist, or ${stationName}'s Git sign-in can't see it. Check the address${hasRef ? ', the branch or tag' : ''}, or sign in to that host on ${stationName}.`,
+        title: COULDNT_CLONE,
         details: [
           `Operation ${failedRecord.request.requestId}`,
           failedRecord.error ?? '',
         ].filter(Boolean),
+        nothingCreated: true,
+        startFresh: true,
       };
-    }
     if (acquisition.sourceFailure)
-      return { name, reason: acquisition.sourceFailure, details: [] };
-    if (acquisition.acquire.isError && acquisition.requestId)
       return {
-        name,
-        reason: userFacingErrorMessage(acquisition.acquire.error),
-        details: [`Operation ${acquisition.requestId}`],
+        title: COULDNT_CLONE,
+        reason: acquisition.sourceFailure,
+        details: [],
+        nothingCreated: true,
+        startFresh: true,
       };
+    if (acquisition.acquire.isError && acquisition.requestId)
+      return operationAbsent
+        ? {
+            title: COULDNT_CLONE,
+            reason: 'Station has no record of this clone.',
+            details: [`Operation ${acquisition.requestId}`],
+            nothingCreated: true,
+            startFresh: true,
+          }
+        : {
+            title: "Station couldn't confirm the clone started.",
+            reason: userFacingErrorMessage(acquisition.acquire.error),
+            details: [`Operation ${acquisition.requestId}`],
+            nothingCreated: false,
+            startFresh: false,
+          };
     return null;
   })();
 
@@ -165,10 +194,17 @@ export function useNewProjectClone({
       return;
     }
     setMalformed(false);
-    if (acquisition.requestId && acquisition.acquire.isError) {
+    if (
+      acquisition.requestId &&
+      acquisition.acquire.isError &&
+      failure &&
+      !failure.startFresh
+    ) {
       setCreatingId(acquisition.requestId);
       acquisition.retry();
     } else {
+      // A clone the Station has no record of is forgotten, not asked after.
+      if (acquisition.requestId) clear();
       setCreatingId(
         acquisition.begin({
           sourceUrl: draft.cloneUrl,
@@ -177,6 +213,15 @@ export function useNewProjectClone({
         }),
       );
     }
+  }
+
+  /** An address that is there and is not a Git URL: said before any request. */
+  const malformedUrl =
+    draft.cloneUrl.trim() !== '' && !looksLikeGitUrl(draft.cloneUrl);
+
+  /** Leaving the address field with a malformed one says so at once. */
+  function checkUrl() {
+    if (malformedUrl) setMalformed(true);
   }
 
   /** A change to the source ends any clone and failure that were about the old one. */
@@ -201,10 +246,12 @@ export function useNewProjectClone({
   return {
     acquisition,
     changeSource,
+    checkUrl,
     cloning,
     create,
     failure,
     malformed,
+    malformedUrl,
     /** True once a clone has produced the folder the project will use. */
     ready: adopted,
   };

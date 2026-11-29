@@ -228,7 +228,8 @@
        paint the Starter-layout card through the footer. Bind the panel to the
        overlay's definite content height; min-height:0 then lets the form's
        plain wrapper become the one bounded scrollport. */
-    height: min(100%, 52rem);
+    height: auto;
+    max-height: calc(100% - 2.5rem);
     min-height: 0;
     overflow: hidden;
     padding: 1.1rem;
@@ -266,12 +267,18 @@
     display: none;
   }
 
+  /* The foot hint takes its own line above Cancel and Create project. */
   .new-project-modal__actions {
     flex-wrap: wrap;
   }
   .new-project-modal__hint {
-    flex: 1 1 6rem;
+    flex: 0 0 100%;
     min-inline-size: 0;
+  }
+
+  /* The footer's primary is Try again on a phone; the block keeps the rest. */
+  .new-project-modal__try-again {
+    display: none;
   }
 }
 
@@ -282,10 +289,31 @@
 }
 
 .new-project-modal__options summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
   min-height: 44px;
   padding: var(--k-space-3) 0;
+  list-style: none;
   cursor: pointer;
-  color: var(--k-text-muted);
+  color: var(--k-text);
+  font-weight: 500;
+}
+.new-project-modal__options summary::-webkit-details-marker {
+  display: none;
+}
+/* A chevron that turns when the options are open. */
+.new-project-modal__options summary::before {
+  content: "";
+  flex: none;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.new-project-modal__options[open] > summary::before {
+  transform: rotate(45deg);
 }
 .new-project-modal__options summary:focus-visible {
   outline: 2px solid var(--k-focus);
@@ -297,7 +325,7 @@
 }
 
 .new-project-modal__name-input--derived {
-  background: var(--bg-secondary);
+  background: var(--bg-tertiary);
 }
 
 .new-project-modal__url-input,
@@ -324,6 +352,7 @@
 }
 
 .new-project-modal__options-hint {
+  color: var(--k-text-muted);
   font-weight: 400;
 }
 
@@ -352,12 +381,11 @@
   align-items: center;
   gap: var(--k-space-3);
 }
-.new-project-modal__clone-failure-details {
+/* Details sits at the right end of the actions and opens below them. */
+.new-project-modal__clone-failure-toggle {
   margin-inline-start: auto;
+  min-block-size: 44px;
   color: var(--k-text-muted);
-}
-.new-project-modal__clone-failure-details summary {
-  cursor: pointer;
 }
 .new-project-modal__clone-failure-details p {
   margin: var(--k-space-2) 0 0;
@@ -389,4 +417,5 @@
 }
 .new-project-modal__url-input[aria-invalid="true"] {
   border-color: var(--k-negative);
+  box-shadow: inset 0 0 0 1px var(--k-negative);
 }

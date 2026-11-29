@@ -1,5 +1,5 @@
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
-import { CheckGlyph } from '../icons/Glyph';
+import { CheckGlyph, FolderGlyph } from '../icons/Glyph';
 import { NewProjectDirectoryField } from './NewProjectFormFields';
 import { normalizeWorkingDirectory } from './project-form-utils';
 
@@ -10,7 +10,12 @@ function changeCount(count: number): string {
   return `${count} uncommitted ${count === 1 ? 'change' : 'changes'}`;
 }
 
-/** "A folder": the folder field, and what the server found in it. */
+/**
+ * "A folder": the folder field, and what the server found in it. The line
+ * under the field always answers once the path has settled: a repository
+ * root gets its branch and changes (with a check, from git's own answer);
+ * any other folder says so; a path that does not exist is a field error.
+ */
 export function NewProjectFolderSource({
   state,
   stationName,
@@ -18,13 +23,19 @@ export function NewProjectFolderSource({
   state: NewProjectModalState;
   stationName: string;
 }) {
-  const { draft, folder, submission } = state;
+  const { draft, submission } = state;
+  const { folder } = draft;
   return (
     <>
       <NewProjectDirectoryField
-        directory={draft.directory}
+        directory={draft.folderPath}
         stationName={stationName}
-        error={submission.directoryError}
+        error={
+          submission.directoryError ??
+          (folder.state === 'missing'
+            ? `That folder doesn't exist on ${stationName}`
+            : null)
+        }
         notice={submission.directoryNotice}
         onDirectoryChange={(directory) => {
           if (
@@ -34,11 +45,12 @@ export function NewProjectFolderSource({
             draft.setIconDisabled(false);
             draft.setShowIconChoices(false);
           }
+          draft.setFolderPath(directory);
           draft.setDirectory(directory);
           draft.setRepositoryAcquisition(null);
         }}
       />
-      {folder && (
+      {folder.state === 'repo' && (
         <p className="new-project-modal__detected" role="status">
           <CheckGlyph aria-hidden="true" />
           <span>
@@ -49,8 +61,16 @@ export function NewProjectFolderSource({
                 <code>{folder.branch}</code>
               </>
             )}
-            {folder.uncommittedChanges !== undefined &&
-              ` · ${changeCount(folder.uncommittedChanges)}`}
+            {` · ${changeCount(folder.uncommittedChanges)}`}
+          </span>
+        </p>
+      )}
+      {folder.state === 'plain' && (
+        <p className="new-project-modal__detected" role="status">
+          <FolderGlyph aria-hidden="true" />
+          <span>
+            Not a Git repository
+            {folder.nestedRepositories && ' · has Git repositories inside'}
           </span>
         </p>
       )}

@@ -12,7 +12,6 @@ import {
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useNewProjectDraft } from './useNewProjectDraft';
-import { useNewProjectFolderDetection } from './useNewProjectFolderDetection';
 import { useNewProjectSubmit } from './useNewProjectSubmit';
 
 interface ProjectsQueryResult {
@@ -51,7 +50,7 @@ function useCachedSlugConflictNotice(
   // Deliberately NOT `describeProjectSlugConflict`: that sentence states a
   // conflict as fact and names the free slug to move to. This one says only
   // what a possibly-stale cache can support.
-  return `A project called '${resolvedName}' may already exist. Station checks with the server when you create it.`;
+  return `A project called ${resolvedName} may already exist. Station checks with the server when you create it.`;
 }
 
 export function useNewProjectModalState(
@@ -82,11 +81,6 @@ export function useNewProjectModalState(
   // its own, wider gate (`useNewProjectFolderDetection`), because its answer
   // is the detection line shown under the folder field.
   const directoryLikelyExists = draft.directory.trim().endsWith('/');
-  const folder = useNewProjectFolderDetection({
-    enabled: isOpen && draft.source === 'folder',
-    normalizedDirectory: draft.normalizedDirectory,
-    partition,
-  });
   const iconCandidates = useProjectIconCandidatesQuery(
     draft.normalizedDirectory || undefined,
     { enabled: isOpen && directoryLikelyExists },
@@ -185,10 +179,11 @@ export function useNewProjectModalState(
     draft.setIconDisabled(pending.draft.iconDisabled ?? false);
     draft.setDescription(pending.draft.description ?? '');
     draft.setDirectory(pending.draft.workingDirectory ?? '');
+    draft.setFolderPath(pending.draft.workingDirectory ?? '');
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
   }, [isOpen, pending, partition, draft]);
 
-  return { apiBase, draft, folder, iconCandidates, nameAdvisory, submission };
+  return { apiBase, draft, iconCandidates, nameAdvisory, submission };
 }

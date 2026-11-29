@@ -28,12 +28,31 @@ function useSettledDirectory(
   return settled;
 }
 
+/** What the server said about the folder in the field. */
+export type FolderDetection =
+  /** No folder is chosen, or this source does not ask. */
+  | { state: 'idle' }
+  /** Still typing, or the question is out. Nothing is claimed. */
+  | { state: 'pending' }
+  /** A repository root: git itself answered with its branch and changes. */
+  | { state: 'repo'; branch: string; uncommittedChanges: number }
+  /** A folder that is not a repository root, and whether it holds some. */
+  | { state: 'plain'; nestedRepositories: boolean }
+  /** The server says there is no such folder. */
+  | { state: 'missing' }
+  /**
+   * The server could not answer, or named a repository it could not read:
+   * claim nothing about git, and do not stand in the way of naming.
+   */
+  | { state: 'unanswered' };
+
 /**
- * What the server found in the folder the person chose: whether it is a Git
- * repository, and if so its branch and how many files differ from the last
- * commit. Nothing is claimed for a folder that is not a repository root, and
- * nothing for a folder other than the one in the field: a paste-over leaves
- * the previous answer describing a path the field no longer holds.
+ * What the server found in the folder the person chose. The line about git
+ * is made only from git's own answer for a repository root; a `.git` entry
+ * the server could not read through git is not claimed as a repository. And
+ * nothing is claimed for a folder other than the one in the field: a
+ * paste-over leaves the previous answer describing a path the field no
+ * longer holds.
  */
 export function useNewProjectFolderDetection({
   enabled,
@@ -43,7 +62,7 @@ export function useNewProjectFolderDetection({
   enabled: boolean;
   normalizedDirectory: string;
   partition?: string;
-}) {
+}): FolderDetection {
   const settledDirectory = useSettledDirectory(
     normalizedDirectory,
     FOLDER_DETECTION_IDLE_MS,
@@ -53,16 +72,21 @@ export function useNewProjectFolderDetection({
     settledDirectory ? { workingDir: settledDirectory } : null,
     { enabled: enabled && looksLikeWorkspacePath(settledDirectory) },
   );
-  const current =
-    enabled &&
-    Boolean(normalizedDirectory) &&
-    settledDirectory === normalizedDirectory;
-  const data = current ? discovery.data : undefined;
-  if (!data?.workspaceIsRepo) return null;
-  const workspaceRoot = data.repos.find((repo) => repo.relativePath === '.');
-  const branch = data.workspaceStatus?.branch || workspaceRoot?.branch || '';
-  return {
-    branch,
-    uncommittedChanges: data.workspaceStatus?.uncommittedChanges,
-  };
+  if (!enabled || !normalizedDirectory) return { state: 'idle' };
+  if (settledDirectory !== normalizedDirectory) return { state: 'pending' };
+  if (discovery.isError) return { state: 'unanswered' };
+  const data = discovery.data;
+  if (!data) return { state: 'pending' };
+  if (data.folderMissing) return { state: 'missing' };
+  if (data.answered === false) return { state: 'unanswered' };
+  if (data.workspaceIsRepo) {
+    return data.workspaceStatus
+      ? {
+          state: 'repo',
+          branch: data.workspaceStatus.branch,
+          uncommittedChanges: data.workspaceStatus.uncommittedChanges,
+        }
+      : { state: 'unanswered' };
+  }
+  return { state: 'plain', nestedRepositories: data.repos.length > 0 };
 }

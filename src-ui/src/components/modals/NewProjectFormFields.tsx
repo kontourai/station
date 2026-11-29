@@ -134,7 +134,6 @@ export function NewProjectIdentityField({
           }`}
           type="text"
           value={name}
-          placeholder="My Project"
           required
           aria-invalid={nameConflict ? true : undefined}
           aria-describedby={nameConflict ? 'new-project-name-error' : undefined}

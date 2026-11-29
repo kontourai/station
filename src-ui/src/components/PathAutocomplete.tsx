@@ -626,7 +626,11 @@ export function PathAutocomplete({
                     {suggestion.label}
                   </span>
                   {suggestion.badge && (
-                    <span className="path-autocomplete__badge">
+                    <span
+                      className={`path-autocomplete__badge${
+                        gitTags ? ' path-autocomplete__badge--git' : ''
+                      }`}
+                    >
                       {suggestion.badge}
                     </span>
                   )}

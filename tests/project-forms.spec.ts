@@ -332,10 +332,10 @@ test.describe('Project forms', () => {
     await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp');
 
-    const nameInput = page.locator('input[placeholder="My Project"]');
+    const nameInput = page.locator('#new-project-name');
     await expect(nameInput).toHaveValue('Tmp');
 
-    await fillStable(page, 'input[placeholder="My Project"]', 'Launchpad');
+    await fillStable(page, '#new-project-name', 'Launchpad');
     await page
       .getByRole('button', { name: 'Create project', exact: true })
       .click();
@@ -592,7 +592,7 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
-      await page.getByPlaceholder('My Project').fill('Keyboard-safe project');
+      await page.locator('#new-project-name').fill('Keyboard-safe project');
       await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
@@ -601,7 +601,7 @@ test.describe('Project forms', () => {
       await expect(
         page.getByRole('button', { name: 'Browse all' }),
       ).toHaveCount(0);
-      await expect(page.getByPlaceholder('My Project')).toHaveValue(
+      await expect(page.locator('#new-project-name')).toHaveValue(
         'Keyboard-safe project',
       );
       await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
@@ -618,7 +618,7 @@ test.describe('Project forms', () => {
         expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
         );
-        await page.getByPlaceholder('My Project').click();
+        await page.locator('#new-project-name').click();
         await expect(option).toBeHidden();
       }
 
@@ -817,7 +817,7 @@ test.describe('Project forms', () => {
     await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp/');
     await expect(page.locator('.path-autocomplete__option')).toBeVisible();
-    await expect(page.locator('input[placeholder="My Project"]')).toHaveValue(
+    await expect(page.locator('#new-project-name')).toHaveValue(
       'Tmp',
     );
 

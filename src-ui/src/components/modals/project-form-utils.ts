@@ -1,5 +1,28 @@
+/** Words a folder or repository name writes in capitals. */
+const ACRONYM_SEGMENTS = new Set([
+  'api',
+  'cli',
+  'sdk',
+  'ui',
+  'ux',
+  'ai',
+  'ml',
+  'db',
+  'sql',
+  'css',
+  'html',
+  'http',
+  'json',
+  'url',
+  'id',
+  'aws',
+]);
+
 function titleCaseSegment(segment: string): string {
   if (!segment) return segment;
+  // A segment that already has a capital is how its author spelled it.
+  if (/[A-Z]/.test(segment)) return segment;
+  if (ACRONYM_SEGMENTS.has(segment)) return segment.toUpperCase();
   return segment.charAt(0).toUpperCase() + segment.slice(1);
 }
 

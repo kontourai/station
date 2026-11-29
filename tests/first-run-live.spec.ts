@@ -556,7 +556,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
       .locator('input[placeholder="~/code/my-project"]')
       .fill(projectFolder);
     await page
-      .locator('input[placeholder="My Project"]')
+      .locator('#new-project-name')
       .fill('Mobile Dogfood');
     await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
       'aria-pressed',

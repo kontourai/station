@@ -62,10 +62,12 @@ function resetPlatformProfile() {
 const authorityState = vi.hoisted(() => ({
   key: 'new-project-test-authority',
   recoveryKey: 'creating-account',
+  missing: false,
 }));
 beforeEach(() => {
   authorityState.key = 'new-project-test-authority';
   authorityState.recoveryKey = 'creating-account';
+  authorityState.missing = false;
 });
 
 const savedCreationFixture = vi.hoisted(() => ({
@@ -121,11 +123,14 @@ const repositoryFixture = vi.hoisted(() => ({
   mutate: vi.fn(),
   // What the Station has recorded for each clone it was asked to make.
   records: new Map<string, unknown>(),
+  // When set, asking after any clone operation answers with this status.
+  operationFails: null as number | null,
 }));
 beforeEach(() => {
   repositoryFixture.enabled = false;
   repositoryFixture.mutate.mockReset();
   repositoryFixture.records.clear();
+  repositoryFixture.operationFails = null;
 });
 
 const StationHttpError = vi.hoisted(
@@ -205,6 +210,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     const acquisition = new RegExp(
       '^http://localhost:3000/api/projects/repository-acquisitions/([^/?]+)$',
     ).exec(url);
+    if (acquisition && repositoryFixture.operationFails)
+      return new Response(
+        JSON.stringify({ success: false, error: 'Station is busy.' }),
+        { status: repositoryFixture.operationFails },
+      );
     if (acquisition) {
       const record = repositoryFixture.records.get(
         decodeURIComponent(acquisition[1] ?? ''),
@@ -286,6 +296,7 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3000' }),
   useHostRequestAuthorityScope: () => {
+    if (authorityState.missing) return undefined;
     const key = authorityState.key;
     return {
       apiBase: 'http://localhost:3000',
@@ -437,7 +448,7 @@ describe('NewProjectModal', () => {
       window.history.replaceState(null, '', formUrl);
       createProjectMock.mockResolvedValueOnce(created);
       const form = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      expect(screen.getByPlaceholderText('My Project')).toHaveProperty(
+      expect(screen.getByLabelText('Name')).toHaveProperty(
         'value',
         'Quarterly review',
       );
@@ -453,10 +464,7 @@ describe('NewProjectModal', () => {
       authorityState.key = 'different-account-activation';
       authorityState.recoveryKey = 'different-account';
       form.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-      expect(screen.getByPlaceholderText('My Project')).toHaveProperty(
-        'value',
-        '',
-      );
+      expect(screen.getByLabelText('Name')).toHaveProperty('value', '');
       expect(screen.queryByLabelText(/Project folder/)).toBeNull();
       expect(
         screen.getByRole('radio', { name: /^Start empty/ }),
@@ -465,11 +473,11 @@ describe('NewProjectModal', () => {
       authorityState.key = 'creating-account-fresh-activation';
       authorityState.recoveryKey = creatingAccount;
       form.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-      expect(screen.getByPlaceholderText('My Project')).toHaveProperty(
+      expect(screen.getByLabelText('Name')).toHaveProperty(
         'value',
         'Quarterly review',
       );
-      fireEvent.change(screen.getByPlaceholderText('My Project'), {
+      fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Quarterly plan' },
       });
       fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
@@ -633,9 +641,7 @@ describe('NewProjectModal', () => {
   test('real path mounting keeps initial name focus and preserves focus on the selected intent', () => {
     savedCreationFixture.realPath = true;
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    expect(document.activeElement).toBe(
-      screen.getByPlaceholderText('My Project'),
-    );
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
     const blank = screen.getByRole('radio', { name: /^Start empty/ });
     expect(blank).toHaveProperty('checked', true);
     const workspace = screen.getByRole('radio', {
@@ -721,7 +727,7 @@ describe('NewProjectModal', () => {
     setLayoutMock.mockReset();
     navigateMock.mockReset();
     onCloseMock.mockReset();
-    reposQueryState.data = undefined;
+    reposQueryState.data = { workspace: '', workspaceIsRepo: false, repos: [] };
     reposQueryState.isFetching = false;
     reposQueryState.isError = false;
     reposQueryState.refetch.mockReset();
@@ -802,6 +808,11 @@ describe('NewProjectModal', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/station/' },
     });
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Station',
+      ),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: /^Choose project icon/ }),
     );
@@ -1018,7 +1029,7 @@ describe('NewProjectModal', () => {
     createProjectMock.mockRejectedValueOnce(refusal);
 
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'My Project' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1087,9 +1098,9 @@ describe('NewProjectModal', () => {
         'Saved setup: Saved project. Station checks the same request before continuing.',
       );
       await waitFor(() =>
-        expect(
-          (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-        ).toBe('Saved project'),
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+          'Saved project',
+        ),
       );
       expect(
         (screen.getByLabelText(/Project folder/) as HTMLInputElement).value,
@@ -1168,16 +1179,14 @@ describe('NewProjectModal', () => {
     );
     const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
     await waitFor(() =>
-      expect(
-        (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-      ).toBe('Private A project'),
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Private A project',
+      ),
     );
     authorityState.key = 'account-b-epoch';
     authorityState.recoveryKey = 'account-b';
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    expect(
-      (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-    ).toBe('');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
     expect(screen.queryByLabelText(/Project folder/)).toBeNull();
     expect(
       (screen.getByLabelText(/Description/) as HTMLTextAreaElement).value,
@@ -1187,9 +1196,9 @@ describe('NewProjectModal', () => {
     authorityState.recoveryKey = 'creating-account';
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
     await waitFor(() =>
-      expect(
-        (screen.getByPlaceholderText('My Project') as HTMLInputElement).value,
-      ).toBe('Private A project'),
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Private A project',
+      ),
     );
     expect(
       (screen.getByLabelText(/Project folder/) as HTMLInputElement).value,
@@ -1199,9 +1208,7 @@ describe('NewProjectModal', () => {
   test('derives the project name from the working directory until edited', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseFolder();
-    const nameInput = screen.getByPlaceholderText(
-      'My Project',
-    ) as HTMLInputElement;
+    const nameInput = screen.getByLabelText('Name') as HTMLInputElement;
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/launch-pad' },
     });
@@ -1239,7 +1246,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     setProjectMock.mockReset();
     setLayoutMock.mockReset();
     onCloseMock.mockReset();
-    reposQueryState.data = undefined;
+    reposQueryState.data = { workspace: '', workspaceIsRepo: false, repos: [] };
     reposQueryState.isFetching = false;
     reposQueryState.isError = false;
     reposQueryState.refetch.mockReset();
@@ -1268,14 +1275,14 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsQueryState.data = auditAlphaProjects;
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
 
     // Cache-only: a warning the user can proceed past, never a veto.
     const advisory = await screen.findByRole('status');
     expect(advisory.textContent).toBe(
-      "A project called 'Audit Alpha' may already exist. Station checks with the server when you create it.",
+      'A project called Audit Alpha may already exist. Station checks with the server when you create it.',
     );
     expect(screen.queryByRole('alert')).toBeNull();
     const create = screen.getByRole('button', {
@@ -1294,9 +1301,9 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // The old 409 sentence, which described storage rather than the name.
     expect(alert.textContent).not.toContain('storage changed');
     expect(
-      (
-        screen.getByPlaceholderText('My Project') as HTMLInputElement
-      ).getAttribute('aria-invalid'),
+      (screen.getByLabelText('Name') as HTMLInputElement).getAttribute(
+        'aria-invalid',
+      ),
     ).toBe('true');
     expect(projectsRefetchMock).toHaveBeenCalled();
     expect(createProjectMock).not.toHaveBeenCalled();
@@ -1324,7 +1331,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsRefetchMock.mockResolvedValue({ data: [] });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     expect(await screen.findByRole('status')).toBeTruthy();
@@ -1344,7 +1351,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsRefetchMock.mockRejectedValue(new Error('offline'));
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1357,7 +1364,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsRefetchMock.mockResolvedValue({ data: undefined });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1369,13 +1376,13 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsQueryState.data = [{ slug: 'audit-alpha', name: 'Audit Alpha' }];
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Beta' },
     });
 
@@ -1394,7 +1401,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     projectsQueryState.isSuccess = false;
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
 
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
 
@@ -1421,7 +1428,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/definitely/not/a/real/dir-audit' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1450,7 +1457,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/definitely/not/a/real/dir-audit' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1477,7 +1484,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/unanswered' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1520,7 +1527,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/audit-loaded-host' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1555,7 +1562,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/audit-busy' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1588,7 +1595,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/tmp/slow' },
     });
-    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+    fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -1640,7 +1647,7 @@ describe('NewProjectModal: one question, three sources', () => {
     setLayoutMock.mockReset();
     navigateMock.mockReset();
     onCloseMock.mockReset();
-    reposQueryState.data = undefined;
+    reposQueryState.data = { workspace: '', workspaceIsRepo: false, repos: [] };
     reposQueryState.isFetching = false;
     reposQueryState.isError = false;
     iconCandidatesState.data = [];
@@ -1739,9 +1746,14 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.queryByText(/Starter layout/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Browse all' })).toBeNull();
     expect(availableLayoutsQueryMock).not.toHaveBeenCalled();
+    // A project made now opens its Overview; the Chats and Tasks tabs are
+    // slice 3.3's, and the hint says only what is true today.
+    expect(screen.getByText("Opens the project's Overview")).toBeTruthy();
+    expect(screen.queryByText(/ready to chat/)).toBeNull();
+    // An empty required field with a sample value in it reads as a value.
     expect(
-      screen.getByText('Opens ready to chat, with a Tasks board'),
-    ).toBeTruthy();
+      screen.getByLabelText('Name').getAttribute('placeholder'),
+    ).toBeNull();
     // More options holds the description and where the project runs, and the
     // old "Default environment" is the Home page's "Runs on".
     fireEvent.click(screen.getByText('More options', { exact: false }));
@@ -1844,13 +1856,13 @@ describe('NewProjectModal: one question, three sources', () => {
     );
   });
 
-  test('a folder that is not a repository claims nothing about git', async () => {
+  test('a folder that is not a repository says so, and says when it holds some', async () => {
     reposQueryState.data = {
       workspace: '/code/notes',
       workspaceIsRepo: false,
       repos: [],
     };
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/code/notes' },
@@ -1860,9 +1872,111 @@ describe('NewProjectModal: one question, three sources', () => {
         'Notes',
       ),
     );
-    // Give the settled lookup its turn before asserting nothing appeared.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.getByRole('status').textContent).toBe('Not a Git repository');
+    expect(screen.queryByText(/Git repository ·/)).toBeNull();
+
+    reposQueryState.data = {
+      workspace: '/code/work',
+      workspaceIsRepo: false,
+      repos: [
+        { root: '/code/work/a', name: 'a', relativePath: 'a', branch: 'main' },
+      ],
+    };
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/work' },
+    });
+    view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'Not a Git repository · has Git repositories inside',
+      ),
+    );
+  });
+
+  test('a path that does not exist is a field error and leaves the name empty', async () => {
+    reposQueryState.data = {
+      workspace: '/code/nope',
+      workspaceIsRepo: false,
+      repos: [],
+      answered: false,
+      folderMissing: true,
+    };
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/nope' },
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That folder doesn't exist on Kontour Station",
+    );
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+    expect(createProjectButton()).toHaveProperty('disabled', true);
+  });
+
+  test('a repository root git could not read is not called a repository, and does not stop naming', async () => {
+    // The server saw a .git entry but git gave no branch or count.
+    reposQueryState.data = {
+      workspace: '/code/odd',
+      workspaceIsRepo: true,
+      repos: [
+        { root: '/code/odd', name: 'odd', relativePath: '.', branch: '' },
+      ],
+    };
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/odd' },
+    });
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Odd',
+      ),
+    );
     expect(screen.queryByText(/Git repository/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('a half-typed folder does not name the project until the server has answered', async () => {
+    reposQueryState.data = undefined;
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/marketing-si' },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+  });
+
+  test('A folder keeps its typed path when the source is changed and changed back', () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/delivery-notes' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+    expect(screen.queryByLabelText('Project folder')).toBeNull();
+    chooseFolder();
+    expect(screen.getByLabelText('Project folder')).toHaveProperty(
+      'value',
+      '/code/delivery-notes',
+    );
+  });
+
+  test('Start empty submits no folder even after A folder was filled in', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/delivery-notes' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Plain' },
+    });
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(
+      createProjectMock.mock.calls[0]?.[0].workingDirectory,
+    ).toBeUndefined();
   });
 
   test('Clone from Git offers GitHub, GitLab and URL, and never says provider', () => {
@@ -1949,7 +2063,7 @@ describe('NewProjectModal: one question, three sources', () => {
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-      'Notes Api',
+      'Notes API',
     );
     expect(
       screen.getByText('Taken from the repository name until you edit it.'),
@@ -1964,7 +2078,7 @@ describe('NewProjectModal: one question, three sources', () => {
     const requestId = startedClone?.requestId;
     expect(requestId).toBeTruthy();
     expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
-      name: 'Notes Api',
+      name: 'Notes API',
       workingDirectory: '/work/notes-api',
       repositoryAcquisitionId: requestId,
     });
@@ -1984,12 +2098,11 @@ describe('NewProjectModal: one question, three sources', () => {
 
     fireEvent.click(createProjectButton());
 
-    await screen.findByText("Couldn't clone notes-api");
-    expect(
-      screen.getByText(
-        "The server says this repository doesn't exist, or Kontour Station's Git sign-in can't see it. Check the address, or sign in to that host on Kontour Station.",
-      ),
-    ).toBeTruthy();
+    await screen.findByText("Station couldn't clone this repository.");
+    // The record does not say why, so the form does not guess: not that the
+    // repository is missing, and not that a sign-in is at fault.
+    expect(screen.queryByText(/doesn't exist/)).toBeNull();
+    expect(screen.queryByText(/sign-in/)).toBeNull();
     // The form is still the form: the URL is where it was, with the reason
     // attached to it, not replaced by an operation.
     expect(screen.getByLabelText('Repository URL')).toHaveProperty(
@@ -2028,7 +2141,7 @@ describe('NewProjectModal: one question, three sources', () => {
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
     fireEvent.click(createProjectButton());
-    await screen.findByText("Couldn't clone notes-api");
+    await screen.findByText("Station couldn't clone this repository.");
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
@@ -2039,7 +2152,9 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
       workingDirectory: '/work/notes-api',
     });
-    expect(screen.queryByText("Couldn't clone notes-api")).toBeNull();
+    expect(
+      screen.queryByText("Station couldn't clone this repository."),
+    ).toBeNull();
   });
 
   test('a source the Station refuses shows its sentence beside the URL', async () => {
@@ -2058,7 +2173,9 @@ describe('NewProjectModal: one question, three sources', () => {
     await screen.findByText(
       'Use an HTTPS or SSH repository URL, or an absolute path to a local mirror.',
     );
-    expect(screen.getByText("Couldn't clone notes-api")).toBeTruthy();
+    expect(
+      screen.getByText("Station couldn't clone this repository."),
+    ).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
     expect(
       screen.getByText('Nothing was created. Fix the address and try again.'),
@@ -2071,7 +2188,7 @@ describe('NewProjectModal: one question, three sources', () => {
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
     fireEvent.click(createProjectButton());
-    await screen.findByText("Couldn't clone notes-api");
+    await screen.findByText("Station couldn't clone this repository.");
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Use a folder instead' }),
@@ -2082,7 +2199,9 @@ describe('NewProjectModal: one question, three sources', () => {
       true,
     );
     expect(screen.getByLabelText('Project folder')).toBeTruthy();
-    expect(screen.queryByText("Couldn't clone notes-api")).toBeNull();
+    expect(
+      screen.queryByText("Station couldn't clone this repository."),
+    ).toBeNull();
     expect(createProjectButton()).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
   });
@@ -2093,12 +2212,269 @@ describe('NewProjectModal: one question, three sources', () => {
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
     fireEvent.click(createProjectButton());
-    await screen.findByText("Couldn't clone notes-api");
+    await screen.findByText("Station couldn't clone this repository.");
 
     typeCloneUrl('https://git.example.com/acme/notes-api2.git');
 
-    expect(screen.queryByText("Couldn't clone notes-api")).toBeNull();
+    expect(
+      screen.queryByText("Station couldn't clone this repository."),
+    ).toBeNull();
     expect(screen.queryByText(/Nothing was created/)).toBeNull();
     expect(createProjectButton()).toBeTruthy();
+  });
+
+  test('an unanswered clone request is not called nothing-created, and Try again asks after the same operation', async () => {
+    repositoryFixture.operationFails = 500;
+    repositoryFixture.mutate.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Unable to confirm whether repository setup started.',
+          }),
+          { status: 503 },
+        ),
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+
+    await screen.findByText("Station couldn't confirm the clone started.");
+    expect(screen.queryByText(/Nothing was created/)).toBeNull();
+    expect(
+      screen.getByText(
+        "Station couldn't confirm whether the clone started. Try again to check.",
+      ),
+    ).toBeTruthy();
+    const firstId = (
+      repositoryFixture.mutate.mock.calls[0]?.[3] as { requestId: string }
+    ).requestId;
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
+    );
+
+    await waitFor(() =>
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(2),
+    );
+    // It asks the Station to run the SAME operation again, not to start another.
+    expect(String(repositoryFixture.mutate.mock.calls[1]?.[0])).toContain(
+      `/${firstId}/retry`,
+    );
+  });
+
+  test('a clone the Station has no record of is confirmed absent, and Try again starts a fresh one', async () => {
+    repositoryFixture.mutate
+      .mockImplementationOnce(
+        async () =>
+          new Response(
+            JSON.stringify({
+              success: false,
+              error: 'Unable to confirm whether repository setup started.',
+            }),
+            { status: 503 },
+          ),
+      )
+      .mockImplementationOnce(
+        async (
+          _u: string,
+          _m: string,
+          _o: unknown,
+          body: { requestId: string },
+        ) => {
+          const record = {
+            request: body,
+            phase: 'ready',
+            checkoutPath: '/work/notes-api',
+            workingDirectory: '/work/notes-api',
+            resolvedCommit: 'b'.repeat(40),
+          };
+          repositoryFixture.records.set(body.requestId, record);
+          return new Response(JSON.stringify({ success: true, data: record }));
+        },
+      );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+
+    // The operation question comes back 404: the Station never recorded it.
+    await screen.findByText('Station has no record of this clone.');
+    expect(
+      screen.getByText('Nothing was created. Fix the address and try again.'),
+    ).toBeTruthy();
+    const firstId = (
+      repositoryFixture.mutate.mock.calls[0]?.[3] as { requestId: string }
+    ).requestId;
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
+    );
+
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    const second = repositoryFixture.mutate.mock.calls[1];
+    expect(String(second?.[0])).not.toContain('/retry');
+    expect((second?.[3] as { requestId: string }).requestId).not.toBe(firstId);
+  });
+
+  test.each([':', 'github.com owner repo'])(
+    'a malformed address (%j) says so when the field is left, with no name to go with it',
+    async (address) => {
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl(address);
+      // No project name is taken from something that is not an address.
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        '',
+      );
+
+      fireEvent.blur(screen.getByLabelText('Repository URL'));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        "That doesn't look like a Git URL",
+      );
+      expect(
+        screen
+          .getByLabelText('Repository URL')
+          .getAttribute('aria-describedby'),
+      ).toBeTruthy();
+      // And Create is not a dead button: it answers with the same message.
+      expect(createProjectButton()).toHaveProperty('disabled', false);
+      expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+      expect(createProjectMock).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a malformed address is reported by Create even if the field was never left', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl(':');
+
+    fireEvent.click(createProjectButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That doesn't look like a Git URL",
+    );
+    expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+  });
+
+  test('the failed address is linked to its reason', async () => {
+    stationClones({ kind: 'failed' });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText("Station couldn't clone this repository.");
+
+    const described = screen
+      .getByLabelText('Repository URL')
+      .getAttribute('aria-describedby');
+    expect(described).toBeTruthy();
+    expect(document.getElementById(described ?? '')?.textContent).toContain(
+      "Station couldn't clone this repository.",
+    );
+  });
+
+  test('Details is a button that opens the operation below the actions', async () => {
+    stationClones({ kind: 'failed' });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText("Station couldn't clone this repository.");
+
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(/^Operation /)).toBeNull();
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/^Operation /)).toBeTruthy();
+    // The server's own record is there for whoever reports it.
+    expect(screen.getByText(/Repository acquisition failed/)).toBeTruthy();
+  });
+
+  test('while a clone runs the foot hint says to keep the window open', async () => {
+    repositoryFixture.mutate.mockImplementation(() => new Promise(() => {}));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+
+    fireEvent.click(createProjectButton());
+
+    expect(
+      await screen.findByText(
+        'Keep this window open until the clone finishes.',
+      ),
+    ).toBeTruthy();
+    expect(createProjectButton().getAttribute('aria-busy')).toBe('true');
+  });
+
+  test('picking a project for a draft opens nothing, so its foot says nothing about what opens', () => {
+    render(
+      <NewProjectModal isOpen onClose={onCloseMock} onCreated={vi.fn()} />,
+    );
+    expect(screen.queryByText(/Opens the project/)).toBeNull();
+    expect(screen.queryByText(/ready to chat/)).toBeNull();
+  });
+
+  test.each(['Start empty', 'A folder', 'Clone from Git'])(
+    'a new draft started with %s never shows layout or starter words',
+    (title) => {
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      fireEvent.click(
+        screen.getByRole('radio', { name: new RegExp(`^${title}`) }),
+      );
+      fireEvent.click(screen.getByText('More options', { exact: false }));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.textContent).not.toMatch(/layout|starter|Browse all/i);
+    },
+  );
+
+  describe('a client that cannot choose a folder on the Station', () => {
+    beforeEach(() => {
+      platformProfileState.profile = {
+        ...platformProfileState.profile,
+        isTauri: true,
+        isMobile: true,
+        target: 'android',
+      };
+    });
+
+    test('is not offered a folder after a failed clone either', async () => {
+      stationClones({ kind: 'failed' });
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      fireEvent.click(createProjectButton());
+      await screen.findByText("Station couldn't clone this repository.");
+
+      expect(
+        screen.queryByRole('button', { name: 'Use a folder instead' }),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy();
+      expect(screen.queryByLabelText(/Project folder/)).toBeNull();
+    });
+
+    test('starts empty when a folder was prefilled or restored', () => {
+      window.history.pushState({}, '', '/projects/new?directory=/code/x');
+      try {
+        render(<NewProjectModal isOpen onClose={onCloseMock} />);
+        expect(screen.queryByLabelText(/Project folder/)).toBeNull();
+        expect(
+          screen.getByRole('radio', { name: /^Start empty/ }),
+        ).toHaveProperty('checked', true);
+      } finally {
+        window.history.pushState({}, '', '/');
+      }
+    });
+
+    test('is not asked where the work lives when it can neither choose a folder nor clone', () => {
+      authorityState.missing = true;
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      expect(screen.queryByText('Where does the work live?')).toBeNull();
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.getByLabelText('Name')).toBeTruthy();
+    });
   });
 });

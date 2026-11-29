@@ -111,7 +111,28 @@ describe('clone source handling', () => {
       inferProjectNameFromRepositoryUrl(
         'https://github.com/acme/notes-api.git',
       ),
-    ).toBe('Notes Api');
+    ).toBe('Notes API');
     expect(inferProjectNameFromRepositoryUrl('')).toBe('');
+  });
+});
+
+describe('names taken from a folder or a repository', () => {
+  test.each([
+    ['/code/notes-api', 'Notes API'],
+    ['/code/billing_api', 'Billing API'],
+    ['/code/NotesAPI', 'NotesAPI'],
+    ['/code/marketing-site', 'Marketing Site'],
+    ['/code/web-ui-kit', 'Web UI Kit'],
+    ['/code/aws-sdk-cli', 'AWS SDK CLI'],
+    ['/code/my-iPhone-app', 'My iPhone App'],
+    ['/code/rapid-fire', 'Rapid Fire'],
+  ])('%s is named %s', (path, name) => {
+    expect(inferProjectNameFromPath(path)).toBe(name);
+  });
+
+  test('a repository is named the same way as a folder', () => {
+    expect(
+      inferProjectNameFromRepositoryUrl('git@github.com:acme/billing_api.git'),
+    ).toBe('Billing API');
   });
 });

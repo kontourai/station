@@ -437,7 +437,7 @@ test.describe('Project lifecycle', () => {
     await expect(prompt).toHaveValue('Keep this first message');
 
     await chooseProject();
-    await dialog.getByPlaceholder('My Project').fill('Draft Project');
+    await dialog.locator('#new-project-name').fill('Draft Project');
     const create = dialog.getByRole('button', {
       name: 'Create project',
       exact: true,

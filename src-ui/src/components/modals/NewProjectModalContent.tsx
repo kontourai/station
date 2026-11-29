@@ -1,4 +1,4 @@
-import { type RefObject, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -270,7 +270,25 @@ function NewProjectDetails({
     <NewProjectIdentityInput state={state} inputRef={nameRef} hint={hint} />
   );
 
+  // A source this client cannot use is not the source: a restored or
+  // prefilled draft falls back to Start empty, as the chooser would.
+  const folderUsable = offerFolder;
+  const cloneUsable = scope !== null;
+  const { setSource } = draft;
+  useEffect(() => {
+    if (
+      (source === 'folder' && !folderUsable) ||
+      (source === 'clone' && !cloneUsable)
+    )
+      setSource('empty');
+  }, [source, folderUsable, cloneUsable, setSource]);
+
   function choose(next: NewProjectSource) {
+    if (
+      (next === 'folder' && !folderUsable) ||
+      (next === 'clone' && !cloneUsable)
+    )
+      return;
     setPicked(true);
     if (next === source) return;
     // An empty project has no folder or URL to take a name from, so the one
@@ -281,7 +299,11 @@ function NewProjectDetails({
     }
     draft.setSource(next);
     draft.setStartIntent(next === 'empty' ? 'blank' : 'workspace');
-    draft.setDirectory('');
+    // The project is made in the folder that was typed (A folder), in the
+    // finished clone (Clone from Git, which sets it when the clone is done) or
+    // nowhere in particular (Start empty). The typed folder is kept either
+    // way, so coming back to A folder finds it.
+    draft.setDirectory(next === 'folder' ? draft.folderPath : '');
     draft.setRepositoryAcquisition(null);
     draft.setIcon('');
     draft.setIconDisabled(false);
@@ -292,14 +314,16 @@ function NewProjectDetails({
   return (
     <>
       {source === 'empty' && identity}
-      <NewProjectSourceChoice
-        value={source}
-        stationName={stationName}
-        offerFolder={offerFolder}
-        offerClone={scope !== null}
-        compact={picked}
-        onChange={choose}
-      />
+      {(folderUsable || cloneUsable) && (
+        <NewProjectSourceChoice
+          value={source}
+          stationName={stationName}
+          offerFolder={folderUsable}
+          offerClone={cloneUsable}
+          compact={picked}
+          onChange={choose}
+        />
+      )}
       {source === 'folder' && (
         <NewProjectFolderSource state={state} stationName={stationName} />
       )}
@@ -308,7 +332,7 @@ function NewProjectDetails({
           state={state}
           clone={clone}
           scope={scope}
-          onUseFolder={() => choose('folder')}
+          onUseFolder={folderUsable ? () => choose('folder') : undefined}
         />
       )}
       {source !== 'empty' && identity}
@@ -359,16 +383,26 @@ function NewProjectForm({
   if (!saved) {
     if (failed)
       hint = {
-        text: 'Nothing was created. Fix the address and try again.',
+        text: clone?.failure?.nothingCreated
+          ? 'Nothing was created. Fix the address and try again.'
+          : "Station couldn't confirm whether the clone started. Try again to check.",
         plain: true,
+      };
+    else if (clone?.cloning)
+      hint = {
+        text: 'Keep this window open until the clone finishes.',
+        plain: false,
       };
     else if (draft.source === 'folder')
       hint = {
         text: 'Station works in this folder. Nothing is moved or copied.',
         plain: false,
       };
-    else
-      hint = { text: 'Opens ready to chat, with a Tasks board', plain: false };
+    // Until the Chats and Tasks tabs arrive (slice 3.3) a new project opens
+    // its Overview. Picking a project for a draft opens nothing, so says so
+    // nowhere.
+    else if (!selectForDraft)
+      hint = { text: "Opens the project's Overview", plain: false };
   }
   const label = submission.canOpenCreatedProject
     ? selectForDraft
@@ -385,9 +419,18 @@ function NewProjectForm({
   return (
     <form
       className="new-project-modal__form"
+      // Create is disabled until the form can be submitted; the browser's own
+      // "required" bubble would also stop a malformed address from reaching
+      // the message that explains it.
+      noValidate
       onSubmit={(event) => {
         if (needsFolder || needsUrl || clone?.cloning) {
           event.preventDefault();
+          return;
+        }
+        if (cloning && clone && !saved && clone.malformedUrl) {
+          event.preventDefault();
+          clone.create();
           return;
         }
         if (cloning && clone && !saved) {
@@ -457,7 +500,12 @@ function NewProjectForm({
       </div>
       <NewProjectFormActions
         canSubmit={
-          canSubmit && !needsFolder && !needsUrl && !(clone?.cloning ?? false)
+          // A malformed address stays reachable with no name to go with it, so
+          // its error can be shown instead of a button that does nothing.
+          (canSubmit || (cloning && !saved && Boolean(clone?.malformedUrl))) &&
+          !needsFolder &&
+          !needsUrl &&
+          !(clone?.cloning ?? false)
         }
         hasCreatedProject={submission.hasCreatedProject}
         hasRecoveryIntent={submission.hasRecoveryIntent}
@@ -483,11 +531,9 @@ function NewProjectFormWithClone({
   scope: Scope;
 }) {
   const formSubmit = useNewProjectFormSubmit(props.state);
-  const stationName = useActiveStationName() ?? 'the connected Station';
   const clone = useNewProjectClone({
     state: props.state,
     scope,
-    stationName,
     createProject: () => formSubmit.submit(NO_EVENT),
   });
   return (

@@ -442,7 +442,7 @@ test.describe('core journey accessibility gate', () => {
     await mockCoreApp(page);
     await page.goto(`/projects/${project.slug}`);
     await page.getByRole('button', { name: 'New Project' }).click();
-    const name = page.getByPlaceholder('My Project');
+    const name = page.locator('#new-project-name');
     const close = page.getByRole('button', { name: 'Close new project' });
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)

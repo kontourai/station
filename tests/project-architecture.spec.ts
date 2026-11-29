@@ -594,7 +594,7 @@ test.describe('Project Navigation', () => {
   test('new project form renders', async ({ page }) => {
     await page.getByRole('button', { name: /New Project/ }).click();
     await expect(page).toHaveURL(/\/projects\/new/);
-    await expect(page.getByPlaceholder('My Project')).toBeVisible({
+    await expect(page.locator('#new-project-name')).toBeVisible({
       timeout: 5000,
     });
     await expect(
@@ -606,13 +606,13 @@ test.describe('Project Navigation', () => {
     page,
   }) => {
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Delivery notes');
+    await page.locator('#new-project-name').fill('Delivery notes');
     await page.getByRole('radio', { name: /^A folder/ }).check();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/delivery-notes');
     await page.getByRole('radio', { name: /^Start empty/ }).check();
-    await expect(page.getByPlaceholder('My Project')).toHaveValue(
+    await expect(page.locator('#new-project-name')).toHaveValue(
       'Delivery notes',
     );
     await page.getByRole('radio', { name: /^A folder/ }).check();
