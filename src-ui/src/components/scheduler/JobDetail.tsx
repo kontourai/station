@@ -20,6 +20,7 @@ import {
 } from '../icons/Glyph';
 import { Empty, SkeletonBlock } from '../state';
 import { jobLabel } from './jobName';
+import './JobDetail.css';
 
 /**
  * `RunStatus` is a 7-member tri-state, not a boolean: only `completed` is a
@@ -68,6 +69,16 @@ function runStatusVisual(status: RunStatus): {
       return { tone: 'attention', label: String(unhandled) };
     }
   }
+}
+
+/** A run's occurrence: its log id without the attempt suffix. */
+function occurrenceOf(run: RunSummary): string {
+  const logId =
+    typeof run.metadata?.legacyLogId === 'string'
+      ? run.metadata.legacyLogId
+      : run.runId;
+  const suffix = `-${run.attempt}`;
+  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
 }
 
 /** The shared sentence form ("5m ago"); "never" before a first run. */
@@ -176,12 +187,21 @@ export function JobDetail({
     } catch {
       // An undecodable link names no run.
     }
-    return reversedRuns.find(
+    const named = reversedRuns.find(
       (run) =>
         run.runId === autoOpenRun ||
         run.metadata?.legacyLogId === logId ||
         run.outputRef?.artifactId === logId,
-    )?.runId;
+    );
+    if (!named) return undefined;
+    // A retry's attempts share one occurrence, and the link lands on the
+    // newest of them: the scheduler gives them the same start time, so the
+    // attempt number decides.
+    const occurrence = occurrenceOf(named);
+    return reversedRuns
+      .filter((run) => occurrenceOf(run) === occurrence)
+      .reduce((best, run) => (run.attempt > best.attempt ? run : best), named)
+      .runId;
   }, [autoOpenRun, reversedRuns]);
 
   useEffect(() => {
@@ -375,17 +395,16 @@ export function JobDetail({
                     : ''}
                 </td>
                 <td>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     onClick={() => handleViewOutput(i)}
                     disabled={
                       (!r.outputRef && !r.failureMessage) ||
                       (fetchOutput.isPending && viewIdx === i)
                     }
-                    className="schedule__action-btn"
                   >
                     Output
-                  </button>
+                  </Button>
                 </td>
               </tr>
             );

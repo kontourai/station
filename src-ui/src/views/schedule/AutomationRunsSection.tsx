@@ -110,12 +110,7 @@ function RunRow({
                 : void destinations.openTask(row)
             }
           >
-            <span className="automation-page__run-label">
-              {destination.label}
-            </span>
-            <span className="automation-page__run-chevron" aria-hidden="true">
-              ›
-            </span>
+            {destination.label}
           </Button>
         ) : null}
       </span>

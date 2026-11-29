@@ -661,6 +661,52 @@ describe('the log and the strip', () => {
     );
   });
 
+  test('a file-output automation’s link to a retried run focuses the newest attempt, by either id', async () => {
+    state.jobs = [job({ target: undefined })];
+    const outputOf = (id: string) => ({
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: id,
+      kind: 'output',
+    });
+    // The same start for both attempts, as the scheduler writes them.
+    const start = day(5);
+    state.runs = [
+      attempt(
+        'f1',
+        1,
+        start,
+        {
+          status: 'failed',
+          failureMessage: 'first try',
+          outputRef: outputOf('f1-1'),
+        },
+        { runTarget: undefined },
+      ),
+      attempt(
+        'f1',
+        2,
+        start,
+        { status: 'completed', outputRef: outputOf('f1-2') },
+        { runTarget: undefined },
+      ),
+    ];
+    for (const link of [
+      encodeURIComponent('schedule:built-in:digest:f1-1'),
+      'f1-1',
+    ]) {
+      window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+      const { unmount } = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:f1-2',
+        ),
+      );
+      unmount();
+    }
+  });
+
   test('does not say there are no runs until a fresh read has answered', () => {
     state.runs = [];
     state.fetched = false;

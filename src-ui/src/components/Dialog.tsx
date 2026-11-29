@@ -1,10 +1,39 @@
-import { type ReactNode, type RefObject, useId } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
   type ResponsiveDialogSurfaceProps,
   ResponsiveSurfaceActions,
 } from './ResponsiveDialogSurface';
+
+/**
+ * Whether the element's content overflows it. The dialog body is a keyboard
+ * stop only while there is something to scroll: a short confirmation has
+ * nothing to scroll, so the Tab order is its own controls.
+ */
+function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () =>
+      setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const child of Array.from(element.children)) observer.observe(child);
+    return () => observer.disconnect();
+  });
+  return overflows;
+}
 
 interface DialogProps {
   open?: boolean;
@@ -106,6 +135,8 @@ export function Dialog({
   hideClose = false,
 }: DialogProps) {
   const titleId = useId();
+  const bodyRef = useRef<HTMLElement>(null);
+  const bodyScrolls = useOverflows(bodyRef);
 
   return (
     <ResponsiveDialogSurface
@@ -135,10 +166,10 @@ export function Dialog({
         )}
       </div>
       <section
+        ref={bodyRef}
         className="station-dialog__body"
         aria-labelledby={titleId}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: Text-only scrollable content needs keyboard focus; the tool-result mobile accessibility journey covers this.
-        tabIndex={0}
+        tabIndex={bodyScrolls ? 0 : undefined}
       >
         {children}
       </section>

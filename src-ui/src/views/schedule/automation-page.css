@@ -80,7 +80,7 @@ p.automation-page__muted {
 
 .automation-page__next {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
   gap: var(--k-space-2);
   margin: var(--k-space-3) 0 0;
   padding: 0;
@@ -120,8 +120,14 @@ p.automation-page__muted {
   padding-bottom: var(--k-space-3);
 }
 
+/* The strip wraps rather than overflowing, and its cells shrink with the
+   viewport without a breakpoint. */
+.automation-strip--page {
+  flex-wrap: wrap;
+}
+
 .automation-strip--page .automations-strip__cell {
-  width: 1.25rem;
+  width: clamp(0.875rem, 3.4vw, 1.25rem);
   height: 1.75rem;
 }
 
@@ -132,11 +138,13 @@ p.automation-page__muted {
   border-top: 1px solid var(--k-line);
 }
 
+/* A run wraps by its own width: the date, the outcome and reason, then the
+   length and the link, on as many lines as the room needs. */
 .automation-page__run {
-  display: grid;
-  grid-template-columns: 1.5rem 12rem minmax(0, 1fr) 4.5rem 7rem;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--k-space-3);
+  gap: var(--k-space-1) var(--k-space-3);
   padding: var(--k-space-3) 0;
   border-bottom: 1px solid var(--k-line);
 }
@@ -152,7 +160,12 @@ p.automation-page__muted {
 
 .automation-page__run-glyph {
   display: inline-flex;
+  flex: 0 0 1.5rem;
   align-self: center;
+}
+
+.automation-page__run-when {
+  flex: 0 1 11rem;
 }
 
 .automation-page__run--worked .automation-page__run-glyph {
@@ -169,6 +182,7 @@ p.automation-page__muted {
 }
 
 .automation-page__run-what {
+  flex: 1 1 14rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -178,11 +192,14 @@ p.automation-page__muted {
 }
 
 .automation-page__run-length {
+  flex: 0 0 4rem;
   color: var(--k-text-muted);
   text-align: right;
 }
 
 .automation-page__run-link {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
   text-align: right;
 }
 
@@ -243,7 +260,7 @@ p.automation-page__muted {
 }
 
 /* A 44px touch area that does not change how the link looks. */
-.delete-automation__pause--touch::after {
+.delete-automation__pause::after {
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -269,75 +286,7 @@ p.automation-page__muted {
   margin-top: var(--k-space-1);
 }
 
-.automation-page__run-chevron {
-  display: none;
-}
-
 /* The notice sits above the cards with the page's own gap. */
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
-}
-
-/* ── Phone (set by the page from the shared mobile query, not a breakpoint) ── */
-
-.automation-page--compact .automations-strip__cell {
-  width: 0.875rem;
-  height: 1.5rem;
-}
-
-/* The run is one tap: the whole row opens its chat, with a chevron in place
-   of the words. */
-.automation-page--compact .automation-page__run {
-  position: relative;
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-  row-gap: var(--k-space-1);
-}
-
-.automation-page--compact .automation-page__run-glyph {
-  grid-row: 1;
-}
-
-.automation-page--compact .automation-page__run-when {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.automation-page--compact .automation-page__run-what {
-  grid-column: 2;
-  grid-row: 2;
-}
-
-.automation-page--compact .automation-page__run-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
-.automation-page--compact .automation-page__run-chevron {
-  display: inline;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-lg);
-}
-
-.automation-page--compact .automation-page__run-link {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  align-self: center;
-  text-align: right;
-}
-
-.automation-page--compact .automation-page__run-link .button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.automation-page--compact .automation-page__run-length {
-  display: none;
-}
-
-.automation-page--compact .automation-page__next {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }

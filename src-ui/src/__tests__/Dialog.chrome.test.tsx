@@ -38,6 +38,38 @@ describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
     expect(document.querySelector('.station-dialog__footer')).toBeTruthy();
   });
 
+  test('the body is a keyboard stop only while its content overflows', () => {
+    const sizes = { scrollHeight: 100, clientHeight: 400 };
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => sizes.scrollHeight);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => sizes.clientHeight);
+    try {
+      const view = render(
+        <Dialog title="Short" closeLabel="Close short" onClose={vi.fn()}>
+          <p>fits</p>
+        </Dialog>,
+      );
+      const body = () =>
+        document.querySelector('.station-dialog__body') as HTMLElement;
+      // Nothing to scroll: the body is not in the Tab order.
+      expect(body().hasAttribute('tabindex')).toBe(false);
+      sizes.scrollHeight = 900;
+      view.rerender(
+        <Dialog title="Short" closeLabel="Close short" onClose={vi.fn()}>
+          <p>fits</p>
+          <p>and then it grows</p>
+        </Dialog>,
+      );
+      expect(body().getAttribute('tabindex')).toBe('0');
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  });
+
   test('the title names the dialog for assistive tech', () => {
     render(
       <Dialog
