@@ -56,20 +56,19 @@ without adding a model API key:
    engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Blank workspace** creates an empty
+4. Choose **New Project** on Home. **Start empty** creates an empty
    Station-managed directory when your workspace mode allows it. Choose
-   **From a repository** to acquire a Git checkout or, on the Station host,
-   choose **Use an existing folder** to reuse one. For Git acquisition, open
-   **Start from a Git repository**. Choose **Git URL** to paste an HTTPS or
-   SSH URL, or use the **GitHub** or **GitLab** tile to browse with a signed-in
-   account on the Station host. Choose **Acquire
-   repository**, then **Use this checkout**. Station suggests a name until
-   you edit it. Creation rechecks the acquisition and retains its source and
-   exact commit. Station recommends **Coding** when the folder is a Git
-   workspace. Choose **Create** to open the Project, then add documents or
-   connected tools in **Files & connections**.
+   **A folder** to use one already on the Station host: Station fills the name
+   from the folder and says when it is a Git repository, on which branch and how
+   many changes are uncommitted. Choose **Clone from Git** to clone a repository:
+   pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
+   browse with a signed-in account on the Station host. Station suggests a name
+   until you edit it. Choose **Create project**: a clone runs first, and if it
+   fails the form stays open with the reason and **Try again**. Creation
+   rechecks the clone and retains its source and exact commit. Then add
+   documents or connected tools in **Files & connections**.
    Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation and starter. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station

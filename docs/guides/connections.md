@@ -1835,31 +1835,39 @@ binding and model. It does not edit the saved Agent.
 
 ## Start a Project from a repository
 
-In **New Project**, select **From a repository** and open **Start from a Git
-repository**. Enter the explicit HTTPS or SSH repository URL, and optionally choose a branch or tag and a
-repository-relative subdirectory such as `apps/web`. Choose
-**Acquire repository**, then **Use this checkout** to put the working copy into
-the Project draft. Station uses the repository name for an untouched name field.
-Create the Project and select its starter through the usual form. At creation,
-Station rechecks the checkout's origin, commit and unchanged files, then retains
-the acquisition source and exact commit on the Project. If files changed, Station
-preserves them and asks you to reacquire or deliberately choose the folder.
+In **New Project**, choose **Clone from Git**. Under **Clone from**, pick
+**URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
+**GitLab** to choose from the repositories your signed-in account lists. Under
+**More options**, optionally choose a branch or tag and a repository-relative
+subfolder such as `apps/web`. Station uses the repository name for an untouched
+name field. **Create project** clones the repository, then makes the Project in
+the clone; there is no separate acquire step. A URL that is plainly not an
+HTTPS or SSH address, an `scp`-style `user@host:path` address or an absolute
+local path is caught on the form with "That doesn't look like a Git URL" before
+any request. At creation, Station rechecks the checkout's origin, commit and
+unchanged files, then retains the acquisition source and exact commit on the
+Project. If files changed, Station preserves them and asks you to reacquire or
+deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported.
 If Station refuses the source or the clone fails, the form stays open with the
-reason under the URL. Correct the source and choose **Acquire repository**
-again; each attempt is a new acquisition.
+reason under the URL, **Try again**, **Use a folder instead** and **Details**
+(the operation id), and the footer says nothing was created. Correct the source
+and choose **Try again**; each attempt is a new acquisition. A refusal
+(HTTP 400) carries its own plain sentence; a clone that failed is recorded with a
+fixed sentence that cannot tell a missing repository from one the host's Git
+sign-in cannot see, so the form says both.
 Station verifies the clone's origin, resolves its commit and checks it out in
 detached state. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
 
-The **GitHub** and **GitLab** tiles in New Project and **Sources → Add a repository** list accessible public/private
+The **GitHub** and **GitLab** choices under **Clone from** in New Project and **Sources → Add a repository** list accessible public/private
 repositories through this host's signed-in `gh` or `glab` account. A page holds
-at most 30 entries and shows the observed account, visibility and default branch.
+at most 30 entries and shows each repository's visibility and default branch.
 Choose HTTPS or SSH explicitly; selection fills editable URL/ref fields using
 the provider's returned clone transport. It does not clone automatically or
 establish that the host's separate Git credentials can access that repository.
