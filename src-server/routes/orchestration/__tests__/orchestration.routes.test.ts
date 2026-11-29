@@ -136,6 +136,37 @@ test.each([
   expect(execute).not.toHaveBeenCalled();
 });
 
+test('reports a delegated engine start capacity refusal as retryable', async () => {
+  const app = createOrchestrationRoutes({} as never, {
+    eventBus: new EventBus(),
+    logger: { debug: vi.fn() },
+    getUserId: () => 'operator',
+    delegateTask: async () => {
+      throw Object.assign(new Error('Engine start was refused'), {
+        code: 'resource_engine_start_capacity',
+      });
+    },
+  });
+  const response = await app.request('/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      clientTurnId: 'engine-capacity-key',
+      prompt: 'hello',
+      target: { environment: { kind: 'current' }, agent: 'station' },
+    }),
+  });
+  expect(response.status).toBe(503);
+  await expect(response.json()).resolves.toEqual({
+    success: false,
+    error: 'Another engine is already starting. Try again after it settles.',
+    code: 'resource_engine_start_capacity',
+    kind: 'busy',
+    retryable: true,
+    failurePhase: 'refused',
+  });
+});
+
 test.each(['/chat', '/delegations'])(
   '%s maps create storage refusal to HTTP 429 before invoking a sender',
   async (path) => {
