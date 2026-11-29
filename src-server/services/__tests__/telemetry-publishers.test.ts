@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
@@ -1470,19 +1469,33 @@ test('a daily cycle leaves vendor credential files unread and out of the payload
 });
 
 test('telemetry modules keep file reads in Station-home helpers and never import vendor auth or process launchers', async () => {
-  const files = [
-    'usage-telemetry-service',
-    'telemetry-publisher-service',
-    'plugin-telemetry-service',
-    'plugin-telemetry-transport',
-    'telemetry-response',
-    'telemetry-local-state',
-  ];
-  for (const name of files) {
-    const source = await readFile(
-      fileURLToPath(new URL(`../${name}.ts`, import.meta.url)),
+  const files = {
+    'usage-telemetry-service': await readFile(
+      new URL('../usage-telemetry-service.ts', import.meta.url),
       'utf8',
-    );
+    ),
+    'telemetry-publisher-service': await readFile(
+      new URL('../telemetry-publisher-service.ts', import.meta.url),
+      'utf8',
+    ),
+    'plugin-telemetry-service': await readFile(
+      new URL('../plugin-telemetry-service.ts', import.meta.url),
+      'utf8',
+    ),
+    'plugin-telemetry-transport': await readFile(
+      new URL('../plugin-telemetry-transport.ts', import.meta.url),
+      'utf8',
+    ),
+    'telemetry-response': await readFile(
+      new URL('../telemetry-response.ts', import.meta.url),
+      'utf8',
+    ),
+    'telemetry-local-state': await readFile(
+      new URL('../telemetry-local-state.ts', import.meta.url),
+      'utf8',
+    ),
+  };
+  for (const [name, source] of Object.entries(files)) {
     const imports = [
       ...source.matchAll(
         /(?:from\s+|import\s*(?:\(\s*)?|(?:require|getBuiltinModule)\s*\(\s*)['"]([^'"]+)['"]/g,

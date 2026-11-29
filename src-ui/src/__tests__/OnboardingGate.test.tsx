@@ -630,10 +630,26 @@ describe('OnboardingGate', () => {
                         ? 'disclosure'
                         : 'user',
                     userChoice: configData.telemetryTier.operator,
+                    // A saved choice is the server's confirmation basis.
+                    confirmationTier: configData.telemetryTier.operator,
                   },
                   kontour: {
-                    tier: dnt ? 'off' : 'lite',
-                    reason: dnt ? 'DNT' : 'default',
+                    tier: dnt
+                      ? 'off'
+                      : configData.telemetryTier.kontour === 'off'
+                        ? 'off'
+                        : 'lite',
+                    reason: dnt
+                      ? 'DNT'
+                      : configData.telemetryTier.kontour
+                        ? 'user'
+                        : 'default',
+                    ...(configData.telemetryTier.kontour
+                      ? {
+                          userChoice: configData.telemetryTier.kontour,
+                          confirmationTier: configData.telemetryTier.kontour,
+                        }
+                      : {}),
                   },
                 } satisfies Record<
                   'operator' | 'kontour',
@@ -672,6 +688,11 @@ describe('OnboardingGate', () => {
           </RecoveryQueryBoundary>,
         );
       const label = SHARING_LABELS[tier];
+      const confirmLabel = {
+        off: 'Turn off',
+        lite: 'Share anonymous counts',
+        full: 'Share detailed usage',
+      }[tier];
       const disclosureReads = () =>
         reads.mock.calls.filter(([url]) => String(url).includes('/disclosure'))
           .length;
@@ -682,13 +703,16 @@ describe('OnboardingGate', () => {
       fireEvent.click(await screen.findByRole('radio', { name: label }));
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Save choice',
+          name: confirmLabel,
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(configData.telemetryTier.operator).toBe(tier);
       expect(writes.mock.calls.map(([url, method]) => [url, method])).toEqual([
-        ['http://localhost:3242/config/app', 'PUT'],
+        [
+          'http://localhost:3242/config/app?telemetryConfirmation=onboarding',
+          'PUT',
+        ],
       ]);
       view.unmount();
       // Reload from the bytes the real Save wrote, with all page state reset.
