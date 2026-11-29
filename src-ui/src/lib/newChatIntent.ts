@@ -50,6 +50,13 @@ export interface NewChatIntent {
   startWithDefault?: boolean;
   initialPrompt?: string;
   /**
+   * Put the prompt into the draft only when the draft the receiving pane
+   * already has open holds nothing (no text and no attachments). A draft with
+   * something in it is revealed and focused and keeps it. Decided by the pane
+   * that receives the request, from its own draft.
+   */
+  fillOnlyIfEmpty?: boolean;
+  /**
    * Files attached with the prompt. The chat that starts stages them under its
    * own engine before its first send (a start composer cannot know what that
    * engine accepts).
@@ -218,6 +225,9 @@ export function readNewChatIntent(event: Event): NewChatIntent {
       ? { taskShaping: true }
       : {}),
     initialPrompt: typeof prompt === 'string' ? prompt : undefined,
+    ...('fillOnlyIfEmpty' in detail && detail.fillOnlyIfEmpty === true
+      ? { fillOnlyIfEmpty: true }
+      : {}),
     ...(files.length ? { initialFiles: files } : {}),
     ...(selection ? { selection } : {}),
     ...(selectionInvalid ? { selectionInvalid: true } : {}),

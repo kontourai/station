@@ -222,8 +222,11 @@ interface NewChatModalProps {
   handoff?: NewChatHandoff;
   /** Home sent choices that did not parse: say so, keep the message. */
   selectionInvalid?: boolean;
-  /** The draft's text as it changes, so a dismissal can hand it back. */
-  onDraftChange?: (text: string) => void;
+  /**
+   * The draft's text as it changes, so a dismissal can hand it back, and
+   * whether it holds attachments (a draft of files alone is still a draft).
+   */
+  onDraftChange?: (text: string, hasFiles: boolean) => void;
   /**
    * Whether the project chip may rebind the dock (`chatDockProjectSlug`).
    * False for a dock scoped to one project, which never moves the ambient
@@ -337,10 +340,13 @@ export function NewChatModal({
   const startVoice = useStartDictation((text) =>
     setPrompt((current) => appendDictation(current, text)),
   );
-  const reportDraft = useEffectEvent((text: string) => onDraftChange?.(text));
+  const reportDraft = useEffectEvent((text: string, hasFiles: boolean) =>
+    onDraftChange?.(text, hasFiles),
+  );
+  const draftHasFiles = startFiles.length > 0;
   useEffect(() => {
-    reportDraft(prompt);
-  }, [prompt]);
+    reportDraft(prompt, draftHasFiles);
+  }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the

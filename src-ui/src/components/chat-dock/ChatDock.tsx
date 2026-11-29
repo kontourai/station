@@ -1167,6 +1167,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatHandoff,
     newChatSelectionInvalid,
     reportNewChatDraft,
+    newChatDraftHasContent,
     setShowNewChatModal,
     isHistoryOpen,
     openInboxHistory,
@@ -1633,14 +1634,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // A plain New chat (the header, Cmd+T, the inbox, the palette) while a
   // draft is open keeps that draft rather than wiping what it holds: it is
   // shown and its text box focused. A request carrying something (a prompt,
-  // files, choices, a hand-off, a Task) still replaces it.
+  // files, choices, a hand-off, a Task) still replaces it, except one that
+  // asks to fill only an empty draft (`fillOnlyIfEmpty`): this pane's own
+  // draft, text and attachments both, decides, and a draft with anything in
+  // it is kept as a plain New chat keeps it.
   const requestNewChat = useCallback(
     (intent?: NewChatIntent) => {
       // Asked for, it is an ordinary draft now, whoever opened it.
       restingDraft.current = false;
       cancelReaderOpen();
       setMobileInboxOpen(false);
-      if (newChatDraftOpen.current && !newChatIntentCarriesPayload(intent)) {
+      if (
+        newChatDraftOpen.current &&
+        (!newChatIntentCarriesPayload(intent) ||
+          (intent?.fillOnlyIfEmpty && newChatDraftHasContent()))
+      ) {
         revealDockForDraft();
         requestAnimationFrame(() =>
           conversationSurfaceRef.current
@@ -1654,6 +1662,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     [
       revealDockForDraft,
       setShowNewChatModal,
+      newChatDraftHasContent,
       cancelReaderOpen,
       setMobileInboxOpen,
     ],

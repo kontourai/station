@@ -64,22 +64,23 @@ On a phone: The drawer shows the same empty Apps section above Discover.
 On a phone: The left list is hidden. The landing cards are the list, with push navigation into each item.
 
 1. **A grouped left list: Your agents, What they run on, What they can reach, with counts and dots on each item.** The groups hold Agents and Skills, Engines and Providers, and Tools and Knowledge. They are the groups the code already declares, renamed for people. Today's dialog ignores them. _(layout, copy; slice 1.2)_
-2. **"3 things need you" names each problem and says the sidebar dot clears when they are fixed.** Today nothing inside Customize raises attention. _(new screen state; slice 1.3)_
-3. **"New chats start on Claude Code · Opus through Claude subscription · Personal Max. Change"** Today nothing stores a default, so it changes as engines become ready. _(layout; slice 1.3)_
-4. **The landing has one card per item, with what is there, what needs attention, and the fix inline.** Each item answers "what is there" and "what needs me". _(new screen state; slice 1.3)_
+2. **"3 things need you" names each problem and says the sidebar dot clears when they are fixed.** Today nothing inside Customize raises attention. Amended while building: until the quiet sidebar is the default (slice 1.12), the sentence about the sidebar dot shows only with the Quiet sidebar preview on, because the old sidebar draws no dot. _(new screen state; slice 1.3)_
+3. **"New chats start on Claude Code · Opus through Claude subscription · Personal Max. Change"** Today nothing stores a default, so it changes as engines become ready. Amended while building: the stored default names an Agent (slice 1.1), so the line names that Agent and its model when the Agent records one ("New chats start on Claude Code · Opus. Change"). The provider and account wait for Runs through (slice 2.9). A remembered or recent Agent can still outrank it in a chat's composer. If the Agent cannot start, the line ends "…, which can't start right now."; nothing shows until a default is stored. _(layout; slice 1.3)_
+4. **The landing has one card per item, with what is there, what needs attention, and the fix inline.** Each item answers "what is there" and "what needs me". Amended while building: a fix that needs no input (Retry check, Check connection, Reconnect) runs on the card. A fix that needs a key or a sign-in opens that connection's own page, because keys are typed only in Station's own forms. Labels match the button on that page. _(new screen state; slice 1.3)_
 5. **A Pin button on every card.** Items can be promoted to the sidebar. Station has no per-user pin preference today. _(new screen state, server work; slice 1.6)_
 6. **Plugins leaves this list. Installable things are Apps (Discover).** Devices and other Stations live under the Station chip. _(layout, copy; slice 1.2)_
 
 Counts and dots, item by item. A count is the length of the item's loaded
 list, built-in and detected entries included; an unknown count shows nothing,
 never 0. Whether a count should cover only what a person added is the landing's
-decision (`navigation-08` change 4). Knowledge shows its dot and no count (it holds one store and one
-search model, not a list), and its "On" comes with the Knowledge design.
+decision (`navigation-08` change 4). Knowledge shows no count (it holds one store and one search model, not a list) and no dot: it records no readiness failure today, and a missing search model is a resting state its own page explains. Its "On" comes with the Knowledge design.
 Providers shows no count until providers replace model connections, because a
 count of model connections reads as "0 providers" beside signed-in engines.
 Appearance, Developer and Settings leave the list with Plugins, so the six
 items are the whole list, and each keeps a palette entry. Computers is not a
 Customize item; the landing links to it until the Station page replaces it.
+
+"Ask Station to set something up" in the page header opens a chat with Station's Assistant, or the first Agent that can start one, as the header's Ask Station prompts do, with the request written in the composer for the person to send. Nothing is sent until they press Send. The Assistant reads what is set up and does what its tools allow. It cannot add a provider, save a key or add a tool server (`customize-17` and `customize-18` are not in the first release), so for those it opens the page where the person finishes. With no Agent that can start a chat, the button opens Engines.
 
 ### `navigation-09` Pinned items in the sidebar
 
@@ -141,7 +142,7 @@ On a phone: A bottom sheet at 86% height, one column, with 44px rows. The footer
 | Palette fixed entries | layout | Copy and regroup of the existing destination entries. |
 | Collapsed rail with all items | layout |  |
 | Phone drawer | layout |  |
-| Stable default for new chats | server work | A new saved default engine and model. |
+| Stable default for new chats | server work | A saved default Agent for new chats (slice 1.1). |
 
 ## Decisions taken during design
 

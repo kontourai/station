@@ -71,14 +71,33 @@ If the Engine inventory cannot finish in time, try **Customize → Engines** aga
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
-An item in the Customize list carries an attention mark when an engine
-cannot run agents for a reason you can fix, a model connection
-is turned off, is missing a required key or sign-in, was refused by its last
-check, or cannot be reached after retrying; a tool server's last check
-failed; or Knowledge has no vector store. Engines the managed policy refuses,
-saved-but-untested model connections, and Knowledge without an embedding model
-carry no mark, and Agents and Skills never do. The rows, the engine page and
-the marks share one [readiness
+The Customize landing shows one card per item with what is there (the Engines card names what can
+run, Station's own engine as "Station ready" among them), and a banner on top.
+The banner is "N things need you", naming each problem; or "Ready to go. Nothing needs you." with
+**Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
+can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**.
+That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
+that with **Retry** beside whatever is already known. A line under it reads
+"New chats start on …" with the Agent Station recorded as the default for new chats (and its model when
+it records one), why (signed in first, or chosen), and **Change**, which stays on the line with the
+sentence's last word. A remembered or recent Agent can
+still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
+(an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
+and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page. Cards
+without a problem show **Open** and one next step. **Ask Station to set something up** opens a new chat
+with a request written in the composer for you to send; nothing is sent until you press Send. If a
+draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
+empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
+provider, a key or a tool server, which it cannot add for you.
+
+An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
+attention mark only for a failure Station recorded: an engine whose required sign-in or install
+is unmet, whose check failed, or that is unreachable or limited; a model connection missing a
+required key or sign-in, refused by its last check, or unreachable after retrying; or a tool
+server whose last probe failed. Turned off on purpose, found but not connected, saved but
+untested, added but never checked, reachable without a model catalog, engines the managed
+policy refuses, and Knowledge (it records no readiness) carry no mark, and Agents and Skills
+never do. The rows, the engine page, the cards and the marks share one [readiness
 derivation](../../src-ui/src/views/connections-hub/connection-health.ts).
 
 Select the action on the row. Station keeps transport, process, and connection-kind details

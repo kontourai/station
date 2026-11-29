@@ -348,8 +348,22 @@ describe('the quiet sidebar preview', () => {
     expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
   });
 
-  test('Customize carries a dot when an item inside needs attention, and says so', async () => {
+  test('an engine turned off on purpose does not raise the Customize dot', async () => {
     state.engines = [engine('codex', 'Codex', { enabled: false })];
+    renderSidebar();
+    expect(
+      await screen.findByRole('button', { name: 'Customize' }),
+    ).toBeTruthy();
+    expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
+  });
+
+  test('Customize carries a dot when an item inside needs attention, and says so', async () => {
+    state.engines = [
+      engine('codex', 'Codex', {
+        status: 'error',
+        setup: { state: 'configured', detected: true, configured: true },
+      }),
+    ];
     renderSidebar();
     const customize = await screen.findByRole('button', {
       name: 'Customize, needs attention',
@@ -445,7 +459,12 @@ describe('the quiet sidebar preview', () => {
   test('the collapsed rail keeps Home, Automations, project initials, app icons, Discover, Customize with its dot and Settings', async () => {
     deviceSettingsStore.set('projectSidebarCollapsed', true);
     state.previews = [...QUIET_ON, { id: 'apps-library', enabled: true }];
-    state.engines = [engine('codex', 'Codex', { enabled: false })];
+    state.engines = [
+      engine('codex', 'Codex', {
+        status: 'error',
+        setup: { state: 'configured', detected: true, configured: true },
+      }),
+    ];
     state.projects = [{ id: 'p1', slug: 'notes-api', name: 'Notes API' }];
     state.boards = [{ id: 'b1', slug: 'daily-brief', name: 'Daily brief' }];
     renderSidebar();
