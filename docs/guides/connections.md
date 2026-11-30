@@ -88,7 +88,8 @@ without a problem show **Open** and one next step. **Ask Station to set somethin
 with a request written in the composer for you to send; nothing is sent until you press Send. If a
 draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
-provider, a key or a tool server, which it cannot add for you.
+provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
+draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark only for a failure Station recorded: an engine whose required sign-in or install

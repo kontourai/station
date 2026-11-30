@@ -573,8 +573,10 @@ for an installed engine that is signed out, **Add** for one that is detected but
 not connected, or a plain state. Plain links go on: **Change default** (shown once a
 default for new chats is recorded; it opens the same chooser as Customize's "New chats start on …" line, and only a pick writes anything), **Add a project** and
 **Connect something else**. A default that no listed row carries (Station's own
-assistant, or any default while the list is loading or could not be refreshed) is
-named under the links instead of by the tag, and says when it cannot start. Customize › Engines is where setup lives afterwards.
+assistant, or an Agent on a connection Station did not find) is
+named under the links instead of by the tag, and says when it cannot start. The
+line waits for the list: while it loads or could not be read, Station does not
+know whether the default can start, so it says nothing. Customize › Engines is where setup lives afterwards.
 See [the first-run design](first-release-first-run.md).
 
 **The principle kept: a detected engine is a suggestion, and nothing is written
