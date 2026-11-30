@@ -301,9 +301,9 @@ export function createConnectionRoutes(
       const body = getBody(c) as ConnectionConfig;
       const id = body.id || randomUUID();
       const outcome = await withConnectionNamespaceLock(id, async () => {
-        // An engine connection is adapter-owned: this route can only update an
-        // existing registration of one, and when it does it is the same write
-        // as PUT and meets the same guard.
+        // POST is create-only: an engine connection is adapter-owned and is
+        // updated with PUT, so naming an existing registration here is refused
+        // (409) after the same namespace guard PUT meets.
         const existing = body.id
           ? await connectionService.getConnection(id)
           : undefined;

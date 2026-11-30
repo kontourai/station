@@ -997,6 +997,50 @@ describe('the default account signs in through the account-login routes', () => 
     expect(attemptId).toBe(ATTEMPT);
   });
 
+  test.each([
+    'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+    'claude_securestorage_config_dir',
+    'Claude_SecureStorage_Config_Dir',
+  ])(
+    'a Claude connection that moves the credential store with %s keeps its sign-in somewhere of its own: no sign-in is offered or started',
+    async (key) => {
+      browserStart.mockClear();
+      const config = { env: { [key]: makeTempDir('station-secure-store-') } };
+      const { app } = codexRoutes(config);
+
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request('/agent/claude/accounts?fields=sign-in'));
+      expect(accounts.data.accounts[0]).toMatchObject({
+        ref: null,
+        login: 'unavailable',
+        terminalSignIn: false,
+      });
+      // No namespace is named for it either: there is no default one to expect.
+      expect(accounts.data.accounts[0]).not.toHaveProperty('namespace');
+      expect(defaultAccountTarget('claude', config)).toMatchObject({
+        ok: false,
+        reason: expect.stringContaining('folder of its own'),
+      });
+      const started = await post(app, '/agent/claude/account-login', {
+        attemptId: ATTEMPT,
+      });
+      expect(started.status).toBe(409);
+      expect(browserStart).not.toHaveBeenCalled();
+    },
+  );
+
+  test('the secure-storage override is not a selector for Codex, and the plain Claude connection keeps its default account', () => {
+    expect(
+      defaultAccountTarget('codex', {
+        env: { CLAUDE_SECURESTORAGE_CONFIG_DIR: '/elsewhere' },
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      defaultAccountTarget('claude', { env: { FOO: 'bar' } }),
+    ).toMatchObject({ ok: true, terminalSignIn: true });
+  });
+
   test('a Claude code goes to the login of the attempt that sent it, never to whichever login waits on the namespace', async () => {
     const waiting = {
       engine: 'claude',

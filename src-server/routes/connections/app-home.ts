@@ -130,6 +130,8 @@ interface AppHomeEngine {
    * definition sessions use too (`*AppHomeEnv`).
    */
   homeKey: string;
+  /** Other variables the engine's auth reader honours to relocate its credential store. */
+  credentialStoreKeys?: readonly string[];
   homeEnv: (dir: string) => Record<string, string>;
   /**
    * The value `homeKey` holds when nothing overrides it: the global home the
@@ -162,6 +164,7 @@ const APP_HOME_ENGINES: Record<string, AppHomeEngine> = {
     globalDir: () =>
       defaultClaudeGlobalConfigDirs()[0] ?? join(homedir(), '.claude'),
     homeKey: 'CLAUDE_CONFIG_DIR',
+    credentialStoreKeys: ['CLAUDE_SECURESTORAGE_CONFIG_DIR'],
     homeEnv: claudeAppHomeEnv,
     defaultHome: () =>
       defaultClaudeGlobalConfigDirs()[0] ?? join(homedir(), '.claude'),
@@ -246,8 +249,19 @@ export function defaultAccountTarget(
   const overlay = engine.connectionEnvEngine
     ? connectionSpawnEnv(config, engine.connectionEnvEngine)
     : undefined;
-  const homeKey = engine.homeKey.toUpperCase();
-  if (overlay && Object.keys(overlay).some((k) => k.toUpperCase() === homeKey))
+  // Every variable the engine's own auth reader honours to find its
+  // credential, not only the config home: Claude Code's secure-storage
+  // override moves the credential store on its own, so a connection that sets
+  // it keeps its sign-in somewhere this default account does not read.
+  const selectors = new Set(
+    [engine.homeKey, ...(engine.credentialStoreKeys ?? [])].map((k) =>
+      k.toUpperCase(),
+    ),
+  );
+  if (
+    overlay &&
+    Object.keys(overlay).some((k) => selectors.has(k.toUpperCase()))
+  )
     return {
       ok: false,
       reason:
@@ -923,6 +937,9 @@ export function createAppHomeRoutes(deps?: {
   app.post('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
     let attemptId: string | undefined;
+    // The namespace this start was authorized for, once known: a cancellation
+    // is read under the same scope wherever it is read, including after a throw.
+    let startScope: string | undefined;
     try {
       const id = param(c, 'id');
       if (!mayLogin(c, c.req.query('profileRef') !== undefined))
@@ -1057,6 +1074,7 @@ export function createAppHomeRoutes(deps?: {
             409,
           );
         const nsKey = credentialNamespaceKey(at.engine, at.dir, at.homeEnv);
+        startScope = nsKey;
         if (attempts().isCancelled(attemptId, nsKey))
           return c.json(
             {
@@ -1201,7 +1219,7 @@ export function createAppHomeRoutes(deps?: {
         );
       });
     } catch (error) {
-      if (attemptId && attempts().isCancelled(attemptId))
+      if (attemptId && attempts().isCancelled(attemptId, startScope))
         return c.json(
           {
             success: false,

@@ -44,9 +44,13 @@ export interface LoginPin {
 }
 
 export class LoginAttemptRegistry {
+  /**
+   * One record per attempt and namespace: a cancel aimed at a second namespace
+   * under the same id must not erase the first one's.
+   */
   readonly #cancelled = new Map<
     string,
-    { until: number; scope: string | undefined }
+    Array<{ until: number; scope: string | undefined }>
   >();
   readonly #pins = new Map<string, { pin: LoginPin; until: number }>();
   readonly #now: () => number;
@@ -64,10 +68,13 @@ export class LoginAttemptRegistry {
    */
   cancel(attemptId: string, scope?: string): void {
     this.#prune();
-    this.#cancelled.set(attemptId, {
-      until: this.#now() + REMEMBER_MS,
-      scope,
-    });
+    const kept = (this.#cancelled.get(attemptId) ?? []).filter(
+      (entry) => entry.scope !== scope,
+    );
+    kept.push({ until: this.#now() + REMEMBER_MS, scope });
+    // Re-inserted last, so the oldest attempt is the one dropped at the bound.
+    this.#cancelled.delete(attemptId);
+    this.#cancelled.set(attemptId, kept);
     while (this.#cancelled.size > MAX_REMEMBERED) {
       const oldest = this.#cancelled.keys().next().value;
       if (oldest === undefined) break;
@@ -102,17 +109,21 @@ export class LoginAttemptRegistry {
   isCancelled(attemptId: string | undefined, scope?: string): boolean {
     if (!attemptId) return false;
     this.#prune();
-    const entry = this.#cancelled.get(attemptId);
-    if (!entry) return false;
-    return (
-      entry.scope === undefined || scope === undefined || entry.scope === scope
+    return (this.#cancelled.get(attemptId) ?? []).some(
+      (entry) =>
+        entry.scope === undefined ||
+        scope === undefined ||
+        entry.scope === scope,
     );
   }
 
   #prune(): void {
     const now = this.#now();
-    for (const [id, entry] of this.#cancelled)
-      if (entry.until <= now) this.#cancelled.delete(id);
+    for (const [id, entries] of this.#cancelled) {
+      const live = entries.filter((entry) => entry.until > now);
+      if (live.length === 0) this.#cancelled.delete(id);
+      else if (live.length !== entries.length) this.#cancelled.set(id, live);
+    }
     for (const [id, entry] of this.#pins)
       if (entry.until <= now) this.#pins.delete(id);
   }
