@@ -85,7 +85,7 @@
 .engine-sign-in-sheet__overlay[data-sheet] .station-dialog {
   width: 100%;
   max-height: min(92dvh, 720px);
-  border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
 }
 .engine-sign-in-sheet__overlay[data-sheet] .station-dialog__footer {
   flex-direction: column;
