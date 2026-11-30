@@ -1190,7 +1190,7 @@ const LANDING_ACTIONS = [
 describe.skipIf(!chromiumAvailable)(
   'the card actions on a phone, in a real engine',
   () => {
-    test('every link and button is tappable at 44px tall and wide, no two share a tap, and Change is hit at 44px', async () => {
+    test('the landing's card, callout, banner and foot-note actions are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band, and Change is hit at 44px', async () => {
       freshStation();
       state.tools = [
         {
@@ -1278,8 +1278,10 @@ describe.skipIf(!chromiumAvailable)(
           };
         });
         expect(taps.targets.length).toBeGreaterThan(8);
-        // Every CSS pixel of each action's 44px region goes to that action, no
-        // two regions share a pixel, and nothing inert sits inside one.
+        // Every pixel centre, and a point just inside every edge and corner, of
+        // each action's region reaches that action or its own descendants; no
+        // two regions share area. Only the outer sub-pixel band, where Chromium
+        // rounds an edge inward, is not tested.
         expect(tapAreaProblems(taps)).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
@@ -1288,7 +1290,7 @@ describe.skipIf(!chromiumAvailable)(
       }
     }, 120_000);
 
-    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px and share no tap', async () => {
+    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band', async () => {
       freshStation();
       state.engines = [];
       state.agents = [];
