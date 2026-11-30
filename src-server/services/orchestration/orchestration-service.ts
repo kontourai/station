@@ -781,6 +781,8 @@ interface OrchestrationDispatchInternalOptions {
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
+  /** See `SessionCommandInternalOptions.expectedCredential`. */
+  expectedCredential?: SessionCommandInternalOptions['expectedCredential'];
   /**
    * archive#2821 hardening L3: see the matching field on
    * `SessionCommandInternalOptions`. Threaded here only so

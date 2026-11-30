@@ -14,19 +14,22 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { EngineMcpOAuthResolver } from '../../../services/plugins/engine-mcp-oauth.js';
 
+type Expected = { profileRef: string | null; namespace?: string };
+type Guard = { credentialProfileRef?: string; expectedCredential: Expected };
+
 const hoisted = vi.hoisted(() => ({
   claude: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
-        getConnectionLaunch?: (guard?: unknown) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: Guard) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
       },
   codex: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
-        getConnectionLaunch?: (guard?: unknown) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: Guard) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
         resolveSourceHome?: (affinity: {
           kind: string;
@@ -39,7 +42,7 @@ const hoisted = vi.hoisted(() => ({
   muse: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
         peekAppHomeEnv?: () => Promise<unknown>;
       },
 }));
