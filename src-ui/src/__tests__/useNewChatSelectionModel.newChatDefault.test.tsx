@@ -18,7 +18,10 @@ import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceCon
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import { useNewChatSelectionModel } from '../hooks/useNewChatSelectionModel';
 import { trackContextAgent } from '../hooks/useRecentAgents';
-import { resetRecordNewChatDefaultForTests } from '../hooks/useRecordNewChatDefault';
+import {
+  reserveNewChatDefault,
+  resetRecordNewChatDefaultForTests,
+} from '../hooks/useRecordNewChatDefault';
 
 const state = vi.hoisted(() => ({
   config: undefined as Record<string, unknown> | undefined,
@@ -320,6 +323,64 @@ describe('the default for new chats', () => {
     expect(state.record).toHaveBeenCalledTimes(1);
     expect(state.record).toHaveBeenCalledWith({
       agent: 'codex',
+      reason: 'first-signed-in',
+    });
+  });
+
+  test('two engines becoming ready together: the one signed in to for "Sign in and start" is recorded, not the first in the fixed order', () => {
+    signedIn(
+      engine('claude', 'Claude Code', 'signed-out'),
+      engine('codex', 'Codex', 'signed-out'),
+    );
+    reserveNewChatDefault('codex');
+    const view = renderSelection([
+      STATION,
+      engineAgent('claude', 'Claude Code', false),
+      engineAgent('codex', 'Codex', false),
+    ]);
+    expect(state.record).not.toHaveBeenCalled();
+
+    // Both engines read as signed in on the same refresh. Claude Code is first
+    // in the fixed order, but the hint promised the engine that was signed in to.
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    view.rerender({
+      list: [
+        STATION,
+        engineAgent('claude', 'Claude Code', true),
+        engineAgent('codex', 'Codex', true),
+      ],
+    });
+
+    expect(state.record).toHaveBeenCalledTimes(1);
+    expect(state.record).toHaveBeenCalledWith({
+      agent: 'codex',
+      reason: 'first-signed-in',
+    });
+  });
+
+  test('a released reservation gives the default back to the fixed order', () => {
+    signedIn(
+      engine('claude', 'Claude Code', 'signed-out'),
+      engine('codex', 'Codex', 'signed-out'),
+    );
+    reserveNewChatDefault('codex');
+    const view = renderSelection([
+      STATION,
+      engineAgent('claude', 'Claude Code', false),
+      engineAgent('codex', 'Codex', false),
+    ]);
+    // The sign-in was cancelled.
+    reserveNewChatDefault(undefined);
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    view.rerender({
+      list: [
+        STATION,
+        engineAgent('claude', 'Claude Code', true),
+        engineAgent('codex', 'Codex', true),
+      ],
+    });
+    expect(state.record).toHaveBeenCalledWith({
+      agent: 'claude',
       reason: 'first-signed-in',
     });
   });

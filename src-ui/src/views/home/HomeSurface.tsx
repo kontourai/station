@@ -231,10 +231,12 @@ export function HomeSurface({
     </>
   );
   // First run: the composer and the engine rows start one message together.
-  return model.firstSession ? (
-    <FirstRunStartProvider found={found}>{page}</FirstRunStartProvider>
-  ) : (
-    page
+  // The wrapper is always there, so the composer and an open sign-in are not
+  // remounted when first run ends; it only stops offering the shared start.
+  return (
+    <FirstRunStartProvider found={found} enabled={model.firstSession}>
+      {page}
+    </FirstRunStartProvider>
   );
 }
 

@@ -6,7 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useAgents } from '../../contexts/AgentsContext';
+import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -61,7 +61,11 @@ import {
 } from '../modals/new-chat-modal-utils';
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
-import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
+import {
+  engineAgentFor,
+  resumeRefusal,
+  signInTargetFor,
+} from './first-run-sign-in';
 import { useFirstRunStart } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
@@ -383,7 +387,14 @@ export function HomeStartComposer({
   // "Sign in and start". The chip shows that engine, and the message waits here
   // (it is never cleared) until the sign-in is done and it can be sent.
   const firstRun = useFirstRunStart();
-  const signInTarget =
+  // The station a start would run on. A sign-in here signs in this Station's
+  // engine, so it only stands in for Start when the message runs on it.
+  const stationFor = (target: AgentData | undefined) =>
+    effectiveExecutionStationId(
+      target ? start.modelChoiceFor(target)?.environmentId : undefined,
+      viewModel.selectedProject?.defaultEnvironment,
+    );
+  const signInCandidate =
     firstSession && firstRun
       ? signInTargetFor({
           rows: firstRun.found.rows,
@@ -391,6 +402,10 @@ export function HomeStartComposer({
           agentSource: start.agentSource,
           agents: viewModel.flatList,
         })
+      : undefined;
+  const signInTarget =
+    signInCandidate && stationFor(signInCandidate.agent) === 'current'
+      ? signInCandidate
       : undefined;
   const agent = signInTarget?.agent ?? start.agent;
   const enabler = useAgentEnable({
@@ -691,6 +706,16 @@ export function HomeStartComposer({
   const refreshSetupRef = useRef(refreshSetup);
   refreshSetupRef.current = refreshSetup;
   const resumeName = resumeAgent?.name ?? 'The engine';
+  // What the message was to go to still has to be what it would go to: the same
+  // connection, Station and account. Otherwise it is kept and the person is told.
+  const refusal =
+    pendingStart && resumeAgent
+      ? resumeRefusal({
+          pending: pendingStart,
+          agent: resumeAgent,
+          stationNow: stationFor(resumeAgent),
+        })
+      : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
   useEffect(() => {
     if (!pendingStart) return;
@@ -701,7 +726,7 @@ export function HomeStartComposer({
     look();
     const poll = setInterval(look, 2500);
     const giveUp = setTimeout(() => {
-      finishPendingStart?.(pendingStart.token);
+      finishPendingStart?.(pendingStart.token, false);
       setNotice({
         text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
         tone: 'status',
@@ -714,11 +739,20 @@ export function HomeStartComposer({
   }, [pendingStart?.token]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
   useEffect(() => {
-    if (!pendingStart || !resumeReady) return;
+    if (!pendingStart) return;
+    if (refusal) {
+      finishPendingStart?.(pendingStart.token, false);
+      setNotice({
+        text: `Signed in, but your message was not sent: ${refusal}. It is kept here; choose where it should go and press Start.`,
+        tone: 'status',
+      });
+      return;
+    }
+    if (!resumeReady) return;
     finishPendingStart?.(pendingStart.token);
     // The message was emptied while signing in: nothing is left to send.
     if (promptRef.current.trim()) startWith(resumeAgent);
-  }, [pendingStart, resumeReady]);
+  }, [pendingStart, resumeReady, refusal]);
 
   // "Use …" on a row: that engine becomes the chip's choice for this message.
   const chosen = firstRun?.chosen;
@@ -809,6 +843,7 @@ export function HomeStartComposer({
           if (signInTarget && firstRun) {
             firstRun.signIn(signInTarget.row, {
               agentSlug: signInTarget.agent.slug,
+              station: stationFor(signInTarget.agent),
             });
             return;
           }

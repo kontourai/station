@@ -219,7 +219,7 @@ function Harness({
 }) {
   const found = useFoundEngines();
   return (
-    <FirstRunStartProvider found={found}>
+    <FirstRunStartProvider found={found} enabled>
       <p data-testid="lede">{found.lede}</p>
       <FoundEngines
         found={found}

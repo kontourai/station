@@ -247,8 +247,17 @@ export type {
   EngineAccountUsage,
 } from '@kontourai/station-contracts/engine-accounts';
 
-function path(id: string, leaf: string, ref: string | null) {
-  return `/api/connections/agent/${encodeURIComponent(id)}/${leaf}${ref === null ? '' : `?profileRef=${encodeURIComponent(ref)}`}`;
+function path(
+  id: string,
+  leaf: string,
+  ref: string | null,
+  attemptId?: string,
+) {
+  const query = [
+    ...(ref === null ? [] : [`profileRef=${encodeURIComponent(ref)}`]),
+    ...(attemptId ? [`attemptId=${encodeURIComponent(attemptId)}`] : []),
+  ].join('&');
+  return `/api/connections/agent/${encodeURIComponent(id)}/${leaf}${query ? `?${query}` : ''}`;
 }
 async function readData(
   scope: ApiRequestScope,
@@ -357,16 +366,22 @@ export function useEngineAccountLoginMutation(
 ) {
   return useMutation({
     mutationFn: async (
-      action:
-        | { kind: 'start' }
+      action: // `attemptId` names one attempt of the sheet that made it: a cancel
+      // by id is effective even before the start has registered anything, and
+      // never stops a newer attempt on the same account.
+        | { kind: 'start'; attemptId?: string }
         | { kind: 'code'; code: string }
-        | { kind: 'cancel' },
+        | { kind: 'cancel'; attemptId?: string },
     ) => {
       const response = await mutateJson(
-        `${scope.apiBase}${path(id, 'account-login', ref)}`,
+        `${scope.apiBase}${path(id, 'account-login', ref, action.kind === 'cancel' ? action.attemptId : undefined)}`,
         action.kind === 'cancel' ? 'DELETE' : 'POST',
         { requestScope: scope },
-        action.kind === 'code' ? { code: action.code } : {},
+        action.kind === 'code'
+          ? { code: action.code }
+          : action.kind === 'start' && action.attemptId
+            ? { attemptId: action.attemptId }
+            : {},
       );
       const body: unknown = await response.json();
       if (

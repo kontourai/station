@@ -90,3 +90,31 @@ export function signInTargetFor({
   }
   return undefined;
 }
+
+/**
+ * Why a message held for a sign-in must not be sent now, or `undefined` when it
+ * may be. The message goes only to what the person asked for: the same
+ * connection, run on the same Station, and the account they just signed in (the
+ * default account), not a saved one that chats are set to run on.
+ */
+export function resumeRefusal({
+  pending,
+  agent,
+  stationNow,
+}: {
+  pending: {
+    connectionId: string;
+    station: string;
+    activeProfileRef: string | null;
+  };
+  agent: AgentData;
+  stationNow: string;
+}): string | undefined {
+  if (agent.execution?.agentConnectionId !== pending.connectionId)
+    return `${agent.name} now runs on a different connection`;
+  if (stationNow !== pending.station)
+    return 'the message would now run on a different Station';
+  if (pending.activeProfileRef !== null)
+    return `chats on ${agent.name} run on a saved account, not the one you signed in`;
+  return undefined;
+}

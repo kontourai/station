@@ -51,6 +51,18 @@ const engine = vi.hoisted(() => {
     starts: 0,
     /** The next login the CLI is asked to start ends at once, unsigned. */
     failNext: false,
+    /** What the last read of the accounts answered (read again only on a refetch). */
+    accountsSeenSignedIn: false,
+    /** The saved account chats run on, or null for the default account. */
+    activeProfileRef: null as string | null,
+    /** Whether the engine's bare command reaches the account the sheet checks. */
+    terminalSignIn: true,
+    /** The connection the Agent runs on once Station has read it again. */
+    agentConnectionId: 'claude',
+    /** A start that is still on its way: it settles when this does. */
+    holdStart: null as null | Promise<void>,
+    attemptIds: [] as string[],
+    cancelledAttemptIds: [] as string[],
     codes: [] as string[],
     cancels: 0,
     /** The default for new chats once Station records one. */
@@ -124,7 +136,7 @@ function claudeAgent() {
     ...(signedIn ? {} : { unavailableReason: 'Sign in to Claude Code.' }),
     model: 'opus',
     modelOptions: [{ id: 'opus', name: 'Opus' }],
-    execution: { agentConnectionId: 'claude' },
+    execution: { agentConnectionId: engine.state.agentConnectionId },
   };
 }
 const OPENCODE_CONNECTION = {
@@ -153,6 +165,20 @@ const withOpenCode = { on: false };
 
 const connections = () => [
   claudeConnection(),
+  // The Agent rebound to another connection, which is ready.
+  ...(engine.state.agentConnectionId === 'claude'
+    ? []
+    : [
+        {
+          ...claudeConnection(),
+          id: engine.state.agentConnectionId,
+          status: 'ready',
+          prerequisites: [
+            prerequisite('claude-cli', 'installed'),
+            prerequisite('claude-auth', 'installed'),
+          ],
+        },
+      ]),
   ...(withOpenCode.on ? [OPENCODE_CONNECTION] : []),
 ];
 const agents = () => [
@@ -224,21 +250,28 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
     return {
       data: {
         engine: 'claude',
-        activeProfileRef: null,
+        activeProfileRef: engine.state.activeProfileRef,
         accounts: [
           {
             ref: null,
             label: 'Default account',
-            authState: engine.state.signedIn
+            // What the last read said. The sheet's own re-check is what reads
+            // the engine again: nothing here publishes a sign-in by itself.
+            authState: engine.state.accountsSeenSignedIn
               ? 'authenticated'
               : 'unauthenticated',
             login: engine.state.mechanism,
+            terminalSignIn: engine.state.terminalSignIn,
           },
         ],
       },
       isLoading: false,
       isError: false,
-      refetch: async () => ({}),
+      refetch: async () => {
+        engine.state.accountsSeenSignedIn = engine.state.signedIn;
+        engine.emit();
+        return {};
+      },
     };
   },
   useEngineAccountUsageQuery: () => ({ data: undefined }),
@@ -251,16 +284,24 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
       refetch: async () => ({}),
     };
   },
-  useEngineAccountLoginMutation: () => ({
-    isPending: false,
-    reset: () => undefined,
-    mutate: (
+  useEngineAccountLoginMutation: () => {
+    const run = async (
       action:
-        | { kind: 'start' }
+        | { kind: 'start'; attemptId?: string }
         | { kind: 'code'; code: string }
-        | { kind: 'cancel' },
-      options?: { onSettled?: () => void },
+        | { kind: 'cancel'; attemptId?: string },
     ) => {
+      if (action.kind === 'start') {
+        if (action.attemptId) engine.state.attemptIds.push(action.attemptId);
+        // The request is on its way: nothing is registered until it settles.
+        if (engine.state.holdStart) await engine.state.holdStart;
+        // A start whose attempt was cancelled meanwhile never starts anything.
+        if (
+          action.attemptId &&
+          engine.state.cancelledAttemptIds.includes(action.attemptId)
+        )
+          return;
+      }
       if (action.kind === 'start' && engine.state.failNext) {
         engine.state.starts += 1;
         engine.state.failNext = false;
@@ -299,6 +340,8 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
         };
       } else {
         engine.state.cancels += 1;
+        if (action.attemptId)
+          engine.state.cancelledAttemptIds.push(action.attemptId);
         engine.state.login = {
           engine: 'claude',
           mechanism: 'browser-code',
@@ -306,9 +349,22 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
         };
       }
       engine.emit();
-      options?.onSettled?.();
-    },
-  }),
+    };
+    return {
+      isPending: false,
+      reset: () => undefined,
+      mutateAsync: run,
+      mutate: (
+        action:
+          | { kind: 'start'; attemptId?: string }
+          | { kind: 'code'; code: string }
+          | { kind: 'cancel'; attemptId?: string },
+        options?: { onSettled?: () => void },
+      ) => {
+        void run(action).then(() => options?.onSettled?.());
+      },
+    };
+  },
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -426,7 +482,7 @@ const { FirstRunStartProvider } = await import('../first-run-start');
 function FirstRunHome() {
   const found = useFoundEngines();
   return (
-    <FirstRunStartProvider found={found}>
+    <FirstRunStartProvider found={found} enabled>
       <HomeStartComposer firstSession lede={found.lede} />
       <FoundEngines
         found={found}
@@ -482,6 +538,13 @@ beforeEach(() => {
     login: null,
     starts: 0,
     failNext: false,
+    accountsSeenSignedIn: false,
+    activeProfileRef: null,
+    terminalSignIn: true,
+    agentConnectionId: 'claude',
+    holdStart: null,
+    attemptIds: [],
+    cancelledAttemptIds: [],
     codes: [],
     cancels: 0,
     config: {},
@@ -671,14 +734,112 @@ describe('Sign in and start', () => {
       within(sheet).getByText(/Station checks again on its own/),
     ).toBeTruthy();
 
-    // The person runs `claude auth login` themselves; the engine now says so.
-    act(() => {
-      engine.state.signedIn = true;
-      engine.emit();
-    });
+    // The person runs `claude auth login` themselves. Nothing is published:
+    // only the sheet's own re-check reads the engine again and finds out.
+    engine.state.signedIn = true;
     await waitFor(() => expect(intents).toHaveLength(1), { timeout: 15_000 });
     expect(intents[0].detail.initialPrompt).toBe(DRAFT);
     expect(intents[0].detail.selection).toMatchObject({ agentSlug: 'claude' });
+  });
+});
+
+describe('Cancelling and binding', () => {
+  const openSheet = async () => {
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    return screen.findByRole('dialog', { name: /Sign in to Claude Code/ });
+  };
+
+  test('closing before the start has answered still cancels that attempt by its id, and nothing is sent', async () => {
+    let release: () => void = () => undefined;
+    engine.state.holdStart = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sheet = await openSheet();
+    await waitFor(() => expect(engine.state.attemptIds).toHaveLength(1));
+    // No login is registered yet: the start request is still on its way.
+    expect(engine.state.login).toBeNull();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(engine.state.cancelledAttemptIds).toEqual(engine.state.attemptIds),
+    );
+    release();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+    // The start that was on its way never started a login, and the draft stays.
+    expect(engine.state.starts).toBe(0);
+    expect(engine.state.login).toMatchObject({ phase: 'cancelled' });
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+  });
+
+  test('Try again cancels the failed attempt by its id and starts a new one with its own', async () => {
+    engine.state.failNext = true;
+    const sheet = await openSheet();
+    await within(sheet).findByText('Sign-in did not complete. Start again.');
+    const [first] = engine.state.attemptIds;
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
+    await within(sheet).findByText('Finish signing in in your browser');
+
+    expect(engine.state.cancelledAttemptIds).toContain(first);
+    expect(engine.state.attemptIds).toHaveLength(2);
+    expect(engine.state.attemptIds[1]).not.toBe(first);
+  });
+
+  test('a message is not sent to a different connection than the one signed in to', async () => {
+    const sheet = await openSheet();
+    await within(sheet).findByLabelText(/Code from Claude Code/);
+    // Between pressing the button and the engine saying so, the Agent was
+    // rebound to another connection.
+    engine.state.agentConnectionId = 'another-connection';
+    fireEvent.change(within(sheet).getByLabelText(/Code from Claude Code/), {
+      target: { value: 'AUTH#STATE' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+
+    await screen.findByText(/your message was not sent/);
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    // And it stays unsent: nothing goes later.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 3000)));
+    expect(intents).toHaveLength(0);
+  });
+
+  test('a message is not sent when chats on that engine run on a saved account, not the one signed in', async () => {
+    engine.state.activeProfileRef = 'work';
+    const sheet = await openSheet();
+    await within(sheet).findByLabelText(/Code from Claude Code/);
+    fireEvent.change(within(sheet).getByLabelText(/Code from Claude Code/), {
+      target: { value: 'AUTH#STATE' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+
+    await screen.findByText(/run on a saved account/);
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+  });
+
+  test('a connection with a sign-in folder of its own gets no terminal command, since it would sign in another account', async () => {
+    engine.state.mechanism = 'unavailable';
+    engine.state.terminalSignIn = false;
+    const sheet = await openSheet();
+
+    expect(
+      within(sheet).getByText(
+        /keeps its sign-in for this connection in a folder/,
+      ),
+    ).toBeTruthy();
+    expect(within(sheet).queryByText('claude auth login')).toBeNull();
+    expect(within(sheet).queryByText(/Prefer your own terminal/)).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ import {
   useEngineAccountLoginQuery,
   useEngineAccountsQuery,
 } from '@kontourai/station-sdk/engine-accounts';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field, Input } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -50,11 +51,18 @@ function SheetBody({
   scope: ApiScope;
   messageKept: boolean;
   onClose: () => void;
-  onSignedIn: () => void;
+  onSignedIn: (account: { activeProfileRef: string | null }) => void;
 }) {
   const accounts = useEngineAccountsQuery(engineId, scope, true);
   const loginQuery = useEngineAccountLoginQuery(engineId, null, scope, true);
   const mutation = useEngineAccountLoginMutation(engineId, null, scope);
+  // Cancelling has a mutation of its own: it must go out even while the start
+  // is still pending, and a reset of the start's must not swallow it.
+  const cancelling = useEngineAccountLoginMutation(engineId, null, scope);
+  // The id of the attempt this sheet last started. A cancel by id reaches the
+  // server whether or not it has registered the start yet, and never stops a
+  // newer attempt.
+  const attemptId = useRef<string | null>(null);
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
@@ -74,11 +82,16 @@ function SheetBody({
   const refetchLogin = loginQuery.refetch;
   const signedIn = account?.authState === 'authenticated';
 
+  const cancelAttempt = (id: string) =>
+    cancelling.mutateAsync({ kind: 'cancel', attemptId: id });
+
   const start = () => {
     setFailure('');
     setStartedHere(true);
+    const id = randomCorrelationId();
+    attemptId.current = id;
     mutation.mutate(
-      { kind: 'start' },
+      { kind: 'start', attemptId: id },
       {
         onError: (error) => setFailure(describeStationFailure(error).body),
         onSettled: () => {
@@ -109,8 +122,8 @@ function SheetBody({
   useEffect(() => {
     if (done.current || !signedIn) return;
     done.current = true;
-    onSignedIn();
-  }, [signedIn, onSignedIn]);
+    onSignedIn({ activeProfileRef: accounts.data?.activeProfileRef ?? null });
+  }, [signedIn, onSignedIn, accounts.data?.activeProfileRef]);
   const phase = login?.phase;
   useEffect(() => {
     if (phase === 'completed') void refetchAccounts();
@@ -142,17 +155,48 @@ function SheetBody({
     openSignInPage(link);
   }, [link]);
 
+  // The sheet going away for any reason (Cancel, the close button, Escape, the
+  // page leaving first run) stops the attempt it started, unless the engine has
+  // already said it is signed in. It goes out by the attempt's id, so it is
+  // effective before the start has registered anything.
+  const cancelOnLeave = useRef<() => void>(() => undefined);
+  cancelOnLeave.current = () => {
+    const id = attemptId.current;
+    if (!id || done.current) return;
+    attemptId.current = null;
+    void cancelAttempt(id).catch(() => undefined);
+  };
+  useEffect(() => () => cancelOnLeave.current(), []);
+
   const close = () => {
-    if (live) mutation.mutate({ kind: 'cancel' });
+    cancelOnLeave.current();
     onClose();
+  };
+
+  // Try again: the failed attempt is stopped by its id first, then a new one starts.
+  const tryAgain = async () => {
+    const previous = attemptId.current;
+    if (previous) {
+      attemptId.current = null;
+      await cancelAttempt(previous).catch(() => undefined);
+    }
+    start();
   };
 
   const asksForCode = startedHere && login?.phase === 'awaiting-code';
   const checking = startedHere && login?.phase === 'verifying';
   const waiting = startedHere && live;
   const failed = startedHere && !live && login?.phase === 'failed';
+  // The engine's bare command signs in the account this sheet checks, unless the
+  // connection keeps its sign-in in a folder of its own (the server says so).
+  const commandReaches = account?.terminalSignIn !== false;
   const byHand =
-    !!account && account.login === 'unavailable' && !signedIn && !waiting;
+    !!account &&
+    account.login === 'unavailable' &&
+    !signedIn &&
+    !waiting &&
+    commandReaches;
+  const ownFolder = !!account && !commandReaches && !signedIn && !waiting;
 
   return (
     <Dialog
@@ -165,6 +209,7 @@ function SheetBody({
       subtitle={`${engineName} keeps its own sign-in. Station never sees your password.`}
       closeLabel={`Close sign in to ${engineName}`}
       onClose={close}
+      overlayClassName="engine-sign-in-sheet__overlay"
       footer={
         <>
           {messageKept && (
@@ -228,6 +273,12 @@ function SheetBody({
                 </div>
               </div>
             )}
+            {ownFolder && (
+              <p className="engine-sign-in-sheet__waiting-text">
+                {engineName} keeps its sign-in for this connection in a folder
+                of its own, so Station can’t sign it in from here.
+              </p>
+            )}
             {byHand && (
               <p className="engine-sign-in-sheet__waiting-text">
                 Station can’t start {engineName}’s sign-in itself with the
@@ -241,7 +292,10 @@ function SheetBody({
                 description={failure || login?.reason || 'Try again.'}
                 action={
                   account && account.login !== 'unavailable' ? (
-                    <Button onClick={start} pending={mutation.isPending}>
+                    <Button
+                      onClick={() => void tryAgain()}
+                      pending={mutation.isPending}
+                    >
                       Try again
                     </Button>
                   ) : undefined
@@ -304,30 +358,35 @@ function SheetBody({
             )}
           </>
         )}
-        <h3 className="engine-sign-in-sheet__section">
-          Prefer your own terminal?
-        </h3>
-        <div className="engine-sign-in-sheet__codebox">
-          <code>{command}</code>
-          <Button
-            size="sm"
-            aria-label={`Copy the ${engineName} sign-in command`}
-            onClick={() => {
-              void copyToClipboard(command).then((ok) =>
-                setCopied(ok ? 'yes' : 'failed'),
-              );
-            }}
-          >
-            {copied === 'yes'
-              ? 'Copied'
-              : copied === 'failed'
-                ? "Can't copy"
-                : 'Copy'}
-          </Button>
-        </div>
-        <p className="engine-sign-in-sheet__hint">
-          Run it on {hostName}, then come back. Station checks again on its own.
-        </p>
+        {commandReaches && (
+          <>
+            <h3 className="engine-sign-in-sheet__section">
+              Prefer your own terminal?
+            </h3>
+            <div className="engine-sign-in-sheet__codebox">
+              <code>{command}</code>
+              <Button
+                size="sm"
+                aria-label={`Copy the ${engineName} sign-in command`}
+                onClick={() => {
+                  void copyToClipboard(command).then((ok) =>
+                    setCopied(ok ? 'yes' : 'failed'),
+                  );
+                }}
+              >
+                {copied === 'yes'
+                  ? 'Copied'
+                  : copied === 'failed'
+                    ? "Can't copy"
+                    : 'Copy'}
+              </Button>
+            </div>
+            <p className="engine-sign-in-sheet__hint">
+              Run it on {hostName}, then come back. Station checks again on its
+              own.
+            </p>
+          </>
+        )}
       </div>
     </Dialog>
   );
@@ -349,7 +408,8 @@ export function EngineAccountSignInSheet(props: {
   /** A message waits in the composer: the footer says it is kept. */
   messageKept: boolean;
   onClose: () => void;
-  onSignedIn: () => void;
+  /** The engine says its default account is signed in; `activeProfileRef` is the saved account sessions run on, if any. */
+  onSignedIn: (account: { activeProfileRef: string | null }) => void;
 }) {
   const scope = useHostRequestAuthorityScope();
   if (!scope)

@@ -5,7 +5,7 @@ import {
   useNewChatDefaultCapability,
   useRecordNewChatDefaultMutation,
 } from '@kontourai/station-sdk';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { selectGlobalContextAgents } from '../components/agent-selection-policy';
 import { engineSignInVerified } from '../components/home/found-engines';
 import { firstSignedInEngine } from '../components/modals/new-chat-modal-utils';
@@ -22,6 +22,35 @@ let attempted = false;
 /** Test seam: a fresh page load. */
 export function resetRecordNewChatDefaultForTests() {
   attempted = false;
+  reservedSlug = undefined;
+}
+
+/**
+ * The Agent a person asked to sign in to and start with ("Sign in and start"),
+ * while that sign-in is running. The default recorded for new chats is then that
+ * Agent's, as the hint under Start promised, not whichever verified engine comes
+ * first in the fixed order when several become ready together. Released when the
+ * sign-in is cancelled or the start can no longer go to it, so the fixed order
+ * applies again.
+ */
+let reservedSlug: string | undefined;
+const reservationListeners = new Set<() => void>();
+export function reserveNewChatDefault(slug: string | undefined) {
+  if (reservedSlug === slug) return;
+  reservedSlug = slug;
+  for (const listener of reservationListeners) listener();
+}
+function useReservedNewChatDefault(): string | undefined {
+  return useSyncExternalStore(
+    (listener) => {
+      reservationListeners.add(listener);
+      return () => {
+        reservationListeners.delete(listener);
+      };
+    },
+    () => reservedSlug,
+    () => reservedSlug,
+  );
 }
 
 /**
@@ -58,20 +87,29 @@ export function useRecordNewChatDefault({
     onError: (error) =>
       log.api('Failed to record the default for new chats:', error),
   });
+  const reserved = useReservedNewChatDefault();
+  const verified = (agent: AgentData) =>
+    engineSignInVerified(
+      engines.data?.find(
+        (connection) => connection.id === agent.execution?.agentConnectionId,
+      ),
+    );
   const pick =
     stored === undefined &&
     settled &&
     capability.data === true &&
     engines.data &&
     !engines.isFetching
-      ? firstSignedInEngine(selectGlobalContextAgents(agents), (agent) =>
-          engineSignInVerified(
-            engines.data?.find(
-              (connection) =>
-                connection.id === agent.execution?.agentConnectionId,
+      ? reserved
+        ? // The engine the person signed in to, once it is verified: never a
+          // different one that happened to be ready first.
+          firstSignedInEngine(
+            selectGlobalContextAgents(agents).filter(
+              (agent) => agent.slug === reserved,
             ),
-          ),
-        )
+            verified,
+          )
+        : firstSignedInEngine(selectGlobalContextAgents(agents), verified)
       : undefined;
   const ready = pick ? canAgentStartChat(pick, agentConnections) : false;
   const { mutate } = record;
