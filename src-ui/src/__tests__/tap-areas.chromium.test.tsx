@@ -129,6 +129,34 @@ describe.skipIf(!chromiumAvailable)(
         ).toContain('hit something that is not the action');
       });
 
+      test.each([
+        [
+          'right',
+          'polygon(0 0, 100% 0, 100% 20%, calc(100% - .4px) 20%, calc(100% - .4px) 80%, 100% 80%, 100% 100%, 0 100%)',
+        ],
+        [
+          'bottom',
+          'polygon(0 0, 100% 0, 100% 100%, 80% 100%, 80% calc(100% - .4px), 20% calc(100% - .4px), 20% 100%, 0 100%)',
+        ],
+        [
+          'left',
+          'polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 80%, .4px 80%, .4px 20%, 0 20%)',
+        ],
+        [
+          'top',
+          'polygon(0 0, 20% 0, 20% .4px, 80% .4px, 80% 0, 100% 0, 100% 100%, 0 100%)',
+        ],
+      ])(
+        'a %s edge notched by 0.4px in its middle, where only the edge probes look',
+        async (_edge, clip) => {
+          // Whole-pixel box, so nothing is excused: 0.4px of dead edge, away
+          // from the corners and from every pixel centre.
+          expect(
+            await problemsFor(button(`left:40px;top:40px;clip-path:${clip}`)),
+          ).toContain('hit something that is not the action');
+        },
+      );
+
       test('a clipped whole-pixel edge on an inline link', async () => {
         expect(
           await problemsFor(
