@@ -1474,11 +1474,17 @@ anything and never reaches another engine or attempt. The attempt is pinned, whe
 it starts, to its connection, account, engine and namespace: its status, code and
 cancel use that pin and not the connection's current configuration, and editing the
 namespace settings while it is live is refused. The default account's status check
-runs from the same resolver, never the connection's saved overlay. Changing
-`useAppHome` is an ordinary connection edit that the Connections screen offers to
-a device that may operate, so it stays under `orchestration:operate`; the pin and
-the refusal while a login is live are what keep that edit from steering a running
-login. Claude's login runs as an
+runs from the same resolver, never the connection's saved overlay. Which namespace
+a login lands in is chosen by saved connection settings (`useAppHome`, `configHome`,
+and the same selector saved as a variable in the env map), so an edit that changes
+any of them needs sign-in authority (`engine:login` or what the login routes accept
+for the default account; otherwise 403) and is refused (409) while a login for that
+connection is running or still starting. The Connections screen offers the switch
+only to the operator or a device that may manage access, so nothing the screen
+offers is lost; the pin keeps a login that was already started on its namespace.
+Every default-account start, code and cancel names its attempt, a cancellation id
+is remembered only after the caller and target are validated, and every manager
+lookup by id is constrained to the pinned namespace and connection. Claude's login runs as an
 owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root

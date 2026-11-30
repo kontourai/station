@@ -186,7 +186,12 @@ connection was set up and then choose Refresh. Every step of a sign-in belongs t
 the attempt that started it: a code goes to that attempt's own login, a second
 window that meets a running sign-in is told one is already running (it never
 answers or cancels it), and the sign-in page opens only at a provider's own
-sign-in address. Muse keeps its own sign-in. Station reports completion only when the
+sign-in address. Customize › Engines acts on the default account the same way
+(it keeps the attempt it started and reads and cancels by that id), and asks the
+server for each account's own permission. Changing where an engine keeps its
+sign-in (the app-home switch, a config home, or the same selector as a variable)
+needs the permission to sign engines in, and waits for a sign-in that is running
+or starting. Muse keeps its own sign-in. Station reports completion only when the
 engine confirms it, never replaces an account that is already signed in, and
 stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start

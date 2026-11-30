@@ -7812,7 +7812,11 @@ account that is already signed in is refused, as a profile is. `GET .../accounts
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
 `unknown` with no status process run; it also carries `allowed.signIn`, the answer
-the login routes themselves give this caller. POST `{}` starts
+the login routes themselves give this caller for the default account, and on each
+account `signInAllowed`, that account's own answer (the default account and a
+saved profile are admitted by different checks). The default account entry also
+carries `namespace`, an opaque name for the credential namespace it signs in
+under, which changes when the connection is switched to another. POST `{}` starts
 the observed provider-owned login; POST `{attemptId}` starts it as one attempt
 (8 to 64 characters of `A-Za-z0-9_-`), and the attempt is pinned to the target it
 started on: connection, account, engine and credential namespace. Every later
@@ -7822,8 +7826,17 @@ even if the connection was edited since, and answers `attempt: yours | other |
 none`: a login somebody else started on the same account is `other`, shown as
 running and never adopted. A cancel by id is effective even before the start has
 registered anything: a cancelled id never starts a process and never stops another
-attempt. Changing the settings that choose the namespace (`useAppHome`,
-`configHome`) while a login for that connection is running is refused (409).
+attempt. The default account is only ever acted on as one named attempt: a start,
+a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
+its own no-id flow, since its folder belongs to it alone). The caller's authority
+and the target are validated before a cancellation id is remembered or a process
+is touched, and every by-id lookup in a manager is constrained to the pinned
+namespace and connection, so an id never reaches a login elsewhere. A `PUT
+/api/connections/:id` that changes the credential namespace (`useAppHome`,
+`configHome`, or the same selector saved as `CLAUDE_CONFIG_DIR`,
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in the env map) needs sign-in
+authority (403 otherwise) and is refused (409) while a login for that connection
+is running or still starting.
 POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
 a default account's code with no live attempt of its own is refused (409). GET
 without an id projects the account's status; DELETE without an id cancels the

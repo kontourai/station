@@ -6875,7 +6875,12 @@ the accounts once, uncached, for a check made at one moment. A `null` profile
 reference is the engine's default account (Claude Code and Codex), whose account
 entry also says whether the engine's own command signs it in (`terminalSignIn`),
 and the read carries `allowed.signIn` (optional), whether this caller may start,
-answer and cancel it. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
+answer and cancel it. Each account entry carries its own optional `signInAllowed`
+(the default account and a saved profile are admitted by different checks), and
+the default account entry an opaque `namespace` for the credential namespace it
+signs in under. `useEngineAccountsQuery` takes `{ fresh: true }` to read again on
+mount even when another view cached an answer, for a screen that acts on what it
+reads. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
 `@kontourai/station-contracts/engine-accounts`. Quota queries strictly parse
 optional account/credit/model, Claude spending/breakdown/limit metadata and
 response-shape audit fields and bounded hourly allowance history on both

@@ -476,6 +476,11 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/projects',
   '/api/review-evidence',
   '/api/providers',
+  // `PUT /api/connections/:id` is an ordinary configuration write, with one
+  // addition the route itself enforces: an edit that changes which credential
+  // namespace an engine signs in under (`useAppHome`, `configHome`, or the same
+  // selector in the env map) also needs sign-in authority (`maySignInEngines`),
+  // because it chooses where a later host sign-in writes.
   '/api/connections',
   '/api/environments/ssh',
   '/api/survey-flow-reviews',
