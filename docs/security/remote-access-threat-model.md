@@ -1467,7 +1467,8 @@ Codex, never Muse). What a default login runs and where it writes are not
 steerable by a connection edit: the program is the one Station resolves for the
 engine, its environment is Station's own scrubbed one (Station's boot secrets
 are removed after every overlay) plus the credential namespace Station derives,
-and a connection that keeps a config home of its own is refused. A login is
+and a connection that keeps a config home of its own, or moves the credential store
+with `CLAUDE_SECURESTORAGE_CONFIG_DIR`, is refused. A login is
 identified by its engine and canonical credential namespace, and by an attempt
 id the sheet makes, so a cancel is effective before the start has registered
 anything and never reaches another engine or attempt. The attempt is pinned, when
@@ -1494,7 +1495,11 @@ held message may run on is enforced where the engine's credential selection is
 made: the first send carries `expectedCredential` and the runtime refuses it, with
 `execution_credential_changed`, when its own selection (the Agent's pin, the
 connection's active saved account, the default account's namespace) differs or
-cannot be read. Claude's login runs as an
+cannot be read. The check is made again, from the same settings snapshot, where the
+adapter builds the spawn environment (the app-home and the connection launch
+reads), so no change between the early check and the launch can run a held message
+on another account. A replay of the held message from the device's outbox states
+the same account again. Claude's login runs as an
 owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root

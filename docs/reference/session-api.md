@@ -856,14 +856,22 @@ selection itself, from the Agent's own pin and the connection's saved settings, 
 the point it prepares the engine, and when that is another account (a saved account
 became the active one, the Agent selects one, the namespace moved), or cannot be
 read, the request is refused with `409` and `code: "execution_credential_changed"`
-before anything is started. The fields are strict (nothing beside `profileRef` and
+before anything is started. It is judged twice, from two reads: when the target is
+resolved, and again where the engine's adapter selects its credential and builds its
+launch environment, against the very settings the spawn is built from, so a change
+made between the two refuses the start before a process is created. The Agent's own
+saved account wins over the connection's active one, as it does when a session
+starts. The fields are strict (nothing beside `profileRef` and
 `namespace`), so it carries no path and no secret. A Station that predates the field
 ignores it, so a caller that needs the guarantee must know its receiver's version;
 one that cannot check it refuses rather than run on an unverified selection. The
 Station UI states it only on the first send of a chat started from "Sign in and
 start".
 
-The Station UI states `expectedEngine` only on a chat's first send, only to this Station
+The Station UI keeps what a first send was shown (the engine and the account) in
+its durable outbox row, and a replay of that row after the app lost its answer
+states them again unchanged, so a replay never runs on an engine or account the
+person was not shown. The Station UI states `expectedEngine` only on a chat's first send, only to this Station
 (an explicit current Environment, not a Project's default Environment), and
 only when its Agent catalog snapshot is settled; it re-reads the catalog and
 asks the user to look again after a refusal. A receiver from before this field

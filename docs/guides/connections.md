@@ -179,7 +179,8 @@ Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
 chat reads it. A connection's saved environment is never an input; a connection
-that keeps a config home of its own is not signed in from here, its status is not
+that keeps a config home of its own, or moves Claude Code's credential store with
+`CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, its status is not
 read by running anything, and its sheet offers no terminal command either, since
 the bare command would sign in another account: it says to sign in the way the
 connection was set up and then choose Refresh. Every step of a sign-in belongs to

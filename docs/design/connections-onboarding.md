@@ -608,7 +608,8 @@ owner before the chat starts reads the account again (signed in, no saved accoun
 active, same namespace; a read that cannot say is a refusal) as an early, friendly
 check, and the runtime enforces it: the first send carries the account and
 namespace that were signed in to, and the runtime refuses it when its own selection
-is another; otherwise the
+is another (it checks again where the engine's environment is built, and a replay of
+the held message from the outbox states the same account again); otherwise the
 message stays in the field with the reason. The sheet keeps the Station it opened
 on and closes if the page moves to another. The default is recorded only for a
 start the dock has accepted (it reports that as the draft closes as started), and

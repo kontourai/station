@@ -7806,8 +7806,10 @@ program Station resolves for the engine, under Station's own scrubbed
 environment plus the credential namespace Station derives (the engine's own
 default home, or Station's app home when the connection uses it). A connection's
 saved environment overlay is never an input, and a connection that keeps a
-config home of its own is refused (409, `outcome: unsupported`); `GET
-.../accounts` marks it `login: unavailable`, `terminalSignIn: false`. A default
+config home of its own, or that moves the credential store with
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
+`outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
+`terminalSignIn: false`, with no namespace. A default
 account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
@@ -7839,7 +7841,8 @@ a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
 its own no-id flow, since its folder belongs to it alone). The caller's authority
 and the target are validated before a cancellation id is remembered, and a
 cancellation recorded before any pin exists is scoped to the namespace the caller
-was authorized for, so it never cancels the same id somewhere else. A request that
+was authorized for, so it never cancels the same id somewhere else, and cancelling
+one id in a second namespace keeps the first's record. A request that
 names a saved account (`profileRef`) does not reach the default account's
 attempt, and the pin is read again after the target is resolved. Every by-id
 lookup in a manager is constrained to the pinned namespace and connection, so an

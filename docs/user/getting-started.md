@@ -829,7 +829,7 @@ sign-in it started. For Claude Code the sheet also asks for the code Claude's
 sign-in page shows after you approve: paste it in the masked field and choose
 **Finish sign-in**. The code goes only to Claude's own sign-in on that computer
 and is never kept with your message. A connection that keeps its sign-in in a
-folder of its own is not signed in from here, and the sheet says so, and how to
+folder of its own (including a separate credential store) is not signed in from here, and the sheet says so, and how to
 sign in the way that connection was set up, instead of offering a command that
 would sign in another account. A device that may not sign engines in is told so
 in the sheet. **Use** on an engine whose sign-in Station cannot check starts
