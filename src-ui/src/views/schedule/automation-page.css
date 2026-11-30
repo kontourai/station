@@ -6,6 +6,9 @@
    drawn by `automations-row__status-dot`, one definition for both), in a
    pill frame. */
 .automation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
   margin-inline-start: var(--k-space-3);
   vertical-align: middle;
   padding: var(--k-space-1) var(--k-space-3);

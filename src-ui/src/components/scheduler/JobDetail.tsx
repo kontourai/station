@@ -211,7 +211,8 @@ export function JobDetail({
   // attempt can arrive after the first render (a cached older attempt is
   // shown first), so when the target moves to another attempt of the same
   // link, focus follows it, unless the person has already moved on to
-  // another control.
+  // another control. A control inside the old row (its Output button) is
+  // another control: only focus on the row itself is handed over.
   useEffect(() => {
     const row = focusedRunRef.current;
     if (!autoOpenRun || !targetRunId || !row) return;
@@ -222,7 +223,7 @@ export function JobDetail({
       const lostItself =
         (!active || active === document.body) &&
         (!done.row.isConnected || !done.row.hasAttribute('tabindex'));
-      if (!lostItself && !(active && done.row.contains(active))) {
+      if (!lostItself && active !== done.row) {
         autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
         return;
       }

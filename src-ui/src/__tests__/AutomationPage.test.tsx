@@ -776,6 +776,34 @@ describe('the log and the strip', () => {
       );
     });
 
+    test('focus the person has tabbed to inside the cached run row (its Output button) stays there', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      // Tab from the focused row lands on the Output button inside it.
+      const cached = document.querySelector(
+        '[data-run-id="schedule:built-in:digest:f1-1"]',
+      ) as HTMLElement;
+      const output = within(cached).getByRole('button', { name: 'Output' });
+      output.focus();
+      expect(document.activeElement).toBe(output);
+      // The fresh read brings the newer attempt.
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector(
+            '[data-run-id="schedule:built-in:digest:f1-2"]',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement).toBe(output);
+    });
+
     test('focus the person has already moved elsewhere is left alone', async () => {
       state.jobs = [job({ target: undefined })];
       state.runs = attempts().slice(0, 1);
@@ -1226,15 +1254,52 @@ describe('the page’s own stylesheet draws one status dot and no phone layout',
       const pill = view.container.querySelector(
         '.automation-pill',
       ) as HTMLElement;
-      expect(pill.className).toContain(
-        `automations-row__status--${status.toLowerCase()}`,
+      const tone = status.toLowerCase();
+      // The list's modifier carries the dot; the pill's own modifier carries
+      // its colour (Active is green).
+      expect(pill.classList.contains(`automations-row__status--${tone}`)).toBe(
+        true,
       );
+      expect(pill.classList.contains(`automation-pill--${tone}`)).toBe(true);
+      // Not the list's row class: its phone padding and grid area are the
+      // row's, not the pill's.
+      expect(pill.classList.contains('automations-row__status')).toBe(false);
       expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
       view.unmount();
     }
     // The page keeps only the pill's frame: no second copy of the dot.
     expect(pageCss).not.toMatch(/automation-pill__dot/);
     expect(pageCss).not.toMatch(/border-radius:\s*999px/);
+    // Active's colour rule has an element to match, and the frame lays its
+    // dot and word out itself.
+    expect(pageCss).toMatch(/\.automation-pill--active\s*\{/);
+    expect(/\.automation-pill\s*\{([^}]*)\}/.exec(pageCss)![1]).toMatch(
+      /display:\s*inline-flex/,
+    );
+  });
+
+  test('the list keeps a dashed ring for Missed, and the pill reaches it', () => {
+    const listCss = readFileSync(
+      join(
+        import.meta.dirname,
+        '..',
+        'views',
+        'schedule',
+        'automations-list.css',
+      ),
+      'utf8',
+    );
+    expect(
+      /\.automations-row__status--missed \.automations-row__status-dot\s*\{([^}]*)\}/.exec(
+        listCss,
+      )![1],
+    ).toMatch(/dashed/);
+    const view = render(<AutomationStatusPill status="Missed" />);
+    expect(
+      view.container.querySelector(
+        '.automations-row__status--missed .automations-row__status-dot',
+      ),
+    ).toBeTruthy();
   });
 
   test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
