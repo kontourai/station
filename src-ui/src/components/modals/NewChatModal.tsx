@@ -45,6 +45,7 @@ import {
   trackContextAgent,
   trackRecentAgent,
 } from '../../hooks/useRecentAgents';
+import { clearDeclinedNewChatDefault } from '../../hooks/useRecordNewChatDefault';
 import {
   useBindStartProject,
   useStartSelection,
@@ -1097,6 +1098,14 @@ export function NewChatModal({
         )
           .then(() => {
             options.onOutcome?.(true);
+            // A chat was started on this engine: if a held start for it did not
+            // go earlier, the ordinary default rule applies to it again.
+            if (taskScope && agent.execution?.agentConnectionId)
+              clearDeclinedNewChatDefault({
+                agentSlug: agent.slug,
+                connectionId: String(agent.execution.agentConnectionId),
+                stationKey: stationIdentityKey(taskScope),
+              });
             try {
               trackContextAgent(namespace, selectedContext, agent.slug);
             } catch {

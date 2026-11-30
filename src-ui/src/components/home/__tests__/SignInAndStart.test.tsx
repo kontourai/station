@@ -22,7 +22,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
+import { createRef, useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -80,6 +80,8 @@ const engine = vi.hoisted(() => {
     meetForeign: false,
     /** What the accounts read says this caller may do; undefined = an older server. */
     allowed: undefined as undefined | boolean,
+    /** The namespace the default account runs in now. */
+    namespace: 'ns-default-0001',
     /** The accounts read fails. */
     accountsError: false,
     /** The answer the sheet has is one a row cached before it opened. */
@@ -90,10 +92,18 @@ const engine = vi.hoisted(() => {
     holdCancel: null as null | Promise<void>,
     /** Every start and cancel, with the Station it went to. */
     requests: [] as Array<{ kind: string; authorityKey: string }>,
+    /** How many starts the server refused because the namespace had moved. */
+    namespaceRefusals: 0,
+    /** Every start, with the namespace it carried. */
+    startNamespaces: [] as Array<string | undefined>,
     /** The terminal answer the accounts read gives; undefined = not said. */
     terminalSaid: true as undefined | boolean,
     /** The read made just before the send fails. */
     verifyThrows: false,
+    /** The read made just before the send is still on its way. */
+    holdVerify: null as null | Promise<void>,
+    /** How many reads were made just before a send. */
+    verifyReads: 0,
     /** The Station this page is connected to. */
     authorityKey: 'sign-in-and-start',
     /** What the link the engine printed is. */
@@ -291,6 +301,8 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
       {
         ref: null,
         label: 'Default account',
+        namespace: engine.state.namespace,
+        signInAllowed: engine.state.allowed ?? true,
         authState: signedIn ? 'authenticated' : 'unauthenticated',
         login: engine.state.mechanism,
         ...(engine.state.terminalSaid === undefined
@@ -311,7 +323,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
         ? 'other'
         : 'none';
   type Action =
-    | { kind: 'start'; attemptId?: string }
+    | { kind: 'start'; attemptId?: string; namespace?: string }
     | { kind: 'code'; code: string; attemptId?: string }
     | { kind: 'cancel'; attemptId?: string };
   const run = async (action: Action, scope?: { authorityKey: string }) => {
@@ -319,6 +331,10 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
       kind: action.kind,
       authorityKey: scope?.authorityKey ?? 'unknown',
     });
+    if (action.kind === 'start')
+      engine.state.startNamespaces.push(
+        'namespace' in action ? action.namespace : undefined,
+      );
     if (action.kind === 'cancel' && engine.state.holdCancel)
       await engine.state.holdCancel;
     if (action.kind === 'start') {
@@ -331,6 +347,20 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
         engine.state.cancelledAttemptIds.includes(action.attemptId)
       )
         return { login: null, attempt: 'none' };
+      // The server compares the namespace the person was shown with the current one.
+      if (
+        action.kind === 'start' &&
+        'namespace' in action &&
+        action.namespace !== engine.state.namespace
+      ) {
+        engine.state.namespaceRefusals += 1;
+        throw Object.assign(
+          new Error(
+            'Where this engine keeps its sign-in changed since you opened this. Open the sign-in again.',
+          ),
+          { code: 'sign_in_namespace_changed' },
+        );
+      }
       if (engine.state.meetForeign) {
         engine.state.meetForeign = false;
         engine.state.loginOwner = 'someone-else';
@@ -427,6 +457,8 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
   };
   return {
     fetchEngineAccounts: async () => {
+      engine.state.verifyReads += 1;
+      if (engine.state.holdVerify) await engine.state.holdVerify;
       if (engine.state.verifyThrows) throw new Error('read failed');
       return accountsBody(engine.state.signedIn);
     },
@@ -441,12 +473,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
             : accountsBody(engine.state.accountsSeenSignedIn),
         isLoading: engine.state.accountsHeld,
         isError: engine.state.accountsError,
-        isSuccess: !engine.state.accountsError && !engine.state.accountsHeld,
+        // A cached answer is not a read this reader made: its own read is
+        // still on its way.
+        isSuccess:
+          !engine.state.accountsError &&
+          !engine.state.accountsHeld &&
+          !engine.state.accountsCached,
         error: engine.state.accountsError ? new Error('Unavailable.') : null,
-        // A read made since the sheet opened, unless a test says it is cached.
-        dataUpdatedAt: engine.state.accountsCached
-          ? 0
-          : Number.MAX_SAFE_INTEGER,
         refetch: async () => {
           engine.state.accountsSeenSignedIn = engine.state.signedIn;
           engine.emit();
@@ -620,6 +653,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   telemetry: { track: vi.fn() },
 }));
 
+const { useChatDockOverlays } = await import(
+  '../../chat-dock/useChatDockOverlays'
+);
+const { admitBoundNewChatIntent, readNewChatIntent, stationIdentityKey } =
+  await import('../../../lib/newChatIntent');
 const { HomeStartComposer, resetHeldHomeDraftsForTests } = await import(
   '../HomeStartComposer'
 );
@@ -648,13 +686,55 @@ const dockDecides = {
   /** What had been recorded as the default when the dock decided. */
   recordedAtDecision: [] as Array<{ agent: string; reason: string }>,
 };
+/**
+ * Use the real overlay state of the dock (`useChatDockOverlays`) in place of the
+ * stand-in: it takes the intent through the real admission, opens the draft, and
+ * closes it as started the way the dock's `onSelect` does once it has accepted.
+ */
+const realDock = { on: false, outcome: 'started' as 'started' | 'dismissed' };
 const dock = (event: Event) => {
+  if (realDock.on) return;
   event.preventDefault();
   intents.push(event as CustomEvent);
   const detail = (event as CustomEvent).detail;
   dockDecides.recordedAtDecision = [...engine.state.recorded];
   detail.onBoundStart?.(dockDecides.result);
 };
+
+function RealOverlayDock() {
+  const overlays = useChatDockOverlays({
+    isMobile: false,
+    composerMenuTriggerRef: createRef<HTMLButtonElement>(),
+    setDeviceSetting: vi.fn(),
+    setShowNewChatModalState: vi.fn(),
+    hasConversationIntent: true,
+    onReaderIntent: vi.fn(),
+  });
+  const latest = useRef(overlays);
+  latest.current = overlays;
+  useEffect(() => {
+    const take = (event: Event) => {
+      const intent = admitBoundNewChatIntent(
+        readNewChatIntent(event),
+        stationIdentityKey({
+          apiBase: 'http://station.test',
+          authorityKey: engine.state.authorityKey,
+        }),
+      );
+      event.preventDefault();
+      intents.push(event as CustomEvent);
+      latest.current.setShowNewChatModal(true, intent);
+      // The dock accepted the start and closes its draft: as started, or (the
+      // refusal case) dismissed.
+      queueMicrotask(() =>
+        latest.current.setShowNewChatModal(false, undefined, realDock.outcome),
+      );
+    };
+    window.addEventListener('station:open-new-chat', take);
+    return () => window.removeEventListener('station:open-new-chat', take);
+  }, []);
+  return null;
+}
 
 function renderHome() {
   const client = new QueryClient({
@@ -666,6 +746,7 @@ function renderHome() {
         value={{ status: 'verified', namespace: 'ns-1', observation: null }}
       >
         <FirstRunHome />
+        {realDock.on && <RealOverlayDock />}
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
@@ -709,13 +790,18 @@ beforeEach(() => {
     loginOwner: null,
     meetForeign: false,
     allowed: undefined,
+    namespace: 'ns-default-0001',
     accountsError: false,
     accountsCached: false,
     accountsHeld: false,
     holdCancel: null,
     requests: [],
+    namespaceRefusals: 0,
+    startNamespaces: [],
     terminalSaid: true,
     verifyThrows: false,
+    holdVerify: null,
+    verifyReads: 0,
     authorityKey: 'sign-in-and-start',
     verificationUri:
       'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
@@ -729,6 +815,8 @@ beforeEach(() => {
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
+  realDock.on = false;
+  realDock.outcome = 'started';
   window.addEventListener('station:open-new-chat', dock);
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -1129,6 +1217,59 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     );
   };
 
+  test('the start carries the namespace the sheet read when it opened, and so does Try again', async () => {
+    engine.state.failNext = true;
+    const sheet = await openSheet();
+    await within(sheet).findByText(
+      'Claude Code stopped before it said you’re signed in.',
+    );
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
+    await within(sheet).findByText('Finish signing in in your browser');
+    expect(engine.state.startNamespaces).toEqual([
+      'ns-default-0001',
+      'ns-default-0001',
+    ]);
+  });
+
+  test('the namespace moving after the sheet opened refuses the start with the server’s sentence', async () => {
+    engine.state.accountsHeld = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    await screen.findByRole('dialog', { name: /Sign in to Claude Code/ });
+    // The read that opened the sheet answers one namespace...
+    engine.state.accountsHeld = false;
+    engine.emit();
+    const sheet = screen.getByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    await within(sheet).findByText('Finish signing in in your browser');
+    // ...and Retry later meets another.
+    engine.state.failNext = false;
+    engine.state.login = {
+      engine: 'claude',
+      mechanism: 'browser-code',
+      phase: 'failed',
+      reason: 'Claude Code stopped before it said you’re signed in.',
+    };
+    engine.state.namespace = 'ns-moved-9999';
+    engine.emit();
+    fireEvent.click(
+      await within(sheet).findByRole('button', { name: 'Try again' }),
+    );
+
+    await within(sheet).findByText(
+      /Where this engine keeps its sign-in changed since you opened this/,
+    );
+    expect(engine.state.namespaceRefusals).toBe(1);
+    expect(
+      within(sheet).queryByRole('button', { name: 'Try again' }),
+    ).toBeNull();
+    expect(engine.state.starts).toBe(1);
+  });
+
   test('the code goes to the attempt this sheet started, by its id', async () => {
     const sheet = await openSheet();
     await pasteCode(sheet);
@@ -1357,6 +1498,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       connectionId: 'claude',
       agentSlug: 'claude',
       account: 'default',
+      namespace: 'ns-default-0001',
     });
     // Nothing had been recorded when the dock decided, though the engine was
     // already signed in; the dock said it checked and took the start, and now it is.
@@ -1377,6 +1519,33 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     // back and the ordinary first-signed-in rule is all that is left.
     expect(dockDecides.recordedAtDecision).toEqual([]);
     expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('through the real dock close ordering, an accepted start records the durable default; a dismissed one records nothing', async () => {
+    realDock.on = true;
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    // The close that follows acceptance did not decline the reservation first:
+    // the default is written, for the engine that was signed in to.
+    await waitFor(() =>
+      expect(engine.state.config?.newChatDefault).toEqual({
+        agent: 'claude',
+        reason: 'first-signed-in',
+      }),
+    );
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('through the real dock close ordering, a draft that is dismissed leaves the durable default empty', async () => {
+    realDock.on = true;
+    realDock.outcome = 'dismissed';
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
   });
 
   test('after a refused start the durable preference stays empty, even though the engine is signed in and the ordinary rule keeps looking', async () => {
@@ -1411,6 +1580,56 @@ describe('Every step is bound to the attempt and what was asked for', () => {
 
     expect(engine.state.recorded).toEqual([]);
     expect(engine.state.config?.newChatDefault).toBeUndefined();
+  });
+
+  test('leaving Home while its own read before the send is still on its way sends nothing and records nothing, now or on the next visit', async () => {
+    let release: () => void = () => undefined;
+    engine.state.holdVerify = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(engine.state.verifyReads).toBeGreaterThan(0), {
+      timeout: 10_000,
+    });
+
+    // Home goes away while the read is pending, then the read answers.
+    cleanup();
+    release();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+    expect(intents).toHaveLength(0);
+    expect(newChatDefaultReservedForTests()).toBe(false);
+
+    engine.state.holdVerify = null;
+    renderHome();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 800)));
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
+  });
+
+  test('a wait that runs out with the message unsent is declined like a refusal: nothing is recorded, and a chat started by hand later can set the default', async () => {
+    // Station never sees the engine ready within the wait.
+    engine.state.staleUntil = Date.now() + 120_000;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const sheet = await openSheet();
+      await pasteCode(sheet);
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull(),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+      await screen.findByText(/isn’t ready yet/);
+      expect(intents).toHaveLength(0);
+      expect(newChatDefaultReservedForTests()).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(engine.state.recorded).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('Cancel gives the reservation back, and so does leaving Home', async () => {

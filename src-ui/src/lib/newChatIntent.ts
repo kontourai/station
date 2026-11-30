@@ -396,10 +396,21 @@ export function readNewChatIntent(event: Event): NewChatIntent {
   const selectionInvalid = 'selection' in detail && !selection;
   const handoff = 'handoff' in detail ? readHandoff(detail.handoff) : undefined;
   const binding = 'binding' in detail ? readBinding(detail.binding) : undefined;
-  const verified =
+  // The verdict of a bound start is delivered once, to whoever decides first
+  // (the dock when it accepts, the composer when it refuses): a later decision
+  // of the same request never revises it.
+  const rawVerdict =
     'onBoundStart' in detail && typeof detail.onBoundStart === 'function'
       ? detail.onBoundStart
       : undefined;
+  let delivered = false;
+  const verified = rawVerdict
+    ? (result: 'verified' | 'refused') => {
+        if (delivered) return;
+        delivered = true;
+        rawVerdict(result);
+      }
+    : undefined;
   const bindingInvalid = 'binding' in detail && !binding;
   return {
     startWithDefault:

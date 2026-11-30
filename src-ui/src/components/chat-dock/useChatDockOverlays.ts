@@ -198,6 +198,10 @@ export function useChatDockOverlays({
   const [newChatBinding, setNewChatBinding] =
     useState<NewChatIntent['binding']>();
   const [newChatBindingInvalid, setNewChatBindingInvalid] = useState(false);
+  // The open request's verdict callback, held for the close: the dock closes
+  // its draft as started only after it accepted the start, so that close is
+  // where a bound start is reported accepted, before the close callback runs.
+  const newChatBoundStartRef = useRef<NewChatIntent['onBoundStart']>(undefined);
   const [newChatBoundStart, setNewChatBoundStart] =
     useState<NewChatIntent['onBoundStart']>();
   const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
@@ -211,6 +215,11 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
+      // The start was accepted: report it before the draft's close callback
+      // runs, which would otherwise treat the close as a start that went nowhere.
+      if (!open && closedAs === 'started')
+        newChatBoundStartRef.current?.('verified');
+      newChatBoundStartRef.current = open ? options?.onBoundStart : undefined;
       if (newChatOnClosed.current)
         newChatOnClosed.current(closedAs, closingText);
       else if (closedAs === 'started') keptNewChatText.current.delete(scope);

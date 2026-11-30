@@ -137,23 +137,18 @@ export function FirstRunStartProvider({
   const release = useCallback(() => releaseNewChatDefault(owner), [owner]);
   const [pendingStart, setPendingStart] = useState<PendingStart | null>(null);
   const [pendingBeat, setPendingBeat] = useState(0);
-  // Leaving Home with a start still held means the message did not go to the
-  // engine: that is a refusal (nothing is recorded), not a plain release.
-  const heldRef = useRef(false);
-  heldRef.current = pendingStart !== null;
-  useEffect(
-    () => () => {
-      if (heldRef.current) declineNewChatDefault(owner);
-      else releaseNewChatDefault(owner);
-    },
-    [owner],
-  );
+  // The provider going away, or first run ending, with the reservation still
+  // standing means its start was never decided: the message did not go to the
+  // engine, whichever step it was waiting on (the engine's readiness, or the
+  // read just before the send). That is the same outcome as a refusal, and a
+  // reservation already committed or released is left as it is.
+  useEffect(() => () => declineNewChatDefault(owner), [owner]);
   useEffect(() => {
     if (!enabled) {
-      release();
+      declineNewChatDefault(owner);
       setSigning(null);
     }
-  }, [enabled, release]);
+  }, [enabled, owner]);
   const [messageKept, setMessageKept] = useState(false);
   const { refetch } = found;
   // The wait for a held start's engine: one beat every 2.5 seconds, each beat

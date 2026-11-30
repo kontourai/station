@@ -42,10 +42,13 @@ export function resetRecordNewChatDefaultForTests() {
  * (the dock, against what the person signed in to). Only then does the record
  * below write the default, and only for that engine, on that connection.
  *
- * A start that was held and then did not go (the dock refused it, the message
- * was kept) is `decline`d: for the rest of the page's life that engine on that
- * connection is not recorded as the default by the ordinary rule either, since
- * the person was told it would be the default only if the message went to it.
+ * A start that was held and then did not go (the dock refused it, the wait ran
+ * out, the page was left, the message was kept) is `decline`d: that engine, on
+ * that connection and Station, is not recorded as the default by the ordinary
+ * rule either, since the person was told it would be the default only if the
+ * message went to it. The decline lasts only until a chat is next started on
+ * that engine there (`clearDeclinedNewChatDefault`), after which the ordinary
+ * rule applies to it again, so a plain start by hand still sets the default.
  *
  * It belongs to its owner: only that owner releases it, so a late release from
  * a sign-in that has already been replaced cannot clear a newer one, and the
@@ -97,20 +100,31 @@ export function commitNewChatDefault(
   reservation = { ...reservation, committed: true };
   emitReservation();
 }
-/** Engines whose held start did not go: not recorded by the ordinary rule this page load. */
-const declined: Array<
-  Pick<NewChatDefaultReservation, 'agentSlug' | 'connectionId'>
-> = [];
-/** Release `owner`'s reservation because its start did not go to the engine. */
+/** Engines whose held start did not go, until a chat is next started on them. */
+const declined: NewChatDefaultReservation[] = [];
+/**
+ * Release `owner`'s reservation because its start did not go to the engine. A
+ * reservation already committed (its start was accepted) is left to finish.
+ */
 export function declineNewChatDefault(owner: object) {
-  if (reservation?.owner !== owner) return;
-  if (!reservation.committed)
-    declined.push({
-      agentSlug: reservation.target.agentSlug,
-      connectionId: reservation.target.connectionId,
-    });
+  if (reservation?.owner !== owner || reservation.committed) return;
+  declined.push(reservation.target);
   reservation = undefined;
   emitReservation();
+}
+/** A chat was started on this engine (by hand or from a held start): the ordinary rule applies to it again. */
+export function clearDeclinedNewChatDefault(target: NewChatDefaultReservation) {
+  const before = declined.length;
+  for (let index = declined.length - 1; index >= 0; index -= 1) {
+    const entry = declined[index];
+    if (
+      entry.agentSlug === target.agentSlug &&
+      entry.connectionId === target.connectionId &&
+      entry.stationKey === target.stationKey
+    )
+      declined.splice(index, 1);
+  }
+  if (declined.length !== before) emitReservation();
 }
 function releaseCommittedNewChatDefault() {
   if (!reservation?.committed) return;
@@ -208,6 +222,7 @@ export function useRecordNewChatDefault({
               (agent) =>
                 !declined.some(
                   (entry) =>
+                    entry.stationKey === here &&
                     entry.agentSlug === agent.slug &&
                     entry.connectionId === agent.execution?.agentConnectionId,
                 ),

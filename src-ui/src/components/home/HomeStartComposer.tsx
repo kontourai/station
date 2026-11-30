@@ -753,7 +753,8 @@ export function HomeStartComposer({
     if (!pendingStart) return;
     const giveUp = setTimeout(() => {
       finishPendingStart?.(pendingStart.token);
-      firstRun?.releaseDefault();
+      // The wait ran out with the message unsent: the same outcome as a refusal.
+      firstRun?.declineDefault();
       setNotice({
         text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
         tone: 'status',
@@ -786,14 +787,18 @@ export function HomeStartComposer({
     finishPendingStart?.(held.token);
     void (async () => {
       const unverified = await firstRun?.verifyAccount(held.binding);
-      if (!mounted.current) return;
+      // The page went away during the read: the message was not sent.
+      if (!mounted.current) {
+        firstRun?.declineDefault();
+        return;
+      }
       if (unverified) {
         keepMessage(unverified);
         return;
       }
       // The message was emptied while signing in: nothing is left to send.
       if (!promptRef.current.trim()) {
-        firstRun?.releaseDefault();
+        firstRun?.declineDefault();
         return;
       }
       startWith(resumeAgent, held.binding);

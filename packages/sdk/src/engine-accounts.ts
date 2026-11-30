@@ -307,7 +307,13 @@ export async function fetchEngineAccounts(
   signal?: AbortSignal,
 ) {
   return engineAccountsSchema.parse(
-    await readData(scope, path(id, 'accounts', null), signal),
+    // Asks for the sign-in fields; an older Station ignores the query and
+    // answers the shape it always did.
+    await readData(
+      scope,
+      `${path(id, 'accounts', null)}?fields=sign-in`,
+      signal,
+    ),
   );
 }
 export function useEngineAccountsQuery(
@@ -316,18 +322,20 @@ export function useEngineAccountsQuery(
   enabled: boolean,
   options: {
     /**
-     * Read again when this observer mounts even if another view cached an
-     * answer, for a screen that acts on what it reads (a sign-in).
+     * A name for this reader's own read: it shares no cache entry with any
+     * other, so a successful result is always a read that completed after
+     * this reader started, never one another view cached earlier.
      */
-    fresh?: boolean;
+    own?: string;
   } = {},
 ) {
   return useQuery({
-    queryKey: key(scope, id, 'accounts', null),
+    queryKey: options.own
+      ? [...key(scope, id, 'accounts', null), options.own]
+      : key(scope, id, 'accounts', null),
     queryFn: async ({ signal }) => fetchEngineAccounts(id, scope, signal),
     enabled,
     ...queryPolicy,
-    ...(options.fresh ? { refetchOnMount: 'always' as const } : {}),
   });
 }
 export function useEngineAccountUsageQuery(
@@ -462,7 +470,7 @@ export function useEngineAccountLoginMutation(
       action: // `attemptId` names one attempt of the sheet that made it: a cancel
       // by id is effective even before the start has registered anything, and
       // never stops a newer attempt on the same account.
-        | { kind: 'start'; attemptId?: string }
+        | { kind: 'start'; attemptId?: string; namespace?: string }
         | { kind: 'code'; code: string; attemptId?: string }
         | { kind: 'cancel'; attemptId?: string },
     ): Promise<EngineAccountAttempt> => {
@@ -476,7 +484,10 @@ export function useEngineAccountLoginMutation(
               ...(action.attemptId ? { attemptId: action.attemptId } : {}),
             }
           : action.kind === 'start' && action.attemptId
-            ? { attemptId: action.attemptId }
+            ? {
+                attemptId: action.attemptId,
+                ...(action.namespace ? { namespace: action.namespace } : {}),
+              }
             : {},
       );
       const body: unknown = await response.json();
@@ -486,8 +497,8 @@ export function useEngineAccountLoginMutation(
         typeof body !== 'object' ||
         !('success' in body) ||
         body.success !== true
-      )
-        throw new Error(
+      ) {
+        const failure = new Error(
           body &&
             typeof body === 'object' &&
             'error' in body &&
@@ -495,6 +506,17 @@ export function useEngineAccountLoginMutation(
             ? body.error
             : 'Sign-in could not complete. Check its status before trying again.',
         );
+        // The server's stable code, when it sent one, so a caller can tell a
+        // namespace that moved from any other refusal.
+        if (
+          body &&
+          typeof body === 'object' &&
+          'code' in body &&
+          typeof body.code === 'string'
+        )
+          Object.assign(failure, { code: body.code });
+        throw failure;
+      }
       return readAttempt('data' in body ? body.data : { login: null });
     },
     retry: false,

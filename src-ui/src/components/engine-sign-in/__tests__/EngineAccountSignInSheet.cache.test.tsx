@@ -47,7 +47,11 @@ const ACCOUNTS = {
   ],
 };
 
-function mount(answer: () => Response | Promise<Response>) {
+function mount(
+  answer: () => Response | Promise<Response>,
+  /** How long before the sheet opened the row's cached answer was read (0: the same millisecond). */
+  cachedAgoMs = 60_000,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -62,7 +66,7 @@ function mount(answer: () => Response | Promise<Response>) {
       null,
     ],
     ACCOUNTS,
-    { updatedAt: Date.now() - 60_000 },
+    { updatedAt: Date.now() - cachedAgoMs },
   );
   const reads = vi.fn();
   setClientCredentialResolver(() => ({
@@ -98,35 +102,42 @@ function mount(answer: () => Response | Promise<Response>) {
   return { reads };
 }
 
-test('a cached positive is read again before the command shows, and a failing read hides it', async () => {
-  let answer: (response: Response) => void = () => undefined;
-  const { reads } = mount(
-    () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-  );
-
-  // While the read is on its way the row's cached answer is not enough.
-  await waitFor(() => expect(reads).toHaveBeenCalled());
-  expect(screen.queryByText('claude auth login')).toBeNull();
-  expect(screen.queryByText(/Prefer your own terminal/)).toBeNull();
-  await act(async () => {
-    answer(
-      new Response(JSON.stringify({ success: false }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+test.each([
+  ['a minute before the sheet opened', 60_000],
+  ['the same millisecond the sheet opened', 0],
+])(
+  'a cached positive (read %s) is read again before the command shows, and a failing read hides it',
+  async (_when, cachedAgoMs) => {
+    let answer: (response: Response) => void = () => undefined;
+    const { reads } = mount(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+      cachedAgoMs,
     );
-  });
 
-  // The cached answer says the command reaches the account; the sheet reads
-  // again and the read fails: no command, and the reason is shown.
-  await screen.findByText(/Station could not check Claude Code’s sign-in/);
-  expect(reads).toHaveBeenCalled();
-  expect(screen.queryByText('claude auth login')).toBeNull();
-  expect(screen.queryByText(/Prefer your own terminal/)).toBeNull();
-});
+    // While the read is on its way the row's cached answer is not enough.
+    await waitFor(() => expect(reads).toHaveBeenCalled());
+    expect(screen.queryByText('claude auth login')).toBeNull();
+    expect(screen.queryByText(/Prefer your own terminal/)).toBeNull();
+    await act(async () => {
+      answer(
+        new Response(JSON.stringify({ success: false }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    // The cached answer says the command reaches the account; the sheet reads
+    // again and the read fails: no command, and the reason is shown.
+    await screen.findByText(/Station could not check Claude Code’s sign-in/);
+    expect(reads).toHaveBeenCalled();
+    expect(screen.queryByText('claude auth login')).toBeNull();
+    expect(screen.queryByText(/Prefer your own terminal/)).toBeNull();
+  },
+);
 
 test('the command shows once a read made since the sheet opened says it reaches the account', async () => {
   mount(

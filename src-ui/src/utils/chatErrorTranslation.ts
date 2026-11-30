@@ -1,6 +1,7 @@
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
@@ -542,6 +543,19 @@ export function translateChatError(
   // re-read the Agent, so the chips now show the engine it is on; resending
   // blindly would run there without the user having looked, so there is no
   // Retry and the hint asks for the look. Not a terminal chat: nothing started.
+  // The account this chat would run on is not the one that was signed in to
+  // for it: refused before anything ran, with the message kept. A resend would
+  // run on whichever account it is now, so there is no Retry; the hint asks for
+  // the look.
+  if (code === EXECUTION_CREDENTIAL_CHANGED_CODE) {
+    return {
+      title: 'This would run on a different account',
+      body: `${text || 'The account this chat would use is not the one you signed in to.'} Nothing was sent.`,
+      hint: 'Check which account is in use under Customize › Engines, then send again.',
+      retryable: false,
+    };
+  }
+
   if (code === EXECUTION_ENGINE_CHANGED_CODE) {
     return {
       title: 'This Agent now runs somewhere else',

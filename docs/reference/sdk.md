@@ -6878,9 +6878,12 @@ and the read carries `allowed.signIn` (optional), whether this caller may start,
 answer and cancel it. Each account entry carries its own optional `signInAllowed`
 (the default account and a saved profile are admitted by different checks), and
 the default account entry an opaque `namespace` for the credential namespace it
-signs in under. `useEngineAccountsQuery` takes `{ fresh: true }` to read again on
-mount even when another view cached an answer, for a screen that acts on what it
-reads. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
+signs in under. `useEngineAccountsQuery` takes `{ own }`, a name that gives a reader
+its own cache entry, so a screen that acts on what it reads (a sign-in) never
+counts an answer another view cached earlier. The read asks for the sign-in
+fields (`?fields=sign-in`); an older Station ignores the query, and a Station
+answers a client that does not ask with exactly the account shape it had before
+those fields existed. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
 `@kontourai/station-contracts/engine-accounts`. Quota queries strictly parse
 optional account/credit/model, Claude spending/breakdown/limit metadata and
 response-shape audit fields and bounded hourly allowance history on both

@@ -5127,6 +5127,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         expectedDefinitionFingerprint,
                                         executionOnCurrentStation,
                                       );
+                                    // A start held for a sign-in: the first send carries the
+                                    // account (and namespace) that was signed in to, and the
+                                    // runtime refuses it if its own selection differs.
+                                    if (sessionId && newChatBinding)
+                                      updateChat(sessionId, {
+                                        expectedCredential: {
+                                          profileRef: null,
+                                          ...(newChatBinding.namespace
+                                            ? {
+                                                namespace:
+                                                  newChatBinding.namespace,
+                                              }
+                                            : {}),
+                                        },
+                                      });
                                     if (
                                       sessionId &&
                                       ambientContext?.includes(

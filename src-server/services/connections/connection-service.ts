@@ -1956,10 +1956,11 @@ export class ConnectionService {
   }
 
   /**
-   * `createOnly` refuses to replace an existing model connection: a create
-   * that reuses an id would otherwise overwrite that record wholesale,
-   * including its stored secrets. Agent connections are adapter-owned and can
-   * only be updated, so the flag does not apply to them.
+   * `createOnly` refuses to replace an existing connection: a create that
+   * reuses an id would otherwise overwrite that record wholesale, including
+   * its stored secrets. Agent connections are adapter-owned and can only be
+   * updated, never created, so a create-only save of one is always a reuse of
+   * an existing registration and is refused; they are updated through PUT.
    */
   async saveConnection(
     connection: ConnectionConfig,
@@ -1991,6 +1992,10 @@ export class ConnectionService {
       await this.providerService.saveProviderConnection(prepared);
       this.invalidateUnobservedMutation();
     } else {
+      // A create cannot make an adapter-owned engine connection: it can only
+      // reach an existing registration, which is an update's to change.
+      if (options.createOnly)
+        throw new ConnectionAlreadyExistsError(connection.id);
       // Resolve from the raw provider/ACP projection so a previous failed
       // registry CAS can be retried. The public listing remains registry-only.
       const current = (

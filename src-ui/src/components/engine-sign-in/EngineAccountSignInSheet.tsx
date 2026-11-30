@@ -81,17 +81,18 @@ function SheetBody({
     namespace?: string;
   }) => void;
 }) {
+  // This sheet's own read (see `own`): nothing a row beside it cached counts.
+  const ownRead = useRef(randomCorrelationId());
   const accounts = useEngineAccountsQuery(engineId, scope, true, {
-    fresh: true,
+    own: ownRead.current,
   });
-  // What this sheet shows and starts from is a read made since it opened, never
-  // one a row beside it cached: the terminal command, the sign-in state and the
-  // permission are all read here, and a read that fails hides them.
-  const openedAt = useRef(Date.now());
-  const freshRead =
-    accounts.isSuccess &&
-    !accounts.isError &&
-    accounts.dataUpdatedAt >= openedAt.current;
+  // What this sheet shows and starts from is a read that completed after it
+  // opened, never one a row beside it cached: the terminal command, the sign-in
+  // state and the permission are all read here, and a read that fails hides
+  // them. The read is the sheet's own (it shares no cache entry), so a success
+  // is by construction a read made since it opened, whatever any other view
+  // cached or whenever it did.
+  const freshRead = accounts.isSuccess && !accounts.isError;
   const checkingAccounts =
     accounts.isLoading || (!accounts.isError && !freshRead);
   // What runs on the account before this sheet has started anything: a login
@@ -129,6 +130,9 @@ function SheetBody({
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
   const [failure, setFailure] = useState('');
+  // The server said where this engine keeps its sign-in is no longer where the
+  // sheet opened: a new attempt would be refused again, so only Cancel is left.
+  const [moved, setMoved] = useState(false);
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
   // The credential namespace the account was read in when this sheet opened:
   // what a held start is bound to, whatever it reads once signed in.
@@ -215,14 +219,31 @@ function SheetBody({
     setAck(null);
     setStarting(true);
     mutation.mutate(
-      { kind: 'start', attemptId: id },
+      {
+        kind: 'start',
+        attemptId: id,
+        // The namespace the sheet read when it opened: the server compares it
+        // with the current one before it reserves the attempt or spawns.
+        ...(namespaceAtOpen.current !== undefined
+          ? { namespace: namespaceAtOpen.current }
+          : {}),
+      },
       {
         onSuccess: (result) => {
           if (attemptRef.current !== id) return;
           setAck({ owner: result.attempt, login: result.login });
         },
         onError: (error) => {
-          if (attemptRef.current === id) setFailure(sentenceFor(error));
+          if (attemptRef.current !== id) return;
+          setFailure(sentenceFor(error));
+          if (
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'sign_in_namespace_changed'
+          ) {
+            setMoved(true);
+            void refetchAccounts();
+          }
         },
         onSettled: () => {
           mutation.reset();
@@ -243,6 +264,10 @@ function SheetBody({
     if (account.authState !== 'unauthenticated') return;
     if (account.login === 'unavailable') return;
     if (allowed === undefined) return;
+    // A Station that names namespaces and has not named this one cannot be
+    // asked to start as shown: nothing is started.
+    if (account.signInAllowed !== undefined && account.namespace === undefined)
+      return;
     started.current = true;
     if (!allowed) return;
     // A login already running was not started by this sheet: it is left alone,
@@ -501,7 +526,10 @@ function SheetBody({
                 title="The sign-in did not finish"
                 description={failure || login?.reason || 'Try again.'}
                 action={
-                  account && account.login !== 'unavailable' && allowed ? (
+                  account &&
+                  account.login !== 'unavailable' &&
+                  allowed &&
+                  !moved ? (
                     <Button
                       onClick={() => void tryAgain()}
                       pending={mutation.isPending}

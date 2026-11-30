@@ -1,4 +1,7 @@
-import { EXECUTION_ENGINE_CHANGED_CODE } from '@kontourai/station-contracts/execution-target';
+import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
+  EXECUTION_ENGINE_CHANGED_CODE,
+} from '@kontourai/station-contracts/execution-target';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -1247,6 +1250,15 @@ export function useSendMessage(
                     : currentState?.executionAgentId) ?? agentSlug,
                 )
               : undefined,
+          // What the person signed in to, stated only for a chat's first send,
+          // like the engine above: the server refuses a first send whose
+          // credential selection is not this one.
+          expectedCredential:
+            currentState?.conversationId === undefined &&
+            conversationId === undefined &&
+            !options?.dispatch
+              ? currentState?.expectedCredential
+              : undefined,
           projectSlug: options?.executionSnapshot
             ? options.executionSnapshot.projectSlug
             : currentState?.projectSlug,
@@ -2076,6 +2088,9 @@ export function useSendMessage(
                   // The chips changed under the user; a blind resend would run
                   // on the new engine without them having looked.
                   err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                  // The account is not the one signed in to: a blind resend
+                  // would run on whichever it is now.
+                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE
@@ -2149,7 +2164,8 @@ export function useSendMessage(
         // actually resolved to.
         if (
           err.code === MODEL_NOT_ADVERTISED_CODE ||
-          err.code === EXECUTION_ENGINE_CHANGED_CODE
+          err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+          err.code === EXECUTION_CREDENTIAL_CHANGED_CODE
         ) {
           invalidate(['agents']);
           invalidate(['acp-connections']);

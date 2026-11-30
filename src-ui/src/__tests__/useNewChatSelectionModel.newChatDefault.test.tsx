@@ -19,6 +19,7 @@ import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import { useNewChatSelectionModel } from '../hooks/useNewChatSelectionModel';
 import { trackContextAgent } from '../hooks/useRecentAgents';
 import {
+  clearDeclinedNewChatDefault,
   commitNewChatDefault,
   declineNewChatDefault,
   newChatDefaultReservedForTests,
@@ -435,6 +436,63 @@ describe('the default for new chats', () => {
       agent: 'codex',
       reason: 'first-signed-in',
     });
+  });
+
+  test('a decline lasts until a chat is next started on that engine, then the ordinary rule applies to it again', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    const claude = {
+      agentSlug: 'claude',
+      connectionId: 'claude',
+      stationKey: RESERVATION.stationKey,
+    };
+    reserveNewChatDefault(OWNER, claude);
+    declineNewChatDefault(OWNER);
+    const view = renderSelection(TWO_ENGINES);
+    // Claude Code was declined: the first signed-in engine now is Codex.
+    expect(state.record).toHaveBeenCalledWith({
+      agent: 'codex',
+      reason: 'first-signed-in',
+    });
+
+    // A chat is started on Claude Code by hand: it is eligible again.
+    resetRecordNewChatDefaultForTests();
+    reserveNewChatDefault(OWNER, claude);
+    declineNewChatDefault(OWNER);
+    clearDeclinedNewChatDefault(claude);
+    state.record.mockClear();
+    view.rerender({ list: [...TWO_ENGINES] });
+    renderSelection(TWO_ENGINES);
+    expect(state.record).toHaveBeenCalledWith({
+      agent: 'claude',
+      reason: 'first-signed-in',
+    });
+  });
+
+  test('a decline on another Station does not hold back the same engine here', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    reserveNewChatDefault(OWNER, {
+      agentSlug: 'claude',
+      connectionId: 'claude',
+      stationKey: '["http://another.test","k"]',
+    });
+    declineNewChatDefault(OWNER);
+    renderSelection(TWO_ENGINES);
+    expect(state.record).toHaveBeenCalledWith({
+      agent: 'claude',
+      reason: 'first-signed-in',
+    });
+  });
+
+  test('a reservation that is committed is not undone by a decline: its start was accepted', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    reserveNewChatDefault(OWNER, RESERVATION);
+    commitNewChatDefault(OWNER, RESERVATION);
+    declineNewChatDefault(OWNER);
+    renderSelection(TWO_ENGINES);
+    expect(state.record).toHaveBeenCalledWith(
+      { agent: 'codex', reason: 'first-signed-in' },
+      expect.anything(),
+    );
   });
 
   test('a release by another owner does not give up a reservation that is not its own', () => {

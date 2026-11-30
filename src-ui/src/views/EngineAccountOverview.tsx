@@ -513,7 +513,13 @@ function AccountLogin({
       id = randomCorrelationId();
       setAttemptId(id);
       setAck(null);
-      sent = { kind: 'start', attemptId: id };
+      // The namespace this account was shown in: the server compares it with
+      // the current one before it starts anything.
+      sent = {
+        kind: 'start',
+        attemptId: id,
+        ...(account.namespace ? { namespace: account.namespace } : {}),
+      };
     } else if (isDefault && action.kind === 'code')
       sent = { ...action, ...(id ? { attemptId: id } : {}) };
     else if (isDefault && action.kind === 'cancel')
