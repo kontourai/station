@@ -589,7 +589,7 @@ export class SessionEventReads {
   }
 
   readEventStreamEpoch(): string | undefined {
-    return this.deps.eventStore?.streamEpoch();
+    return this.deps.eventStore?.eventStreamEpoch();
   }
 
   /**

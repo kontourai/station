@@ -1583,12 +1583,14 @@ export class BackgroundTasksStore {
   setStreamEpoch(source: StationStateSource, epoch: string | undefined) {
     if (typeof source === 'object' && !source.isCurrent()) return;
     const apiBase = stationPartitionKey(source);
-    const previous = this.stateFor(apiBase);
-    if (previous.streamEpoch === epoch) return;
+    // The owner first, as `reconcileSnapshot` does: a new partition starts
+    // from this owner's open chats, not the host's.
     this.partitionOwners.set(
       apiBase,
       stationStateKey(typeof source === 'object' ? source.binding : undefined),
     );
+    const previous = this.stateFor(apiBase);
+    if (previous.streamEpoch === epoch) return;
     const entries = Object.fromEntries(
       Object.entries(previous.entries).map(([id, card]) => {
         const { sequence: _s, sequenceEpoch: _e, ...rest } = card;

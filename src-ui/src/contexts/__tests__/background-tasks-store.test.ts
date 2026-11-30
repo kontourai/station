@@ -1900,6 +1900,41 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         );
       });
 
+      // Re-check 9, follow-up: a first snapshot from a peer Station names its
+      // epoch before it is applied. The new partition must start from that
+      // peer's open chats, not the host's, or the finished row of an open peer
+      // parent is dropped as if its chat were closed.
+      test('naming a peer partition’s epoch first keeps that peer’s open chats', () => {
+        const store = new BackgroundTasksStore();
+        const binding = {
+          version: 1,
+          environmentId: 'peer-env',
+          stationName: 'Peer',
+          affinity: {
+            kind: 'peer',
+            sourceEnvironmentId: 'host-env',
+            sourceConnectionId: 'device',
+            principalNamespace: 'delegation',
+          },
+        } as never;
+        const peer = {
+          binding,
+          runtimeKey: 'peer-runtime',
+          targetApiBase: 'https://peer.example.test',
+          isCurrent: () => true,
+        } as never;
+        store.retainChat('host-chat');
+        store.retainChat('peer-parent', binding);
+        store.setStreamEpoch(peer, 'peer-epoch-1');
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), peer);
+        expect(store.getSnapshot(peer).entries[THREAD]).toBeUndefined();
+        // The snapshot's own parent ('chat-1') is not open here; the point is
+        // the partition's open chats are the peer's.
+        expect(
+          Object.keys(store.getSnapshot(peer).openChatThreads ?? {}),
+        ).toEqual(['peer-parent']);
+      });
+
       // Re-check 8, finding 2: the parent chat closed; the stale terminal fact
       // must not delete the running card or its binding.
       test('an older terminal summary does not delete a running card or its binding after its chat closed', () => {

@@ -44,6 +44,7 @@ import { NativeRelayEnrollmentService } from '../../services/identity/native-rel
 import { OperatorSessionService } from '../../services/identity/operator-sessions.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createRelayEnrollmentRuntime } from '../../services/identity/relay-enrollment-service.js';
+import { stationHomeRecoveryId } from '../../services/orchestration/stream-epoch-recovery.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import {
   createEngineMcpOAuthResolver,
@@ -1987,6 +1988,9 @@ export class StationRuntime {
       );
       this.orchestrationEventStore.bindUsageExportActivation(
         analyticsHomeExportActivation(projectHomeDir),
+      );
+      this.orchestrationEventStore.bindStreamRecoveryId(
+        stationHomeRecoveryId(projectHomeDir),
       );
       this.operationalEventPublisher =
         this.orchestrationEventStore.createOperationalEventPublisher({
