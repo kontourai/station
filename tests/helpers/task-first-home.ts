@@ -1,9 +1,16 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { KnowledgeSourceCapabilities } from '@kontourai/station-contracts/knowledge-store';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
-import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
+import {
+  PROJECT_IDENTITY_NOT_PREPARED_CODE,
+  type ProjectResolutionView,
+} from '@kontourai/station-contracts/project-identity';
+import type { ProjectWorkingConfigurationView } from '@kontourai/station-contracts/project-working-configuration';
 import type { SkillExperienceInventoryV1 } from '@kontourai/station-contracts/skill-experience';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type { TaskPullRequestFactsProjection } from '@kontourai/station-contracts/task-lane';
+import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import type {
   BrowserPaneAccessView,
   BrowserSessionView,
@@ -13,6 +20,10 @@ import type {
   WorkspaceFilePreview,
 } from '@kontourai/station-contracts/workspace-file-preview';
 import type { WorkspacePaneHostActionCatalog } from '@kontourai/station-contracts/workspace-pane-host-contribution';
+import type {
+  getProjectS3Capabilities,
+  KnowledgeAdapterSummary,
+} from '@kontourai/station-sdk/client';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { PluginPublishInspection } from '../../src-ui/src/views/project-page/pluginPublishClient';
 import { createLongSessionEventWindowHandler } from '../fixtures/long-session';
@@ -276,6 +287,84 @@ export async function mockTaskFirstHome(
         ),
       );
       return;
+    }
+    if (route.request().method() === 'GET') {
+      const projectReads: Record<string, unknown> = {
+        '/api/knowledge/adapters': [] satisfies KnowledgeAdapterSummary[],
+        '/api/knowledge/capabilities': {
+          canManageSources: false,
+          canAttachLegacy: false,
+          canCheckHostPaths: false,
+        } satisfies KnowledgeSourceCapabilities,
+        '/api/knowledge/s3-sources/capabilities': {
+          enabled: false,
+          canManage: false,
+        } satisfies Awaited<ReturnType<typeof getProjectS3Capabilities>>,
+        '/api/projects/station/resolution': {
+          posture: 'not-backing',
+        } satisfies ProjectResolutionView,
+        '/api/projects/station/working-configuration': {
+          projectId: project.id,
+          sourceDigest: 'home-fixture-source',
+          rootIdentity: 'home-fixture-root',
+          sources: [],
+          omissions: [],
+          suggested: {
+            rules: [],
+            validationCommands: [],
+            completionCriteria: '',
+            checkpoints: [],
+            evidencePointers: [],
+          },
+          current: null,
+          stale: false,
+        } satisfies ProjectWorkingConfigurationView,
+        '/api/tasks/pull-request-facts': {
+          observedAt: '2026-07-13T00:00:00Z',
+          tasks: {},
+        } satisfies TaskPullRequestFactsProjection,
+      };
+      if (Object.hasOwn(projectReads, path)) {
+        await route.fulfill(json(projectReads[path]));
+        return;
+      }
+      if (path === '/api/projects/station/room') {
+        await route.fulfill({
+          status: 404,
+          json: { error: { code: 'project_room_not_found' } },
+        });
+        return;
+      }
+      if (path === '/api/tool-library/access') {
+        const access: OwnAccessView = {
+          principalId: 'home-fixture',
+          name: 'Home fixture',
+          station: {
+            name: 'Station',
+            operator: true,
+            canInstallTools: true,
+          },
+          projects: [
+            {
+              id: project.id,
+              slug: project.slug,
+              name: project.name,
+              role: 'operator',
+              canManageAgents: true,
+              canManageTools: true,
+              canExecute: true,
+            },
+          ],
+        };
+        await route.fulfill({
+          json: {
+            success: true,
+            data: access,
+            principalId: access.principalId,
+          },
+        });
+        return;
+      }
     }
     // The project-scoped launcher reads the portable identity. This fixture's
     // Project never prepared one, which the real route answers with its

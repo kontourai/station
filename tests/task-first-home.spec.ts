@@ -505,21 +505,31 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await restore.click();
 
     await page.goto('/projects/station');
-    // #1552 D1: "Ask Station for help" is a row of the account menu (the
-    // sidebar footer's account control), not a toolbar button. It opens the
-    // header's help menu, whose prompt list is unchanged.
     await page.getByRole('button', { name: /^Profile and settings:/ }).click();
     await page.getByRole('menuitem', { name: 'Ask Station for help' }).click();
-    await page.getByRole('button', { name: 'What can you do?' }).click();
+    const prompt =
+      'Use list_active_work and read_conversation to summarize work visible to this conversation. Report whether its scope includes project "station"; do not imply a Station-wide inventory.';
+    await page
+      .getByRole('button', { name: 'What is happening in this project?' })
+      .click();
 
     await expect
       .poll(() => commands.map((command) => command.type))
       .toEqual(['sendExecutionMessage']);
+    expect(commands[0]?.input).toMatchObject({
+      message: prompt,
+      target: {
+        agent: 'codex-agent',
+        workspace: { kind: 'project', projectSlug: 'station' },
+      },
+    });
     await expect(page.locator('.chat-messages .message.user')).toContainText(
-      'What can you help me with? List your capabilities.',
+      prompt,
     );
     expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
-    expect(new URL(page.url()).searchParams.get('chat')).toBeTruthy();
+    expect(new URL(page.url()).searchParams.get('chat')).toBe(
+      'task-first-home',
+    );
   });
 
   test('carries a provider/model chosen in the draft through Send', async ({
