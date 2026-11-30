@@ -5223,6 +5223,45 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
+For the Station owner only (the authority New Project's own form needs), an
+entry also carries `isGitRepository`. The owner is the operator in person and,
+on a personal Station, one of the owner's own paired devices that qualifies for
+owner-device standing. A read-only device credential, a device tied to another
+person, a delegation, an agent's call (even on the owner's credential) and
+Station's internal principal are not the owner and get the listing exactly as
+above, with no Git fact about any folder.
+
+The flag is a structural screen, not a promise that Git will work in the folder:
+
+- It is `true` when the folder's `.git` is a real directory holding `HEAD`, or a
+  worktree's `.git` file that is exactly `gitdir: <path>` on one line followed
+  only by line endings (as Git reads it, at most 4 KiB) and the path names an
+  existing directory holding `HEAD`. It is `false` when it is not, and absent for
+  the folders past the first 500 of a wide listing (not known, which is not "not a
+  repository").
+- A worktree's gitdir legitimately lies outside the listed folder, so the path is
+  followed wherever it points, relative to the folder or absolute. The path is
+  screened as text before any lookup: a network or device path (UNC, `\\?\`,
+  `\\.\`, an automount root) is never looked up, and on Windows neither is a path
+  with a component ending in a space or dot, which Git rejects. The bytes are
+  decoded as UTF-8 and kept exactly, with no trimming.
+- Once the path passes, the operating system resolves it as Git would: symlinks
+  and Windows junctions along the path are followed, and nothing walks them to
+  check where they lead. A pointer through a link can report a gitdir reachable
+  only through that link.
+- The check reads the file it opened, not the one it first looked at. The handle
+  must be a regular file of at most 4 KiB and the same file `lstat` saw a moment
+  earlier, compared by device and file id (exact, not rounded to a JavaScript
+  number), so a file swapped in between reads as "not a repository". On POSIX the
+  marker is opened without following a symlink and without blocking, so a link or
+  a FIFO swapped in cannot be read or stall the listing. Windows has neither
+  open flag, so there the identity comparison is the guard: a link swapped in is
+  refused only because it resolves to a different file than the one `lstat` saw.
+- What it checks is structure, nothing more: a `.git` directory or pointer target
+  that holds a `HEAD` entry of regular-file type. It does not run Git, read
+  `HEAD`'s contents or look at the repository's configuration, so a folder it
+  marks can still be one Git refuses to use.
+
 | Status | Error | Cause |
 | --- | --- | --- |
 | 404 | `Folder not found` | Missing path |

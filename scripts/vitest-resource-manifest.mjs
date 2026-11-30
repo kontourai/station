@@ -869,6 +869,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/js-yaml3-argparse2-compatibility.test.ts',
   // Offline Git children validate encrypted workspace transport against real repositories.
   'packages/shared/src/__tests__/workspace-package.test.ts',
+  // Spawns one real Node child per case to prove a child receives the env Station normalized.
+  'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
+  'src-server/routes/projects/__tests__/fs.routes.test.ts',
+  // Real git children prove the hardened launcher drops inherited configuration in every spelling.
+  'src-server/utils/__tests__/git-exec.test.ts',
   'packages/cli/src/__tests__/cloud.test.ts',
   'packages/cli/src/__tests__/cloud-project-import.test.ts',
   'packages/cli/src/__tests__/cloud-project-import-durability.test.ts',

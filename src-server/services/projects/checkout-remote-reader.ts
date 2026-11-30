@@ -73,6 +73,12 @@ export interface CheckoutRemoteReadOptions {
    * folder). Absent, git discovers it from `absolutePath`.
    */
   gitArgs?: readonly string[];
+  /**
+   * The environment of the git call. A caller reading a checkout it already
+   * acquired passes `NO_GLOBAL_GIT_CONFIG_ENV`, so the read answers from the
+   * checkout's own configuration and not the account's global files.
+   */
+  env?: NodeJS.ProcessEnv;
 }
 
 export type CheckoutRemoteReader = (
@@ -161,6 +167,7 @@ export const readCheckoutRemotes: CheckoutRemoteReader = async (
     ({ stdout } = await execGit([...(options?.gitArgs ?? []), 'remote', '-v'], {
       cwd: absolutePath,
       timeout: timeoutMs,
+      ...(options?.env ? { env: options.env } : {}),
     }));
   } catch (error) {
     const code = (error as { code?: unknown }).code;

@@ -202,7 +202,7 @@ beneath it. Other drafts put the selected Project in **What would you like to do
 and keep **No project** available. Compact Home drafts shorten the message box.
 
 On the current Station, **Create project** in the Project picker opens the
-standard Project form with **Blank workspace** selected. After creation, the draft
+standard Project form with **Start empty** selected. After creation, the draft
 selects that Project and keeps its message and attachments. Canceling keeps the
 previous Project. A draft targeting another Station uses that Station's existing
 Project list.
