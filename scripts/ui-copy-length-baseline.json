@@ -19,6 +19,7 @@
       "multi-sentence:text:small": 1
     },
     "src-ui/src/components/UsageSharingPrompt.tsx": {
+      "long-copy:literal:return": 1,
       "multi-sentence:text:p": 1,
       "multi-sentence:text:PageCallout": 1
     },
