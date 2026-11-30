@@ -1242,7 +1242,7 @@ describe('the header actions', () => {
   });
 });
 
-describe('the page’s own stylesheet draws one status dot and no phone layout', () => {
+describe('the page’s status pill and next runs', () => {
   const pageCss = readFileSync(
     join(import.meta.dirname, '..', 'views', 'schedule', 'automation-page.css'),
     'utf8',
@@ -1267,39 +1267,9 @@ describe('the page’s own stylesheet draws one status dot and no phone layout',
       expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
       view.unmount();
     }
-    // The page keeps only the pill's frame: no second copy of the dot.
-    expect(pageCss).not.toMatch(/automation-pill__dot/);
-    expect(pageCss).not.toMatch(/border-radius:\s*999px/);
-    // Active's colour rule has an element to match, and the frame lays its
-    // dot and word out itself.
-    expect(pageCss).toMatch(/\.automation-pill--active\s*\{/);
-    expect(/\.automation-pill\s*\{([^}]*)\}/.exec(pageCss)![1]).toMatch(
-      /display:\s*inline-flex/,
-    );
-  });
-
-  test('the list keeps a dashed ring for Missed, and the pill reaches it', () => {
-    const listCss = readFileSync(
-      join(
-        import.meta.dirname,
-        '..',
-        'views',
-        'schedule',
-        'automations-list.css',
-      ),
-      'utf8',
-    );
-    expect(
-      /\.automations-row__status--missed \.automations-row__status-dot\s*\{([^}]*)\}/.exec(
-        listCss,
-      )![1],
-    ).toMatch(/dashed/);
-    const view = render(<AutomationStatusPill status="Missed" />);
-    expect(
-      view.container.querySelector(
-        '.automations-row__status--missed .automations-row__status-dot',
-      ),
-    ).toBeTruthy();
+    // What the browser draws for these classes (layout, the Active green, the
+    // even padding, the dashed and solid dots) is measured in
+    // AutomationStatusPill.geometry.test.tsx.
   });
 
   test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
