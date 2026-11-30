@@ -362,12 +362,12 @@ function NothingCanStartBanner() {
           >
             Open Engines
           </Button>
-          <Button
-            variant="link"
-            onClick={() => navigate('/customize/providers/new')}
+          <InlineLink
+            to="/customize/providers/new"
+            className="customize-callout__link"
           >
             Add a provider
-          </Button>
+          </InlineLink>
         </>
       }
     >

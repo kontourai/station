@@ -78,11 +78,8 @@ export function NewChatDefaultLine() {
       </p>
       {choosing ? (
         <NewChatDefaultChooser
-          onClose={() => {
-            setChoosing(false);
-            // Closing must not drop focus to the page: it goes back to Change.
-            change.current?.focus();
-          }}
+          onClose={() => setChoosing(false)}
+          restoreFocusTo={change}
         />
       ) : null}
     </div>

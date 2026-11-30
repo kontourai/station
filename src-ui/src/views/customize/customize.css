@@ -227,16 +227,35 @@
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
+.customize-callout__link,
 .customize-default__change {
   position: relative;
   color: var(--k-action);
 }
 
-/* The touch area reaches 44px on a phone without changing the link's own
-   width or its line's height, so the words keep their natural spacing. */
+/* Each action owns its 44px of height as a real box, so the areas of two
+   actions one above the other cannot overlap. Its width stays the words'. */
+.customize-card__next a,
+.customize-card__problem a,
+.customize-card__fix,
+.customize-callout__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+/* The width of the touch area reaches past the words by half the gap to the
+   next action, so two neighbours' areas meet inside the gap and never overlap.
+   Change sits on a line of text, so it takes its height the same way. */
 .customize-card__next a::after,
 .customize-card__problem a::after,
 .customize-card__fix::after,
+.customize-callout__link::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--k-space-2) * -1);
+}
 .customize-default__change::after {
   content: "";
   position: absolute;
@@ -264,6 +283,7 @@
 
 .customize-card a:focus-visible,
 .customize-card__fix:focus-visible,
+.customize-callout__link:focus-visible,
 .customize-default__change:focus-visible {
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-focus-ring-offset);

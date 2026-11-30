@@ -6,7 +6,13 @@ import type {
   AgentConnectionView,
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
@@ -34,6 +40,9 @@ const sdk = vi.hoisted(() => ({
   // The shared chooser's write: what was recorded, and whether Station refuses it.
   record: vi.fn(),
   recordFails: false,
+  // Hold the write's success until a test releases it.
+  holdRecord: false,
+  releaseRecord: null as (() => void) | null,
 }));
 
 vi.mock('@kontourai/station-sdk', async () => {
@@ -57,7 +66,8 @@ vi.mock('@kontourai/station-sdk', async () => {
           // What the route does: the stored default is now the chosen one.
           sdk.config = { ...(sdk.config as object), newChatDefault: value };
           setFailed(false);
-          options?.onSuccess?.();
+          if (sdk.holdRecord) sdk.releaseRecord = () => options?.onSuccess?.();
+          else options?.onSuccess?.();
         },
       };
     },
@@ -215,6 +225,8 @@ beforeEach(() => {
   sdk.agentsLoaded = true;
   sdk.record.mockReset();
   sdk.recordFails = false;
+  sdk.holdRecord = false;
+  sdk.releaseRecord = null;
   sdk.add.mockReset();
   sdk.refetch.mockReset();
 });
@@ -386,7 +398,7 @@ describe('Home — what Station found', () => {
     expect(screen.getByRole('button', { name: 'Add a project' })).toBeTruthy();
   });
 
-  test('every row ends in a shared status pill or a button: Signed in, Sign-in not checked and Off', () => {
+  test('the Signed in, Off and Sign-in not checked rows each end in a shared status pill, with no hand-built pill left', () => {
     sdk.connections = [
       CLAUDE_SIGNED_IN,
       OPENCODE_UNCHECKED,
@@ -633,6 +645,22 @@ describe('Home — Change default', () => {
     });
     expect(screen.queryByLabelText('New chats start on')).toBeNull();
     expect(document.activeElement).toBe(change);
+  });
+
+  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', () => {
+    twoReadyEngines();
+    sdk.holdRecord = true;
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    expect(sdk.releaseRecord).toBeTruthy();
+    const other = screen.getByRole('button', { name: 'Add a project' });
+    other.focus();
+    act(() => sdk.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(other);
   });
 
   test('Cancel is the same height class as the Select, not a small button', () => {

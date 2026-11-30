@@ -291,11 +291,8 @@ export function FoundEngines({
       {changingDefault && choice.canChange && (
         <div className="home-found__chooser">
           <NewChatDefaultChooser
-            onClose={() => {
-              setChangingDefault(false);
-              // Closing must not drop focus to the page: it goes back to the link.
-              changeDefault.current?.focus();
-            }}
+            onClose={() => setChangingDefault(false)}
+            restoreFocusTo={changeDefault}
           />
         </div>
       )}

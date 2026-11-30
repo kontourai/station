@@ -3,7 +3,7 @@ import {
   useRecordNewChatDefaultMutation,
 } from '@kontourai/station-sdk';
 import { Field, Select } from '@kontourai/ui/react';
-import { useEffect, useId, useRef } from 'react';
+import { type RefObject, useEffect, useId, useRef } from 'react';
 import { useAgents, useAgentsLoaded } from '../contexts/AgentsContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
@@ -124,18 +124,47 @@ export function NewChatDefaultWords({
  * "New chats start on": a Select over the Agents a chat can start on, and
  * Cancel. Picking one records it as chosen; on success it calls `onClose`, and
  * on failure it says so in place and stays open for another try. It takes
- * keyboard focus when it opens, so the person who opened it lands in it; the
- * caller returns focus to what opened it when `onClose` runs.
+ * keyboard focus when it opens, so the person who opened it lands in it, and
+ * gives focus back to `restoreFocusTo` (what opened it) when it closes, but
+ * only if it still owned focus: a save that finishes after the person moved to
+ * another control closes the chooser and leaves their focus where it is. A
+ * close that arrives after the chooser was already dismissed does nothing.
  */
-export function NewChatDefaultChooser({ onClose }: { onClose: () => void }) {
+export function NewChatDefaultChooser({
+  onClose,
+  restoreFocusTo,
+}: {
+  onClose: () => void;
+  restoreFocusTo: RefObject<HTMLElement | null>;
+}) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const open = useRef(false);
+  const ownsFocus = useRef(true);
   const { choices, current, canStart } = useNewChatDefaultChoices();
   useEffect(() => {
+    open.current = true;
+    ownsFocus.current = true;
     root.current?.querySelector('select')?.focus();
+    // Focus that lands on a control outside the chooser is the person's move;
+    // focus that merely leaves (a disabled Select) is not.
+    const onFocusIn = (event: FocusEvent) => {
+      ownsFocus.current = root.current?.contains(event.target as Node) ?? false;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      open.current = false;
+      document.removeEventListener('focusin', onFocusIn);
+    };
   }, []);
+  const close = () => {
+    if (!open.current) return;
+    const giveBack = ownsFocus.current;
+    onClose();
+    if (giveBack) restoreFocusTo.current?.focus();
+  };
   const record = useRecordNewChatDefaultMutation({
-    onSuccess: onClose,
+    onSuccess: close,
     onError: (error) =>
       log.api('Failed to change the default for new chats:', error),
   });
@@ -161,7 +190,7 @@ export function NewChatDefaultChooser({ onClose }: { onClose: () => void }) {
           ))}
         </Select>
       </Field>
-      <Button variant="secondary" disabled={record.isPending} onClick={onClose}>
+      <Button variant="secondary" disabled={record.isPending} onClick={close}>
         Cancel
       </Button>
       {record.isError ? (

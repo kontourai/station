@@ -16,6 +16,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { chromium } from '@playwright/test';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -47,6 +48,9 @@ const state = vi.hoisted(() => ({
   config: undefined as Record<string, unknown> | undefined,
   quiet: false,
   record: vi.fn(),
+  /** Hold the write's success until a test releases it. */
+  holdRecord: false,
+  releaseRecord: null as (() => void) | null,
   refetchEngines: vi.fn(),
   refetchModels: vi.fn(),
   refetchAcp: vi.fn(),
@@ -119,7 +123,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutate: (value: unknown) => {
       state.record(value);
       // What the route does: the write is accepted and the chooser closes.
-      options?.onSuccess?.();
+      if (state.holdRecord) state.releaseRecord = () => options?.onSuccess?.();
+      else options?.onSuccess?.();
     },
     isPending: false,
     isError: false,
@@ -319,6 +324,8 @@ beforeEach(() => {
   state.config = undefined;
   state.quiet = false;
   state.record.mockReset();
+  state.holdRecord = false;
+  state.releaseRecord = null;
   state.refetchEngines.mockReset();
   state.refetchModels.mockReset();
   state.refetchAcp.mockReset();
@@ -578,9 +585,15 @@ describe('before every read has answered', () => {
       within(banner).getByRole('button', { name: 'Open Engines' }),
     );
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
-    fireEvent.click(
-      within(banner).getByRole('button', { name: 'Add a provider' }),
-    );
+    // A real link: it has an href (new tab, copy link) and opens in place on a
+    // plain click, and not on a modified one.
+    const addProvider = within(banner).getByRole('link', {
+      name: 'Add a provider',
+    });
+    expect(addProvider.getAttribute('href')).toBe('/customize/providers/new');
+    fireEvent.click(addProvider, { ctrlKey: true });
+    expect(navigate).not.toHaveBeenCalledWith('/customize/providers/new');
+    fireEvent.click(addProvider);
     expect(navigate).toHaveBeenCalledWith('/customize/providers/new');
   });
 
@@ -659,6 +672,48 @@ describe('New chats start on …', () => {
       agent: 'codex',
       reason: 'chosen',
     });
+  });
+
+  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    expect(state.releaseRecord).toBeTruthy();
+    // The person moves on while the write is out.
+    const start = screen.getByRole('button', { name: 'Start a chat' });
+    start.focus();
+    expect(document.activeElement).toBe(start);
+    act(() => state.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(start);
+  });
+
+  test('a save that finishes while the chooser still has focus gives it back to Change', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    act(() => state.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+  });
+
+  test('a save that finishes after the chooser was already dismissed does nothing', () => {
+    state.holdRecord = true;
+    const { unmount } = render(<CustomizeLanding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    const late = state.releaseRecord;
+    unmount();
+    expect(() => act(() => late?.())).not.toThrow();
   });
 
   test('Change stays in place while choosing, moves focus into the Select, and gives it back on Cancel and after a pick', () => {
@@ -1095,12 +1150,105 @@ const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 if (chromiumRequired() && !chromiumAvailable)
   throw new Error('Chromium is required for this run and is not installed');
 
+/**
+ * What a tap reaches on the rendered landing, found by real hit testing, not
+ * the painted boxes: every action's tappable width and height, how many points
+ * inside that area go to something else, and which pairs of actions' areas
+ * overlap.
+ */
+async function tapAreas(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    // What a tap reaches, not what is painted: scan outward from the
+    // middle of each action with real hit testing until the point
+    // belongs to something else, then check every point inside that
+    // area really goes to this action.
+    const owner = (x: number, y: number) =>
+      document.elementFromPoint(x, y)?.closest('a, button') ?? null;
+    const elements = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.customize-landing a, .customize-landing button:not(.customize-default__change)',
+      ),
+    ];
+    const targets = elements.map((element) => {
+      element.scrollIntoView({ block: 'center' });
+      const box = element.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const reach = (dx: number, dy: number) => {
+        let steps = 0;
+        while (
+          steps < 80 &&
+          owner(x + dx * (steps + 1), y + dy * (steps + 1)) === element
+        )
+          steps += 1;
+        return steps;
+      };
+      const left = reach(-1, 0);
+      const right = reach(1, 0);
+      const up = reach(0, -1);
+      const down = reach(0, 1);
+      const area = {
+        left: x - left,
+        right: x + right,
+        top: y - up,
+        bottom: y + down,
+      };
+      // Every sampled point of the area must belong to this action.
+      let stolen = 0;
+      const where: string[] = [];
+      for (let px = area.left + 1; px <= area.right - 1; px += 3)
+        for (let py = area.top + 1; py <= area.bottom - 1; py += 3)
+          // A rounded corner belongs to the page behind: only a point that
+          // goes to a different action is a stolen tap.
+          if (owner(px, py) && owner(px, py) !== element) {
+            stolen += 1;
+            if (where.length < 3)
+              where.push(
+                `${Math.round(px)},${Math.round(py)} goes to ${owner(px, py)?.textContent}`,
+              );
+          }
+      return {
+        name: (element.textContent ?? '').trim(),
+        width: right + left + 1,
+        height: up + down + 1,
+        stolen,
+        where,
+        area,
+        page: window.scrollY,
+      };
+    });
+    // Two actions' areas, in page coordinates, must not overlap.
+    const overlaps: string[] = [];
+    const pageArea = (t: (typeof targets)[number]) => ({
+      ...t.area,
+      top: t.area.top + t.page,
+      bottom: t.area.bottom + t.page,
+    });
+    targets.forEach((first, i) => {
+      targets.slice(i + 1).forEach((second) => {
+        const one = pageArea(first);
+        const two = pageArea(second);
+        if (
+          one.left < two.right &&
+          two.left < one.right &&
+          one.top < two.bottom &&
+          two.top < one.bottom
+        )
+          overlaps.push(`${first.name} / ${second.name}`);
+      });
+    });
+    window.scrollTo(0, 0);
+
+    return { targets, overlaps };
+  });
+}
+
 // jsdom evaluates no media query and computes no layout: put the rendered
 // landing into Chromium with the cascade-resolved stylesheets and measure.
 describe.skipIf(!chromiumAvailable)(
   'the card actions on a phone, in a real engine',
   () => {
-    test('every link and button is at least 44px tall and wide, and Change is hit at 44px', async () => {
+    test('every link and button is tappable at 44px tall and wide, no two share a tap, and Change is hit at 44px', async () => {
       freshStation();
       state.tools = [
         {
@@ -1135,19 +1283,8 @@ describe.skipIf(!chromiumAvailable)(
         });
         const page = await context.newPage();
         await page.setContent(`<style>${css}</style>${markup}`);
+        const taps = await tapAreas(page);
         const measured = await page.evaluate(() => {
-          const targets = [
-            ...document.querySelectorAll(
-              '.customize-landing a, .customize-landing button:not(.customize-default__change)',
-            ),
-          ].map((element) => {
-            const box = element.getBoundingClientRect();
-            return {
-              name: (element.textContent ?? '').trim(),
-              height: box.height,
-              width: box.width,
-            };
-          });
           // Narrow the sentence to exactly the width of its words, so that
           // Change has to go to a new line unless it is tied to the last word.
           const line = document.querySelector<HTMLElement>(
@@ -1185,24 +1322,72 @@ describe.skipIf(!chromiumAvailable)(
           const wordRects = [...words.getClientRects()];
           const lastWords = wordRects[wordRects.length - 1];
           return {
-            targets,
             changeHeight: reach + below + 1,
             sameLine: lastWords
               ? Math.abs(lastWords.top - box.top) < box.height
               : false,
           };
         });
-        expect(measured.targets.length).toBeGreaterThan(8);
-        for (const target of measured.targets) {
-          expect(target.height, `${target.name} height`).toBeGreaterThanOrEqual(
-            44,
-          );
-          expect(target.width, `${target.name} width`).toBeGreaterThanOrEqual(
-            44,
-          );
+        expect(taps.targets.length).toBeGreaterThan(8);
+        for (const target of taps.targets) {
+          // The tappable area, found by hit testing, not the painted box.
+          expect(
+            target.height,
+            `${target.name} tappable height`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            target.width,
+            `${target.name} tappable width`,
+          ).toBeGreaterThanOrEqual(44);
+          // Every point inside it belongs to this action.
+          expect(
+            target.stolen,
+            `${target.name} points that go elsewhere: ${target.where.join('; ')}`,
+          ).toBe(0);
         }
+        // No two actions share a tap: no overlapping areas anywhere.
+        expect(taps.overlaps).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
+      } finally {
+        await browser.close();
+      }
+    }, 120_000);
+
+    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px and share no tap', async () => {
+      freshStation();
+      state.engines = [];
+      state.agents = [];
+      const css = ['../index.css', '../views/customize/customize.css']
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n');
+      assertNoImportsSurvive(css);
+      const { container } = render(<CustomizeLanding />);
+      const markup = container.innerHTML;
+      const browser = await chromium.launch();
+      try {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+        });
+        const page = await context.newPage();
+        await page.setContent(`<style>${css}</style>${markup}`);
+        const taps = await tapAreas(page);
+        const names = taps.targets.map((target) => target.name);
+        expect(names).toContain('Add a provider');
+        expect(names).toContain('Open Engines');
+        for (const target of taps.targets) {
+          expect(
+            target.height,
+            `${target.name} tappable height`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            target.width,
+            `${target.name} tappable width`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(target.stolen, `${target.name} stolen`).toBe(0);
+        }
+        expect(taps.overlaps).toEqual([]);
       } finally {
         await browser.close();
       }
