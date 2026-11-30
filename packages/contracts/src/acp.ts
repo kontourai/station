@@ -14,12 +14,43 @@ export interface EngineInstallTerminalView {
   exitCode: number | null;
 }
 
+/**
+ * Why an installer that ended badly stopped, read from what it printed.
+ * `stopped` is the fallback: Station recognised nothing, so it says only that
+ * the installer stopped.
+ */
+export const ENGINE_INSTALL_FAILURE_KINDS = [
+  'missing-node',
+  'missing-tool',
+  'network',
+  'permissions',
+  'stopped',
+] as const;
+export type EngineInstallFailureKind =
+  (typeof ENGINE_INSTALL_FAILURE_KINDS)[number];
+
+export interface EngineInstallFailure {
+  kind: EngineInstallFailureKind;
+  /**
+   * The program the installer could not find: `npm`, `npx` or `node` for
+   * `missing-node`, any other bare program name for `missing-tool`.
+   */
+  tool?: string;
+  /** The installer's exit code; `null` when it never reported one. */
+  exitCode: number | null;
+}
+
 export interface EngineInstallTerminalSetup {
   name: string;
   command: string;
   allowed: boolean;
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
+  /**
+   * Set when the latest installer ended badly. Absent on a host that does not
+   * classify installer output, and while the installer runs or succeeded.
+   */
+  failure?: EngineInstallFailure;
 }
 
 export interface EngineStationToolsSetup {

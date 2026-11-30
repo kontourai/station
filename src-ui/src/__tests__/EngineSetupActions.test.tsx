@@ -25,6 +25,13 @@ vi.mock('../contexts/NavigationContext', () => ({
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({ hostName: 'Studio Mac' }),
+}));
+const openExternalLink = vi.fn();
+vi.mock('../platform/openExternalLink', () => ({
+  openExternalLink: (url: string) => openExternalLink(url),
+}));
 vi.mock('../components/coding-layout/TerminalPanel', () => ({
   TerminalPanel: (props: Record<string, unknown>) => (
     <div data-testid="terminal" data-props={JSON.stringify(props)} />
@@ -33,6 +40,7 @@ vi.mock('../components/coding-layout/TerminalPanel', () => ({
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  openExternalLink.mockClear();
   for (const client of clients) client.clear();
   clients.length = 0;
   setClientCredentialResolver(undefined);
@@ -54,7 +62,9 @@ function serve({
   previewEnabled = true,
   existingTerminal = false,
   completedTerminal = false,
+  failedInstaller,
 }: {
+  failedInstaller?: { exitCode: number; failure?: Record<string, unknown> };
   repairNeeded?: boolean;
   loseInstallResponse?: boolean;
   previewEnabled?: boolean;
@@ -63,15 +73,19 @@ function serve({
 } = {}) {
   const calls: Array<{ path: string; method: string; body?: string }> = [];
   let terminal: Record<string, unknown> | null =
-    existingTerminal || completedTerminal
+    existingTerminal || completedTerminal || failedInstaller
       ? {
           projectSlug: '.engine-install',
           projectId: '.engine-install',
           bindingKey: 'install:antigravity',
           terminalId: '51d5b28e-d89a-4aba-99f9-063f854a2958',
           operationId: '00000000-0000-4000-8000-000000000001',
-          status: completedTerminal ? 'exited' : 'running',
-          exitCode: completedTerminal ? 0 : null,
+          status: completedTerminal || failedInstaller ? 'exited' : 'running',
+          exitCode: failedInstaller
+            ? failedInstaller.exitCode
+            : completedTerminal
+              ? 0
+              : null,
         }
       : null;
   let selected = false;
@@ -112,6 +126,9 @@ function serve({
                 allowed: previewEnabled,
                 canStop: true,
                 terminal,
+                ...(failedInstaller?.failure
+                  ? { failure: failedInstaller.failure }
+                  : {}),
               }
             : { terminal };
       } else if (path.endsWith('/station-tools')) {
@@ -280,4 +297,75 @@ test('returning to a completed installer does not restart engine checks', async 
   );
   await waitFor(() => expect(clients[0].isFetching()).toBe(0));
   expect(finished).not.toHaveBeenCalled();
+});
+
+const missingNpm = {
+  exitCode: 127,
+  failure: { kind: 'missing-node', tool: 'npm', exitCode: 127 },
+};
+
+test('an installer that failed says why, offers three ways forward and keeps what it printed', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  const calls = serve({ failedInstaller: missingNpm });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  expect(
+    await screen.findByText(
+      'Google Antigravity wasn’t installed: Studio Mac doesn’t have npm',
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(/exit code 127/)).toBeTruthy();
+  expect(screen.queryByText(/Installation ended/)).toBeNull();
+  // What the installer printed stays in the terminal below the reason.
+  expect(screen.getByTestId('terminal')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Get Node.js' }));
+  expect(openExternalLink).toHaveBeenCalledWith(
+    'https://nodejs.org/en/download',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'More ways forward' }));
+  expect(
+    await screen.findByRole('menuitem', { name: 'Choose another engine' }),
+  ).toBeTruthy();
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+  // Try again reviews the same command before anything runs.
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText(/reviewed-installer/)).toBeTruthy();
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+test('an installer that stopped for no reason Station knows says so with its exit code', async () => {
+  serve({
+    failedInstaller: {
+      exitCode: 3,
+      failure: { kind: 'stopped', exitCode: 3 },
+    },
+  });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  expect(
+    await screen.findByText(
+      'Google Antigravity wasn’t installed: the installer stopped (exit 3)',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Get Node.js' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Choose another engine' }),
+  ).toBeTruthy();
+});
+
+test('a host that sends no reason keeps the plain line and the retry button', async () => {
+  serve({ failedInstaller: { exitCode: 1 } });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  expect(
+    await screen.findByText(
+      'Installation ended. Review the terminal before retrying.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Retry installation' }),
+  ).toBeTruthy();
 });

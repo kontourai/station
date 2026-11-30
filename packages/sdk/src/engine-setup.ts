@@ -1,6 +1,7 @@
-import type {
-  EngineInstallTerminalSetup,
-  EngineStationToolsSetup,
+import {
+  ENGINE_INSTALL_FAILURE_KINDS,
+  type EngineInstallTerminalSetup,
+  type EngineStationToolsSetup,
 } from '@kontourai/station-contracts/acp';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -21,12 +22,18 @@ const terminalSchema = z.object({
   status: z.enum(['starting', 'running', 'exited', 'failed']),
   exitCode: z.number().nullable(),
 });
+const failureSchema = z.object({
+  kind: z.enum(ENGINE_INSTALL_FAILURE_KINDS),
+  tool: z.string().optional(),
+  exitCode: z.number().nullable(),
+});
 const installSchema: z.ZodType<EngineInstallTerminalSetup> = z.object({
   name: z.string(),
   command: z.string(),
   allowed: z.boolean(),
   canStop: z.boolean(),
   terminal: terminalSchema.nullable(),
+  failure: failureSchema.optional(),
 });
 const toolsSchema: z.ZodType<EngineStationToolsSetup> = z.object({
   agentSlug: z.string().nullable(),

@@ -213,6 +213,93 @@ describe('person-owned engine setup actions', () => {
     ).toBe('exited');
   });
 
+  describe('an installer that ends badly says why', () => {
+    // The terminal service is stood in for, so the route's own reading of an
+    // ended installer is what runs, on every host. The journal holds output
+    // captured from a shell that could not find `npm`.
+    const missingNpm = 'sh: 1: npm: not found\r\n';
+    function installerEnded(
+      record: { status: string; exitCode: number | null },
+      journal: () => Promise<string>,
+    ) {
+      const terminalId = randomUUID();
+      const stub = {
+        list: async () => [
+          {
+            projectId: '.engine-install',
+            bindingKey: 'install:fixture-engine',
+            terminalId,
+            operationId: randomUUID(),
+            ...record,
+          },
+        ],
+        readInternal: async (
+          _scope: unknown,
+          _id: string,
+          fromSeq: number,
+        ) => ({
+          journal: {
+            lastSeq: 4,
+            records: fromSeq > 4 ? [] : [{ seq: 4, data: await journal() }],
+          },
+        }),
+        dispose: async () => undefined,
+      };
+      sessions = stub as unknown as TerminalSessions<Request>;
+      return app();
+    }
+    async function read(router: Hono) {
+      const response = await router.request(
+        '/registry/fixture-engine/install-terminal',
+      );
+      expect(response.status).toBe(200);
+      return (await json(response)).data;
+    }
+
+    test('names what the installer could not find', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'exited', exitCode: 127 },
+          async () => missingNpm,
+        ),
+      );
+      expect(data.failure).toEqual({
+        kind: 'missing-node',
+        tool: 'npm',
+        exitCode: 127,
+      });
+    });
+
+    test('a journal that cannot be read still says the installer stopped', async () => {
+      const data = await read(
+        installerEnded({ status: 'failed', exitCode: null }, async () => {
+          throw new Error('journal unavailable');
+        }),
+      );
+      expect(data.failure).toEqual({ kind: 'stopped', exitCode: null });
+    });
+
+    test('says nothing after an installer that succeeded', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'exited', exitCode: 0 },
+          async () => missingNpm,
+        ),
+      );
+      expect(data).not.toHaveProperty('failure');
+    });
+
+    test('says nothing while the installer is still running', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'running', exitCode: null },
+          async () => missingNpm,
+        ),
+      );
+      expect(data).not.toHaveProperty('failure');
+    });
+  });
+
   test('a delayed Stop for an ended installer cannot stop its successor', async () => {
     const router = app();
     const first = (await json(await start(router, randomUUID()))).data.terminal;

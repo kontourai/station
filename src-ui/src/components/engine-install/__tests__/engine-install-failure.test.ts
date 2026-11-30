@@ -1,0 +1,50 @@
+import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
+import { describe, expect, test } from 'vitest';
+import { describeInstallFailure } from '../engine-install-failure';
+
+function words(failure: EngineInstallFailure) {
+  return describeInstallFailure({
+    failure,
+    engineName: 'Codex',
+    hostName: 'Studio Mac',
+  });
+}
+
+describe('describeInstallFailure', () => {
+  test('a missing npm names the computer and points at Node.js', () => {
+    const result = words({ kind: 'missing-node', tool: 'npm', exitCode: 127 });
+    expect(result.title).toBe(
+      'Codex wasn’t installed: Studio Mac doesn’t have npm',
+    );
+    expect(result.nodeDownload).toBe('https://nodejs.org/en/download');
+  });
+
+  test('a missing node says Node.js, and no download is offered for another program', () => {
+    expect(
+      words({ kind: 'missing-node', tool: 'node', exitCode: 1 }).title,
+    ).toContain('doesn’t have Node.js');
+    const curl = words({ kind: 'missing-tool', tool: 'curl', exitCode: 127 });
+    expect(curl.title).toBe(
+      'Codex wasn’t installed: Studio Mac doesn’t have curl',
+    );
+    expect(curl.nodeDownload).toBeUndefined();
+  });
+
+  test('network and permission failures name their cause and their remedy', () => {
+    const network = words({ kind: 'network', exitCode: 6 });
+    expect(network.title).toContain('couldn’t reach the download');
+    expect(network.body).toContain('internet connection');
+    const permissions = words({ kind: 'permissions', exitCode: 1 });
+    expect(permissions.title).toContain('couldn’t write where it installs');
+    expect(permissions.body).toContain('permissions');
+  });
+
+  test('an unknown stop reads "Installer stopped" with its exit code, or without one', () => {
+    expect(words({ kind: 'stopped', exitCode: 3 }).title).toBe(
+      'Codex wasn’t installed: the installer stopped (exit 3)',
+    );
+    expect(words({ kind: 'stopped', exitCode: null }).title).toBe(
+      'Codex wasn’t installed: the installer stopped',
+    );
+  });
+});

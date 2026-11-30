@@ -1,12 +1,17 @@
+import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
 import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { openExternalLink } from '../../platform/openExternalLink';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ErrorState, SkeletonBlock } from '../state';
+import { describeInstallFailure } from './engine-install-failure';
 
 export function EngineInstallTerminal({
   id,
@@ -92,6 +97,25 @@ function ScopedInstaller({
       />
     );
   if (!view) return null;
+  // The installer's own end, said in words. A host that does not classify
+  // what the installer printed sends nothing here, and the old line stands.
+  const failure =
+    !running && terminal?.exitCode !== 0 ? view.failure : undefined;
+  const explained = Boolean(failure) && view.allowed;
+  const chooseAnother = () => navigate('/customize/engines');
+  const review = () => {
+    if (
+      !request.current ||
+      (terminal &&
+        terminal.operationId === request.current &&
+        (terminal.status === 'exited' || terminal.status === 'failed'))
+    )
+      request.current = randomCorrelationId();
+    setConfirmation({
+      command: view.command,
+      operationId: request.current,
+    });
+  };
 
   return (
     <div className="editor-field">
@@ -135,24 +159,8 @@ function ScopedInstaller({
             >
               Stop installation
             </Button>
-          ) : view.allowed && !running ? (
-            <Button
-              pending={start.isPending}
-              onClick={() => {
-                if (
-                  !request.current ||
-                  (terminal &&
-                    terminal.operationId === request.current &&
-                    (terminal.status === 'exited' ||
-                      terminal.status === 'failed'))
-                )
-                  request.current = randomCorrelationId();
-                setConfirmation({
-                  command: view.command,
-                  operationId: request.current,
-                });
-              }}
-            >
+          ) : view.allowed && !running && !explained ? (
+            <Button pending={start.isPending} onClick={review}>
               {terminal
                 ? 'Retry installation'
                 : `Install ${view.name} on Station`}
@@ -160,13 +168,25 @@ function ScopedInstaller({
           ) : null}
           {terminal ? (
             <>
-              <p role="status">
-                {running
-                  ? 'Installing…'
-                  : terminal.exitCode === 0
-                    ? 'Installer finished.'
-                    : 'Installation ended. Review the terminal before retrying.'}
-              </p>
+              {failure ? (
+                <InstallFailureNotice
+                  failure={failure}
+                  engineName={view.name}
+                  actions={
+                    view.allowed
+                      ? { pending: start.isPending, review, chooseAnother }
+                      : undefined
+                  }
+                />
+              ) : (
+                <p role="status">
+                  {running
+                    ? 'Installing…'
+                    : terminal.exitCode === 0
+                      ? 'Installer finished.'
+                      : 'Installation ended. Review the terminal before retrying.'}
+                </p>
+              )}
               <div className="engine-sign-in__terminal">
                 <TerminalPanel
                   projectSlug={terminal.projectSlug}
@@ -194,5 +214,71 @@ function ScopedInstaller({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The cause and the ways forward when an installer ended badly, with a line
+ * introducing the terminal that holds what it printed.
+ */
+function InstallFailureNotice({
+  failure,
+  engineName,
+  actions,
+}: {
+  failure: EngineInstallFailure;
+  engineName: string;
+  /** Absent when this device may watch the installer but not run it again. */
+  actions?: { pending: boolean; review: () => void; chooseAnother: () => void };
+}) {
+  const hostName = useDevicePresentation()?.hostName || 'this computer';
+  const words = describeInstallFailure({ failure, engineName, hostName });
+  const nodeDownload = words.nodeDownload;
+  return (
+    <>
+      <ErrorState
+        variant="compact"
+        title={words.title}
+        description={words.body}
+        action={
+          actions ? (
+            <ActionRow
+              overflowLabel="More ways forward"
+              primary={
+                <Button pending={actions.pending} onClick={actions.review}>
+                  Try again
+                </Button>
+              }
+              secondary={
+                nodeDownload ? (
+                  <Button onClick={() => void openExternalLink(nodeDownload)}>
+                    Get Node.js
+                  </Button>
+                ) : (
+                  <Button onClick={actions.chooseAnother}>
+                    Choose another engine
+                  </Button>
+                )
+              }
+              overflow={
+                nodeDownload
+                  ? [
+                      {
+                        key: 'another',
+                        label: 'Choose another engine',
+                        onSelect: actions.chooseAnother,
+                      },
+                    ]
+                  : []
+              }
+            />
+          ) : undefined
+        }
+      />
+      <p className="editor-help">
+        What the installer printed
+        {failure.exitCode === null ? '' : ` · exit code ${failure.exitCode}`}
+      </p>
+    </>
   );
 }

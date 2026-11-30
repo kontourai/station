@@ -27,6 +27,7 @@ import {
   listValidatedACPRegistryEntries,
   namesSameExecutable,
 } from '../../services/acp/acp-engine-descriptors.js';
+import { classifyInstallFailure } from '../../services/engines/install-failure.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { TerminalSessions } from '../../services/terminal/terminal-sessions.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
@@ -45,6 +46,53 @@ const installScope = (id: string) => ({
   projectId: '.engine-install',
   bindingKey: `install:${id}`,
 });
+
+/** How much of an installer's end is read to say why it stopped. */
+const INSTALLER_TAIL_RECORDS = 256;
+const INSTALLER_TAIL_BYTES = 512 * 1024;
+
+type InstallerRecord = Awaited<
+  ReturnType<TerminalSessions<Request>['list']>
+>[number];
+
+/**
+ * Why the latest installer ended badly, or nothing while it runs or when it
+ * succeeded. The output is read from the end of the terminal's journal; an
+ * unreadable journal still says the installer stopped, with its exit code.
+ */
+async function installFailure(
+  terminals: TerminalSessions<Request>,
+  record: InstallerRecord,
+) {
+  if (record.status === 'starting' || record.status === 'running') return;
+  if (record.status === 'exited' && record.exitCode === 0) return;
+  let output = '';
+  try {
+    const scope = {
+      projectId: record.projectId,
+      bindingKey: record.bindingKey,
+    };
+    const head = await terminals.readInternal(
+      scope,
+      record.terminalId,
+      0,
+      2048,
+    );
+    const tail = await terminals.readInternal(
+      scope,
+      record.terminalId,
+      Math.max(0, head.journal.lastSeq - INSTALLER_TAIL_RECORDS),
+      INSTALLER_TAIL_BYTES,
+    );
+    output = tail.journal.records.map((entry) => entry.data).join('');
+  } catch {
+    // Classified as `stopped` below.
+  }
+  return classifyInstallFailure({
+    exitCode: record.exitCode ?? null,
+    output,
+  });
+}
 
 async function setupBody(request: Request): Promise<unknown> {
   const read = await readBoundedRequestBody(request, 16 * 1024);
@@ -166,6 +214,9 @@ export function createEngineSetupActionsRoutes(deps: {
       ? await terminals!.list(c.req.raw, installScope(found.entry.command))
       : [];
     if (!offered && records.length === 0) return guard(c);
+    const latest = records.at(-1);
+    const failure =
+      watching && latest ? await installFailure(terminals!, latest) : undefined;
     return c.json({
       success: true,
       data: {
@@ -173,7 +224,8 @@ export function createEngineSetupActionsRoutes(deps: {
         command: found.install.command,
         allowed,
         canStop: watching,
-        terminal: terminalView(records.at(-1)),
+        terminal: terminalView(latest),
+        ...(failure ? { failure } : {}),
       },
     });
   });
