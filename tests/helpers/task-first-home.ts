@@ -3,6 +3,7 @@ import type { KnowledgeSourceCapabilities } from '@kontourai/station-contracts/k
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
+  localProjectResourceId,
   PROJECT_IDENTITY_NOT_PREPARED_CODE,
   type ProjectResolutionView,
 } from '@kontourai/station-contracts/project-identity';
@@ -292,16 +293,27 @@ export async function mockTaskFirstHome(
       const projectReads: Record<string, unknown> = {
         '/api/knowledge/adapters': [] satisfies KnowledgeAdapterSummary[],
         '/api/knowledge/capabilities': {
-          canManageSources: false,
-          canAttachLegacy: false,
-          canCheckHostPaths: false,
+          canManageSources: true,
+          canAttachLegacy: true,
+          canCheckHostPaths: true,
         } satisfies KnowledgeSourceCapabilities,
         '/api/knowledge/s3-sources/capabilities': {
           enabled: false,
           canManage: false,
         } satisfies Awaited<ReturnType<typeof getProjectS3Capabilities>>,
         '/api/projects/station/resolution': {
-          posture: 'not-backing',
+          posture: 'backing',
+          resources: [
+            {
+              state: 'bound',
+              resourceId: localProjectResourceId(project.slug),
+              path: project.workingDirectory,
+            },
+          ],
+          primary: {
+            named: true,
+            resourceId: localProjectResourceId(project.slug),
+          },
         } satisfies ProjectResolutionView,
         '/api/projects/station/working-configuration': {
           projectId: project.id,
@@ -337,7 +349,7 @@ export async function mockTaskFirstHome(
       }
       if (path === '/api/tool-library/access') {
         const access: OwnAccessView = {
-          principalId: 'home-fixture',
+          principalId: 'human:local:operator',
           name: 'Home fixture',
           station: {
             name: 'Station',
