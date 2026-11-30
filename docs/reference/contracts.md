@@ -839,6 +839,12 @@ retry that moves to another profile passes none, since the profile is part of
 the binding. Adapters without the opt-in (Claude, Codex) keep their own resume
 rules, because their recorded key can change legitimately: another engine
 home, a deliberate profile switch, or a key an older build computed.
+`ProviderSessionStartInput.expectedCredential` is server-only: the credential
+selection a foreground first send was shown (`ExecutionTarget.expectedCredential`),
+carried to the adapter so it is judged against the settings the spawn environment is
+built from. It can only refuse a start (`execution_credential_changed`, a definitive
+pre-launch refusal) and never selects a credential; the orchestration service removes
+any value a command body supplies and records it in no event or receipt.
 `nativeReturn: 'same-binding'` additionally permits an explicit Agent handoff
 back to an earlier native thread in this Conversation. Station requires the
 same Agent, Environment, connection, working directory and opaque configuration

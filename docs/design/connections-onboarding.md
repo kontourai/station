@@ -169,7 +169,10 @@ An explicitly selected credential profile takes precedence over both for a
 fresh session. Both adapters report `appHome: 'profile'|'global'` on
 `session.configured` and record the `station.providers.app_home_sessions` counter
 (attrs: `provider`, `applied`). A legacy base-profile lookup failure (or an absent `getAppHomeEnv`) degrades to
-`undefined` — global config — on both adapters, never blocking session start. Adoption
+`undefined` — global config — on both adapters, never blocking session start (the one
+exception is a first send that was shown an account: its expectation is judged here, and
+a lookup that fails or cannot be checked refuses the start with
+`execution_credential_changed` instead of running on an account it was not shown). Adoption
 (continuing a discovered Claude transcript) deliberately never applies the profile env — the
 server-process SDK helpers it calls (`forkSession`/`listSessions`/`deleteSession`) are bound
 to the server's own global config root with no per-call override, so running the forked
