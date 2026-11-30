@@ -176,14 +176,16 @@
   }
 }
 
-/* A Browse button with words in it sizes to them, at the same height. */
+/* A Browse button with words in it sizes to them and takes the height of its
+   input (36px, 44px on a phone, where the rule above sets the floor). */
 .path-autocomplete__browse-btn--labelled {
   color: var(--k-text);
   background: var(--bg-primary);
   /* Beside the secondary buttons, so the same border and type size. */
   border-color: var(--k-line-strong);
   inline-size: auto;
-  min-block-size: 44px;
+  block-size: auto;
+  align-self: stretch;
   padding-inline: var(--k-space-4);
   font-size: var(--k-text-md);
 }

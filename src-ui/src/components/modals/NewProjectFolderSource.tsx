@@ -33,57 +33,56 @@ export function NewProjectFolderSource({
   // never typed here (one carried in from "Add a project for this folder")
   // has no pause to wait for, so its answer shows at once.
   const [typing, setTyping] = useState(false);
+  const status =
+    folder.state === 'repo' ? (
+      <p className="new-project-modal__detected" role="status">
+        <CheckGlyph aria-hidden="true" />
+        <span>
+          Git repository
+          {folder.branch && (
+            <>
+              {' · branch '}
+              <code>{folder.branch}</code>
+            </>
+          )}
+          {` · ${changeCount(folder.uncommittedChanges)}`}
+        </span>
+      </p>
+    ) : folder.state === 'plain' ? (
+      <p className="new-project-modal__detected" role="status">
+        <FolderGlyph aria-hidden="true" />
+        <span>
+          Not a Git repository
+          {folder.nestedRepositories && ' · has Git repositories inside'}
+        </span>
+      </p>
+    ) : null;
   return (
-    <>
-      <NewProjectDirectoryField
-        directory={draft.folderPath}
-        stationName={stationName}
-        error={
-          submission.directoryError ??
-          (folder.state === 'missing' && !typing
-            ? `That folder doesn't exist on ${stationName}`
-            : null)
+    <NewProjectDirectoryField
+      directory={draft.folderPath}
+      stationName={stationName}
+      error={
+        submission.directoryError ??
+        (folder.state === 'missing' && !typing
+          ? `That folder doesn't exist on ${stationName}`
+          : null)
+      }
+      notice={submission.directoryNotice}
+      status={status}
+      onDirectoryBlur={() => setTyping(false)}
+      onDirectoryChange={(directory) => {
+        setTyping(true);
+        if (
+          normalizeWorkingDirectory(directory) !== draft.normalizedDirectory
+        ) {
+          draft.setIcon('');
+          draft.setIconDisabled(false);
+          draft.setShowIconChoices(false);
         }
-        notice={submission.directoryNotice}
-        onDirectoryBlur={() => setTyping(false)}
-        onDirectoryChange={(directory) => {
-          setTyping(true);
-          if (
-            normalizeWorkingDirectory(directory) !== draft.normalizedDirectory
-          ) {
-            draft.setIcon('');
-            draft.setIconDisabled(false);
-            draft.setShowIconChoices(false);
-          }
-          draft.setFolderPath(directory);
-          draft.setDirectory(directory);
-          draft.setRepositoryAcquisition(null);
-        }}
-      />
-      {folder.state === 'repo' && (
-        <p className="new-project-modal__detected" role="status">
-          <CheckGlyph aria-hidden="true" />
-          <span>
-            Git repository
-            {folder.branch && (
-              <>
-                {' · branch '}
-                <code>{folder.branch}</code>
-              </>
-            )}
-            {` · ${changeCount(folder.uncommittedChanges)}`}
-          </span>
-        </p>
-      )}
-      {folder.state === 'plain' && (
-        <p className="new-project-modal__detected" role="status">
-          <FolderGlyph aria-hidden="true" />
-          <span>
-            Not a Git repository
-            {folder.nestedRepositories && ' · has Git repositories inside'}
-          </span>
-        </p>
-      )}
-    </>
+        draft.setFolderPath(directory);
+        draft.setDirectory(directory);
+        draft.setRepositoryAcquisition(null);
+      }}
+    />
   );
 }

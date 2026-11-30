@@ -1,5 +1,5 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
-import { type RefObject, useId } from 'react';
+import { type ReactNode, type RefObject, useId } from 'react';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
@@ -20,6 +20,11 @@ interface DirectoryFieldProps {
   onDirectoryChange: (value: string) => void;
   /** The field has lost focus (after the autocomplete settles). */
   onDirectoryBlur?: () => void;
+  /**
+   * What the server found in the folder, shown in the same slot as `error`
+   * and `notice` and only when neither is showing.
+   */
+  status?: ReactNode;
 }
 
 export function NewProjectDirectoryField({
@@ -29,6 +34,7 @@ export function NewProjectDirectoryField({
   notice,
   onDirectoryChange,
   onDirectoryBlur,
+  status,
 }: DirectoryFieldProps) {
   const described = error ?? notice;
   return (
@@ -61,6 +67,7 @@ export function NewProjectDirectoryField({
           {described}
         </p>
       )}
+      {!described && status}
     </div>
   );
 }

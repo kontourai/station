@@ -57,6 +57,9 @@ export function omitEnv(
  * `base` with `overrides` on top. Every spelling of an overridden name in
  * `base` is dropped first, so the child sees exactly one spelling and it is
  * the explicit one. An override whose value is `undefined` removes the name.
+ * A layer that spells one name twice (`Git_X` and `GIT_X` on Windows) is
+ * resolved the same way every time: the LAST spelling in the layer's own order
+ * wins and the earlier ones are dropped, which is what {@link readEnv} reports.
  */
 export function overlayEnv(
   base: NodeJS.ProcessEnv,
@@ -64,21 +67,35 @@ export function overlayEnv(
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
   const env = omitEnv(base, Object.keys(overrides), [], platform);
+  const spelled = new Map<string, string>();
   for (const [key, value] of Object.entries(overrides)) {
-    if (value !== undefined) env[key] = value;
+    const folded = foldEnvName(key, platform);
+    const earlier = spelled.get(folded);
+    if (earlier !== undefined) {
+      delete env[earlier];
+      spelled.delete(folded);
+    }
+    if (value === undefined) continue;
+    env[key] = value;
+    spelled.set(folded, key);
   }
   return env;
 }
 
-/** The value `env` holds for `name`, under the platform's name comparison. */
+/**
+ * The value `env` holds for `name`, under the platform's name comparison. When
+ * an environment spells the name more than once the last spelling wins, the
+ * rule {@link overlayEnv} applies, so the answer is the child's.
+ */
 export function readEnv(
   env: NodeJS.ProcessEnv,
   name: string,
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   const folded = foldEnvName(name, platform);
+  let found: string | undefined;
   for (const [key, value] of Object.entries(env)) {
-    if (foldEnvName(key, platform) === folded) return value;
+    if (foldEnvName(key, platform) === folded) found = value;
   }
-  return undefined;
+  return found;
 }

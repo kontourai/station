@@ -69,6 +69,33 @@ describe('environment names follow the host', () => {
     ).toEqual({});
   });
 
+  test('one layer that spells a name twice keeps one spelling: the last, which readEnv reports', () => {
+    const layer = { Git_Dup: 'first', GIT_DUP: 'second', Other: 'x' };
+    const win = overlayEnv({}, layer, 'win32');
+    expect(win).toEqual({ GIT_DUP: 'second', Other: 'x' });
+    expect(readEnv(win, 'GIT_DUP', 'win32')).toBe('second');
+    // The same layer given in the other order resolves the other way, and
+    // the reader still agrees with the object it reads.
+    const reversed = overlayEnv(
+      {},
+      { GIT_DUP: 'second', Git_Dup: 'first' },
+      'win32',
+    );
+    expect(reversed).toEqual({ Git_Dup: 'first' });
+    expect(readEnv(reversed, 'GIT_DUP', 'win32')).toBe('first');
+    // A later undefined removes every spelling.
+    expect(
+      overlayEnv({}, { GIT_DUP: 'a', git_dup: undefined }, 'win32'),
+    ).toEqual({});
+    // POSIX names are exact, so there is nothing to resolve.
+    expect(overlayEnv({}, layer, 'linux')).toEqual(layer);
+  });
+
+  test('readEnv on an environment that already holds two spellings reports the last', () => {
+    const env = { git_config_count: '1', GIT_CONFIG_COUNT: '2' };
+    expect(readEnv(env, 'GIT_CONFIG_COUNT', 'win32')).toBe('2');
+  });
+
   test('readEnv reads by the host comparison', () => {
     const env = { git_config_count: '2' };
     expect(readEnv(env, 'GIT_CONFIG_COUNT', 'win32')).toBe('2');

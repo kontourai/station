@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { devNull } from 'node:os';
 import { join } from 'node:path';
+import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import * as mutationLocks from '@kontourai/station-shared/lifecycle-events';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
@@ -21,6 +22,7 @@ import { createRepositoryAcquisitionRoutes } from '../../../routes/projects/repo
 import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import * as processGroup from '../../../utils/process-group-exec.js';
+import { checkRepositoryConfig } from '../git-repository-config.js';
 import {
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
@@ -900,6 +902,15 @@ test('inherited git config variables, in the spelling the host reads, reach no a
     quoted(`filter.f-parameters.smudge=${smudgeTo(markers.parameters)}`),
   );
   vi.stubEnv(spell('GIT_CONFIG_GLOBAL'), elsewhere);
+  // The legacy single-file selector: `git config` reads only this file.
+  const alternate = join(f.home, 'alternate.gitconfig');
+  writeFileSync(
+    alternate,
+    `[alt]
+  inherited = VISIBLE
+`,
+  );
+  vi.stubEnv(spell('GIT_CONFIG'), alternate);
 
   // Control: plain git in this environment runs all three filters.
   const control = join(f.home, 'control-checkout');
@@ -925,6 +936,33 @@ test('inherited git config variables, in the spelling the host reads, reach no a
   // Reuse verification (a status over a rebuilt index) sees none of it either.
   const reused = await f.service.reuse(acquired.request.requestId, () => {});
   expect(reused.phase).toBe('ready');
+
+  // The inspection still sees the checkout's OWN scopes, not the legacy file:
+  // a key it refuses, set in the checkout's config, must be found, while plain
+  // git with the same environment lists the alternate file instead.
+  execGitSync(['config', '--local', 'filter.review.clean', 'cat'], {
+    cwd: acquired.checkoutPath,
+  });
+  const plainList = execFileSync('git', ['config', '--list'], {
+    cwd: acquired.checkoutPath,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  expect(plainList).toContain('alt.inherited=VISIBLE');
+  expect(plainList).not.toContain('filter.review.clean');
+  const verdict = await checkRepositoryConfig(
+    acquired.checkoutPath,
+    'read',
+    [],
+    { ...NO_GLOBAL_GIT_CONFIG_ENV },
+  );
+  expect(verdict).toMatchObject({
+    ok: false,
+    code: 'repository-config-refused',
+  });
+  expect(verdict.ok ? [] : (verdict as { keys?: string[] }).keys).toContain(
+    'filter.review.clean',
+  );
   for (const [name, marker] of Object.entries(markers))
     expect(existsSync(marker), `reuse: the ${name} filter did not run`).toBe(
       false,

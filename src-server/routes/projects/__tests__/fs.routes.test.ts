@@ -35,13 +35,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...actual,
+    lstat: vi.fn(actual.lstat),
     open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
     stat: vi.fn(actual.stat),
   };
 });
 
-const { open, readdir, stat } = await import('node:fs/promises');
+const { lstat, open, readdir, stat } = await import('node:fs/promises');
 const realFs =
   await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
 const { createFsRoutes } = await import('../fs.js');
@@ -612,6 +613,62 @@ describe('FS Routes', () => {
           expect(marked(body).swapped).toBe(false);
           expect(readFileSync(marker, 'utf8')).toBe(VALID);
         } finally {
+          rmSync(parent, { recursive: true, force: true });
+        }
+      });
+
+      test('two different Windows file ids that round to one Number are not the same file', async () => {
+        const parent = folderWithPointer(VALID);
+        // Distinct ids a JavaScript Number cannot tell apart (measured on a
+        // real volume: both read back as 23925373026306332).
+        const first = 23925373026306332n;
+        const second = 23925373026306333n;
+        expect(Number(first)).toBe(Number(second));
+        const marker = join(parent, 'swapped', '.git');
+        /** Stats as the route asks for them: exact when it asks for BigInt. */
+        const withId = (stats: object, id: bigint, bigint: boolean) =>
+          Object.assign(Object.create(Object.getPrototypeOf(stats)), stats, {
+            ino: bigint ? id : Number(id),
+          });
+        /** Give this one marker the ids \`lstat\` and the opened handle report. */
+        const reportIds = (lstatId: bigint, openedId: bigint) => {
+          vi.mocked(lstat).mockImplementation((async (
+            path: string,
+            options?: { bigint?: boolean },
+          ) => {
+            const stats = await realFs.lstat(path, options as never);
+            return path === marker
+              ? withId(stats, lstatId, options?.bigint === true)
+              : stats;
+          }) as never);
+          vi.mocked(open).mockImplementation((async (
+            path: string,
+            ...rest: never[]
+          ) => {
+            const handle = await realFs.open(path, ...rest);
+            if (path !== marker) return handle;
+            const real = handle.stat.bind(handle);
+            handle.stat = (async (options?: { bigint?: boolean }) =>
+              withId(
+                await real(options as never),
+                openedId,
+                options?.bigint === true,
+              )) as never;
+            return handle;
+          }) as never);
+        };
+        try {
+          reportIds(first, second);
+          const different = await json(await listingAs(OPERATOR)(parent));
+          expect(marked(different).swapped).toBe(false);
+
+          // Control: the very same id on both sides is the same file.
+          reportIds(second, second);
+          const same = await json(await listingAs(OPERATOR)(parent));
+          expect(marked(same).swapped).toBe(true);
+        } finally {
+          vi.mocked(lstat).mockImplementation(realFs.lstat as never);
+          vi.mocked(open).mockImplementation(realFs.open as never);
           rmSync(parent, { recursive: true, force: true });
         }
       });

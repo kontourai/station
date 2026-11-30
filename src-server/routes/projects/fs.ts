@@ -100,28 +100,34 @@ async function isGitRepositoryByStructure(
 ): Promise<boolean> {
   try {
     const marker = pathTools.join(folder, '.git');
-    const info = await lstat(marker);
+    // BigInt stats: a Windows file id does not fit a Number exactly, and two
+    // different files can round to the same one.
+    const info = await lstat(marker, { bigint: true });
     if (info.isDirectory())
       return (await lstat(pathTools.join(marker, 'HEAD'))).isFile();
     if (!info.isFile()) return false;
     // A worktree's pointer is exactly "gitdir: <path>" and trailing line
     // endings (Git strips those, and only those), and short. Anything else (no space after
     // the colon, a second line) is a file Git rejects, so it is not a repository.
-    // The checks that decide it run on the file that was OPENED: where the OS
-    // has `O_NOFOLLOW` a link swapped in after the `lstat` is refused at open,
-    // and the handle must be a regular file and the very file `lstat` saw, so a
-    // replacement between the two reads as "not a repository", never as the
-    // replacement's contents.
+    // The checks that decide it run on the file that was OPENED. Where the OS
+    // has `O_NOFOLLOW` (POSIX) a link swapped in after the `lstat` is refused
+    // at open, and `O_NONBLOCK` keeps a FIFO swapped in from blocking the open.
+    // Windows has neither, so there the handle's identity is the guard. On both,
+    // the handle must be a regular file and the very file `lstat` saw (device
+    // and file id compared exactly, as BigInt), so a replacement between the
+    // two reads as "not a repository", never as the replacement's contents.
     const handle = await open(
       marker,
-      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+      fsConstants.O_RDONLY |
+        (fsConstants.O_NOFOLLOW ?? 0) |
+        (fsConstants.O_NONBLOCK ?? 0),
     );
     let text: string;
     try {
-      const opened = await handle.stat();
+      const opened = await handle.stat({ bigint: true });
       if (
         !opened.isFile() ||
-        opened.size > POINTER_READ_BYTES ||
+        opened.size > BigInt(POINTER_READ_BYTES) ||
         opened.dev !== info.dev ||
         opened.ino !== info.ino
       )

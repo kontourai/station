@@ -1892,6 +1892,13 @@ describe('NewProjectModal: one question, three sources', () => {
       ),
     );
     expect(screen.getByRole('status').textContent).toBe('Not a Git repository');
+    // What the server found belongs to the folder field: it sits in that
+    // field's own block, in the slot an error would take, not with Name.
+    const folderField = screen
+      .getByLabelText('Project folder')
+      .closest('.editor-field');
+    expect(folderField?.contains(screen.getByRole('status'))).toBe(true);
+    expect(folderField?.contains(screen.getByLabelText('Name'))).toBe(false);
     expect(screen.queryByText(/Git repository ·/)).toBeNull();
 
     reposQueryState.data = {

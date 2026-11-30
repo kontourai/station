@@ -66,8 +66,6 @@
 }
 .new-project-modal__intent:focus-within {
   outline: 2px solid var(--k-focus);
-  /* Inside the tile: the scrollport would clip the outer edge. */
-  outline-offset: -2px;
 }
 .new-project-modal__intent strong {
   grid-area: title;
@@ -76,6 +74,8 @@
 .new-project-modal__intent small {
   grid-area: description;
   color: var(--k-text-muted);
+  /* `<small>` is 13.33px by default; the form's labels and hints are 13px. */
+  font-size: var(--k-text-sm);
 }
 
 .new-project-modal {
@@ -111,9 +111,10 @@
 .new-project-modal__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--k-text-xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  /* The size and weight of the shared dialog and sheet titles. */
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .new-project-modal__subtitle {
@@ -145,6 +146,12 @@
   /* A control scrolled into view with `nearest` keeps a gap above the
      footer instead of sitting flush on the scrollport's edge. */
   scroll-padding-bottom: var(--k-space-3);
+  /* Room for the product focus ring (a 2px offset plus its 2px width) on every
+     control that reaches the edge, so no ring is clipped by this scrollport.
+     The negative margin hands the same space back: the content keeps its place
+     and width. */
+  padding: var(--k-space-1);
+  margin: calc(-1 * var(--k-space-1));
 }
 
 .new-project-modal__draft-fields {
@@ -330,13 +337,6 @@
 .new-project-modal__options[open] > summary::before {
   transform: rotate(45deg);
 }
-.new-project-modal__options summary:focus-visible {
-  outline: 2px solid var(--k-focus);
-  /* Inside the row: it fills the scrollport's width, which clips the outer
-     edge. `!important` because the product-level focus ring sets its offset
-     that way (index.css), as the browser pane does for the same reason. */
-  outline-offset: -2px !important;
-}
 
 .new-project-modal__name-input--derived {
   background: var(--k-bg);
@@ -351,7 +351,8 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin: 0;
+  /* Under the field it answers, where its error would sit. */
+  margin: var(--k-space-1) 0 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

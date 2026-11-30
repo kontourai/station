@@ -1875,7 +1875,9 @@ includes and its filters are never read; the checkout's own configuration and
 the command line still are. The names are matched the way the host matches them:
 on Windows a lowercase `git_config_global` or `git_config_parameters` in
 Station's environment is dropped like its upper-case spelling, so the child sees
-the one explicit value. It is the empty string and not a file because a file
+the one explicit value. The legacy `GIT_CONFIG` variable, which makes
+`git config` read one named file instead of the repository's own configuration,
+is dropped for every git Station runs, the clone included. It is the empty string and not a file because a file
 would be an input that anything running as Station's own account could change,
 and not the null device because Git for Windows cannot open that as a config
 file, which made every such step fail on Windows. This needs a Git new enough

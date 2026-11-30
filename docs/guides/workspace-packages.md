@@ -98,7 +98,8 @@ and `GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home is never
 read. The sources still read are the repository's own configuration and the
 command line. Environment names are matched the way the host matches them, so on
 Windows a lowercase `git_config_global` or `git_config_parameters` inherited by
-Station is dropped too.
+Station is dropped too, and so is every other inherited `GIT_*` variable, the
+legacy `GIT_CONFIG` file selector included.
 
 The content-policy queries (`ls-files`, `check-attr` and the three settings
 `core.autocrlf`, `core.eol` and `core.filemode`) are the one exception: they consult

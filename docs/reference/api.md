@@ -5243,11 +5243,18 @@ The flag is a structural screen, not a promise that Git will work in the folder:
   and Windows junctions along the path are followed, and nothing walks them to
   check where they lead. A pointer through a link can report a gitdir reachable
   only through that link.
-- A `.git` that is itself a symlink is never followed, and the check reads the
-  file it opened: the handle must be a regular file and the same one `lstat` saw
-  a moment earlier, so a file swapped in between reads as "not a repository". It
-  reports only what Git would accept; it does not run Git, read `HEAD`'s
-  contents or look at the repository's configuration.
+- The check reads the file it opened, not the one it first looked at. The handle
+  must be a regular file of at most 4 KiB and the same file `lstat` saw a moment
+  earlier, compared by device and file id (exact, not rounded to a JavaScript
+  number), so a file swapped in between reads as "not a repository". On POSIX the
+  marker is opened without following a symlink and without blocking, so a link or
+  a FIFO swapped in cannot be read or stall the listing. Windows has neither
+  open flag, so there the identity comparison is the guard: a link swapped in is
+  refused only because it resolves to a different file than the one `lstat` saw.
+- What it checks is structure, nothing more: a `.git` directory or pointer target
+  that holds a `HEAD` entry of regular-file type. It does not run Git, read
+  `HEAD`'s contents or look at the repository's configuration, so a folder it
+  marks can still be one Git refuses to use.
 
 | Status | Error | Cause |
 | --- | --- | --- |

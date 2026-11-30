@@ -197,6 +197,9 @@ const INHERITED_GIT_ENV = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_CONFIG_PARAMETERS',
   'GIT_CONFIG_COUNT',
+  // Legacy: `git config` reads it as `--file`, replacing every scope (the
+  // repository's own included), whatever GIT_CONFIG_GLOBAL says.
+  'GIT_CONFIG',
   'GIT_NAMESPACE',
   'GIT_CEILING_DIRECTORIES',
   'GIT_PAGER',
@@ -281,7 +284,8 @@ export interface GitHardeningOptions {
  * to discover a repository). `extra` is layered over the scrubbed inherited
  * environment; `GIT_DIR`/`GIT_WORK_TREE` are removed even from `extra`, so
  * git always discovers the repository from its `cwd` or an explicit
- * `--git-dir`.
+ * `--git-dir`, and so is the legacy `GIT_CONFIG`, which would make
+ * `git config` read one file instead of the repository's own scopes.
  */
 export function gitEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   // Names are compared the way the host compares them: on Windows
@@ -290,7 +294,7 @@ export function gitEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     INHERITED_GIT_CONFIG_PAIR,
   ]);
   const env = scrubBootInternalSecrets(overlayEnv(inherited, extra ?? {}));
-  return omitEnv(env, ['GIT_DIR', 'GIT_WORK_TREE']);
+  return omitEnv(env, ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG']);
 }
 
 /** {@link gitEnv} plus the hardening variables. Applied last, so no

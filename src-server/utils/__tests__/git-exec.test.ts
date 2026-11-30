@@ -118,6 +118,45 @@ describe('inherited git configuration in the host spelling', () => {
     expect(env.GIT_TERMINAL_PROMPT).toBe('0');
   });
 
+  test('legacy GIT_CONFIG, inherited or supplied, never replaces the repository scopes', () => {
+    const dir = temp();
+    const repo = join(dir, 'repo');
+    execFileSync('git', ['init', '-q', repo], { windowsHide: true });
+    execFileSync('git', ['-C', repo, 'config', 'test.own', 'REPO-LOCAL'], {
+      windowsHide: true,
+    });
+    const alternate = join(dir, 'alternate.gitconfig');
+    writeFileSync(
+      alternate,
+      ['[test]', '  fromlegacy = VISIBLE', ''].join('\n'),
+    );
+    vi.stubEnv(spell('GIT_CONFIG'), alternate);
+
+    // Control: plain git reads ONLY that file for `git config --list`, which
+    // is what would blind the repository-config judge.
+    const plain = execFileSync('git', ['config', '--list'], {
+      cwd: repo,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    expect(plain).toContain('test.fromlegacy=VISIBLE');
+    expect(plain).not.toContain('test.own=REPO-LOCAL');
+
+    for (const env of [undefined, { GIT_CONFIG: alternate }]) {
+      expect(spellings(gitEnv(env), 'GIT_CONFIG')).toEqual([]);
+      expect(spellings(hardenedGitEnv(env), 'GIT_CONFIG')).toEqual([]);
+      const station = String(
+        execGitSync(['config', '--list'], {
+          cwd: repo,
+          env: { ...NO_GLOBAL_GIT_CONFIG_ENV, ...env },
+          encoding: 'utf8',
+        }),
+      );
+      expect(station).toContain('test.own=REPO-LOCAL');
+      expect(station).not.toContain('VISIBLE');
+    }
+  });
+
   test('real git, with the inherited family set, sees none of it', () => {
     const dir = temp();
     const repo = join(dir, 'repo');
