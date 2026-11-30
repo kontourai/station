@@ -1166,6 +1166,41 @@ test('a separate receipt writer waits for a choice that is being applied, in any
   }
 });
 
+test('the separate receipt writers wait for a choice that is being applied', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  try {
+    await h.service.stationStarted();
+    const revision = await lite(h);
+    const operation = await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [{ publisher: 'operator', inventoryRevision: revision }],
+    });
+    let noticeWritten = false;
+    let receiptWritten = false;
+    const notice = h.service.recordLiteNotice('kontour', revision).then(() => {
+      noticeWritten = true;
+    });
+    const receipt = h.service.acknowledgeDisclosure(await full(h)).then(() => {
+      receiptWritten = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(noticeWritten, 'a notice was written inside a choice').toBe(false);
+    expect(receiptWritten, 'a receipt was written inside a choice').toBe(false);
+    expect(existsSync(receiptFile(h))).toBe(false);
+    expect(
+      JSON.parse(readFileSync(dailyFile(h), 'utf8')).notices.kontour,
+    ).toBeUndefined();
+    await operation.commit();
+    await Promise.all([notice, receipt]);
+    expect(existsSync(receiptFile(h))).toBe(true);
+    expect(
+      JSON.parse(readFileSync(dailyFile(h), 'utf8')).notices.kontour,
+    ).toBeDefined();
+  } finally {
+    await finish(h);
+  }
+});
+
 test('a lock whose process is gone is broken; one a live process holds is not, and the choice is refused', async () => {
   const h = await host({ operator: 'off', kontour: 'off' });
   const timing = { ...consentLockTiming };
