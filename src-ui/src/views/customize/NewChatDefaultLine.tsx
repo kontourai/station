@@ -1,18 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   NewChatDefaultChooser,
+  NewChatDefaultWords,
+  type DefaultSentenceSegment as Segment,
   useNewChatDefaultChoices,
-  useNewChatDefaultName,
+  useNewChatDefaultSentence,
 } from '../../components/NewChatDefaultChooser';
-
-interface Segment {
-  text: string;
-  strong?: boolean;
-}
-
-function Words({ segment }: { segment: Segment }) {
-  return segment.strong ? <strong>{segment.text}</strong> : segment.text;
-}
 
 /**
  * The sentence's segments split before its last word: what may wrap, and the
@@ -51,47 +44,31 @@ function splitLastWord(segments: Segment[]): {
  * shows. Nothing is shown until Station has recorded one.
  */
 export function NewChatDefaultLine() {
-  const { stored, agentsLoaded, current, canStart, canChange } =
-    useNewChatDefaultChoices();
-  const named = useNewChatDefaultName(current);
+  const { canChange } = useNewChatDefaultChoices();
+  const sentence = useNewChatDefaultSentence();
   const [choosing, setChoosing] = useState(false);
-  if (!stored || !agentsLoaded) return null;
+  const change = useRef<HTMLButtonElement>(null);
+  if (!sentence) return null;
 
-  const { head, tail } = splitLastWord(
-    current
-      ? [
-          { text: 'New chats start on ' },
-          { text: named ?? '', strong: true },
-          {
-            text: !canStart
-              ? ", which can't start right now."
-              : stored.reason === 'first-signed-in'
-                ? ' because it was signed in first.'
-                : '.',
-          },
-        ]
-      : [{ text: 'The Agent new chats start on is no longer here.' }],
-  );
+  const { head, tail } = splitLastWord(sentence);
 
   return (
     <div className="customize-default">
       <p className="customize-default__line">
-        {head.map((segment, index) => (
-          <Words key={`${index}-${segment.text}`} segment={segment} />
-        ))}
+        <NewChatDefaultWords segments={head} />
         {/* The last word and Change are one unit that cannot wrap apart, so a
             phone never leaves Change alone on a line. */}
         <span className="customize-default__tail">
-          {tail.map((segment, index) => (
-            <Words key={`${index}-${segment.text}`} segment={segment} />
-          ))}
-          {canChange && !choosing ? (
+          <NewChatDefaultWords segments={tail} />
+          {canChange ? (
             <>
               {' '}
               <button
+                ref={change}
                 type="button"
                 className="customize-default__change"
-                onClick={() => setChoosing(true)}
+                aria-expanded={choosing}
+                onClick={() => setChoosing((open) => !open)}
               >
                 Change
               </button>
@@ -100,7 +77,13 @@ export function NewChatDefaultLine() {
         </span>
       </p>
       {choosing ? (
-        <NewChatDefaultChooser onClose={() => setChoosing(false)} />
+        <NewChatDefaultChooser
+          onClose={() => {
+            setChoosing(false);
+            // Closing must not drop focus to the page: it goes back to Change.
+            change.current?.focus();
+          }}
+        />
       ) : null}
     </div>
   );

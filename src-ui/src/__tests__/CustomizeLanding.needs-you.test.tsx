@@ -115,8 +115,12 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useGlobalKnowledgeStatusQuery: () => ({ data: state.knowledge }),
-  useRecordNewChatDefaultMutation: () => ({
-    mutate: state.record,
+  useRecordNewChatDefaultMutation: (options?: { onSuccess?: () => void }) => ({
+    mutate: (value: unknown) => {
+      state.record(value);
+      // What the route does: the write is accepted and the chooser closes.
+      options?.onSuccess?.();
+    },
     isPending: false,
     isError: false,
   }),
@@ -344,6 +348,32 @@ describe('a fresh Station', () => {
     expect(newChatIntent).toHaveBeenCalled();
   });
 
+  test('the ready banner is the shared filled positive callout, its check beside the text and its title still an h2', () => {
+    const { container } = render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', {
+      name: 'Ready to go. Nothing needs you.',
+    });
+    expect(banner.className).toContain('page-callout--positive');
+    expect(banner.className).toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: 'Ready to go. Nothing needs you.',
+      }),
+    ).toBeTruthy();
+    // The glyph shares a row with the text, so a phone never wraps it alone.
+    const main = banner.querySelector('.page-callout__main');
+    expect(main?.querySelector('.page-callout__icon svg')).toBeTruthy();
+    expect(main?.querySelector('.page-callout__text')).toBeTruthy();
+    // The button is the callout's action, outside that row.
+    expect(
+      banner
+        .querySelector('.page-callout__action')
+        ?.contains(screen.getByRole('button', { name: 'Start a chat' })),
+    ).toBe(true);
+    expect(container.querySelector('[class*="customize-banner"]')).toBeNull();
+  });
+
   test('gives each card what is there and its one next step', () => {
     render(<CustomizeLanding />);
     const step = (label: string) =>
@@ -409,6 +439,31 @@ describe('recorded readiness failures', () => {
         },
       },
     ];
+  });
+
+  test('the problems banner is the shared filled warning callout with its icon beside the text, and each card carries the shared pill', () => {
+    const { container } = render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', { name: '3 things need you' });
+    expect(banner.className).toContain('page-callout--warning');
+    expect(banner.className).toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: '3 things need you',
+      }),
+    ).toBeTruthy();
+    expect(
+      banner.querySelector('.page-callout__main > .page-callout__icon svg'),
+    ).toBeTruthy();
+    const pills = Array.from(
+      container.querySelectorAll('.customize-card__title .status-pill'),
+    );
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) {
+      expect(pill.className).toContain('status-pill--caution');
+      expect(pill.textContent).toMatch(/^\d+ needs you$/);
+    }
+    expect(container.querySelector('.customize-card__badge')).toBeNull();
   });
 
   test('the banner names every problem, and each card its own with a fix', () => {
@@ -496,7 +551,7 @@ describe('before every read has answered', () => {
     expect(state.refetchEngines).toHaveBeenCalled();
   });
 
-  test('a bare machine says nothing can start a chat, as a neutral notice with no mark', () => {
+  test('a bare machine says nothing can start a chat, as an unfilled info callout with no mark', () => {
     state.engines = [];
     state.agents = [];
     const { container } = render(<CustomizeLanding />);
@@ -509,18 +564,24 @@ describe('before every read has answered', () => {
         "Sign in to an engine, or add a provider so Station's own engine can run.",
       ),
     ).toBeTruthy();
-    expect(banner.className).toContain('customize-banner--neutral');
+    expect(banner.className).toContain('page-callout--info');
+    expect(banner.className).not.toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: 'Nothing can start a chat yet.',
+      }),
+    ).toBeTruthy();
     expect(markedCards()).toEqual([]);
     expect(container.querySelector('.customize-item__dot')).toBeNull();
     fireEvent.click(
       within(banner).getByRole('button', { name: 'Open Engines' }),
     );
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
-    expect(
-      within(banner)
-        .getByRole('link', { name: 'Add a provider' })
-        .getAttribute('href'),
-    ).toBe('/customize/providers/new');
+    fireEvent.click(
+      within(banner).getByRole('button', { name: 'Add a provider' }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/customize/providers/new');
   });
 
   test('says nothing about starting a chat while the reads are still settling', () => {
@@ -598,6 +659,30 @@ describe('New chats start on …', () => {
       agent: 'codex',
       reason: 'chosen',
     });
+  });
+
+  test('Change stays in place while choosing, moves focus into the Select, and gives it back on Cancel and after a pick', () => {
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(change);
+    // Still the same button, now expanded; focus is inside the chooser.
+    expect(screen.getByRole('button', { name: 'Change' })).toBe(change);
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(
+      screen.getByLabelText('New chats start on'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
   });
 });
 

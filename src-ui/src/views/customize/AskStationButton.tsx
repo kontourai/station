@@ -5,6 +5,7 @@ import { selectHelpPromptTarget } from '../../components/agent-selection-policy'
 import { Button } from '../../components/Button';
 import { MessageGlyph } from '../../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
+import { useNewChatDefaultChoices } from '../../components/NewChatDefaultChooser';
 import { PageFrameActions } from '../../components/page-frame';
 import { useAgents } from '../../contexts/AgentsContext';
 import {
@@ -44,12 +45,19 @@ export function AskStationButton() {
   const { navigate } = useNavigation();
   const { setDockState } = useNavigationActions();
   const agents = useAgents();
+  const newChatDefault = useNewChatDefaultChoices();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
 
   const ask = () => {
-    const target = selectHelpPromptTarget({ agents, agentConnections });
+    const target = selectHelpPromptTarget({
+      agents,
+      agentConnections,
+      // The page names the Agent new chats start on just below: when the
+      // Assistant cannot start, the draft opens on that Agent.
+      preferredAgentSlug: newChatDefault.current?.slug,
+    });
     if (!target) {
       navigate('/customize/engines');
       telemetry.track('ui.chat.entry', {

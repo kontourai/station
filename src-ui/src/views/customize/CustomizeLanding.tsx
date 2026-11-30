@@ -14,7 +14,9 @@ import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { selectFirstChatTarget } from '../../components/agent-selection-policy';
 import { Button } from '../../components/Button';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import { PageCallout } from '../../components/PageCallout';
 import { useQuietSidebarPreview } from '../../components/project-sidebar/quietSidebarPreview';
+import { StatusPill } from '../../components/StatusPill';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -239,10 +241,9 @@ function CustomizeCard({
         <h3 className="customize-card__title">
           <InlineLink to={item.route}>{item.label}</InlineLink>
           {item.needsAttention ? (
-            <span className="customize-card__badge">
-              <span className="customize-item__dot" aria-hidden="true" />
+            <StatusPill tone="caution">
               {item.problems.length} needs you
-            </span>
+            </StatusPill>
           ) : null}
         </h3>
         {summary ? <p className="customize-card__summary">{summary}</p> : null}
@@ -278,26 +279,25 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
   // The dot is on the quiet sidebar's Customize row; the sidebar it replaces
   // has none, so the sentence is only true with the preview on.
   const sidebarDot = useQuietSidebarPreview(namespace);
+  const title =
+    problems.length === 1
+      ? '1 thing needs you'
+      : `${problems.length} things need you`;
   return (
-    <section
-      className="customize-banner customize-banner--attention"
-      aria-labelledby="customize-banner-title"
+    <PageCallout
+      calloutId="customize-needs-you"
+      tone="warning"
+      filled
+      icon={<WarningGlyph />}
+      titleAs="h2"
+      title={title}
+      ariaLabel={title}
     >
-      <WarningGlyph aria-hidden="true" />
-      <div className="customize-banner__body">
-        <h2 id="customize-banner-title" className="customize-banner__title">
-          {problems.length === 1
-            ? '1 thing needs you'
-            : `${problems.length} things need you`}
-        </h2>
-        <p className="customize-banner__text">
-          {problems.map((problem) => problem.words).join(' · ')}.
-          {sidebarDot
-            ? ' The dot on Customize in the sidebar clears when these are fixed.'
-            : ''}
-        </p>
-      </div>
-    </section>
+      {problems.map((problem) => problem.words).join(' · ')}.
+      {sidebarDot
+        ? ' The dot on Customize in the sidebar clears when these are fixed.'
+        : ''}
+    </PageCallout>
   );
 }
 
@@ -313,65 +313,66 @@ function foundWords(names: string[]): string {
 function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
   const { setDockState } = useNavigationActions();
   return (
-    <section
-      className="customize-banner customize-banner--ready"
-      aria-labelledby="customize-banner-title"
+    <PageCallout
+      calloutId="customize-ready"
+      tone="positive"
+      filled
+      icon={<CheckGlyph />}
+      titleAs="h2"
+      title="Ready to go. Nothing needs you."
+      ariaLabel="Ready to go. Nothing needs you."
+      action={
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            if (!dispatchNewChatIntent({}))
+              showChatPageOrDock(() => setDockState(true));
+          }}
+        >
+          Start a chat
+        </Button>
+      }
     >
-      <CheckGlyph aria-hidden="true" />
-      <div className="customize-banner__body">
-        <h2 id="customize-banner-title" className="customize-banner__title">
-          Ready to go. Nothing needs you.
-        </h2>
-        <p className="customize-banner__text">
-          {signedIn && signedIn.length > 0 ? foundWords(signedIn) : ''}
-          You can start a chat now.
-        </p>
-      </div>
-      <Button
-        variant="primary"
-        size="sm"
-        onClick={() => {
-          if (!dispatchNewChatIntent({}))
-            showChatPageOrDock(() => setDockState(true));
-        }}
-      >
-        Start a chat
-      </Button>
-    </section>
+      {signedIn && signedIn.length > 0 ? foundWords(signedIn) : ''}
+      You can start a chat now.
+    </PageCallout>
   );
 }
 
 /**
  * Nothing needs you, and nothing can start a chat either. Neither a problem
- * nor a failure, so it is a neutral banner with no dot.
+ * nor a failure, so it is a plain info callout with no fill.
  */
 function NothingCanStartBanner() {
   const { navigate } = useNavigation();
   return (
-    <section
-      className="customize-banner customize-banner--neutral"
-      aria-labelledby="customize-banner-title"
+    <PageCallout
+      calloutId="customize-nothing-can-start"
+      tone="info"
+      titleAs="h2"
+      title="Nothing can start a chat yet."
+      ariaLabel="Nothing can start a chat yet."
+      action={
+        <>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => navigate('/customize/engines')}
+          >
+            Open Engines
+          </Button>
+          <Button
+            variant="link"
+            onClick={() => navigate('/customize/providers/new')}
+          >
+            Add a provider
+          </Button>
+        </>
+      }
     >
-      <div className="customize-banner__body">
-        <h2 id="customize-banner-title" className="customize-banner__title">
-          Nothing can start a chat yet.
-        </h2>
-        <p className="customize-banner__text">
-          Sign in to an engine, or add a provider so Station's own engine can
-          run.
-        </p>
-      </div>
-      <div className="customize-banner__buttons">
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => navigate('/customize/engines')}
-        >
-          Open Engines
-        </Button>
-        <InlineLink to="/customize/providers/new">Add a provider</InlineLink>
-      </div>
-    </section>
+      Sign in to an engine, or add a provider so Station's own engine can run.
+    </PageCallout>
   );
 }
 
@@ -472,15 +473,17 @@ export function CustomizeLanding() {
           </ul>
         </section>
       ))}
-      <p className="customize-landing__note">
-        <InlineLink to={APPS_PATH}>Apps</InlineLink> finds screens built for one
-        job and manages the ones you added.
-      </p>
-      <p className="customize-landing__note">
-        <InlineLink to={COMPUTERS_PATH}>Computers</InlineLink> lists paired
-        devices and SSH computers. Pairing and other Stations are in the Station
-        menu at the top right.
-      </p>
+      <div className="customize-landing__notes">
+        <p className="customize-landing__note">
+          <InlineLink to={APPS_PATH}>Apps</InlineLink> finds screens built for
+          one job and manages the ones you added.
+        </p>
+        <p className="customize-landing__note">
+          <InlineLink to={COMPUTERS_PATH}>Computers</InlineLink> lists paired
+          devices and SSH computers. Pairing and other Stations are in the
+          Station menu at the top right.
+        </p>
+      </div>
     </div>
   );
 }

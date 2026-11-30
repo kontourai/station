@@ -3,7 +3,7 @@ import {
   useRecordNewChatDefaultMutation,
 } from '@kontourai/station-sdk';
 import { Field, Select } from '@kontourai/ui/react';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useAgents, useAgentsLoaded } from '../contexts/AgentsContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
@@ -59,10 +59,9 @@ export function useNewChatDefaultChoices() {
  * The default's Agent named as the composer chip names it: its name, then its
  * model when it records one (the engine's own default is not a model worth
  * naming). The composer chip's own fallback: the Agent's execution model, else
- * the model it records on itself. Shared so Customize's line and Home name the
- * default in the same words.
+ * the model it records on itself.
  */
-export function useNewChatDefaultName(
+function useNewChatDefaultName(
   current: ReturnType<typeof useNewChatDefaultChoices>['current'],
 ): string | undefined {
   const { resolveModelLabel } = useCatalogModelLabel();
@@ -73,21 +72,75 @@ export function useNewChatDefaultName(
     : current?.name;
 }
 
+/** One run of the sentence: plain words, or the Agent's name in bold. */
+export interface DefaultSentenceSegment {
+  text: string;
+  strong?: boolean;
+}
+
+/**
+ * The sentence that says what new chats start on, as segments, or `null` while
+ * nothing is recorded or the catalog is unread. One builder for every surface
+ * that says it (the Customize line and Home's links), so they read the same:
+ * the Agent named as the composer chip names it, why it was chosen when Station
+ * chose it, and that it cannot start when it cannot.
+ */
+export function useNewChatDefaultSentence(): DefaultSentenceSegment[] | null {
+  const { stored, agentsLoaded, current, canStart } =
+    useNewChatDefaultChoices();
+  const named = useNewChatDefaultName(current);
+  if (!stored || !agentsLoaded) return null;
+  if (!current)
+    return [{ text: 'The Agent new chats start on is no longer here.' }];
+  return [
+    { text: 'New chats start on ' },
+    { text: named ?? '', strong: true },
+    {
+      text: !canStart
+        ? ", which can't start right now."
+        : stored.reason === 'first-signed-in'
+          ? ' because it was signed in first.'
+          : '.',
+    },
+  ];
+}
+
+/** The sentence's segments, the Agent's name in bold. */
+export function NewChatDefaultWords({
+  segments,
+}: {
+  segments: readonly DefaultSentenceSegment[];
+}) {
+  return segments.map((segment, index) =>
+    segment.strong ? (
+      <strong key={`${index}-${segment.text}`}>{segment.text}</strong>
+    ) : (
+      segment.text
+    ),
+  );
+}
+
 /**
  * "New chats start on": a Select over the Agents a chat can start on, and
  * Cancel. Picking one records it as chosen; on success it calls `onClose`, and
- * on failure it says so in place and stays open for another try.
+ * on failure it says so in place and stays open for another try. It takes
+ * keyboard focus when it opens, so the person who opened it lands in it; the
+ * caller returns focus to what opened it when `onClose` runs.
  */
 export function NewChatDefaultChooser({ onClose }: { onClose: () => void }) {
   const id = useId();
+  const root = useRef<HTMLDivElement>(null);
   const { choices, current, canStart } = useNewChatDefaultChoices();
+  useEffect(() => {
+    root.current?.querySelector('select')?.focus();
+  }, []);
   const record = useRecordNewChatDefaultMutation({
     onSuccess: onClose,
     onError: (error) =>
       log.api('Failed to change the default for new chats:', error),
   });
   return (
-    <div className="new-chat-default-chooser">
+    <div className="new-chat-default-chooser" ref={root}>
       <Field label="New chats start on" htmlFor={`${id}-agent`}>
         <Select
           id={`${id}-agent`}
@@ -108,12 +161,7 @@ export function NewChatDefaultChooser({ onClose }: { onClose: () => void }) {
           ))}
         </Select>
       </Field>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={record.isPending}
-        onClick={onClose}
-      >
+      <Button variant="secondary" disabled={record.isPending} onClick={onClose}>
         Cancel
       </Button>
       {record.isError ? (

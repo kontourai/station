@@ -80,7 +80,7 @@ Appearance, Developer and Settings leave the list with Plugins, so the six
 items are the whole list, and each keeps a palette entry. Computers is not a
 Customize item; the landing links to it until the Station page replaces it.
 
-"Ask Station to set something up" in the page header opens a chat with Station's Assistant, or the first Agent that can start one, as the header's Ask Station prompts do, with the request written in the composer for the person to send. Nothing is sent until they press Send. The Assistant reads what is set up and does what its tools allow. It cannot add a provider, save a key or add a tool server (`customize-17` and `customize-18` are not in the first release), so for those it opens the page where the person finishes. With no Agent that can start a chat, the button opens Engines.
+"Ask Station to set something up" in the page header opens a chat with Station's Assistant, or, when the Assistant cannot start, the Agent new chats start on (or the first Agent that can start one), as the header's Ask Station prompts do, with the request written in the composer for the person to send. Nothing is sent until they press Send. The Assistant reads what is set up and does what its tools allow. It cannot add a provider, save a key or add a tool server (`customize-17` and `customize-18` are not in the first release), so for those it opens the page where the person finishes. With no Agent that can start a chat, the button opens Engines. Amended while building: the page names that default just above, so the draft must open on it.
 
 ### `navigation-09` Pinned items in the sidebar
 
