@@ -364,15 +364,6 @@ export class DeviceCodeLoginManager {
     return this.#sessionFor(profileDir, engine, homeEnv)?.record;
   }
 
-  /** The attempt that owns the login on this namespace now, if one does. */
-  attemptOf(
-    profileDir: string,
-    engine: EnrolmentEngine,
-    homeEnv?: Record<string, string>,
-  ): string | undefined {
-    return this.#sessionFor(profileDir, engine, homeEnv)?.attemptId;
-  }
-
   /** An attempt by its id: its record and the target it was pinned to. */
   findByAttempt(
     attemptId: string,

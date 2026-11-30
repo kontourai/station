@@ -120,10 +120,6 @@ export class BrowserCodeLoginManager {
     if (pendingKey) this.pending.delete(pendingKey);
     return session?.record ?? (attemptId ? this.cancelledRecord() : undefined);
   }
-  /** The attempt that owns the login on this namespace now, if one does. */
-  attemptOf(dir: string, homeEnv?: Record<string, string>) {
-    return this.sessions.get(this.keyFor(dir, homeEnv))?.attemptId;
-  }
   /** An attempt by its id: its record and the target it was pinned to. */
   findByAttempt(attemptId: string) {
     for (const session of this.sessions.values())
