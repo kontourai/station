@@ -190,8 +190,7 @@ export function AutomationRunsSection({
     !findRunTarget(allRows, runTarget);
 
   // A failed read says so with a Retry, in the card's own place: alone when
-  // there is nothing cached to show, above the cached runs otherwise. (The run
-  // table of a file-output automation draws its own, beside its cached rows.)
+  // there is nothing cached to show, above the cached runs otherwise.
   const failureNotice = failure ? (
     <ErrorState
       className="automation-page__notice"

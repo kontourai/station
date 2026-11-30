@@ -14,22 +14,22 @@ const outputRef = {
 };
 
 /**
- * Wait for the Chat dock to finish loading before pressing a control that sits
- * low on the page. While the dock's module loads, the shell reserves a taller
- * dock (RegionShells.tsx's "Loading Chat" skeleton) and then collapses it, which
- * grows the page's scroll viewport and moves a scrolled-to-the-end page's
- * content by the difference (measured 124px, on this page and on Settings,
- * Customize and the Automations list alike). A press that straddles that move
- * lands on nothing. The skeleton may not have appeared yet, so give it a short,
- * bounded window to, then wait until it is gone.
+ * Wait for the Chat dock to finish loading before pressing a control on the
+ * page. While the dock's module loads, the shell reserves a taller dock
+ * (RegionShells.tsx's "Loading Chat" skeleton, 178px) and then collapses it to
+ * 54px, which grows the page's scroll viewport and moves the content under the
+ * pointer (measured: a list row's link 99px, an Output button 124px, between
+ * pointer-down and pointer-up; on this page and on Settings, Customize and the
+ * Automations list alike). A press that straddles that move lands on whatever
+ * is now under the pointer. The skeleton is part of the dock region, so wait
+ * for the region to exist (it is the Suspense boundary's host) and then for
+ * its exact skeleton to be gone: a skeleton that appears late is still waited
+ * out, because the region is what has to be there first.
  */
 async function waitForDockToSettle(page: import('@playwright/test').Page) {
-  const loading = page.getByLabel('Loading Chat');
-  await loading
-    .first()
-    .waitFor({ state: 'attached', timeout: 2_000 })
-    .catch(() => undefined);
-  await expect(loading).toHaveCount(0);
+  const dock = page.getByRole('region', { name: 'Dock', exact: true });
+  await expect(dock).toBeAttached();
+  await expect(dock.getByLabel('Loading Chat', { exact: true })).toHaveCount(0);
 }
 
 async function mockScheduleRunsApi(
@@ -231,6 +231,7 @@ test.describe('Schedule run history', () => {
 
       // The name is a link to the automation's own page. It is reached by
       // Tab, is at least 44px each way, and its centre hits the link itself.
+      await waitForDockToSettle(page);
       const name = row.getByRole('link', { name: 'daily-report', exact: true });
       for (
         let step = 0;
@@ -332,6 +333,7 @@ test.describe('Schedule run history', () => {
     await expect(
       row.getByRole('img', { name: 'One run: 1 failed' }),
     ).toBeVisible();
+    await waitForDockToSettle(page);
     await row.getByRole('link', { name: 'daily-report', exact: true }).click();
     await expect(page).toHaveURL(/\/automations\/daily-report$/);
     const runs = page.getByRole('table');
