@@ -537,6 +537,7 @@ import {
   buildAgentRunSummary,
   buildOrchestrationSessionSummary,
   deriveReadModelSession,
+  eventSequencesOf,
   extractPeerPendingRequestObservation,
   OrchestrationProviderSessionNotFoundError,
   PEER_PENDING_REQUEST_METADATA_KEY,
@@ -6275,6 +6276,7 @@ export class OrchestrationService {
           persisted,
           loaded,
           events: events.map((event) => event.payload),
+          eventSequences: eventSequencesOf(events),
           eventCount,
           ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
           turnProgress: this.turnProgress.read(threadId),
@@ -6961,12 +6963,13 @@ export class OrchestrationService {
       : (this.options.eventStore?.listEvents(threadId) ?? []).map(
           (event) => event.payload,
         );
-    const summaryEvents = options
-      ? (
-          this.options.eventStore?.listSessionProjectionEvents(threadId, {
-            hydrateAttachments: false,
-          }) ?? []
-        ).map((event) => event.payload)
+    const summaryRows = options
+      ? (this.options.eventStore?.listSessionProjectionEvents(threadId, {
+          hydrateAttachments: false,
+        }) ?? [])
+      : undefined;
+    const summaryEvents = summaryRows
+      ? summaryRows.map((event) => event.payload)
       : events;
 
     const latestRecovery = this.recoveryCoordinator?.latestProjection(threadId);
@@ -6993,6 +6996,9 @@ export class OrchestrationService {
         persisted,
         loaded,
         events: summaryEvents,
+        ...(summaryRows
+          ? { eventSequences: eventSequencesOf(summaryRows) }
+          : {}),
         eventCount: this.options.eventStore?.countEventsByThread(threadId) ?? 0,
         ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
         turnProgress: this.turnProgress.read(threadId),
@@ -8586,14 +8592,15 @@ export class OrchestrationService {
           const loaded = this.sessionReadModel.get(threadId);
           if (!persisted && !loaded) return undefined;
           const provider = (loaded ?? persisted)?.provider;
+          const childProjectionEvents =
+            eventStore.listSessionProjectionEvents(threadId);
           const summary = buildOrchestrationSessionSummary({
             readOwnedWork: this.readOwnedWork,
             readDurabilityProfile: this.durabilityProfileForProvider,
             persisted,
             loaded,
-            events: eventStore
-              .listSessionProjectionEvents(threadId)
-              .map((event) => event.payload),
+            events: childProjectionEvents.map((event) => event.payload),
+            eventSequences: eventSequencesOf(childProjectionEvents),
             // Built only to read the delegate's own child-work projection;
             // nothing here is emitted to a client.
             answerability: this.observeAnswerability(

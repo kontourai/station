@@ -584,6 +584,14 @@ export function buildOrchestrationSessionSummary(options: {
   loaded?: ProviderSession;
   events?: CanonicalRuntimeEvent[];
   /**
+   * The event store's global sequence of each event, by `eventId`, for events
+   * read from persisted rows. It lets the summary say where its terminal fact
+   * and its running turn sit in the host's own order
+   * (`lastTurnTerminalSequence`, `activeTurnSequence`). Absent for callers that
+   * hold payloads only: the summary then names no sequence.
+   */
+  eventSequences?: ReadonlyMap<string, number>;
+  /**
    * Overrides `events.length` for the summary's `eventCount` (archive#1867).
    * Callers that read only a bounded recent tail of events still report the
    * thread's true total via a separate `COUNT(*)`; without this override the
@@ -837,7 +845,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(latestTurnCutOff(events)
       ? { lastTurnCutOff: 'max-tokens' as const }
       : {}),
-    ...turnIdentityFields(events),
+    ...turnIdentityFields(events, options.eventSequences),
     ...(options.turnProgress ? { turnProgress: options.turnProgress } : {}),
     ...(options.engineStartWait
       ? { engineStartWait: options.engineStartWait }
@@ -1653,12 +1661,15 @@ function latestTurnTerminalEvent(
  */
 function turnIdentityFields(
   events: CanonicalRuntimeEvent[],
+  sequences?: ReadonlyMap<string, number>,
 ): Pick<
   OrchestrationSessionSummary,
   | 'lastTurnTerminalTurnId'
   | 'lastTurnTerminalInvocationId'
+  | 'lastTurnTerminalSequence'
   | 'activeTurnId'
   | 'activeInvocationId'
+  | 'activeTurnSequence'
 > {
   const terminal = latestTurnTerminalEvent(events);
   const anchor = hasOpenTurn(events)
@@ -1670,7 +1681,23 @@ function turnIdentityFields(
       : anchor
         ? { turnId: anchor.turnId, invocationId: anchor.invocationId }
         : undefined;
+  const terminalSequence =
+    terminal?.turnId && terminal.eventId
+      ? sequences?.get(terminal.eventId)
+      : undefined;
+  const activeStart = active
+    ? activeTurnStartEvent(events, active.turnId)
+    : undefined;
+  const activeSequence = activeStart?.eventId
+    ? sequences?.get(activeStart.eventId)
+    : undefined;
   return {
+    ...(terminalSequence !== undefined
+      ? { lastTurnTerminalSequence: terminalSequence }
+      : {}),
+    ...(activeSequence !== undefined
+      ? { activeTurnSequence: activeSequence }
+      : {}),
     ...(terminal?.turnId ? { lastTurnTerminalTurnId: terminal.turnId } : {}),
     ...(terminal?.turnId && terminal.invocationId
       ? { lastTurnTerminalInvocationId: terminal.invocationId }
@@ -1680,6 +1707,42 @@ function turnIdentityFields(
       ? { activeInvocationId: active.invocationId }
       : {}),
   };
+}
+
+/**
+ * The start of the turn running now: the latest non-steer `turn.started` for
+ * the anchored turn (a steer joins a running turn), else the latest start of
+ * any kind.
+ */
+function activeTurnStartEvent(
+  events: CanonicalRuntimeEvent[],
+  turnId: string,
+): CanonicalRuntimeEvent | undefined {
+  let latest: CanonicalRuntimeEvent | undefined;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event?.method !== 'turn.started') continue;
+    latest ??= event;
+    if (event.turnId === turnId && event.inputKind !== 'steer') return event;
+  }
+  return latest;
+}
+
+/**
+ * Each persisted event's global sequence by `eventId`, for
+ * `buildOrchestrationSessionSummary`'s `eventSequences`.
+ */
+export function eventSequencesOf(
+  rows: ReadonlyArray<{
+    payload: { eventId?: string };
+    globalSequence: number;
+  }>,
+): ReadonlyMap<string, number> {
+  const sequences = new Map<string, number>();
+  for (const row of rows)
+    if (row.payload.eventId)
+      sequences.set(row.payload.eventId, row.globalSequence);
+  return sequences;
 }
 
 /**

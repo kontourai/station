@@ -94,8 +94,10 @@ export type OrchestrationSnapshotPayload = {
     /** See `OrchestrationSessionSummary.lastTurnTerminalTurnId`. Absent from older servers. */
     lastTurnTerminalTurnId?: string;
     lastTurnTerminalInvocationId?: string;
+    lastTurnTerminalSequence?: number;
     /** See `OrchestrationSessionSummary.activeTurnId`. Absent from older servers. */
     activeTurnId?: string;
     activeInvocationId?: string;
+    activeTurnSequence?: number;
   }>;
 };

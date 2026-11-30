@@ -29,6 +29,7 @@ import {
   childWorkDisplayStatus,
 } from '@kontourai/station-contracts/child-work';
 import {
+  isOlderHostSequence,
   type OrchestrationDelegationContext,
   sameTurnIdentity,
   summaryActiveIdentity,
@@ -46,6 +47,7 @@ import {
   stationPartitionKey,
   stationStateKey,
 } from '../connections/station-state';
+import { eventStreamPosition } from '../hooks/orchestration/streamPosition';
 import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
@@ -121,6 +123,14 @@ export interface BackgroundTaskEntry {
    */
   turnId?: string;
   invocationId?: string;
+  /**
+   * The host's own order for the fact this card last took (a turn start, or
+   * the terminal event that settled it): the event store's global sequence,
+   * from the SSE frame id or the summary's `activeTurnSequence` /
+   * `lastTurnTerminalSequence`. When both a fact and the card have one, a
+   * lower sequence never changes the card. Absent where the host sent none.
+   */
+  sequence?: number;
   state: BackgroundTaskState;
   /**
    * Only on a `completed` delegate: its latest reply stopped at the engine's
@@ -619,12 +629,16 @@ function foldDelegateTurnStarted(
     existing?.title ??
     'Delegated task';
   const identity = nextCardTurnIdentity(existing, event);
+  const sequence = eventStreamPosition(event);
   if (existing) {
+    // A start the host ordered before what the card already took is older.
+    if (isOlderHostSequence(sequence, existing.sequence)) return state;
     if (
       existing.state === 'running' &&
       existing.title === title &&
       existing.turnId === identity.turnId &&
-      existing.invocationId === identity.invocationId
+      existing.invocationId === identity.invocationId &&
+      existing.sequence === sequence
     )
       return state;
     const reopened = existing.state !== 'running';
@@ -638,6 +652,7 @@ function foldDelegateTurnStarted(
           ...(reopened ? withCutOff(existing, false) : existing),
           title,
           ...identity,
+          sequence,
           ...(reopened
             ? {
                 state: 'running' as const,
@@ -664,7 +679,10 @@ function foldDelegateTurnStarted(
   );
   return {
     ...state,
-    entries: { ...state.entries, [entry.id]: { ...entry, ...identity } },
+    entries: {
+      ...state.entries,
+      [entry.id]: { ...entry, ...identity, sequence },
+    },
   };
 }
 
@@ -731,6 +749,7 @@ function closeDelegate(
     invocationId?: string;
     recoveryTerminal?: unknown;
   },
+  sequence?: number,
 ): BackgroundTasksState {
   const existing = state.entries[threadId];
   const parent = state.delegateParents[threadId];
@@ -751,6 +770,7 @@ function closeDelegate(
     return state;
   }
   if (identity && !isCardsTerminalEvent(existing, identity)) return state;
+  if (isOlderHostSequence(sequence, existing.sequence)) return state;
   const endedAt = parseTime(atIso, Date.now());
   const terminalAt = parseEpochMs(atIso);
   const entries = {
@@ -760,6 +780,7 @@ function closeDelegate(
       state: outcome,
       endedAt,
       terminalAt,
+      sequence,
     },
   };
   return pruneFinished(state, entries, existing.chatThreadId);
@@ -822,6 +843,7 @@ export function ingestBackgroundTaskEvent(
         // Only the turn and invocation the card waits on settles it; a
         // process exit names none.
         event.method === 'session.exited' ? undefined : event,
+        eventStreamPosition(event),
       );
     }
     case 'runtime.error':
@@ -834,6 +856,7 @@ export function ingestBackgroundTaskEvent(
         'failed',
         false,
         event,
+        eventStreamPosition(event),
       );
     default:
       return state;
@@ -938,19 +961,24 @@ function reconcileDelegateTerminal(
   child: ChildWorkItem,
   fallbackEndedAt: number,
   identity?: TurnIdentity,
+  sequence?: number,
 ): BackgroundTaskEntry | undefined {
   const cutOff = childWorkCutOff(child);
   const state = CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)];
   const dated = parseEpochMs(child.endedAt);
-  // A card that accepts the host's fact knows the turn that ended.
-  const known = (card: BackgroundTaskEntry): BackgroundTaskEntry =>
-    identity
-      ? {
-          ...card,
-          turnId: identity.turnId,
-          invocationId: identity.invocationId,
-        }
-      : card;
+  // The host's own order comes first: a fact ordered before what the card
+  // already took is a summary of an earlier moment, and never changes it.
+  if (isOlderHostSequence(sequence, existing.sequence)) return undefined;
+  const ordered = sequence !== undefined && existing.sequence !== undefined;
+  // A card that accepts the host's fact knows the turn that ended and where
+  // the host ordered it.
+  const known = (card: BackgroundTaskEntry): BackgroundTaskEntry => ({
+    ...card,
+    ...(identity
+      ? { turnId: identity.turnId, invocationId: identity.invocationId }
+      : {}),
+    ...(sequence !== undefined ? { sequence } : {}),
+  });
   if (
     existing.state === 'running' ||
     (existing.state === 'unresolved' && child.status !== 'unresolved')
@@ -975,11 +1003,15 @@ function reconcileDelegateTerminal(
     child.status === 'cancelled' ||
     child.status === 'failed';
   if (!definitive) return undefined;
-  if (identity && existing.turnId !== undefined) {
-    const sameTurn = sameTurnIdentity(
-      { turnId: existing.turnId, invocationId: existing.invocationId },
-      identity,
-    );
+  if (identity && (existing.turnId !== undefined || ordered)) {
+    // With the host's order the fact is later (or the same fact again); with
+    // identity alone, a different turn is taken to be later.
+    const sameTurn =
+      existing.turnId !== undefined &&
+      sameTurnIdentity(
+        { turnId: existing.turnId, invocationId: existing.invocationId },
+        identity,
+      );
     const replaced: BackgroundTaskEntry = known({
       ...withCutOff(existing, cutOff),
       state,
@@ -1080,11 +1112,15 @@ export function reconcileBackgroundTasksSnapshot(
       const identity = isActive
         ? summaryActiveIdentity(session)
         : summaryTerminalIdentity(session);
+      const sequence = isActive
+        ? session.activeTurnSequence
+        : session.lastTurnTerminalSequence;
       const identified = identity
         ? {
             ...entry,
             turnId: identity.turnId,
             invocationId: identity.invocationId,
+            ...(sequence !== undefined ? { sequence } : {}),
           }
         : entry;
       const settled =
@@ -1103,6 +1139,14 @@ export function reconcileBackgroundTasksSnapshot(
       continue;
     }
 
+    // A summary of an earlier moment never reopens a card, nor teaches a
+    // running one a turn the host has since moved past.
+    if (
+      isActive &&
+      isOlderHostSequence(session.activeTurnSequence, existing.sequence)
+    )
+      continue;
+
     if (isActive && existing.state !== 'running') {
       next = {
         ...next,
@@ -1116,6 +1160,7 @@ export function reconcileBackgroundTasksSnapshot(
             // The host's running turn, not the turn the card last finished:
             // that one's completion is not what this card waits on now.
             ...activeIdentityFields(session),
+            sequence: session.activeTurnSequence,
             ...(child.startedAt
               ? {
                   startedAt: parseTime(
@@ -1145,7 +1190,11 @@ export function reconcileBackgroundTasksSnapshot(
           ...next,
           entries: {
             ...next.entries,
-            [existing.id]: { ...existing, ...activeIdentityFields(session) },
+            [existing.id]: {
+              ...existing,
+              ...activeIdentityFields(session),
+              sequence: session.activeTurnSequence,
+            },
           },
         };
       continue;
@@ -1157,6 +1206,7 @@ export function reconcileBackgroundTasksSnapshot(
         child,
         parseTime(session.lastEventAt, Date.now()),
         summaryTerminalIdentity(session),
+        session.lastTurnTerminalSequence,
       );
       if (settled)
         next = pruneFinished(

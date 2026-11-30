@@ -433,6 +433,21 @@ export function summaryActiveIdentity(
 }
 
 /**
+ * Whether a fact the host ordered is older than what a client already took:
+ * both carry the host's global sequence, and the fact's is lower. A fact or a
+ * record with no sequence (an older host, a summary built without one) is
+ * never older: the client then orders by identity, and by time without that.
+ */
+export function isOlderHostSequence(
+  incoming: number | undefined,
+  recorded: number | undefined,
+): boolean {
+  return (
+    incoming !== undefined && recorded !== undefined && incoming < recorded
+  );
+}
+
+/**
  * Whether two identities name the same turn: the same turn id, and the same
  * invocation when both state one (a start with no invocation, such as a steer,
  * names the invocation it steers).
@@ -1439,6 +1454,15 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   /** The invocation of the terminal fact in `lastTurnTerminalTurnId`, when it has one. */
   lastTurnTerminalInvocationId?: string;
   /**
+   * The host's own order for that terminal fact: the event store's global
+   * sequence of the same terminal event, monotonic across every Session. Turn
+   * and invocation ids say whether two facts name the same turn, never which
+   * is later; this says which is later, so an older summary never restores a
+   * cut-off or reopens a card for a turn that has since finished. Absent where
+   * the host built the summary without it, and on older hosts.
+   */
+  lastTurnTerminalSequence?: number;
+  /**
    * The identity of the turn running now, by the lifecycle's own anchor (the
    * latest turn and invocation a start accepted). Present only while a turn is
    * open. A client that reopens a card from this summary waits on this turn,
@@ -1448,6 +1472,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   activeTurnId?: string;
   /** The invocation of the running turn in `activeTurnId`, when it has one. */
   activeInvocationId?: string;
+  /**
+   * The global sequence of the running turn's start event, present with
+   * `activeTurnId`. Compared against a card's recorded sequence it tells a
+   * summary of an earlier moment from the current one.
+   */
+  activeTurnSequence?: number;
   /** Present only while this process is watching this session's active turn. */
   turnProgress?: TurnProgressObservation;
   /**

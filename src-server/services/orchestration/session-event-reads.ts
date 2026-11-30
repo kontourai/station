@@ -31,6 +31,7 @@ import type { SessionReadScope } from './orchestration-service.js';
 import {
   buildOrchestrationSessionSummary,
   type ConversationDraftFacts,
+  eventSequencesOf,
 } from './orchestration-session-state.js';
 import type { TurnProgressTracker } from './turn-progress-tracker.js';
 
@@ -227,6 +228,7 @@ export class SessionEventReads {
           persisted,
           loaded,
           events: projectionEvents.map((event) => event.payload),
+          eventSequences: eventSequencesOf(projectionEvents),
           eventCount: this.deps.eventStore?.countEventsByThread(threadId),
           ...conversationDraftFactsOption(this.deps.eventStore, threadId),
           turnProgress: this.deps.readTurnProgress(threadId),

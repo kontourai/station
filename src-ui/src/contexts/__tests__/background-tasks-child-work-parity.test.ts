@@ -230,11 +230,16 @@ const SCENARIOS: Record<string, (decorate?: (row: Row) => Row) => unknown> = {
   },
 };
 
-// `terminalAt`, `turnId` and `invocationId` are bookkeeping for settling a
+// `terminalAt`, `turnId`, `invocationId` and `sequence` are bookkeeping for settling a
 // card by the host's own identity and order, added after the pre-contract
 // store these expectations were frozen from; every other member of a card
 // stays exactly as it was.
-const BOOKKEEPING = new Set(['terminalAt', 'turnId', 'invocationId']);
+const BOOKKEEPING = new Set([
+  'terminalAt',
+  'turnId',
+  'invocationId',
+  'sequence',
+]);
 const withoutBookkeeping = (key: string, value: unknown) =>
   BOOKKEEPING.has(key) ? undefined : value;
 

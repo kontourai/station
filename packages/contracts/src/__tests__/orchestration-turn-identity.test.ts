@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  isOlderHostSequence,
   sameTurnIdentity,
   summaryActiveIdentity,
   summaryTerminalIdentity,
@@ -64,5 +65,19 @@ describe('sameTurnIdentity', () => {
     expect(
       sameTurnIdentity({ turnId: 't1' }, { turnId: 't1', invocationId: 'a' }),
     ).toBe(true);
+  });
+});
+
+describe('isOlderHostSequence', () => {
+  test('a lower host sequence is older, an equal or higher one is not', () => {
+    expect(isOlderHostSequence(4, 9)).toBe(true);
+    expect(isOlderHostSequence(9, 9)).toBe(false);
+    expect(isOlderHostSequence(12, 9)).toBe(false);
+  });
+
+  test('with no sequence on either side nothing is older, so the client falls back', () => {
+    expect(isOlderHostSequence(undefined, 9)).toBe(false);
+    expect(isOlderHostSequence(4, undefined)).toBe(false);
+    expect(isOlderHostSequence(undefined, undefined)).toBe(false);
   });
 });
