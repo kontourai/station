@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -39,10 +40,22 @@ const fetchOutput = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   isPending: false,
 }));
+const startup = vi.hoisted(() => ({
+  active: false,
+  listeners: new Set<() => void>(),
+}));
 const navigate = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 const openConversation = vi.hoisted(() => vi.fn());
 
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (listener: () => void) => {
+    startup.listeners.add(listener);
+    return () => startup.listeners.delete(listener);
+  },
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
 }));
@@ -171,6 +184,8 @@ beforeEach(() => {
   state.accounts = undefined;
   state.signIn = undefined;
   state.readFailed = false;
+  startup.active = false;
+  startup.listeners.clear();
   state.preview = [
     '2026-11-23T15:00:00.000Z',
     '2026-11-24T15:00:00.000Z',
@@ -731,6 +746,58 @@ describe('the log and the strip', () => {
       );
       unmount();
     }
+  });
+
+  describe('a deep link opened while the launch intro covers the app', () => {
+    const finishIntro = () => {
+      startup.active = false;
+      act(() => {
+        for (const listener of [...startup.listeners]) listener();
+      });
+    };
+
+    test('focuses the run once the intro is over, not while the app is inert', async () => {
+      state.runs = manyRuns(3);
+      startup.active = true;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      render(<AutomationPage name="digest" />);
+      await screen.findByRole('list', { name: 'Runs' });
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      expect(startup.listeners.size).toBeGreaterThan(0);
+      finishIntro();
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m1',
+      );
+    });
+
+    test('a file-output automation’s table row waits for the intro too', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = [
+        logRun(
+          'f1',
+          day(5),
+          {
+            outputRef: {
+              source: 'schedule',
+              providerId: 'built-in',
+              runId: 'x',
+              artifactId: 'f1-1',
+              kind: 'output',
+            },
+          },
+          { runTarget: undefined },
+        ),
+      ];
+      startup.active = true;
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      render(<AutomationPage name="digest" />);
+      await screen.findByRole('table');
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      finishIntro();
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f1',
+      );
+    });
   });
 
   describe('a file-output link whose newest attempt arrives in the fresh read', () => {

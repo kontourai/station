@@ -17,6 +17,10 @@ import {
   useRetainedReadFailure,
 } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
@@ -153,7 +157,13 @@ export function AutomationRunsSection({
   const visible = expanded ? rows : rows.slice(0, LOG_PREVIEW_ROWS);
   const targetId = target?.id;
   useEffect(() => {
-    if (targetId) focusRef.current?.focus();
+    if (!targetId) return;
+    const focus = () => focusRef.current?.focus();
+    // The launch intro makes the app inert, and focus on an inert row is lost:
+    // a deep link waits for the intro to finish, as the other first-focus
+    // sites do.
+    if (initialStartupIsActive()) return afterInitialStartup(focus);
+    focus();
   }, [targetId]);
 
   const finished = rows.filter((row) => row.outcome !== 'running');

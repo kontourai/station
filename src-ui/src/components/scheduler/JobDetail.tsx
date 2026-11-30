@@ -8,6 +8,10 @@ import {
   useRunsQuery,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -222,22 +226,30 @@ export function JobDetail({
   // another control. A control inside the old row (its Output button) is
   // another control: only focus on the row itself is handed over.
   useEffect(() => {
-    const row = focusedRunRef.current;
-    if (!autoOpenRun || !targetRunId || !row) return;
-    const done = autoFocused.current;
-    if (done?.link === autoOpenRun) {
-      if (done.runId === targetRunId) return;
-      const active = document.activeElement;
-      const lostItself =
-        (!active || active === document.body) &&
-        (!done.row.isConnected || !done.row.hasAttribute('tabindex'));
-      if (!lostItself && active !== done.row) {
-        autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
-        return;
+    if (!autoOpenRun || !targetRunId) return;
+    const apply = () => {
+      const row = focusedRunRef.current;
+      if (!row) return;
+      const done = autoFocused.current;
+      if (done?.link === autoOpenRun) {
+        if (done.runId === targetRunId) return;
+        const active = document.activeElement;
+        const lostItself =
+          (!active || active === document.body) &&
+          (!done.row.isConnected || !done.row.hasAttribute('tabindex'));
+        if (!lostItself && active !== done.row) {
+          autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
+          return;
+        }
       }
-    }
-    autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
-    row.focus();
+      autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
+      row.focus();
+    };
+    // The launch intro makes the app inert, and focus on an inert row is
+    // lost: a deep link waits for the intro to finish, as the other
+    // first-focus sites do.
+    if (initialStartupIsActive()) return afterInitialStartup(apply);
+    apply();
   }, [autoOpenRun, targetRunId]);
 
   const handleDownload = () => {
