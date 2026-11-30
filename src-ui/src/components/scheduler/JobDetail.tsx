@@ -1,5 +1,5 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
   useFetchRunOutputRef,
@@ -8,10 +8,6 @@ import {
   useRunsQuery,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
-import {
-  afterInitialStartup,
-  initialStartupIsActive,
-} from '../../lib/startup-presentation';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -30,6 +26,7 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { jobLabel } from './jobName';
+import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import './JobDetail.css';
 
 /**
@@ -141,11 +138,6 @@ export function JobDetail({
   const fetchOutput = useFetchRunOutputRef();
   const [viewIdx, setViewIdx] = useState<number | null>(null);
   const [outputContent, setOutputContent] = useState<string | null>(null);
-  const autoFocused = useRef<{
-    link: string;
-    runId: string;
-    row: HTMLTableRowElement;
-  } | null>(null);
   const focusedRunRef = useRef<HTMLTableRowElement>(null);
 
   const scheduleRuns = useMemo(
@@ -219,38 +211,8 @@ export function JobDetail({
       .runId;
   }, [autoOpenRun, reversedRuns]);
 
-  // Focus lands on the named run once. The read that brings the newest
-  // attempt can arrive after the first render (a cached older attempt is
-  // shown first), so when the target moves to another attempt of the same
-  // link, focus follows it, unless the person has already moved on to
-  // another control. A control inside the old row (its Output button) is
-  // another control: only focus on the row itself is handed over.
-  useEffect(() => {
-    if (!autoOpenRun || !targetRunId) return;
-    const apply = () => {
-      const row = focusedRunRef.current;
-      if (!row) return;
-      const done = autoFocused.current;
-      if (done?.link === autoOpenRun) {
-        if (done.runId === targetRunId) return;
-        const active = document.activeElement;
-        const lostItself =
-          (!active || active === document.body) &&
-          (!done.row.isConnected || !done.row.hasAttribute('tabindex'));
-        if (!lostItself && active !== done.row) {
-          autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
-          return;
-        }
-      }
-      autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
-      row.focus();
-    };
-    // The launch intro makes the app inert, and focus on an inert row is
-    // lost: a deep link waits for the intro to finish, as the other
-    // first-focus sites do.
-    if (initialStartupIsActive()) return afterInitialStartup(apply);
-    apply();
-  }, [autoOpenRun, targetRunId]);
+  // Focus lands on the named run once, and only while it is still unclaimed.
+  useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef);
 
   const handleDownload = () => {
     if (!outputContent || viewIdx === null) return;

@@ -1,5 +1,5 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import {
   CheckGlyph,
@@ -9,6 +9,7 @@ import {
 } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
+import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
   describeReadFailure,
   Empty,
@@ -17,10 +18,6 @@ import {
   useRetainedReadFailure,
 } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
-import {
-  afterInitialStartup,
-  initialStartupIsActive,
-} from '../../lib/startup-presentation';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
@@ -152,19 +149,17 @@ export function AutomationRunsSection({
   const [showAll, setShowAll] = useState(false);
   const focusRef = useRef<HTMLLIElement | null>(null);
   const target = findRunTarget(rows, runTarget);
+  // Whether the read has settled and lists no run the link names, counting
+  // runs the short log leaves out (those are older, not missing).
+  const allRows = useMemo(
+    () => automationRuns(query.data ?? [], job, Number.POSITIVE_INFINITY),
+    [job, query.data],
+  );
   const targetIndex = target ? rows.indexOf(target) : -1;
   const expanded = showAll || targetIndex >= LOG_PREVIEW_ROWS;
   const visible = expanded ? rows : rows.slice(0, LOG_PREVIEW_ROWS);
   const targetId = target?.id;
-  useEffect(() => {
-    if (!targetId) return;
-    const focus = () => focusRef.current?.focus();
-    // The launch intro makes the app inert, and focus on an inert row is lost:
-    // a deep link waits for the intro to finish, as the other first-focus
-    // sites do.
-    if (initialStartupIsActive()) return afterInitialStartup(focus);
-    focus();
-  }, [targetId]);
+  useDeepLinkRunFocus(runTarget, targetId, focusRef);
 
   const finished = rows.filter((row) => row.outcome !== 'running');
   const outcomes = finished
@@ -184,31 +179,42 @@ export function AutomationRunsSection({
       : null);
   const waiting =
     rows.length === 0 && (query.isPending || !query.isFetchedAfterMount);
+  const runMissing =
+    Boolean(runTarget) &&
+    !failure &&
+    query.data !== undefined &&
+    query.isFetchedAfterMount &&
+    !findRunTarget(allRows, runTarget);
+
+  // A failed read says so with a Retry, in the card's own place: alone when
+  // there is nothing cached to show, above the cached runs otherwise. (The run
+  // table of a file-output automation draws its own, beside its cached rows.)
+  const failureNotice = failure ? (
+    <ErrorState
+      variant="compact"
+      title="Run history unavailable"
+      description={describeReadFailure(failure.error)}
+      action={
+        <Button
+          size="sm"
+          pending={failure.retrying}
+          onClick={() => void query.refetch()}
+        >
+          Retry
+        </Button>
+      }
+    />
+  ) : null;
 
   let body: React.ReactNode;
-  if (failure && rows.length === 0)
-    body = (
-      <ErrorState
-        variant="compact"
-        title="Run history unavailable"
-        description={describeReadFailure(failure.error)}
-        action={
-          <Button
-            size="sm"
-            pending={failure.retrying}
-            onClick={() => void query.refetch()}
-          >
-            Retry
-          </Button>
-        }
-      />
-    );
+  if (failure && rows.length === 0) body = failureNotice;
   else if (waiting) body = <SkeletonBlock count={3} label="Loading runs" />;
   else if (rows.length === 0)
     body = <Empty variant="compact" label="Hasn’t run yet" />;
   else
     body = (
       <>
+        {!plainLog && failureNotice}
         <div className="automation-page__strip">
           <OutcomeCells
             outcomes={outcomes}
@@ -261,6 +267,11 @@ export function AutomationRunsSection({
         />
       }
     >
+      {runMissing && (
+        <p role="status" className="automation-page__muted">
+          That run is no longer available.
+        </p>
+      )}
       {body}
     </PageSection>
   );

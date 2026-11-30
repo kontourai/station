@@ -748,6 +748,119 @@ describe('the log and the strip', () => {
     }
   });
 
+  describe('a link to a run the history does not list', () => {
+    const missing = 'schedule:built-in:digest:missing-run';
+    const gone = 'That run is no longer available.';
+    const fileOutput = () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = [
+        logRun(
+          'f1',
+          day(5),
+          {
+            outputRef: {
+              source: 'schedule',
+              providerId: 'built-in',
+              runId: 'x',
+              artifactId: 'f1-1',
+              kind: 'output',
+            },
+          },
+          { runTarget: undefined },
+        ),
+      ];
+    };
+
+    test('a chat automation says so beside its ordinary history', async () => {
+      state.runs = manyRuns(3);
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect((await screen.findByRole('status')).textContent).toBe(gone);
+      expect(screen.getByRole('list', { name: 'Runs' })).toBeTruthy();
+      expect(document.activeElement?.getAttribute('data-run-id') ?? '').toBe(
+        '',
+      );
+    });
+
+    test('a file-output automation says so beside its table', async () => {
+      fileOutput();
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect((await screen.findByRole('status')).textContent).toBe(gone);
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+
+    test('says nothing for a run that is listed, by either id, nor while the read is still out', async () => {
+      state.runs = manyRuns(3);
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const first = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+      expect(screen.queryByText(gone)).toBeNull();
+      first.unmount();
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect(screen.queryByText(gone)).toBeNull();
+    });
+  });
+
+  describe('a result that arrives after the person has moved on', () => {
+    const lateResult = async (target: 'chat' | 'file') => {
+      state.runs = [];
+      state.fetched = false;
+      if (target === 'file') state.jobs = [job({ target: undefined })];
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const view = render(<AutomationPage name="digest" />);
+      const elsewhere = screen.getByRole('button', { name: 'Run now' });
+      elsewhere.focus();
+      state.fetched = true;
+      state.runs =
+        target === 'file'
+          ? manyRuns(3).map((entry) => ({
+              ...entry,
+              metadata: { ...entry.metadata, runTarget: undefined },
+            }))
+          : manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-run-id="schedule:built-in:digest:m1"]'),
+        ).toBeTruthy(),
+      );
+      return elsewhere;
+    };
+
+    test('does not pull focus back to a chat automation’s row', async () => {
+      const elsewhere = await lateResult('chat');
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    test('does not pull focus back to a file-output table’s row', async () => {
+      const elsewhere = await lateResult('file');
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    test('still focuses the run when nobody has moved focus', async () => {
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+    });
+  });
+
   describe('a deep link opened while the launch intro covers the app', () => {
     const finishIntro = () => {
       startup.active = false;
