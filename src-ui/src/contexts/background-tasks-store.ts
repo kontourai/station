@@ -95,6 +95,14 @@ export interface BackgroundTaskEntry {
    */
   startedAt?: number;
   endedAt?: number;
+  /**
+   * When the host recorded this card's terminal fact (epoch ms), and only
+   * then: never a fallback clock. `endedAt` may stand in for a time the host
+   * did not give (the session's last event, this browser's clock) so a card
+   * can be shown and pruned; ordering one terminal fact against another reads
+   * this field alone.
+   */
+  terminalAt?: number;
   state: BackgroundTaskState;
   /**
    * Only on a `completed` delegate: its latest reply stopped at the engine's
@@ -609,6 +617,7 @@ function foldDelegateTurnStarted(
                 state: 'running' as const,
                 startedAt: parseTime(event.createdAt, Date.now()),
                 endedAt: undefined,
+                terminalAt: undefined,
                 stop: { kind: 'delegate-interrupt' as const },
               }
             : {}),
@@ -665,12 +674,14 @@ function closeDelegate(
     return state;
   }
   const endedAt = parseTime(atIso, Date.now());
+  const terminalAt = parseEpochMs(atIso);
   const entries = {
     ...state.entries,
     [threadId]: {
       ...withCutOff(existing, cutOff && outcome === 'completed'),
       state: outcome,
       endedAt,
+      terminalAt,
     },
   };
   return pruneFinished(state, entries, existing.chatThreadId);
@@ -814,7 +825,7 @@ const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
  *   and flag together, so a later, older fact cannot win.
  * - A fact older than the recorded end is rejected, status and flag both.
  * - A fact at the same time confirms the card: the live mapping already
- *   agrees, so only a completed card's flag is taken from a completed fact.
+ *   agrees. A completed fact may still add a cut-off, never clear one.
  * - An undated fact keeps the compatible correction: a completed child's
  *   cut-off flag corrects a completed card, and nothing else changes.
  *
@@ -843,6 +854,7 @@ function reconcileDelegateTerminal(
       ...withCutOff(existing, cutOff),
       state,
       endedAt: dated ?? fallbackEndedAt,
+      terminalAt: dated,
     };
   }
   if (!TERMINAL_CARD_STATES.has(existing.state)) return undefined;
@@ -851,17 +863,28 @@ function reconcileDelegateTerminal(
     child.status === 'cancelled' ||
     child.status === 'failed';
   if (!definitive) return undefined;
-  const sameFlagCorrection = () =>
+  const flagCorrection = (): BackgroundTaskEntry | undefined =>
     existing.state === 'completed' &&
     child.status === 'completed' &&
     (existing.cutOff === true) !== cutOff
       ? withCutOff(existing, cutOff)
       : undefined;
-  if (dated === undefined) return sameFlagCorrection();
-  const recorded = existing.endedAt ?? 0;
-  if (dated > recorded)
-    return { ...withCutOff(existing, cutOff), state, endedAt: dated };
-  if (dated === recorded) return sameFlagCorrection();
+  if (dated === undefined) return flagCorrection();
+  // Only a time the host recorded orders terminal facts. A card with none
+  // (settled by an undated fact at a fallback time) has no end to be newer
+  // than, so any dated fact applies.
+  const recorded = existing.terminalAt;
+  if (recorded === undefined || dated > recorded)
+    return {
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated,
+      terminalAt: dated,
+    };
+  // At the same time the card is confirmed. The incoming flag can only be
+  // relied on to add a cut-off, never to remove a confirmed one: a summary's
+  // flag that is not tied to this terminal fact says nothing about it.
+  if (dated === recorded && cutOff) return flagCorrection();
   return undefined;
 }
 
@@ -927,7 +950,11 @@ export function reconcileBackgroundTasksSnapshot(
         entry.delegationTitle = session.delegation.title;
       const settled =
         !isActive && child.endedAt
-          ? { ...entry, endedAt: parseTime(child.endedAt, Date.now()) }
+          ? {
+              ...entry,
+              endedAt: parseTime(child.endedAt, Date.now()),
+              terminalAt: parseEpochMs(child.endedAt),
+            }
           : entry;
       next = pruneFinished(
         next,
@@ -946,6 +973,7 @@ export function reconcileBackgroundTasksSnapshot(
             ...withCutOff(existing, false),
             state: 'running',
             endedAt: undefined,
+            terminalAt: undefined,
             ...(child.startedAt
               ? {
                   startedAt: parseTime(

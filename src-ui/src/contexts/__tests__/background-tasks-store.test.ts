@@ -1202,9 +1202,9 @@ describe('reconcileBackgroundTasksSnapshot', () => {
   //   terminal card (end T)     -> a snapshot fact strictly newer than T
   //                                replaces status, end and flag; an older one
   //                                is rejected; an equal one confirms the card
-  //                                (the live mapping already agrees)
-  //   equal or undated completed fact -> may only correct a completed
-  //                                card's flag
+  //                                (the live mapping already agrees) and may
+  //                                add a cut-off but never clear one
+  //   undated completed fact    -> may only correct a completed card's flag
   //   deferred retriable error  -> never settles a card
   //   cancelled completion      -> a live stop: settles a running card only
   describe('delegate card x terminal fact x time order', () => {
@@ -1228,7 +1228,10 @@ describe('reconcileBackgroundTasksSnapshot', () => {
           ? 'Failed'
           : card.state === 'stopped'
             ? 'Stopped'
-            : 'Running';
+            : card.state === 'running'
+              ? 'Running'
+              : // An unexpected state must show as itself, never as Running.
+                `unexpected state: ${card.state}`;
 
     const opened = () =>
       ingestBackgroundTaskEvent(
@@ -1312,12 +1315,18 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         if (prior === 'running') expected = factLabel;
         else if (order === 'newer') expected = factLabel;
         else if (
-          (order === 'undated' || order === 'equal') &&
+          order === 'undated' &&
           status === 'completed' &&
           (priorLabel === 'Run finished' || priorLabel === 'Cut off')
         )
           expected = factLabel; // the compatible flag correction
-        else expected = priorLabel;
+        else if (
+          order === 'equal' &&
+          factLabel === 'Cut off' &&
+          priorLabel === 'Run finished'
+        )
+          expected = factLabel; // an equal-time fact may add a cut-off
+        else expected = priorLabel; // ... but never clear one
         expect(label(card)).toBe(expected);
         // The recorded end follows an accepted newer fact and never moves back.
         if (prior !== 'running' && order === 'newer')
@@ -1356,6 +1365,9 @@ describe('reconcileBackgroundTasksSnapshot', () => {
           ? 'Stopped'
           : priorLabel;
       expect(label(after.entries[THREAD]!)).toBe(expected);
+      // A deferred retry changes nothing at all: the very same card.
+      if (fact === 'deferred retriable error')
+        expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
     });
 
     // A terminal runtime.error still settles a running card as failed; only a
@@ -1433,6 +1445,56 @@ describe('reconcileBackgroundTasksSnapshot', () => {
           summaryFor('completed', false, END),
         );
         expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      // The UI half of the delayed earlier-turn completion: the summary (here
+      // as an older host sends it, its flag not tied to the current turn's
+      // terminal fact) says completed whole at the very time the live
+      // cut-off completion was recorded. Missing flag evidence must not clear
+      // the confirmed cut-off. The server half is
+      // `session-summary-cut-off-turn-scope.test.ts`, through SQLite.
+      test('an equal-time whole summary leaves a confirmed cut-off, as when an earlier turn completes late', () => {
+        let state = live(opened(), 'turn.completed', {
+          finishReason: 'max-tokens',
+        });
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, END),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse(END),
+        });
+      });
+
+      // A fallback time (the session's last event, the browser clock) shows
+      // and prunes a card but never orders it: only a host-recorded terminal
+      // time does.
+      test('an undated completed summary settles a running card at a fallback time that does not reject a dated failure', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          opened(),
+          summaryFor('completed', true, undefined),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          // Shown at the summary's last event time, 00:09:00 ...
+          endedAt: Date.parse('2026-07-29T00:09:00.000Z'),
+        });
+        expect(state.entries[THREAD]?.terminalAt).toBeUndefined();
+        // ... yet a failure the host recorded earlier than that still applies:
+        // the card has no recorded terminal time to be newer than.
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:08:59.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'failed',
+          endedAt: Date.parse('2026-07-29T00:08:59.000Z'),
+          terminalAt: Date.parse('2026-07-29T00:08:59.000Z'),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
       });
 
       test('an engine cancellation completion reads stopped, and its equal-time cancelled snapshot confirms it', () => {
