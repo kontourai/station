@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   bindRuntimeLocalOperator,
   type RuntimeAuthenticatedRequestPrincipal,
@@ -23,6 +24,8 @@ import {
   STATION_CONTROL_ORIGIN_HEADER,
 } from '../../../tools/station-control-shared.js';
 
+/** Every temporary tree is removed in an after-hook, even when a test fails before its own cleanup. */
+const makeTempDir = trackTempDirs();
 vi.mock('../../../telemetry/metrics.js', () => ({
   fileTreeOps: { add: vi.fn() },
 }));
@@ -402,7 +405,7 @@ describe('FS Routes', () => {
     };
 
     function folderOfRepositories() {
-      const parent = mkdtempSync(join(tmpdir(), 'station-browse-git-'));
+      const parent = makeTempDir('station-browse-git-');
       // A real repository, a worktree's pointer file, and three look-alikes.
       mkdirSync(join(parent, 'a-repo', '.git'), { recursive: true });
       writeFileSync(
@@ -542,7 +545,7 @@ describe('FS Routes', () => {
     );
 
     test('a symlink named .git is never followed', async (ctx) => {
-      const parent = mkdtempSync(join(tmpdir(), 'station-browse-link-'));
+      const parent = makeTempDir('station-browse-link-');
       try {
         const target = join(parent, 'elsewhere', '.git');
         mkdirSync(target, { recursive: true });
@@ -569,7 +572,7 @@ describe('FS Routes', () => {
       const VALID = 'gitdir: ../main-git/worktrees/wt\n';
 
       function folderWithPointer(text: string) {
-        const parent = mkdtempSync(join(tmpdir(), 'station-browse-swap-'));
+        const parent = makeTempDir('station-browse-swap-');
         mkdirSync(join(parent, 'main-git', 'worktrees', 'wt'), {
           recursive: true,
         });
@@ -696,7 +699,7 @@ describe('FS Routes', () => {
     });
 
     test('folders past the check limit are left unmarked, never marked as not Git', async () => {
-      const parent = mkdtempSync(join(tmpdir(), 'station-browse-wide-'));
+      const parent = makeTempDir('station-browse-wide-');
       try {
         for (let index = 0; index < 505; index += 1) {
           mkdirSync(join(parent, `d${String(index).padStart(3, '0')}`));
@@ -718,7 +721,7 @@ describe('FS Routes', () => {
     });
 
     test('a network or device path read from a pointer is never looked up', async () => {
-      const parent = mkdtempSync(join(tmpdir(), 'station-browse-net-'));
+      const parent = makeTempDir('station-browse-net-');
       try {
         for (const name of [
           'unc-pointer',
@@ -755,7 +758,7 @@ describe('FS Routes', () => {
     });
 
     test('agrees with real git about which worktree pointers are a repository', async () => {
-      const parent = mkdtempSync(join(tmpdir(), 'station-browse-agree-'));
+      const parent = makeTempDir('station-browse-agree-');
       const run = (cwd: string, ...args: string[]) =>
         execFileSync('git', args, {
           cwd,

@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { execGitSync, gitEnv, hardenedGitEnv } from '../git-exec.js';
 
 describe('gitEnv', () => {
@@ -76,17 +77,11 @@ describe('inherited git configuration in the host spelling', () => {
     process.platform === 'win32' ? name.toLowerCase() : name;
   const spellings = (env: NodeJS.ProcessEnv, name: string) =>
     Object.keys(env).filter((key) => key.toUpperCase() === name);
-  const dirs: string[] = [];
   afterEach(() => {
     vi.unstubAllEnvs();
-    for (const dir of dirs.splice(0))
-      rmSync(dir, { recursive: true, force: true });
   });
-  const temp = () => {
-    const dir = mkdtempSync(join(tmpdir(), 'station-env-names-'));
-    dirs.push(dir);
-    return dir;
-  };
+  const makeTemp = trackTempDirs();
+  const temp = () => makeTemp('station-env-names-');
 
   test('gitEnv drops the whole config family however it is spelled', () => {
     vi.stubEnv(spell('GIT_CONFIG_PARAMETERS'), "'test.inherited=VISIBLE'");
