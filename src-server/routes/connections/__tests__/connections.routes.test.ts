@@ -334,14 +334,12 @@ describe('Connection Routes', () => {
     );
     vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockReturnValue(false);
     const service = createMockConnectionService();
-    service.getConnection = vi
-      .fn()
-      .mockResolvedValue({
-        id: 'claude',
-        kind: 'agent',
-        type: 'claude',
-        config: {},
-      });
+    service.getConnection = vi.fn().mockResolvedValue({
+      id: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      config: {},
+    });
     const saved = vi.fn(async (config: unknown) => ({
       value: config,
       activation: undefined,
