@@ -133,9 +133,13 @@ Station and do the following. It restores what the journal's undo would have.
 2. **Read the journal.** Open `config/telemetry-consent-pending.json`. Its
    `before` and `intended` values for a Detailed receipt are base64 of the whole
    file; `tier` and notice values are plain JSON. If the journal is not valid at
-   all, there is nothing to read: skip steps 3 to 5 and either keep the files as
-   they are or use Station's own settings to choose again, then delete the
-   journal.
+   all, there is nothing to read: skip steps 3 to 5, delete the journal, start
+   Station and save a choice in Privacy & sharing. Until you do, the files as
+   they stand apply: a receipt, notice or tier the interrupted choice staged
+   stays in force, which can already allow sending (for example Detailed with
+   its staged confirmation). Station is stopped during these steps, and while a
+   journal stands Station refuses every new choice and every tier change, so the
+   choice cannot be made before the journal is deleted.
 3. **Detailed receipts**, for each `receipt` record
    (`config/usage-telemetry-disclosure.json` for `operator`,
    `config/usage-telemetry-disclosure-kontour.json` for `kontour`). Only if the
@@ -150,8 +154,8 @@ Station and do the following. It restores what the journal's undo would have.
    leave `config/app.json` alone. Otherwise, per key in `telemetryTier` of
    `config/app.json`, only where it still equals the key's value in
    `tier.intended` and differs from `tier.prior`: set it to `tier.prior`'s value,
-   or remove the key if `tier.prior` has none (and remove `telemetryTier` if
-   `tier.prior` is `null` and nothing is left).
+   or remove the key if `tier.prior` has none (if `tier.prior` is `null`, leave
+   `telemetryTier` empty).
 6. **Delete the journal**, then start Station.
 
 Station then sends whatever the restored choice allows. If the restored choice
