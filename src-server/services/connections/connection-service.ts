@@ -3581,7 +3581,10 @@ export class ConnectionService {
     return gated;
   }
 
-  async readQuotaSnapshot(id: string): Promise<ConnectionQuotaResult> {
+  async readQuotaSnapshot(
+    id: string,
+    profileRef?: string | null,
+  ): Promise<ConnectionQuotaResult> {
     const registry = await this.agentRegistry?.load();
     // Public IDs are the persisted contract, while runtime IDs are accepted at
     // this boundary because callers can legitimately hold an adapter identity.
@@ -3596,13 +3599,23 @@ export class ConnectionService {
       (candidate) => engineIdForAdapter(candidate) === engineIdentity,
     );
     const appConfig = await this.getAppConfig();
-    const credentialProfileRef = normalizeCredentialProfileRegistry(
+    const profiles = normalizeCredentialProfileRegistry(
       appConfig.agentConnections?.[engineIdentity]?.credentialRecovery,
-    ).activeProfileRef;
+    );
+    if (
+      typeof profileRef === 'string' &&
+      !profiles.profiles.some((profile) => profile.ref === profileRef)
+    ) {
+      return { kind: 'unavailable', reason: 'not-reported' };
+    }
+    const credentialProfileRef =
+      profileRef === undefined ? profiles.activeProfileRef : profileRef;
     return adapter?.readQuotaSnapshot
       ? adapter.readQuotaSnapshot({
           connectionId: publicConnectionId,
-          ...(credentialProfileRef ? { credentialProfileRef } : {}),
+          ...(credentialProfileRef !== undefined
+            ? { credentialProfileRef }
+            : {}),
         })
       : { kind: 'unavailable', reason: 'unsupported-provider' };
   }

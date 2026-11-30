@@ -172,8 +172,9 @@ forms and the separate provider, performance and release boundaries.
 [StationOrchestrationInstructions](../../src-server/runtime/agents/station-orchestration-instructions.ts)
 is a pure composer: from a capability description it returns short, bounded
 sections (orchestration or delegated-child, Sessions, replies, Browser, devices,
-tool loading), their joined text and a digest. It decides what to say, never where
-it is delivered; resolvers and adapters own the channel, the preview and receipts.
+tool loading), their joined text and a digest. The Session resolver applies
+the Agent's switch and chooses the channel. The turn provenance fold exposes
+the recorded text and delivery status.
 
 **Interface and ownership.** Every tool name in the text is gated on the
 `controlTools` set the caller passes, which `effectiveStationControlTools`
@@ -746,9 +747,12 @@ metadata is unchanged.
 **Persistence and dispatch.** [Shortcut preferences](../../src-ui/src/settings/shortcutPreferences.ts)
 use the [device store](../../src-ui/src/lib/device-settings-store.ts), separately
 for ordinary overrides and command skills. [Settings import/export](../../src-ui/src/views/settings/utils.ts)
-carries those values. Dispatch checks disabled state, the registered `when`
-expression and modal/input ownership before matching a chord; priority wins,
-then registry order. Browser or OS interception remains outside that matcher.
+carries those values. Dispatch skips disabled registrations and matches the
+normalized key and modifiers before evaluating the registered `when` expression
+and live modal/input ownership. Unmatched typing does not scan the document for
+shortcut eligibility; matching candidates still read current ownership on every
+press. Priority wins, then registry order. Browser or OS interception remains
+outside that matcher.
 Plugins register through the SDK's `useShortcut`, which the
 [SDK shortcut binding](../../src-ui/src/core/sdkShortcutsHost.ts) files under
 `plugin.<owner>.<id>` (owner: the verified installed-plugin name,
@@ -1658,10 +1662,11 @@ one. It decides on the directory the start is bound to: the Session's own
 `cwd`, or, when the Session has none, the directory its ACP connection
 configures (`resolveConnectionDefaultCwd`, wired by
 [runtime initialization](../../src-server/runtime/bootstrap/runtime-initialize.ts)
-from the config the adapter reads). A directory Station provisioned itself,
-such as a worktree, is not substituted. The admitted canonical path is written
-to the Session's start metadata as `dispatchCanonicalCwd`; a caller-supplied
-value is removed first. Recovery and the credential-profile restart compare
+from the config the adapter reads). For a delegated worktree, the scope
+check uses the source Project directory and separately verifies the worktree
+path. Station records the canonical execution directory in the Session's
+start metadata as `dispatchCanonicalCwd` after removing any caller-supplied
+value. Recovery and the credential-profile restart compare
 the re-resolved folder with that record before starting an engine, and a
 continuation child in the same folder inherits it. An adopted attached-session
 child (Continue in Station, #3386) records its resolved folder the same way,
@@ -2624,6 +2629,25 @@ run into a Task-bound chat reads `automation`), `coordinator-wake-dispatch.test.
 (a real dispatched Task Session) and the classifier table in
 `thread-inbox.test.ts`.
 
+### Delegation grants
+
+[DelegationGrantStore](../../src-server/security/confinement/delegation-grants.ts)
+stores operator choices and resolves the narrowest matching scope. The
+[configuration route](../../src-server/routes/system/delegation-grants.ts)
+requires a current operator principal. The
+[delegation executor](../../src-server/tools/station-control-delegation.ts)
+combines caller proof, resolved target, and verified workspace ownership
+before handing a grant to the session lifecycle. The runtime's worktree
+provisioner uses the same per-repository queue for delegation and Task
+worktrees. The
+[turn-admission boundary](../../src-server/services/orchestration/orchestration-service.ts)
+refuses further turns when the standing grant ends. The
+[Codex profile owner](../../src-server/providers/adapters/codex-confinement.ts)
+gives confined children private objects and refs, with the shared object
+store as a read-only alternate. It protects upstream reference snapshots and
+the grant signing key alongside worktree metadata such as `config.worktree`.
+Station preserves worktrees with private Git storage at session exit.
+
 ## SessionLifecycleModule
 
 Marking a Session complete can race a new turn. The [lifecycle module](../../src-server/services/orchestration/session-lifecycle-module.ts) coordinates the transition with provider invocation and reruns its checks after completion preparation, so an old view cannot close newly active work.
@@ -2705,9 +2729,12 @@ Ownership candidate and activity reads use one SQLite snapshot. Inventory and co
 summaries report `running` while verified owned descendants run or stop
 obligations remain pending, retaining the own fold in `ownedWork`.
 Descendant work activity uses the same event-based lifecycle projection as
-the descendant's own summary. An attached adapter or stale provider status
-does not keep a finished child running. Pending starts, unresolved provider
-invocations and stop obligations still keep the parent busy.
+the descendant's own summary. An attached child awaiting its first turn and
+a finished child with stale provider status both count as idle. A start
+reservation enrolls the child for cancellation. The parent shows activity
+when a child has an admitted start, an unresolved invocation, active work,
+or a pending stop obligation. Parking and archival checks also account for
+children whose starts are still reserved.
 Turn coordination continues to describe the parent's own turn.
 `ownedWork.pendingStops` exposes grouped custody, reason and count;
 `ownedWork.state` distinguishes `running`, `stopping`, `waiting-on-peer` and
@@ -5399,10 +5426,16 @@ engine launch names, which the [workload routes](../../src-server/routes/system/
 and the [workload_status tool](../../src-server/tools/station-control-workload-tools.ts)
 read from cgroup v2 files, including each scope's kernel `oom_kill` count
 (scopes launch with `OOMPolicy=continue`, so a command, not the engine, is
-normally killed). The launcher's 1 s poll logs each kill as it sees it with
-the scope's largest processes, reports near-cap memory pressure on entering
-and leaving it, and raises an engine's commands' `oom_score_adj` above the
-engine's so the kernel takes a command first. Each pressure transition and
+normally killed). The launcher polls in bounded batches with a one-second
+delay between passes and logs newly observed kills with the scope's largest
+processes. It samples pressure less often for scopes well below their limits,
+reports pressure transitions, and raises engine commands' `oom_score_adj` above the
+active engine baseline. Orchestration raises the engine leader's score at
+turn settlement and restores it at turn start. The workload status reads
+report the slice's configured aggregate `MemoryMax`.
+The idle sweep uses the existing park path for oversized idle engines,
+rechecking turn, child and request state under the Session lifecycle lock.
+Each pressure transition and
 each kill announced while the engine lives is also a workload notice to the
 engine process's subscribers (`watchChildWorkloadNotices`), never one per poll;
 WorkloadResources knows no adapter. The

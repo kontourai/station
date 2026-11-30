@@ -30,9 +30,11 @@
  * request run acts for no one and is answered with the typed
  * `station_control_caller_required` refusal.
  */
+
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import type { MCPToolInfo } from '@kontourai/station-shared/mcp';
+import { nativeToolsInitialize } from '../../provider-handshakes.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import {
   stationControlRefusal,
@@ -155,11 +157,7 @@ async function connectInProcessClient(
       }
     });
   };
-  await request('initialize', {
-    protocolVersion: '2025-06-18',
-    capabilities: {},
-    clientInfo: { name: 'station-agent', version: '1' },
-  });
+  await request('initialize', nativeToolsInitialize());
   transport.onmessage?.({
     jsonrpc: '2.0',
     method: 'notifications/initialized',

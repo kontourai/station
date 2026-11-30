@@ -74,6 +74,21 @@ beforeAll(async () => {
     // environment is "current".
     if (c.req.path === '/.well-known/station/v1')
       return c.json({ environmentId: 'environment-current' });
+    if (c.req.path === '/agents/inbox-test/conversations') {
+      return c.json({
+        success: true,
+        data: { items: [{ id: 'kept' }, { id: 'finished' }], hasMore: true },
+      });
+    }
+    if (c.req.path === '/api/conversations/work-state') {
+      return c.json({
+        success: true,
+        data: {
+          settled: { finished: '2026-11-29T00:00:00Z' },
+          hidden: {},
+        },
+      });
+    }
     if (c.req.path === '/acp/setup')
       return c.json({
         success: true,
@@ -231,7 +246,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   create_agent: { name: 'A', slug: 'a' },
   update_agent: { slug: 'a', name: 'A' },
   delete_agent: { slug: 'a' },
-  list_conversations: { agent: 'a' },
+  list_conversations: { agent: 'inbox-test', inboxState: 'open' },
   get_conversation_messages: { agent: 'a', conversationId: 'c' },
   read_conversation: { conversationId: 'c', limit: 5 },
   delete_conversation: { agent: 'a', conversationId: 'c' },
@@ -443,6 +458,36 @@ function policyServerIds(name: string): readonly PolicyServerId[] {
 }
 
 describe('the authority table routes are the routes the tools call', () => {
+  test('conversation inbox filters use person work state and preserve partial coverage', async () => {
+    const options = claudeInProcessStationControlOptions(() => resolveRecord);
+    const instance = options.createInProcessStationControl('inbox-filter');
+    const { transport, request } = memoryTransport();
+    await instance.connect(transport);
+    try {
+      await request(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      for (const [index, inboxState, id] of [
+        [2, 'open', 'kept'],
+        [3, 'settled', 'finished'],
+      ] as const) {
+        const response = await request(index, 'tools/call', {
+          name: 'list_conversations',
+          arguments: { agent: 'inbox-test', inboxState },
+        });
+        expect(JSON.parse(response.result.content[0].text)).toEqual({
+          success: true,
+          data: [{ id }],
+          hasMore: true,
+        });
+      }
+    } finally {
+      await instance.close();
+    }
+  });
+
   test('assessment producer tools carry exact CAS input and refuse oversized publication before owner I/O', async () => {
     const options = claudeInProcessStationControlOptions(() => resolveRecord);
     const instance = options.createInProcessStationControl(

@@ -3263,6 +3263,10 @@ write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
 `confinedNetwork` whose shape or any `allowedHosts` entry the egress broker
 cannot read is refused with 400 and nothing is saved (#4769).
+Only the operator can write `projectParallelWriterPolicies`. An unauthorized
+write returns 403 `command-not-granted`. The value is a complete map of Project
+slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
+restore the isolation default for all Projects.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -3395,7 +3399,9 @@ shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
 also be recorded for Off or Full without enabling sending or granting Full
 consent. Stale inventory and DNT return 409 without recording a receipt. Both writes require `access:manage` and refuse agent
-principals. See the exact feedback enum and notice behavior in the usage reference.
+principals. A recorded notice never authorizes sending: built-in daily delivery
+requires a saved confirmation (`liteConfirmations` in the status response). See
+the exact feedback enum and notice behavior in the usage reference.
 Verified plugin publishers use the same map and endpoints. Each publisher entry
 also carries its destination, Lite inventory/revision, Full revision and notice
 status; use its own revision for a shown-notice receipt. Full acknowledgements
@@ -6745,6 +6751,9 @@ under `/api/system/workload`:
   `unmeasured`. Without a verified caller it answers 403
   `station_control_caller_required`.
 
+Both reads include `slice` while Linux enforcement is active. It reports
+the systemd `unit` and the aggregate hard ceiling in `memoryMaxBytes`.
+
 `GET /api/system/workload` also lists running `scopes`, each with the limit
 it was launched with (a saved change reaches only later launches), its OOM
 kill count and `lastOomKillAt`, and for an engine scope `holder: placed | unplaced` with a short `holderReason`
@@ -7271,6 +7280,57 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 `titleSource: 'user'`.
 
 ## Additional System Routes
+
+### Database storage report
+
+`GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
+for the operator or a current, bound Station Control caller acting for the
+operator on a personal Station. Station Control exposes the same read as
+`storage_report`. The **Database storage report** preview defaults to off.
+The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
+`previewId: "storage-report"` and the settings link. Callers without operator
+authority receive HTTP 403.
+
+The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
+`stores` and `largestSessions`. Inventory walks the Station home for regular
+`.sqlite` and `.db` files without following symlinks. Paths are relative to
+the Station home. A file from another product within the home is a footprint
+observation. The report makes no reclaimability claim. It never deletes a
+database or WAL.
+
+Each store reports `fileBytes` and `walBytes` from the file system. Where
+available, `pages.count × pages.size` measures the committed SQLite page
+image, which can differ from the main file size when SQLite has uncheckpointed
+WAL frames. `pages.freelistCount` counts free pages within that image.
+`largestTables` gives the five largest ordinary or shadow tables by occupied
+pages including indexes, with exact row counts. The scan uses zero-wait
+read-only connections on WAL files with existing sidecars and a bounded
+subprocess. Busy stores, rollback-mode files, missing sidecars, and unfinished
+detail scans can leave SQLite fields null. WAL reads can delay checkpoint
+progress during inspection.
+
+`largestSessions` ranks up to ten orchestration Session IDs by stored event
+payload bytes plus their stored out-of-line event content. The estimate
+excludes SQLite overhead, attachments and external engine data. A null value
+means the estimate is unavailable.
+
+`growth1DayBytes` and `growth7DaysBytes` compare the current file plus WAL
+size with the sample on the UTC date one or seven days earlier. Growth is
+null when the matching sample is absent and can be negative after storage
+shrinks. The Station records up to eight daily samples under
+`data/storage-report/` while the preview is enabled. Station checks for a
+missing sample after startup and hourly thereafter. Turning the preview off
+skips future samples and keeps the existing history. The only warnings are
+`size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
+
+The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
+conversation retention has created it. The largest Sessions estimate covers the
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
+
+The report and its sample history are excluded from Station telemetry and the
+downloadable diagnostics bundle.
+
 
 ### Get Runtime Info
 
@@ -7817,24 +7877,22 @@ observed login mechanism and the account in use. It requires `engine:login`,
 credential-management access or a verified operator. It returns no paths,
 commands, environment or CLI diagnostics.
 
-`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reads only the
-selected profile's provider quota. Omit the reference to inspect the connection's
-default account. This token-backed read requires `access:manage`; an engine-login
-grant alone does not admit it. The result is either normalized quota windows,
-plan, fetched time and provider exhaustion verdict, or an explicit unknown reason.
-Muse profiles always answer unknown: no Muse allowance shape has been observed
-to map.
-Both variants can include optional `metadata`: Codex identity/credits/model and
-reset-credit facts, Claude extra usage/spending/weekly breakdown/limit annotations, and bounded response-shape `capture`
-(source, credential storage kind, unmapped/excluded field paths, truncation). Windows optionally carry
-`durationSeconds`, `resetAfterSeconds`, `allowed`, `limitReached`, `model` and
-`meteredFeature`. Raw response values for unmapped fields are never returned;
-full quota metadata is not persisted; only bounded allowance observations are retained. See the [capture inventory](../guides/connections.md#sign-an-engine-profile-in-from-a-device)
-for scope and live-verification limits.
+`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reports allowance
+for the selected profile. Omit the reference for the connection's default
+account, even if a saved profile is active. The route requires `access:manage`.
+It returns quota windows reported by the selected account's Codex or Muse
+engine. When no official quota windows are available, it returns
+`status: unknown` with a reason and timestamp.
+The optional `history` contains bounded hourly observations for the selected
+profile. Its `status: unavailable` reports a persistence failure.
 
-The optional `history` contains bounded hourly allowance observations for the
-selected profile. `status: unavailable` reports persistence failure without
-making the live limits unreadable. Full metadata and identity remain live only.
+Claude and Codex account rows can include a `providerAllowance` object with an
+opaque account key, provider, notice, notice revision, and enabled state. The
+operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
+to `PUT /config/app` after reading the notice. Send `null` as the entry value
+to withdraw it. An agent cannot change these receipts. Both allowance routes
+consult the selected account's receipt before using an undocumented provider
+endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 an existing saved profile and `engine:login` or a verified operator. No default

@@ -1,6 +1,7 @@
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -388,7 +389,7 @@ describe('WorktreeProvisioningService', () => {
     expect(calls.map((call) => call.args.join(' '))).toEqual([
       `-C ${repoPath} status --porcelain`,
       `-C ${repoPath} rev-parse --verify --quiet refs/heads/${branch}`,
-      `-C ${repoPath} rev-parse --verify --end-of-options HEAD^{commit}`,
+      `-C ${repoPath} rev-parse --verify --quiet --end-of-options HEAD^{commit}`,
       `-C ${repoPath} worktree add -b ${branch} ${join(
         worktreeBaseDir,
         segment,
@@ -471,7 +472,9 @@ describe('WorktreeProvisioningService', () => {
           providerKind: 'codex',
           isolation: { mode: 'worktree', policy: { baseRef, worktreeBaseDir } },
         }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(
+        `Station could not resolve worktree base ${baseRef} to a Git commit.`,
+      );
       expect(existsSync(worktreeBaseDir)).toBe(false);
       expect(git(repoPath, ['worktree', 'list', '--porcelain'])).toBe(before);
       expect(
@@ -545,6 +548,116 @@ describe('WorktreeProvisioningService', () => {
       policy: 'cleanup',
       terminal_state: 'completed',
     });
+  });
+
+  test('cancellation during checkout removes the new worktree and branch', async () => {
+    const repoPath = createRepo();
+    const worktreeBaseDir = join(
+      repoPath,
+      '..',
+      `${basename(repoPath)}-cancelled`,
+    );
+    tmpRoots.push(worktreeBaseDir);
+    const head = git(repoPath, ['rev-parse', 'HEAD']);
+    const status = git(repoPath, ['status', '--porcelain']);
+    const worktrees = git(repoPath, ['worktree', 'list', '--porcelain']);
+    const branches = git(repoPath, ['branch', '--list']);
+    const cancel = new AbortController();
+    const stopped = new Error('Stopped during checkout');
+    const service = new WorktreeProvisioningService({
+      run: (args, options) => {
+        const run = runRealGit(args, options);
+        if (args.includes('worktree') && args.includes('add'))
+          cancel.abort(stopped);
+        return run;
+      },
+    });
+
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'cancel-during-checkout',
+        providerKind: 'codex',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir, cleanupOnCompletion: false },
+        },
+        signal: cancel.signal,
+      }),
+    ).rejects.toBe(stopped);
+
+    expect(readdirSync(worktreeBaseDir)).toEqual([]);
+    expect(git(repoPath, ['worktree', 'list', '--porcelain'])).toBe(worktrees);
+    expect(git(repoPath, ['branch', '--list'])).toBe(branches);
+    expect(git(repoPath, ['rev-parse', 'HEAD'])).toBe(head);
+    expect(git(repoPath, ['status', '--porcelain'])).toBe(status);
+  });
+
+  test('a resumed unstarted Session can adopt its clean registered checkout', async () => {
+    const repoPath = createRepo();
+    const worktreeBaseDir = join(
+      repoPath,
+      '..',
+      `${basename(repoPath)}-crash-adoption`,
+    );
+    tmpRoots.push(worktreeBaseDir);
+    const service = new WorktreeProvisioningService();
+    const request = {
+      repoPath,
+      threadId: 'reserved-session',
+      providerKind: 'codex' as const,
+      isolation: { mode: 'worktree' as const, policy: { worktreeBaseDir } },
+    };
+    const original = await service.provision(request);
+    if (!original) throw new Error('Expected a reserved worktree');
+    const branches = git(repoPath, ['branch', '--list']);
+
+    await expect(service.provision(request)).rejects.toThrow(
+      'Worktree branch already exists',
+    );
+    const adopted = await service.provision({
+      ...request,
+      adoptUnstartedWorktree: true,
+    });
+    expect(adopted).toMatchObject({
+      path: original.path,
+      branch: original.branch,
+      baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
+    });
+    expect(git(repoPath, ['branch', '--list'])).toBe(branches);
+    writeFileSync(join(original.path, 'operator-edit'), 'retain this');
+    await expect(
+      service.provision({ ...request, adoptUnstartedWorktree: true }),
+    ).rejects.toThrow('cannot be safely adopted');
+    expect(existsSync(join(original.path, 'operator-edit'))).toBe(true);
+  });
+
+  test('a failed abort cleanup keeps the cancellation reason and attaches the cleanup failure', async () => {
+    const repoPath = createRepo();
+    const worktreeBaseDir = join(repoPath, '..', `${basename(repoPath)}-leak`);
+    tmpRoots.push(worktreeBaseDir);
+    const cancel = new AbortController();
+    const reason = new Error('Stop');
+    const failure = new Error('Cannot remove worktree');
+    const service = new WorktreeProvisioningService({
+      async run(args, options) {
+        if (args.includes('worktree') && args.includes('remove')) throw failure;
+        const result = await runRealGit(args, options);
+        if (args.includes('worktree') && args.includes('add'))
+          cancel.abort(reason);
+        return result;
+      },
+    });
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'cancelled-session',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+        signal: cancel.signal,
+      }),
+    ).rejects.toBe(reason);
+    expect(reason.cause).toBe(failure);
   });
 
   test('preserves failed worktrees when policy requires it', async () => {

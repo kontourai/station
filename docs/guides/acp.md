@@ -72,6 +72,12 @@ even if its live probe is absent. This preserves its saved setup and authored
 Agent. Disabled connections must be enabled in their engine page. A generic
 `station acp commands` listing does not start or test a named engine.
 
+A warm background check gives session creation up to 30 seconds. When the
+engine is still running at the deadline, the first miss shows **Slow to answer**.
+A second consecutive miss makes it unavailable. A successful check clears the
+streak. An exit, closed connection, refusal, sign-in requirement, or missing
+command makes it unavailable on the first check.
+
 ## What is ACP?
 
 Station is a UI and session-management layer. It handles conversations, memory, tool approval, and streaming responses. ACP is the protocol that lets an external engine plug into all of that as an Agent app connection.

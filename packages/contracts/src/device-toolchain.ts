@@ -89,7 +89,13 @@ export type DevicePlatformReadinessReason =
   | 'xcode-missing'
   | 'android-sdk-missing'
   | 'adb-missing'
-  | 'emulator-missing';
+  | 'emulator-missing'
+  /** The SDK's Command-line Tools (avdmanager) are not installed. */
+  | 'android-cmdline-tools-missing'
+  /** No Java runtime for the SDK tools was found. */
+  | 'java-missing'
+  /** No ffmpeg for Android screenshots and video was found. */
+  | 'ffmpeg-missing';
 
 export interface DevicePlatformReadiness {
   platform: 'ios' | 'android';

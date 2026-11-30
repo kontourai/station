@@ -4380,6 +4380,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       : record.engineProcess?.exited() === true;
   }
 
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return this.sessions.get(threadId)?.currentPermissionMode === 'plan';
+  }
+
   /**
    * A task the engine started and has not reported an end for. Read from
    * the engine's own task frames, not the child-work registry, so a gap in

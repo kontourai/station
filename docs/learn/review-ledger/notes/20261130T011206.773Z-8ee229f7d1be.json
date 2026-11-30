@@ -1,0 +1,7 @@
+{
+  "revision": "83f4ff5cb0849aaa08212d003fed9c2a82412429",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/open-requests.ts"]}
+  ]
+}

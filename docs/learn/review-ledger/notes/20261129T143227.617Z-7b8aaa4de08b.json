@@ -1,0 +1,7 @@
+{
+  "revision": "1b5e32c238b9f518260e5911a151f1f35e7ded39",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked for conversation storage, retention, archive and deletion claims after #5705: settled conversations older than the retention window move to a local archive behind a default-off preview, reopen with their transcript, are never deleted without the person, and the preview limits (move budget, hot-only usage and drilldown reads) are stated. Nothing else this document says is affected.","inputs":["docs/user/settings.md"]}
+  ]
+}

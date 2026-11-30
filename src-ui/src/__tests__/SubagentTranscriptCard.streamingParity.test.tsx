@@ -409,7 +409,7 @@ describe('subagent card streaming parity', () => {
         within(card).getByText('Survey the decision records'),
       ).toBeTruthy();
       expect(within(card).getByText('Failed')).toBeTruthy();
-      expect(within(card).queryByText('claude-haiku-5')).toBeNull();
+      expect(within(card).queryByText('Haiku 5')).toBeNull();
       expect(within(card).getByText('30s')).toBeTruthy();
       expect(
         within(card).getByText(
@@ -419,7 +419,8 @@ describe('subagent card streaming parity', () => {
     }
     for (const card of [live, settled]) {
       fireEvent.click(within(card).getByRole('button', { expanded: false }));
-      expect(within(card).getByText('claude-haiku-5')).toBeTruthy();
+      // Named as the composer names it (modelIdentityLabel), not by raw id.
+      expect(within(card).getByText('Haiku 5')).toBeTruthy();
     }
     expect(live.textContent).toBe(settled.textContent);
   });

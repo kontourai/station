@@ -96,24 +96,36 @@ import {
   OPEN_CONNECTIONS_MODAL_EVENT,
 } from '../lib/connectionModalEvents';
 import { readRecentStations } from '../lib/stationSwitcher';
+import { clipboardAbsent, clipboardWrites } from './clipboard-stubs';
 
 test("the chooser's current Station says why its health check failed and when it ran", async () => {
   connectionStatus = 'error';
   connectionReason = 'timeout';
-  connectionFailureStreak = 3;
+  connectionFailureStreak = 1;
   connectionCheckedAt = Date.now() - 2 * 60_000;
   try {
     renderHeader();
-    // A failing chip is named for managing Stations, and still opens the chooser.
+    const writeText = clipboardWrites();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Manage Stations — Can't connect/ }),
+      screen.getByRole('button', { name: /^Manage Stations — Reconnecting/ }),
     );
     expect(
       await screen.findByRole('menuitemradio', {
-        name: /· no answer in time · checked 2m ago$/,
+        name: /· no answer in time · checked 2m ago · last connected/,
       }),
     ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Copy diagnostics' }),
+      );
+    });
+    expect(JSON.parse(writeText.mock.calls[0][0])).toEqual({
+      status: 'connecting',
+      reason: 'timeout',
+      checkedAt: new Date(connectionCheckedAt).toISOString(),
+    });
   } finally {
+    clipboardAbsent();
     connectionStatus = 'connected';
     connectionReason = null;
     connectionFailureStreak = 0;
@@ -420,7 +432,7 @@ describe('HeaderActions — self-describing connection surface', () => {
   // invariant here is about the states that still show text.
   test.each([
     ['connecting', null, 'Reconnecting'],
-    ['error', 'unreachable', "Can't connect"],
+    ['error', 'unreachable', 'Reconnecting'],
     ['error', 'authentication-failed', 'Pair'],
     // archive#4512: an identity mismatch is a host that answered, not one
     // that stopped answering — it gets its own remedy word, not the generic
@@ -501,7 +513,7 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     renderHeader();
     const button = document.querySelector<HTMLElement>('.app-toolbar__conn');
     // `connectionIndicatorLabel`'s own wording for the state, unchanged.
-    expect(button?.title).toBe("Manage Stations — Can't connect");
+    expect(button?.title).toBe('Manage Stations — Reconnecting');
   });
 
   test('hands the dot a distinct state, not just a different tooltip', () => {
@@ -525,7 +537,9 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     connectionStatus = 'error';
     connectionReason = 'unreachable';
     renderHeader();
-    expect(screen.getByTestId('connection-status').dataset.state).toBe('error');
+    expect(screen.getByTestId('connection-status').dataset.state).toBe(
+      'connecting',
+    );
     expect(
       screen.queryByRole('button', { name: /^Pair this device again/ }),
     ).toBeNull();

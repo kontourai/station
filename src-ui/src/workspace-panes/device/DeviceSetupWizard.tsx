@@ -49,6 +49,9 @@ const PLATFORM_COPY: Record<
     'android-sdk-missing': 'iOS support was not detected.',
     'adb-missing': 'iOS support was not detected.',
     'emulator-missing': 'iOS support was not detected.',
+    'android-cmdline-tools-missing': 'iOS support was not detected.',
+    'java-missing': 'iOS support was not detected.',
+    'ffmpeg-missing': 'iOS support was not detected.',
   },
   android: {
     ready: 'The Android SDK and Emulator are available.',
@@ -60,6 +63,12 @@ const PLATFORM_COPY: Record<
       "Android SDK Platform-Tools are missing. Install them in Android Studio's SDK Manager.",
     'emulator-missing':
       "The Android Emulator is missing. Install it in Android Studio's SDK Manager.",
+    'android-cmdline-tools-missing':
+      "Android SDK Command-line Tools are missing. Install them in Android Studio's SDK Manager.",
+    'java-missing':
+      'Java was not found. Install Android Studio, which includes Java, or set Java location in Settings › Advanced.',
+    'ffmpeg-missing':
+      'ffmpeg was not found, so Android screens cannot be shown. Install ffmpeg, then check again.',
   },
 };
 

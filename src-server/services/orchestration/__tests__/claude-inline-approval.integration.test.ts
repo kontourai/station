@@ -22,6 +22,7 @@ import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/to
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
+import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import {
   bindRuntimeLocalOperator,
   setRuntimeAuthenticatedRequestPrincipal,
@@ -157,6 +158,7 @@ describe('#2316 inline approval card → Claude adapter', () => {
     toolInput: Record<string, unknown> = { command: 'ls' },
     autoApprove: string[] = [],
     suggestions: import('@anthropic-ai/claude-agent-sdk').PermissionUpdate[] = [],
+    metadata?: Record<string, unknown>,
   ) {
     await service.dispatch(
       {
@@ -167,6 +169,7 @@ describe('#2316 inline approval card → Claude adapter', () => {
           ...(autoApprove.length
             ? { agent: { slug: 'question-agent', autoApprove } }
             : {}),
+          ...(metadata ? { metadata } : {}),
         },
       },
       { userId: 'owner-user' },
@@ -357,6 +360,80 @@ describe('#2316 inline approval card → Claude adapter', () => {
           ),
       ),
     ).resolves.toMatchObject({ status: 'approved' });
+  });
+
+  test("a delegated Session's approval request reaches the operator as a pending request, and the answer settles it", async () => {
+    // The context `delegate_task` derives under the default policy.
+    const delegation = createChildDelegationContext({
+      agentSlug: 'parent-agent',
+      conversationId: 'parent-conversation',
+      sessionId: 'parent-session',
+    });
+    expect(delegation).not.toHaveProperty('denyApprovals');
+    const { permission, opened } = await openBashRequest(
+      'Bash',
+      { command: 'ls' },
+      [],
+      [],
+      { delegation },
+    );
+    expect(
+      eventStore.readCurrentRequestEvent(opened.threadId, opened.requestId),
+    ).toMatchObject({ state: 'found', event: { method: 'request.opened' } });
+
+    await service.dispatch({
+      type: 'respondToRequest',
+      threadId: opened.threadId,
+      requestId: opened.requestId,
+      decision: 'accept',
+    });
+    await expect(permission).resolves.toMatchObject({
+      behavior: 'allow',
+      updatedInput: { command: 'ls' },
+    });
+  });
+
+  test('a delegated Session whose parent Agent sets denyApprovals is denied without asking anyone', async () => {
+    const delegation = createChildDelegationContext({
+      agentSlug: 'parent-agent',
+      conversationId: 'parent-conversation',
+      sessionId: 'parent-session',
+      spec: {
+        name: 'Parent',
+        prompt: 'Delegate',
+        delegation: { denyApprovals: true },
+      },
+    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: 'claude-inline',
+          provider: 'claude',
+          metadata: { delegation },
+        },
+      },
+      { userId: 'owner-user' },
+    );
+    const canUseTool = sessionCanUseTool();
+    if (typeof canUseTool !== 'function')
+      throw new Error('the Claude adapter did not hand the SDK canUseTool');
+    await expect(
+      canUseTool(
+        'Bash',
+        { command: 'ls' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'toolu-denied-1',
+          suggestions: [],
+        },
+      ),
+    ).resolves.toMatchObject({ behavior: 'deny' });
+    expect(
+      eventStore
+        .listEvents('claude-inline')
+        .some((persisted) => persisted.payload.method === 'request.opened'),
+    ).toBe(false);
   });
 
   test("#3483: only a person's accept admits the approved MCP call at a Station seam, once", async () => {

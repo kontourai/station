@@ -8,6 +8,7 @@ import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnec
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { useACPConnectionSetupOwner } from '../components/acp-connections/useACPConnectionSetupOwner';
 import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
+import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
 import {
@@ -205,7 +206,11 @@ function EngineAddCatalog({
               />
             }
             name={connection.name}
-            tag="Not connected yet"
+            tag={
+              connection.status === 'slow'
+                ? ACP_SLOW_LABEL
+                : 'Not connected yet'
+            }
             detail={
               connection.lastError
                 ? describeEngineProbeFailure(

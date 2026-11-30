@@ -38,6 +38,7 @@ import {
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
   type EnvironmentRef,
   EXECUTION_ENGINE_CHANGED_CODE,
   type ExecutionModelRequest,
@@ -78,6 +79,7 @@ import {
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
 } from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
@@ -102,6 +104,7 @@ import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { turnInterruptedContinueBoundaryId } from '@kontourai/station-shared/conversation-message';
 import {
   assertDelegationFileSizes,
@@ -212,9 +215,11 @@ import {
   type DelegationAttemptProjection,
 } from '../../services/orchestration/delegation-attempt-claim-store.js';
 import type { DelegationStagedFiles } from '../../services/orchestration/delegation-files.js';
-import type {
-  DelegationResultCanceller,
-  DelegationResultDelivery,
+import {
+  type DelegationResultArm,
+  type DelegationResultCanceller,
+  type DelegationResultDelivery,
+  readRemoteDelegatedSettlement,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { DispatchCwdAdmission } from '../../services/orchestration/dispatch-cwd-admission.js';
 import type { MemoryExhaustionContinuation } from '../../services/orchestration/memory-exhaustion-continuation.js';
@@ -265,6 +270,10 @@ import {
   type TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
+import {
+  WORKTREE_UNAVAILABLE_CODE,
+  WorktreeUnavailableError,
+} from '../../services/projects/worktree-provisioning-service.js';
 import { CLIENT_SESSION_ID_PATTERN } from '../../services/ssh/client-connection-presence.js';
 import {
   orchestrationStreamDuration,
@@ -462,6 +471,18 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegation_lineage_unavailable',
   'delegated_tool_blocked',
 ]);
+
+const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
+);
+
+function projectWorkspaceUnreachable(error: unknown): boolean {
+  const cause = error instanceof WorktreeUnavailableError ? error.cause : error;
+  return (
+    cause instanceof ProjectWorktreeDirectoryError &&
+    cause.reason === 'unreachable'
+  );
+}
 
 function delegationRefusal(c: Context, error: unknown): Response | undefined {
   const code = errorCode(error);
@@ -1379,6 +1400,7 @@ const delegatedTaskListQuerySchema = z.object({
 });
 
 const delegatedTaskQuerySchema = z.object({
+  includeSettlement: z.literal('1').optional(),
   environmentId: z.string().min(1).max(512).optional(),
 });
 
@@ -1471,6 +1493,7 @@ interface DelegateTaskRequest {
   createRequestCallerSessionId?: string;
   taskRoomAttachments?: ChatAttachmentInput[];
   delegatedAppearance?: { ownerId: string; parentSessionId: string };
+  delegationGrantParent?: import('../../security/confinement/delegation-grants.js').VerifiedDelegationGrantParent;
   stagedFiles?: DelegationStagedFiles;
   prompt: string;
   /** Human-authored room title, before the provider brief is appended. */
@@ -1989,7 +2012,7 @@ export function resolveDispatchActor(
 /**
  * #3158: record that the calling agent's conversation receives this child's
  * results. Only a context Station DERIVED from the station-control caller
- * (`caller-derived`) arms delivery, and only for a child this Station runs:
+ * (`caller-derived`) arms delivery:
  * the parent is the caller's own conversation, never an id the body or the
  * model named. Delivery acts exactly as this dispatch did: its user, its
  * owner attribution (`verified-bound` for a bound caller only, otherwise
@@ -2002,6 +2025,7 @@ function armDelegationResult(
   resolved: ResolvedRequestDelegation | undefined,
   dispatched: {
     handle: unknown;
+    remoteEnvironmentId?: string;
     actor: {
       userId: string;
       principal: PrincipalRef | undefined;
@@ -2016,7 +2040,10 @@ function armDelegationResult(
     authority.caller.conversationId ?? authority.caller.sessionId;
   if (resolved.context.parentConversationId !== callerConversationId) return;
   const { actor } = dispatched;
-  const child = localDelegatedChild(dispatched.handle);
+  const child = delegatedChild(
+    dispatched.handle,
+    dispatched.remoteEnvironmentId,
+  );
   if (!child || !actor.ownerAttribution) return;
   delivery.arm({
     ...child,
@@ -2030,15 +2057,18 @@ function armDelegationResult(
 }
 
 /**
- * The child a dispatch started on THIS Station, read from the route's
- * dispatch result. `delegateTask` is typed `unknown` at this seam because its
- * Task-room callers return only `{ sessionId }`; anything that is not a
- * current-environment handle with string identities is not armed.
+ * Read the child identities from the dispatch receipt. The selected saved
+ * Environment belongs to this Station, even if its receiver reports itself
+ * as the current Environment.
  */
-function localDelegatedChild(
+function delegatedChild(
   handle: unknown,
+  remoteEnvironmentId?: string,
 ):
-  | { childConversationId: string; taskId: string; childAgent?: string }
+  | Pick<
+      DelegationResultArm,
+      'childConversationId' | 'taskId' | 'childAgent' | 'remoteEnvironmentId'
+    >
   | undefined {
   if (!handle || typeof handle !== 'object') return undefined;
   const { conversationId, taskId, environment, target } = handle as Record<
@@ -2050,7 +2080,7 @@ function localDelegatedChild(
       ? (environment as { kind?: unknown }).kind
       : undefined;
   if (
-    environmentKind !== 'current' ||
+    (!remoteEnvironmentId && environmentKind !== 'current') ||
     typeof conversationId !== 'string' ||
     typeof taskId !== 'string'
   )
@@ -2060,8 +2090,11 @@ function localDelegatedChild(
       ? (target as { id?: unknown }).id
       : undefined;
   return {
-    childConversationId: conversationId,
+    childConversationId: remoteEnvironmentId
+      ? JSON.stringify(['remote', remoteEnvironmentId, conversationId])
+      : conversationId,
     taskId,
+    ...(remoteEnvironmentId ? { remoteEnvironmentId } : {}),
     ...(typeof agent === 'string' ? { childAgent: agent } : {}),
   };
 }
@@ -2113,18 +2146,36 @@ function recordDelegationResultRead(
   c: Context,
   delivery: Pick<DelegationResultDelivery, 'recordRead'> | undefined,
   snapshot: unknown,
+  remoteEnvironmentId?: string,
 ): void {
   if (!delivery) return;
   const authority = stationControlRequestAuthority(c.req.raw);
   if (authority?.kind !== 'caller') return;
-  const read = snapshot as { conversationId?: unknown; status?: unknown };
+  if (!snapshot || typeof snapshot !== 'object') return;
+  const read = snapshot as {
+    conversationId?: unknown;
+    status?: unknown;
+    taskId?: unknown;
+    currentSessionId?: unknown;
+  };
   if (
     typeof read?.conversationId !== 'string' ||
     typeof read.status !== 'string'
   )
     return;
+  if (remoteEnvironmentId && typeof read.currentSessionId !== 'string') return;
   delivery.recordRead({
-    taskReference: read.conversationId,
+    taskReference:
+      remoteEnvironmentId && typeof read.taskId === 'string'
+        ? read.taskId
+        : read.conversationId,
+    ...(remoteEnvironmentId && typeof read.currentSessionId === 'string'
+      ? {
+          remoteEnvironmentId,
+          remoteSessionId: read.currentSessionId,
+          remoteSettlement: readRemoteDelegatedSettlement(snapshot),
+        }
+      : {}),
     readerConversationId:
       authority.caller.conversationId ?? authority.caller.sessionId,
     status: read.status,
@@ -2197,7 +2248,12 @@ export function createOrchestrationRoutes(
      * dispatch is refused.
      */
     stationControlDispatchScope?: StationControlDispatchScope;
-    delegateTask?: (input: DelegateTaskRequest) => Promise<unknown>;
+    delegateTask?: (
+      input: DelegateTaskRequest & {
+        onLocalStartPending?: (handle: unknown) => void;
+        onLocalStartRefused?: (sessionId: string, reason: string) => void;
+      },
+    ) => Promise<unknown>;
     taskRoomWork?: {
       resolveAttachments?(input: {
         taskId: string;
@@ -2449,7 +2505,8 @@ export function createOrchestrationRoutes(
       | 'beginCancel'
       | 'settleCancellation'
       | 'reopenCancellation'
-    >;
+    > &
+      Partial<Pick<DelegationResultDelivery, 'recordStartFailure'>>;
     /**
      * archive#4075 stage 2: DEPRECATED legacy test-only escape hatch. Never
      * wired by production runtime composition (production sets
@@ -3749,9 +3806,7 @@ export function createOrchestrationRoutes(
         );
       // A stalled/unreachable server-side mount is temporary infrastructure
       // unavailability, not malformed client input (archive#2552).
-      const unreachableWorkspace =
-        error instanceof ProjectWorktreeDirectoryError &&
-        error.reason === 'unreachable';
+      const unreachableWorkspace = projectWorkspaceUnreachable(error);
       // This attempt provably sent no files. Release only its lease in case
       // the winner is still sending a shared stage under the same key.
       if (
@@ -5017,6 +5072,29 @@ export function createOrchestrationRoutes(
           parentSessionId: caller.sessionId,
         };
       }
+      const grantParent =
+        caller?.principal?.elevationEligible &&
+        caller.assurance === 'bound' &&
+        caller.principal.id === userId &&
+        connectedAccountOwnerIdForTurnAccount(caller.principal.id) &&
+        !tenantExecutionContextForRequest(c.req.raw) &&
+        resolvedDelegation?.provenance === 'caller-derived' &&
+        delegation?.depth === 1 &&
+        delegation.parentSessionId === caller.sessionId &&
+        delegation.parentConversationId &&
+        body.target.environment?.kind === 'current' &&
+        body.target.workspace?.kind === 'project' &&
+        !body.taskRoomRequest &&
+        !('sessionId' in body && body.sessionId)
+          ? {
+              sessionId: caller.sessionId,
+              conversationId: delegation.parentConversationId,
+              projectSlug:
+                deps.stationControlDispatchScope?.ownProjectSlug(caller),
+              credentialCurrent: () =>
+                deps.isRequestPrincipalCurrent?.(c.req.raw) === true,
+            }
+          : undefined;
       const delegate = deps.delegateTask;
       const roomRequest = body.taskRoomRequest;
       if (roomRequest && body.clientTurnId !== roomRequest.operationId)
@@ -5030,6 +5108,16 @@ export function createOrchestrationRoutes(
         );
       let roomAttachments: ChatAttachmentInput[] | undefined;
       let releaseRoomRequestPublication: (() => void) | undefined;
+      const armChild = (handle: unknown) =>
+        bestEffortDelegationResult(deps.logger, 'arm', () =>
+          armDelegationResult(c, deps.delegationResults, resolvedDelegation, {
+            handle,
+            ...(body.target.environment?.kind === 'saved'
+              ? { remoteEnvironmentId: body.target.environment.id }
+              : {}),
+            actor: { userId, principal, ownerAttribution },
+          }),
+        );
       const dispatch = async (
         sessionId: string | undefined = sessionGroupAdmission?.sessionId,
         recheck?: () => Promise<void>,
@@ -5045,8 +5133,26 @@ export function createOrchestrationRoutes(
         return delegate({
           ...request,
           ...(sessionGroupAdmission ? { sessionGroupAdmission } : {}),
+          ...(!roomRequest &&
+          body.target.environment?.kind !== 'saved' &&
+          resolvedDelegation?.provenance === 'caller-derived' &&
+          deps.delegationResults
+            ? {
+                onLocalStartPending: armChild,
+                onLocalStartRefused: (sessionId: string, reason: string) =>
+                  bestEffortDelegationResult(deps.logger, 'arm', () =>
+                    deps.delegationResults?.recordStartFailure?.(
+                      sessionId,
+                      reason,
+                    ),
+                  ),
+              }
+            : {}),
           createRequestIntent: body,
           ...(delegatedAppearance ? { delegatedAppearance } : {}),
+          ...(grantParent && !sessionId
+            ? { delegationGrantParent: grantParent }
+            : {}),
           createRequestCallerSessionId: await createRequestCallerSession(
             c.req.raw,
           ),
@@ -5266,12 +5372,7 @@ export function createOrchestrationRoutes(
         }
       }
       const data = await dispatch();
-      bestEffortDelegationResult(deps.logger, 'arm', () =>
-        armDelegationResult(c, deps.delegationResults, resolvedDelegation, {
-          handle: data,
-          actor: { userId, principal, ownerAttribution },
-        }),
-      );
+      armChild(data);
       return c.json({ success: true, data });
     } catch (error) {
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
@@ -5305,6 +5406,18 @@ export function createOrchestrationRoutes(
           },
           429,
         );
+      if (errorCode(error) === RESOURCE_ENGINE_START_CAPACITY_CODE) {
+        return c.json(
+          {
+            success: false,
+            error:
+              'Another engine is already starting. Try again after it settles.',
+            code: RESOURCE_ENGINE_START_CAPACITY_CODE,
+            ...providerFailure('busy', 'refused'),
+          },
+          503,
+        );
+      }
       const refused =
         delegationRefusal(c, error) ?? dispatchCwdRefusalFor(c, error);
       if (refused) return refused;
@@ -5416,13 +5529,16 @@ export function createOrchestrationRoutes(
           },
           403,
         );
-      // The caller's stated engine no longer holds: a conflict with the
-      // current binding, carrying its code so a delegating caller can tell it
-      // from malformed input. Nothing was started.
-      if (wrappedCode === EXECUTION_ENGINE_CHANGED_CODE)
+      if (
+        wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
+        wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
+        wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
+        (wrappedCode !== undefined &&
+          continuationWorkspaceCodes.has(wrappedCode))
+      )
         return c.json(
           { success: false, error: errorMessage(error), code: wrappedCode },
-          409,
+          projectWorkspaceUnreachable(error) ? 503 : 409,
         );
       return c.json(
         {
@@ -5833,6 +5949,7 @@ export function createOrchestrationRoutes(
     }
     const parsed = delegatedTaskQuerySchema.safeParse({
       environmentId: c.req.query('environmentId'),
+      includeSettlement: c.req.query('includeSettlement'),
     });
     if (!parsed.success) {
       return c.json(
@@ -5851,26 +5968,45 @@ export function createOrchestrationRoutes(
     try {
       const data = await deps.observeDelegatedTask({
         ...parsed.data,
+        ...(parsed.data.environmentId &&
+        stationControlRequestAuthority(c.req.raw)?.kind === 'caller'
+          ? { includeSettlement: '1' as const }
+          : {}),
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
       // #3158: the parent read its own child at rest; that result is not
-      // delivered to it again. Only for a task this Station serves.
-      if (parsed.data.environmentId === undefined)
+      // delivered to it again. Background observations do not consume it.
+      if (!parsed.data.includeSettlement)
         bestEffortDelegationResult(deps.logger, 'read', () =>
-          recordDelegationResultRead(c, deps.delegationResults, data),
+          recordDelegationResultRead(
+            c,
+            deps.delegationResults,
+            data,
+            parsed.data.environmentId,
+          ),
         );
       // Only for a task this Station serves: a forwarded read carries the
       // serving Station's own answer about this Station's credential.
+      let visible = data;
+      if (
+        !parsed.data.includeSettlement &&
+        data &&
+        typeof data === 'object' &&
+        'resultSettlement' in data
+      ) {
+        const { resultSettlement: _resultSettlement, ...snapshot } = data;
+        visible = snapshot;
+      }
       return c.json({
         success: true,
         data:
           parsed.data.environmentId === undefined &&
           deps.callerMayAnswerDelegatedRequest
-            ? withCallerCanRespond(data, (taskId, requestType) =>
+            ? withCallerCanRespond(visible, (taskId, requestType) =>
                 deps.callerMayAnswerDelegatedRequest!(c, taskId, requestType),
               )
-            : data,
+            : visible,
       });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
@@ -6161,9 +6297,17 @@ export function createOrchestrationRoutes(
             },
             403,
           );
-        // `delegatedInputAnswers`: a bound answer whose request is gone or
-        // replaced, or a Station that cannot bind one. Closed codes only.
         const bindingCode = errorCode(error);
+        if (
+          bindingCode === WORKTREE_UNAVAILABLE_CODE ||
+          (bindingCode !== undefined &&
+            continuationWorkspaceCodes.has(bindingCode))
+        )
+          return c.json(
+            { success: false, error: errorMessage(error), code: bindingCode },
+            409,
+          );
+        // A delegated input answer must still address the same live request.
         if (bindingCode === 'input_binding_model_change')
           return c.json(
             { success: false, error: errorMessage(error), code: bindingCode },

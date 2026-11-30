@@ -18,9 +18,11 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page viewport is shared by every viewer; each viewer's fit and zoom are local |
 | [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview |
 | [custom-appearance](./custom-appearance.md) | current | A person's own palette and CSS; agents propose, the person previews and keeps |
+| [delegation-grants](./delegation-grants.md) | current | Operator-controlled access for delegated sessions |
 | [device-agent-control](./device-agent-control.md) | current | Bound agents control host-qualified device live surfaces through the shared lease |
 | [ended-task-resume](./ended-task-resume.md) | current | Resuming ended tracker-backed Tasks after GitHub follow-ups |
 | [engine-credential-provider](./engine-credential-provider.md) | current | Issue engine credentials only through a typed, scoped, reviewed provider |
+| [engine-workload-memory-on-macos](./engine-workload-memory-on-macos.md) | current | Best-effort engine memory recycling on macOS |
 | [first-release-ui](./first-release-ui.md) | current | Station's first-release screens follow one agreed structure and one user vocabulary |
 | [html-replies](./html-replies.md) | current | Contain agent-authored HTML in a page-only sandbox |
 | [managed-policy](./managed-policy.md) | current | A machine-level managed policy that Station loads at startup and fails closed on |
@@ -29,6 +31,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [personal-coordinator-session](./personal-coordinator-session.md) | current | One coordinator Session per person, woken from delivered attention notifications through the conversation inbox |
 | [process-supervisor](./process-supervisor.md) | current | Station process ownership and the process supervisor |
 | [project-room-realtime](./project-room-realtime.md) | current | Keep Room durability independent of realtime transport and harden SSE first |
+| [provider-honesty](./provider-honesty.md) | current | Identify as Station and use official provider interfaces |
 | [pull-request-agent-feedback](./pull-request-agent-feedback.md) | current | Forge feedback goes to the agent that owns the pull request |
 | [pull-request-guide-generation](./pull-request-guide-generation.md) | current | Generate shared pull request guides without model execution tools |
 | [rc-promotion-provenance](./rc-promotion-provenance.md) | current | Release-candidate archive identity and producer provenance |

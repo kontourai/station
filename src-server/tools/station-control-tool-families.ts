@@ -192,6 +192,7 @@ export const STATION_TOOL_FAMILY_MEMBERS = {
     'propose_automation_source',
     'read_logs',
     'read_monitoring_events',
+    'storage_report',
     'system_status',
     'terminal_read',
     'terminal_run',

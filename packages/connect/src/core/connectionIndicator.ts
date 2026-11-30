@@ -113,6 +113,13 @@ export function connectionIndicatorState(input: {
   ) {
     return 'busy';
   }
+  if (
+    input.status === 'error' &&
+    (input.reason === 'timeout' || input.reason === 'unreachable') &&
+    (input.failureStreak ?? 0) < 3
+  ) {
+    return 'connecting';
+  }
   return input.status === 'error' && input.reason === 'authentication-failed'
     ? 'needs-credential'
     : input.status;

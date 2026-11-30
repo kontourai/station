@@ -6,7 +6,7 @@ import {
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { nextTabIndex } from '../../utils/tab-navigation';
+import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 /** How long a dismissed row stays undoable before it commits. */
 const UNDO_WINDOW_MS = 4000;
@@ -32,7 +32,6 @@ import { AttentionHistoryItem } from '../attention/AttentionHistoryItem';
 import { Button } from '../Button';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { DecisionError } from './DecisionError';
 import { useInboxContext } from './inboxContext';
 import { NotificationHistoryItem } from './NotificationHistoryItem';
@@ -191,7 +190,6 @@ export function NotificationHistory({
   // #4404 (A43): a phone gets a bottom sheet over a dimmed page, exposed as
   // a dialog, instead of a cramped popover over the page's own controls.
   const isSheet = useIsMobile();
-  const sheetGestures = useSheetGesturesPreview();
   useClickOutside(isOpen && !isSheet, dropdownRef, onClose);
   // Portalled to the document, so the popover is no longer next to its trigger
   // in tab order; move focus in on open and hand it back on close.
@@ -459,7 +457,7 @@ export function NotificationHistory({
         </div>
       </div>
       {itemCount === 0 ? (
-        <div className="notification-history__content">
+        <div className="notification-history__content notification-history__content--state">
           {listsLoading ? (
             <SkeletonList count={3} label="Loading notifications" />
           ) : listsError ? (
@@ -490,16 +488,30 @@ export function NotificationHistory({
         </div>
       ) : (
         <>
-          <InboxTabs
-            tab={tab}
-            onChange={setChosenTab}
-            attentionBadge={attentionCount}
+          {/* The attention count is `attentionCountLabel`'s output: the
+              badge's own number, or "shown of total" when the row budget
+              bites (archive#3222). */}
+          <Tabs
+            id="notification-history"
+            className="notification-history__tabs"
+            aria-label="Notification lists"
+            fill
+            activation="automatic"
+            activeKey={tab}
+            onSelect={(key) => setChosenTab(key as InboxTab)}
+            items={INBOX_TABS.map(({ id, label }) => ({
+              key: id,
+              label,
+              ...(id === 'attention' && attentionCount
+                ? { count: attentionCount }
+                : {}),
+            }))}
           />
           <div
             className="notification-history__content"
             role="tabpanel"
-            id={`notification-history-panel-${tab}`}
-            aria-labelledby={`notification-history-tab-${tab}`}
+            id={tabPanelElementId('notification-history', tab)}
+            aria-labelledby={tabElementId('notification-history', tab)}
           >
             {tab === 'attention' ? attentionPanel : activityPanel}
           </div>
@@ -514,7 +526,7 @@ export function NotificationHistory({
         ariaLabelledBy="notification-history-title"
         layer="dialog"
         overlayClassName="notification-history-overlay"
-        panelClassName={`notification-history notification-history--sheet${sheetGestures ? ' notification-history--with-handle' : ''}`}
+        panelClassName="notification-history notification-history--sheet notification-history--with-handle"
       >
         <div
           className="notification-history__sheet-content"
@@ -540,71 +552,6 @@ const INBOX_TABS: { id: InboxTab; label: string }[] = [
   { id: 'attention', label: 'Needs attention' },
   { id: 'activity', label: 'Activity' },
 ];
-
-/**
- * A two-tab strip with roving arrow-key focus (WAI-ARIA tabs pattern). The
- * attention tab's chip is `attentionCountLabel`'s output — the badge's own
- * number, or "shown of total" when the row budget bites (archive#3222) — so
- * the tab carries what the old section heading did.
- */
-function InboxTabs({
-  tab,
-  onChange,
-  attentionBadge,
-}: {
-  tab: InboxTab;
-  onChange: (tab: InboxTab) => void;
-  attentionBadge: string | null;
-}) {
-  return (
-    <div
-      className="notification-history__tabs"
-      role="tablist"
-      aria-label="Notification lists"
-    >
-      {INBOX_TABS.map(({ id, label }, index) => {
-        const selected = id === tab;
-        return (
-          <button
-            key={id}
-            id={`notification-history-tab-${id}`}
-            type="button"
-            role="tab"
-            className="notification-history__tab"
-            aria-selected={selected}
-            aria-controls={`notification-history-panel-${id}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(id)}
-            onKeyDown={(event) => {
-              const nextIndex = nextTabIndex(
-                index,
-                INBOX_TABS.length,
-                event.key,
-              );
-              if (nextIndex === null) return;
-              event.preventDefault();
-              const next = INBOX_TABS[nextIndex];
-              onChange(next.id);
-              document
-                .getElementById(`notification-history-tab-${next.id}`)
-                ?.focus();
-            }}
-          >
-            {label}
-            {id === 'attention' && attentionBadge && (
-              <>
-                {' '}
-                <span className="notification-history__tab-count">
-                  {attentionBadge}
-                </span>
-              </>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function useClickOutside(
   isOpen: boolean,

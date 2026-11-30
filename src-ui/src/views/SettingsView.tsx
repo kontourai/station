@@ -7,7 +7,6 @@ import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-c
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
-import { useTelemetryNotice } from '../hooks/useTelemetryNotice';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
@@ -79,6 +78,7 @@ import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
+import { DelegationGrantSettings } from './settings/DelegationGrantSettings';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
 import { downloadDiagnosticsBundle } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
@@ -104,6 +104,7 @@ import { SettingsPageRow as PageRow } from './settings/SettingsPageRow';
 import { SettingsSection as Section } from './settings/SettingsSection';
 import { StationConfigSection } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
+import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
 import {
   formatSettingsMessage,
@@ -271,9 +272,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Query dedupes on its key so there is one request, not two answers.
   const telemetryDisclosure = useUsageTelemetryDisclosureState();
   const telemetryStatus = useTelemetryStatus();
-  const telemetryNotice = useTelemetryNotice(
-    !!telemetryStatus.data?.liteInventoryRevision,
-  );
   const [telemetryConsentRevision, setTelemetryConsentRevision] = useState<
     string | null
   >(null);
@@ -715,7 +713,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const saveConfig = async () => {
-    const recordSharingNotice = telemetryNotice.prepareShown();
     if (!isValid || saveInFlightRef.current) return;
     const changed = Object.fromEntries(
       Object.keys({ ...savedConfig, ...config })
@@ -869,7 +866,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   ),
                 );
               }
-              await recordSharingNotice?.().catch(() => {});
             } finally {
               if (telemetryTier) {
                 void invalidate(['telemetry-status']);
@@ -1284,6 +1280,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   workload-budget-settings Feature Preview; workloads Station
                   couldn't stop show either way. */}
                     <WorkloadBudgetSettings />
+                    <DelegationGrantSettings />
                   </EnvironmentStatus>
                 )}
 
@@ -1329,8 +1326,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         void invalidate(['usage-telemetry-disclosure'])
                       }
                       telemetryCounts={telemetryStatus.data?.liteInventory}
-                      telemetryNoticeRef={telemetryNotice.element}
-                      telemetryNoticeError={telemetryNotice.isError}
                       onTelemetryDetailedIntent={(publisher) => {
                         setTelemetryConsentPublishers((current) =>
                           publisher
@@ -1403,6 +1398,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     title="Diagnostics"
                     id="section-diagnostics"
                   >
+                    {isOperator && (
+                      <StorageReportPanel apiBase={currentApiBase} />
+                    )}
                     <PageRow
                       {...settingsRow('diagnostics-bundle')}
                       description="Redacted health, configuration, and recent logs when logging is enabled."
