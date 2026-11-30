@@ -618,10 +618,10 @@ describe('CodexAdapter', () => {
     const processFactory = vi.fn(() => processes.shift()!);
     const adapter = new CodexAdapter({
       processFactory,
-      getAppHomeEnv: vi.fn(async (ref) =>
+      getAppHomeEnv: vi.fn(async (ref: string | null = 'profile-a') =>
         ref
           ? { env: { CODEX_HOME: `/profiles/${ref}` }, profileRef: ref }
-          : undefined,
+          : { profileRef: null },
       ),
     });
     const respond = async (process: FakeCodexProcess, usedPercent: number) => {
@@ -634,13 +634,15 @@ describe('CodexAdapter', () => {
     };
     const first = adapter.readQuotaSnapshot({
       connectionId: 'codex',
-      credentialProfileRef: 'profile-a',
     });
     await respond(profileA, 10);
     await expect(first).resolves.toMatchObject({
       snapshot: { accountScope: 'profile', windows: [{ usedPercent: 10 }] },
     });
-    const globalRead = adapter.readQuotaSnapshot({ connectionId: 'codex' });
+    const globalRead = adapter.readQuotaSnapshot({
+      connectionId: 'codex',
+      credentialProfileRef: null,
+    });
     await respond(global, 20);
     await expect(globalRead).resolves.toMatchObject({
       snapshot: { accountScope: 'global', windows: [{ usedPercent: 20 }] },
@@ -946,7 +948,7 @@ describe('CodexAdapter', () => {
       processFactory: () => processes.shift()!,
       getAppHomeEnv: vi.fn(async () => ({
         env: { CODEX_HOME: '/profiles/canary' },
-        profileRef: null,
+        profileRef: 'canary',
       })),
     });
     await startQuotaSession({
@@ -6372,7 +6374,7 @@ describe('CodexAdapter', () => {
 
     test('uses the server-only credential profile ref for app-home lookup without emitting it in canonical events', async () => {
       processHandle = new FakeCodexProcess();
-      const getAppHomeEnv = vi.fn(async (ref?: string) => {
+      const getAppHomeEnv = vi.fn(async (ref?: string | null) => {
         expect(ref).toBe('canary-profile-ref');
         return {
           env: { CODEX_HOME: '/private/station/canary-profile-home' },
@@ -6511,7 +6513,7 @@ describe('CodexAdapter', () => {
       const token = 'opaque-session-token';
       const adapter = new CodexAdapter({
         processFactory,
-        getAppHomeEnv: async (requestedRef?: string) => {
+        getAppHomeEnv: async (requestedRef?: string | null) => {
           expect(requestedRef).toBe(profileRef);
           return {
             env: { CODEX_HOME: profileHome },
@@ -6859,7 +6861,7 @@ describe('CodexAdapter', () => {
         processFactory,
         getAppHomeEnv: async () => ({
           env: { CODEX_HOME: '/profiles/a' },
-          profileRef: null,
+          profileRef: 'a',
         }),
         getConnectionEnv: async () => ({
           ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318',

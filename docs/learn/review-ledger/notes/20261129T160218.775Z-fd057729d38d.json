@@ -1,0 +1,7 @@
+{
+  "revision": "e5444ea2f87e9c1ee59537b22f818855a2af780a",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked after merging main and regenerating the shipped Station Docs bundle; no documented behavior changed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

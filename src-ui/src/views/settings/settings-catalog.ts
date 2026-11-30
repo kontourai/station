@@ -350,6 +350,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalStationRoutesEnabled'],
   },
   {
+    id: 'experimental-station-updates',
+    title: 'Station updates preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['updates', 'release notes'],
+    configKeys: ['experimentalStationUpdatesEnabled'],
+  },
+  {
     id: 'experimental-sheet-gestures',
     title: 'Swipe actions preview',
     section: 'developer-tools',
@@ -491,6 +499,20 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
+  },
+  {
+    id: 'android-sdk-location',
+    title: 'Android SDK location',
+    section: 'host-runtime',
+    keywords: ['android sdk android_home emulator adb avd path'],
+    configKeys: ['androidSdkPath'],
+  },
+  {
+    id: 'java-location',
+    title: 'Java location',
+    section: 'host-runtime',
+    keywords: ['java jdk java_home android avdmanager emulator'],
+    configKeys: ['javaHomePath'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All

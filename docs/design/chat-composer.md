@@ -136,6 +136,24 @@ A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
 appears there. Read-only records keep their existing limits.
+Instructions sent to that child are user messages in its transcript, not a
+separate list: the instruction panel publishes Station's recorded
+instructions and the one this device is sending
+(`components/chat/childInstructionTimeline.ts`), and the transcript places
+them. Engine transcripts carry no times, so a prompt the engine recorded with
+the same text (Codex records a steer as the child's prompt) is the one proven
+position. In recorded order, each instruction that was not refused claims the
+first later such prompt and is drawn there once, in place of the engine's
+copy; the child's task (the first prompt of a transcript read from its start)
+is never claimed. An unclaimed instruction goes just before the next claimed
+one, or after the last message. Each row carries the shared delivery note
+(delivered, Not sent, May have reached the agent; the one being sent offers
+Check and Discard) and names its sender or app only where they are not this
+viewer on this app. Station pages instructions from the first one sent, so
+**Show later instructions** sits after the transcript. A failed read of them
+keeps its Retry beside the composer. A parent card's expanded subagent, which
+has no transcript beside it, keeps the attributed **Station instructions to**
+list.
 While a child covers its parent, the parent retains its draft but publishes no
 header controls or active-reader shortcuts.
 
@@ -184,7 +202,7 @@ beneath it. Other drafts put the selected Project in **What would you like to do
 and keep **No project** available. Compact Home drafts shorten the message box.
 
 On the current Station, **Create project** in the Project picker opens the
-standard Project form with **Blank workspace** selected. After creation, the draft
+standard Project form with **Start empty** selected. After creation, the draft
 selects that Project and keeps its message and attachments. Canceling keeps the
 previous Project. A draft targeting another Station uses that Station's existing
 Project list.
@@ -222,7 +240,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   the dock to its toolbar, since there is no chat behind it; a draft someone
   asked for (New chat, a Project or plugin request) dismisses as before, back
   to the dock's own draft with its text kept. A chat that was picked but
-  could not be opened keeps its recovery prompt in its place. A phone (which
+  could not be opened keeps its recovery prompt in its place, and a session
+  a link names (a notification, or an older Activity link) opens its reader:
+  the dock does not open its own draft while that session is on its way in.
+  A phone (which
   shows its Chats list) and a full-screen layout keep their own no-chat
   state, and with no Agents the card remains and says so
   ([`ChatDock`](../../src-ui/src/components/chat-dock/ChatDock.tsx),
@@ -250,7 +271,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Covered chat.** It stays mounted, hidden and inert, takes no dropped files
   (the whole draft takes them), and does not count as on screen for turn
   notifications.
-- **Focus.** Dismissal returns focus to the control that opened the draft,
+- **Focus.** A plain New chat draft on desktop normally focuses its input.
+  If a menu already holds focus, this autofocus leaves it there instead, including
+  when revealing the dock mounts its resting draft. Dismissal returns focus to
+  the control that opened the draft,
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
@@ -292,8 +316,10 @@ Send starts a fresh Session with recent authorized conversation text and the
 draft as its first message. The selected connection and source Session are
 checked again at dispatch. Busy or queued work is resolved before switching.
 A refused send leaves the draft and attachments in the composer. If delivery is
-unconfirmed, **Retry Send** uses the same request. After reload, **Check status**
-looks up that attempt before offering a retry. Station retains the exact request
+unconfirmed, **Retry Send** uses the same request. After reload, Station
+automatically checks that attempt in the background before offering **Retry Send**
+or **Withdraw Send**, falling back to **Check status** only if background checks
+cannot confirm it. Station retains the exact request
 in browser storage under the verified Station and person. If the retained
 request expires before Station reserves it, **Withdraw Send** fences that request
 and leaves the draft in the composer.
@@ -539,6 +565,20 @@ captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
 promoting this preview.
 
+The shared [start composer](../../src-ui/src/components/chat-start/StartComposer.tsx)
+fits compact drafts to their content, with a 44px minimum and a five-line cap;
+longer drafts scroll inside the field. Width changes and font loading refit the
+draft without resetting its text, selection or focus. Supporting browsers use
+native content sizing; other engines retain the measured textarea fitter with
+width and font lifecycle observation. The full-size composer keeps its existing
+resizable editor. Browser resize coverage lives in
+[`task-first-home.spec.ts`](../../tests/task-first-home.spec.ts); the simulated
+fallback cases do not establish physical-device or native-shell qualification.
+An open initial Task draft stays visible when the dock enters phone layout;
+explicitly opening Chats still shows Inbox, and New chat returns to the kept
+draft. Clearing or editing a manually enlarged compact field resumes content
+sizing; the full-size editor keeps its manual size.
+
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.
 Files & connections holds source controls and the **Where Agent work starts**
@@ -607,8 +647,8 @@ opens a point-anchored row menu (Pin to top / Unpin, View details, Copy
 chat/session/task ID, and triage actions), mobile selection adds Pin/Unpin and
 single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
 inbox (waking a snoozed row on pin and preserving folded families and attention
-counts). Mark done is one
-verb over three records: with Open and Settled inbox enabled it settles an
+counts). Settling a pinned conversation moves it to Settled, and reopening
+it returns it to Pinned. Mark done is one verb over three records: with Open and Settled inbox enabled it settles an
 eligible conversation (the person's resolution, across devices) and hides a
 third-party Session per person on the host; otherwise, and for work still
 running or waiting on the person, it dismisses on this device. None of them
@@ -1099,7 +1139,10 @@ without the directory retain the explicitly labelled loaded-window map.
   the latest; if focus was on it or the steps, focus moves to the transcript.
   This explicit request overrides earlier momentum and row-anchor restorations.
   Fresh wheel, touch, scrollbar or keyboard input interrupts its short glide;
-  Reduced motion returns to the latest immediately.
+  Reduced motion returns to the latest immediately. Before either starts, the
+  scroll control leaves and the composer settles its reserved space, so that
+  removing the control does not resize the transcript during the glide or
+  move it back when the glide finishes.
 
 History replay has its own timeline and shows no rail.
 

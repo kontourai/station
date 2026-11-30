@@ -1,4 +1,7 @@
-import { childWorkKindOf } from '@kontourai/station-contracts/child-work';
+import {
+  type ChildWorkItem,
+  childWorkKindOf,
+} from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,6 +76,7 @@ import {
   workCountLabel,
 } from './agents/childWorkSelectors';
 import { withReportedChildWork } from './agents/reportedChildWork';
+import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
 
 /**
@@ -449,6 +453,26 @@ export function AgentsWorkspacePane({
 
   const openSession = (threadId: string) =>
     showSurface('chat', { session: threadId });
+  const openChildWork = useOpenChildWork(
+    (threadId) => tasksState.delegateParents[threadId],
+  );
+  // A task card whose work has a chat: a delegate's session, or the engine
+  // subagent a provider-task card stands for, when it has a transcript.
+  const taskChild = (entry: BackgroundTaskEntry): ChildWorkItem | undefined => {
+    if (entry.delegateThreadId)
+      return {
+        producer: 'station-delegate',
+        reporterThreadId: entry.delegateThreadId,
+        childId: entry.delegateThreadId,
+        status: entry.state === 'running' ? 'running' : 'completed',
+        title: entry.title,
+      };
+    const item =
+      entry.source === 'provider-task'
+        ? engineItemFor(global, entry)
+        : undefined;
+    return item?.transcript ? item : undefined;
+  };
 
   const sessionByThread = useMemo(
     () => new Map(sessions.map((session) => [session.threadId, session])),
@@ -458,24 +482,28 @@ export function AgentsWorkspacePane({
     const session = threadId ? sessionByThread.get(threadId) : undefined;
     return session ? sessionIconAgent(session, agents) : undefined;
   };
-  const taskRow = (entry: BackgroundTaskEntry) => (
-    <TaskRow
-      key={entry.id}
-      entry={entry}
-      agent={delegateIcon(entry.delegateThreadId)}
-      provider={
-        sessionByThread.get(
-          entry.sessionThreadId ?? entry.delegateThreadId ?? '',
-        )?.provider
-      }
-      elapsedMs={backgroundTaskElapsedMs(entry, now)}
-      station={station}
-      // Every row in this pane carries its status, as `ChildWorkRow` does:
-      // All mixes running and finished work in one chat's group.
-      outcomeChip={entry.state}
-      onOpenTranscript={openSession}
-    />
-  );
+  const taskRow = (entry: BackgroundTaskEntry) => {
+    const child = taskChild(entry);
+    return (
+      <TaskRow
+        key={entry.id}
+        entry={entry}
+        onOpen={child ? () => openChildWork(child, entry.title) : undefined}
+        agent={delegateIcon(entry.delegateThreadId)}
+        provider={
+          sessionByThread.get(
+            entry.sessionThreadId ?? entry.delegateThreadId ?? '',
+          )?.provider
+        }
+        elapsedMs={backgroundTaskElapsedMs(entry, now)}
+        station={station}
+        // Every row in this pane carries its status, as `ChildWorkRow` does:
+        // All mixes running and finished work in one chat's group.
+        outcomeChip={entry.state}
+        onOpenTranscript={openSession}
+      />
+    );
+  };
   const childRow = (row: ChildWorkRowModel, showProvenance: boolean) => (
     <ChildWorkRow
       key={row.key}
@@ -490,28 +518,7 @@ export function AgentsWorkspacePane({
       }
       showProvenance={showProvenance}
       onOpenSession={openSession}
-      onOpenChild={(item, title) => {
-        if (item.producer === 'station-delegate') {
-          const handle = item.result?.handle;
-          const sessionId =
-            handle?.kind === 'session' ? handle.threadId : item.childId;
-          showSurface(
-            'chat',
-            item.reporterThreadId === sessionId
-              ? { session: sessionId }
-              : {
-                  session: item.reporterThreadId,
-                  childSessionId: sessionId,
-                  childTitle: title,
-                },
-          );
-        } else
-          showSurface('chat', {
-            session: item.reporterThreadId,
-            childId: item.childId,
-            childTitle: title,
-          });
-      }}
+      onOpenChild={openChildWork}
     />
   );
   // Inside a chat's group the chat is the heading; only work from outside

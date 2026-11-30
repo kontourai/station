@@ -600,33 +600,67 @@ test('#2486 review: a no-active-task response resets the row instead of leaving 
   expect(screen.queryByText('Nothing to stop yet — try again.')).toBeNull();
 });
 
-test('a truncated summary says so; a delegate’s usage is read only once the row is opened', () => {
-  // A delegate with no session handle cannot open, so it expands.
+test('a truncated summary says so once the row is expanded', () => {
+  // A subagent with no transcript cannot open, so it expands.
   const { container } = mount(
     row({
-      producer: 'station-delegate',
-      reporterThreadId: 'd-1',
-      childId: 'd-1',
       status: 'completed',
       result: { summary: 'Long report', summaryTruncated: true },
     }),
   );
-  // The collapsed row previews the summary; its usage is not read yet.
+  // The collapsed row previews the summary.
   expect(
     container.querySelector('.child-work-row__summary-preview')?.textContent,
   ).toBe('Long report');
   expect(screen.queryByText(/Summary cut at/)).toBeNull();
-  expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /Survey the repo/ }));
   const panel = details(container) as HTMLElement;
   expect(within(panel).getByText('Long report')).toBeTruthy();
   expect(
     within(panel).getByText(/Summary cut at 4,000 characters/),
   ).toBeTruthy();
-  expect(useOrchestrationSessionQuery).toHaveBeenCalledWith(
-    'd-1',
-    expect.objectContaining({ enabled: true }),
+});
+
+test('a running delegate opens its own session before any result names it', () => {
+  // No result handle yet: the delegate's session is its child id.
+  const { container } = mount(
+    row(
+      {
+        producer: 'station-delegate',
+        reporterThreadId: 'd-1',
+        childId: 'd-1',
+        controls: { stop: 'delegate-interrupt' },
+      },
+      { stop: 'delegate-interrupt' },
+    ),
   );
+  const open = screen.getByRole('button', { name: 'Open Survey the repo' });
+  expect(open.hasAttribute('aria-expanded')).toBe(false);
+  fireEvent.click(open);
+  expect(onOpenSession).toHaveBeenCalledWith('d-1');
+  expect(details(container)).toBeNull();
+  // Its Stop stays beside the row.
+  expect(
+    screen.getByRole('button', { name: 'Stop Survey the repo' }),
+  ).toBeTruthy();
+});
+
+test('a background command shows a terminal, never its engine’s mark', () => {
+  const { container } = mount(
+    row({ workKind: 'command', title: 'npm test' }, { provider: 'claude' }),
+  );
+  const glyph = container.querySelector('.child-work-row__glyph');
+  expect(glyph?.querySelector('.child-work-identity')).toBeNull();
+  expect(glyph?.querySelector('svg')).toBeTruthy();
+  expect(container.textContent).toContain('Background command');
+  cleanup();
+  // The same engine's subagent keeps the engine's mark.
+  const agent = mount(row({ workKind: 'agent' }, { provider: 'claude' }));
+  expect(
+    agent.container.querySelector(
+      '.child-work-row__glyph .child-work-identity',
+    ),
+  ).toBeTruthy();
 });
 
 test('a delegate with its own session opens it, and reads no usage on the way', () => {

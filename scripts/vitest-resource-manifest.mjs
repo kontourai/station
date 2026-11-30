@@ -151,6 +151,8 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The real report subprocess reads fixture databases while the writer is live.
+  'src-server/services/infra/__tests__/storage-report.test.ts',
   'packages/shared/src/__tests__/fs-windows-compat.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
   'src-server/services/evidence/__tests__/task-code-review-module.test.ts',
@@ -165,6 +167,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // prove the persistence protection reads the effective core.hooksPath from
   // git and runs no repository-named program; no wall-clock assertion.
   'src-server/services/plugins/__tests__/untrusted-persistence-protection.test.ts',
+  // Short-lived Git children prove delegated worktree placement uses the pinned commit.
+  'src-server/tools/__tests__/station-control-delegation.binding-regression.test.ts',
   // #4828 on the OpenCode native transport: short-lived `git init` and
   // `git config` children build a repository whose core.hooksPath the
   // fixture replay's persistence decline reads; no wall-clock assertion.
@@ -865,6 +869,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/js-yaml3-argparse2-compatibility.test.ts',
   // Offline Git children validate encrypted workspace transport against real repositories.
   'packages/shared/src/__tests__/workspace-package.test.ts',
+  // Spawns one real Node child per case to prove a child receives the env Station normalized.
+  'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
+  'src-server/routes/projects/__tests__/fs.routes.test.ts',
+  // Real git children prove the hardened launcher drops inherited configuration in every spelling.
+  'src-server/utils/__tests__/git-exec.test.ts',
   'packages/cli/src/__tests__/cloud.test.ts',
   'packages/cli/src/__tests__/cloud-project-import.test.ts',
   'packages/cli/src/__tests__/cloud-project-import-durability.test.ts',
@@ -1441,6 +1451,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2238: starts real Station children against one SQLite claims
   // store to prove construction preserves live ownership.
   'src-server/routes/chat/__tests__/chat-turn-dedup.test.ts',
+  // Owns SQLite compaction and a SIGKILL-injected retention transaction in child processes.
+  'src-server/services/orchestration/__tests__/conversation-retention.test.ts',
   // #3581: runs the real `/chat` stream as an owner process over SQLite,
   // SIGKILLs it before or after its agent call, and retries the same client
   // turn from a reopened store. Single-shot children; no wall-clock bound.

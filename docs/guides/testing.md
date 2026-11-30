@@ -237,11 +237,15 @@ The syntax checker has deliberate limits: it recognizes the listed AST shapes, n
 
 ### Profiling
 
+UI-only captures accept `--trace=off`, `--trace=on`, or `--trace=retain-on-failure`; the default remains `retain-on-failure`. For example, use `npm run test:journeys:profile -- --ui-only --group=long-transcript-stream --samples=3 --trace=off` to measure without Playwright action snapshots. Ordinary E2E diagnostics are unchanged. Receipts record the effective Playwright trace mode and version, rather than echoing a requested environment setting. Summaries reject mixed trace modes for a journey; historical receipts without the mode remain `unknown`, not implicitly `off`. Compare matched workloads and instrumentation modes. A reduction caused by disabling profiler snapshots measures observer overhead, not an application improvement.
+
 Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-dirty` is an explicit diagnostic escape hatch; it cannot produce a clean-revision observation. The command uses the canonical isolated E2E lifecycle and writes a fresh `.kontourai/journey-profiles/<run>/` directory. Never reuse a summary from another revision or hardware/build mode as current evidence.
 
 The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, multiline reply typing and clearing over a 400-turn transcript, and desktop files/task-context/editor navigation beside usable chat. Home navigation and subsequent composer typing have separate profiles; the navigation phase is unchanged. Reply typing retains the existing frame-by-frame transcript-bottom and composer-seam assertions, 4x CPU throttle, video, and layout tracing. Do not compare that workload directly with unthrottled Home typing. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
 
 Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
+
+The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. The journey checks a visible aged row's date label; its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
 
 For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycle, use `npm run test:journeys:profile -- --ui-only --samples=3`. This opt-in lane builds the production UI with source maps, enforces its bundle budget, and owns its preview and Playwright process trees through the platform ownership primitive. It uses a free loopback port, fresh browser fixture credentials, one browser worker, and no retries. It does not start a Station server or use a real account. Unknown fixture requests still fail, and cleanup must settle before a summary is written. Receipts label this lane `fixture-backed-ui-only`, retain the source diff digest, viewport and browser device characteristics, and cannot qualify real-server latency, authentication, physical mobile, or native shells. The existing mobile journeys use mobile-width desktop Chromium, not phone hardware or mobile CPU/network emulation. Three repeats support a diagnostic median, not a p95/p99 claim.
 
@@ -3262,6 +3266,16 @@ Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
+
+`tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
+at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
+`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+cases require actual local Arial. A host without that font skips them; those
+skips establish no font qualification. Windows qualification requires all six
+cases to execute without skips. Closed-sheet Home geometry, draft/focus,
+mobile touch targets and model-picker opening/closing are checked before and
+after the real DM Sans font loads; this does not establish model persistence,
+physical-phone behavior, field CLS or input-to-paint latency.
 
 ### Lane-scoping greps must cover routes AND labels
 

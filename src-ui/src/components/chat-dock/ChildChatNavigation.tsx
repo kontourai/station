@@ -24,6 +24,7 @@ import {
   type ChildInstructionDrafts,
   ChildWorkInstructionPanel,
 } from '../chat/ChildWorkInstructionPanel';
+import type { ChildTranscriptInstructions } from '../chat/childInstructionTimeline';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { registerDialogHistory } from '../dialog-history';
 import { ArrowLeftGlyph } from '../icons/Glyph';
@@ -324,6 +325,9 @@ function LiveChildReader({
       item.childId === entry.childId,
   );
   const [observe, setObserve] = useState(true);
+  // The instructions the panel below sent, drawn in the transcript above it.
+  const [instructions, setInstructions] =
+    useState<ChildTranscriptInstructions | null>(null);
   const sessions = useOrchestrationSessionsQuery(
     {
       readTarget: entry.connection.station,
@@ -374,6 +378,7 @@ function LiveChildReader({
             engineId: entry.engineId ?? parent?.provider,
             running,
             revision,
+            instructions: instructions ?? undefined,
           }}
           pending={<SkeletonBlock count={2} label="Reading subagent" />}
         />
@@ -403,6 +408,7 @@ function LiveChildReader({
             },
             canContinue: mayInstruct,
             drafts,
+            onInstructions: setInstructions,
           }}
         />
       ) : (

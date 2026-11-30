@@ -308,7 +308,7 @@ export function HeaderActions({
   // passes through untouched.
   const hasStation = hasRealSavedConnection(connections);
   const connState: ConnectionIndicatorState =
-    connIndicator === 'connecting' && !hasStation ? 'idle' : connIndicator;
+    connStatus === 'connecting' && !hasStation ? 'idle' : connIndicator;
   // The short visible text beside the dot. `needs-credential` takes
   // archive#3297's own `connectionIndicatorActionLabel` — the short visible
   // word it defines for exactly this ("surfaces with room for one"), so this

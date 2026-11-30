@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
 import {
@@ -11,6 +9,7 @@ import {
   type ProductTelemetryCommitReceipt,
   type ProductTelemetryObservation,
   STATION_DAILY_FIELDS,
+  type TelemetryConfirmationReceipt,
   type TelemetryFeedback,
   type TelemetryLiteNoticeReceipt,
   type TelemetryOutboxEntry,
@@ -20,7 +19,6 @@ import type {
   ProductTelemetryDeliveryStatus,
   TelemetryConnectionProbeStatus,
 } from '@kontourai/station-contracts/telemetry-delivery';
-import { publishJsonFileWithOwnedLock } from '@kontourai/station-shared/json-file-storage';
 import { isTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import {
   LITE_TELEMETRY_INVENTORY_REVISION,
@@ -131,7 +129,6 @@ export class UsageTelemetryService {
   private readonly fetchImpl: typeof fetch;
   private readonly setIntervalImpl: typeof setInterval;
   private readonly clearIntervalImpl: typeof clearInterval;
-  private readonly disclosurePath: string;
   private readonly buffer: BufferedEvent[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
   private flushing: Promise<void> | undefined;
@@ -255,13 +252,6 @@ export class UsageTelemetryService {
         'kontour',
         this.publishers,
       );
-    this.disclosurePath = join(
-      options.homeDir,
-      'config',
-      publisher === 'kontour'
-        ? 'usage-telemetry-disclosure-kontour.json'
-        : 'usage-telemetry-disclosure.json',
-    );
   }
   get active(): boolean {
     return (
@@ -336,12 +326,18 @@ export class UsageTelemetryService {
     } else await this.publishers.recordNotice(publisher, revision);
     this.ensureTimer();
   }
+  async refreshLiteConfirmations(
+    via?: Parameters<TelemetryPublisherService['refreshConfirmations']>[0],
+  ) {
+    await this.publishers.refreshConfirmations(via);
+    this.ensureTimer();
+  }
   async loadDisclosureReceipt(): Promise<boolean> {
     await this.author?.loadDisclosureReceipt();
     try {
-      const receipt = JSON.parse(
-        await readFile(this.disclosurePath, 'utf8'),
-      ) as unknown;
+      const receipt = await this.publishers.local.readDisclosure(
+        this.publisher,
+      );
       const isCurrentReceipt = Boolean(
         receipt &&
           typeof receipt === 'object' &&
@@ -406,25 +402,13 @@ export class UsageTelemetryService {
       throw new Error(
         'Usage telemetry disclosure changed; review the current inventory.',
       );
-    const configDir = join(this.options.homeDir, 'config');
-    await mkdir(configDir, { recursive: true, mode: 0o700 });
-    await chmod(configDir, 0o700);
-    // The shared publisher owns the temporary (removed on failure, which the
-    // hand-rolled pair here did not do), the data fsync and the directory
-    // fsync. The options keep the receipt's existing compact-plus-newline
-    // document byte for byte.
-    await publishJsonFileWithOwnedLock(
-      this.disclosurePath,
-      {
-        acknowledgedAt: new Date().toISOString(),
-        inventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
-        ...(this.publisher === 'kontour'
-          ? { publisher: 'kontour', destination: this.endpoint }
-          : {}),
-      },
-      { indent: null, trailingNewline: true },
-    );
-    await chmod(this.disclosurePath, 0o600);
+    await this.publishers.local.writeDisclosure(this.publisher, {
+      acknowledgedAt: new Date().toISOString(),
+      inventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
+      ...(this.publisher === 'kontour'
+        ? { publisher: 'kontour', destination: this.endpoint }
+        : {}),
+    });
     // A changed inventory stops emission: otherwise new fields could leave before disclosure.
     await this.loadDisclosureReceipt();
   }
@@ -450,6 +434,9 @@ export class UsageTelemetryService {
   }
   async telemetryStatus(): Promise<
     ResolvedTelemetryConfiguration & {
+      liteConfirmations: Partial<
+        Record<'kontour' | 'operator', TelemetryConfirmationReceipt>
+      >;
       liteNotices: Partial<
         Record<'kontour' | 'operator', TelemetryLiteNoticeReceipt>
       >;
@@ -461,6 +448,7 @@ export class UsageTelemetryService {
     await this.loadDisclosureReceipt();
     const resolved = this.resolvedConfiguration();
     const pluginStatuses = await this.pluginPublishers?.status();
+    const daily = this.publishers.local.dailySnapshot();
     return {
       ...resolved,
       publishers: {
@@ -473,7 +461,8 @@ export class UsageTelemetryService {
         ),
         operator: { ...resolved.publishers.operator, fullAvailable: true },
       },
-      liteNotices: this.publishers.local.notices(),
+      liteConfirmations: daily?.confirmations ?? {},
+      liteNotices: daily?.notices ?? {},
       liteInventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
       liteInventory: STATION_DAILY_FIELDS,
       fullInventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
@@ -800,7 +789,11 @@ export class UsageTelemetryService {
       this.buffer.length = 0;
       this.requestAbort?.abort();
     }
-    if (this.started) this.ensureTimer();
+    if (this.started && this.publisher === 'operator' && choiceChanged)
+      void this.refreshLiteConfirmations().catch((error) =>
+        this.warn('Usage sharing confirmation unavailable.', error),
+      );
+    else if (this.started) this.ensureTimer();
   }
   private async requestCredential(
     signal: AbortSignal,
@@ -853,6 +846,11 @@ export class UsageTelemetryService {
     void operation.finally(() => this.tracking.delete(operation));
     return operation;
   }
+  private rejectInventoryDrift(error: unknown): void {
+    this.counts.rejected++;
+    this.recordOutcome('drift_rejected');
+    this.warn('Usage telemetry event dropped.', error);
+  }
   private async trackAccepted<E extends UsageTelemetryEvent>(
     event: E,
     properties: UsageTelemetryProperties<E>,
@@ -868,25 +866,29 @@ export class UsageTelemetryService {
         [],
         [this.build.version],
       );
+    } catch (error) {
+      this.rejectInventoryDrift(error);
+      return;
+    }
+    // Lite projects validated activity and maps its own build version at send time.
+    if (this.publisher === 'operator')
+      await this.publishers.observe(event, properties);
+    try {
       assertUsageTelemetryInventoryContract('station_started', {
         version: this.build.version,
         platform: this.build.platform,
         arch: this.build.arch,
       });
     } catch (error) {
-      this.counts.rejected++;
-      this.recordOutcome('drift_rejected');
-      this.warn('Usage telemetry event dropped.', error);
+      this.rejectInventoryDrift(error);
       return;
     }
-    if (this.publisher === 'operator') {
-      await this.publishers.observe(event, properties);
-      if (
-        this.author &&
-        this.resolvedConfiguration().publishers.kontour.fullAvailable
-      )
-        void this.author.track(event, properties);
-    }
+    if (
+      this.publisher === 'operator' &&
+      this.author &&
+      this.resolvedConfiguration().publishers.kontour.fullAvailable
+    )
+      void this.author.track(event, properties);
     const observation: BufferedEvent = {
       event,
       properties: redactDeep(properties) as Record<string, string>,

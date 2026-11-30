@@ -1,0 +1,67 @@
+{
+  "revision": "fa176d38ec0e7d20908e800ebb8f24db97aecdb8",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked DesktopStartupReadiness and runtime lease ownership. Startup now observes desktop parent birth through the verified Windows helper or bounded retry. The authenticated ticket and renderer mount remain required for reveal.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/connection-broker.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked recovery admission and shared profile lock. Only lookup and failure presentation changed. A failed own-process probe still refuses before lock creation, and recovery cannot take a foreign owner with unknown identity.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked instance ownership, PID and birth-based stale-owner decision, and desktop bridge callers. The packaged Windows probe uses the same timestamp format, bounded retry applies to the bridge parent, and unknown foreign-owner identity still retains the fence.","inputs":["docs/design/instance-registry.md","packages/shared/src/process-identity.mjs","src-desktop/src/lib.rs","src-server/tools/__tests__/instance-registry-bridge.test.ts","src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs","src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs","src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs","src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/local-collaboration-lab.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/native-releases.md","packages/shared/src/process-identity.mjs","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked real Windows artifact staging and process identity tests, the desktop executable-relative digest check, the parent-only retry and 35-second watchdog, and the ordinary operation 10-second bound. Signed in-app update delivery remains unverified.","inputs":["docs/guides/native-shell-verification.md","packages/shared/src/process-identity.mjs","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/nightly.md","packages/shared/src/process-identity.mjs","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs","src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/self-hosted-broker.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["docs/guides/testing.md","docs/guides/native-shell-verification.md","scripts/__tests__/portable-server-archive.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/reference/api.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the desktop startup refusal, specific process identity dialog, and relaunch advice. The refusal precedes desktop attachment and existing service ownership is preserved. Rust copy and watchdog checks ran on Windows. Recovery does not recommend resetting the data folder.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed the cited Windows startup and staging delta. The desktop package stages the digest-checked identity helper and retries the parent identity lookup. Service-selection, runtime ownership, channels, and readiness gates documented here still use the same contracts.","inputs":["src-desktop/AGENTS.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Reviewed changes to the cited native desktop owner. The changed checks run during local app preparation and preserve exact process identity before lock admission. The pairing, transport, and platform contracts documented here are unaffected by the startup lookup.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]}
+  ]
+}

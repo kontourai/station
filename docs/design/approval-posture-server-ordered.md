@@ -284,6 +284,21 @@ engine with an approval knob, and it resolves in this order:
      and a recorded decision on the delegate's own conversation still
      outrank it, and a Default pick there returns to the Agent and Station
      defaults. `OrchestrationService.delegationApprovalDefault` owns it.
+   - **Same decision: a delegate asks the person.** Its delegation context
+     no longer carries `denyApprovals` by default
+     (`createChildDelegationContext`), so its approval requests are pending
+     requests in the Inbox and its own Session on every engine with an
+     approval channel. On Station's own engine the Station-agent adapter
+     relays each turn to `/chat`, which registers the turn's approval
+     requester against the Agent's runtime key (the built-in `station`
+     Agent's is `default`); until that lookup was fixed, the built-in
+     Agent's relayed turns had no requester and were refused "no approval
+     channel", and the guardian counted them as nobody present. An Agent
+     that wants the old behaviour for its delegates sets
+     `delegation.denyApprovals` (the editor's **Delegated tasks can ask for
+     approval**, off); that still denies their asks and propagates to their
+     own delegates, and the unattended rules (`tools.unattendedAutoApprove`,
+     an enforce-mode guardian defer denying) apply to them.
 
 Later addition (#4518): under a machine's managed
 [approval-mode ceiling](../decisions/managed-policy.md#approval-mode-ceiling),
@@ -790,6 +805,28 @@ A session spawned before this change has nothing recorded.
 - **A failed read fails the start.** If the Agent's execution config cannot be
   read, the start fails, exactly as the credential-profile pin read beside it
   does. An unreadable default is not the same as no default.
+
+### Standing delegation grants
+
+The [delegation grants decision](../decisions/delegation-grants.md) authorizes
+an operator to grant named delegations confined coding access or full access.
+The local delegation route binds the initiating Station Control caller to its
+exact parent session. Target resolution matches the grant using the resolved
+Agent, model, and Project. A full-access parent must have its own attributed
+host stamp and an applied full-access mode. The inherited capability belongs
+to the child process and is not a new operator host stamp.
+
+The start boundary rechecks the selected grant before invoking the adapter.
+Turn admission rechecks the grant before dispatch and at the provider
+boundary, including prepared-turn replay. When the grant ends, the existing
+child refuses further turns. Start a fresh session so Codex launches with the
+profile required by the current policy.
+
+Standing-grant records are authenticated with a per-home key. The confined
+Codex profile denies access to that key. For confined coding, Station keeps
+the child's objects and refs private and reads shared objects as a read-only
+alternate. The launch record carries the fact that shared Git writes were
+explicitly confirmed whenever they apply.
 
 ### 4.10 Confinement providers (#2494)
 

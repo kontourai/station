@@ -1,0 +1,7 @@
+{
+  "revision": "6fb2585c4fcf16d7e6151a2fb9e069bee72d6028",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Verified the dev UI open option and exact-origin preflight wording against the CLI, focused tests, and the isolated Nightly browser run.","inputs":["docs/reference/cli.md","packages/cli/src/help.ts"]}
+  ]
+}

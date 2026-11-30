@@ -709,6 +709,7 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
   ...[
     'docs/reference/play-data-safety.md',
     'docs/privacy-policy.md',
+    'docs/reference/usage-telemetry.md',
     'src-desktop/gen/apple/PrivacyInfo.xcprivacy',
   ].map((pattern) => ({
     pattern,
@@ -1019,6 +1020,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // fs mutations that bypass the file-transaction seam.
   'src-server/knowledge-store/adapters/__tests__/file-transactions.test.ts',
   'src-server/providers/__tests__/child-work-conformance.test.ts',
+  // Scans source trees for provider credential access outside reviewed owners.
+  'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route

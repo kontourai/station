@@ -16,6 +16,7 @@ interface ACPProbeLike {
   dispose?(): Promise<void>;
   /** Epoch ms of the last probe ATTEMPT (success or failure); `0`/absent when never probed. */
   lastProbeAt?: number;
+  deadlineMissStreak?: number;
   /** Epoch ms of the last successful handshake; `0` when none ever has. */
   getHandshakeObservedAt?(): number;
   /** Never handshaked, and the last run ran out of time. */
@@ -84,13 +85,19 @@ export async function runACPManagerProbes({
   );
 
   const before = getAvailableConnectionCount();
+  const wasSlow = dueProbes.map((probe) => probe.deadlineMissStreak === 1);
   // archive#3404: the sweep is the canonical `'background'` path — no HTTP
   // request is awaiting it and it holds no configuration-mutation lock — so
   // it is where a connection that has never handshaked is allowed the cold
   // first-contact budget. It is also the path that ultimately establishes
   // availability, which is why the request paths can afford to stay tight.
   await Promise.all(dueProbes.map((probe) => probe.probe('background')));
-  if (getAvailableConnectionCount() !== before) {
+  if (
+    getAvailableConnectionCount() !== before ||
+    dueProbes.some(
+      (probe, index) => (probe.deadlineMissStreak === 1) !== wasSlow[index],
+    )
+  ) {
     eventBus?.emit(SERVER_EVENTS.AGENTS_CHANGED);
   }
   for (const [id, probe] of neverHandshaked) {
@@ -142,9 +149,9 @@ export function continueACPFirstContact({
       if (probes.get(id) === probe) continuing?.delete(id);
     })
     .then((ok) => {
-      if (!ok || probes.get(id) !== probe) return;
+      if (probes.get(id) !== probe) return;
       eventBus?.emit(SERVER_EVENTS.AGENTS_CHANGED);
-      onFirstHandshake?.(config);
+      if (ok) onFirstHandshake?.(config);
     })
     .catch((error) => {
       logger?.warn?.('ACP first-contact continuation failed', {
@@ -242,14 +249,8 @@ export async function reconnectACPManagerConnection({
   const probe = probes.get(id);
   if (!probe) return false;
 
-  // Reconnect is a button behind an HTTP request, so it ASKS for the tight
-  // budget — `'request'` is what it passes. That is not the same as being
-  // bounded by it: when a background sweep is already mid-handshake,
-  // `probe()` hands this caller that in-flight run instead of starting a new
-  // one, so it inherits THAT run's budget, up to the 60,000ms cold one. See
-  // `probe()`'s docblock in acp-probe.ts, which documents why abandoning the
-  // join to honour the shorter budget would be worse (it would report failure
-  // for a handshake still running and possibly about to succeed).
+  // Reconnect uses the short request budget and skips joining a warm
+  // background probe. First-contact joins retain their existing behavior.
   //
   // It reuses the EXISTING probe (unlike `addACPManagerConnection`), which is
   // why the cold-budget discriminator has to survive a failed first attempt:
@@ -272,8 +273,9 @@ export async function reconnectACPManagerConnection({
   // forced by the client deadlines, not chosen for tidiness.
   // A re-probe re-reads the engine's own model listing too.
   invalidateOpenCodeModelCapabilities(id);
+  const wasSlow = probe.deadlineMissStreak === 1;
   const ok = await probe.probe('request');
-  if (ok) {
+  if (ok || (probe.deadlineMissStreak === 1) !== wasSlow) {
     eventBus?.emit(SERVER_EVENTS.AGENTS_CHANGED);
   }
   return ok;

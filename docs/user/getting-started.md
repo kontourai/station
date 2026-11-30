@@ -56,20 +56,19 @@ without adding a model API key:
    engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Blank workspace** creates an empty
+4. Choose **New Project** on Home. **Start empty** creates an empty
    Station-managed directory when your workspace mode allows it. Choose
-   **From a repository** to acquire a Git checkout or, on the Station host,
-   choose **Use an existing folder** to reuse one. For Git acquisition, open
-   **Start from a Git repository**. Choose **Git URL** to paste an HTTPS or
-   SSH URL, or use the **GitHub** or **GitLab** tile to browse with a signed-in
-   account on the Station host. Choose **Acquire
-   repository**, then **Use this checkout**. Station suggests a name until
-   you edit it. Creation rechecks the acquisition and retains its source and
-   exact commit. Station recommends **Coding** when the folder is a Git
-   workspace. Choose **Create** to open the Project, then add documents or
-   connected tools in **Files & connections**.
+   **A folder** to use one already on the Station host: Station fills the name
+   from the folder and says when it is a Git repository, on which branch and how
+   many changes are uncommitted. Choose **Clone from Git** to clone a repository:
+   pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
+   browse with a signed-in account on the Station host. Station suggests a name
+   until you edit it. Choose **Create project**: a clone runs first, and if it
+   fails the form stays open with the reason and **Try again**. Creation
+   rechecks the clone and retains its source and exact commit. Then add
+   documents or connected tools in **Files & connections**.
    Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation and starter. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
@@ -85,7 +84,7 @@ connected engine**, enter a name, select **Codex**, and choose its model and Pro
 In **Tools**, choose **Station** to add read-only controls; expand the row to
 inspect the selection. Save with **Create agent**, then choose it in a new chat.
 Codex receives your instructions with the first message in each new chat, at
-the same priority as that message. (With the **Station orchestration instructions** Feature Preview on, an Agent that has Station controls also gets Station's own guidance on using them in that first message.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
+the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
 In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
@@ -829,8 +828,8 @@ the dock’s chat list.
 At the end of first-run setup, **Take the tour** and **Connect another device**
 are optional alternatives to **Start your first chat**. Both save the same selected answers before opening their next step. If your organization's policy allows only this computer to connect, **Connect another device** is turned off and shows the policy's message, with a **Get help** link when the policy has one.
 
-On a phone, the dock starts at **Chats** unless you open a specific
-conversation. A conversation opens full screen. **Restore chat size** in the
+On a phone, the dock defaults to **Chats**. An open conversation or initial
+draft stays visible when the layout changes. A conversation opens full screen. **Restore chat size** in the
 chat bar returns it to where it was before: the bar it opened from, or the size
 you had left it at. **Full screen chat** grows it back or opens it directly
 from the collapsed bar. Drag the bar to resize it: it rests at about half the
@@ -1130,9 +1129,13 @@ Once the saved one is resolved, you can submit a new instruction if the
 subagent is still eligible. Some Codex
 subagents cannot accept direct instructions. Older Stations need an update to
 offer this control.
-When the engine transcript is open, sent instructions are collapsed in the
-Station list; open one to read its attributed copy. Unconfirmed instructions
-remain visible, and the engine's prompts remain available in its transcript.
+In the subagent's own chat (**Open chat**), each sent instruction is a message in
+its transcript, marked **Steer**, with the same delivery status. One the engine
+recorded sits at that prompt and appears once; one it has not recorded yet
+follows the latest messages. An instruction sent by someone else, or from
+another app, names its sender or app. **Show later instructions** at the end of
+the transcript reads instructions beyond the first ten. An unconfirmed
+instruction you sent is the last message, with **Check** and **Discard**.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap

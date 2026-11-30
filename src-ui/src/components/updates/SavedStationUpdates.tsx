@@ -1,0 +1,147 @@
+import { useConnections } from '@kontourai/station-connect';
+import { Badge } from '@kontourai/ui/react';
+import { useRef, useState } from 'react';
+import { navigationStore } from '../../contexts/navigation-store';
+import { useStationProbes } from '../../hooks/useStationProbes';
+import {
+  describeStationRow,
+  isProbeable,
+  needsAccess,
+  orderStations,
+  readRecentStations,
+} from '../../lib/stationSwitcher';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { useBundledServerStatus } from '../../platform/useBundledServerStatus';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
+import { PageRow } from '../PageRow';
+import { ErrorState } from '../state';
+import '../../views/page-layout.css';
+
+export function SavedStationUpdates({
+  onSwitched,
+}: {
+  onSwitched: () => void;
+}) {
+  const { connections, activeConnection, setActiveConnection } =
+    useConnections();
+  const { supervisesBundledServer } = usePlatformProfile();
+  const native = useBundledServerStatus(supervisesBundledServer);
+  const activeId = activeConnection?.id;
+  const { probeFor, now } = useStationProbes(connections, activeId);
+  const [recent] = useState(readRecentStations);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const switching = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const otherStations = orderStations(connections, activeId, recent).filter(
+    (station) => station.id !== activeId,
+  );
+
+  function switchTo(id: string) {
+    if (switching.current) return;
+    switching.current = true;
+    setSwitchingId(id);
+    setError(null);
+    const release = () => {
+      switching.current = false;
+      setSwitchingId(null);
+    };
+    navigationStore.runNavigationGuards(() => {
+      void setActiveConnection(id)
+        .then(onSwitched)
+        .catch((failure: unknown) =>
+          setError(describeStationFailure(failure).body),
+        )
+        .finally(release);
+    }, release);
+  }
+
+  if (!otherStations.length) return null;
+  return (
+    <div className="content-stack">
+      {error && (
+        <ErrorState
+          variant="compact"
+          title="Could not switch Stations."
+          description={error}
+        />
+      )}
+      <ul className="updates-stations">
+        {otherStations.map((station) => {
+          const probeable = isProbeable(station);
+          const probe = probeFor(station);
+          const differentStation = Boolean(
+            station.environmentId &&
+              probe?.environmentId &&
+              station.environmentId !== probe.environmentId,
+          );
+          const row = describeStationRow({
+            connection: station,
+            now,
+            switching: station.id === switchingId,
+            probeable,
+            probe,
+          });
+          const local = Boolean(
+            supervisesBundledServer &&
+              native?.instanceId &&
+              station.ownerId === native.instanceId,
+          );
+          const builtIn = local && native?.ownership === 'sidecar';
+          const localService = local && native?.ownership === 'service';
+          const version = differentStation ? undefined : probe?.serverVersion;
+          const detail = [
+            builtIn && 'Updates with this app',
+            localService && 'Runs on this computer',
+            row.detail,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          const availability = differentStation
+            ? 'Different Station answered'
+            : row.label === 'Online'
+              ? 'Reachable'
+              : row.label;
+          const unavailable =
+            differentStation ||
+            needsAccess(station) ||
+            (station.injected && !station.url) ||
+            probe?.reachability === 'unreachable' ||
+            probe?.reachability === 'recovering';
+          const switchLabel = builtIn ? 'Switch Station' : 'Switch to check';
+          return (
+            <li key={station.id}>
+              <PageRow
+                label={builtIn ? 'Built-in server' : station.name}
+                status={<Badge value={availability} tone="neutral" />}
+                statusPlacement="label"
+                description={
+                  version ? (
+                    <>
+                      Reported version <code>{version}</code>
+                      {detail && ` · ${detail}`}
+                    </>
+                  ) : (
+                    detail
+                  )
+                }
+                control={
+                  !unavailable && (
+                    <Button
+                      size="sm"
+                      disabled={switchingId !== null}
+                      aria-label={`${switchLabel}: ${station.name}`}
+                      onClick={() => switchTo(station.id)}
+                    >
+                      {switchLabel}
+                    </Button>
+                  )
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

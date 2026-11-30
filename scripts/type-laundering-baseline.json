@@ -1691,12 +1691,6 @@
     {
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
-      "fingerprint": "bb5a25768feb19495076c5cd4e091d57deaad2889ff1ef8e3e5633447d46f1df",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
       "fingerprint": "a780c2bf48f5c447708973d5d3020ea89cb7a4929657d72b535e376fe516cdfb",
       "reason": "legacy-cast"
     },

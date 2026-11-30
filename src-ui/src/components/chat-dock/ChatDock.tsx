@@ -1153,6 +1153,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const {
     importedSessionId,
     readerSurfaceIntent,
+    readerIntentPending,
     consumeChildIntent,
     setImportedSessionId,
     onOpenInboxSession,
@@ -1205,9 +1206,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
   const readerCovered =
     mobileInboxShown || showNewChatModal || isChildReaderOpen;
-  useEffect(() => {
-    if (isMobile) setMobileInboxOpen(!activeChat);
-  }, [activeChat, isMobile, setMobileInboxOpen]);
+  useLayoutEffect(() => {
+    if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
+  }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
   const closeMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!activeChat && activeSessionId && !importedSessionId)
@@ -3395,8 +3396,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // #5592: an open chat pane with no chat in it shows the New chat draft,
   // ready to type, instead of an empty "No chat open" card. Nothing is
   // created until the draft is sent. Only when nothing is on its way in: a
-  // chat the URL names, one opening, a child reader, the phone inbox, or a
-  // recovery prompt each keep the pane.
+  // chat the URL names, a session it names (opening the draft clears the
+  // reader that session is about to take), one opening, a child reader, the
+  // phone inbox, or a recovery prompt each keep the pane.
   // Agents exist to start one with; with none the card says so instead.
   const hasAgents = agentsLoaded && agents.length > 0;
   // The desktop dock only: a phone shows the Chats list or a full-height
@@ -3412,6 +3414,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !activeSession &&
     openingChat === null &&
     !workingParentPending &&
+    !readerIntentPending &&
     !isChildReaderOpen &&
     !isHistoryOpen &&
     hasAgents;

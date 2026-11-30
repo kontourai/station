@@ -121,6 +121,12 @@ reinstall the app. A helper timeout has a separate message: exit and try again,
 then collect desktop logs if it continues. A timeout alone does not establish
 that the installed component is damaged.
 
+If Station says it could not verify its desktop process, keep your Station
+folder intact and relaunch the app. This check happens before the desktop
+connects to a local backend; an already running service can still be healthy.
+If it happens again, collect the desktop logs below. Resetting your data folder
+does not repair a process identity check.
+
 ## Missing saved connections
 
 If Station finds an existing shared folder without its saved `profiles.json` connection list, it

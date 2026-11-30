@@ -135,16 +135,15 @@ const APP_HOME_ENV_FOR: Record<
 };
 
 /**
- * Builds an adapter's `getAppHomeEnv`. Resolution order: an explicit
- * per-call ref, then the connection's active profile, then the legacy
- * `useAppHome` opt-in, else `undefined` (global engine config). Any failure
- * once a profile is selected throws {@link CredentialProfileEnvUnavailableError};
- * failures before selection or on the legacy opt-in degrade to global with a
- * warning, as before.
+ * Resolves an explicit profile or follows the active profile when omitted.
+ * Null selects the default account, including its legacy app-home opt-in.
+ * An explicit default lookup or a selected profile fails closed on error.
  */
 export function createCredentialProfileAppHomeEnvResolver(
   options: CredentialProfileAppHomeEnvOptions,
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): (
+  credentialProfileRef?: string | null,
+) => Promise<ResolvedAppHome | undefined> {
   const homeOptions = options.homeDir ? { homeDir: options.homeDir } : {};
   return appHomeEnvResolver(options, {
     profileHome: (profileRef) =>
@@ -164,7 +163,9 @@ export function createCredentialProfileAppHomeEnvResolver(
  */
 export function createCredentialProfileAppHomeEnvPeek(
   options: CredentialProfileAppHomeEnvOptions,
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): (
+  credentialProfileRef?: string | null,
+) => Promise<ResolvedAppHome | undefined> {
   const homeOptions = options.homeDir ? { homeDir: options.homeDir } : {};
   return appHomeEnvResolver(options, {
     profileHome: (profileRef) =>
@@ -326,16 +327,19 @@ function appHomeEnvResolver(
     profileHome: (profileRef: string) => Promise<{ dir: string }>;
     legacyHome: () => Promise<{ dir: string }>;
   },
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): (
+  credentialProfileRef?: string | null,
+) => Promise<ResolvedAppHome | undefined> {
   const homeEnvFor = APP_HOME_ENV_FOR[options.engine];
   return async (credentialProfileRef) => {
     let selectedProfileRef = credentialProfileRef;
     try {
       const settings = await options.loadConnectionSettings();
       const profileRef =
-        credentialProfileRef ??
-        normalizeCredentialProfileRegistry(settings?.credentialRecovery)
-          .activeProfileRef;
+        credentialProfileRef === undefined
+          ? normalizeCredentialProfileRegistry(settings?.credentialRecovery)
+              .activeProfileRef
+          : credentialProfileRef;
       selectedProfileRef = profileRef;
       if (profileRef) {
         // Validate the overlay before creating the profile home so a
@@ -353,6 +357,8 @@ function appHomeEnvResolver(
       const { dir } = await homes.legacyHome();
       return { env: homeEnvFor(dir), profileRef: null };
     } catch (error) {
+      if (credentialProfileRef === null)
+        throw new CredentialProfileEnvUnavailableError();
       if (selectedProfileRef) {
         // Server-side diagnostic: the storage id hash, never the raw ref, and
         // offending variable names, never values.

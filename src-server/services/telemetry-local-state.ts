@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
+import { chmod, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type StationDailyPing,
   TELEMETRY_OUTBOX_LIMITS,
+  type TelemetryConfirmationReceipt,
   type TelemetryLiteNoticeReceipt,
   type TelemetryOutboxEntry,
 } from '@kontourai/station-contracts/product-telemetry';
 import {
   mutateJsonFile,
+  publishJsonFileWithOwnedLock,
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
 
@@ -29,6 +32,7 @@ export interface TelemetryDailyState {
   >;
   attempted: Partial<Record<Publisher, string>>;
   notices: Partial<Record<Publisher, TelemetryLiteNoticeReceipt>>;
+  confirmations?: Partial<Record<Publisher, TelemetryConfirmationReceipt>>;
 }
 
 /** Atomic read/derive/publish also serializes two processes sharing a home. */
@@ -41,13 +45,43 @@ export class TelemetryLocalState {
     this.dailyPath = join(homeDir, 'config', 'telemetry-daily.json');
     this.outboxPath = join(homeDir, 'config', 'telemetry-outbox.json');
   }
-  notices(): TelemetryDailyState['notices'] {
-    return (
-      readJsonFile<TelemetryDailyState | null>(this.dailyPath, null, {
-        maxBytes: 16 * 1024,
-        label: 'Telemetry daily state',
-      })?.notices ?? {}
-    );
+  confirmations(): NonNullable<TelemetryDailyState['confirmations']> {
+    return this.dailySnapshot()?.confirmations ?? {};
+  }
+  dailySnapshot() {
+    return readJsonFile<TelemetryDailyState | null>(this.dailyPath, null, {
+      maxBytes: 16 * 1024,
+      label: 'Telemetry daily state',
+    });
+  }
+  private disclosurePath(publisher: 'kontour' | 'operator'): string {
+    const filename =
+      publisher === 'kontour'
+        ? 'usage-telemetry-disclosure-kontour.json'
+        : 'usage-telemetry-disclosure.json';
+    return join(this.homeDir, 'config', filename);
+  }
+  async readDisclosure(publisher: 'kontour' | 'operator'): Promise<unknown> {
+    return JSON.parse(await readFile(this.disclosurePath(publisher), 'utf8'));
+  }
+  async writeDisclosure(
+    publisher: 'kontour' | 'operator',
+    receipt: {
+      acknowledgedAt: string;
+      inventoryRevision: string;
+      publisher?: 'kontour';
+      destination?: string;
+    },
+  ): Promise<void> {
+    const configDir = join(this.homeDir, 'config');
+    await mkdir(configDir, { recursive: true, mode: 0o700 });
+    await chmod(configDir, 0o700);
+    const path = this.disclosurePath(publisher);
+    await publishJsonFileWithOwnedLock(path, receipt, {
+      indent: null,
+      trailingNewline: true,
+    });
+    await chmod(path, 0o600);
   }
   daily(update: (state: TelemetryDailyState | null) => TelemetryDailyState) {
     return mutateJsonFile<TelemetryDailyState | null>(

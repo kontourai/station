@@ -9,9 +9,10 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from './execution-confinement.js';
 import type { TenantExecutionContext } from './tenancy.js';
-import type {
-  WorkspaceIsolationConfig,
-  WorkspaceIsolationMetadata,
+import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  type WorkspaceIsolationConfig,
+  type WorkspaceIsolationMetadata,
 } from './workspace-isolation.js';
 
 export const PROVIDER_BEDROCK = 'bedrock';
@@ -301,6 +302,7 @@ export const PROJECT_SESSION_CONTEXT_METADATA_KEY = 'stationProjectContext';
  */
 export const PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY =
   'stationProjectContextComposed';
+export const STATION_INSTRUCTIONS_TURN_METADATA_KEY = 'stationInstructionsTurn';
 export const TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY =
   'stationLearningContextContributions';
 export const WORKSPACE_PANE_HOST_ACTION_METADATA_KEY =
@@ -356,6 +358,7 @@ export const STATION_CONFINEMENT_GRANTOR_METADATA_KEY =
  * caller-supplied value is stripped before the route's own value is written.
  */
 export const DELEGATION_PROVENANCE_METADATA_KEY = 'stationDelegationProvenance';
+export const DELEGATION_GRANT_METADATA_KEY = 'stationDelegationGrant';
 
 export type DelegationProvenance =
   | 'caller-derived'
@@ -405,13 +408,16 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
   TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY,
   WORKSPACE_PANE_HOST_ACTION_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
+  DELEGATION_GRANT_METADATA_KEY,
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
 ] as const;
 
 /**
@@ -1516,16 +1522,19 @@ export interface CapabilityDeliveryChannelReport {
 /**
  * Receipt for Station-owned orchestration instructions. `sections` lists the
  * composed section ids; `digest` identifies the exact text. `channel` is how
- * the text travels: appended to the engine system prompt, or prepended to the
- * first turn (`firstTurnText`). `delivered` is set once the adapter confirms
- * the channel-stage outcome; absent means not yet confirmed.
+ * the text travels. A `none` channel records why Station withheld composition.
+ * `delivered` records the channel-stage outcome when known.
  */
 export interface StationInstructionsReceipt {
   version: 1;
   sections: string[];
-  digest: string;
-  channel: 'system-prompt-append' | 'first-turn';
+  digest?: string;
+  channel: 'system-prompt-append' | 'first-turn' | 'none';
+  /** UTF-8 size of the channel text, including first-turn wrappers. */
+  bytes?: number;
+  appendText?: string;
   firstTurnText?: string;
+  reason?: 'agent-disabled' | 'opencode-assurance-unavailable';
   delivered?: boolean;
 }
 

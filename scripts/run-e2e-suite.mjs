@@ -2373,10 +2373,15 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
       STATION_E2E_MUSE_PROVIDER: museProvider,
       STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: suppressNativeEngineAdoption,
     };
+  // #5702: an established user has already answered usage sharing. Lite sends
+  // nothing until a choice is confirmed, so without one the prompt stays
+  // outstanding over every screen. An explicit environment tier is a
+  // confirmed choice; first-run suites keep the prompt to prove onboarding.
   return {
     STATION_E2E_SYSTEM_STATUS_READY: humanOnly ? undefined : '1',
     STATION_E2E_MUSE_PROVIDER: museProvider,
     STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: suppressNativeEngineAdoption,
+    STATION_TELEMETRY_TIER: 'off',
   };
 }
 

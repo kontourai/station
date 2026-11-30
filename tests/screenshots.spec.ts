@@ -2042,24 +2042,27 @@ function telemetryConsentScreens(): Screen[] {
           expect(typeof statusSnapshot.data.liteInventoryRevision).toBe(
             'string',
           );
-          const choices = {
-            kontour: mode === 'dialog-mixed' ? 'off' : 'lite',
-            operator: 'lite',
-          } as const;
+          const choices = dialogVisible
+            ? mode === 'dialog-mixed'
+              ? { kontour: 'off' as const }
+              : {}
+            : { kontour: 'lite' as const, operator: 'lite' as const };
           const publishers = {
             kontour: {
-              tier: dnt ? 'off' : choices.kontour,
-              reason: dnt ? 'DNT' : 'user',
+              tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
+              reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
               userChoice: choices.kontour,
+              confirmationTier: choices.kontour,
               fullAvailable: false,
-              source: 'config',
+              source: choices.kontour ? 'config' : 'default',
             },
             operator: {
               tier: dnt ? 'off' : 'lite',
-              reason: dnt ? 'DNT' : 'user',
-              userChoice: 'lite',
+              reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
+              userChoice: choices.operator,
+              confirmationTier: choices.operator,
               fullAvailable: true,
-              source: 'config',
+              source: choices.operator ? 'config' : 'default',
             },
           };
           routes.push(
@@ -2094,7 +2097,7 @@ function telemetryConsentScreens(): Screen[] {
               async (route) => {
                 const body = structuredClone(statusSnapshot);
                 body.data.publishers = publishers;
-                body.data.liteNotices = dialogVisible
+                body.data.liteConfirmations = dialogVisible
                   ? {}
                   : Object.fromEntries(
                       ['kontour', 'operator'].map((publisher) => [
@@ -2102,17 +2105,13 @@ function telemetryConsentScreens(): Screen[] {
                         {
                           publisher,
                           inventoryRevision: body.data.liteInventoryRevision,
-                          shownAt: '2026-10-19T00:00:00Z',
+                          tier: 'lite',
+                          confirmedAt: '2026-10-19T00:00:00Z',
+                          via: 'settings',
                         },
                       ]),
                     );
                 await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/lite-notices$/,
-              async (route) => {
-                await route.fulfill({ json: { success: true } });
               },
             ],
             [
@@ -2243,24 +2242,23 @@ function telemetryConsentScreens(): Screen[] {
               await first.press('Enter');
               for (const radio of await dialog.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
-              await expect(
-                dialog.getByRole('button', {
-                  name: 'Save choice',
-                  exact: true,
-                }),
-              ).toBeDisabled();
-              await expect(
-                dialog.getByRole('button', { name: 'Not now', exact: true }),
-              ).toBeInViewport();
-              return;
             }
-            for (const name of ['Not now', 'Save choice']) {
+            // Two actions: Not now, and a confirm button named for the
+            // selected choice (Lite, Detailed, or Turn off for Don't share).
+            for (const name of [
+              'Not now',
+              /^(?:Share anonymous counts|Share detailed usage|Turn off)$/,
+            ]) {
               const button = dialog.getByRole('button', {
                 name,
-                exact: true,
+                ...(typeof name === 'string' ? { exact: true } : {}),
               });
               await expect(button).toBeInViewport();
-              await button.click({ trial: true });
+              // Mixed choices select nothing, so the confirm button waits
+              // for a choice; every other prompt can confirm at once.
+              if (mode === 'dialog-mixed' && typeof name !== 'string')
+                await expect(button).toBeDisabled();
+              else await button.click({ trial: true });
             }
             return;
           }
@@ -4208,7 +4206,7 @@ function projectRepositorySourceScreens(): Screen[] {
                   ).toBeVisible();
                   await expect(
                     section.getByRole('button', {
-                      name: 'Git URL',
+                      name: 'URL',
                       exact: true,
                     }),
                   ).toBeVisible();
@@ -5599,11 +5597,11 @@ async function createGalleryProjectFromChat(
     await save.getByRole('button', { name: 'Review new Project' }).click();
 
     const form = page.getByRole('dialog', { name: 'New Project' });
-    const name = form.getByRole('textbox', { name: 'Project name' });
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
     await expect(name).toHaveValue(title);
     await name.fill('Quarterly research');
     await expect(
-      form.getByRole('radio', { name: /^Blank workspace/ }),
+      form.getByRole('radio', { name: /^Start empty/ }),
     ).toBeChecked();
     await form.getByText('More options', { exact: true }).click();
     await form.getByRole('textbox', { name: /^Description/ }).clear();
@@ -5614,7 +5612,7 @@ async function createGalleryProjectFromChat(
           response.request().method() === 'POST' &&
           new URL(response.url()).pathname === '/api/projects',
       ),
-      form.getByRole('button', { name: 'Create', exact: true }).click(),
+      form.getByRole('button', { name: 'Create project', exact: true }).click(),
     ]);
     expect(created.ok()).toBe(true);
     const { slug } = (await created.json()).data as { slug: string };
@@ -7809,61 +7807,15 @@ const SCREENS: Screen[] = [
   })(),
   {
     name: 'overlay-new-project-layout-control',
-    title: 'Overlay — New Project scrolled to layout choices',
+    title: 'Overlay — New Project with More options open',
     path: '/',
     viewport: DESKTOP,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
       await page.locator('[data-new-project-trigger]').click();
       await expect(newProjectOverlay(page)).toBeVisible();
-      await page.getByText('More options', { exact: true }).click();
-      await page.mouse.move(700, 650);
-      await page.mouse.wheel(0, 700);
-      const starter = page.getByRole('button', {
-        name: /Start without a layout/,
-      });
-      await starter.click();
-      await expect(starter).toHaveAttribute('aria-pressed', 'true');
-      // Where the wheel scroll and the click's scroll-into-view stop varies
-      // run to run, and with it which controls are on screen (the identity
-      // icon's visible initials flickered in and out of axe's view). Pin the
-      // modal's scroller to its exact end, where the layout choices sit, and
-      // then wait for it to settle.
-      await starter.evaluate((element) => {
-        for (
-          let node = element.parentElement;
-          node;
-          node = node.parentElement
-        ) {
-          const { overflowY } = getComputedStyle(node);
-          if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            node.scrollHeight > node.clientHeight
-          ) {
-            node.scrollTop = node.scrollHeight;
-            return;
-          }
-        }
-        // On a tall viewport the open form can fit without scrolling.
-      });
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () =>
-                new Promise<boolean>((settled) => {
-                  const positions = () =>
-                    Array.from(document.querySelectorAll('*'))
-                      .filter((el) => el.scrollTop > 0)
-                      .map((el) => el.scrollTop)
-                      .join(',');
-                  const before = positions();
-                  setTimeout(() => settled(positions() === before), 200);
-                }),
-            ),
-          { timeout: 10_000 },
-        )
-        .toBe(true);
+      await page.getByText('More options').click();
+      await expect(page.getByLabel('Runs on')).toBeVisible();
     },
   },
   {

@@ -34,7 +34,12 @@ import {
 } from '../../utils/sessionDisplay';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { AgentGlyph, TerminalGlyph, WarningGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowRightGlyph,
+  TerminalGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
 
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
@@ -135,12 +140,18 @@ export function TaskRow({
   elapsedMs,
   outcomeChip,
   onOpenTranscript,
+  onOpen,
   agent,
   agents,
   provider,
   station,
 }: {
   entry: BackgroundTaskEntry;
+  /**
+   * The row's work has a chat of its own: a tap opens it, as a
+   * `ChildWorkRow` does, rather than expanding the row's details.
+   */
+  onOpen?: () => void;
   station?: StationConnection;
   agent?: SessionIconAgent;
   agents?: readonly SessionIconAgent[];
@@ -228,17 +239,23 @@ export function TaskRow({
   const unavailable = remote || station?.isCurrent() === false;
   const providerStopRequested =
     stopProviderTask.isPending || stopProviderTask.isSuccess;
+  // Where the work cannot be reached from here, the row explains instead.
+  const opens = Boolean(onOpen) && !unavailable;
 
   return (
     <li className="background-tasks-sheet__row">
       <button
         type="button"
         className="background-tasks-sheet__row-main"
-        // Every row opens: the collapsed row clips its title to one line and
-        // carries no times, so its full title, status and timing are worth a
-        // look even for a tool with no progress text or transcript.
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
+        // A row with a chat opens it. Every other row expands: the collapsed
+        // row clips its title to one line and carries no times, so its full
+        // title, status and timing are worth a look even for a tool with no
+        // progress text or transcript.
+        aria-expanded={opens ? undefined : expanded}
+        aria-label={opens ? `Open ${entry.title}` : undefined}
+        onClick={() =>
+          opens ? onOpen?.() : setExpanded((current) => !current)
+        }
       >
         <span className="background-tasks-sheet__glyph">
           {entry.kind === 'agent' ? (
@@ -281,10 +298,10 @@ export function TaskRow({
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
-          {expanded ? '▾' : '▸'}
+          {opens ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
         </span>
       </button>
-      {expanded && (
+      {expanded && !opens && (
         <div className="background-tasks-sheet__detail">
           <dl className="background-tasks-sheet__facts">
             <dt>Task</dt>
@@ -360,22 +377,24 @@ export function TaskRow({
           )}
         </div>
       )}
-      {delegateThreadId && (
+      {delegateThreadId && (!opens || isRunningDelegate) && (
         <div className="background-tasks-sheet__task-footer">
           <span className="background-tasks-sheet__task-actions">
-            <button
-              type="button"
-              className="background-tasks-sheet__action"
-              disabled={unavailable}
-              title={
-                unavailable && station
-                  ? `Open on ${station.stationName} to view this transcript`
-                  : undefined
-              }
-              onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
-            >
-              Open chat
-            </button>
+            {!opens && (
+              <button
+                type="button"
+                className="background-tasks-sheet__action"
+                disabled={unavailable}
+                title={
+                  unavailable && station
+                    ? `Open on ${station.stationName} to view this transcript`
+                    : undefined
+                }
+                onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
+              >
+                Open chat
+              </button>
+            )}
             {isRunningDelegate && (
               <button
                 type="button"

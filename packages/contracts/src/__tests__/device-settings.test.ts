@@ -195,6 +195,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'experimentalTrustEnabled',
         // Station routes preview (docs/design/station-routes.md).
         'experimentalStationRoutesEnabled',
+        'experimentalStationUpdatesEnabled',
         'experimentalSheetGesturesEnabled',
         'experimentalInboxRowActionsEnabled',
         // station#4525 — the chat dock's remembered project binding.

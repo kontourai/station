@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
@@ -10,6 +11,11 @@ import type {
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  closeChildWorkload,
+  prepareChildWorkload,
+  trackChildWorkload,
+} from '@kontourai/station-shared/child-workload';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
@@ -21,6 +27,8 @@ import type {
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { WORKLOAD_SESSION_ENV } from '../../infra/workload-budget.js';
+import { __workloadTestHooks } from '../../infra/workload-resources.js';
 import { DELEGATION_RESULT_CLIENT_ORIGIN } from '../delegation-result-delivery.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -331,6 +339,163 @@ async function boot({
     startDelegatedChild,
   };
 }
+
+async function fakeEngineScopes() {
+  const home = makeTempDir('station-parking-scope-');
+  const root = join(home, 'cgroup');
+  const proc = join(home, 'proc');
+  const groups = new Map<string, string>();
+  const pids = new Set<number>();
+  await __workloadTestHooks.start({
+    homeDir: home,
+    cgroupRoot: root,
+    procRoot: proc,
+    holderBinaries: null,
+    manualMonitor: true,
+    async run(args) {
+      if (args[0] === 'show' && args[2] === '--property=ControlGroup')
+        return groups.get(args[1]) ?? '';
+      if (args[0] === 'show' && args[2]?.startsWith('--property=LoadState'))
+        return 'LoadState=not-found\n';
+      if (args[0] === 'set-property') return '';
+      throw new Error(`Unexpected systemd call: ${args.join(' ')}`);
+    },
+  });
+  vi.stubEnv('STATION_WORKLOAD_IDLE_RECYCLE_MIB', '2048');
+  open.push(async () => {
+    try {
+      await Promise.all([...pids].map(closeChildWorkload));
+    } finally {
+      __workloadTestHooks.reset();
+      vi.unstubAllEnvs();
+    }
+  });
+  return async (threadId: string, pid: number, inactiveFileMiB = 0) => {
+    const launch = prepareChildWorkload('/usr/bin/claude', [], {
+      [WORKLOAD_SESSION_ENV]: threadId,
+    });
+    const unit = launch?.args
+      .find((arg) => arg.startsWith('--unit='))
+      ?.slice(7);
+    if (!unit) throw new Error('The engine did not get a workload scope');
+    const group = `/${unit}`;
+    groups.set(unit, group);
+    const scope = `${root}${group}`;
+    const processDir = join(proc, String(pid));
+    await Promise.all([
+      mkdir(scope, { recursive: true }),
+      mkdir(processDir, { recursive: true }),
+    ]);
+    const scoreFile = join(processDir, 'oom_score_adj');
+    await Promise.all([
+      writeFile(scoreFile, '100\n'),
+      writeFile(join(scope, 'cgroup.procs'), `${pid}\n`),
+      writeFile(join(scope, 'memory.current'), `${2560 * 1024 ** 2}\n`),
+      writeFile(join(scope, 'memory.max'), `${4096 * 1024 ** 2}\n`),
+      writeFile(
+        join(scope, 'memory.stat'),
+        `inactive_file ${inactiveFileMiB * 1024 ** 2}\n`,
+      ),
+    ]);
+    pids.add(pid);
+    trackChildWorkload(launch, pid);
+    return async () => Number(await readFile(scoreFile, 'utf8'));
+  };
+}
+
+describe('workload memory and the Session lifecycle', () => {
+  test('the higher OOM score follows the idle engine as turns start and settle', async () => {
+    const { adapter, lifecycle, runTurn, service, start } = await boot();
+    const attachScope = await fakeEngineScopes();
+    const idle = await start();
+    const running = await start();
+    const idleScore = await attachScope(idle, process.pid);
+    const runningScore = await attachScope(running, process.ppid);
+    const send = async (threadId: string) =>
+      (await service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId, input: 'work', clientTurnId: randomUUID() },
+        },
+        { ...OWNER, clientOrigin: person },
+      )) as ProviderTurnStartResult;
+
+    const runningTurn = await send(running);
+    await vi.waitFor(async () =>
+      expect(await lifecycle(running)).toBe('running'),
+    );
+    await runTurn(idle, 'person');
+    await vi.waitFor(async () => {
+      expect(await runningScore()).toBe(100);
+      expect(await idleScore()).toBeGreaterThan(await runningScore());
+    });
+
+    await send(idle);
+    await vi.waitFor(async () => {
+      expect(await lifecycle(idle)).toBe('running');
+      expect(await idleScore()).toBe(100);
+    });
+    adapter.push(running, {
+      method: 'turn.completed',
+      turnId: runningTurn.turnId,
+      invocationId: adapter.invocations.get(runningTurn.turnId),
+      finishReason: 'stop',
+    });
+    await vi.waitFor(async () => {
+      expect(await lifecycle(running)).toBe('idle');
+      expect(await runningScore()).toBeGreaterThan(await idleScore());
+    });
+  });
+
+  test('the idle sweep recycles an oversized working set before the time limit', async () => {
+    const { adapter, lifecycle, runTurn, service, start } = await boot();
+    const attachScope = await fakeEngineScopes();
+    const idle = await start();
+    const running = await start();
+    const withChild = await start();
+    const withRequest = await start();
+    const withFileCache = await start();
+    await attachScope(idle, 91001);
+    await attachScope(running, 91002);
+    await attachScope(withChild, 91003);
+    await attachScope(withRequest, 91004);
+    await attachScope(withFileCache, 91005, 768);
+    await runTurn(idle, 'person');
+    await runTurn(withChild, 'person');
+    await runTurn(withRequest, 'person');
+    await runTurn(withFileCache, 'person');
+    const subagent = {
+      producer: 'engine-subagent' as const,
+      reporterThreadId: withChild,
+    };
+    adapter.push(withChild, {
+      method: 'child-work.updated',
+      delta: {
+        kind: 'snapshot',
+        ...subagent,
+        running: [{ ...subagent, childId: 'task-1', status: 'running' }],
+      },
+    });
+    adapter.push(withRequest, {
+      method: 'request.opened',
+      requestId: 'request-1',
+      requestType: 'approval',
+    });
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId: running, input: 'work', clientTurnId: randomUUID() },
+      },
+      { ...OWNER, clientOrigin: person },
+    );
+    await vi.waitFor(async () => {
+      expect(await lifecycle(running)).toBe('running');
+      expect(await lifecycle(withRequest)).toBe('review_pending');
+    });
+    await expect(service.sweepIdleSessions()).resolves.toEqual([idle]);
+    expect(adapter.stopped).toEqual([idle]);
+  });
+});
 
 describe('finished-by-design Sessions release their engine early', () => {
   test('a delegated run that finishes has its engine released, and a later send resumes it in place', async () => {
