@@ -382,8 +382,8 @@ const LIVE_PHASES = [
  * started is running on that account: shown as running, never adopted) or
  * `none`. A server that predates attempt ids says nothing, which reads as none.
  */
-export type EngineAccountAttemptOwner = 'yours' | 'other' | 'none';
-export interface EngineAccountAttempt {
+type EngineAccountAttemptOwner = 'yours' | 'other' | 'none';
+interface EngineAccountAttempt {
   login: z.infer<typeof engineAccountLoginSchema> | null;
   attempt: EngineAccountAttemptOwner;
 }

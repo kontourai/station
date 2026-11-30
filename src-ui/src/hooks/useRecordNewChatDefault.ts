@@ -43,7 +43,7 @@ export function resetRecordNewChatDefaultForTests() {
  * a sign-in that has already been replaced cannot clear a newer one, and the
  * owner releases it when it goes away.
  */
-export interface NewChatDefaultReservation {
+interface NewChatDefaultReservation {
   agentSlug: string;
   connectionId: string;
   /** `stationIdentityKey` of the Station the sign-in was for. */
