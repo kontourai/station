@@ -53,6 +53,8 @@ const engine = vi.hoisted(() => {
     failNext: false,
     /** What the last read of the accounts answered (read again only on a refetch). */
     accountsSeenSignedIn: false,
+    /** The next code Claude is given is not a code: the server says so. */
+    rejectCode: false,
     /** The saved account chats run on, or null for the default account. */
     activeProfileRef: null as string | null,
     /** Whether the engine's bare command reaches the account the sheet checks. */
@@ -329,6 +331,9 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
                 verificationUri:
                   'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
               };
+      } else if (action.kind === 'code' && engine.state.rejectCode) {
+        // The route's own sentence, raised as a plain error as the SDK raises it.
+        throw new Error('Paste the code shown by Claude.');
       } else if (action.kind === 'code') {
         engine.state.codes.push(action.code);
         // The CLI exits and its status now says signed in.
@@ -359,9 +364,14 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
           | { kind: 'start'; attemptId?: string }
           | { kind: 'code'; code: string }
           | { kind: 'cancel'; attemptId?: string },
-        options?: { onSettled?: () => void },
+        options?: {
+          onSettled?: () => void;
+          onError?: (error: unknown) => void;
+        },
       ) => {
-        void run(action).then(() => options?.onSettled?.());
+        void run(action)
+          .catch((error: unknown) => options?.onError?.(error))
+          .then(() => options?.onSettled?.());
       },
     };
   },
@@ -539,6 +549,7 @@ beforeEach(() => {
     starts: 0,
     failNext: false,
     accountsSeenSignedIn: false,
+    rejectCode: false,
     activeProfileRef: null,
     terminalSignIn: true,
     agentConnectionId: 'claude',
@@ -740,6 +751,44 @@ describe('Sign in and start', () => {
     await waitFor(() => expect(intents).toHaveLength(1), { timeout: 15_000 });
     expect(intents[0].detail.initialPrompt).toBe(DRAFT);
     expect(intents[0].detail.selection).toMatchObject({ agentSlug: 'claude' });
+  });
+});
+
+describe('A code Claude rejects', () => {
+  test('shows the server’s own sentence under "The sign-in did not finish" with Try again, and keeps the message', async () => {
+    engine.state.rejectCode = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    const field = await within(sheet).findByLabelText(/Code from Claude Code/);
+    // The field is masked, never autocompleted, and bounded.
+    expect(field.getAttribute('type')).toBe('password');
+    expect(field.getAttribute('autocomplete')).toBe('off');
+    expect(field.getAttribute('maxlength')).toBe('2048');
+
+    fireEvent.change(field, { target: { value: 'not-the-code' } });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+
+    expect(
+      await within(sheet).findByText('Paste the code shown by Claude.'),
+    ).toBeTruthy();
+    expect(within(sheet).getByText('The sign-in did not finish')).toBeTruthy();
+    expect(
+      within(sheet).getByRole('button', { name: 'Try again' }),
+    ).toBeTruthy();
+    // Cleared when sent: the rejected code is not left in the field, and the
+    // draft is untouched.
+    expect((field as HTMLInputElement).value).toBe('');
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    expect(engine.state.codes).toEqual([]);
+    expect(intents).toHaveLength(0);
   });
 });
 

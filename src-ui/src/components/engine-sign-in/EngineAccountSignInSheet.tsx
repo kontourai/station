@@ -21,6 +21,20 @@ const RECHECK_MS = 4000;
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
+/**
+ * What a refused sign-in request says. The login routes answer with Station's
+ * own sentence ("Paste the code shown by Claude."), which the SDK raises as a
+ * plain error: that sentence is the one to show. Anything else (a network
+ * failure, an HTTP error) goes through the shared translator.
+ */
+function sentenceFor(error: unknown): string {
+  return error instanceof Error &&
+    error.constructor === Error &&
+    error.message.trim()
+    ? error.message
+    : describeStationFailure(error).body;
+}
+
 /** An https link with no credentials in it, or nothing: never a link to follow blindly. */
 function safeSignInLink(link: string | undefined): string | undefined {
   if (!link) return undefined;
@@ -111,7 +125,7 @@ function SheetBody({
     mutation.mutate(
       { kind: 'start', attemptId: id },
       {
-        onError: (error) => setFailure(describeStationFailure(error).body),
+        onError: (error) => setFailure(sentenceFor(error)),
         onSettled: () => {
           mutation.reset();
           void refetchLogin();
@@ -352,8 +366,7 @@ function SheetBody({
                   mutation.mutate(
                     { kind: 'code', code: value },
                     {
-                      onError: (error) =>
-                        setFailure(describeStationFailure(error).body),
+                      onError: (error) => setFailure(sentenceFor(error)),
                       onSettled: () => {
                         mutation.reset();
                         void refetchLogin();
