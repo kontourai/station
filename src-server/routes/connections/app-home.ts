@@ -624,14 +624,27 @@ export function createAppHomeRoutes(deps?: {
   const attempts = () => deps?.loginAttempts ?? loginAttempts();
   const readQueryAttemptId = (c: Context) =>
     readAttemptId(c.req.query('attemptId'));
-  app.get('/agent/:id/account-login', async (c) => {
-    if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+  /**
+   * Resolve the login a status or cancel request is about, once, or the
+   * response that ends it: a refusal, an unknown target, or no login to speak of.
+   */
+  const resolveLogin = async (c: Context) => {
     const id = param(c, 'id');
     const target = await accountTarget(id, c.req.query('profileRef'));
-    if (!target) return c.json(credentialRecoveryUnavailable(), 404);
-    if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    if (!target)
+      return { response: c.json(credentialRecoveryUnavailable(), 404) };
+    if (!currentAccountRequest(c.req.raw))
+      return { response: accountRefusal(c) };
     const at = loginTarget(id, target);
-    if (!at.ok) return c.json({ success: true, data: { login: null } });
+    if (!at.ok)
+      return { response: c.json({ success: true, data: { login: null } }) };
+    return { at };
+  };
+  app.get('/agent/:id/account-login', async (c) => {
+    if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    const resolved = await resolveLogin(c);
+    if ('response' in resolved) return resolved.response;
+    const { at } = resolved;
     const login =
       at.engine === 'claude'
         ? browserCodeLoginManager().get(at.dir, at.homeEnv)
@@ -648,12 +661,9 @@ export function createAppHomeRoutes(deps?: {
     // Remembered before anything else: a start still on its way finds its id
     // cancelled and never spawns, whether or not a login is registered yet.
     if (attemptId) attempts().cancel(attemptId);
-    const id = param(c, 'id');
-    const target = await accountTarget(id, c.req.query('profileRef'));
-    if (!target) return c.json(credentialRecoveryUnavailable(), 404);
-    if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-    const at = loginTarget(id, target);
-    if (!at.ok) return c.json({ success: true, data: { login: null } });
+    const resolved = await resolveLogin(c);
+    if ('response' in resolved) return resolved.response;
+    const { at } = resolved;
     const login =
       at.engine === 'claude'
         ? browserCodeLoginManager().cancel(at.dir, at.homeEnv, attemptId)
