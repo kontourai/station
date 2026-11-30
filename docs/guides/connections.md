@@ -131,7 +131,10 @@ saved accounts and marks the account currently in use. Picking an account change
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
 
-Choose **Add account**, name it, and select **Sign in**. Codex displays a code:
+Choose **Add account**, name it, and select **Sign in**. A signed-out default
+account of Claude or Codex has its own **Sign in** as well; a device without
+sign-in permission reads "Sign-in access is disabled for this device." for every
+account. Codex displays a code:
 open the OpenAI page, enter the code, and approve access. Claude opens its
 subscription sign-in page: finish there, paste the returned code into Station,
 and select **Finish sign-in**. Station reports completion only after the engine
@@ -168,14 +171,19 @@ no allowance, so Station has no real shape to map. The device-code relay was
 checked live against Muse Code 1.4.18 up to the code, then cancelled before
 approval.
 
-Relayed login signs in saved credential profiles from this page. Home's first run
-signs in the default account of Claude Code and Codex the same way (the
-account-login routes with no profile reference): Station starts the engine's own
-login only when the engine reports the account signed out, runs it under the
-environment that account's sessions run with (the connection's configured home
-when it sets one, otherwise none, so the credential lands where a chat reads
-it), and reports completion only when the engine confirms it. It never replaces
-an account that is already signed in, and Customize does not offer it. A paired
+Relayed login signs in saved credential profiles from this page, and the default
+account of Claude Code and Codex, here and from Home's first run (the
+account-login routes with no profile reference). Station starts the engine's own
+login only when the engine reports the account signed out. It runs the program
+Station resolves for the engine under Station's own scrubbed environment plus
+the credential namespace Station derives (the engine's own default home, or
+Station's app home when the connection uses it), so the credential lands where a
+chat reads it. A connection's saved environment is never an input; a connection
+that keeps a config home of its own is not signed in from here, and its sheet
+offers no terminal command either, since the bare command would sign in another
+account. Muse keeps its own sign-in. Station reports completion only when the
+engine confirms it, never replaces an account that is already signed in, and
+stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start
 engine sign-in** (`engine:login`), granted under **Change access**. That grant
 permits existing profile names and login status, not account creation, manual

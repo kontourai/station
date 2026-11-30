@@ -256,7 +256,7 @@ function AccountPage({
             account={account}
             connectionId={connectionId}
             scope={scope}
-            allowed={canLogin && account.ref !== null}
+            allowed={canLogin}
             onCompleted={() => {
               refresh();
               setNotice('Signed in.');
@@ -453,13 +453,7 @@ function AccountLogin({
   if (!allowed && account.ref === null && account.authState === 'authenticated')
     return null;
   if (!allowed)
-    return (
-      <small>
-        {account.ref === null
-          ? 'Add an account to sign in here.'
-          : 'Sign-in access is disabled for this device.'}
-      </small>
-    );
+    return <small>Sign-in access is disabled for this device.</small>;
   if (query.isError)
     return (
       <div role="alert">
@@ -596,7 +590,11 @@ function AccountLogin({
       )}
       {account.login === 'unavailable' &&
         account.authState !== 'authenticated' && (
-          <small>Update the engine to enable sign-in.</small>
+          <small>
+            {account.terminalSignIn === false
+              ? 'This connection keeps its sign-in in a folder of its own, so Station can’t sign it in from here.'
+              : 'Update the engine to enable sign-in.'}
+          </small>
         )}
     </div>
   );

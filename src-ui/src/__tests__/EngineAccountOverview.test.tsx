@@ -517,3 +517,102 @@ test.each([
     client.clear();
   },
 );
+
+/** A signed-out default account, and whether this device may sign engines in. */
+async function renderSignedOutDefault(options: {
+  engineLogin: boolean;
+  terminalSignIn?: boolean;
+  login?: 'device-code' | 'unavailable';
+}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const reply = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path === '/api/auth/authority')
+        return reply({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'test',
+          principal: { kind: 'human', id: 'human:local:device' },
+          grant: {
+            kind: 'device',
+            deviceId: 'device-1',
+            // Reading accounts needs one of the two grants: without sign-in,
+            // credential management is what lets the page show the account.
+            grantedScopes: [
+              'orchestration:read',
+              options.engineLogin ? 'engine:login' : 'access:manage',
+            ],
+          },
+        });
+      if (path.endsWith('/accounts'))
+        return reply({
+          success: true,
+          data: {
+            engine: 'codex',
+            activeProfileRef: null,
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'unauthenticated',
+                login: options.login ?? 'device-code',
+                ...(options.terminalSignIn === undefined
+                  ? {}
+                  : { terminalSignIn: options.terminalSignIn }),
+              },
+            ],
+          },
+        });
+      if (path.endsWith('/account-login'))
+        return reply({ success: true, data: { login: null } });
+      // Allowance and activity are not what this test is about: they fail to load.
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  render(
+    <QueryClientProvider client={client}>
+      <EngineAccountOverview connectionId="codex" engine="codex" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Signed out');
+}
+
+test('a signed-out default account offers Sign in to a device that may sign engines in', async () => {
+  await renderSignedOutDefault({ engineLogin: true });
+
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
+});
+
+test('without the sign-in grant every account, the default included, reads that sign-in is disabled for this device', async () => {
+  await renderSignedOutDefault({ engineLogin: false });
+
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
+});
+
+test('a connection that keeps its sign-in in a folder of its own says so rather than offering a login that cannot run', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+  });
+
+  expect(
+    await screen.findByText(/keeps its sign-in in a folder of its own/),
+  ).toBeTruthy();
+});

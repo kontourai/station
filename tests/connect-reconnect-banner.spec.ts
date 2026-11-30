@@ -1396,10 +1396,9 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(
               account.getByText('Signed out', { exact: true }),
             ).toBeVisible();
+            // The default account signs in from here too.
             await expect(
-              account.getByText('Add an account to sign in here.', {
-                exact: true,
-              }),
+              account.getByRole('button', { name: 'Sign in', exact: true }),
             ).toBeVisible();
             await account
               .getByRole('button', { name: 'Add account', exact: true })

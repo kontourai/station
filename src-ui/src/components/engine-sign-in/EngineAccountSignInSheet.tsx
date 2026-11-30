@@ -34,6 +34,24 @@ function safeSignInLink(link: string | undefined): string | undefined {
   }
 }
 
+/**
+ * Where the sheet opens a sign-in page by itself. Only a provider's own sign-in
+ * origin: the link comes from the engine's output, so anything else is left to
+ * the person's explicit "Open the sign-in page" and never opens on its own.
+ */
+const TRUSTED_SIGN_IN_HOSTS = new Set([
+  'claude.com',
+  'claude.ai',
+  'platform.claude.com',
+  'console.anthropic.com',
+  'auth.openai.com',
+  'chatgpt.com',
+]);
+function opensByItself(link: string | undefined): boolean {
+  const safe = safeSignInLink(link);
+  return Boolean(safe && TRUSTED_SIGN_IN_HOSTS.has(new URL(safe).hostname));
+}
+
 function SheetBody({
   engineId,
   engineName,
@@ -110,10 +128,9 @@ function SheetBody({
     if (account.authState !== 'unauthenticated') return;
     if (account.login === 'unavailable') return;
     started.current = true;
-    if (live) {
-      setStartedHere(true);
-      return;
-    }
+    // A login already running was not started by this sheet: it is left alone,
+    // not adopted (its code field, page and cancel belong to whoever started it).
+    if (live) return;
     start();
   }, [account, live, loginQuery.isLoading]);
 
@@ -147,7 +164,10 @@ function SheetBody({
     );
   };
   // The page the engine asks the person to approve in opens by itself, once.
-  const link = startedHere && live ? login?.verificationUri : undefined;
+  const link =
+    startedHere && live && opensByItself(login?.verificationUri)
+      ? login?.verificationUri
+      : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: openSignInPage is a fresh closure each render; the ref keeps this to one open per link.
   useEffect(() => {
     if (!link || opened.current === link) return;
@@ -197,6 +217,9 @@ function SheetBody({
     !waiting &&
     commandReaches;
   const ownFolder = !!account && !commandReaches && !signedIn && !waiting;
+  // Somebody else's login is running (another window, or an earlier attempt
+  // that is still being stopped): this sheet waits for the engine's own answer.
+  const foreign = live && !startedHere && !signedIn;
 
   return (
     <Dialog
@@ -272,6 +295,12 @@ function SheetBody({
                   )}
                 </div>
               </div>
+            )}
+            {foreign && (
+              <p className="engine-sign-in-sheet__waiting-text">
+                A sign-in for {engineName} is already running on {hostName}.
+                This closes by itself once {engineName} says you’re signed in.
+              </p>
             )}
             {ownFolder && (
               <p className="engine-sign-in-sheet__waiting-text">

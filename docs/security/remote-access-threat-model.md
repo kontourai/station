@@ -1452,11 +1452,22 @@ reports `DEFAULT_GRANT_PAIRING_SCOPE` for it: the frozen four tokens, excluding
 separate check, not a claim that this credential carries every scope.
 
 The engine sign-in exception admits a currently verified operator to the profile
-index, account metadata, and registered-profile login leaves. A paired device
-needs explicit `engine:login`. Account metadata projects references, labels,
+index, account metadata, and the account-login leaves, and the person at the
+host (the launcher's signed-in session) to the account-login and accounts leaves
+only, not the profile-management ones. A paired device needs explicit
+`engine:login`; agents and read-only devices are refused. Account metadata projects references, labels,
 authentication state and observed login support; it excludes paths, commands,
 environment, policy and diagnostics. Current authority is checked before private
-work and publication. No new login route admits a default/global account target.
+work and publication. The account-login leaves also serve an engine's default account (Claude Code and
+Codex, never Muse). What a default login runs and where it writes are not
+steerable by a connection edit: the program is the one Station resolves for the
+engine, its environment is Station's own scrubbed one (Station's boot secrets
+are removed after every overlay) plus the credential namespace Station derives,
+and a connection that keeps a config home of its own is refused. A login is
+identified by its engine and canonical credential namespace, and by an attempt
+id the sheet makes, so a cancel is effective before the start has registered
+anything and never reaches another engine or attempt. Claude's login runs as an
+owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root
 and secure-store root so an ambient Keychain namespace cannot select another
