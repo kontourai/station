@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-30T14:36:49Z | nightly-npm | 0.12.0-nightly.20261130.46439454913 | `f3b7752` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46439454913) |
 | 2026-11-29T21:49:57Z | nightly-desktop | 0.2.0-nightly.20261129.1 | `26f1fa1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
 | 2026-11-29T21:49:57Z | nightly-android | 0.2.0-nightly.20261129.1 | `26f1fa1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
 | 2026-11-29T21:02:47Z | nightly-npm | 0.12.0-nightly.20261129.46309154092 | `26f1fa1` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46309154092) |
@@ -589,6 +590,41 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-11-30T14:36:49Z · nightly-npm · 0.12.0-nightly.20261130.46439454913
+
+- Ship SHA: `f3b7752a27c4fcb12cd5df59272b7f24e548efc8`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261130.46439454913 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `26f1fa1` ([full sha](https://github.com/kontourai/station/commit/26f1fa185f0f1aa58052db931319d1fefaf671fa)):
+
+**Features**
+
+- [#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring
+- [#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates
+- [#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story
+
+**Fixes**
+
+- [#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup
+- [#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount
+- [#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts
+- [#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts
+- [#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout
+- [#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs
+- [#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing
+
+**Other**
+
+- [#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing
+- [#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads
+- [#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock
+- [#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll
+- [#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks
 
 ## 2026-11-29T21:49:57Z · nightly-desktop · 0.2.0-nightly.20261129.1
 

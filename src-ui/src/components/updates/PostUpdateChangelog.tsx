@@ -12,14 +12,14 @@ const loadWhatsNew = () =>
 export function PostUpdateChangelog({
   version,
   nativeApp,
-  serverKey,
+  name,
   updatesOpen,
   paused = false,
   onClose,
 }: {
   version: string | null;
   nativeApp: boolean;
-  serverKey?: string;
+  name: string;
   updatesOpen: boolean;
   paused?: boolean;
   onClose: () => void;
@@ -28,24 +28,17 @@ export function PostUpdateChangelog({
     if (updatesOpen) onClose();
   }, [updatesOpen, onClose]);
   if (!version || updatesOpen || paused) return null;
+  const title = `${name} updated to ${version}`;
   return (
     <LazyBoundary
       load={loadWhatsNew}
       pending={
-        <Dialog
-          title={`Updated ${serverKey ? 'server' : 'to Station'} ${version}`}
-          closeLabel="Close what’s new"
-          onClose={onClose}
-        >
+        <Dialog title={title} closeLabel="Close what’s new" onClose={onClose}>
           <SkeletonBlock count={1} label="Loading what’s new" />
         </Dialog>
       }
       unavailable={(retry) => (
-        <Dialog
-          title="What’s new"
-          closeLabel="Close what’s new"
-          onClose={onClose}
-        >
+        <Dialog title={title} closeLabel="Close what’s new" onClose={onClose}>
           <p>Could not load the changelog.</p>
           <Button onClick={retry}>Retry changelog</Button>
         </Dialog>
@@ -53,7 +46,7 @@ export function PostUpdateChangelog({
       componentProps={{
         version,
         nativeApp,
-        serverKey,
+        title,
         onClose,
       }}
     />

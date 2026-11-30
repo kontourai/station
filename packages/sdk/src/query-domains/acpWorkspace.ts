@@ -26,6 +26,16 @@ export interface FileSystemBrowseEntry {
    * listing's `path`.
    */
   path?: string;
+  /**
+   * Whether this folder is a Git repository, by structure (a real `.git`
+   * directory with a `HEAD`, or a worktree's `gitdir:` file naming an existing
+   * git directory). Only the
+   * operator in person, for New Project's own form, is told. Absent for every
+   * other caller, for older servers, and for a folder past the first few
+   * hundred of a very wide listing: absent means unknown, never "not a
+   * repository".
+   */
+  isGitRepository?: boolean;
 }
 
 export interface FileSystemBrowseResult {

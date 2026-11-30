@@ -1,0 +1,19 @@
+{
+  "revision": "cf684c11e3543caf88908432dd4654cf833eaffc",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked: the cited API reference changed (Browse marker identity and open flags, structural-only guarantee); this page makes no claim about Browse or the badge, and its own claims are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked against git-exec.ts: the paragraph now says the legacy GIT_CONFIG file selector is dropped for every git Station runs, the clone included, which is what gitEnv does (inherited and supplied, any spelling on Windows). The clone's account credentials and proxy come from config files and are unaffected.","inputs":["docs/guides/connections.md","src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: the workspace-packages guide and the API reference changed (inherited GIT_* handling, Browse marker details); this page links them without restating either, and its own claims are unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/workspace-packages.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked: the connections guide gained one sentence about the legacy GIT_CONFIG variable; this page makes no claim about git environment handling, and its own claims are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked against workspace-package-io.ts: packageGit drops every GIT_* name in any host spelling, which includes the legacy GIT_CONFIG; the sentence says so. The rest of the paragraph is unchanged.","inputs":["docs/guides/workspace-packages.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against fs.ts and its tests: the marker bullets now state the exact (BigInt) device and file id comparison, the POSIX no-follow and non-blocking open, the Windows identity-based fallback, and that the screen is structural only (HEAD checked for regular-file type), with the old 'only what Git would accept' claim removed. git-exec.ts changes alter no API shape.","inputs":["docs/reference/api.md","src-server/routes/projects/fs.ts","src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked against git-no-global-config.ts: the entry now says a single layer that spells a name twice keeps the last spelling and readEnv reports it, matching overlayEnv and readEnv.","inputs":["docs/reference/shared.md"]}
+  ]
+}

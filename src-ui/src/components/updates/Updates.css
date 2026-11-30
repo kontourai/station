@@ -54,6 +54,14 @@
   margin: 0;
   font-size: var(--k-text-md);
 }
+.updates-stations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .updates-panel__notice {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);

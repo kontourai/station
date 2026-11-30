@@ -89,9 +89,11 @@ export async function mockTaskFirstHome(
   options: {
     sessionEvents?: Array<Record<string, unknown>>;
     historyCount?: number;
+    historyAge?: 'recent' | 'mixed';
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
+    nativeExecution?: { model: string };
     /**
      * The project's own default Model, a second model the Codex runtime
      * catalog also lists. Absent, the project names none and the agent
@@ -102,8 +104,8 @@ export async function mockTaskFirstHome(
 ) {
   const taskSession = {
     threadId: 'task-first-home',
-    provider: 'codex',
-    model: 'gpt-5.3-codex',
+    provider: options.nativeExecution ? 'station-agent' : 'codex',
+    model: options.nativeExecution?.model ?? 'gpt-5.3-codex',
     projectSlug: 'station',
     assignedAgentSlug: 'codex-agent',
     status: 'ready',
@@ -125,18 +127,31 @@ export async function mockTaskFirstHome(
     },
   };
   const historyUpdatedAt = Date.now();
-  const historySessions = options.historyCount
-    ? Array.from({ length: options.historyCount }, (_, index) => ({
-        ...taskSession,
-        threadId: `history-${index}`,
-        conversationId: `conversation-${index}`,
-        displayTitle: `History session ${index}`,
-        eventCount: 0,
-        delegation: undefined,
-        lifecycleState: 'completed',
-        status: 'closed',
-        updatedAt: new Date(historyUpdatedAt - index * 60_000).toISOString(),
-      }))
+  const historyCount = options.historyCount ?? 0;
+  const historySessions = historyCount
+    ? Array.from({ length: historyCount }, (_, index) => {
+        const ageMs =
+          options.historyAge === 'mixed' && index >= 4
+            ? (8 + (82 * (index - 4)) / Math.max(1, historyCount - 5)) *
+              86_400_000
+            : index * 60_000;
+        const updatedAt = historyUpdatedAt - ageMs;
+        return {
+          ...taskSession,
+          threadId: `history-${index}`,
+          conversationId: `conversation-${index}`,
+          displayTitle: `History session ${index}`,
+          eventCount: 0,
+          delegation: undefined,
+          lifecycleState: 'completed',
+          status: 'closed',
+          createdAt:
+            options.historyAge === 'mixed'
+              ? new Date(updatedAt - 60_000).toISOString()
+              : taskSession.createdAt,
+          updatedAt: new Date(updatedAt).toISOString(),
+        };
+      })
     : [taskSession];
   await installVisualViewportFixture(page);
   await page.addInitScript(() => {
@@ -514,7 +529,7 @@ export async function mockTaskFirstHome(
           sessionId: taskSession.threadId,
           agentId: agentId(taskSession.assignedAgentSlug),
           provider: taskSession.provider,
-          engineConnectionId: 'codex',
+          engineConnectionId: options.nativeExecution ? undefined : 'codex',
           model: taskSession.model,
         },
         transcript: { available: true, owner: 'runtime', messageCount: 0 },
@@ -760,6 +775,9 @@ export async function mockTaskFirstHome(
           foregroundMessageReceiptEnvelope({
             conversationId: 'task-first-home',
             providerTurnId: 'task-first-home-start',
+            resolution: options.nativeExecution
+              ? { provider: 'station-agent' }
+              : undefined,
             agent:
               typeof (input.target as { agent?: unknown } | undefined)
                 ?.agent === 'string'
@@ -785,6 +803,9 @@ export async function mockTaskFirstHome(
           foregroundMessageReceiptEnvelope({
             conversationId: decodeURIComponent(continueMatch[1]),
             agent: 'codex-agent',
+            resolution: options.nativeExecution
+              ? { provider: 'station-agent' }
+              : undefined,
           }),
         ),
       );

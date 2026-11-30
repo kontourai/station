@@ -1,3 +1,7 @@
+import type {
+  AccountPreferencesPatch,
+  AccountPreferencesView,
+} from '@kontourai/station-contracts/account-preferences';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -103,13 +107,17 @@ async function sendDraft(
  * engine reports it finished; the fixture's engine does that here. Needs
  * `installMockOrchestrationSse(page)` before the page loads.
  */
-async function completeStartedTurn(page: Page, prompt: string) {
+async function completeStartedTurn(
+  page: Page,
+  prompt: string,
+  provider = 'codex',
+) {
   await waitForMockOrchestrationSse(page);
   const event = (suffix: string, method: string, extra = {}) =>
     emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         eventId: `task-first-home-start-${suffix}`,
-        provider: 'codex',
+        provider,
         threadId: 'task-first-home',
         turnId: 'task-first-home-start',
         createdAt: '2026-07-13T00:00:02Z',
@@ -146,7 +154,37 @@ async function startProjectTask(
   if (options.settle) await completeStartedTurn(page, prompt);
 }
 
-async function mockStationModelProviders(page: Page) {
+async function mockStationModelProviders(
+  page: Page,
+  options: { commands?: Array<Record<string, unknown>> } = {},
+) {
+  await mockTaskFirstHome(page, {
+    ...options,
+    nativeExecution: { model: 'shared-model' },
+  });
+  let preferences: AccountPreferencesView = {
+    schemaVersion: 1,
+    values: {},
+    revision: 'home-model-0',
+  };
+  let preferenceRevision = 0;
+  await page.route('**/api/me/preferences', (route) => {
+    const method = route.request().method();
+    if (method === 'PATCH') {
+      const patch = route.request().postDataJSON() as AccountPreferencesPatch;
+      if (Object.keys(patch).length !== 1 || !patch.modelPickerPreferences)
+        return rejectUnexpectedFixtureRequest(route);
+      preferences = {
+        ...preferences,
+        values: {
+          ...preferences.values,
+          modelPickerPreferences: patch.modelPickerPreferences,
+        },
+        revision: `home-model-${++preferenceRevision}`,
+      };
+    } else if (method !== 'GET') return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill(json(preferences));
+  });
   await page.route('**/api/agents', (route) =>
     route.fulfill(
       json([
@@ -550,8 +588,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     const commands: Array<Record<string, unknown>> = [];
-    await mockTaskFirstHome(page, { commands });
-    await mockStationModelProviders(page);
+    await mockStationModelProviders(page, { commands });
     await page.goto('/');
     // Choosing a Model in the New chat draft never starts an engine (#3201):
     // the choice rides along with Send.
@@ -631,9 +668,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // A Model chosen on the chip is remembered (owner decision): the chip
     // still names it after the picker closed.
     await expect(agentChip).toBeVisible();
-    // Start: the chosen provider/model is what the engine is asked to use,
-    // and the dock's chat carries it under its provider-qualified name.
     await sendDraft(opened, 'Send with the chosen model.');
+    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await expect
       .poll(() =>
         commands.some((command) => command.type === 'sendExecutionMessage'),
@@ -651,7 +687,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     });
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
         }),
@@ -663,15 +699,18 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     await installMockOrchestrationSse(page);
-    await mockTaskFirstHome(page);
     await mockStationModelProviders(page);
     await page.goto('/');
-    await startProjectTask(page, { settle: true });
+    await startProjectTask(page);
+    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
-    const modelButton = await runSetupControl(page, (panel) =>
-      panel.getByRole('button', {
-        name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
-      }),
+    const modelButton = await runSetupControl(
+      page.locator('.chat-dock'),
+      (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+        }),
     );
     await modelButton.click();
     const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
@@ -679,7 +718,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       picker.getByRole('button', { name: 'LiteLLM · Local' }),
     ).toBeDisabled();
-    await picker.getByRole('button', { name: 'Bedrock · Prod' }).click();
+    await picker
+      .getByRole('button', { name: 'Bedrock · Prod', exact: true })
+      .click();
     await picker
       .getByRole('button', {
         name: /^Shared model Station · Bedrock · Prod\b/,
@@ -687,14 +728,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .click();
 
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
         }),
       ),
     ).toBeFocused();
     await (
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
         }),
@@ -705,7 +746,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .getByRole('button', { name: 'Use agent default' })
       .click();
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
         }),
@@ -2401,11 +2442,14 @@ for (const surface of ['Home', 'Task'] as const) {
   }
 }
 
-for (const viewport of [
-  { width: 1280, height: 900 },
-  { width: 390, height: 844 },
-]) {
-  test(`profiles Home with substantial session history at ${viewport.width}px`, async ({
+for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
+  (historyAge) =>
+    [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ].map((viewport) => ({ viewport, historyAge })),
+)) {
+  test(`profiles Home with ${historyAge === 'mixed' ? 'mixed-age' : 'substantial'} session history at ${viewport.width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -2414,7 +2458,17 @@ for (const viewport of [
       rowTitle: 'History session 1',
       failTasks: false,
     };
-    await mockTaskFirstHome(page, { historyCount: 1000, historyRefresh });
+    await mockTaskFirstHome(page, {
+      historyCount: 1000,
+      historyAge,
+      historyRefresh,
+    });
+    const profileSuffix = historyAge === 'mixed' ? '-mixed-age' : '';
+    const historyWorkload: Record<string, number> = { sessions: 1000 };
+    if (historyAge === 'mixed') {
+      historyWorkload.agedSessions = 996;
+      historyWorkload.oldestAgeDays = 90;
+    }
     const waitForRefreshReads = (clickTime?: () => Promise<number>) =>
       Promise.all(
         [
@@ -2442,8 +2496,8 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280 ? 'home-history' : 'home-history-mobile',
-      { sessions: 1000 },
+      `${viewport.width === 1280 ? 'home-history' : 'home-history-mobile'}${profileSuffix}`,
+      historyWorkload,
       async () => {
         const response = page.waitForResponse(
           (response) =>
@@ -2451,13 +2505,45 @@ for (const viewport of [
             '/api/orchestration/sessions/read-model',
         );
         await page.goto('/');
-        expect((await (await response).json()).data).toHaveLength(1000);
+        const sessions = (await (await response).json()).data;
+        expect(sessions).toHaveLength(1000);
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
         await expect(
           page.getByText('History session 0', { exact: true }).first(),
         ).toBeVisible();
+        if (historyAge === 'mixed') {
+          expect(
+            sessions.every(
+              (session: { createdAt: string; updatedAt: string }) =>
+                Date.parse(session.createdAt) <= Date.parse(session.updatedAt),
+            ),
+          ).toBe(true);
+          expect(
+            Date.parse(sessions[0].updatedAt) -
+              Date.parse(sessions[4].updatedAt),
+          ).toBe(8 * 86_400_000);
+          const agedLabel = await page.evaluate((stamp: string) => {
+            const date = new Date(stamp);
+            return new Intl.DateTimeFormat(undefined, {
+              month: 'short',
+              day: 'numeric',
+              ...(date.getFullYear() === new Date().getFullYear()
+                ? {}
+                : { year: 'numeric' as const }),
+            }).format(date);
+          }, sessions[4].updatedAt);
+          await expect(
+            page
+              .locator('.inbox-row')
+              .filter({
+                has: page.getByText('History session 4', { exact: true }),
+              })
+              .first()
+              .locator('.inbox-row__time'),
+          ).toContainText(agedLabel);
+        }
       },
     );
     await initialReads;
@@ -2468,10 +2554,12 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280
-        ? 'home-composer-typing'
-        : 'home-composer-typing-mobile',
-      { sessions: 1000, draftCharacters: draft.length },
+      `${
+        viewport.width === 1280
+          ? 'home-composer-typing'
+          : 'home-composer-typing-mobile'
+      }${profileSuffix}`,
+      { ...historyWorkload, draftCharacters: draft.length },
       async () => {
         await composer.click();
         await composer.pressSequentially(draft);
@@ -2540,8 +2628,8 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280 ? 'home-refresh' : 'home-refresh-mobile',
-      { sessions: 1000, tasks: 1, authoritativeReads: 4 },
+      `${viewport.width === 1280 ? 'home-refresh' : 'home-refresh-mobile'}${profileSuffix}`,
+      { ...historyWorkload, tasks: 1, authoritativeReads: 4 },
       async () => {
         const refreshedReads = waitForRefreshReads(() =>
           measuredClick.evaluate((observation) => observation.clickedAt),

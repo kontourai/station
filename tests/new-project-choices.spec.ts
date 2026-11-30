@@ -51,7 +51,7 @@ test('new project icon choices and Home scope render at desktop and phone widths
   const icon = page.getByRole('button', { name: /^Choose project icon/ });
   await expect(icon).toHaveAccessibleName('Choose project icon NP');
   await page
-    .getByRole('textbox', { name: 'Project name' })
+    .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Research Lab');
   await expect(icon).toHaveAccessibleName('Choose project icon RL');
   await icon.click();

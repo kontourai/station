@@ -2708,7 +2708,21 @@ read used by Diff accepts it. It counts toward the 24-repository limit.
 `location` is a `ReposLocation`, `{ projectSlug?, workingDir }`. The existing
 Project read policy governs the named folder. Only the operator in person
 can discover repositories in a prospective folder. The query requires a
-`workingDir`. A `success: false` envelope currently becomes an empty result.
+`workingDir`. A `success: false` envelope becomes an empty result marked
+`answered: false`, and `folderMissing: true` when the server said the folder
+does not exist (`409 folder-missing`), so "no repositories" can be told from
+"could not read". For that prospective-folder read, and only there, a folder
+that is a repository root also carries `workspaceStatus`
+(`{ branch, uncommittedChanges }`, from git itself); a Project read and a
+folder git could not read do not. All three fields are optional.
+
+`useFileSystemBrowseQuery` entries (`GET /api/fs/browse`) carry an optional
+`isGitRepository`, true only for a folder whose `.git` is a real directory
+holding `HEAD` or a worktree's `gitdir:` file naming an existing git directory (a symlink is never followed).
+Only the operator in person, the authority New Project's own form needs, is
+told; every other caller, including a read-only paired credential, gets the
+listing without it. Absent means unknown, never "not a repository", and a
+listing wider than 500 folders marks only its first 500.
 
 ### `useGitCheckoutMutation(location)`
 
