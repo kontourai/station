@@ -2168,6 +2168,17 @@ function telemetryConsentScreens(): Screen[] {
             const card = page.getByTestId('usage-sharing-card');
             await expect(card).toBeVisible();
             await card.scrollIntoViewIfNeeded();
+            if (viewport === MOBILE) {
+              // The shared touch floor, in both dimensions, for the card's own controls.
+              const dismissBox = await card
+                .getByRole('button', {
+                  name: 'Dismiss usage sharing',
+                  exact: true,
+                })
+                .boundingBox();
+              expect(dismissBox?.width).toBeGreaterThanOrEqual(44);
+              expect(dismissBox?.height).toBeGreaterThanOrEqual(44);
+            }
             if (mode !== 'dialog-mixed') {
               await expect(
                 card.getByRole('radio', {

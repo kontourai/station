@@ -282,3 +282,48 @@ test('receipts are refused without a choice, from an agent-shaped request body, 
     await finish(h);
   }
 });
+
+test('delivery is held from the first receipt until the choice lands, then goes out', async () => {
+  const h = await host({ operator: 'lite', kontour: 'lite' });
+  try {
+    await h.service.stationStarted();
+    const base = Date.UTC(2026, 10, 20, 10);
+    const operation = await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [{ publisher: 'operator', inventoryRevision: await lite(h) }],
+    });
+    // The receipt stands, the preference has not landed: nothing may leave.
+    vi.setSystemTime(new Date(base + 86_400_000));
+    await h.service.flushDaily();
+    expect(h.sent, 'a send went out on a half-applied choice').toEqual([]);
+
+    operation.commit();
+    await h.service.flushDaily();
+    expect(h.sent.length).toBeGreaterThan(0);
+  } finally {
+    await finish(h);
+  }
+});
+
+test('a rolled-back choice puts the receipts back and releases the hold', async () => {
+  const h = await host({ operator: 'lite', kontour: 'lite' });
+  try {
+    const operation = await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [{ publisher: 'operator', inventoryRevision: await lite(h) }],
+    });
+    expect(
+      Object.keys((await h.service.telemetryStatus()).liteNotices),
+    ).toEqual(['operator']);
+    await operation.rollback();
+    expect((await h.service.telemetryStatus()).liteNotices).toEqual({});
+    // The hold is released: a following choice is not blocked.
+    const next = await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [],
+    });
+    next.commit();
+  } finally {
+    await finish(h);
+  }
+});
