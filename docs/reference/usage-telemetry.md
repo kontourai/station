@@ -65,8 +65,13 @@ Closing never writes a notice.
 A usage-sharing-only save applies through the Station settings store without
 waiting for Agent configuration or nearby discovery.
 A failed choice
-save records no notice. A failed notice write leaves the saved preference intact,
-reports that separate failure and keeps counts paused. Viewing Privacy & sharing
+save records no notice. On Home's card the choice and its receipts are one
+request: the host applies the receipts with delivery held, writes the
+preference, and if the preference is refused or cannot be written it puts every
+receipt back, so nothing is changed and nothing is sent. In Privacy & sharing and
+Advanced the receipts are written separately: a failed notice write leaves the
+saved preference intact and reports that separate failure, and a destination
+whose notice was recorded before the failure can send anonymous counts. Viewing Privacy & sharing
 also records nothing; its Save action records a notice only when the combined
 sharing question itself is visible. Advanced saves still persist preferences
 when that question is offscreen, but record no built-in notice. A visible plugin
@@ -108,8 +113,9 @@ POST), `lower` (a tier write that keeps or lowers every destination) and `raise`
 destination with no saved choice, the tier a write is compared against, which
 is its default with Do Not Track ignored (DNT makes the effective tier Off
 without changing the choice). The usage-sharing prompt does not
-open for a caller that cannot complete it: outside DNT every way it resolves
-records the notice, and under DNT a kept or lowered choice needs `lower`. A
+open for a caller that cannot complete it: outside DNT only Save choice
+records the notice (closing the card records nothing), and under DNT a kept or
+lowered choice needs `lower`. A
 QR-paired device therefore is not prompted. The prompt, Settings and Advanced
 controls disable each choice the server would refuse and say that more sharing
 is chosen on the host computer. A device that cannot acknowledge is told that
@@ -247,7 +253,8 @@ acknowledgements were reset because the earlier lede overstated anonymity; the
 accurate pseudonymous disclosure must be acknowledged again before Full resumes.
 Under DNT, the disclosure offers Off, Lite, and Full saves without writing an
 acknowledgement. Full saved this way remains pending; after DNT is removed the
-card appears again on Home and sends nothing until Full is allowed. The acknowledgement
+card appears again on Home and sends only what a notice allows (anonymous
+counts) until Full is allowed. The acknowledgement
 API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).

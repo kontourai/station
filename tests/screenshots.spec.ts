@@ -1923,30 +1923,47 @@ async function assertSharingRowRhythm(surface: Locator) {
 }
 
 /**
- * Home's card: three boxes side by side on a wide screen, one per row (each as
- * tall as its own text) on a narrow one. Either way each is at least 44px and
- * shows its description.
+ * Home's card lays its three choices out by viewport: side by side on a wide
+ * screen (one row, equal heights), and one per row on a phone (full width,
+ * each as tall as its own text, so the short Don't share box is shorter than
+ * the Anonymous one). Either way each is at least 44px and shows its
+ * description.
  */
-async function assertSharingCardChoices(card: Locator) {
+async function assertSharingCardChoices(
+  card: Locator,
+  layout: 'row' | 'stack',
+) {
   const labels = card.locator('.usage-telemetry-disclosure__choices > label');
   await expect(labels).toHaveCount(3);
   const boxes = await labels.evaluateAll((nodes) =>
     nodes.map((node) => {
-      const { top, height, bottom } = node.getBoundingClientRect();
-      return { top, height, bottom };
+      const { top, left, width, height, bottom } = node.getBoundingClientRect();
+      return { top, left, width, height, bottom };
     }),
   );
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  if (Math.abs(boxes[1].top - boxes[0].top) <= 1) {
+  if (layout === 'row') {
     for (const box of boxes) {
       expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
       expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
     }
+    expect(boxes[1].left).toBeGreaterThan(boxes[0].left);
+    expect(boxes[2].left).toBeGreaterThan(boxes[1].left);
   } else {
-    for (let index = 1; index < boxes.length; index += 1)
+    for (let index = 1; index < boxes.length; index += 1) {
       expect(boxes[index].top).toBeGreaterThanOrEqual(
         boxes[index - 1].bottom - 1,
       );
+      expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(
+        1,
+      );
+      expect(Math.abs(boxes[index].width - boxes[0].width)).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // Content-fit: the one-line Don't share box is shorter than Anonymous.
+    expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
+    // Equal gaps between the stacked boxes.
     expect(
       Math.abs(
         boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
@@ -2207,7 +2224,10 @@ function telemetryConsentScreens(): Screen[] {
               await page.evaluate(() =>
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
-            await assertSharingCardChoices(card);
+            await assertSharingCardChoices(
+              card,
+              viewport === MOBILE ? 'stack' : 'row',
+            );
             if (mode === 'dialog-mixed') {
               await expect(card.getByText(/choices differ/)).toBeVisible();
               for (const radio of await card.getByRole('radio').all())
@@ -2218,12 +2238,12 @@ function telemetryConsentScreens(): Screen[] {
                   exact: true,
                 }),
               ).toBeDisabled();
-              await expect(
-                card.getByRole('button', {
-                  name: 'Dismiss usage sharing',
-                  exact: true,
-                }),
-              ).toBeInViewport();
+              const dismiss = card.getByRole('button', {
+                name: 'Dismiss usage sharing',
+                exact: true,
+              });
+              await dismiss.scrollIntoViewIfNeeded();
+              await expect(dismiss).toBeInViewport();
               return;
             }
             for (const name of ['Dismiss usage sharing', 'Save choice']) {
@@ -2231,6 +2251,9 @@ function telemetryConsentScreens(): Screen[] {
                 name,
                 exact: true,
               });
+              // Scroll each control itself: the card can be taller than the
+              // viewport, so its box being on screen says nothing about them.
+              await button.scrollIntoViewIfNeeded();
               await expect(button).toBeInViewport();
               await button.click({ trial: true });
             }
