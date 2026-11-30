@@ -45,7 +45,11 @@ const LEGACY_PATH_CASES = [
   ['/sys/schedule', '/automations'],
   // Schedule became Automations; an old link keeps its job selection.
   ['/schedule', '/automations'],
-  ['/schedule?job=nightly', '/automations?job=nightly'],
+  ['/schedule?job=nightly', '/automations/nightly'],
+  [
+    '/automations?job=daily%20digest&run=schedule%3Ax',
+    '/automations/daily%20digest?run=schedule%3Ax',
+  ],
   ['/manage', '/agents'],
   // #765 D2: bare /tasks has no collection view; tasks surface on Home.
   ['/tasks', '/'],
@@ -156,6 +160,7 @@ const CANONICAL_VIEWS = [
   { type: 'registry', tab: 'skills' },
   { type: 'developer', tab: 'telemetry' },
   { type: 'schedule' },
+  { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },
   { type: 'appearance' },
   { type: 'profile' },
@@ -237,6 +242,24 @@ describe('app-shell routing', () => {
       '/developer/logs',
     );
     expect(getPathForView({ type: 'developer' })).toBe('/developer');
+  });
+
+  test('gives each automation its own page and keeps the list at its root', () => {
+    expect(resolveViewFromPath('/automations/nightly')).toEqual({
+      type: 'automation',
+      name: 'nightly',
+    });
+    expect(resolveViewFromPath('/automations/daily%20digest?run=r1')).toEqual({
+      type: 'automation',
+      name: 'daily digest',
+    });
+    expect(resolveViewFromPath('/automations/')).toEqual({ type: 'schedule' });
+    for (const path of ['/automations/a/b', '/automations/%E0%A4%A']) {
+      expect(resolveViewFromPath(path)).toEqual({ type: 'not-found', path });
+    }
+    expect(getParentView({ type: 'automation', name: 'nightly' })).toEqual({
+      type: 'schedule',
+    });
   });
 
   test.each([

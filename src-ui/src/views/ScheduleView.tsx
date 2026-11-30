@@ -6,6 +6,7 @@ import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
+import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   describeReadFailure,
   ErrorState,
@@ -15,6 +16,7 @@ import {
 } from '../components/state';
 import { useAgents } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
 import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 import { useToast } from '../contexts/ToastContext';
@@ -29,7 +31,12 @@ import {
 } from '../hooks/useScheduler';
 import { errorText } from '../utils/errorText';
 import { TableFilter } from './SortableTable';
-import { statusRank } from './schedule/automationRow';
+import {
+  duplicateAutomationPrefill,
+  hasFinished,
+  statusRank,
+} from './schedule/automationRow';
+import { DeleteAutomationDialog } from './schedule/DeleteAutomationDialog';
 import {
   automationRowId,
   OutcomeLegend,
@@ -95,17 +102,17 @@ export function ScheduleView() {
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
   const { showToast } = useToast();
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const { navigate } = useNavigation();
   const [filterText, setFilterText] = useState('');
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
     message: string;
     variant: 'danger' | 'warning';
     confirmLabel: string;
-    /** Whose ⋯ gets focus back when the person cancels. */
-    returnTo?: SchedulerJob;
     onConfirm: () => void;
   } | null>(null);
+  // Deleting names what happens and offers Pause instead.
+  const [deleteTarget, setDeleteTarget] = useState<SchedulerJob | null>(null);
   // The menu item that opened a confirmation is gone once the menu closes,
   // so a cancelled confirmation returns focus to the row's ⋯ itself.
   const [focusMenuOf, setFocusMenuOf] = useState<SchedulerJob | null>(null);
@@ -164,11 +171,24 @@ export function ScheduleView() {
     [projects],
   );
 
-  const qualifiedRun = parseQualifiedScheduleRun(runTarget);
-  const exactRun = useMemo(
-    () => (runTarget ? runs.find((run) => run.runId === runTarget) : undefined),
-    [runTarget, runs],
+  const qualifiedRun = useMemo(
+    () => parseQualifiedScheduleRun(runTarget),
+    [runTarget],
   );
+  // The run a link names, by run id or by the log id a notification carries.
+  // A qualified link names its automation, so the log id is looked up among
+  // that automation's runs only; a bare link matches by run id alone.
+  const exactRun = useMemo(() => {
+    if (!runTarget) return undefined;
+    return runs.find((run) =>
+      qualifiedRun
+        ? run.source === 'schedule' &&
+          run.sourceId === qualifiedRun.jobName &&
+          run.providerId === qualifiedRun.providerId &&
+          runMatchesLink(run, runTarget)
+        : run.runId === runTarget,
+    );
+  }, [qualifiedRun, runTarget, runs]);
   const matchedDeepLinkedJob = qualifiedRun
     ? jobs.find(
         (job) =>
@@ -176,13 +196,18 @@ export function ScheduleView() {
           job.provider === qualifiedRun.providerId,
       )
     : undefined;
+  // A link to one run lands on its automation's page, which lists that run.
+  // The redirect replaces this entry: the qualified URL is only a way of
+  // naming the page, so Back must return to where the link was followed from,
+  // not to a URL that redirects forward again.
   useEffect(() => {
     if (!runTarget || !matchedDeepLinkedJob) return;
-    setFilterText('');
-    setExpanded(
-      `${matchedDeepLinkedJob.provider}:${matchedDeepLinkedJob.name}`,
+    navigate(
+      `/automations/${encodeURIComponent(matchedDeepLinkedJob.name)}?run=${encodeURIComponent(runTarget)}`,
+      undefined,
+      { replace: true },
     );
-  }, [matchedDeepLinkedJob, runTarget]);
+  }, [matchedDeepLinkedJob, navigate, runTarget]);
 
   // T5 / SHELL-16: a primary action the user pressed always answers, on
   // success as well as failure.
@@ -233,15 +258,11 @@ export function ScheduleView() {
           action: toggleJob.variables.enabled ? 'resume' : 'pause',
         }
       : undefined;
-  // A day chip or Next up row opens its automation's row and moves there.
-  const [revealJob, setRevealJob] = useState<SchedulerJob | null>(null);
-  useEffect(() => {
-    if (!revealJob) return;
-    const row = document.getElementById(automationRowId(revealJob));
-    row?.scrollIntoView?.({ block: 'center' });
-    row?.querySelector<HTMLButtonElement>('.automations-row__name')?.focus();
-    setRevealJob(null);
-  }, [revealJob]);
+  const openAutomation = useCallback(
+    (job: SchedulerJob) =>
+      navigate(`/automations/${encodeURIComponent(job.name)}`),
+    [navigate],
+  );
 
   // Both scheduler reads failed. What we may say about that is derived from
   // the errors themselves, not assumed — see `selectSchedulerFailure`.
@@ -381,13 +402,7 @@ export function ScheduleView() {
                 title={<NextDaysTitle />}
                 className="automations-section"
               >
-                <ScheduleNextDays
-                  onOpen={(job) => {
-                    setFilterText('');
-                    setExpanded(`${job.provider}:${job.name}`);
-                    setRevealJob(job);
-                  }}
-                />
+                <ScheduleNextDays onOpen={openAutomation} />
               </PageSection>
               <PageSection
                 title="All automations"
@@ -414,9 +429,7 @@ export function ScheduleView() {
                     jobs={visibleJobs}
                     agents={agents}
                     projectName={projectName}
-                    expanded={expanded}
-                    onExpand={setExpanded}
-                    autoOpenRun={runTarget}
+                    onOpen={openAutomation}
                     isRunning={isRunning}
                     getMissedCount={getMissedCount}
                     runPendingJob={runPendingJob}
@@ -448,28 +461,10 @@ export function ScheduleView() {
                         if (!authority) return;
                         schedulerJobDialogStore.open({
                           authority,
-                          prefill: {
-                            name: `${jobLabel(job)} copy`,
-                            cron: job.cron,
-                            schedule: job.schedule,
-                            prompt: job.prompt,
-                            agent: job.agent,
-                          },
+                          prefill: duplicateAutomationPrefill(job),
                         });
                       },
-                      onDelete: (job) => {
-                        setConfirmAction({
-                          title: 'Delete automation',
-                          message: `Delete '${jobLabel(job)}'? This cannot be undone.`,
-                          variant: 'danger',
-                          confirmLabel: 'Delete',
-                          returnTo: job,
-                          onConfirm: () => {
-                            changeJob(job, 'delete');
-                            setConfirmAction(null);
-                          },
-                        });
-                      },
+                      onDelete: setDeleteTarget,
                     }}
                   />
                 )}
@@ -477,6 +472,28 @@ export function ScheduleView() {
             </>
           )}
         </>
+      )}
+      {deleteTarget && (
+        <DeleteAutomationDialog
+          label={jobLabel(deleteTarget)}
+          canPause={
+            deleteTarget.enabled && !hasFinished(deleteTarget, Date.now())
+          }
+          pending={false}
+          error={null}
+          onPause={() => {
+            changeJob(deleteTarget, 'pause');
+            setDeleteTarget(null);
+          }}
+          onDelete={() => {
+            changeJob(deleteTarget, 'delete');
+            setDeleteTarget(null);
+          }}
+          onCancel={() => {
+            setFocusMenuOf(deleteTarget);
+            setDeleteTarget(null);
+          }}
+        />
       )}
       {confirmAction && (
         <ConfirmModal
@@ -487,7 +504,6 @@ export function ScheduleView() {
           confirmLabel={confirmAction.confirmLabel}
           onConfirm={confirmAction.onConfirm}
           onCancel={() => {
-            if (confirmAction.returnTo) setFocusMenuOf(confirmAction.returnTo);
             setConfirmAction(null);
           }}
         />

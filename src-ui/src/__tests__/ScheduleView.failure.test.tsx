@@ -80,6 +80,7 @@ const runMutation = vi.hoisted(() => ({
   variables: undefined as string | undefined,
 }));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
+const navigateMock = vi.hoisted(() => vi.fn());
 const toggleMutation = vi.hoisted(() => ({
   mutate: vi.fn(),
   isPending: false,
@@ -181,7 +182,7 @@ vi.mock('../hooks/useScheduler', () => ({
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate: vi.fn(), updateParams: vi.fn() }),
+  useNavigation: () => ({ navigate: navigateMock, updateParams: vi.fn() }),
   useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
@@ -190,6 +191,8 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 import { ScheduleView } from '../views/ScheduleView';
+
+afterEach(() => navigateMock.mockReset());
 
 /** Runs the real client against a real Response and returns what it threw. */
 async function schedulerClientErrorFor(
@@ -498,11 +501,11 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       .getAllByTestId(/^job-row-/)
       .map((row) => row.querySelector('.automations-row__name')?.textContent);
     expect(names).toEqual(['Apple report', 'Zebra report', 'Aardvark report']);
-    // Every row, its disclosure and its menu say the display name.
+    // Every row, its link to its page and its menu say the display name.
     expect(
       screen.getByRole('button', { name: 'Actions for Zebra report' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Zebra report' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Zebra report' })).toBeTruthy();
     expect(screen.queryByText(/aaa-sort|zzz-sort|aa-paused/)).toBeNull();
   });
 
@@ -566,30 +569,21 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     };
   }
 
-  test('focuses exact Scheduler runs and follows same-view history changes', async () => {
+  test('a link to one run lands on its automation’s page, keeping the run', async () => {
     seedStarterJob();
     const first = starterRun('run-1');
-    const second = starterRun('run-2');
-    schedulerHooks.runs = [first, second];
+    schedulerHooks.runs = [first];
     window.history.replaceState({}, '', `/schedule?run=${first.runId}`);
     render(<ScheduleView />);
     await waitFor(() =>
-      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
-        first.runId,
+      expect(navigateMock).toHaveBeenCalledWith(
+        `/automations/station-starter-check?run=${encodeURIComponent(first.runId)}`,
+        undefined,
+        // Replaces the qualified URL's entry, so one Back leaves the page
+        // the link was followed from instead of redirecting forward again.
+        { replace: true },
       ),
     );
-    window.history.pushState({}, '', `/schedule?run=${second.runId}`);
-    fireEvent(window, new PopStateEvent('popstate'));
-    await waitFor(() =>
-      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
-        second.runId,
-      ),
-    );
-    expect(
-      document
-        .querySelector('.schedule__log--focused')
-        ?.getAttribute('tabindex'),
-    ).toBe('-1');
   });
 
   test('renders a durable exact run after its owning job is deleted', async () => {
@@ -604,6 +598,44 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     await waitFor(() =>
       expect(document.querySelector('.schedule__log--focused')).toBeTruthy(),
     );
+  });
+
+  test('renders a deleted automation’s retained run when the link names its log id', async () => {
+    const kept = {
+      ...starterRun('retained-run-uuid'),
+      status: 'completed',
+      metadata: { legacyLogId: 'retained-log' },
+    };
+    schedulerHooks.runs = [kept];
+    window.history.replaceState(
+      {},
+      '',
+      '/schedule?run=schedule:built-in:station-starter-check:retained-log',
+    );
+    render(<ScheduleView />);
+    expect(screen.getByRole('heading', { name: 'Scheduled run' })).toBeTruthy();
+    expect(screen.queryByText('That run is no longer available.')).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.schedule__log--focused')).toBeTruthy(),
+    );
+  });
+
+  test('a log id that belongs to another automation’s run is still missing, not borrowed', () => {
+    const other = {
+      ...starterRun('other-uuid'),
+      sourceId: 'some-other-job',
+      status: 'completed',
+      metadata: { legacyLogId: 'retained-log' },
+    };
+    schedulerHooks.runs = [other];
+    window.history.replaceState(
+      {},
+      '',
+      '/schedule?run=schedule:built-in:station-starter-check:retained-log',
+    );
+    render(<ScheduleView />);
+    expect(screen.getByText('That run is no longer available.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Scheduled run' })).toBeNull();
   });
 
   test('recovers an exact receipt read through keyboard Retry without substituting a missing target', async () => {
@@ -806,25 +838,6 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.getByText(/That run is no longer available/i)).toBeTruthy();
     expect(screen.getByText('nightly-digest')).toBeTruthy();
     expect(document.querySelector('.schedule__log--focused')).toBeNull();
-  });
-
-  test('labels an indeterminate Scheduler receipt without calling it failed', async () => {
-    seedStarterJob();
-    const base = starterRun('indeterminate-run');
-    const run = {
-      ...base,
-      status: 'failed',
-      failureKind: 'unknown',
-      failureMessage: 'Invocation outcome is indeterminate.',
-      metadata: { ...base.metadata, schedulerState: 'indeterminate' },
-    };
-    schedulerHooks.runs = [run];
-    window.history.replaceState({}, '', `/schedule?run=${run.runId}`);
-    render(<ScheduleView />);
-    await waitFor(() => expect(screen.getByText('Indeterminate')).toBeTruthy());
-    expect(
-      screen.queryByText('Failed', { selector: '.schedule__status-pill span' }),
-    ).toBeNull();
   });
 
   test('a failed Run now request surfaces its error', () => {
@@ -1225,8 +1238,20 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(
-      screen.getByText("Delete 'Daily briefing'? This cannot be undone."),
+      screen.getByRole('alertdialog', { name: 'Delete “Daily briefing”?' }),
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'It won’t run again. Its chat and past results stay where they are.',
+      ),
+    ).toBeTruthy();
+    // The reversible step sits beside it; choosing it pauses, never deletes.
+    fireEvent.click(screen.getByRole('button', { name: 'Pause instead' }));
+    expect(toggleMutation.mutate).toHaveBeenCalledWith(
+      { target: 'digest', enabled: false },
+      expect.any(Object),
+    );
+    expect(deleteMutation.mutate).not.toHaveBeenCalled();
   });
 
   test('the filter appears only past 15 automations', () => {
@@ -1302,7 +1327,7 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
         "Station couldn't check whether automations are running",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Daily briefing' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Daily briefing' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retryQueries.status).toHaveBeenCalled();
   });
@@ -1435,10 +1460,10 @@ describe('Next 7 days', () => {
     render(<ScheduleView />);
     expect(screen.getByText("The next 7 days can't be shown")).toBeTruthy();
     expect(screen.queryByText('Nothing scheduled')).toBeNull();
-    expect(screen.getByRole('button', { name: 'older' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'older' })).toBeTruthy();
   });
 
-  test('a day chip opens its automation and moves focus to it', async () => {
+  test('a day chip opens its automation’s page', async () => {
     vi.setSystemTime(new Date('2026-11-21T12:00:00.000Z'));
     const digest = {
       name: 'digest',
@@ -1468,12 +1493,9 @@ describe('Next 7 days', () => {
     expect(chip.getAttribute('title')).toMatch(/ Daily repo digest$/);
     // Its name says the day, so a week of the same automation is told apart.
     expect(chip.textContent).toMatch(/^Today, .* Daily repo digest$/);
-    const name = screen.getByRole('button', { name: 'Daily repo digest' });
-    expect(name.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(chip);
     await waitFor(() =>
-      expect(name.getAttribute('aria-expanded')).toBe('true'),
+      expect(navigateMock).toHaveBeenCalledWith('/automations/digest'),
     );
-    await waitFor(() => expect(document.activeElement).toBe(name));
   });
 });

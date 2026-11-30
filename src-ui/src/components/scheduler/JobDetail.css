@@ -1,0 +1,104 @@
+/* The run table a file-output or monitor automation shows. The component owns
+   these rules, so the table is styled wherever it is mounted (the list, an
+   automation's own page). Responsive by construction: the table scrolls inside
+   its wrapper rather than overflowing the page. */
+
+/* ── Detail Sub-table ── */
+.schedule__logs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+.schedule__logs th {
+  padding: var(--k-space-1);
+  text-align: left;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+}
+.schedule__logs td {
+  padding: var(--k-space-1);
+  font-size: var(--k-text-sm);
+  color: var(--k-text);
+}
+.schedule__logs tr {
+  border-bottom: 1px solid var(--k-line);
+}
+.schedule__logs tr:last-child {
+  border-bottom: none;
+}
+.schedule__log--focused:focus {
+  outline: 2px solid var(--k-action);
+  outline-offset: -2px;
+}
+
+/* The run-output overlay and panel are gone with the hand-rolled dialog they
+   framed (see JobDetail.tsx); only the <pre> body's own type treatment is
+   still this surface's own. A long unbroken line wraps at any width, so the
+   output never depends on another stylesheet to fit its panel. */
+.schedule__output-modal-body {
+  margin: 0;
+  padding: var(--k-space-4);
+  flex: 1;
+  overflow: auto;
+  font-size: var(--k-text-sm);
+  font-family: var(--k-font-mono);
+  color: var(--k-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--k-panel);
+  border-radius: 0;
+}
+
+.schedule__detail-logs-wrap {
+  padding: var(--k-space-2) var(--k-space-3);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.schedule__log-status--ok {
+  color: var(--k-positive);
+}
+.schedule__log-status--fail {
+  color: var(--k-negative);
+}
+/* In flight (queued/starting/running): neutral, not a verdict yet. */
+.schedule__log-status--pending {
+  color: var(--k-text-muted);
+}
+/* Waiting on this user specifically (waiting_for_approval): actionable,
+   distinct from both "still running" and "failed". */
+.schedule__log-status--attention {
+  color: var(--k-caution);
+}
+.schedule__status-pill {
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  gap: var(--k-space-1);
+  line-height: 1;
+  padding: var(--k-space-1);
+}
+.schedule__status-pill svg {
+  height: 0.8rem;
+  width: 0.8rem;
+}
+.schedule__failure-reason {
+  color: var(--k-text-muted);
+  display: block;
+  margin-top: 0.3rem;
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+/* When the table is wider than its room it scrolls inside the wrapper, and the
+   Output control stays at the trailing edge, in reach without scrolling. */
+.schedule__logs th:last-child,
+.schedule__logs td:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--k-panel);
+}

@@ -1,5 +1,5 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
   useFetchRunOutputRef,
@@ -26,6 +26,9 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { jobLabel } from './jobName';
+import { runMatchesLink } from './runLink';
+import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
+import './JobDetail.css';
 
 /**
  * `RunStatus` is a 7-member tri-state, not a boolean: only `completed` is a
@@ -76,6 +79,16 @@ function runStatusVisual(status: RunStatus): {
   }
 }
 
+/** A run's occurrence: its log id without the attempt suffix. */
+function occurrenceOf(run: RunSummary): string {
+  const logId =
+    typeof run.metadata?.legacyLogId === 'string'
+      ? run.metadata.legacyLogId
+      : run.runId;
+  const suffix = `-${run.attempt}`;
+  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
+}
+
 /** The shared sentence form ("5m ago"); "never" before a first run. */
 export function relTime(iso: string | null) {
   if (!iso) return 'never';
@@ -111,10 +124,20 @@ export function JobDetail({
   name,
   autoOpenRun,
   providerId,
+  showHistoryNotice = true,
+  linkArrival,
 }: {
   name: string;
   autoOpenRun?: string | null;
   providerId?: string;
+  /**
+   * Draw the history's loading and failure notice beside the table. A caller
+   * that already says it above the table (the Automation page's Runs card)
+   * passes false, so the notice is drawn once.
+   */
+  showHistoryNotice?: boolean;
+  /** The page's `useLinkArrival` for `autoOpenRun`, when the page owns it. */
+  linkArrival?: number;
 }) {
   const { navigate } = useNavigation();
   const runsQuery = useRunsQuery();
@@ -126,8 +149,6 @@ export function JobDetail({
   const fetchOutput = useFetchRunOutputRef();
   const [viewIdx, setViewIdx] = useState<number | null>(null);
   const [outputContent, setOutputContent] = useState<string | null>(null);
-  const lastAutoFocused = useRef<string | null>(null);
-  const previousAutoOpenRun = useRef(autoOpenRun);
   const focusedRunRef = useRef<HTMLTableRowElement>(null);
 
   const scheduleRuns = useMemo(
@@ -171,36 +192,24 @@ export function JobDetail({
     [fetchOutput, reversedRuns],
   );
 
-  useEffect(() => {
-    if (previousAutoOpenRun.current === autoOpenRun) return;
-    previousAutoOpenRun.current = autoOpenRun;
-    lastAutoFocused.current = null;
-  }, [autoOpenRun]);
-
-  useEffect(() => {
-    if (
-      !autoOpenRun ||
-      lastAutoFocused.current === autoOpenRun ||
-      !reversedRuns.length
-    )
-      return;
-    const qualifiedLogId = autoOpenRun?.startsWith('schedule:')
-      ? autoOpenRun.split(':').at(-1)
-      : autoOpenRun;
-    const decodedLogId = qualifiedLogId
-      ? decodeURIComponent(qualifiedLogId)
-      : qualifiedLogId;
-    const idx = reversedRuns.findIndex(
-      (run) =>
-        run.runId === autoOpenRun ||
-        run.metadata?.legacyLogId === decodedLogId ||
-        run.outputRef?.artifactId === decodedLogId,
-    );
-    if (idx >= 0) {
-      lastAutoFocused.current = autoOpenRun;
-      focusedRunRef.current?.focus();
-    }
+  // The run a link names, by its run id, the log id a notification carries,
+  // or its output's id: the one row that takes focus.
+  const targetRunId = useMemo(() => {
+    if (!autoOpenRun) return undefined;
+    const named = reversedRuns.find((run) => runMatchesLink(run, autoOpenRun));
+    if (!named) return undefined;
+    // A retry's attempts share one occurrence, and the link lands on the
+    // newest of them: the scheduler gives them the same start time, so the
+    // attempt number decides.
+    const occurrence = occurrenceOf(named);
+    return reversedRuns
+      .filter((run) => occurrenceOf(run) === occurrence)
+      .reduce((best, run) => (run.attempt > best.attempt ? run : best), named)
+      .runId;
   }, [autoOpenRun, reversedRuns]);
+
+  // Focus lands on the named run once, and only while it is still unclaimed.
+  useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef, linkArrival);
 
   const handleDownload = () => {
     if (!outputContent || viewIdx === null) return;
@@ -321,18 +330,19 @@ export function JobDetail({
     <SkeletonBlock count={3} label="Loading run history" />
   ) : null;
 
+  const notice = showHistoryNotice ? historyNotice : null;
   if (!reversedRuns.length)
     return (
       <>
         {monitorDetail}
-        {historyNotice ?? <Empty variant="compact" label="No run history" />}
+        {notice ?? <Empty variant="compact" label="No run history" />}
       </>
     );
 
   return (
     <div className="schedule__detail-logs-wrap">
       {monitorDetail}
-      {historyNotice}
+      {notice}
       <table className="schedule__logs">
         <thead>
           <tr>
@@ -350,7 +360,7 @@ export function JobDetail({
               r.metadata?.schedulerState === 'indeterminate'
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : runStatusVisual(r.status);
-            const focused = r.runId === autoOpenRun;
+            const focused = r.runId === targetRunId;
             const StatusGlyph =
               visual.tone === 'ok'
                 ? CheckGlyph
@@ -407,17 +417,16 @@ export function JobDetail({
                     : ''}
                 </td>
                 <td>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     onClick={() => handleViewOutput(i)}
                     disabled={
                       (!r.outputRef && !r.failureMessage) ||
                       (fetchOutput.isPending && viewIdx === i)
                     }
-                    className="schedule__action-btn"
                   >
                     Output
-                  </button>
+                  </Button>
                 </td>
               </tr>
             );

@@ -7895,7 +7895,9 @@ const SCREENS: Screen[] = [
           // Deliberately never confirmed: this screen captures the OPEN confirm
           // dialog, not the deletion it would perform.
           await expect(
-            page.getByRole('alertdialog', { name: 'Delete automation' }),
+            page.getByRole('alertdialog', {
+              name: 'Delete “gallery-demo-job”?',
+            }),
           ).toBeVisible({ timeout: 10_000 });
           await expect(page.locator('.station-dialog__overlay')).toBeVisible();
         } finally {

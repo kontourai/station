@@ -1,0 +1,7 @@
+{
+  "revision": "da9c48025f3c31cfdf1f785a2cef69e06e74d077",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's schedule rows against the spec: the row-menu journey now calls the shared access-readiness wait with its default budget and raises only that test's own timeout to fit it. Its journeys and assertions are unchanged, so the matrix's coverage claims for the spec still hold. The rest of the page was not re-read.","inputs":["tests/schedule.spec.ts"]}
+  ]
+}

@@ -4,14 +4,16 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { WarningGlyph } from '../../components/icons/Glyph';
-import { JobDetail, relTime } from '../../components/scheduler/JobDetail';
+import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
 import {
   browserTimeZone,
   scheduleForJob,
 } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { isPlainLeftClick } from '../../utils/attentionOpen';
 import {
+  automationAgentSlug,
   automationFlag,
   automationStatus,
   hasFinished,
@@ -35,7 +37,7 @@ function whoAndWhere(
   agents: readonly AgentData[],
   projectName: (id: string) => string | undefined,
 ): string {
-  const slug = job.target?.kind === 'dedicated' ? job.target.agent : job.agent;
+  const slug = automationAgentSlug(job);
   const agent = slug ? agents.find((entry) => entry.slug === slug) : undefined;
   const where = job.projectId
     ? `a new task in ${projectName(job.projectId) ?? 'a project'}`
@@ -50,13 +52,22 @@ function whoAndWhere(
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-function OutcomeStrip({ job }: { job: SchedulerJob }) {
-  const outcomes = job.recentOutcomes?.outcomes ?? [];
-  const summary = outcomesSummary(job);
-  if (outcomes.length === 0)
-    return <span className="automations-row__no-runs">{summary}</span>;
+/** The strip's squares: shape as well as colour, one per run, oldest first. */
+export function OutcomeCells({
+  outcomes,
+  label,
+  className,
+}: {
+  outcomes: readonly SchedulerRunOutcome[];
+  label: string;
+  className?: string;
+}) {
   return (
-    <span className="automations-strip" role="img" aria-label={summary}>
+    <span
+      className={['automations-strip', className].filter(Boolean).join(' ')}
+      role="img"
+      aria-label={label}
+    >
       {outcomes.map((outcome, index) => (
         <span
           // Position is the identity: the strip is a fixed window.
@@ -67,6 +78,14 @@ function OutcomeStrip({ job }: { job: SchedulerJob }) {
       ))}
     </span>
   );
+}
+
+function OutcomeStrip({ job }: { job: SchedulerJob }) {
+  const outcomes = job.recentOutcomes?.outcomes ?? [];
+  const summary = outcomesSummary(job);
+  if (outcomes.length === 0)
+    return <span className="automations-row__no-runs">{summary}</span>;
+  return <OutcomeCells outcomes={outcomes} label={summary} />;
 }
 
 /** The legend for every strip on the page; Unknown only when one is shown. */
@@ -122,9 +141,7 @@ export function ScheduleAutomationList({
   jobs,
   agents,
   projectName,
-  expanded,
-  onExpand,
-  autoOpenRun,
+  onOpen,
   isRunning,
   getMissedCount,
   runPendingJob,
@@ -135,9 +152,8 @@ export function ScheduleAutomationList({
   jobs: readonly SchedulerJob[];
   agents: readonly AgentData[];
   projectName: (id: string) => string | undefined;
-  expanded: string | null;
-  onExpand: (key: string | null) => void;
-  autoOpenRun: string | null;
+  /** Opens the automation's own page. */
+  onOpen: (job: SchedulerJob) => void;
   isRunning: (name: string) => boolean;
   getMissedCount: (name: string) => number;
   /** Name of the job whose Run request is in flight, if any. */
@@ -152,7 +168,6 @@ export function ScheduleAutomationList({
       {jobs.map((job) => {
         const key = `${job.provider}:${job.name}`;
         const label = jobLabel(job);
-        const open = expanded === key;
         const running = isRunning(job.name);
         const status = automationStatus(job, running, now);
         const finished = hasFinished(job, now);
@@ -160,7 +175,6 @@ export function ScheduleAutomationList({
           pendingAction?.name === job.name ? pendingAction.action : undefined;
         const flag = automationFlag(job);
         const missed = getMissedCount(job.name);
-        const detailId = `automation-detail-${job.provider}-${job.name}`;
         const lastOutcome = lastOutcomeText(job);
         return (
           <li
@@ -171,15 +185,17 @@ export function ScheduleAutomationList({
             aria-busy={pending ? true : undefined}
           >
             <div className="automations-row__main">
-              <button
-                type="button"
+              <a
                 className="automations-row__name"
-                aria-expanded={open}
-                aria-controls={detailId}
-                onClick={() => onExpand(open ? null : key)}
+                href={`/automations/${encodeURIComponent(job.name)}`}
+                onClick={(event) => {
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                  onOpen(job);
+                }}
               >
                 {label}
-              </button>
+              </a>
               <p className="automations-row__who">
                 <span>{whoAndWhere(job, agents, projectName)}</span>
                 {flag && (
@@ -277,23 +293,6 @@ export function ScheduleAutomationList({
                 ]}
               />
             </div>
-            {open && (
-              <div id={detailId} className="automations-row__detail">
-                {job.prompt && (
-                  <dl className="automations-row__instructions">
-                    <dt>Instructions</dt>
-                    <dd>{job.prompt}</dd>
-                  </dl>
-                )}
-                <section aria-label={`Runs of ${label}`}>
-                  <JobDetail
-                    name={job.name}
-                    providerId={job.provider}
-                    autoOpenRun={autoOpenRun}
-                  />
-                </section>
-              </div>
-            )}
           </li>
         );
       })}

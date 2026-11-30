@@ -29,38 +29,6 @@
   }
 }
 
-/* ── Action Buttons ── */
-
-.schedule__action-btn {
-  background: none;
-  border: 1px solid var(--border-primary);
-  padding: 4px 6px;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
-}
-.schedule__action-btn:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--accent-hover);
-}
-.schedule__action-btn:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.schedule__action-btn svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* ── Inline Detail Expansion ── */
 
 .schedule__detail {
@@ -76,51 +44,6 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.85rem;
-}
-
-/* ── Detail Sub-table ── */
-.schedule__logs {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8rem;
-}
-.schedule__logs th {
-  padding: 0.35rem 0.5rem;
-  text-align: left;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-.schedule__logs td {
-  padding: 0.35rem 0.5rem;
-  font-size: 0.8rem;
-  color: var(--text-primary);
-}
-.schedule__logs tr {
-  border-bottom: 1px solid var(--border-primary);
-}
-.schedule__logs tr:last-child {
-  border-bottom: none;
-}
-.schedule__log--focused:focus {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: -2px;
-}
-
-/* The run-output overlay and panel are gone with the hand-rolled dialog they
-   framed (see JobDetail.tsx); only the <pre> body's own type treatment is
-   still this surface's own. */
-.schedule__output-modal-body {
-  margin: 0;
-  padding: 1.25rem;
-  flex: 1;
-  overflow: auto;
-  font-size: 0.75rem;
-  font-family: var(--font-mono);
-  color: var(--text-primary);
-  white-space: pre-wrap;
-  background: var(--bg-secondary);
-  border-radius: 0;
 }
 
 /* ── Failure State ── */
@@ -551,24 +474,6 @@
     min-height: 44px;
   }
 
-  .schedule__action-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  /* Long lines wrap on mobile; the sheet geometry itself is the shared
-     dialog's (`.responsive-surface-panel`), not this surface's. */
-  .schedule__output-modal-body {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* Run-history sub-table can scroll horizontally rather than overflow */
-  .schedule__detail-logs-wrap {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
   /* Agent picker is a primary form control — meet the 44px tap target */
   .agent-picker__trigger {
     min-height: 44px;
@@ -680,46 +585,4 @@
 .agent-picker__check {
   color: var(--accent-primary);
   font-size: 0.8rem;
-}
-
-.schedule__detail-logs-wrap {
-  padding: 0.5rem 0.75rem;
-}
-
-.schedule__log-status--ok {
-  color: var(--success-text);
-}
-.schedule__log-status--fail {
-  color: var(--error-text);
-}
-/* In flight (queued/starting/running): neutral, not a verdict yet. */
-.schedule__log-status--pending {
-  color: var(--text-secondary);
-}
-/* Waiting on this user specifically (waiting_for_approval): actionable,
-   distinct from both "still running" and "failed". */
-.schedule__log-status--attention {
-  color: var(--warning-text);
-}
-.schedule__status-pill {
-  align-items: center;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  gap: 0.25rem;
-  line-height: 1;
-  padding: 0.25rem 0.45rem;
-}
-.schedule__status-pill svg {
-  height: 0.8rem;
-  width: 0.8rem;
-}
-.schedule__failure-reason {
-  color: var(--text-secondary);
-  display: block;
-  margin-top: 0.3rem;
-  max-width: 28rem;
-  overflow-wrap: anywhere;
 }
