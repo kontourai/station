@@ -282,7 +282,7 @@ describe.skipIf(!chromiumAvailable)(
       test('a calc() radius', async () => {
         await expect(
           measure(button('left:40px;top:40px;border-radius:calc(50% - 1px)')),
-        ).rejects.toThrow('unsupported radius');
+        ).rejects.toThrow(/unsupported radius "calc\(50% - 1px\)"/);
       });
 
       test('a device pixel ratio other than 1', async () => {
