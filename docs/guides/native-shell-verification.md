@@ -817,6 +817,21 @@ privileges cannot hide the regression. This is helper evidence; native GUI
 startup and in-app installation/relaunch remain separate checks.
 
 On Windows the ACL and profile-lock helpers run without allocating a console.
+The desktop package stages the native process identity helper and its SHA-256
+under `dist-server/third-party/windows`, relative to `station-node.exe`. The
+shared process identity resolver verifies those bytes before using the helper;
+it never discovers it through PATH or the working directory. Packaging checks
+that its timestamp matches the PowerShell authority at microsecond precision.
+Portable installs retain their separate `runtime/` layout.
+
+When the native helper is unavailable, probes of the bridge's live desktop
+parent use the shared bounded cold-start schedule. Only the three identity
+bridge operations have a 35-second Windows watchdog to accommodate that schedule;
+other bridge operations keep their 10-second watchdog. Foreign lock owners
+keep the short probe budget and remain fenced when their identity is unavailable.
+An identity failure does not establish that the backend stopped or that user
+data needs resetting. Check the desktop log and service record before repair.
+
 During packaged-shell verification, capture child process names and parent
 PIDs along with visible-window events. Exercise a fresh profile and a second
 launch with a profile lock. Capture process identities without command-line

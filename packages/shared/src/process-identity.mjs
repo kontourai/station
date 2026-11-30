@@ -112,22 +112,33 @@ let verifiedBirthHelper = null;
 /**
  * The staged birth helper this process may run, or null to use PowerShell.
  * Only the directory of the running Node.js is consulted, and only when that
- * is the `runtime\` of a Station archive or install root: never PATH, the
+ * is a Station archive runtime or packaged desktop: never PATH, the
  * environment or the working directory. The helper's SHA-256 must equal the
  * staged digest; a missing, partial or replaced helper is not run.
  */
 export function resolveWindowsBirthHelper(dependencies = {}) {
   const execPath = dependencies.execPath ?? process.execPath;
-  const runtimeDir = win32.dirname(execPath);
-  if (win32.basename(runtimeDir).toLowerCase() !== 'runtime') return null;
-  const root = win32.dirname(runtimeDir);
+  const executableDir = win32.dirname(execPath);
   const exists = dependencies.fileExists ?? existsSync;
-  if (
-    !WINDOWS_BIRTH_HELPER_ROOT_MARKERS.some((marker) =>
-      exists(win32.join(root, marker)),
-    )
-  ) {
-    return null;
+  let runtimeDir;
+  if (win32.basename(execPath).toLowerCase() === 'station-node.exe') {
+    runtimeDir = win32.join(
+      executableDir,
+      'dist-server',
+      'third-party',
+      'windows',
+    );
+  } else {
+    if (win32.basename(executableDir).toLowerCase() !== 'runtime') return null;
+    const root = win32.dirname(executableDir);
+    if (
+      !WINDOWS_BIRTH_HELPER_ROOT_MARKERS.some((marker) =>
+        exists(win32.join(root, marker)),
+      )
+    ) {
+      return null;
+    }
+    runtimeDir = executableDir;
   }
   const helper = win32.join(runtimeDir, WINDOWS_BIRTH_HELPER_FILENAME);
   try {
