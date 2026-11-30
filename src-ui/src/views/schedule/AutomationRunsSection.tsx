@@ -193,22 +193,21 @@ export function AutomationRunsSection({
   // there is nothing cached to show, above the cached runs otherwise. (The run
   // table of a file-output automation draws its own, beside its cached rows.)
   const failureNotice = failure ? (
-    <div className="automation-page__notice">
-      <ErrorState
-        variant="compact"
-        title="Run history unavailable"
-        description={describeReadFailure(failure.error)}
-        action={
-          <Button
-            size="sm"
-            pending={failure.retrying}
-            onClick={() => void query.refetch()}
-          >
-            Retry
-          </Button>
-        }
-      />
-    </div>
+    <ErrorState
+      className="automation-page__notice"
+      variant="compact"
+      title="Run history unavailable"
+      description={describeReadFailure(failure.error)}
+      action={
+        <Button
+          size="sm"
+          pending={failure.retrying}
+          onClick={() => void query.refetch()}
+        >
+          Retry
+        </Button>
+      }
+    />
   ) : null;
 
   let body: React.ReactNode;
