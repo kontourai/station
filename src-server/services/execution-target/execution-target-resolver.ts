@@ -416,7 +416,7 @@ export class ExecutionEngineChangedError extends Error {
  * The caller's `expectedCredential` precondition did not hold, or could not be
  * checked. Nothing was started; the message names no account and no path.
  */
-export class ExecutionCredentialChangedError extends Error {
+class ExecutionCredentialChangedError extends Error {
   readonly code = EXECUTION_CREDENTIAL_CHANGED_CODE;
 
   constructor(agentSlug: string, reason: string) {
