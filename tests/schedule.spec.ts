@@ -328,6 +328,9 @@ test.describe('Schedule Page', () => {
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, longer than the runner's
+    // default per-test timeout; the journey's assertions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     await seedScheduleCrudApi(page);
     const listed = [
       makeJob({
@@ -350,6 +353,7 @@ test.describe('Schedule Page', () => {
         : route.fallback(),
     );
     await page.goto('/automations');
+    await waitForLocalUiAccessReadiness(page);
 
     const list = page.getByRole('list', { name: 'All automations' });
     await expect(list.getByRole('listitem').first()).toBeVisible();
