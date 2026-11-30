@@ -6863,7 +6863,13 @@ The additive `@kontourai/station-sdk/engine-accounts` entry exposes account,
 selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
 keys partition API base, authority, engine connection and profile. Login retries
-are disabled and live status polls only while a login is pending. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
+are disabled and live status polls only while a login is pending. The login
+mutation's `start` and `cancel` actions take an optional `attemptId` (8 to 64
+characters of `A-Za-z0-9_-`) naming one attempt: a cancel by id is effective
+even before the server has registered the start, and never stops another
+attempt on the same account. A `null` profile reference is the engine's default
+account (Claude Code and Codex), whose account entry also says whether the
+engine's own command signs it in (`terminalSignIn`). Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
 `@kontourai/station-contracts/engine-accounts`. Quota queries strictly parse
 optional account/credit/model, Claude spending/breakdown/limit metadata and
 response-shape audit fields and bounded hourly allowance history on both
