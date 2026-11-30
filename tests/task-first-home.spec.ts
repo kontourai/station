@@ -495,7 +495,16 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // Chat's region commands are rows of its More menu (`RegionMenu`).
     const maximize = { click: () => chooseChatRegionRow(page, 'Maximize') };
     const restore = { click: () => chooseChatRegionRow(page, 'Restore size') };
-    await maximize.click();
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await dock.getByRole('button', { name: /^More dock actions/ }).click();
+    const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(moreMenu).toBeVisible();
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await expect(newChat).toHaveCount(0);
+    await expect(moreMenu.getByRole('menuitem').first()).toBeFocused();
+    await moreMenu.getByRole('menuitem', { name: 'Maximize', exact: true }).click();
+    await expect(moreMenu).toBeHidden();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
     await restore.click();
@@ -503,6 +512,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await maximize.click();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     await restore.click();
+    await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
 
     await page.goto('/projects/station');
     await page.getByRole('button', { name: /^Profile and settings:/ }).click();
