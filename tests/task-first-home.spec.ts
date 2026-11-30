@@ -483,6 +483,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         name: 'Project: No project',
       }),
     ).toBeVisible();
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeFocused();
     await newChat.press('Escape');
     await expect(newChat).toHaveCount(0);
 
@@ -504,7 +507,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeVisible();
     await expect(moreMenu).toBeVisible();
     await expect(moreMenu.getByRole('menuitem').first()).toBeFocused();
-    await moreMenu.getByRole('menuitem', { name: 'Maximize', exact: true }).click();
+    await moreMenu
+      .getByRole('menuitem', { name: 'Maximize', exact: true })
+      .click();
     await expect(moreMenu).toBeHidden();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
