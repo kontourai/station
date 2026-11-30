@@ -350,6 +350,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalStationRoutesEnabled'],
   },
   {
+    id: 'experimental-station-updates',
+    title: 'Station updates preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['updates', 'release notes'],
+    configKeys: ['experimentalStationUpdatesEnabled'],
+  },
+  {
     id: 'experimental-sheet-gestures',
     title: 'Swipe actions preview',
     section: 'developer-tools',

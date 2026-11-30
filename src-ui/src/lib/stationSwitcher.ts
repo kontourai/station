@@ -2,7 +2,10 @@ import type {
   ConnectionFailureReason,
   SavedConnection,
 } from '@kontourai/station-connect';
-import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parseStationCompatibility,
+} from '@kontourai/station-contracts/environment-security';
 import { relativeTime } from '../utils/relativeTime';
 import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
 
@@ -111,6 +114,8 @@ export interface StationProbe {
   checkedAt: number;
   /** Why an unreachable probe failed: its deadline, or a network error. */
   failure?: 'timeout' | 'network';
+  environmentId?: string;
+  serverVersion?: string;
 }
 
 const probeCache = new Map<
@@ -130,7 +135,10 @@ function unreachable(error: unknown): StationProbe {
   };
 }
 
-function isStationHandshake(body: unknown): boolean {
+function isStationHandshake(body: unknown): body is {
+  environmentId: string;
+  compatibility?: unknown;
+} {
   if (typeof body !== 'object' || body === null) return false;
   const handshake = body as {
     schemaVersion?: unknown;
@@ -174,9 +182,14 @@ async function readStationProbe(url: string): Promise<StationProbe> {
   try {
     if (response.ok) {
       const body: unknown = await response.json().catch(() => null);
+      if (!isStationHandshake(body))
+        return { reachability: 'unconfirmed', checkedAt: Date.now() };
       return {
-        reachability: isStationHandshake(body) ? 'online' : 'unconfirmed',
+        reachability: 'online',
         checkedAt: Date.now(),
+        environmentId: body.environmentId,
+        serverVersion: parseStationCompatibility(body.compatibility)
+          ?.serverVersion,
       };
     }
     return {

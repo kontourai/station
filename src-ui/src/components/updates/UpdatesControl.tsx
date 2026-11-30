@@ -148,6 +148,11 @@ export function UpdatesControl({
       </button>
       <PostUpdateChangelog
         version={appChangelog.pendingVersion}
+        name={
+          profile.isDesktop || profile.isMobile
+            ? 'Station app'
+            : 'Station web app'
+        }
         nativeApp={profile.isDesktop || profile.isMobile}
         onClose={appChangelog.dismiss}
         updatesOpen={open}
@@ -155,7 +160,7 @@ export function UpdatesControl({
       <PostUpdateChangelog
         key={serverKey}
         version={serverChangelog.pendingVersion}
-        serverKey={serverKey}
+        name={server.connectionName ?? 'Station server'}
         nativeApp={false}
         paused={!!appChangelog.pendingVersion}
         onClose={serverChangelog.dismiss}
