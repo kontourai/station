@@ -85,7 +85,8 @@ How a choice is applied, and what holds sending while it is:
   same lock, after an unfinished choice has been undone under it; while that
   cannot be undone, such a write that changes a tier is refused with 500
   `telemetry_consent_recovery_pending`, so a tier saved meanwhile is never put
-  back by that undo later.
+  back by that undo later. The same refusal applies while Station is still starting and the
+  service is not built yet, if a journal stands.
 - **One journal, written first.** Under the lock, before anything is written, the
   host creates `config/telemetry-consent-pending.json` exclusively. It holds the
   choice's id, the tier in `app.json` before and after (noted from the
