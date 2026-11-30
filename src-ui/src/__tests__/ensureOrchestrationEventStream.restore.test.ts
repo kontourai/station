@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { join } from 'node:path';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,7 +20,6 @@ import { stationHomeRecoveryId } from '../../../src-server/services/orchestratio
 import { TaskRow } from '../components/chat-dock/backgroundTaskRows';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
 import { ensureOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
-import type { OrchestrationEvent } from '../hooks/orchestration/types';
 
 /**
  * The production SDK reconnect and snapshot handlers against a real SQLite
@@ -67,7 +67,7 @@ function fact(method: string, fields: Record<string, unknown>) {
     createdAt: AT,
     method,
     ...fields,
-  } as unknown as OrchestrationEvent;
+  } as unknown as CanonicalRuntimeEvent;
 }
 
 function fixture(path: 'snapshot' | 'caught-up' | 'restore') {
@@ -149,7 +149,7 @@ function fixture(path: 'snapshot' | 'caught-up' | 'restore') {
     for (const event of b) db.appendEvent(event);
     const live = b.map((event) => ({
       event,
-      id: db.readGlobalSequence(event.eventId!)!,
+      id: db.readGlobalSequence(event.eventId)!,
     }));
     if (path === 'caught-up') {
       for (let n = oldHead; n < live.at(-1)!.id; n++) {
