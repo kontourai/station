@@ -1,0 +1,7 @@
+{
+  "revision": "c25485826cc40d04d04be5fb65e71d8a034e8f1b",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Re-read the by-hand reset, the lock rules (same-process pid rule, tier-write lock) and the start notice sentence against the final telemetry-local-state.ts, usage-telemetry-service.ts, config.ts and lifecycle.ts.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}
