@@ -1,0 +1,7 @@
+{
+  "revision": "b0abeac5410a3aa228db2258b2dc89d7eaf0d1a6",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Round 2 sign-off fixes: the chooser's focus handling and the neutral pill's fill. Rechecked the first-run Home paragraphs against FoundEngines.tsx: Signed in, Sign-in not checked, Off, Change default and the default sentence are described correctly.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}
