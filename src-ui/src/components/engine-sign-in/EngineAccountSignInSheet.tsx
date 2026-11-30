@@ -319,7 +319,12 @@ function SheetBody({
     attemptRef.current = null;
     void cancelAttempt(id).catch(() => undefined);
   };
-  useEffect(() => () => cancelOnLeave.current(), []);
+  // A mount after a cleanup is the same open (a development double mount):
+  // only a real leave ends it.
+  useEffect(() => {
+    gone.current = false;
+    return () => cancelOnLeave.current();
+  }, []);
 
   const close = () => {
     cancelOnLeave.current();

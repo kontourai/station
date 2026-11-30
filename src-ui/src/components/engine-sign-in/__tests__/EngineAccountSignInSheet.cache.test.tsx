@@ -10,6 +10,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const scope = {
@@ -137,4 +138,52 @@ test('the command shows once a read made since the sheet opened says it reaches 
   await waitFor(() =>
     expect(screen.getByText('claude auth login')).toBeTruthy(),
   );
+});
+
+test('a development double mount is the same open: the sign-in still starts once', async () => {
+  const starts: string[] = [];
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url, init) => {
+      const u = new URL(String(url));
+      const reply = (data: unknown) =>
+        new Response(JSON.stringify({ success: true, data }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (u.pathname.endsWith('/accounts'))
+        return reply({
+          ...ACCOUNTS,
+          accounts: [{ ...ACCOUNTS.accounts[0], login: 'browser-code' }],
+        });
+      if (u.pathname.endsWith('/account-login')) {
+        if (init?.method === 'POST') {
+          starts.push(String(init.body));
+          return reply({ login: null, attempt: 'yours' });
+        }
+        return reply({ login: null });
+      }
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <EngineAccountSignInSheet
+          engineId="claude"
+          engineName="Claude Code"
+          command="claude auth login"
+          hostName="Studio Mac"
+          messageKept={false}
+          onClose={() => undefined}
+          onSignedIn={() => undefined}
+        />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toContain('attemptId');
 });
