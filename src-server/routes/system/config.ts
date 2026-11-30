@@ -76,6 +76,7 @@ import {
   grantedPairingScope,
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
+import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { mayRaiseTelemetryChoice } from '../../security/telemetry-choice-authority.js';
 import {
@@ -89,6 +90,11 @@ import {
   terminalRetentionProblem,
 } from '../../services/terminal/terminal-retention.js';
 import { defaultTerminalShell } from '../../services/terminal/terminal-shells.js';
+import {
+  type TelemetryConsentOperation,
+  TelemetryConsentRefusedError,
+  type TelemetryConsentRequest,
+} from '../../services/usage-telemetry-service.js';
 import { configOps } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
 import {
@@ -336,6 +342,12 @@ export function createConfigRoutes(
     directory: string,
   ) => Promise<string | null>,
   routePublicationsEnabled?: () => boolean,
+  // A usage-sharing choice's receipts, applied so they land with its
+  // preference or not at all (see `TelemetryConsentOperation`). Absent, a
+  // write that carries receipts is refused.
+  beginTelemetryConsent?: (
+    request: TelemetryConsentRequest,
+  ) => Promise<TelemetryConsentOperation>,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -590,6 +602,48 @@ export function createConfigRoutes(
           );
       }
 
+      // The receipts a choice records, sent with the choice so one request
+      // either lands both or neither (the host rolls the receipts back when
+      // the preference is refused or cannot be written).
+      let consentRequest: TelemetryConsentRequest | undefined;
+      if (Object.hasOwn(body as object, 'telemetryConsent')) {
+        const parsed = parseTelemetryConsent(
+          (body as Record<string, unknown>).telemetryConsent,
+        );
+        if (
+          !parsed ||
+          !Object.hasOwn(body as object, 'telemetryTier') ||
+          !beginTelemetryConsent
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'telemetryConsent needs a telemetryTier choice and a list of acknowledgements and notices.',
+            },
+            400,
+          );
+        if (
+          requestMayBeAnAgent(c.req.raw) ||
+          requestFromPluginPane(c.req.raw) ||
+          !mayRaiseTelemetryChoice(
+            c.req.raw,
+            grantedPairingScope(c as unknown as PairingScopeContextStore),
+          )
+        ) {
+          logRefusal('telemetry_choice_not_granted');
+          return c.json(
+            {
+              success: false,
+              error:
+                'Only the operator or a device with access:manage can confirm a usage-sharing choice.',
+            },
+            403,
+          );
+        }
+        consentRequest = parsed;
+      }
+
       for (const field of [
         'publicTelemetryRegistries',
         'telemetryPublisherPolicy',
@@ -840,6 +894,7 @@ export function createConfigRoutes(
 
       const settings = { ...(body as Record<string, unknown>) };
       delete settings.telemetryFeedbackReason;
+      delete settings.telemetryConsent;
       const { accepted, ignored, violations } =
         sanitizeAppConfigUpdate(settings);
       if (violations.length > 0) {
@@ -1169,12 +1224,21 @@ export function createConfigRoutes(
           await lanDiscoveryFor(configLoader).configure(updated);
         return updated;
       };
+      // The receipts go in first, with delivery held, so the preference's own
+      // checks see them; any refusal or failure below puts them back.
+      const consent = consentRequest
+        ? await beginTelemetryConsent?.(consentRequest)
+        : undefined;
       const mutation = await captureConfigurationMutation(
         telemetryChoiceOnly || publicationChoiceOnly
           ? undefined
           : applyConfigurationMutation,
         update,
-      );
+      ).catch(async (error: unknown) => {
+        await consent?.rollback();
+        throw error;
+      });
+      consent?.commit();
       const updated = mutation.value;
       // #4518: the response reports the values in effect, as GET does.
       const publicUpdated = projectPublicAppConfig(
@@ -1217,6 +1281,13 @@ export function createConfigRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
+      if (error instanceof TelemetryConsentRefusedError) {
+        logRefusal('telemetry_consent_refused');
+        return c.json(
+          { success: false, error: error.message, code: error.code },
+          409,
+        );
+      }
       if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {
         logRefusal('managed_telemetry_off');
         return c.json(managedCapabilityRefusalBody('usage sharing'), 403);
@@ -1399,4 +1470,74 @@ export function createConfigRoutes(
   });
 
   return app;
+}
+
+/**
+ * The receipts a usage-sharing choice carries: at most one acknowledgement and
+ * one notice per built-in destination, each naming the revision it was shown
+ * for. Anything else is refused whole.
+ */
+function parseTelemetryConsent(
+  value: unknown,
+): TelemetryConsentRequest | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const { acknowledgements, notices, ...rest } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    Object.keys(rest).length > 0 ||
+    !Array.isArray(acknowledgements) ||
+    !Array.isArray(notices) ||
+    acknowledgements.length > 2 ||
+    notices.length > 2
+  )
+    return undefined;
+  const publisher = (entry: unknown): 'kontour' | 'operator' | undefined =>
+    entry === 'kontour' || entry === 'operator' ? entry : undefined;
+  const parsedAcknowledgements: TelemetryConsentRequest['acknowledgements'] =
+    [];
+  for (const entry of acknowledgements) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      return undefined;
+    const {
+      publisher: id,
+      destination,
+      inventoryRevision,
+      ...extra
+    } = entry as Record<string, unknown>;
+    const name = publisher(id);
+    if (
+      Object.keys(extra).length > 0 ||
+      !name ||
+      typeof inventoryRevision !== 'string' ||
+      (destination !== undefined && typeof destination !== 'string')
+    )
+      return undefined;
+    parsedAcknowledgements.push({
+      publisher: name,
+      inventoryRevision,
+      ...(destination !== undefined ? { destination } : {}),
+    });
+  }
+  const parsedNotices: TelemetryConsentRequest['notices'] = [];
+  for (const entry of notices) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      return undefined;
+    const {
+      publisher: id,
+      inventoryRevision,
+      ...extra
+    } = entry as Record<string, unknown>;
+    const name = publisher(id);
+    if (
+      Object.keys(extra).length > 0 ||
+      !name ||
+      typeof inventoryRevision !== 'string'
+    )
+      return undefined;
+    parsedNotices.push({ publisher: name, inventoryRevision });
+  }
+  return { acknowledgements: parsedAcknowledgements, notices: parsedNotices };
 }

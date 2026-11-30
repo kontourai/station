@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
@@ -116,6 +116,43 @@ interface UsageTelemetryServiceOptions {
 type UsageTelemetryEnabledSource = 'config' | 'env' | 'default';
 
 /** Server-only product observations and delivery state, independent of OTel SDK availability. */
+/** What a usage-sharing choice asks the host to record along with the preference. */
+export interface TelemetryConsentRequest {
+  /** Detailed-usage disclosure receipts, one per destination being confirmed. */
+  acknowledgements: Array<{
+    publisher: 'kontour' | 'operator';
+    destination?: string;
+    inventoryRevision: string;
+  }>;
+  /** Anonymous-counts notice receipts, one per destination. */
+  notices: Array<{
+    publisher: 'kontour' | 'operator';
+    inventoryRevision: string;
+  }>;
+}
+
+/** A receipt in the request cannot be recorded; `code` names why. */
+export class TelemetryConsentRefusedError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'TelemetryConsentRefusedError';
+  }
+}
+
+/**
+ * A choice's receipts, applied and waiting for its preference. Delivery stays
+ * held until `commit` or `rollback`, and `rollback` puts every receipt back as
+ * it was, so a choice that does not land leaves nothing that could authorize a
+ * send.
+ */
+export interface TelemetryConsentOperation {
+  commit(): void;
+  rollback(): Promise<void>;
+}
+
 export class UsageTelemetryService {
   private readonly build: ProductTelemetryBuild;
   private endpoint: string | undefined;
@@ -263,8 +300,27 @@ export class UsageTelemetryService {
         : 'usage-telemetry-disclosure.json',
     );
   }
+  /** While above zero a usage-sharing choice is being applied: nothing is sent. */
+  private deliveryHeld = 0;
+  private consentTail: Promise<void> = Promise.resolve();
+  /** Stops every send, for this destination and Kontour's, until the release runs. */
+  holdDelivery(): () => void {
+    this.deliveryHeld++;
+    const releasePublishers =
+      this.publisher === 'operator' ? this.publishers.holdSending() : undefined;
+    const releaseAuthor = this.author?.holdDelivery();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.deliveryHeld--;
+      releasePublishers?.();
+      releaseAuthor?.();
+    };
+  }
   get active(): boolean {
     return (
+      this.deliveryHeld === 0 &&
       this.enabled &&
       this.endpoint !== undefined &&
       this.hasCurrentDisclosureReceipt
@@ -365,6 +421,156 @@ export class UsageTelemetryService {
       this.hasCurrentDisclosureReceipt = false;
     }
     return this.hasCurrentDisclosureReceipt;
+  }
+  /** The Detailed receipt file as persisted now, or null when there is none. */
+  async snapshotReceipt(): Promise<string | null> {
+    try {
+      return await readFile(this.disclosurePath, 'utf8');
+    } catch (error: any) {
+      if (error?.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  /** Puts the Detailed receipt file back as `snapshotReceipt` read it. */
+  async restoreReceipt(raw: string | null): Promise<void> {
+    if (raw === null) await rm(this.disclosurePath, { force: true });
+    else {
+      await publishJsonFileWithOwnedLock(this.disclosurePath, JSON.parse(raw), {
+        indent: null,
+        trailingNewline: true,
+      });
+      await chmod(this.disclosurePath, 0o600);
+    }
+    await this.loadDisclosureReceipt();
+  }
+  /**
+   * Applies a choice's receipts so its preference can land with them, or not
+   * at all. Delivery is held from here until `commit` or `rollback`, the
+   * receipts are checked against what this host would show now, and any
+   * failure (a refusal, a write that fails, or the caller's `rollback` after
+   * its preference was refused) restores every receipt exactly as it was.
+   */
+  async beginConsent(
+    request: TelemetryConsentRequest,
+  ): Promise<TelemetryConsentOperation> {
+    // One choice at a time: a second waits for the first to land or roll back.
+    const previous = this.consentTail;
+    let unlock!: () => void;
+    this.consentTail = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    await previous;
+    const release = this.holdDelivery();
+    const before = {
+      operator: await this.snapshotReceipt().catch(() => null),
+      author: (await this.author?.snapshotReceipt().catch(() => null)) ?? null,
+      notices: this.publishers.snapshotNotices(),
+    };
+    let finished = false;
+    const finish = async (restore: boolean) => {
+      if (finished) return;
+      finished = true;
+      try {
+        if (restore) {
+          await this.restoreReceipt(before.operator);
+          if (this.author) await this.author.restoreReceipt(before.author);
+          if (
+            JSON.stringify(this.publishers.snapshotNotices()) !==
+            JSON.stringify(before.notices)
+          )
+            await this.publishers.restoreNotices(before.notices);
+          // Observations counted while a receipt briefly stood are not sent.
+          this.dropBuffered();
+          this.author?.dropBuffered();
+        }
+      } finally {
+        release();
+        unlock();
+      }
+    };
+    try {
+      const status = await this.telemetryStatus();
+      for (const receipt of request.acknowledgements) {
+        const state = status.publishers[receipt.publisher];
+        if (!state)
+          throw new TelemetryConsentRefusedError(
+            'telemetry_publisher_invalid',
+            'That destination is not known.',
+          );
+        if (receipt.publisher === 'kontour') {
+          if (!status.authorEndpoint)
+            throw new TelemetryConsentRefusedError(
+              'telemetry_unconfigured',
+              'This Station has no Kontour destination.',
+            );
+          if (!state.fullAvailable)
+            throw new TelemetryConsentRefusedError(
+              'telemetry_detailed_unavailable',
+              'Detailed sharing is not available for Kontour.',
+            );
+        }
+        const disclosure = await this.disclosure(receipt.publisher);
+        if (
+          receipt.publisher !== 'operator' &&
+          receipt.destination !== disclosure.destination
+        )
+          throw new TelemetryConsentRefusedError(
+            'telemetry_destination_changed',
+            'The destination changed. Review what is included and try again.',
+          );
+        if (receipt.inventoryRevision !== disclosure.inventoryRevision)
+          throw new TelemetryConsentRefusedError(
+            'telemetry_disclosure_changed',
+            'What is included changed. Review it and try again.',
+          );
+        if (disclosure.publishers[receipt.publisher].reason === 'DNT')
+          throw new TelemetryConsentRefusedError(
+            'telemetry_dnt',
+            'Detailed sharing is confirmed after Do Not Track is off.',
+          );
+        if (receipt.publisher === 'operator')
+          await this.acknowledgeDisclosure(receipt.inventoryRevision);
+        else
+          await this.acknowledgeDisclosure(
+            receipt.inventoryRevision,
+            'kontour',
+            disclosure.destination,
+          );
+      }
+      for (const notice of request.notices) {
+        const state = status.publishers[notice.publisher];
+        if (!state)
+          throw new TelemetryConsentRefusedError(
+            'telemetry_publisher_invalid',
+            'That destination is not known.',
+          );
+        if (notice.inventoryRevision !== status.liteInventoryRevision)
+          throw new TelemetryConsentRefusedError(
+            'telemetry_notice_changed',
+            'What is included changed. Review it and try again.',
+          );
+        if (state.reason === 'DNT')
+          throw new TelemetryConsentRefusedError(
+            'telemetry_notice_DNT',
+            'Do Not Track is on, so no notice is recorded.',
+          );
+        await this.recordLiteNotice(notice.publisher, notice.inventoryRevision);
+      }
+    } catch (error) {
+      await finish(true);
+      throw error;
+    }
+    return {
+      commit: () => void finish(false),
+      rollback: () => finish(true),
+    };
+  }
+  /** Drops observations counted but not yet sent. */
+  dropBuffered(): void {
+    if (this.buffer.length === 0) return;
+    this.counts.withdrawn += this.buffer.length;
+    this.recordDropped(this.buffer, 'off');
+    this.buffer.length = 0;
   }
   async acknowledgeDisclosure(
     inventoryRevision: string,
@@ -471,7 +677,13 @@ export class UsageTelemetryService {
             { ...state, fullAvailable: state.endpointConfigured === true },
           ]),
         ),
-        operator: { ...resolved.publishers.operator, fullAvailable: true },
+        operator: {
+          ...resolved.publishers.operator,
+          fullAvailable: true,
+          // The effective destination now: a receipt held for an address that
+          // has since been removed delivers nothing.
+          endpointConfigured: this.endpointConfigured,
+        },
       },
       liteNotices: this.publishers.local.notices(),
       liteInventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
@@ -1356,7 +1568,12 @@ export class UsageTelemetryService {
     return this.flushing;
   }
   async flushDaily(): Promise<void> {
-    if (this.publisher !== 'operator' || !this.acceptingTracks) return;
+    if (
+      this.publisher !== 'operator' ||
+      !this.acceptingTracks ||
+      this.deliveryHeld > 0
+    )
+      return;
     if (this.dailyFlushing) return this.dailyFlushing;
     this.dailyFlushing = Promise.all([
       this.publishers.flushDaily(),
@@ -1369,7 +1586,7 @@ export class UsageTelemetryService {
     return this.dailyFlushing;
   }
   async flush(): Promise<void> {
-    if (!this.acceptingTracks) return this.flushing;
+    if (!this.acceptingTracks || this.deliveryHeld > 0) return this.flushing;
     const run = Promise.all([
       this.pluginPublishers?.flushFull(),
       this.flushDropped(),

@@ -78,22 +78,6 @@
   margin-inline: var(--k-space-1);
   color: var(--k-text-muted);
 }
-@media (max-width: 640px) {
-  /* The row's step wraps under the text, aligned to it. */
-  .home-found__row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .home-found__state {
-    grid-column: 2;
-  }
-  /* The phone note: the separators go. */
-  .home-found__dot {
-    display: none;
-  }
-  .home-found__links {
-    gap: var(--k-space-1) var(--k-space-4);
-  }
-}
 
 /* "Change default" opens the shared chooser in place, directly under the links. */
 .home-found__chooser {

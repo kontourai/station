@@ -12974,6 +12974,11 @@ export function configureRuntimeRoutes(
           ),
         ).problem(directory),
       () => context.consentChannel.publication !== undefined,
+      async (request) => {
+        const telemetry = context.getUsageTelemetry?.();
+        if (!telemetry) throw new Error('Usage telemetry is not ready.');
+        return telemetry.beginConsent(request);
+      },
     ),
   );
   context.app.route(

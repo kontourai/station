@@ -118,12 +118,16 @@ const { setGrantedPairingScope } = await import(
   serverModule('security/pairing-route-scopes.js')
 );
 
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { resetHomeCardDismissals } from '../../../utils/home-card-dismissals';
 import { SHARING_LABELS } from '../../UsageSharingChoices';
 import { HomeCardSlot } from '../HomeCardSlot';
 
 const makeTempDir = trackTempDirs();
-const STORAGE_KEY = 'station.home-cards.dismissed.v1';
+const STORAGE_KEY = JSON.stringify([
+  'station.home-cards.dismissed.v1',
+  'station-under-test',
+]);
 
 async function hostFixture(
   options: {
@@ -134,8 +138,12 @@ async function hostFixture(
     noticeAlreadyShown?: boolean;
     /** Only these publishers hold a receipt for the current notice. */
     noticeFor?: Array<'kontour' | 'operator'>;
-    /** Kontour has a (Lite-only) destination, as an official build does. */
-    authorEndpoint?: boolean;
+    /** Kontour has a destination: Lite-only, as an official build has, or Detailed-capable. */
+    authorEndpoint?: 'lite' | 'full';
+    /** The additional destination has no address (default: it has one). */
+    noOperatorEndpoint?: boolean;
+    /** Kontour's Detailed disclosure has been acknowledged. */
+    confirmKontour?: boolean;
     /** The host runs with Do Not Track on. */
     doNotTrack?: boolean;
     /** The operator's Detailed disclosure has been acknowledged. */
@@ -143,24 +151,30 @@ async function hostFixture(
   } = {},
 ) {
   if (options.authorEndpoint)
-    build.endpoint = 'https://telemetry.kontourai.io/v1/lite/station';
+    build.endpoint = `https://telemetry.example.test/v1/${options.authorEndpoint}/station`;
   const home = makeTempDir('station-home-card-');
   const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
   await loader.loadAppConfig();
   bridge.config = await loader.updateAppConfig({
     telemetryTier: options.choices ?? { operator: 'lite', kontour: 'lite' },
-    productTelemetryEndpoint: 'https://receiver.test/events',
+    ...(options.noOperatorEndpoint
+      ? {}
+      : { productTelemetryEndpoint: 'https://receiver.test/events' }),
   });
-  const sent: unknown[] = [];
+  const sent: Array<{ url: string; body: unknown }> = [];
   const logger = createLogger({ name: 'home-card-routes', level: 'error' });
   const service = new UsageTelemetryService({
     homeDir: home,
     appConfig: bridge.config,
     version: '1.2.3',
     logger,
-    env: options.doNotTrack ? { DO_NOT_TRACK: '1' } : {},
-    fetch: async (_url: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)));
+    // A desktop start waits for the app's notice instead of printing its own.
+    env: {
+      STATION_STDOUT_HANDSHAKE: '1',
+      ...(options.doNotTrack ? { DO_NOT_TRACK: '1' } : {}),
+    },
+    fetch: async (url: string, init: RequestInit) => {
+      sent.push({ url: String(url), body: JSON.parse(String(init.body)) });
       return new Response(null, { status: 204 });
     },
   });
@@ -175,6 +189,12 @@ async function hostFixture(
     await service.acknowledgeDisclosure(
       (await service.disclosure()).inventoryRevision,
       'operator',
+    );
+  if (options.confirmKontour)
+    await service.acknowledgeDisclosure(
+      (await service.disclosure('kontour')).inventoryRevision,
+      'kontour',
+      (await service.disclosure('kontour')).destination,
     );
   const app = new Hono();
   const callerScope = options.callerScope;
@@ -208,6 +228,10 @@ async function hostFixture(
         (publisher: 'kontour' | 'operator', reason: 'privacy' | 'skip') =>
           service.recordTierLowering(publisher, reason),
         () => service.canSaveAuthorFull(),
+        undefined,
+        undefined,
+        (request: Parameters<typeof service.beginConsent>[0]) =>
+          service.beginConsent(request),
       ),
     ),
   );
@@ -239,7 +263,15 @@ function mount(host: Host, props: { fresh?: boolean } = {}) {
   const onNavigate = vi.fn();
   const view = render(
     <QueryClientProvider client={host.client}>
-      <HomeCardSlot fresh={props.fresh ?? true} onNavigate={onNavigate} />
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'station-under-test',
+          observation: null,
+        }}
+      >
+        <HomeCardSlot fresh={props.fresh ?? true} onNavigate={onNavigate} />
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
   return { view, onNavigate };
@@ -251,6 +283,27 @@ async function finish(host: Host, view: { unmount: () => void }) {
   host.loader.dispose();
   await host.service.shutdown();
 }
+
+/**
+ * Count a day, then ask the host to send what is due, as it would the next
+ * morning: Detailed events now, and yesterday's anonymous counts after the
+ * clock moves on. What reached the transport is in `host.sent`.
+ */
+async function deliver(host: Host) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const base = Date.UTC(2026, 10, 20, 10);
+    vi.setSystemTime(new Date(base));
+    await host.service.stationStarted();
+    await host.service.flush();
+    vi.setSystemTime(new Date(base + 86_400_000));
+    await host.service.flushDaily();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+const sentTo = (host: Host, part: string) =>
+  host.sent.filter((entry) => entry.url.includes(part));
 
 const CARDS = ['usage-sharing-card', 'codex-import-offer', 'apps-tip'] as const;
 const shown = () => CARDS.filter((id) => screen.queryByTestId(id));
@@ -380,6 +433,7 @@ test.each([
 test('destinations that differ select nothing, and the card says so', async () => {
   const host = await hostFixture({
     choices: { operator: 'lite', kontour: 'off' },
+    authorEndpoint: 'lite',
   });
   const { view } = mount(host);
   try {
@@ -423,8 +477,16 @@ test('closing usage sharing records no notice, writes no choice and sends nothin
       kontour: 'lite',
       operator: 'lite',
     });
-    await host.service.flushDaily();
-    expect(host.sent).toHaveLength(0);
+    // A count is due and the host is asked to send it: it holds it back for
+    // want of a notice, which the ledger records as the reason.
+    await deliver(host);
+    expect(host.sent, 'a closed card let counts leave').toHaveLength(0);
+    expect(
+      (await host.service.outbox('operator')).some(
+        (entry: { tier: string; reason: string }) =>
+          entry.tier === 'lite' && entry.reason === 'notice',
+      ),
+    ).toBe(true);
     // What the browser keeps is only that the card was closed.
     expect(
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
@@ -472,7 +534,7 @@ test.each([
   ],
   [
     'destinations that differ',
-    { choices: { operator: 'lite', kontour: 'off' } },
+    { choices: { operator: 'lite', kontour: 'off' }, authorEndpoint: 'lite' },
     `Your choices differ between the two destinations. Choosing an option changes both.${TAIL}`,
   ],
   [
@@ -487,7 +549,7 @@ test.each([
   ],
   [
     'Anonymous when only one publisher holds a receipt',
-    { noticeFor: ['kontour'], authorEndpoint: true },
+    { noticeFor: ['kontour'], authorEndpoint: 'lite' },
     `Station is set to send anonymous usage counts.${TAIL}`,
   ],
   [
@@ -672,6 +734,273 @@ test('on a first visit the tip follows a card that was settled during it', async
     );
     await screen.findByTestId('apps-tip');
     expect(shown()).toEqual(['apps-tip']);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+const TAIL2 =
+  ' Choose once; you can change it in Settings → Privacy & sharing.';
+const DETAILED = { operator: 'full', kontour: 'full' } as const;
+
+test('Detailed confirmed for Kontour only, with no notice for the other destination: it says so, names both, and only Kontour sends', async () => {
+  const host = await hostFixture({
+    choices: DETAILED,
+    authorEndpoint: 'full',
+    confirmKontour: true,
+  });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, and nothing is sent there until you save a choice.${TAIL2}`,
+    );
+    await deliver(host);
+    expect(
+      sentTo(host, 'telemetry.example.test').length,
+      'Detailed did not go to the confirmed destination',
+    ).toBe(1);
+    expect(sentTo(host, 'receiver.test')).toEqual([]);
+    expect(
+      (await host.service.outbox('operator')).some(
+        (entry: { reason: string }) => entry.reason === 'notice',
+      ),
+    ).toBe(true);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('the same with a current notice for the other destination: it sends anonymous counts there', async () => {
+  const host = await hostFixture({
+    choices: DETAILED,
+    authorEndpoint: 'full',
+    confirmKontour: true,
+    noticeFor: ['operator'],
+  });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, so Station is set to send only anonymous usage counts there.${TAIL2}`,
+    );
+    await deliver(host);
+    expect(sentTo(host, 'telemetry.example.test').length).toBe(1);
+    expect(
+      sentTo(host, 'receiver.test').length,
+      'the other destination did not get its anonymous counts',
+    ).toBe(1);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('only the destination that is waiting decides: a notice held by Kontour alone changes nothing', async () => {
+  const host = await hostFixture({
+    choices: DETAILED,
+    authorEndpoint: 'full',
+    confirmKontour: true,
+    noticeFor: ['kontour'],
+  });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, and nothing is sent there until you save a choice.${TAIL2}`,
+    );
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('a receipt held only by a destination that has no address is not a notice', async () => {
+  const host = await hostFixture({
+    authorEndpoint: 'lite',
+    noOperatorEndpoint: true,
+    noticeFor: ['operator'],
+  });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${TAIL2}`,
+    );
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('Detailed confirmed for Kontour while the other destination lost its address (receipts kept) reads as confirmed Detailed', async () => {
+  const host = await hostFixture({
+    choices: DETAILED,
+    authorEndpoint: 'full',
+    confirmKontour: true,
+    confirmDetailed: true,
+    noOperatorEndpoint: true,
+    noticeFor: ['operator'],
+  });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(`Station is set to send detailed usage.${TAIL2}`);
+    // The selected option reads the same destinations as the line does.
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.full }),
+    ).toHaveProperty('checked', true);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('where no destination has an address the card says nothing is sent, with no choice line', async () => {
+  const host = await hostFixture({ noOperatorEndpoint: true });
+  const { view } = mount(host);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.',
+    );
+  } finally {
+    await finish(host, view);
+  }
+});
+
+const offscreen = {
+  top: 5000,
+  bottom: 5200,
+  height: 200,
+  left: 0,
+  right: 390,
+  width: 390,
+  x: 0,
+  y: 5000,
+  toJSON: () => ({}),
+};
+const onscreen = { ...offscreen, top: 100, bottom: 300, y: 100 };
+
+test('a failed Anonymous save changes nothing, says so, and keeps the card; the retry lands', async () => {
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    vi.spyOn(host.loader, 'mutateAppConfig').mockRejectedValueOnce(
+      new Error('disk full'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(
+      'Your sharing choice could not be saved, and nothing was changed. Try again.',
+    );
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+    expect((await host.service.telemetryStatus()).liteNotices).toEqual({});
+    await deliver(host);
+    expect(host.sent, 'a failed save let counts leave').toEqual([]);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('positive control: the same Anonymous save landing records the notices and lets the counts go', async () => {
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByTestId('codex-import-offer');
+    await deliver(host);
+    expect(sentTo(host, 'receiver.test').length).toBeGreaterThan(0);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('a failed Detailed save leaves no acknowledgement; the same save landing confirms it', async () => {
+  const host = await hostFixture({ choices: DETAILED });
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    vi.spyOn(host.loader, 'mutateAppConfig').mockRejectedValueOnce(
+      new Error('disk full'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(
+      'Your sharing choice could not be saved, and nothing was changed. Try again.',
+    );
+    expect((await host.service.disclosure()).acknowledged).toBe(false);
+    expect(host.service.active).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByTestId('codex-import-offer');
+    expect((await host.service.disclosure()).acknowledged).toBe(true);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('choices that were on screen stay seen when the person scrolls to Save', async () => {
+  const host = await hostFixture();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    onscreen,
+  );
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    // They were presented; now they are far above the viewport.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      offscreen,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByTestId('codex-import-offer');
+    expect(
+      Object.keys((await host.service.telemetryStatus()).liteNotices).sort(),
+    ).toEqual(['kontour', 'operator']);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('choices that were never on screen are not confirmed: nothing is saved and the card says why', async () => {
+  const host = await hostFixture();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    offscreen,
+  );
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    bridge.request.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(
+      'These choices were not on screen, so nothing was saved. Scroll to them and try again.',
+    );
+    expect(
+      calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
+    ).toHaveLength(0);
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+    expect((await host.service.telemetryStatus()).liteNotices).toEqual({});
   } finally {
     await finish(host, view);
   }

@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 102,
+  "pageLocalMediaQueryCeiling": 101,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -41,13 +41,9 @@
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
     },
-    "src-ui/src/components/home/HomeCard.css": {
+    "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
-      "reason": "The one card under Home's composer: on a phone its action moves under the text and Save choice goes full width at 44px, as the first-run design draws."
-    },
-    "src-ui/src/components/home/FoundEngines.css": {
-      "count": 1,
-      "reason": "First-run Home rows: the step wraps under the engine's text on a phone."
+      "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,

@@ -23,8 +23,15 @@ export type HomeCardId =
   | 'home-visited';
 
 const STORAGE_KEY = 'station.home-cards.dismissed.v1';
-const storageKey = (namespace?: string | null) =>
-  namespace ? JSON.stringify([STORAGE_KEY, namespace]) : STORAGE_KEY;
+/**
+ * Where a namespace is kept. Without a verified authority there is no
+ * namespace and no key: nothing is read from or written to the browser, so a
+ * record made for one Station is never answered for another.
+ */
+const storageKey = (namespace: string) =>
+  JSON.stringify([STORAGE_KEY, namespace]);
+/** The page-lifetime record kept while no authority is verified. */
+const UNVERIFIED = '';
 
 /**
  * What each closed card was closed for: the usage-sharing card is closed for
@@ -35,7 +42,11 @@ type Dismissals = Partial<Record<HomeCardId, string>>;
 
 let version = 0;
 const listeners = new Set<() => void>();
-/** The page-lifetime half: covers storage that is missing or refuses writes. */
+/**
+ * What this page closed that the browser would not keep (no verified
+ * authority, or storage that refuses the write). It is a fallback for a
+ * failed write only: a newer record from another tab replaces it.
+ */
 const remembered = new Map<string, Dismissals>();
 
 function changed() {
@@ -44,12 +55,16 @@ function changed() {
 }
 
 function onStorage(event: StorageEvent) {
-  if (
-    event.key === null ||
-    event.key === STORAGE_KEY ||
-    event.key.startsWith(`["${STORAGE_KEY}",`)
-  )
+  if (event.key === null) {
+    for (const key of [...remembered.keys()])
+      if (key !== UNVERIFIED) remembered.delete(key);
     changed();
+  } else if (event.key.startsWith(`["${STORAGE_KEY}",`)) {
+    // Another tab wrote this record, so the browser keeps writes and its
+    // answer is newer than anything this page could not store.
+    remembered.delete(event.key);
+    changed();
+  }
 }
 
 function subscribe(listener: () => void) {
@@ -62,10 +77,12 @@ function subscribe(listener: () => void) {
 }
 
 function read(namespace: string | null): Dismissals {
+  if (!namespace) return { ...remembered.get(UNVERIFIED) };
+  const key = storageKey(namespace);
   const stored: Dismissals = {};
   try {
     const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(storageKey(namespace)) ?? '{}',
+      window.localStorage.getItem(key) ?? '{}',
     );
     if (isRecord(parsed))
       for (const id of [
@@ -78,19 +95,23 @@ function read(namespace: string | null): Dismissals {
         if (typeof revision === 'string') stored[id] = revision;
       }
   } catch {
-    // No storage: the page-lifetime record below still covers this session.
+    // Storage cannot be read: only what this page closed is known.
   }
-  return { ...stored, ...remembered.get(storageKey(namespace)) };
+  return { ...stored, ...remembered.get(key) };
 }
 
 function dismiss(namespace: string | null, id: HomeCardId, revision: string) {
-  const key = storageKey(namespace);
   const next = { ...read(namespace), [id]: revision };
-  remembered.set(key, next);
-  try {
-    window.localStorage.setItem(key, JSON.stringify(next));
-  } catch {
-    // Best-effort: a card that comes back is a nuisance, not a lost choice.
+  if (!namespace) remembered.set(UNVERIFIED, next);
+  else {
+    const key = storageKey(namespace);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+      remembered.delete(key);
+    } catch {
+      // Best-effort: a card that comes back is a nuisance, not a lost choice.
+      remembered.set(key, next);
+    }
   }
   changed();
 }
@@ -100,7 +121,7 @@ export function resetHomeCardDismissals(): void {
   remembered.clear();
   try {
     for (const key of Object.keys(window.localStorage))
-      if (key === STORAGE_KEY || key.startsWith(`["${STORAGE_KEY}",`))
+      if (key.startsWith(`["${STORAGE_KEY}",`))
         window.localStorage.removeItem(key);
   } catch {
     // Nothing persisted, nothing to clear.

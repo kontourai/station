@@ -2,6 +2,7 @@ import { type ReactNode, useId } from 'react';
 import { IconButton } from '../IconButton';
 import { CloseGlyph } from '../icons/Glyph';
 import './HomeCard.css';
+import './HomeSlotNarrow.css';
 
 /**
  * The frame every card in Home's one slot wears: an icon, a title, the card's

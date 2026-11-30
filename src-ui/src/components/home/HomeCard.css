@@ -43,6 +43,11 @@
 }
 .home-card__dismiss {
   grid-area: dismiss;
+  /* The shared touch floor, in both dimensions (the icon is 30px otherwise). */
+  --icon-button-size: max(30px, var(--touch-target-min, 0px));
+}
+.home-card__action > * {
+  min-height: var(--touch-target-min, 0px);
 }
 /* Full width under the header: choices that need the room. */
 .home-card__below {
@@ -60,6 +65,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
+}
+.home-card__footer > * {
+  min-height: var(--touch-target-min, 0px);
 }
 
 /* The tip about apps draws its glyph in the accent colour, in a tinted square. */
@@ -83,38 +91,9 @@
   margin: 0;
 }
 .home-card__below .usage-telemetry-disclosure__technical > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
-}
-
-/* On a phone the action moves under the text, as wide as the card allows, and
-   Save choice goes under its link, as wide as the card and 44px tall. */
-@media (max-width: 640px) {
-  .home-card {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "icon main dismiss"
-      ". action action"
-      "below below below";
-  }
-  .home-card__action {
-    align-self: stretch;
-  }
-  .home-card__action > * {
-    width: 100%;
-    min-height: 44px;
-  }
-  .home-card__footer {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .home-card__footer > span:empty {
-    display: none;
-  }
-  .home-card__footer > * {
-    min-height: 44px;
-  }
-  /* The link stays at the left; only the choice spans the card. */
-  .home-card__footer > :first-child:not(:last-child) {
-    align-self: flex-start;
-  }
+  cursor: pointer;
 }

@@ -87,6 +87,8 @@ export class TelemetryPublisherService {
   private readonly requests = new Map<AbortController, Publisher>();
   private stopped = false;
   private readonly shownNotices = new Set<Publisher>();
+  /** While above zero a choice is being applied: nothing is sent. */
+  private held = 0;
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
   }
@@ -299,8 +301,41 @@ export class TelemetryPublisherService {
       });
     }
   }
+  /**
+   * Stops every daily send until the returned release runs. A usage-sharing
+   * choice holds delivery while its receipts and its preference are applied,
+   * so nothing leaves on a half-applied choice.
+   */
+  holdSending(): () => void {
+    this.held++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.held--;
+    };
+  }
+  /** The notice receipts as persisted now, to put back if a choice fails. */
+  snapshotNotices(): TelemetryDailyState['notices'] {
+    return structuredClone(this.local.notices());
+  }
+  /** Puts the notice receipts back exactly as `snapshotNotices` read them. */
+  async restoreNotices(notices: TelemetryDailyState['notices']): Promise<void> {
+    await this.local.daily((state) => {
+      if (!state) throw new Error('Telemetry daily state is unavailable');
+      state.notices = structuredClone(notices);
+      return state;
+    });
+    this.shownNotices.clear();
+    for (const publisher of PUBLISHERS)
+      if (
+        notices[publisher]?.inventoryRevision ===
+        LITE_TELEMETRY_INVENTORY_REVISION
+      )
+        this.shownNotices.add(publisher);
+  }
   async flushDaily(): Promise<void> {
-    if (this.stopped) return;
+    if (this.stopped || this.held > 0) return;
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const facts = await this.options.facts?.();
