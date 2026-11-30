@@ -710,7 +710,7 @@ const lockFile = (h: Host) => join(h.home, 'config', 'telemetry-consent.lock');
 
 /** A process id that belonged to a process that has since exited. */
 function deadPid(): number {
-  const child = spawnSync(process.execPath, ['-e', '0']);
+  const child = spawnSync(process.execPath, ['-e', '0'], { windowsHide: true });
   return child.pid;
 }
 
