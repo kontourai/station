@@ -13,6 +13,25 @@ const outputRef = {
   kind: 'text',
 };
 
+/**
+ * Wait for the Chat dock to finish loading before pressing a control that sits
+ * low on the page. While the dock's module loads, the shell reserves a taller
+ * dock (RegionShells.tsx's "Loading Chat" skeleton) and then collapses it, which
+ * grows the page's scroll viewport and moves a scrolled-to-the-end page's
+ * content by the difference (measured 124px, on this page and on Settings,
+ * Customize and the Automations list alike). A press that straddles that move
+ * lands on nothing. The skeleton may not have appeared yet, so give it a short,
+ * bounded window to, then wait until it is gone.
+ */
+async function waitForDockToSettle(page: import('@playwright/test').Page) {
+  const loading = page.getByLabel('Loading Chat');
+  await loading
+    .first()
+    .waitFor({ state: 'attached', timeout: 2_000 })
+    .catch(() => undefined);
+  await expect(loading).toHaveCount(0);
+}
+
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
@@ -255,6 +274,7 @@ test.describe('Schedule run history', () => {
       await expect(page).toHaveURL(/\/automations\/daily-report$/);
       const runs = page.getByRole('table');
       await expect(runs).toBeVisible();
+      await waitForDockToSettle(page);
       await runs.getByRole('button', { name: 'Output' }).click();
       await expect(
         page.getByRole('dialog', { name: 'daily-report — Run Output' }),
@@ -275,6 +295,7 @@ test.describe('Schedule run history', () => {
     await expect(runs).toBeVisible();
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
+    await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
       page.getByText('Daily report output from opaque run ref'),
@@ -290,6 +311,7 @@ test.describe('Schedule run history', () => {
       .getByRole('table')
       .locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
+    await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
       page.getByText('Daily report output from opaque run ref'),
