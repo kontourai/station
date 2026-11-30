@@ -27,9 +27,13 @@ import { createAppHomeRoutes } from '../app-home.js';
 const makeTempDir = trackTempDirs();
 
 const browserStart = vi.hoisted(() => vi.fn());
+const browserSubmit = vi.hoisted(() => vi.fn());
+const browserSubmitByAttempt = vi.hoisted(() => vi.fn());
 vi.mock('../../../services/connections/browser-code-login.js', () => ({
   browserCodeLoginManager: () => ({
     start: browserStart,
+    submit: browserSubmit,
+    submitByAttempt: browserSubmitByAttempt,
     get: () => undefined,
     cancel: () => undefined,
     findByAttempt: () => ({ record: {}, pin: undefined }),
@@ -38,6 +42,8 @@ vi.mock('../../../services/connections/browser-code-login.js', () => ({
 
 afterEach(() => {
   browserStart.mockReset();
+  browserSubmit.mockReset();
+  browserSubmitByAttempt.mockReset();
 });
 
 const ATTEMPT = 'attempt-aaaaaaaa';
@@ -539,6 +545,43 @@ describe('the default account signs in through the account-login routes', () => 
     expect(typeof dir).toBe('string');
     expect(homeEnv).toEqual({});
     expect(attemptId).toBe(ATTEMPT);
+  });
+
+  test('a Claude code goes to the login of the attempt that sent it, never to whichever login waits on the namespace', async () => {
+    const waiting = {
+      engine: 'claude',
+      mechanism: 'browser-code',
+      phase: 'awaiting-code',
+      startedAt: '2026-11-29T12:00:00.000Z',
+      expiresAt: '2026-11-29T12:15:00.000Z',
+    };
+    browserStart.mockResolvedValue(waiting);
+    browserSubmitByAttempt.mockReturnValue({ ...waiting, phase: 'verifying' });
+    const { app } = codexRoutes({});
+    await post(app, '/agent/claude/account-login', { attemptId: ATTEMPT });
+
+    const sent = await post(app, '/agent/claude/account-login', {
+      attemptId: ATTEMPT,
+      code: 'AUTH#STATE',
+    });
+
+    expect(sent.status).toBe(200);
+    expect(browserSubmitByAttempt).toHaveBeenCalledTimes(1);
+    expect(browserSubmitByAttempt.mock.calls[0].slice(0, 2)).toEqual([
+      ATTEMPT,
+      'AUTH#STATE',
+    ]);
+    // Not the namespace's login: that is whichever attempt happens to be there.
+    expect(browserSubmit).not.toHaveBeenCalled();
+
+    // A code with no attempt of its own for a default account is refused: it
+    // would otherwise reach somebody else's login on the same namespace.
+    const anonymous = await post(app, '/agent/claude/account-login', {
+      code: 'AUTH#STATE',
+    });
+    expect(anonymous.status).toBe(409);
+    expect(browserSubmit).not.toHaveBeenCalled();
+    expect(browserSubmitByAttempt).toHaveBeenCalledTimes(1);
   });
 
   test('an attempt id that is not an id, or a body key that is not ours, is refused before anything runs', async () => {
