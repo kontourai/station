@@ -195,6 +195,15 @@
       "configKey": "experimentalStationRoutesEnabled"
     },
     {
+      "id": "experimental-station-updates",
+      "label": "Station updates preview",
+      "help": "See saved Stations and browse app and server releases separately in Updates.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-station-updates",
+      "configKey": "experimentalStationUpdatesEnabled"
+    },
+    {
       "id": "experimental-sheet-gestures",
       "label": "Swipe actions preview",
       "help": "Swipe rows in Chats and notifications to reveal Snooze and Mark done.",

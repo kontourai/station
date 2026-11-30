@@ -298,6 +298,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'experimental-readiness': 'device',
   'experimental-trust': 'device',
   'experimental-station-routes': 'device',
+  'experimental-station-updates': 'device',
   'experimental-sheet-gestures': 'device',
   'experimental-inbox-row-actions': 'device',
   'shared-answers': 'station',

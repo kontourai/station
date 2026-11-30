@@ -415,7 +415,8 @@ off by default; a direct `/developer` link still opens when it is off.
 
 Enabling it also reveals six independent previews: **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
-**Station routes preview**, and **Inbox row actions preview**. Each starts off
+**Station routes preview**, **Station updates preview**, and **Inbox row
+actions preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
@@ -529,6 +530,16 @@ The circle around the sidebar update icon fills as a download progresses.
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.
+
+Enable **Station updates preview** under **Settings → Advanced → Developer
+tools** to see the selected Station and other saved Stations together in
+**Updates**. The list can show a version reported by a reachable Station.
+Choose **Switch to check** to select a Station and check its update options.
+On a desktop, **Runs on this computer** identifies a local Station service
+with its own update. A built-in server updates with the desktop app.
+**Manage Stations** opens the same saved connections used by the Station
+switcher. Native apps show **App releases** and **Server releases**. A shared
+Stable release can appear in both histories.
 
 After an app or connected-server upgrade, its changelog opens once on this device.
 A browser served by the updated server shows one popup for that upgrade.
