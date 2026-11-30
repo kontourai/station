@@ -19,10 +19,16 @@ import {
 import {
   type DeviceCodeChildProcess,
   DeviceCodeLoginManager,
+  deviceCodeLoginManager,
 } from '../../../services/connections/device-code-login.js';
 import { createEngineLoginCapabilityObserver } from '../../../services/connections/engine-login-capabilities.js';
 import { LoginAttemptRegistry } from '../../../services/connections/login-attempts.js';
-import { createAppHomeRoutes } from '../app-home.js';
+import {
+  createAppHomeRoutes,
+  credentialNamespaceName,
+  defaultAccountTarget,
+} from '../app-home.js';
+import { createConnectionRoutes } from '../connections.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -37,6 +43,7 @@ vi.mock('../../../services/connections/browser-code-login.js', () => ({
     get: () => undefined,
     cancel: () => undefined,
     findByAttempt: () => ({ record: {}, pin: undefined }),
+    hasLive: () => false,
   }),
 }));
 
@@ -119,25 +126,27 @@ function codexRoutes(
     now: () => new Date('2026-11-29T12:00:00.000Z'),
   });
   const verify = vi.fn(async () => ({ state: 'unauthenticated' as const }));
+  const service = connectionService(config, options.profiles);
+  const manager = new DeviceCodeLoginManager({
+    spawnLogin: spawnLogin as never,
+    baseEnv: async () => ({ PATH: '/usr/bin' }),
+    capabilities,
+    verify,
+    attempts,
+    now: () => new Date('2026-11-29T12:00:00.000Z'),
+    schedule: () => () => undefined,
+  });
   const app = createAppHomeRoutes({
-    connectionService: connectionService(config, options.profiles) as never,
+    connectionService: service as never,
     isLoginReadCurrent: () => true,
     mayLogin: (options.mayLogin ?? (() => true)) as never,
     loginCapabilities: capabilities,
     accountAuth: (options.accountAuth ??
       (async () => ({ state: 'unauthenticated' }))) as never,
     loginAttempts: attempts,
-    deviceCodeLogins: new DeviceCodeLoginManager({
-      spawnLogin: spawnLogin as never,
-      baseEnv: async () => ({ PATH: '/usr/bin' }),
-      capabilities,
-      verify,
-      attempts,
-      now: () => new Date('2026-11-29T12:00:00.000Z'),
-      schedule: () => () => undefined,
-    }),
+    deviceCodeLogins: manager,
   });
-  return { app, spawned, spawnLogin, verify, attempts };
+  return { app, spawned, spawnLogin, verify, attempts, manager, service };
 }
 
 /**
@@ -438,6 +447,212 @@ describe('what each account says this caller may do', () => {
     const saved = body.data.accounts.filter((a) => a.ref !== null);
     expect(saved.map((a) => a.ref)).toEqual(['work']);
     for (const account of saved) expect(account.signInAllowed).toBe(false);
+  });
+});
+
+describe('a start carries the namespace it was shown', () => {
+  test('a start whose namespace is not the current one is refused before anything is reserved or spawned', async () => {
+    const { app, spawnLogin, attempts } = codexRoutes({});
+    const shown = await shownNamespace(app, 'codex');
+
+    const stale = await post(app, '/agent/codex/account-login', {
+      attemptId: ATTEMPT,
+      namespace: `${shown}-other`.slice(0, 40),
+    });
+
+    expect(stale.status).toBe(409);
+    expect(await readJson(stale)).toMatchObject({
+      code: 'sign_in_namespace_changed',
+    });
+    expect(spawnLogin).not.toHaveBeenCalled();
+    // Nothing was pinned: the same id still starts, with the right namespace.
+    expect(attempts.pinFor(ATTEMPT)).toBeUndefined();
+    expect(
+      (
+        await post(app, '/agent/codex/account-login', {
+          attemptId: ATTEMPT,
+          namespace: shown,
+        })
+      ).status,
+    ).toBe(200);
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('a connection switched to another namespace after the person opened the sheet refuses their start', async () => {
+    const config: Record<string, unknown> = {};
+    const { app, spawnLogin } = codexRoutes(config);
+    const shown = await shownNamespace(app, 'codex');
+    // An authorized edit moved the connection to Station's app home.
+    config.useAppHome = true;
+
+    const refused = await post(app, '/agent/codex/account-login', {
+      attemptId: ATTEMPT,
+      namespace: shown,
+    });
+
+    expect(refused.status).toBe(409);
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
+  test('a default-account start that names no namespace is refused', async () => {
+    const { app, spawnLogin } = codexRoutes({});
+    const refused = await app.request('/agent/codex/account-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attemptId: ATTEMPT }),
+    });
+    expect(refused.status).toBe(400);
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the sign-in fields of the accounts read are opt-in', () => {
+  test('an older client gets exactly the account shape it had; one that asks gets the sign-in fields', async () => {
+    const { app } = codexRoutes({}, { profiles: ['work'] });
+
+    const plain = await readJson<{
+      data: Record<string, unknown> & {
+        accounts: Array<Record<string, unknown>>;
+      };
+    }>(await app.request('/agent/codex/accounts'));
+    expect(plain.data).not.toHaveProperty('allowed');
+    for (const account of plain.data.accounts)
+      for (const field of ['terminalSignIn', 'signInAllowed', 'namespace'])
+        expect(account).not.toHaveProperty(field);
+
+    const asked = await readJson<{
+      data: Record<string, unknown> & {
+        accounts: Array<Record<string, unknown>>;
+      };
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
+    expect(asked.data).toHaveProperty('allowed');
+    expect(asked.data.accounts[0]).toMatchObject({
+      ref: null,
+      terminalSignIn: true,
+      signInAllowed: true,
+      namespace: expect.any(String),
+    });
+  });
+});
+
+describe('an explicit account selector and a pre-start cancel are scoped to the target', () => {
+  test('a read or a cancel that names a saved account does not reach the default account’s attempt', async () => {
+    const { app, spawned } = codexRoutes({}, { profiles: ['work'] });
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    spawned.emitPrompt();
+
+    const read = await readJson<{
+      data: { login: unknown; attempt: string };
+    }>(
+      await app.request(
+        `/agent/codex/account-login?profileRef=work&attemptId=${ATTEMPT}`,
+      ),
+    );
+    expect(read.data).toEqual({ login: null, attempt: 'none' });
+    await app.request(
+      `/agent/codex/account-login?profileRef=work&attemptId=${ATTEMPT}`,
+      { method: 'DELETE' },
+    );
+    expect(spawned.child.stop).not.toHaveBeenCalled();
+
+    // The same attempt, asked for as what it is, is still there to be stopped.
+    const own = await readJson<{ data: { attempt: string } }>(
+      await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`),
+    );
+    expect(own.data.attempt).toBe('yours');
+  });
+
+  test('a cancel recorded before any pin exists is scoped to its namespace: the same id still starts elsewhere', async () => {
+    const config: Record<string, unknown> = {};
+    const { app, spawnLogin } = codexRoutes(config);
+    const shown = await shownNamespace(app, 'codex');
+    // A cancel for this id arrives while the connection is in app-home...
+    config.useAppHome = true;
+    await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`, {
+      method: 'DELETE',
+    });
+    // ...and does not cancel the same id's start in the namespace it was shown.
+    delete config.useAppHome;
+    const started = await post(app, '/agent/codex/account-login', {
+      attemptId: ATTEMPT,
+      namespace: shown,
+    });
+    expect(started.status).toBe(200);
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a namespace write and a sign-in start share one critical section', () => {
+  test('a write admitted before a start cannot commit during the start’s capability probe, and is refused once the login is live', async () => {
+    let release: () => void = () => undefined;
+    const holdProbe = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const config: Record<string, unknown> = {};
+    const { app, spawnLogin, manager, service } = codexRoutes(config, {
+      holdProbe,
+    });
+    // The connection routes, over the same saved settings and the same manager.
+    vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockImplementation((id) =>
+      manager.hasLive(id),
+    );
+    const committed: Array<Record<string, unknown>> = [];
+    const connectionRoutes = createConnectionRoutes(
+      {
+        getConnection: service.getConnection,
+        saveConnection: vi.fn(
+          async (next: { config: Record<string, unknown> }) => {
+            committed.push(next.config);
+            Object.assign(config, next.config);
+            return { ...next, id: 'codex' };
+          },
+        ),
+      } as never,
+      {
+        applyConfigurationMutation: async (operation) =>
+          operation(() => undefined),
+        maySignIn: () => true,
+      },
+    );
+    // What the accounts read said before the probe was held.
+    const target = defaultAccountTarget('codex', config);
+    if (!target.ok) throw new Error('codex has a default account target');
+    const shown = credentialNamespaceName(
+      target.engine,
+      target.dir,
+      target.homeEnv,
+    );
+
+    // The start is under way, held in its capability probe...
+    const starting = post(app, '/agent/codex/account-login', {
+      attemptId: ATTEMPT,
+      namespace: shown,
+    });
+    await vi.waitFor(() => expect(manager.hasLive('codex')).toBe(true));
+    // ...and a write that would change the namespace arrives meanwhile.
+    const writing = connectionRoutes.request('/codex', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: true,
+        config: { useAppHome: true },
+        capabilities: ['agent-runtime'],
+      }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // It has not committed while the start holds the connection.
+    expect(committed).toEqual([]);
+
+    release();
+    expect((await starting).status).toBe(200);
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+    // The write then meets the live login and is refused; nothing was written.
+    expect((await writing).status).toBe(409);
+    expect(committed).toEqual([]);
+    vi.restoreAllMocks();
   });
 });
 

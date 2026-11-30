@@ -431,3 +431,35 @@ test('a start that has not spawned yet still holds its connection’s namespace'
   manager.cancel(dir, undefined, 'attempt-pend-aaaa');
   expect(manager.hasLive('claude')).toBe(false);
 });
+
+test('a cancel recorded for another namespace does not cancel the same id’s start here', async () => {
+  const here = makeTempDir('browser-login-scope-a-');
+  const elsewhere = makeTempDir('browser-login-scope-b-');
+  const manager = waitingManager();
+  // The cancel arrives before any pin or session exists, aimed at the wrong place.
+  manager.cancel(elsewhere, undefined, 'attempt-scp-aaaa');
+
+  await manager.start(
+    here,
+    () => true,
+    undefined,
+    'attempt-scp-aaaa',
+    pinFor('claude', here),
+  );
+
+  await vi.waitFor(() =>
+    expect(manager.get(here)?.phase).toBe('awaiting-code'),
+  );
+  // And a cancel for the right place still stops it before it spawns.
+  const other = makeTempDir('browser-login-scope-c-');
+  manager.cancel(other, undefined, 'attempt-scp-bbbb');
+  manager.cancel(here, undefined, 'attempt-scp-bbbb');
+  const cancelled = await manager.start(
+    here,
+    () => true,
+    undefined,
+    'attempt-scp-bbbb',
+    pinFor('claude', here),
+  );
+  expect(cancelled.phase).toBe('cancelled');
+});

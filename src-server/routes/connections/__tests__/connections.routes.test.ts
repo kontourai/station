@@ -364,7 +364,21 @@ describe('Connection Routes', () => {
             capabilities: ['agent-runtime'],
           }),
         });
-      return { live, saved, put };
+      const post = (config: Record<string, unknown>) =>
+        app.request('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'claude',
+            kind: 'agent',
+            type: 'claude',
+            name: 'Claude Code',
+            enabled: true,
+            config,
+            capabilities: ['agent-runtime'],
+          }),
+        });
+      return { live, saved, put, post };
     };
     afterEach(() => vi.restoreAllMocks());
 
@@ -388,6 +402,17 @@ describe('Connection Routes', () => {
         expect(saved).not.toHaveBeenCalled();
       },
     );
+
+    test('POST naming an existing engine registration is the same write: it meets the same authority and the same live-login refusal', async () => {
+      const denied = setup({ mayChoose: false });
+      expect((await denied.post({ useAppHome: true })).status).toBe(403);
+      expect(denied.saved).not.toHaveBeenCalled();
+
+      const allowed = setup({ mayChoose: true });
+      allowed.live.add('claude');
+      expect((await allowed.post({ useAppHome: true })).status).toBe(409);
+      expect(allowed.saved).not.toHaveBeenCalled();
+    });
 
     test('an edit that leaves the namespace alone needs no sign-in authority', async () => {
       const { saved, put } = setup({ mayChoose: false });

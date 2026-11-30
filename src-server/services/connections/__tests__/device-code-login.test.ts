@@ -529,6 +529,46 @@ describe('an attempt id is only ever the attempt of its own namespace', () => {
   });
 });
 
+describe('a cancel recorded before a start is scoped to its namespace', () => {
+  test('a wrong-namespace cancel is remembered for that namespace only: the same id still starts here and spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    const result = await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    expect(result.kind).toBe('started');
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('a cancel for the right namespace still stops a pending start before it spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-scpscpsc');
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-scpscpsc',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+});
+
 describe('the default account', () => {
   test('signs in under the environment its sessions run with, and is checked under it', async () => {
     const { manager, children, spawned, verify } = harness();
