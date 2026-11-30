@@ -53,6 +53,7 @@ import {
   useChatStoreKey,
 } from '../hooks/useBackgroundTasks';
 import { useElapsedClock } from '../hooks/useElapsedClock';
+import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
@@ -64,6 +65,7 @@ import {
   type ChildWorkSelectorInput,
   countWork,
   emptyStateFor,
+  isCutOffRow,
   isListedTaskCard,
   selectAllChatsWork,
   selectChatChildWork,
@@ -751,9 +753,14 @@ function ChatWorkGroup({
   const title = group.outsideChat
     ? 'Started outside a chat'
     : (group.title ?? 'Untitled chat');
+  // A delegate whose latest reply stopped at the output limit is over but not
+  // whole, so the group names it apart from the finished ones.
+  const cutOff = group.finished.filter(isCutOffRow).length;
+  const whole = group.finished.length - cutOff;
   const counts = [
     ...(group.running.length > 0 ? [`${group.running.length} running`] : []),
-    ...(group.finished.length > 0 ? [`${group.finished.length} finished`] : []),
+    ...(whole > 0 ? [`${whole} finished`] : []),
+    ...(cutOff > 0 ? [`${cutOff} ${CHILD_WORK_GROUP_CUT_OFF_LABEL}`] : []),
   ].join(' · ');
   const openThreadId = group.openThreadId;
   return (

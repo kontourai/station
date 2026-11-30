@@ -18,6 +18,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StationConnection } from '../../../connections/station-connection';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -30,6 +31,7 @@ import { useElapsedClock } from '../../../hooks/useElapsedClock';
 import { formatDateTime } from '../../../utils/relativeTime';
 import type { SessionIconAgent } from '../../../utils/sessionDisplay';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
+import { WarningGlyph } from '../../icons/Glyph';
 
 const useOrchestrationSessionQuery = vi.fn();
 const useOrchestrationSessionActivityQuery = vi.fn();
@@ -203,6 +205,28 @@ describe('TaskRow', () => {
     expect(chip?.textContent).toBe('Run finished');
     expect(chip?.classList.contains('tone-positive')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
+  });
+
+  // The dock's chip for a delegate whose latest reply stopped at the output
+  // limit: the word and the warning mark every other surface gives it.
+  test('a settled agent card whose reply was cut off is chipped "Cut off" with the warning mark', () => {
+    const { container } = renderRows({
+      finished: [
+        finishedEntry({ id: 'call-cut', cutOff: true }),
+        finishedEntry({ id: 'call-whole' }),
+      ],
+    });
+    const chips = [...container.querySelectorAll('.work-status-pill')];
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      'Cut off',
+      'Run finished',
+    ]);
+    expect(chips[0]?.classList.contains('tone-caution')).toBe(true);
+    const marks = container.querySelectorAll('.work-status-mark');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<WarningGlyph />),
+    );
   });
 
   test('a settled tool card reads "Completed"; a running card carries no chip', () => {
@@ -839,6 +863,70 @@ describe('cards from the real stores', () => {
     fireEvent.click(screen.getByRole('button', { name: /Survey the repo/ }));
     expect(screen.queryByText(/999 tokens/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  // The live order: the delegate's terminal event reaches the registry before
+  // its session summary does. The chip reads Cut off from either, and a later
+  // reply that finishes whole reads Run finished again.
+  test('a delegate whose live terminal event stopped at the output limit is chipped Cut off, then Run finished after a whole reply', () => {
+    const delegate = 'cut-off-delegate';
+    const live = (fields: Record<string, unknown>) =>
+      handleOrchestrationEvent(API, {
+        provider: 'claude',
+        threadId: delegate,
+        createdAt: '2026-10-30T00:00:00.000Z',
+        ...fields,
+      } as never);
+    live({
+      eventId: 'cut-start',
+      method: 'session.started',
+      sessionId: delegate,
+      metadata: { taskId: delegate, parentTaskId: CHAT },
+    });
+    live({
+      eventId: 'cut-t1',
+      method: 'turn.started',
+      turnId: 't1',
+      prompt: 'go',
+    });
+    live({
+      eventId: 'cut-t1-done',
+      method: 'turn.completed',
+      turnId: 't1',
+      finishReason: 'max-tokens',
+    });
+    const view = render(<StoreRows />);
+    const chips = () =>
+      [...view.container.querySelectorAll('.work-status-pill')].map(
+        (chip) => chip.textContent,
+      );
+    expect(chips()).toEqual(['Cut off']);
+    expect(view.container.querySelectorAll('.work-status-mark')).toHaveLength(
+      1,
+    );
+
+    view.unmount();
+    live({
+      eventId: 'cut-t2',
+      method: 'turn.started',
+      turnId: 't2',
+      prompt: 'again',
+    });
+    live({
+      eventId: 'cut-t2-done',
+      method: 'turn.completed',
+      turnId: 't2',
+      finishReason: 'stop',
+    });
+    const after = render(<StoreRows />);
+    expect(
+      [...after.container.querySelectorAll('.work-status-pill')].map(
+        (chip) => chip.textContent,
+      ),
+    ).toEqual(['Run finished']);
+    expect(after.container.querySelectorAll('.work-status-mark')).toHaveLength(
+      0,
+    );
   });
 
   test('a missing delegate is retained as uncertain recent activity rather than a finished result', () => {

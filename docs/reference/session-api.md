@@ -2406,7 +2406,9 @@ GET /api/orchestration/events?threadId=X   # filtered to one session
 A connect without a usable cursor takes the snapshot path. A valid numeric
 `Last-Event-ID` can instead replay the authorized gap and catch up without an
 initial snapshot. Retain the server's SSE `id` and stream epoch; send the epoch
-back as `X-Station-Stream-Epoch`. A changed epoch, invalid/ahead cursor or gap
+back as `X-Station-Stream-Epoch`. The epoch stays the same across ordinary
+restarts and changes when a supported home restore brings back an older event
+store. A changed epoch, invalid/ahead cursor or gap
 outside the replay budget requires snapshot recovery. The
 `orchestration:caughtUp` marker carries the safe resume cursor (and epoch when
 available) after the replay/snapshot boundary, before buffered live delivery.

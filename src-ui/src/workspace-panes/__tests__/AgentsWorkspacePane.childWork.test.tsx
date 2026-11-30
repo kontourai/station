@@ -12,8 +12,10 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
+import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { stationPartitionKey } from '../../connections/station-state';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 
@@ -923,6 +925,61 @@ test('All chats lists every row each chat lists, grouped by chat with the curren
     // A group's title opens its chat (the caret beside it only folds).
     fireEvent.click(screen.getByRole('button', { name: 'Open Release prep' }));
     expect(showSurface).toHaveBeenCalledWith('chat', { session: OTHER_CHAT });
+  } finally {
+    activeChatsStore.removeChat(OTHER_CHAT);
+  }
+});
+
+// A delegate whose latest reply stopped at the output limit finished, but the
+// list that announces outcomes must not count it among the whole ones.
+test('All chats names a cut-off child apart from the finished ones, in the row, the summary and its group', () => {
+  seedTwoChats();
+  try {
+    const settle = (childId: string, cutOff: boolean) =>
+      childWorkGlobalStore.ingest(API, {
+        provider: 'claude',
+        threadId: 'exec-1',
+        createdAt: '2026-09-24T00:05:00.000Z',
+        method: 'child-work.updated',
+        delta: {
+          kind: 'settle',
+          producer: 'engine-subagent',
+          reporterThreadId: 'exec-1',
+          childId,
+          status: 'completed',
+          identity: { ...(cutOff ? { cutOff: true as const } : {}) },
+        },
+      });
+    settle('sub-1', true);
+    const { container } = render(<AgentsWorkspacePane />);
+    chooseAll();
+    const row = [...container.querySelectorAll('.child-work-row')].find(
+      (node) =>
+        node
+          .querySelector('.child-work-row__title')
+          ?.textContent?.startsWith('Inventory event-row readers'),
+    );
+    const status = row?.querySelector('.child-work-row__status');
+    expect(status?.textContent).toContain('Cut off');
+    expect(status?.querySelector('svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<WarningGlyph />),
+    );
+    expect(status?.querySelector('svg')?.outerHTML).not.toBe(
+      renderToStaticMarkup(<CheckGlyph />),
+    );
+    expect(
+      container.querySelector('.agents-pane__summary')?.textContent,
+    ).toContain('Finished: 1 agent · 1 tool · 1 cut off');
+    // The cut-off child is named apart in its group, not counted as finished:
+    // the one finished there is the tool call.
+    expect(
+      [...container.querySelectorAll('.agents-pane__group-meta')].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual([
+      'This chat · 1 running · 1 finished · 1 cut off',
+      'station · 2 running',
+    ]);
   } finally {
     activeChatsStore.removeChat(OTHER_CHAT);
   }

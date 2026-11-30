@@ -688,7 +688,16 @@ behavior.
   ([workspace-home-role.ts](../../packages/contracts/src/workspace-home-role.ts)).
   That contract's docstring still says the grant constructor has "NO
   production caller". The routes above now call it, so the docstring is stale
-  (a code-comment fix, outside this docs change).
+  (a code-comment fix, outside this docs change). A Home role reads a cut-off
+  reply the way built-in Home does: from the session summary's
+  `lastTurnCutOff`, which its code can already read. Built-in Home words it
+  **Cut off** from a fact beside the item (`WorkFacts.cutOff`), not from a new
+  item field. The consent record's "Each item's current state" already covers
+  that state, so the projection is not widened and no existing grant is asked
+  again. Station cannot change the words a third-party Home prints. Amended
+  while building: widening the projection to carry cut-off would have made
+  every grant lapse and be approved again, without changing anything the
+  granted code can read.
 
 **Runtime tiers, CSP and grants**
 

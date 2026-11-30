@@ -108,6 +108,14 @@
 .child-work-row__status:is([data-status="failed"], [data-status="unresolved"]) {
   color: var(--k-negative, var(--error-text));
 }
+.child-work-row__status[data-status="cut-off"] {
+  color: var(--k-caution);
+}
+.child-work-row__status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
 
 .child-work-row__stop {
   display: inline-flex;

@@ -947,10 +947,46 @@ queued follow-ups on it until a turn starts or the user sends one.
 `lastTurnCutOff` (`'max-tokens'`) is set while the latest turn completed with
 `finishReason: 'max-tokens'` and no turn is open after it: the reply is
 incomplete, and `sessionLadderWord` answers "Cut off" instead of "Done".
-Engines that report no finish reason are never marked. Claude Code, ACP
-agents, the Station agent, Ollama and Bedrock report an output-limit stop.
-Codex, Muse Code, OpenCode and Copilot never do (their adapters report only
-`stop`, `cancelled` or `other`), so their cut-off replies still read "Done".
+Engines that report no finish reason are never marked. Claude Code (a
+`max_tokens` or `model_context_window_exceeded` stop), OpenCode and Copilot (a
+`length` finish), ACP agents, the Station agent (an AI SDK `length` finish,
+including the OpenAI-compatible providers), Ollama and Bedrock report an
+output-limit stop. Codex and Muse Code never do: their `turn/completed`
+carries only `completed`, `interrupted` or `failed` (Codex) and `completed`,
+`failed` or `cancelled` (Muse Code), and a context overflow arrives as a
+failed turn, so their cut-off replies still read "Done".
+
+The summary also names the turns its outcome and its liveness describe, and
+where the host ordered them. `lastTurnTerminalTurnId` and
+`lastTurnTerminalInvocationId` are the turn and invocation of the latest turn's
+own terminal fact, the one fact `lastTurnCutOff` and the delegate child's
+`endedAt` come from; a process-level error that names no turn is not it, though
+a turn with no terminal fact of its own can still end on one, and then no
+terminal identity is named. `activeTurnId` and `activeInvocationId` name the
+running turn by the lifecycle's anchor, present only while a turn is open.
+`lastTurnTerminalSequence` and `activeTurnSequence` are the event store's global
+sequence of the terminal event and of the running turn's start event. They are
+present only where the host built the summary from persisted rows.
+
+What each one establishes differs. Turn and invocation ids say whether two facts
+name the same turn: they cannot say which is later. The global sequence says
+which is later (it is monotonic across every Session, and a host clock that
+steps backward cannot invert it), but only within one stream epoch: a replacement
+event store restarts the numbering, and a supported home restore copies an older
+event store back, so it lowers the numbering without changing the store's stored
+identity. The event stream therefore names its epoch on a snapshot and on a
+caught-up marker as that identity combined with the home's recovery id: an
+ordinary restart keeps the epoch, and a restore changes it. A client compares sequences only within the
+epoch it recorded them in, and treats one from another epoch as absent. It
+therefore orders by sequence when
+both the fact and what it already holds carry one: a lower sequence changes
+nothing, and a higher one applies by identity (a different turn replaces, the
+same turn corrects). With identity but no sequence it takes a different turn to
+be later, which an older summary can contradict. With neither, it falls back to
+time. All fields are optional and absent on older hosts, and a current host can
+omit them too, so a client needs the fallbacks.
+`summaryTerminalIdentity`, `summaryActiveIdentity`, `sameTurnIdentity` and
+`isOlderHostSequence` in `@kontourai/station-contracts/orchestration` read them.
 
 `ConnectionRecoveryProjection.outcomeReason` says why a usage-limit stop did
 not resume on its own: `auto-resume-off`, `superseded`, `request-pending`,

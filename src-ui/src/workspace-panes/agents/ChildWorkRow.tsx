@@ -1,6 +1,7 @@
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkItem,
+  childWorkCutOff,
   childWorkDisplayStatus,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
@@ -14,13 +15,17 @@ import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
-import { ArrowRightGlyph, TerminalGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowRightGlyph,
+  TerminalGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
-  CHILD_WORK_STATUS_LABEL,
   childWorkKindLabel,
   childWorkResultText,
+  childWorkStatusLabel,
   childWorkSummaryLabel,
   childWorkUsageClauses,
   formatChildWorkElapsed,
@@ -184,7 +189,11 @@ export function ChildWorkRow({
     if (onOpenChild) onOpenChild(item, row.title);
     else onOpenSession(sessionHandle?.threadId ?? item.childId);
   };
-  const status = childWorkDisplayStatus(item);
+  // A finished delegate whose reply stopped at the output limit keeps its own
+  // styling hook: it is not a finished child.
+  const status = childWorkCutOff(item)
+    ? 'cut-off'
+    : childWorkDisplayStatus(item);
   // What ran it, in the words the composer uses: the model, then the kind.
   // A command or monitor has no model; its kind says it is not an agent.
   const identity = [
@@ -262,7 +271,15 @@ export function ChildWorkRow({
           )}
         </span>
         <span className="child-work-row__status" data-status={status}>
-          {CHILD_WORK_STATUS_LABEL[status]}
+          {/* Finished, but the reply stopped short: the warning mark beside the word. */}
+          {status === 'cut-off' ? (
+            <span className="child-work-row__status-label">
+              <WarningGlyph />
+              {childWorkStatusLabel(item)}
+            </span>
+          ) : (
+            childWorkStatusLabel(item)
+          )}
           {elapsedMs !== undefined && (
             <small>{formatChildWorkElapsed(elapsedMs)}</small>
           )}

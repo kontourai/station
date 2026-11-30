@@ -1,0 +1,9 @@
+{
+  "revision": "bac38328204be1b95c49c26e3ccc6f66e5bf532a",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Round 4 changed only how the dock's registry reads snapshots: an older host's top-level lastTurnCutOff counts as the delegate's cut-off, and a snapshot that says the child was stopped or failed after the card's recorded end replaces a completed card and clears the flag. The placement text (Cut off with a warning mark on the Agents row and chip, N cut off in tallies) matches the code.","inputs":["docs/design/placement.md","src-ui/src/contexts/background-tasks-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against background-tasks-store.ts: the change is snapshot reconciliation for delegate cards (older host cut-off fact, a later stop or failure missed in a disconnect). The page names no status words for them, so nothing on it changes.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

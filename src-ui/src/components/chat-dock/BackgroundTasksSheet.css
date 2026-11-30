@@ -327,6 +327,22 @@
   white-space: nowrap;
 }
 
+.work-status-mark {
+  /* The mark is 1em: size it with the word beside it, like every Cut off mark. */
+  font-size: var(--k-text-sm);
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--k-caution);
+}
+
+.work-status-mark > .work-status-pill.work-status-pill {
+  max-width: 100%;
+}
+
 /* A missing result and an unconfirmed stop are observations of an ABSENCE:
    dashed, so neither reads as a solid outcome. */
 .work-status-pill--unresolved.work-status-pill,

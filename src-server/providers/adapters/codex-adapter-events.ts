@@ -215,6 +215,13 @@ export function mapThreadStatusToState(
   return 'idle';
 }
 
+/**
+ * Codex's `turn/completed` carries a status (`completed`, `interrupted`,
+ * `failed`), the turn's error and its timings, and no stop reason, so a reply
+ * it cut short at the output limit cannot be told from a finished one here
+ * and never maps to `max-tokens`. A context-window overflow arrives as a
+ * `failed` turn with `codexErrorInfo`, which is a failure, not a cut-off reply.
+ */
 export function mapTurnFinishReason(
   status: unknown,
 ): 'stop' | 'cancelled' | 'other' {

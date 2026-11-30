@@ -1232,8 +1232,10 @@ export function mapClaudeSdkMessage({
           ? 'other'
           : message.stop_reason === 'tool_use'
             ? 'tool-calls'
-            : // The reply stopped at the output limit: it is incomplete.
-              message.stop_reason === 'max_tokens'
+            : // The reply stopped at the output limit, or because the model's
+              // context window ran out: either way it is incomplete.
+              message.stop_reason === 'max_tokens' ||
+                message.stop_reason === 'model_context_window_exceeded'
               ? 'max-tokens'
               : 'stop',
         outputText:

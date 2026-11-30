@@ -1008,7 +1008,16 @@ background command is counted once, as that command. `TaskRow` and
 `ChildWorkRow` share one sentence-case status pill (`WorkStatusPill`) with
 one tone per status. An agent card's completed turn reads **Run finished**
 like a child-work row, and **Completed** is kept for a tool call that
-reported success. A row's
+reported success. A delegate whose latest reply stopped at the engine's output
+limit (`cutOff` beside `completed`) reads **Cut off** with a warning mark on
+both. The chat's sub-agent
+card words the same fact the same way: **Cut off**, the warning mark, and "N
+cut off" in a group's tally. Today nothing sends it one. A delegate has no
+card in its parent's transcript, and engine sub-agents do not yet report a
+cut-off reply. Amended while building: a delegate's status reaches the Agents
+list only through its own session summary, and the transcript accepts a child
+only from the session that reported it, so the card's Cut off waits on an
+engine sub-agent that reports the stop. A row's
 text keeps at least 22rem; actions that do not fit beside it wrap to their
 own line below (flex wrap, no at-rule), which qualifies the 2026-10-14
 “actions beside each row” wording above.

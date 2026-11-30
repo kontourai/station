@@ -2927,6 +2927,7 @@ export class EventStore {
   /** Kept private: room history receives a separate connection, never this DB. */
   readonly databasePath: string;
   private usageExportActivation?: () => string;
+  private streamRecoveryId?: () => string | undefined;
   private steerReceipts?: SqliteKernelStorage;
   private htmlReplyPageStore?: ReturnType<typeof createHtmlReplyPages>;
   private readonly db: InstanceType<typeof DatabaseSync>;
@@ -14303,6 +14304,34 @@ export class EventStore {
       .update(
         JSON.stringify(['station-private-export-epoch/v1', epoch, activation]),
       )
+      .digest('hex');
+  }
+
+  /**
+   * Runtime binds the reader of the home's restore record once. It is what
+   * makes {@link eventStreamEpoch} change when an older backup is restored
+   * into the same home, which keeps this database's stored identity.
+   */
+  bindStreamRecoveryId(read: () => string | undefined): void {
+    if (this.streamRecoveryId)
+      throw new Error('Stream recovery id already bound');
+    this.streamRecoveryId = read;
+  }
+
+  /**
+   * The epoch the orchestration event stream reports: the database's durable
+   * identity, and for a restored home also the restore's recovery id. A client
+   * compares host sequences only within one epoch, so a restore that rolls the
+   * store back (and so lowers its sequences) must change it. Unchanged for a
+   * home that was never restored, and across ordinary restarts of a restored
+   * one (the recovery id is stable until the next restore).
+   */
+  eventStreamEpoch(): string {
+    const epoch = this.streamEpoch();
+    const recoveryId = this.streamRecoveryId?.();
+    if (recoveryId === undefined) return epoch;
+    return createHash('sha256')
+      .update(JSON.stringify(['station-stream-epoch/v1', epoch, recoveryId]))
       .digest('hex');
   }
 

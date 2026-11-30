@@ -49,6 +49,7 @@ import {
   copilotSdkClientPort,
 } from '../adapters/copilot-sdk-port.js';
 import { nativeResumeBindingKey } from '../adapters/native-resume-binding.js';
+import { summarizeAdapterTurns } from './adapter-cut-off-summary.js';
 import {
   FakeCopilotClient,
   type FakeCopilotSession,
@@ -686,6 +687,94 @@ describe('Copilot SDK adapter: turns', () => {
       outputTokens: 30,
       totalTokens: 170,
     });
+  });
+
+  // `assistant.usage` reports each model call's `finishReason` in the OpenAI
+  // vocabulary; `length` is a reply the model stopped at its output limit.
+  test.each([
+    {
+      name: 'the root agent’s last call ended at the output limit',
+      calls: [
+        { finishReason: 'tool_calls' },
+        { finishReason: 'length' },
+      ] as Array<{
+        finishReason?: string;
+        agentId?: string;
+        interactionType?: string;
+      }>,
+      expected: 'max-tokens',
+    },
+    {
+      name: 'a subagent’s call ended at the output limit but the root’s last call finished',
+      calls: [
+        { finishReason: 'length', agentId: 'sub-1' },
+        { finishReason: 'stop' },
+      ],
+      expected: 'stop',
+    },
+    {
+      name: 'the root agent reported no finish reason',
+      calls: [{}],
+      expected: 'stop',
+    },
+    // A session-level call has no `agentId` but is not the reply: the runtime
+    // classifies it, and its own limit says nothing about the reply before it.
+    {
+      name: 'a session-level sampling call that ended at its limit follows a reply that finished',
+      calls: [
+        { finishReason: 'stop', interactionType: 'conversation-agent' },
+        { finishReason: 'length', interactionType: 'conversation-sampling' },
+      ],
+      expected: 'stop',
+    },
+    {
+      name: 'background and compaction calls that ended at their limit follow a reply that finished',
+      calls: [
+        { finishReason: 'stop', interactionType: 'conversation-agent' },
+        { finishReason: 'length', interactionType: 'conversation-background' },
+        { finishReason: 'length', interactionType: 'conversation-compaction' },
+      ],
+      expected: 'stop',
+    },
+    {
+      name: 'the root reply’s own classified call ended at the output limit',
+      calls: [
+        { finishReason: 'length', interactionType: 'conversation-agent' },
+        { finishReason: 'stop', interactionType: 'conversation-sampling' },
+      ],
+      expected: 'max-tokens',
+    },
+  ])('$name: the turn completes as $expected', async ({ calls, expected }) => {
+    const h = harness();
+    const { session, turnId } = await startedTurn(h);
+    for (const { finishReason, agentId, interactionType } of calls) {
+      session.emit({
+        type: 'assistant.usage',
+        id: session.nextEventId(),
+        parentId: null,
+        timestamp: at(6),
+        ephemeral: true,
+        ...(agentId ? { agentId } : {}),
+        data: {
+          model: 'gpt-5',
+          inputTokens: 100,
+          outputTokens: 20,
+          ...(finishReason ? { finishReason } : {}),
+          ...(interactionType ? { interactionType } : {}),
+        },
+      });
+    }
+    session.emit(idle(session));
+    await h.settle();
+    const turnEvents = h.events.filter((e) => e.turnId === turnId);
+    expect(turnEvents.find((e) => e.method === 'turn.completed')).toMatchObject(
+      {
+        finishReason: expected,
+      },
+    );
+    expect(
+      summarizeAdapterTurns('copilot-sdk', 'thread-1', h.events).lastTurnCutOff,
+    ).toBe(expected === 'max-tokens' ? 'max-tokens' : undefined);
   });
 
   test("a root session.error for the turn's message ends that turn", async () => {
