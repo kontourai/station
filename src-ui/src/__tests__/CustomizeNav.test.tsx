@@ -210,10 +210,30 @@ describe('the Customize list', () => {
     expect(count('Engines')).toBeNull();
   });
 
-  test('counts agents, skills, engines and tools; never providers or knowledge', () => {
+  test('counts agents, skills, engines, providers and tools; never knowledge', () => {
     state.agents = [{ slug: 'a' }, { slug: 'b' }];
     state.skills = [{ name: 's' }];
-    state.engines = [engine('codex', 'Codex'), engine('claude', 'Claude')];
+    state.engines = [
+      engine('codex', 'Codex', {
+        prerequisites: [
+          { id: 'codex-auth', name: 'Codex login', status: 'installed' },
+        ],
+      }),
+      engine('claude', 'Claude'),
+    ];
+    state.connections = [
+      {
+        id: 'ollama-1',
+        kind: 'model',
+        type: 'ollama',
+        name: 'Ollama',
+        enabled: true,
+        status: 'ready',
+        capabilities: ['llm'],
+        config: {},
+        prerequisites: [],
+      },
+    ];
     state.tools = [{ id: 'station-docs', connected: false }];
     state.knowledge = {
       vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
@@ -228,9 +248,10 @@ describe('the Customize list', () => {
     expect(count('Agents')).toBe('2');
     expect(count('Skills')).toBe('1');
     expect(count('Engines')).toBe('2');
-    // Providers counts model connections today, which would read as "0
-    // providers" beside signed-in engines; no number until it has a meaning.
-    expect(count('Providers')).toBeNull();
+    // One subscription (Codex, signed in through its own check) and one key or
+    // local model: the two groups the Providers page lists. The engine with no
+    // verified sign-in is not a subscription.
+    expect(count('Providers')).toBe('2');
     expect(count('Tools')).toBe('1');
     expect(count('Knowledge')).toBeNull();
   });
@@ -256,7 +277,7 @@ describe('the Customize list', () => {
     expect(attentionItems()).toEqual([]);
   });
 
-  test('a model connection turned off on purpose marks nothing', () => {
+  test('a provider turned off on purpose marks nothing', () => {
     state.connections = [
       {
         id: 'anthropic-1',

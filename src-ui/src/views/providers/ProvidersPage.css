@@ -1,0 +1,74 @@
+/* The whole row opens its page: the title's link is stretched over the row,
+   and the row's own action sits above it. */
+.provider-row {
+  position: relative;
+}
+.provider-row__link {
+  color: inherit;
+  text-decoration: none;
+}
+.provider-row__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.provider-row__link:hover {
+  text-decoration: underline;
+}
+.provider-row .page-row__aside {
+  position: relative;
+  z-index: 1;
+}
+.provider-row .page-row__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.provider-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-4);
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+.provider-row__meta-label {
+  color: var(--k-text-muted);
+}
+
+/* One line per account: its name, its bar, what is left. The accounts share
+   their columns, so the bars line up whatever the names. */
+.provider-accounts {
+  display: grid;
+  grid-template-columns: max-content minmax(4rem, 10rem) minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.provider-account {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  font-size: var(--k-text-sm);
+}
+.provider-account__note {
+  grid-column: 2 / -1;
+  color: var(--k-text-muted);
+}
+.provider-account__skeleton {
+  grid-column: 2 / -1;
+  max-inline-size: 12rem;
+}
+.provider-account__left {
+  color: var(--k-text-muted);
+}
+
+.providers-page__footer {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

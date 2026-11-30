@@ -30,12 +30,10 @@ const SECTION_COPY: Readonly<
     subtitle: 'Claude Code, Codex and other engines that run agents',
     addLabel: 'Add engine',
   },
-  // The item is Providers; the screen it hosts is still the model connection
-  // list until the Providers redesign replaces it.
   providers: {
     title: 'Providers',
-    subtitle: "Model APIs that Station's engine uses",
-    addLabel: 'Add model connection',
+    subtitle: 'The sign-ins, keys and local models your agents run on',
+    addLabel: 'Add provider',
   },
   tools: {
     title: 'Tools',
@@ -60,14 +58,21 @@ export function CustomizeSectionFrame({
   sectionId,
   children,
   creating = false,
+  phoneAdd = 'floating',
 }: {
   sectionId: ConnectionSectionId;
   children: ReactNode;
   creating?: boolean;
+  /** Where the add action sits on a phone: floating, or inline above the page. */
+  phoneAdd?: 'floating' | 'inline';
 }) {
   return (
     <SplitPaneReturnFocusProvider>
-      <CustomizeSectionFrameInner sectionId={sectionId} creating={creating}>
+      <CustomizeSectionFrameInner
+        sectionId={sectionId}
+        creating={creating}
+        phoneAdd={phoneAdd}
+      >
         {children}
       </CustomizeSectionFrameInner>
     </SplitPaneReturnFocusProvider>
@@ -78,10 +83,12 @@ function CustomizeSectionFrameInner({
   sectionId,
   children,
   creating = false,
+  phoneAdd,
 }: {
   sectionId: ConnectionSectionId;
   children: ReactNode;
   creating?: boolean;
+  phoneAdd: 'floating' | 'inline';
 }) {
   const section = {
     ...CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!,
@@ -122,7 +129,11 @@ function CustomizeSectionFrameInner({
     <div className="pane-host customize-section-frame">
       {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
-      <PageCreateAction label={section.addLabel} onClick={add} />
+      <PageCreateAction
+        label={section.addLabel}
+        onClick={add}
+        phone={phoneAdd}
+      />
       <IntegrationStatusSection />
       {sectionId === 'tools' && <OutsideClientsSection />}
       <PageHeaderScope>{children}</PageHeaderScope>

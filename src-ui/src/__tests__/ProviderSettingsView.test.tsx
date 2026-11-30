@@ -42,6 +42,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: refetchModelConnections,
   }),
   useConnectionsQuery: () => ({ data: [] }),
+  useEngineConnectionsQuery: () => ({ data: [], isLoading: false }),
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+  useCredentialRecoveryQuery: () => ({ data: undefined }),
   useSystemStatusQuery: () => ({
     data: {
       providers: {
@@ -69,6 +72,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: true,
     isError: false,
     error: null,
+  }),
+}));
+
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: () => ({ data: undefined, isLoading: false }),
+  useEngineAccountUsageQuery: () => ({ data: undefined, isLoading: false }),
+}));
+
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'test',
   }),
 }));
 
@@ -142,24 +157,6 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     window.history.replaceState({}, '', '/connections/providers');
   });
 
-  // archive#771 regression: `isLoading` was consulted by `SplitPaneLayout`'s
-  // `loading` prop but the query's `error` was never passed through, so a
-  // settled read failure rendered the same "no model connections" empty
-  // state as a host with none configured.
-  test('renders the providers list error state with retry when the model-connections query fails', () => {
-    modelConnections = [];
-    modelConnectionsError = new Error('model connections unavailable');
-
-    render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('model connections unavailable')).toBeNull();
-    expect(screen.queryByText('No model connections yet')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchModelConnections).toHaveBeenCalledTimes(1);
-  });
-
   test('the detected-Ollama quickstart button is enabled while no save is in flight', () => {
     render(<ProviderSettingsView onNavigate={onNavigate} />);
 
@@ -167,179 +164,6 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       name: /Add detected Ollama/,
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
-  });
-
-  // archive#4463:
-  // four states through the real view, each with exactly ONE empty message
-  // the detail panel's own "nothing to select" label used to restate
-  // whichever fact the list pane had already stated (genuinely-empty OR
-  // filtered-to-nothing), and a typed query over an already-empty
-  // collection used to misattribute the emptiness to the search.
-  describe('exactly one empty message per state (H2a, M2, M3)', () => {
-    test('genuinely empty: the list states the fact, the detail panel does not restate it', () => {
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      // The list pane's own listEmptyTitle is the ONE place this is
-      // said — the detail panel's compact Empty is suppressed entirely
-      // (llmEmbeddingProviders.length === 0).
-      expect(screen.getAllByText('No model connections yet')).toHaveLength(1);
-      expect(
-        screen.queryByText('Add a model connection to power chats and agents.'),
-      ).toBeNull();
-      expect(screen.queryByText('Nothing selected')).toBeNull();
-      // The quickstart/detected-actions panel still stands alone.
-      expect(
-        screen.getByRole('button', { name: /Add detected Ollama/ }),
-      ).toBeTruthy();
-    });
-
-    // #1536 D7: the provider stack's per-capability cards said the same
-    // thing twice more, beside the list that had already said it once.
-    test('genuinely empty: the provider stack states the fix, not the absence again', () => {
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      expect(
-        screen.queryByText('No language model connection configured'),
-      ).toBeNull();
-      expect(
-        screen.queryByText(
-          'No embedding connection — required for knowledge search',
-        ),
-      ).toBeNull();
-      // What the panel is for when nothing exists: the way out.
-      expect(screen.getByText('Quick setup')).toBeTruthy();
-      expect(screen.getAllByText('No model connections yet')).toHaveLength(1);
-    });
-
-    test('one capability configured: the breakdown returns, because it now distinguishes', () => {
-      modelConnections = [
-        {
-          id: 'bedrock-prod',
-          kind: 'model',
-          type: 'bedrock',
-          name: 'Bedrock · Prod',
-          config: {},
-          enabled: true,
-          capabilities: ['llm'],
-          status: 'ready',
-          prerequisites: [],
-        },
-      ];
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      expect(
-        screen.getByText(
-          'No embedding connection — required for knowledge search',
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText('No language model connection configured'),
-      ).toBeNull();
-    });
-
-    test('the model-connections description does not point at the page it is on', () => {
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      const description = screen.getByText(/Used by Station's engine/);
-      expect(description.textContent).toContain(
-        'Other engines are on the Engines tab.',
-      );
-      // Review L8: the JSX-newline form could never appear in rendered text,
-      // so asserting its absence proved nothing. The rendered sentence is what
-      // the reader sees, and it must not point at the page it is on.
-      expect(description.textContent).not.toMatch(/appear in Connections/);
-    });
-
-    test('filtered to nothing: FilteredEmpty is the one message, the detail panel defers too', () => {
-      modelConnections = [
-        {
-          id: 'bedrock-prod',
-          kind: 'model',
-          type: 'bedrock',
-          name: 'Bedrock · Prod',
-          config: {},
-          enabled: true,
-          capabilities: ['llm'],
-          status: 'ready',
-          prerequisites: [],
-        },
-      ];
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      fireEvent.change(
-        screen.getByPlaceholderText('Search model connections…'),
-        { target: { value: 'zzz-does-not-match' } },
-      );
-
-      expect(screen.queryByText('No model connections yet')).toBeNull();
-      expect(
-        screen.getByText(
-          'Nothing in model connections matches “zzz-does-not-match”',
-        ),
-      ).toBeTruthy();
-      // a connection exists but is filtered off the list, so the detail
-      // panel's "Nothing selected" is ALSO suppressed now — it
-      // would otherwise be a second message on top of FilteredEmpty.
-      expect(screen.queryByText('Nothing selected')).toBeNull();
-      // The (always-useful, unfiltered) provider stack overview still
-      // shows the real connection regardless of the list's search.
-      expect(
-        screen.getByRole('button', { name: /Bedrock · Prod/ }),
-      ).toBeTruthy();
-    });
-
-    test('populated, nothing selected: the detail panel says "Nothing selected" exactly once', () => {
-      modelConnections = [
-        {
-          id: 'bedrock-prod',
-          kind: 'model',
-          type: 'bedrock',
-          name: 'Bedrock · Prod',
-          config: {},
-          enabled: true,
-          capabilities: ['llm'],
-          status: 'ready',
-          prerequisites: [],
-        },
-      ];
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      expect(screen.queryByText('No model connections yet')).toBeNull();
-      expect(screen.getAllByText('Nothing selected')).toHaveLength(1);
-    });
-
-    // modelConnections is EMPTY (nothing exists regardless of the
-    // query), so a typed query must not make this read as "your search
-    // matched nothing" — collectionEmpty routes it to the plain empty state.
-    test('empty collection + a typed query: the plain empty state, never "Nothing matches"', () => {
-      render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-      fireEvent.change(
-        screen.getByPlaceholderText('Search model connections…'),
-        { target: { value: 'anything' } },
-      );
-
-      expect(screen.getAllByText('No model connections yet')).toHaveLength(1);
-      expect(
-        screen.queryByText(/Nothing in model connections matches/),
-      ).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Clear filter' })).toBeNull();
-    });
-  });
-
-  test('uses the provider catalog for Quick Setup, including recognizable presets', () => {
-    render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-    expect(
-      screen.getByRole('heading', { name: 'Station model connections' }),
-    ).toBeTruthy();
-    expect(
-      screen
-        .getAllByRole('button')
-        .some((button) => button.textContent?.startsWith('OpenAI')),
-    ).toBe(true);
-    expect(screen.getByRole('button', { name: /LiteLLM/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Amazon Bedrock/ })).toBeTruthy();
   });
 
   test('manages model favorites, visibility, and order on this device', () => {
@@ -391,48 +215,6 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     ]);
   });
 
-  // 6-OPS-27 — the list rail carried no readiness at all (a green dot meaning
-  // `enabled`) while the hub card for the same connection asserted "Ready".
-  // One resolver feeds both, so they cannot disagree about one connection.
-  test('the provider list carries the same readiness the hub card does', () => {
-    modelConnections = [
-      {
-        id: 'anthropic-1',
-        kind: 'model',
-        type: 'anthropic',
-        name: 'Anthropic',
-        config: {},
-        enabled: true,
-        capabilities: ['llm'],
-        status: 'ready',
-        prerequisites: [],
-        readinessEvidence: {
-          evidenceVersion: 1,
-          level: 'prerequisite-ready',
-          observedAt: '2026-08-20T10:00:00.000Z',
-          freshness: 'fresh',
-          summary: 'Required prerequisites are currently satisfied.',
-          smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
-          check: { status: 'not-checked' },
-        },
-      },
-    ];
-    const { container } = render(
-      <ProviderSettingsView onNavigate={onNavigate} />,
-    );
-
-    // The readiness is the row's badge; the subtitle holds facts only, and
-    // the row no longer paints an inline status dot as its icon.
-    const row = container.querySelector('.split-pane__item')!;
-    expect(row.querySelector('.resource-status__badge')?.textContent).toBe(
-      'Saved — not verified',
-    );
-    const subtitle = row.querySelector('.split-pane__item-subtitle');
-    expect(subtitle?.textContent).toContain('LLM');
-    expect(subtitle?.textContent).not.toContain('Saved');
-    expect(row.querySelector('.split-pane__item-icon')).toBeNull();
-  });
-
   // RT-17 — agent delete has always opened a confirm modal; provider delete
   // was a single click that removed the connection and its saved API key from
   // disk with no confirmation of any kind.
@@ -470,7 +252,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     expect(deleteMutate).not.toHaveBeenCalled();
 
     const dialog = screen.getByRole('alertdialog');
-    expect(dialog.textContent).toContain('Delete model connection');
+    expect(dialog.textContent).toContain('Delete provider');
     expect(dialog.textContent).toContain('This cannot be undone.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -616,7 +398,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
   // away and left a blank pane with no Create button.
   // Public registry listings belong to Add engine's own group, behind its
   // confirm step; the model picker offers only Station's own engines.
-  test('Add model connection does not offer public registry engines', () => {
+  test('Add provider does not offer public registry engines', () => {
     acpRegistryData = [
       { id: 'kiro', name: 'Kiro CLI', command: 'kiro-cli', source: 'core' },
       {
@@ -639,9 +421,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'Add model connection' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add provider' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /LiteLLM/ }));
 
     expect(

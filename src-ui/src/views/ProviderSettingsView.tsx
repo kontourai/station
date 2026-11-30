@@ -16,7 +16,6 @@ import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { resourceRow } from '../components/resource-hub/resource-row';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CONNECTIONS_MODELS_PANE_ID } from '../components/split-pane-metrics';
-import { Empty } from '../components/state';
 import {
   useACPConnectionRegistry,
   useACPConnections,
@@ -34,7 +33,6 @@ import {
   connectionAddressReason,
   ProviderConnectionForm,
 } from './provider-settings/ProviderConnectionForm';
-import { ProviderStackOverview } from './provider-settings/ProviderStackOverview';
 import { ProviderTypePicker } from './provider-settings/ProviderTypePicker';
 import type { ProviderConnection } from './provider-settings/types';
 import {
@@ -49,6 +47,7 @@ import {
   readFormPath,
   WHOLE_CONFIG_DIRTY,
 } from './provider-settings/utils';
+import { ProvidersPage } from './providers/ProvidersPage';
 
 interface Props {
   selectedProviderId?: string;
@@ -480,6 +479,19 @@ export function ProviderSettingsView({
     detail: string;
   }>;
 
+  // The list is its own page: nothing is selected, so there is no editor to
+  // keep a rail beside. Opening a provider, or adding one, moves to the editor.
+  if (!selectedProviderId) {
+    return (
+      <ProvidersPage
+        detected={detectedActions}
+        addDisabled={saveMutation.isPending}
+        onAddDetected={(found) => handleAddWithType(found.type, found.name)}
+        onOpenProvider={handleSelect}
+      />
+    );
+  }
+
   return (
     <SplitPaneLayout
       paneId={CONNECTIONS_MODELS_PANE_ID}
@@ -505,8 +517,8 @@ export function ProviderSettingsView({
             }
           : undefined
       }
-      title="Model connections"
-      subtitle="Connect model services for chats and agents"
+      title="Providers"
+      subtitle="Sign-ins, keys and local models"
       items={items}
       loading={isLoading}
       error={providersError}
@@ -521,109 +533,10 @@ export function ProviderSettingsView({
       }}
       onSearch={setSearch}
       searchValue={search}
-      listFilteredEmptyNoun="model connections"
+      listFilteredEmptyNoun="providers"
       collectionEmpty={llmEmbeddingProviders.length === 0}
-      searchPlaceholder="Search model connections…"
-      // archive#4463: the list's own genuinely-empty
-      // title, for when there are no connections at all (no filter involved
-      // `searchValue` above routes a filtered-to-nothing search to
-      // FilteredEmpty instead of this). No listEmptyDescription: the detail
-      // panel's overview (quickstart actions + provider stack) is the one
-      // owner of "what to do about it" (the pattern below), so the list
-      // states only the fact, not the fix.
-      //
-      // No emptyTitle/emptyDescription: `emptyContent` below is always
-      // supplied, so SplitPaneLayout never reaches its own default Empty —
-      // these two props would be dead text.
-      listEmptyTitle="No model connections yet"
-      emptyContent={
-        <div className="split-pane__detail-empty">
-          {/*
-            This panel's own "nothing to select"
-            label duplicated whichever fact the list pane had already
-            stated — "No model connections yet" (listEmptyTitle, when
-            llmEmbeddingProviders is empty) or "Nothing in model
-            connections matches…" (FilteredEmpty, when a search leaves
-            `items` empty). Rendering it only when there IS something to
-            select — connections exist AND the current filtered view isn't
-            itself empty — leaves the list pane as the one owner of both
-            of those facts; this panel keeps only the quickstart actions
-            and the (always-useful, per-capability) provider stack below,
-            neither of which restates either fact. `items` is already a
-            subset of `llmEmbeddingProviders`, so the second check is
-            structurally redundant today — named explicitly so the two
-            states being suppressed stay legible rather than implied by
-            set inclusion a future reader has to re-derive.
-*/}
-          {llmEmbeddingProviders.length > 0 && items.length > 0 && (
-            <Empty
-              variant="compact"
-              label="Nothing selected"
-              description="Select a model connection to review its status and setup."
-            />
-          )}
-          {detectedActions.length > 0 && (
-            <div
-              style={{
-                padding: '16px',
-                borderRadius: '10px',
-                border: '1px solid var(--border-primary)',
-                background: 'var(--bg-secondary)',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  color: 'var(--text-muted)',
-                  marginBottom: '8px',
-                }}
-              >
-                Detected connections
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                {detectedActions.map((action) => (
-                  <button
-                    type="button"
-                    key={action.type}
-                    className="provider-overview__quickstart-btn"
-                    onClick={() => handleAddWithType(action.type, action.name)}
-                    disabled={saveMutation.isPending}
-                    title={
-                      saveMutation.isPending
-                        ? 'A connection save is already in progress'
-                        : undefined
-                    }
-                  >
-                    <div>
-                      <div className="provider-overview__quickstart-name">
-                        {action.label}
-                      </div>
-                      <div className="provider-overview__quickstart-meta">
-                        {action.detail}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <ProviderStackOverview
-            providers={llmEmbeddingProviders}
-            onSelect={handleSelect}
-            onAdd={handleAddWithType}
-          />
-        </div>
-      }
+      searchPlaceholder="Search providers…"
+      listEmptyTitle="No providers yet"
     >
       {isCreatingSelection && !form ? (
         <ProviderTypePicker
@@ -732,7 +645,7 @@ export function ProviderSettingsView({
 */}
       <ConfirmModal
         isOpen={showDeleteModal && !!selectedProviderId && !isNew}
-        title="Delete model connection"
+        title="Delete provider"
         message={`Are you sure you want to delete "${form?.name || selectedProviderId}"? Its saved credentials are removed from this computer. This cannot be undone.`}
         confirmLabel="Delete"
         variant="danger"

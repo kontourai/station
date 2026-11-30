@@ -332,7 +332,7 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-models') {
     return (
-      <CustomizeSectionFrame sectionId="providers">
+      <CustomizeSectionFrame sectionId="providers" phoneAdd="inline">
         <ProviderSettingsView onNavigate={onNavigate} />
       </CustomizeSectionFrame>
     );
