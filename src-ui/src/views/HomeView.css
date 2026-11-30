@@ -327,6 +327,10 @@
     .choice-trigger {
     width: 100%;
     justify-content: flex-start;
+    /* A bordered box like the project picker above it. */
+    border: var(--k-border-thin) solid var(--k-line);
+    border-radius: var(--k-radius-sm);
+    padding-inline: var(--k-space-2);
   }
   .home-view__start .start-composer--first-run .start-composer__start {
     width: 100%;
