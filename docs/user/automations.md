@@ -48,7 +48,8 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   Task a run that worked started). It opens the chat, not that run's message.
   A link to one run opens its page with that run selected; if the history does
   not list that run, the card says "That run is no longer available." above the
-  history. Focus goes to the run only if you have not already moved it, so a
+  history. Focus goes to the run only if you have not used the page since it opened
+  (no click, no key press, and focus is still where the page left it), so a
   slow read never takes it back.
 - **Who runs it** names the agent, its engine and model, where results go, and
   that it "Asks first, like any chat". An engine that is signed out reads
