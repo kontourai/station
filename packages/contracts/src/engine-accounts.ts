@@ -16,6 +16,14 @@ export interface EngineAccount {
    * command does not reach.
    */
   terminalSignIn?: boolean;
+  /**
+   * Whether this caller may start, answer and cancel this account's sign-in:
+   * the default account and a saved profile are admitted by different checks,
+   * so each says its own. Absent from an older Station, where the default
+   * account's answer is `EngineAccounts.allowed` and a screen falls back to
+   * the caller's grant for a profile.
+   */
+  signInAllowed?: boolean;
 }
 export interface EngineAccounts {
   engine: EngineAccountEngine;

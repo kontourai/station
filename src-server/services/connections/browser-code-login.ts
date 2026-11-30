@@ -80,6 +80,8 @@ const KILL_GRACE_MS = 5000;
 export class BrowserCodeLoginManager {
   private readonly sessions = new Map<string, Session>();
   private readonly pending = new Map<string, symbol>();
+  /** The connection a start is for, while it is starting (see `hasLive`). */
+  private readonly pendingOwners = new Map<symbol, string>();
   /** Attempt id to the identity of the start that carries it, while it is starting. */
   private readonly pendingAttempts = new Map<string, string>();
   /** Process trees being stopped: a retry waits until each is confirmed gone. */
@@ -112,26 +114,41 @@ export class BrowserCodeLoginManager {
   cancel(dir: string, homeEnv?: Record<string, string>, attemptId?: string) {
     if (attemptId) this.attempts.cancel(attemptId);
     const key = this.keyFor(dir, homeEnv);
+    // By id it is that attempt's login, and only when it is in the namespace the
+    // caller is authorized for: an id never reaches a login elsewhere.
     const session = attemptId
-      ? [...this.sessions.values()].find((s) => s.attemptId === attemptId)
+      ? [...this.sessions.values()].find(
+          (s) => s.attemptId === attemptId && s.key === key,
+        )
       : this.sessions.get(key);
     if (session && this.live(session)) this.finish(session, 'cancelled');
     const pendingKey = attemptId ? this.pendingAttempts.get(attemptId) : key;
-    if (pendingKey) this.pending.delete(pendingKey);
+    if (pendingKey && pendingKey === key) this.pending.delete(pendingKey);
     return session?.record ?? (attemptId ? this.cancelledRecord() : undefined);
   }
   /** An attempt by its id: its record and the target it was pinned to. */
-  findByAttempt(attemptId: string) {
+  findByAttempt(
+    attemptId: string,
+    dir: string,
+    homeEnv?: Record<string, string>,
+  ) {
+    const key = this.keyFor(dir, homeEnv);
     for (const session of this.sessions.values())
-      if (session.attemptId === attemptId)
+      if (session.attemptId === attemptId && session.key === key)
         return { record: session.record, pin: session.pin };
     return undefined;
   }
-  /** Whether a login for this connection is running (its target must not change). */
+  /**
+   * Whether a login for this connection is running or on its way (its target
+   * must not change): a live child, and a start that has not spawned yet, which
+   * is still asking the engine about the namespace it was pinned to.
+   */
   hasLive(connectionId: string): boolean {
     for (const session of this.sessions.values())
       if (this.live(session) && session.pin?.connectionId === connectionId)
         return true;
+    for (const owner of this.pendingOwners.values())
+      if (owner === connectionId) return true;
     return false;
   }
   /**
@@ -139,9 +156,20 @@ export class BrowserCodeLoginManager {
    * attempt started, not whichever login is awaiting a code on the namespace
    * now, so a stale sheet cannot hand its code to another attempt.
    */
-  submitByAttempt(attemptId: string, code: string, current: () => boolean) {
+  submitByAttempt(
+    attemptId: string,
+    code: string,
+    current: () => boolean,
+    pin: LoginPin,
+  ) {
+    // That attempt's login, in the pinned namespace, started for the pinned
+    // connection: never one that merely carries the same id elsewhere.
+    const key = this.keyFor(pin.dir, pin.homeEnv);
     const session = [...this.sessions.values()].find(
-      (entry) => entry.attemptId === attemptId,
+      (entry) =>
+        entry.attemptId === attemptId &&
+        entry.key === key &&
+        entry.pin?.connectionId === pin.connectionId,
     );
     if (!session)
       throw new LoginRefusedError(
@@ -244,6 +272,7 @@ export class BrowserCodeLoginManager {
       );
     const pending = Symbol(key);
     this.pending.set(key, pending);
+    if (pin) this.pendingOwners.set(pending, pin.connectionId);
     if (attemptId) this.pendingAttempts.set(attemptId, key);
     try {
       const supported = mechanismEvidence(
@@ -407,6 +436,7 @@ export class BrowserCodeLoginManager {
       });
       return session.record;
     } finally {
+      this.pendingOwners.delete(pending);
       if (this.pending.get(key) === pending) this.pending.delete(key);
       if (attemptId) this.pendingAttempts.delete(attemptId);
     }

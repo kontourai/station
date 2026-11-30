@@ -461,6 +461,74 @@ describe('cancelling by attempt id', () => {
   });
 });
 
+describe('an attempt id is only ever the attempt of its own namespace', () => {
+  const pin = (dir: string) => ({
+    connectionId: 'codex',
+    accountRef: null,
+    engine: 'codex' as const,
+    dir,
+  });
+
+  test('the same id under another namespace neither finds nor stops the login', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-nsnsnsns',
+      pin(PROFILE_DIR),
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', '/another/codex-home'),
+    ).toBeUndefined();
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', PROFILE_DIR),
+    ).toBeDefined();
+
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-nsnsnsns',
+    );
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+    expect(children[0].stop).not.toHaveBeenCalled();
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-nsnsnsns');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+  });
+
+  test('a start still asking the engine holds its connection like a live login', async () => {
+    const { manager, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-pendpend',
+      pin(PROFILE_DIR),
+    );
+    expect(manager.hasLive('codex')).toBe(true);
+    expect(manager.hasLive('another')).toBe(false);
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-pendpend');
+    expect(manager.hasLive('codex')).toBe(false);
+    release();
+    await starting;
+  });
+});
+
 describe('the default account', () => {
   test('signs in under the environment its sessions run with, and is checked under it', async () => {
     const { manager, children, spawned, verify } = harness();

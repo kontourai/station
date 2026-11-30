@@ -301,3 +301,133 @@ test('two spellings of one credential directory are one login; a different names
   const other = await manager.start(dir, () => true, { SOME_HOME: dir });
   expect(other.startedAt).not.toBe(first.startedAt);
 });
+
+/** A Claude login that prints its link and waits, so a test can act on it. */
+function waitingManager(options: { holdCapabilities?: Promise<void> } = {}) {
+  const script = `console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');process.stdin.resume();setTimeout(()=>{},60000)`;
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (_command, _args, spawnOptions) =>
+      spawn(process.execPath, ['-e', script], {
+        ...spawnOptions,
+        windowsHide: true,
+      }),
+    verify: async () => ({ state: 'unauthenticated' }),
+    capabilities: async () => {
+      await options.holdCapabilities;
+      return {
+        engine: 'claude',
+        observedAt: new Date().toISOString(),
+        evidence: [
+          {
+            mechanism: 'browser-code',
+            argument: '--claudeai',
+            observedCommand: ['claude', 'auth', 'login', '--help'],
+            observedMatch: '--claudeai',
+          },
+        ],
+      };
+    },
+  });
+  managers.push(manager);
+  return manager;
+}
+const pinFor = (connectionId: string, dir: string) => ({
+  connectionId,
+  accountRef: null,
+  engine: 'claude' as const,
+  dir,
+});
+
+test('an attempt id cancels only the login in the namespace it was started in', async () => {
+  const here = makeTempDir('browser-login-ns-a-');
+  const elsewhere = makeTempDir('browser-login-ns-b-');
+  const manager = waitingManager();
+  await manager.start(
+    here,
+    () => true,
+    undefined,
+    'attempt-ns-aaaa',
+    pinFor('claude', here),
+  );
+  await vi.waitFor(() =>
+    expect(manager.get(here)?.phase).toBe('awaiting-code'),
+  );
+
+  // The right id with the wrong namespace stops nothing.
+  manager.cancel(elsewhere, undefined, 'attempt-ns-aaaa');
+  expect(manager.get(here)?.phase).toBe('awaiting-code');
+  expect(manager.findByAttempt('attempt-ns-aaaa', elsewhere)).toBeUndefined();
+  expect(manager.findByAttempt('attempt-ns-aaaa', here)).toBeDefined();
+
+  manager.cancel(here, undefined, 'attempt-ns-aaaa');
+  expect(manager.get(here)?.phase).toBe('cancelled');
+});
+
+test('a code goes to the attempt that was pinned, in its namespace and for its connection', async () => {
+  const here = makeTempDir('browser-login-pin-a-');
+  const elsewhere = makeTempDir('browser-login-pin-b-');
+  const manager = waitingManager();
+  await manager.start(
+    here,
+    () => true,
+    undefined,
+    'attempt-pin-aaaa',
+    pinFor('claude', here),
+  );
+  await vi.waitFor(() =>
+    expect(manager.get(here)?.phase).toBe('awaiting-code'),
+  );
+
+  // The same id under another namespace or another connection is not this attempt.
+  expect(() =>
+    manager.submitByAttempt(
+      'attempt-pin-aaaa',
+      'CODE#X',
+      () => true,
+      pinFor('claude', elsewhere),
+    ),
+  ).toThrow('no longer accepting');
+  expect(() =>
+    manager.submitByAttempt(
+      'attempt-pin-aaaa',
+      'CODE#X',
+      () => true,
+      pinFor('another', here),
+    ),
+  ).toThrow('no longer accepting');
+  expect(manager.get(here)?.phase).toBe('awaiting-code');
+
+  expect(
+    manager.submitByAttempt(
+      'attempt-pin-aaaa',
+      'CODE#X',
+      () => true,
+      pinFor('claude', here),
+    ).phase,
+  ).toBe('verifying');
+});
+
+test('a start that has not spawned yet still holds its connection’s namespace', async () => {
+  const dir = makeTempDir('browser-login-pending-');
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const manager = waitingManager({ holdCapabilities: held });
+  const starting = manager.start(
+    dir,
+    () => true,
+    undefined,
+    'attempt-pend-aaaa',
+    pinFor('claude', dir),
+  );
+  // Asking the engine what it can do: nothing is live, but the start is under way.
+  expect(manager.hasLive('claude')).toBe(true);
+  expect(manager.hasLive('another')).toBe(false);
+  release();
+  await starting;
+  expect(manager.hasLive('claude')).toBe(true);
+  manager.cancel(dir, undefined, 'attempt-pend-aaaa');
+  expect(manager.hasLive('claude')).toBe(false);
+});

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
@@ -91,6 +92,8 @@ export function createConnectionRoutes(
   connectionService: ConnectionService,
   options: {
     applyConfigurationMutation?: AgentConfigurationMutationRunner;
+    /** Who may choose where an engine keeps its sign-in (the sign-in authority). */
+    maySignIn?: (c: Context) => boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -278,27 +281,41 @@ export function createConnectionRoutes(
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
       const existing = await connectionService.getConnection(id);
-      // A sign-in that is running was started against one credential namespace.
-      // Editing the settings that choose it underneath that attempt would move
-      // its destination, so it waits until the attempt has ended. (Changing
-      // them is an ordinary connection edit, which the Connections screen offers
-      // to any device that may operate: the attempt is pinned instead, and
-      // that edit needs no sign-in grant.)
+      // An edit that changes which credential namespace a sign-in lands in (the
+      // app-home switch, a config home, or the same selector saved as a
+      // variable) chooses where a later host sign-in writes. The Connections
+      // screen offers these only to the operator or a device that may manage
+      // access, so nothing else is lost by asking for sign-in authority here:
+      // the person who could sign the engine in is the one who may choose where.
+      // It also waits for a sign-in that is running or still starting, which
+      // was started against the namespace it was pinned to.
       if (
         existing &&
         loginTargetSettings(existing.config) !==
-          loginTargetSettings(body.config) &&
-        (browserCodeLoginManager().hasLive(id) ||
-          deviceCodeLoginManager().hasLive(id))
-      )
-        return c.json(
-          {
-            success: false,
-            error:
-              'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
-          },
-          409,
-        );
+          loginTargetSettings(body.config)
+      ) {
+        if (!(options.maySignIn ?? maySignInEngines)(c))
+          return c.json(
+            {
+              success: false,
+              error:
+                'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+            },
+            403,
+          );
+        if (
+          browserCodeLoginManager().hasLive(id) ||
+          deviceCodeLoginManager().hasLive(id)
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
+            },
+            409,
+          );
+      }
       const mutation = await saveConnection(
         restoreConnectionSecrets({ ...body, id }, existing),
       );

@@ -507,6 +507,9 @@ export function createAppHomeRoutes(deps?: {
           login: at && !at.ok ? 'unavailable' : login,
           ...(at?.ok ? { terminalSignIn: at.terminalSignIn } : {}),
           ...(at && !at.ok ? { terminalSignIn: false } : {}),
+          // Each account says what this caller may do with it: the default
+          // account and a saved profile are admitted by different checks.
+          signInAllowed: mayLogin(c, item.ref !== null),
         });
       }
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
@@ -687,7 +690,14 @@ export function createAppHomeRoutes(deps?: {
     )
       return { response: accountRefusal(c) };
     const pinned = attempts().pinFor(attemptId);
-    if (pinned && pinned.connectionId === id) {
+    if (pinned && pinned.connectionId !== id)
+      return {
+        response: c.json({
+          success: true,
+          data: { login: null, attempt: 'none' },
+        }),
+      };
+    if (pinned) {
       if (!mayLogin(c, pinned.accountRef !== null))
         return { response: accountRefusal(c) };
       return { at: pinnedTarget(pinned), pin: pinned };
@@ -730,12 +740,17 @@ export function createAppHomeRoutes(deps?: {
       pin?.connectionId === param(c, 'id') && pin.engine === at.engine;
     const claudeFound =
       at.engine === 'claude'
-        ? browserCodeLoginManager().findByAttempt(attemptId)
+        ? browserCodeLoginManager().findByAttempt(attemptId, at.dir, at.homeEnv)
         : undefined;
     const deviceFound =
       at.engine === 'claude'
         ? undefined
-        : deviceCodeLogins().findByAttempt(attemptId);
+        : deviceCodeLogins().findByAttempt(
+            attemptId,
+            at.engine,
+            at.dir,
+            at.homeEnv,
+          );
     const own = claudeFound
       ? heldHere(claudeFound.pin)
         ? claudeFound.record
@@ -768,12 +783,22 @@ export function createAppHomeRoutes(deps?: {
     const attemptId = readQueryAttemptId(c);
     if (attemptId === null)
       return c.json({ success: false, error: 'Invalid sign-in request.' }, 400);
-    // Remembered before anything else: a start still on its way finds its id
-    // cancelled and never spawns, whether or not a login is registered yet.
-    if (attemptId) attempts().cancel(attemptId);
+    // The default account is only ever cancelled as one named attempt: a cancel
+    // with no id would stop whichever login is running on the namespace. (A
+    // saved profile keeps its no-id cancel: its namespace is its own.)
+    if (!attemptId && c.req.query('profileRef') === undefined)
+      return c.json(
+        { success: false, error: 'A sign-in request names its attempt.' },
+        400,
+      );
+    // Who and what this is is decided first, then the id is remembered: a
+    // start still on its way finds its id cancelled and never spawns, whether
+    // or not a login is registered yet, and a caller who may not cancel records
+    // nothing.
     const resolved = await resolveLogin(c, attemptId);
     if ('response' in resolved) return resolved.response;
     const { at } = resolved;
+    if (attemptId) attempts().cancel(attemptId);
     const login =
       at.engine === 'claude'
         ? browserCodeLoginManager().cancel(at.dir, at.homeEnv, attemptId)
@@ -812,6 +837,11 @@ export function createAppHomeRoutes(deps?: {
           400,
         );
       attemptId = sent;
+      if (!attemptId && c.req.query('profileRef') === undefined)
+        return c.json(
+          { success: false, error: 'A sign-in request names its attempt.' },
+          400,
+        );
       const code = 'code' in body ? body.code : undefined;
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       if (code !== undefined) {
@@ -838,14 +868,31 @@ export function createAppHomeRoutes(deps?: {
           );
         const stillCurrent = () => currentAccountRequest(c.req.raw);
         let login: ReturnType<BrowserCodeLoginManager['submit']>;
-        if (attemptId) {
+        if (
+          attemptId &&
+          pinned &&
+          (pinned.connectionId !== id ||
+            pinned.accountRef !== (target.ref ?? null))
+        )
+          // An id pinned to another connection or account is not this
+          // request's attempt.
+          return c.json(
+            {
+              success: false,
+              error: 'This sign-in is no longer accepting a code.',
+            },
+            409,
+          );
+        if (attemptId && pinned) {
           login = browserCodeLoginManager().submitByAttempt(
             attemptId,
             code,
             stillCurrent,
+            pinned,
           );
         } else {
-          // A saved profile's own flow, which sends no attempt id.
+          // A saved profile's own flow, which sends no attempt id (or one this
+          // server never pinned): its namespace is its own profile folder.
           const legacy = loginTarget(id, target);
           if (!legacy.ok)
             return c.json({ success: false, error: legacy.reason }, 409);
@@ -926,7 +973,11 @@ export function createAppHomeRoutes(deps?: {
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         const owned = attemptId
-          ? browserCodeLoginManager().findByAttempt(attemptId) !== undefined
+          ? browserCodeLoginManager().findByAttempt(
+              attemptId,
+              pin.dir,
+              pin.homeEnv,
+            ) !== undefined
           : undefined;
         return c.json({
           success: true,
@@ -949,7 +1000,12 @@ export function createAppHomeRoutes(deps?: {
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       if (result.kind === 'started' || result.kind === 'existing') {
         const owned = attemptId
-          ? deviceCodeLogins().findByAttempt(attemptId) !== undefined
+          ? deviceCodeLogins().findByAttempt(
+              attemptId,
+              pin.engine,
+              pin.dir,
+              pin.homeEnv,
+            ) !== undefined
           : undefined;
         return c.json({
           success: true,

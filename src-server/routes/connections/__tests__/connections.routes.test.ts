@@ -327,53 +327,97 @@ describe('Connection Routes', () => {
     });
   });
 
-  test('PUT refuses to change where a sign-in signs in while a sign-in for that connection is running', async () => {
-    const live = new Set<string>();
-    vi.spyOn(browserCodeLoginManager(), 'hasLive').mockImplementation((id) =>
-      live.has(id),
-    );
-    vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockReturnValue(false);
-    const service = createMockConnectionService();
-    service.getConnection = vi.fn().mockResolvedValue({
-      id: 'claude',
-      kind: 'agent',
-      type: 'claude',
-      config: {},
-    });
-    const saved = vi.fn(async (config: unknown) => ({
-      value: config,
-      activation: undefined,
-    }));
-    (service as any).saveConnection = saved;
-    const app = createConnectionRoutes(service as any, {
-      applyConfigurationMutation: async (operation: any) =>
-        operation(() => undefined),
-    });
-    const put = (config: Record<string, unknown>) =>
-      app.request('/claude', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'agent',
-          type: 'claude',
-          name: 'Claude Code',
-          enabled: true,
-          config,
-          capabilities: ['agent-runtime'],
-        }),
+  describe('where an engine keeps its sign-in is the sign-in authority’s to choose', () => {
+    const setup = (options: { mayChoose: boolean }) => {
+      const live = new Set<string>();
+      vi.spyOn(browserCodeLoginManager(), 'hasLive').mockImplementation((id) =>
+        live.has(id),
+      );
+      vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockReturnValue(false);
+      const service = createMockConnectionService();
+      service.getConnection = vi.fn().mockResolvedValue({
+        id: 'claude',
+        kind: 'agent',
+        type: 'claude',
+        config: {},
       });
+      const saved = vi.fn(async (config: unknown) => ({
+        value: config,
+        activation: undefined,
+      }));
+      (service as any).saveConnection = saved;
+      const app = createConnectionRoutes(service as any, {
+        applyConfigurationMutation: async (operation: any) =>
+          operation(() => undefined),
+        maySignIn: () => options.mayChoose,
+      });
+      const put = (config: Record<string, unknown>) =>
+        app.request('/claude', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'agent',
+            type: 'claude',
+            name: 'Claude Code',
+            enabled: true,
+            config,
+            capabilities: ['agent-runtime'],
+          }),
+        });
+      return { live, saved, put };
+    };
+    afterEach(() => vi.restoreAllMocks());
 
-    // Nothing running: the edit goes through.
-    expect((await put({ useAppHome: true })).status).toBe(200);
-    // A login is running: changing the namespace is refused and nothing is saved.
-    live.add('claude');
-    saved.mockClear();
-    const refused = await put({ useAppHome: true });
-    expect(refused.status).toBe(409);
-    expect(saved).not.toHaveBeenCalled();
-    // An edit that leaves the namespace alone is not held up.
-    expect((await put({})).status).toBe(200);
-    vi.restoreAllMocks();
+    test.each([
+      ['the app-home switch', { useAppHome: true }],
+      ['a config home', { configHome: '/somewhere/else' }],
+      [
+        'the config home saved as a variable',
+        { env: { CLAUDE_CONFIG_DIR: '/somewhere/else' } },
+      ],
+      [
+        'the secure-store home saved as a variable',
+        { env: { claude_securestorage_config_dir: '/somewhere/else' } },
+      ],
+    ])(
+      'an edit of %s needs permission to sign engines in',
+      async (_what, config) => {
+        const { saved, put } = setup({ mayChoose: false });
+        const refused = await put(config);
+        expect(refused.status).toBe(403);
+        expect(saved).not.toHaveBeenCalled();
+      },
+    );
+
+    test('an edit that leaves the namespace alone needs no sign-in authority', async () => {
+      const { saved, put } = setup({ mayChoose: false });
+      expect(
+        (await put({ env: { HTTPS_PROXY: 'http://proxy.test' } })).status,
+      ).toBe(200);
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      ['the app-home switch', { useAppHome: true }],
+      [
+        'the config home saved as a variable',
+        { env: { CLAUDE_CONFIG_DIR: '/somewhere/else' } },
+      ],
+    ])(
+      'with the authority, an edit of %s waits for a sign-in that is running',
+      async (_what, config) => {
+        const { live, saved, put } = setup({ mayChoose: true });
+        // Nothing running: it goes through.
+        expect((await put(config)).status).toBe(200);
+        live.add('claude');
+        saved.mockClear();
+        const refused = await put({ ...config, configHome: '/another' });
+        expect(refused.status).toBe(409);
+        expect(saved).not.toHaveBeenCalled();
+        // An edit that leaves the namespace alone is not held up.
+        expect((await put({})).status).toBe(200);
+      },
+    );
   });
 
   test('PUT and DELETE keep every connection kind inside configuration mutations', async () => {

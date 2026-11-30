@@ -49,7 +49,10 @@ afterEach(() => {
 const ATTEMPT = 'attempt-aaaaaaaa';
 const OTHER_ATTEMPT = 'attempt-bbbbbbbb';
 
-function connectionService(config: Record<string, unknown>) {
+function connectionService(
+  config: Record<string, unknown>,
+  profileRefs: string[] = [],
+) {
   return {
     getConnection: vi.fn(async (id: string) => ({
       id,
@@ -60,8 +63,8 @@ function connectionService(config: Record<string, unknown>) {
       config: { ...config },
     })),
     getCredentialRecovery: vi.fn(async () => ({
-      profiles: [],
-      group: { profileRefs: [], enrolledProfileRefs: [] },
+      profiles: profileRefs.map((ref) => ({ ref, label: ref })),
+      group: { profileRefs, enrolledProfileRefs: [] },
       policy: { automatic: false },
       application: {
         capability: 'restart_resume' as const,
@@ -96,6 +99,7 @@ function codexRoutes(
     holdProbe?: Promise<void>;
     mayLogin?: (c: unknown, savedProfile: boolean) => boolean;
     accountAuth?: unknown;
+    profiles?: string[];
   } = {},
 ) {
   const spawned = fakeChild();
@@ -116,7 +120,7 @@ function codexRoutes(
   });
   const verify = vi.fn(async () => ({ state: 'unauthenticated' as const }));
   const app = createAppHomeRoutes({
-    connectionService: connectionService(config) as never,
+    connectionService: connectionService(config, options.profiles) as never,
     isLoginReadCurrent: () => true,
     mayLogin: (options.mayLogin ?? (() => true)) as never,
     loginCapabilities: capabilities,
@@ -136,10 +140,13 @@ function codexRoutes(
   return { app, spawned, spawnLogin, verify, attempts };
 }
 
+// The default account's requests name their attempt; a saved profile's need not.
 const post = (
   app: ReturnType<typeof createAppHomeRoutes>,
   url: string,
-  body: Record<string, unknown> = {},
+  body: Record<string, unknown> = url.includes('profileRef=')
+    ? {}
+    : { attemptId: ATTEMPT },
 ) =>
   app.request(url, {
     method: 'POST',
@@ -301,6 +308,108 @@ describe('whose attempt it is', () => {
       await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`),
     );
     expect(first.data.login.phase).toBe('awaiting-approval');
+  });
+});
+
+describe('the default account is only ever acted on as one named attempt', () => {
+  test('a start, a code or a cancel with no attempt id is refused before anything runs', async () => {
+    const { app, spawnLogin, spawned } = codexRoutes({});
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    spawned.emitPrompt();
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+
+    const start = await post(app, '/agent/codex/account-login', {});
+    const code = await post(app, '/agent/codex/account-login', { code: 'X#Y' });
+    const cancel = await app.request('/agent/codex/account-login', {
+      method: 'DELETE',
+    });
+    expect([start.status, code.status, cancel.status]).toEqual([400, 400, 400]);
+    // The login that is running was not touched by the nameless cancel.
+    expect(spawned.child.stop).not.toHaveBeenCalled();
+    const read = await readJson<{ data: { login: { phase: string } } }>(
+      await app.request('/agent/codex/account-login'),
+    );
+    expect(read.data.login.phase).toBe('awaiting-approval');
+  });
+
+  test('a cancel from a caller who may not sign in records nothing', async () => {
+    const { app, attempts } = codexRoutes({}, { mayLogin: () => false });
+    const refused = await app.request(
+      `/agent/codex/account-login?attemptId=${ATTEMPT}`,
+      { method: 'DELETE' },
+    );
+    expect(refused.status).toBe(403);
+    // The id was not remembered as cancelled: a later start with it is not refused.
+    expect(attempts.isCancelled(ATTEMPT)).toBe(false);
+  });
+
+  test('a cancel for an account that does not exist records nothing', async () => {
+    const { app, attempts } = codexRoutes({});
+    const missing = await app.request(
+      `/agent/codex/account-login?profileRef=unregistered&attemptId=${ATTEMPT}`,
+      { method: 'DELETE' },
+    );
+    expect(missing.status).toBe(404);
+    expect(attempts.isCancelled(ATTEMPT)).toBe(false);
+  });
+
+  test('a saved profile keeps its own compatibility path, with no attempt id', async () => {
+    const { app } = codexRoutes({});
+    // Not an id the server pinned and not a profile it knows: the refusal is
+    // the profile's own (404), not a demand for an attempt id.
+    const start = await post(app, '/agent/codex/account-login?profileRef=work');
+    expect(start.status).toBe(404);
+    const cancel = await app.request(
+      '/agent/codex/account-login?profileRef=work',
+      { method: 'DELETE' },
+    );
+    expect(cancel.status).toBe(404);
+  });
+
+  test('a code for a default-account attempt cannot be sent as a saved profile’s', async () => {
+    const waiting = {
+      engine: 'claude',
+      mechanism: 'browser-code',
+      phase: 'awaiting-code',
+      startedAt: '2026-11-29T12:00:00.000Z',
+      expiresAt: '2026-11-29T12:15:00.000Z',
+    };
+    browserStart.mockResolvedValue(waiting);
+    browserSubmitByAttempt.mockReturnValue({ ...waiting, phase: 'verifying' });
+    const { app } = codexRoutes({});
+    await post(app, '/agent/claude/account-login', { attemptId: ATTEMPT });
+
+    // The same id, asked as another account of the connection, is not the pinned
+    // attempt: it never reaches the by-id manager.
+    const asProfile = await post(
+      app,
+      '/agent/claude/account-login?profileRef=work',
+      { attemptId: ATTEMPT, code: 'AUTH#STATE' },
+    );
+    expect(asProfile.status).not.toBe(200);
+    expect(browserSubmitByAttempt).not.toHaveBeenCalled();
+  });
+});
+
+describe('what each account says this caller may do', () => {
+  test('the person at the host may sign in the default account but is told not for a saved profile', async () => {
+    const { app } = codexRoutes(
+      {},
+      { mayLogin: (_c, savedProfile) => !savedProfile, profiles: ['work'] },
+    );
+    const body = await readJson<{
+      data: {
+        allowed: { signIn: boolean };
+        accounts: Array<{ ref: string | null; signInAllowed?: boolean }>;
+      };
+    }>(await app.request('/agent/codex/accounts'));
+    expect(body.data.allowed).toEqual({ signIn: true });
+    expect(body.data.accounts.find((a) => a.ref === null)?.signInAllowed).toBe(
+      true,
+    );
+    const saved = body.data.accounts.filter((a) => a.ref !== null);
+    expect(saved.map((a) => a.ref)).toEqual(['work']);
+    for (const account of saved) expect(account.signInAllowed).toBe(false);
   });
 });
 
@@ -579,7 +688,7 @@ describe('the default account signs in through the account-login routes', () => 
     const anonymous = await post(app, '/agent/claude/account-login', {
       code: 'AUTH#STATE',
     });
-    expect(anonymous.status).toBe(409);
+    expect(anonymous.status).toBe(400);
     expect(browserSubmit).not.toHaveBeenCalled();
     expect(browserSubmitByAttempt).toHaveBeenCalledTimes(1);
   });

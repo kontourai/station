@@ -1598,7 +1598,7 @@ describe('delegated engine sign-in HTTP admission', () => {
           Authorization: `Bearer ${credential}`,
           'Content-Type': 'application/json',
         },
-        body: '{}',
+        body: JSON.stringify({ attemptId: 'attempt-admission-1' }),
       },
       '203.0.113.42',
     );

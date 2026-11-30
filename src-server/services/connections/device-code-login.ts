@@ -367,18 +367,31 @@ export class DeviceCodeLoginManager {
   /** An attempt by its id: its record and the target it was pinned to. */
   findByAttempt(
     attemptId: string,
+    engine: EnrolmentEngine,
+    profileDir: string,
+    homeEnv?: Record<string, string>,
   ): { record: DeviceCodeLoginRecord; pin: LoginPin | undefined } | undefined {
     this.#prune();
-    for (const session of this.#sessions.values())
-      if (session.attemptId === attemptId)
-        return { record: session.record, pin: session.pin };
+    // The attempt's login in the namespace the caller is authorized for.
+    const session = this.#sessions.get(
+      credentialNamespaceKey(engine, profileDir, homeEnv),
+    );
+    if (session?.attemptId === attemptId)
+      return { record: session.record, pin: session.pin };
     return undefined;
   }
 
-  /** Whether a login for this connection is running (its target must not change). */
+  /**
+   * Whether a login for this connection is running or on its way (its target
+   * must not change): a live process, and a start still checking the engine's
+   * capabilities for the namespace it was pinned to.
+   */
   hasLive(connectionId: string): boolean {
     for (const session of this.#sessions.values())
       if (isLive(session.record) && session.pin?.connectionId === connectionId)
+        return true;
+    for (const pending of this.#pending)
+      if (!pending.cancelled && pending.pin?.connectionId === connectionId)
         return true;
     return false;
   }
@@ -655,7 +668,10 @@ export class DeviceCodeLoginManager {
       if (pending.cancelled) continue;
       if (
         attemptId
-          ? pending.attemptId !== attemptId
+          ? pending.attemptId !== attemptId ||
+            (engine !== undefined &&
+              pending.key !==
+                credentialNamespaceKey(engine, profileDir, homeEnv))
           : engine
             ? pending.key !==
               credentialNamespaceKey(engine, profileDir, homeEnv)
@@ -665,8 +681,16 @@ export class DeviceCodeLoginManager {
       pending.cancelled = this.#cancelledStartRecord(pending.engine);
       cancelled ??= pending.cancelled;
     }
+    // By id it is that attempt's login, and only in the namespace the caller is
+    // authorized for.
     const session = attemptId
-      ? [...this.#sessions.values()].find((s) => s.attemptId === attemptId)
+      ? engine
+        ? this.#sessionFor(profileDir, engine, homeEnv)?.attemptId === attemptId
+          ? this.#sessionFor(profileDir, engine, homeEnv)
+          : undefined
+        : [...this.#sessions.values()].find(
+            (s) => s.attemptId === attemptId && s.profileDir === profileDir,
+          )
       : this.#sessionFor(profileDir, engine, homeEnv);
     if (attemptId && !session && !cancelled && engine)
       cancelled = this.#cancelledStartRecord(engine);
