@@ -1390,6 +1390,7 @@ export function ChatInputArea({
         records.length > 0 &&
         records.every((record) => {
           if (record.type !== 'childList') return false;
+          if (record.target === textarea) return true;
           const changedNodes = [...record.addedNodes, ...record.removedNodes];
           return (
             changedNodes.length > 0 &&

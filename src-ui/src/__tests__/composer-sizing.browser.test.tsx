@@ -296,7 +296,7 @@ test.each([
     }
 });
 
-test('viewport ticks resize a long draft without replacing the dock reservation observers', async () => {
+test('typing and viewport ticks resize a long draft without replacing the dock reservation observers', async () => {
   const { browser, page } = await scrollBrowserFixture(
     composerFixture,
     [controls],
@@ -334,6 +334,15 @@ test('viewport ticks resize a long draft without replacing the dock reservation 
     const disconnects = () =>
       page.evaluate(() => Reflect.get(window, 'dockObserverDisconnects'));
     const initial = await disconnects();
+    await draft.press('End');
+    await draft.press('x');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await disconnects()).toBe(initial);
     for (const height of [480, 420, 360]) {
       // Simulate only the visible viewport changing, as during an IME slide.
       await page.evaluate((height) => {
