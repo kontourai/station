@@ -91,5 +91,11 @@ export type OrchestrationSnapshotPayload = {
     childWork?: SessionChildWork;
     /** See `OrchestrationSessionSummary.lastTurnCutOff`. Absent from older servers and when the latest reply was not cut off. */
     lastTurnCutOff?: 'max-tokens';
+    /** See `OrchestrationSessionSummary.lastTurnTerminalTurnId`. Absent from older servers. */
+    lastTurnTerminalTurnId?: string;
+    lastTurnTerminalInvocationId?: string;
+    /** See `OrchestrationSessionSummary.activeTurnId`. Absent from older servers. */
+    activeTurnId?: string;
+    activeInvocationId?: string;
   }>;
 };

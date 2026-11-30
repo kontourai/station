@@ -388,6 +388,64 @@ export interface ApprovalFullAccessRefusalDetails {
   } | null;
 }
 
+/** A turn, and the invocation of it when the engine stamps one. */
+export interface TurnIdentity {
+  turnId: string;
+  invocationId?: string;
+}
+
+/**
+ * The identity of the terminal fact a summary's end time and cut-off come
+ * from, or undefined on a host that sends none (an older host, a session with
+ * no turn-scoped terminal fact).
+ */
+export function summaryTerminalIdentity(
+  summary: Pick<
+    OrchestrationSessionSummary,
+    'lastTurnTerminalTurnId' | 'lastTurnTerminalInvocationId'
+  >,
+): TurnIdentity | undefined {
+  return summary.lastTurnTerminalTurnId
+    ? {
+        turnId: summary.lastTurnTerminalTurnId,
+        ...(summary.lastTurnTerminalInvocationId
+          ? { invocationId: summary.lastTurnTerminalInvocationId }
+          : {}),
+      }
+    : undefined;
+}
+
+/** The identity of the turn a summary says is running, or undefined. */
+export function summaryActiveIdentity(
+  summary: Pick<
+    OrchestrationSessionSummary,
+    'activeTurnId' | 'activeInvocationId'
+  >,
+): TurnIdentity | undefined {
+  return summary.activeTurnId
+    ? {
+        turnId: summary.activeTurnId,
+        ...(summary.activeInvocationId
+          ? { invocationId: summary.activeInvocationId }
+          : {}),
+      }
+    : undefined;
+}
+
+/**
+ * Whether two identities name the same turn: the same turn id, and the same
+ * invocation when both state one (a start with no invocation, such as a steer,
+ * names the invocation it steers).
+ */
+export function sameTurnIdentity(a: TurnIdentity, b: TurnIdentity): boolean {
+  return (
+    a.turnId === b.turnId &&
+    (a.invocationId === undefined ||
+      b.invocationId === undefined ||
+      a.invocationId === b.invocationId)
+  );
+}
+
 /**
  * #3557: the step a group-limited refusal appends to `uiSteps` for its host
  * command, so a client that does not read `groupLimited` still lists the
@@ -1367,6 +1425,29 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * older hosts.
    */
   lastTurnCutOff?: 'max-tokens';
+  /**
+   * The identity of the terminal fact this summary's end time and
+   * `lastTurnCutOff` come from: the turn (and, when the engine stamps one, the
+   * invocation) of the Session's latest turn that has its own `turn.completed`,
+   * `turn.aborted` or `runtime.error`. A client orders this summary's outcome
+   * against a card by identity, never by timestamp, which a host clock that
+   * steps backward can invert. Absent when no terminal fact was observed, when
+   * the only error names no turn, and on older hosts, whose clients fall back
+   * to time. See `summaryTerminalIdentity`.
+   */
+  lastTurnTerminalTurnId?: string;
+  /** The invocation of the terminal fact in `lastTurnTerminalTurnId`, when it has one. */
+  lastTurnTerminalInvocationId?: string;
+  /**
+   * The identity of the turn running now, by the lifecycle's own anchor (the
+   * latest turn and invocation a start accepted). Present only while a turn is
+   * open. A client that reopens a card from this summary waits on this turn,
+   * not on the turn the card last finished. Absent on older hosts. See
+   * `summaryActiveIdentity`.
+   */
+  activeTurnId?: string;
+  /** The invocation of the running turn in `activeTurnId`, when it has one. */
+  activeInvocationId?: string;
   /** Present only while this process is watching this session's active turn. */
   turnProgress?: TurnProgressObservation;
   /**

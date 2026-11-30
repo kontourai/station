@@ -837,6 +837,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(latestTurnCutOff(events)
       ? { lastTurnCutOff: 'max-tokens' as const }
       : {}),
+    ...turnIdentityFields(events),
     ...(options.turnProgress ? { turnProgress: options.turnProgress } : {}),
     ...(options.engineStartWait
       ? { engineStartWait: options.engineStartWait }
@@ -1642,6 +1643,43 @@ function latestTurnTerminalEvent(
       return event;
   }
   return unattributedError;
+}
+
+/**
+ * The identity of the terminal fact the summary's end time and cut-off come
+ * from ({@link latestTurnTerminalEvent}), and of the turn running now (the
+ * lifecycle's own anchor, while a turn is open). Both are what a client needs
+ * to order this summary against a card by identity instead of by timestamp.
+ */
+function turnIdentityFields(
+  events: CanonicalRuntimeEvent[],
+): Pick<
+  OrchestrationSessionSummary,
+  | 'lastTurnTerminalTurnId'
+  | 'lastTurnTerminalInvocationId'
+  | 'activeTurnId'
+  | 'activeInvocationId'
+> {
+  const terminal = latestTurnTerminalEvent(events);
+  const anchor = hasOpenTurn(events)
+    ? turnIdentityAnchorForEvents(events)
+    : undefined;
+  const active =
+    typeof anchor === 'string'
+      ? { turnId: anchor }
+      : anchor
+        ? { turnId: anchor.turnId, invocationId: anchor.invocationId }
+        : undefined;
+  return {
+    ...(terminal?.turnId ? { lastTurnTerminalTurnId: terminal.turnId } : {}),
+    ...(terminal?.turnId && terminal.invocationId
+      ? { lastTurnTerminalInvocationId: terminal.invocationId }
+      : {}),
+    ...(active ? { activeTurnId: active.turnId } : {}),
+    ...(active?.invocationId
+      ? { activeInvocationId: active.invocationId }
+      : {}),
+  };
 }
 
 /**

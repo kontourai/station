@@ -28,7 +28,13 @@ import {
   childWorkCutOff,
   childWorkDisplayStatus,
 } from '@kontourai/station-contracts/child-work';
-import type { OrchestrationDelegationContext } from '@kontourai/station-contracts/orchestration';
+import {
+  type OrchestrationDelegationContext,
+  sameTurnIdentity,
+  summaryActiveIdentity,
+  summaryTerminalIdentity,
+  type TurnIdentity,
+} from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-event-content';
 import {
   isDeferredRetriableTurnError,
@@ -887,6 +893,16 @@ function snapshotDelegateChildWork(
   };
 }
 
+/** The running turn a summary names, as card fields (cleared when it names none). */
+function activeIdentityFields(
+  session: Parameters<typeof summaryActiveIdentity>[0],
+): { turnId?: string; invocationId?: string } {
+  const active = summaryActiveIdentity(session);
+  return active
+    ? { turnId: active.turnId, invocationId: active.invocationId }
+    : { turnId: undefined, invocationId: undefined };
+}
+
 /** A card state a delegate's snapshot or summary can leave it in for good. */
 const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
   'completed',
@@ -895,21 +911,25 @@ const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
 ]);
 
 /**
- * The one rule for a delegate card and a dated authoritative terminal fact
- * from a snapshot or summary (completed with its effective cut-off flag,
- * stopped, failed). Every snapshot settle and correction goes through it.
+ * The one rule for a delegate card and an authoritative terminal fact from a
+ * snapshot or summary (completed with its effective cut-off flag, stopped,
+ * failed). Every snapshot settle and correction goes through it. `identity` is
+ * the turn (and invocation) of the host's terminal fact, when the summary
+ * carries one (`summaryTerminalIdentity`).
  *
  * - A card still running (or unresolved, against a child that says more)
  *   takes the child's terminal outcome, as it always did.
- * - A card already in a terminal state (completed, failed or stopped: a
- *   failed lifecycle can reopen on the same session) takes a dated definitive
- *   fact whose end is strictly newer than its recorded end: status, `endedAt`
- *   and flag together, so a later, older fact cannot win.
- * - A fact older than the recorded end is rejected, status and flag both.
- * - A fact at the same time confirms the card: the live mapping already
- *   agrees. A completed fact may still add a cut-off, never clear one.
- * - An undated fact keeps the compatible correction: a completed child's
- *   cut-off flag corrects a completed card, and nothing else changes.
+ * - With identity on both sides, identity orders, never a timestamp (a host
+ *   clock can step backward). The same turn is the host's own account of it:
+ *   it confirms or corrects the card, so a same-turn whole reply clears a
+ *   cut-off. A different turn is a later one and replaces status, end and flag.
+ * - Without identity on either side (an older host, a card that never saw a
+ *   turn), time is the fallback. A card already in a terminal state takes a
+ *   dated definitive fact whose end is strictly newer than its recorded end
+ *   (a failed lifecycle can reopen on the same session); an older fact is
+ *   rejected, status and flag both; an equal one confirms the card and may
+ *   add a cut-off, never clear one, since its flag is not tied to the fact;
+ *   an undated one only corrects a completed card's flag.
  *
  * Returns the card to store, or undefined when nothing changes.
  */
@@ -917,10 +937,20 @@ function reconcileDelegateTerminal(
   existing: BackgroundTaskEntry,
   child: ChildWorkItem,
   fallbackEndedAt: number,
+  identity?: TurnIdentity,
 ): BackgroundTaskEntry | undefined {
   const cutOff = childWorkCutOff(child);
   const state = CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)];
   const dated = parseEpochMs(child.endedAt);
+  // A card that accepts the host's fact knows the turn that ended.
+  const known = (card: BackgroundTaskEntry): BackgroundTaskEntry =>
+    identity
+      ? {
+          ...card,
+          turnId: identity.turnId,
+          invocationId: identity.invocationId,
+        }
+      : card;
   if (
     existing.state === 'running' ||
     (existing.state === 'unresolved' && child.status !== 'unresolved')
@@ -932,12 +962,12 @@ function reconcileDelegateTerminal(
     // Neither means a stop was requested; 'stopped' is a claim nothing
     // derived. Map through `CHILD_WORK_CARD_STATE` unconditionally so a
     // genuine richer terminal status still comes through.
-    return {
+    return known({
       ...withCutOff(existing, cutOff),
       state,
       endedAt: dated ?? fallbackEndedAt,
       terminalAt: dated,
-    };
+    });
   }
   if (!TERMINAL_CARD_STATES.has(existing.state)) return undefined;
   const definitive =
@@ -945,11 +975,28 @@ function reconcileDelegateTerminal(
     child.status === 'cancelled' ||
     child.status === 'failed';
   if (!definitive) return undefined;
+  if (identity && existing.turnId !== undefined) {
+    const sameTurn = sameTurnIdentity(
+      { turnId: existing.turnId, invocationId: existing.invocationId },
+      identity,
+    );
+    const replaced: BackgroundTaskEntry = known({
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated ?? existing.endedAt,
+      terminalAt: dated ?? existing.terminalAt,
+    });
+    return sameTurn &&
+      replaced.state === existing.state &&
+      (replaced.cutOff === true) === (existing.cutOff === true)
+      ? undefined
+      : replaced;
+  }
   const flagCorrection = (): BackgroundTaskEntry | undefined =>
     existing.state === 'completed' &&
     child.status === 'completed' &&
     (existing.cutOff === true) !== cutOff
-      ? withCutOff(existing, cutOff)
+      ? known(withCutOff(existing, cutOff))
       : undefined;
   if (dated === undefined) return flagCorrection();
   // Only a time the host recorded orders terminal facts. A card with none
@@ -957,12 +1004,12 @@ function reconcileDelegateTerminal(
   // than, so any dated fact applies.
   const recorded = existing.terminalAt;
   if (recorded === undefined || dated > recorded)
-    return {
+    return known({
       ...withCutOff(existing, cutOff),
       state,
       endedAt: dated,
       terminalAt: dated,
-    };
+    });
   // At the same time the card is confirmed. The incoming flag can only be
   // relied on to add a cut-off, never to remove a confirmed one: a summary's
   // flag that is not tied to this terminal fact says nothing about it.
@@ -1030,14 +1077,24 @@ export function reconcileBackgroundTasksSnapshot(
       });
       if (session.delegation?.title)
         entry.delegationTitle = session.delegation.title;
+      const identity = isActive
+        ? summaryActiveIdentity(session)
+        : summaryTerminalIdentity(session);
+      const identified = identity
+        ? {
+            ...entry,
+            turnId: identity.turnId,
+            invocationId: identity.invocationId,
+          }
+        : entry;
       const settled =
         !isActive && child.endedAt
           ? {
-              ...entry,
+              ...identified,
               endedAt: parseTime(child.endedAt, Date.now()),
               terminalAt: parseEpochMs(child.endedAt),
             }
-          : entry;
+          : identified;
       next = pruneFinished(
         next,
         { ...next.entries, [entry.id]: settled },
@@ -1056,6 +1113,9 @@ export function reconcileBackgroundTasksSnapshot(
             state: 'running',
             endedAt: undefined,
             terminalAt: undefined,
+            // The host's running turn, not the turn the card last finished:
+            // that one's completion is not what this card waits on now.
+            ...activeIdentityFields(session),
             ...(child.startedAt
               ? {
                   startedAt: parseTime(
@@ -1073,11 +1133,30 @@ export function reconcileBackgroundTasksSnapshot(
       continue;
     }
 
+    if (isActive && existing.state === 'running') {
+      // A card that already runs learns which turn the host says is running.
+      const active = summaryActiveIdentity(session);
+      if (
+        active &&
+        (active.turnId !== existing.turnId ||
+          active.invocationId !== existing.invocationId)
+      )
+        next = {
+          ...next,
+          entries: {
+            ...next.entries,
+            [existing.id]: { ...existing, ...activeIdentityFields(session) },
+          },
+        };
+      continue;
+    }
+
     if (!isActive) {
       const settled = reconcileDelegateTerminal(
         existing,
         child,
         parseTime(session.lastEventAt, Date.now()),
+        summaryTerminalIdentity(session),
       );
       if (settled)
         next = pruneFinished(
