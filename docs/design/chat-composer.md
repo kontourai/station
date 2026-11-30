@@ -271,8 +271,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Covered chat.** It stays mounted, hidden and inert, takes no dropped files
   (the whole draft takes them), and does not count as on screen for turn
   notifications.
-- **Focus.** On desktop, the draft normally focuses its input when it appears.
-  If a menu already holds focus, the draft leaves focus there instead, including
+- **Focus.** A plain New chat draft on desktop normally focuses its input.
+  If a menu already holds focus, this autofocus leaves it there instead, including
   when revealing the dock mounts its resting draft. Dismissal returns focus to
   the control that opened the draft,
   else the chat composer. After Start the new chat's composer takes focus and
