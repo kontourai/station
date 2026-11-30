@@ -18211,7 +18211,7 @@ export class OrchestrationService {
     return this.turnProvenance.replaySidecarFor(event);
   }
 
-  /** Owned execution activity for summaries and idle parking. */
+  /** Owned execution activity for session summaries. */
   private readonly readOwnedWork = (threadId: string) =>
     this.options.eventStore?.ownedSessionActivities([threadId]).get(threadId);
 
@@ -19089,7 +19089,9 @@ export class OrchestrationService {
      */
     freshAtRest = false,
   ): boolean {
-    const owned = this.readOwnedWork(threadId);
+    const owned = this.options.eventStore
+      ?.ownedSessionActivities([threadId], 'retention')
+      .get(threadId);
     if (owned && (owned.runningChildCount > 0 || owned.pendingStopCount > 0))
       return false;
     if (
