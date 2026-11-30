@@ -2052,6 +2052,8 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : choices.kontour,
               reason: dnt ? 'DNT' : 'user',
               userChoice: choices.kontour,
+              // Kontour has a Lite-only destination in this scenario, as an official build does.
+              endpointConfigured: true,
               fullAvailable: false,
               source: 'config',
             },
@@ -2059,6 +2061,8 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : 'lite',
               reason: dnt ? 'DNT' : 'user',
               userChoice: 'lite',
+              // The additional destination has an address only where the scenario shows one.
+              endpointConfigured: endpoint,
               fullAvailable: true,
               source: 'config',
             },
