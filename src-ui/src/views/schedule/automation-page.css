@@ -256,6 +256,17 @@ p.automation-page__muted {
 
 /* Flush with the run rows' edge, as the delete link is with its hint (the
    link variant's own inline padding is pulled back). */
+/* A state the card says about its history (a missing run, a failed read) sits
+   one strip-gap above whatever follows it. */
+.automation-page__notice,
+p.automation-page__muted.automation-page__notice {
+  margin-bottom: var(--k-space-3);
+}
+
+.automation-page__notice:last-child {
+  margin-bottom: 0;
+}
+
 .automation-page__more {
   margin-top: var(--k-space-2);
   margin-inline-start: calc(-1 * var(--k-space-2));

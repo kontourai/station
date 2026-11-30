@@ -810,7 +810,10 @@ describe('the log and the strip', () => {
   });
 
   describe('a result that arrives after the person has moved on', () => {
-    const lateResult = async (target: 'chat' | 'file') => {
+    const lateResult = async (
+      target: 'chat' | 'file',
+      interact?: (view: ReturnType<typeof render>) => unknown,
+    ) => {
       state.runs = [];
       state.fetched = false;
       if (target === 'file') state.jobs = [job({ target: undefined })];
@@ -818,6 +821,7 @@ describe('the log and the strip', () => {
       const view = render(<AutomationPage name="digest" />);
       const elsewhere = screen.getByRole('button', { name: 'Run now' });
       elsewhere.focus();
+      interact?.(view);
       state.fetched = true;
       state.runs =
         target === 'file'
@@ -843,6 +847,47 @@ describe('the log and the strip', () => {
     test('does not pull focus back to a file-output table’s row', async () => {
       const elsewhere = await lateResult('file');
       expect(document.activeElement).toBe(elsewhere);
+    });
+
+    // Clicking non-focusable content (the heading) sends focus to the page,
+    // where it reads as nobody's: the person's press is what says otherwise.
+    test.each([
+      ['chat', 'pointer'],
+      ['chat', 'key'],
+      ['file', 'pointer'],
+      ['file', 'key'],
+    ] as const)(
+      'does not take focus back in a %s layout after the person pressed (%s) and left focus on the page',
+      async (target, press) => {
+        const elsewhere = await lateResult(target, (view) => {
+          // Tab to a control, then click the page heading: focus lands on
+          // the body, which is what an untouched page looks like.
+          if (press === 'pointer') fireEvent.pointerDown(document.body);
+          else fireEvent.keyDown(document.body, { key: 'Tab' });
+          (document.activeElement as HTMLElement | null)?.blur();
+          expect(document.activeElement).toBe(document.body);
+          return view;
+        });
+        expect(elsewhere).toBeTruthy();
+        expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      },
+    );
+
+    test('a press from before the page arrived (the click that opened it) is not the person using it', async () => {
+      fireEvent.pointerDown(document.body);
+      fireEvent.keyDown(document.body, { key: 'Enter' });
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
     });
 
     test('still focuses the run when nobody has moved focus', async () => {
@@ -1016,7 +1061,7 @@ describe('the log and the strip', () => {
     state.fetched = false;
     const first = render(<AutomationPage name="digest" />);
     expect(screen.queryByText('Hasn’t run yet')).toBeNull();
-    expect(screen.getByLabelText('Loading runs')).toBeTruthy();
+    expect(screen.getByLabelText('Loading run history')).toBeTruthy();
     first.unmount();
     state.fetched = true;
     render(<AutomationPage name="digest" />);

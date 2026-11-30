@@ -4,6 +4,7 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { runLinkLogId } from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
 /** Runs the page's strip and log show. */
@@ -173,15 +174,7 @@ export function findRunTarget(
   target: string | null,
 ): AutomationRun | undefined {
   if (!target) return undefined;
-  const qualified = target.startsWith('schedule:')
-    ? target.split(':').at(-1)
-    : target;
-  let logId = qualified;
-  try {
-    logId = qualified ? decodeURIComponent(qualified) : qualified;
-  } catch {
-    // An undecodable link names no run.
-  }
+  const logId = runLinkLogId(target);
   return rows.find((row) =>
     row.aliases.some((alias) => alias === target || alias === logId),
   );

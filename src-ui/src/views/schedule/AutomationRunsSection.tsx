@@ -138,12 +138,15 @@ export function AutomationRunsSection({
   rows,
   query,
   runTarget,
+  linkArrival,
   destinations,
 }: {
   job: SchedulerJob;
   rows: readonly AutomationRun[];
   query: ReturnType<typeof useAutomationRunRows>['query'];
   runTarget: string | null;
+  /** The page's `useLinkArrival` for `runTarget`. */
+  linkArrival: number;
   destinations: ReturnType<typeof useRunDestinations>;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -159,7 +162,7 @@ export function AutomationRunsSection({
   const expanded = showAll || targetIndex >= LOG_PREVIEW_ROWS;
   const visible = expanded ? rows : rows.slice(0, LOG_PREVIEW_ROWS);
   const targetId = target?.id;
-  useDeepLinkRunFocus(runTarget, targetId, focusRef);
+  useDeepLinkRunFocus(runTarget, targetId, focusRef, linkArrival);
 
   const finished = rows.filter((row) => row.outcome !== 'running');
   const outcomes = finished
@@ -190,31 +193,34 @@ export function AutomationRunsSection({
   // there is nothing cached to show, above the cached runs otherwise. (The run
   // table of a file-output automation draws its own, beside its cached rows.)
   const failureNotice = failure ? (
-    <ErrorState
-      variant="compact"
-      title="Run history unavailable"
-      description={describeReadFailure(failure.error)}
-      action={
-        <Button
-          size="sm"
-          pending={failure.retrying}
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </Button>
-      }
-    />
+    <div className="automation-page__notice">
+      <ErrorState
+        variant="compact"
+        title="Run history unavailable"
+        description={describeReadFailure(failure.error)}
+        action={
+          <Button
+            size="sm"
+            pending={failure.retrying}
+            onClick={() => void query.refetch()}
+          >
+            Retry
+          </Button>
+        }
+      />
+    </div>
   ) : null;
 
   let body: React.ReactNode;
   if (failure && rows.length === 0) body = failureNotice;
-  else if (waiting) body = <SkeletonBlock count={3} label="Loading runs" />;
+  else if (waiting)
+    body = <SkeletonBlock count={3} label="Loading run history" />;
   else if (rows.length === 0)
     body = <Empty variant="compact" label="Hasn’t run yet" />;
   else
     body = (
       <>
-        {!plainLog && failureNotice}
+        {failureNotice}
         <div className="automation-page__strip">
           <OutcomeCells
             outcomes={outcomes}
@@ -228,6 +234,8 @@ export function AutomationRunsSection({
             name={job.name}
             providerId={job.provider}
             autoOpenRun={runTarget}
+            showHistoryNotice={false}
+            linkArrival={linkArrival}
           />
         ) : (
           <>
@@ -268,7 +276,10 @@ export function AutomationRunsSection({
       }
     >
       {runMissing && (
-        <p role="status" className="automation-page__muted">
+        <p
+          role="status"
+          className="automation-page__muted automation-page__notice"
+        >
           That run is no longer available.
         </p>
       )}

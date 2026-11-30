@@ -6,6 +6,7 @@ import { usePageHeader } from '../../components/page-frame';
 import { PageEyebrowTrail } from '../../components/page-frame/PageEyebrowTrail';
 import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
+import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -42,6 +43,11 @@ export function AutomationPage({ name }: { name: string }) {
   } = useSchedulerJobs();
   const job = jobs?.find((candidate) => candidate.name === name);
   const backToList = useCallback(() => navigate('/automations'), [navigate]);
+  // Taken as the page arrives, before the automation or its runs have been
+  // read, so a person using the page meanwhile is known to the run's focus.
+  const linkArrival = useLinkArrival(
+    new URLSearchParams(window.location.search).get('run'),
+  );
 
   if (isLoading) return <SkeletonBlock count={4} label="Loading automation" />;
   if (isError)
@@ -63,15 +69,19 @@ export function AutomationPage({ name }: { name: string }) {
         action={<Button onClick={backToList}>Back to Automations</Button>}
       />
     );
-  return <AutomationDetail job={job} onBack={backToList} />;
+  return (
+    <AutomationDetail job={job} onBack={backToList} linkArrival={linkArrival} />
+  );
 }
 
 function AutomationDetail({
   job,
   onBack,
+  linkArrival,
 }: {
   job: NonNullable<ReturnType<typeof useSchedulerJobs>['data']>[number];
   onBack: () => void;
+  linkArrival: number;
 }) {
   const agents = useAgents();
   const { isRunning } = useSchedulerEvents(true);
@@ -162,6 +172,7 @@ function AutomationDetail({
             rows={rows}
             query={query}
             runTarget={runTarget}
+            linkArrival={linkArrival}
             destinations={destinations}
           />
         </div>

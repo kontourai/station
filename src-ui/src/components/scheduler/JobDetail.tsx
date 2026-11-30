@@ -26,6 +26,7 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { jobLabel } from './jobName';
+import { runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import './JobDetail.css';
 
@@ -123,10 +124,20 @@ export function JobDetail({
   name,
   autoOpenRun,
   providerId,
+  showHistoryNotice = true,
+  linkArrival,
 }: {
   name: string;
   autoOpenRun?: string | null;
   providerId?: string;
+  /**
+   * Draw the history's loading and failure notice beside the table. A caller
+   * that already says it above the table (the Automation page's Runs card)
+   * passes false, so the notice is drawn once.
+   */
+  showHistoryNotice?: boolean;
+  /** The page's `useLinkArrival` for `autoOpenRun`, when the page owns it. */
+  linkArrival?: number;
 }) {
   const { navigate } = useNavigation();
   const runsQuery = useRunsQuery();
@@ -185,21 +196,7 @@ export function JobDetail({
   // or its output's id: the one row that takes focus.
   const targetRunId = useMemo(() => {
     if (!autoOpenRun) return undefined;
-    const qualifiedLogId = autoOpenRun.startsWith('schedule:')
-      ? autoOpenRun.split(':').at(-1)
-      : autoOpenRun;
-    let logId = qualifiedLogId;
-    try {
-      logId = qualifiedLogId ? decodeURIComponent(qualifiedLogId) : undefined;
-    } catch {
-      // An undecodable link names no run.
-    }
-    const named = reversedRuns.find(
-      (run) =>
-        run.runId === autoOpenRun ||
-        run.metadata?.legacyLogId === logId ||
-        run.outputRef?.artifactId === logId,
-    );
+    const named = reversedRuns.find((run) => runMatchesLink(run, autoOpenRun));
     if (!named) return undefined;
     // A retry's attempts share one occurrence, and the link lands on the
     // newest of them: the scheduler gives them the same start time, so the
@@ -212,7 +209,7 @@ export function JobDetail({
   }, [autoOpenRun, reversedRuns]);
 
   // Focus lands on the named run once, and only while it is still unclaimed.
-  useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef);
+  useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef, linkArrival);
 
   const handleDownload = () => {
     if (!outputContent || viewIdx === null) return;
@@ -333,18 +330,19 @@ export function JobDetail({
     <SkeletonBlock count={3} label="Loading run history" />
   ) : null;
 
+  const notice = showHistoryNotice ? historyNotice : null;
   if (!reversedRuns.length)
     return (
       <>
         {monitorDetail}
-        {historyNotice ?? <Empty variant="compact" label="No run history" />}
+        {notice ?? <Empty variant="compact" label="No run history" />}
       </>
     );
 
   return (
     <div className="schedule__detail-logs-wrap">
       {monitorDetail}
-      {historyNotice}
+      {notice}
       <table className="schedule__logs">
         <thead>
           <tr>

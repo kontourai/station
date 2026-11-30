@@ -596,6 +596,44 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     );
   });
 
+  test('renders a deleted automation’s retained run when the link names its log id', async () => {
+    const kept = {
+      ...starterRun('retained-run-uuid'),
+      status: 'completed',
+      metadata: { legacyLogId: 'retained-log' },
+    };
+    schedulerHooks.runs = [kept];
+    window.history.replaceState(
+      {},
+      '',
+      '/schedule?run=schedule:built-in:station-starter-check:retained-log',
+    );
+    render(<ScheduleView />);
+    expect(screen.getByRole('heading', { name: 'Scheduled run' })).toBeTruthy();
+    expect(screen.queryByText('That run is no longer available.')).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.schedule__log--focused')).toBeTruthy(),
+    );
+  });
+
+  test('a log id that belongs to another automation’s run is still missing, not borrowed', () => {
+    const other = {
+      ...starterRun('other-uuid'),
+      sourceId: 'some-other-job',
+      status: 'completed',
+      metadata: { legacyLogId: 'retained-log' },
+    };
+    schedulerHooks.runs = [other];
+    window.history.replaceState(
+      {},
+      '',
+      '/schedule?run=schedule:built-in:station-starter-check:retained-log',
+    );
+    render(<ScheduleView />);
+    expect(screen.getByText('That run is no longer available.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Scheduled run' })).toBeNull();
+  });
+
   test('recovers an exact receipt read through keyboard Retry without substituting a missing target', async () => {
     seedTwoRunnableJobs();
     schedulerHooks.runsQuery.mockImplementation(useRealRunsQuery);

@@ -6,6 +6,7 @@ import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
+import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   describeReadFailure,
   ErrorState,
@@ -170,11 +171,24 @@ export function ScheduleView() {
     [projects],
   );
 
-  const qualifiedRun = parseQualifiedScheduleRun(runTarget);
-  const exactRun = useMemo(
-    () => (runTarget ? runs.find((run) => run.runId === runTarget) : undefined),
-    [runTarget, runs],
+  const qualifiedRun = useMemo(
+    () => parseQualifiedScheduleRun(runTarget),
+    [runTarget],
   );
+  // The run a link names, by run id or by the log id a notification carries.
+  // A qualified link names its automation, so the log id is looked up among
+  // that automation's runs only; a bare link matches by run id alone.
+  const exactRun = useMemo(() => {
+    if (!runTarget) return undefined;
+    return runs.find((run) =>
+      qualifiedRun
+        ? run.source === 'schedule' &&
+          run.sourceId === qualifiedRun.jobName &&
+          run.providerId === qualifiedRun.providerId &&
+          runMatchesLink(run, runTarget)
+        : run.runId === runTarget,
+    );
+  }, [qualifiedRun, runTarget, runs]);
   const matchedDeepLinkedJob = qualifiedRun
     ? jobs.find(
         (job) =>
