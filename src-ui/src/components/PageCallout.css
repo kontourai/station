@@ -59,6 +59,12 @@
   background: var(--tone-fill);
 }
 
+/* The muted body colour holds 4.5:1 on the plain panel but not on a tone's
+   soft fill, so a filled callout reads its body in the text colour. */
+.page-callout--filled .page-callout__body {
+  color: var(--k-text);
+}
+
 /* With an icon, the glyph and the text are one unit that never wraps apart:
    only the action wraps below it. */
 .page-callout__main {
@@ -113,14 +119,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-3);
-}
-
-/*
- * A line the callout adds to its own body when something it tried did not
- * confirm. Subordinate to the body sentence above it, never a second title.
- */
-.page-callout__notice {
-  margin: var(--space-1, 4px) 0 0;
 }
 
 /*

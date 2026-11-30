@@ -5,7 +5,9 @@
   --k-positive-text: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
   --k-caution-text: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
   --k-neutral-text: var(--k-text-muted);
-  --k-neutral-soft: var(--k-panel-raised);
+  /* Formed as the kit forms its other soft tones, so the pill is visible on a
+     panel in both themes. */
+  --k-neutral-soft: color-mix(in oklab, var(--k-neutral) 14%, transparent);
 
   display: inline-flex;
   align-items: center;
