@@ -57,23 +57,32 @@ Advanced retains independent choices and the same three option labels. Importing
 Closing the card preserves the existing setting (the new-install default is
 `lite`) and records nothing. Merely displaying the card, even past
 its ten-second send interval, records nothing and does not enable daily counts.
-A notice is recorded only by Save choice on the visibly presented card. Save first
-persists the chosen preference, then records the displayed notice revision;
-saving Don't share therefore cannot temporarily enable a count. Closing during
-a pending Save does not record early; that save owns the notice after persistence.
+A notice is recorded only by Save choice on the visibly presented card. On the card the host
+stages the receipts first, under a journal (`config/telemetry-consent-pending.json`)
+that keeps every send closed, then writes the chosen preference, then completes
+the choice; saving Don't share therefore cannot temporarily enable a count.
+Closing during a pending Save does not record early; that save owns the notice.
 Closing never writes a notice.
 A usage-sharing-only save applies through the Station settings store without
 waiting for Agent configuration or nearby discovery.
 A failed choice
 save records no notice. On Home's card the choice and its receipts are one
-request: the host applies the receipts with delivery held, writes the
-preference, and if the preference is refused or cannot be written it puts every
-receipt back, so nothing is changed and nothing is sent. In Privacy & sharing and
+request, and only a host whose status reports `bundledConsent` is sent it. The
+host writes a journal naming exactly the records it will stage and the raw bytes
+they replace, stages them, writes the preference, and completes the journal. While
+the journal stands nothing is admitted for delivery: a flush already running
+cannot reserve a day or send, and a service that finds the journal after a restart
+undoes it before admitting anything. If the preference is refused or cannot be
+written the records are put back from the journal (only the ones this choice
+wrote, so another writer's receipt survives) and nothing is sent. If they cannot
+be put back the journal stays, delivery stays closed, and the next start finishes
+the job. The request carries nothing but the choice and its receipts. In Privacy & sharing and
 Advanced the receipts are written separately: a failed notice write leaves the
 saved preference intact and reports that separate failure, and a destination
 whose notice was recorded before the failure can send anonymous counts. Viewing Privacy & sharing
 also records nothing; its Save action records a notice only when the combined
-sharing question itself is visible. Advanced saves still persist preferences
+sharing question itself is visible at the moment of Save (Home's card alone
+remembers that its choices were on screen). Advanced saves still persist preferences
 when that question is offscreen, but record no built-in notice. A visible plugin
 row cannot supply that evidence. Hidden or covered questions cannot supply it either.
 DNT still refuses notice writes. CLI/headless starts are unchanged: printing
@@ -165,9 +174,10 @@ leaving it unset preserves the empty constant. A build address under
 `/v1/lite/` only receives Lite daily counts and fixed-choice feedback.
 The existing Full acknowledgement covers operator only. Author Full requires a
 separate receipt bound to Kontour, the current inventory and the displayed
-build destination. The shared choice (Home's card) and Settings save each required acknowledgement before
-changing either built-in preference to Full. A refusal prevents the preference
-write; an acknowledgement for one destination never authorizes the other.
+build destination. Settings saves each required acknowledgement before changing either built-in
+preference to Full; Home's card stages them with the choice under its journal and
+completes them only once the preference is written. A refusal prevents the
+preference write; an acknowledgement for one destination never authorizes the other.
 
 Every non-desktop server, including `station start`, `service run`, Docker and
 web servers with a UI port, prints one combined anonymous-usage notice for the
@@ -365,7 +375,7 @@ the reason. DNT suppresses the signal and does not record a feedback window.
 Settings offers the fixed reasons and Skip when lowering a publisher's choice;
 the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
 with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements precede the choice save; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action

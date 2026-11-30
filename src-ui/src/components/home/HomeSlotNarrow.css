@@ -7,24 +7,27 @@
  * shared `--touch-target-min`.
  */
 @media (max-width: 640px) {
+  /* Every selector here is one step more specific than the base rule it
+     overrides in FoundEngines.css and HomeCard.css: either sheet can load
+     after this one (Settings imports this one first), and a later base rule
+     would otherwise win. */
+
   /* The row's step wraps under the text, aligned to it. */
-  .home-found__row {
+  .home-found .home-found__row {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .home-found__state {
+  .home-found .home-found__state {
     grid-column: 2;
   }
   /* The phone note: the separators go. */
-  .home-found__dot {
+  .home-found .home-found__dot {
     display: none;
   }
-  .home-found__links {
+  .home-found .home-found__links {
     gap: var(--k-space-1) var(--k-space-4);
   }
 
-  /* The action moves under the text, as wide as the card allows. The selectors
-     are one step more specific than the card's own sheet, which may load after
-     this one. */
+  /* The action moves under the text, as wide as the card allows. */
   section.home-card {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -34,6 +37,10 @@
   }
   .home-card .home-card__action {
     align-self: stretch;
+  }
+  /* The enlarged × pulls up so its glyph sits on the title's first line. */
+  .home-card .home-card__dismiss {
+    margin-block-start: calc(var(--k-space-3) * -1);
   }
   .home-card .home-card__action > * {
     width: 100%;

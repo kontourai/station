@@ -12,7 +12,16 @@ import { useOptionalRecoveryScope } from '../contexts/RecoveryQueryBoundary';
 import { type TelemetryStatus, useTelemetryStatus } from './useTelemetryStatus';
 
 /** Capture a visible notice at interaction time; persist it only after any choice write. */
-export function useTelemetryNotice(enabled: boolean) {
+export function useTelemetryNotice(
+  enabled: boolean,
+  /**
+   * `remember`: once the choices were on screen at the current wording, keep
+   * that for the save. Only Home's explicit Save choice asks for it, because it
+   * saves nothing else; Settings checks at the moment of Save, so an edit made
+   * offscreen cannot record a notice for choices the person scrolled past.
+   */
+  { remember = false }: { remember?: boolean } = {},
+) {
   const { apiBase: protectedBase } = useApiBase();
   const scope = useOptionalRecoveryScope();
   const apiBase = scope?.apiBase ?? protectedBase;
@@ -112,7 +121,7 @@ export function useTelemetryNotice(enabled: boolean) {
   const presentedRevision = useRef<string | undefined>(undefined);
   const revisionNow = status.data?.liteInventoryRevision;
   useEffect(() => {
-    if (!enabled || !revisionNow) return;
+    if (!enabled || !remember || !revisionNow) return;
     const check = () => {
       if (visibleNow()) presentedRevision.current = revisionNow;
     };
@@ -131,7 +140,7 @@ export function useTelemetryNotice(enabled: boolean) {
       document.removeEventListener('visibilitychange', check);
       observer?.disconnect();
     };
-  }, [enabled, revisionNow, visibleNow]);
+  }, [enabled, remember, revisionNow, visibleNow]);
   /**
    * The receipts a visibly presented notice may record now, or `undefined`
    * when it was not presented (nothing may be recorded, and the caller must
@@ -141,7 +150,7 @@ export function useTelemetryNotice(enabled: boolean) {
     const current = status.data;
     if (!enabled || !current || !element.current) return undefined;
     const revision = current.liteInventoryRevision;
-    if (presentedRevision.current !== revision && !visibleNow())
+    if (!(remember && presentedRevision.current === revision) && !visibleNow())
       return undefined;
     return (['kontour', 'operator'] as const)
       .filter((publisher) => {
@@ -154,7 +163,7 @@ export function useTelemetryNotice(enabled: boolean) {
         );
       })
       .map((publisher) => ({ publisher, inventoryRevision: revision }));
-  }, [enabled, status.data, visibleNow]);
+  }, [enabled, remember, status.data, visibleNow]);
   const prepareShown = useCallback(() => {
     const shown = shownTargets();
     if (!shown) return undefined;

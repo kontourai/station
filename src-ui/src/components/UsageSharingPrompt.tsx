@@ -104,7 +104,7 @@ function usageSharingCardLede(state: {
           ? `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${tail}`
           : `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${tail}`;
       return waiting.hasNotice
-        ? `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, so Station is set to send only anonymous usage counts there.${tail}`
+        ? `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, so only anonymous usage counts are set to go there.${tail}`
         : `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, and nothing is sent there until you save a choice.${tail}`;
     }
   }
@@ -143,7 +143,8 @@ export function UsageSharingPrompt({
   const dnt = Object.values(status.data?.publishers ?? {}).some(
     (state) => state?.reason === 'DNT',
   );
-  const notice = useTelemetryNotice(true);
+  // Only the card's own Save choice remembers that the choices were on screen.
+  const notice = useTelemetryNotice(true, { remember: card });
   const savedChoice = (id: 'kontour' | 'operator') =>
     settings?.telemetryTier?.[id] ??
     status.data?.publishers[id]?.userChoice ??
@@ -200,6 +201,10 @@ export function UsageSharingPrompt({
     kontourChoice,
     additionalChoice,
   ]);
+  // Whether the host takes a choice and its receipts in one request. An older
+  // host would save the choice and drop the receipts, so the card then saves
+  // the way Settings does and keeps itself open unless the receipts are stored.
+  const bundled = status.data?.bundledConsent === true;
   const [showSent, setShowSent] = useState(false);
   /** Save was pressed while the choices had never been on screen. */
   const [notPresented, setNotPresented] = useState(false);
@@ -260,12 +265,13 @@ export function UsageSharingPrompt({
         if (
           !result.success ||
           result.ignoredKeys?.some(
-            (entry: { key: string }) => entry.key === 'telemetryTier',
+            (entry: { key: string }) =>
+              entry.key === 'telemetryTier' || entry.key === 'telemetryConsent',
           )
         )
           throw new Error('Your sharing choice could not be saved. Try again.');
       };
-      if (card) {
+      if (card && bundled) {
         // One request: the host applies the receipts and the preference as one
         // result, and puts every receipt back if the preference is refused or
         // cannot be written. Nothing is left that could authorize a send.
@@ -438,7 +444,7 @@ export function UsageSharingPrompt({
           {notPresented
             ? 'These choices were not on screen, so nothing was saved. Scroll to them and try again.'
             : save.isError
-              ? card
+              ? card && bundled
                 ? 'Your sharing choice could not be saved, and nothing was changed. Try again.'
                 : 'Your sharing choice could not be saved. Try again.'
               : save.data?.noticeSaved === false
@@ -512,11 +518,16 @@ export function UsageSharingPrompt({
                   // A choice is confirmed only from choices the person was
                   // shown. If they were not on screen, nothing is saved.
                   const notices = notice.shownTargets();
-                  setNotPresented(notices === undefined);
-                  if (notices !== undefined)
+                  // An older host cannot take the receipts with the choice, so
+                  // the notice is written separately and must be able to be.
+                  const record = bundled ? undefined : notice.prepareShown();
+                  const savable =
+                    notices !== undefined && (bundled || record !== undefined);
+                  setNotPresented(!savable);
+                  if (savable)
                     save.mutate({
                       next: choice,
-                      recordNotice: undefined,
+                      recordNotice: record,
                       notices,
                     });
                 }}

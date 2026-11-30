@@ -119,6 +119,7 @@ const { setGrantedPairingScope } = await import(
 );
 
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
+import { useTelemetryNotice } from '../../../hooks/useTelemetryNotice';
 import { resetHomeCardDismissals } from '../../../utils/home-card-dismissals';
 import { SHARING_LABELS } from '../../UsageSharingChoices';
 import { HomeCardSlot } from '../HomeCardSlot';
@@ -782,7 +783,7 @@ test('the same with a current notice for the other destination: it sends anonymo
   try {
     const card = await screen.findByTestId('usage-sharing-card');
     expect(lede(card)).toBe(
-      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, so Station is set to send only anonymous usage counts there.${TAIL2}`,
+      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, so only anonymous usage counts are set to go there.${TAIL2}`,
     );
     await deliver(host);
     expect(sentTo(host, 'telemetry.example.test').length).toBe(1);
@@ -1003,5 +1004,158 @@ test('choices that were never on screen are not confirmed: nothing is saved and 
     expect((await host.service.telemetryStatus()).liteNotices).toEqual({});
   } finally {
     await finish(host, view);
+  }
+});
+
+/** Answers as an older host does: no sign that it takes receipts with a choice. */
+function asOlderHost() {
+  const real = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (url: string, init?: RequestInit) => {
+    const response = await real(url, init);
+    if (!String(url).endsWith('/api/usage-telemetry/status')) return response;
+    const body = await response.json();
+    delete body.data.bundledConsent;
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+}
+
+test('an older host is not sent receipts it would drop: the card saves the way Settings does', async () => {
+  const host = await hostFixture();
+  asOlderHost();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    bridge.request.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByTestId('codex-import-offer');
+    const put = calls('/config/app').find(([, init]) => init?.method === 'PUT');
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      telemetryTier: { kontour: 'lite', operator: 'lite' },
+    });
+    expect(calls('/lite-notices')).toHaveLength(2);
+    expect(
+      Object.keys((await host.service.telemetryStatus()).liteNotices).sort(),
+    ).toEqual(['kontour', 'operator']);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('an older host that stores the choice but not the notices does not retire the card', async () => {
+  const host = await hostFixture();
+  asOlderHost();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    const real = bridge.request.getMockImplementation()!;
+    bridge.request.mockImplementation((url: string, init?: RequestInit) =>
+      String(url).endsWith('/lite-notices')
+        ? Promise.resolve(new Response(null, { status: 503 }))
+        : real(url, init),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(/the notice could not be saved/);
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+    expect(screen.queryByTestId('codex-import-offer')).toBeNull();
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('a host that says it took the choice but ignored its receipts does not retire the card', async () => {
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    const real = bridge.request.getMockImplementation()!;
+    bridge.request.mockImplementation((url: string, init?: RequestInit) =>
+      String(url).endsWith('/config/app') && init?.method === 'PUT'
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({
+                success: true,
+                data: {},
+                ignoredKeys: [{ key: 'telemetryConsent', reason: 'unknown' }],
+              }),
+              { status: 200 },
+            ),
+          )
+        : real(url, init),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(
+      'Your sharing choice could not be saved, and nothing was changed. Try again.',
+    );
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+  } finally {
+    await finish(host, view);
+  }
+});
+
+function NoticeProbe({
+  remember,
+  onProbe,
+}: {
+  remember: boolean;
+  onProbe: (targets: unknown) => void;
+}) {
+  const notice = useTelemetryNotice(true, { remember });
+  return (
+    <section ref={notice.element}>
+      <button type="button" onClick={() => onProbe(notice.shownTargets())}>
+        probe
+      </button>
+    </section>
+  );
+}
+
+test.each([
+  [true, 'Home keeps that the choices were on screen'],
+  [
+    false,
+    'Settings checks at the moment of Save, so a scroll past them is not enough',
+  ],
+] as const)('choices seen and then scrolled past: %s', async (remember) => {
+  const host = await hostFixture();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    onscreen,
+  );
+  const results: unknown[] = [];
+  const view = render(
+    <QueryClientProvider client={host.client}>
+      <NoticeProbe remember={remember} onProbe={(t) => results.push(t)} />
+    </QueryClientProvider>,
+  );
+  try {
+    // Wait until the choices are known and on screen: they can be recorded.
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+      expect(results.at(-1)).toBeDefined();
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      offscreen,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+    expect(results.at(-1) !== undefined).toBe(remember);
+  } finally {
+    view.unmount();
+    host.client.clear();
+    host.loader.dispose();
+    await host.service.shutdown();
   }
 });

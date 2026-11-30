@@ -796,7 +796,7 @@ picked. Closing the card with × decides nothing and records nothing. If Station
 has not shown its usage notice yet, it sends no anonymous usage counts until
 you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
 you already confirmed is not held back by that notice. A Station started from a
-terminal shows that notice when it starts. If saving fails, nothing is changed. After it, Home can offer
+terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice, so no usage is sent on it; if it cannot, it sends nothing until the next start sets that right. After it, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this

@@ -128,7 +128,7 @@
 }
 .usage-telemetry-disclosure__choices--cards label > span {
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .usage-telemetry-disclosure__choices--cards small {
   font-size: var(--k-text-sm);

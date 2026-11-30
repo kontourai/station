@@ -3397,7 +3397,11 @@ most two of each. The host applies the receipts with delivery held, then writes
 the preference, and puts every receipt back if a receipt is refused (409 with a
 `code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
 be written, so the choice and its receipts land together or not at all. It
-requires `access:manage` and refuses agent and plugin-pane principals. The
+requires the operator in person or a credential holding `access:manage` (as raising
+a tier does) and refuses agent and plugin-pane principals, and it carries no other
+setting. While the choice is being applied a journal keeps delivery closed, and a
+host that restarts mid-choice undoes it. `GET /api/usage-telemetry/status` reports
+`bundledConsent: true` on a host that takes it. The
 `operator` entry of `GET /api/usage-telemetry/status` reports
 `endpointConfigured` for the address in effect now.
 `POST /api/usage-telemetry/lite-notices` records publisher and the

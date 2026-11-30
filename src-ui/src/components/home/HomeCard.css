@@ -34,8 +34,9 @@
 .home-card__title {
   margin: 0;
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--k-text);
+  text-wrap: balance;
 }
 .home-card__action {
   grid-area: action;
@@ -69,6 +70,10 @@
 .home-card__footer > * {
   min-height: var(--touch-target-min, 0px);
 }
+/* Flush with the boxes above it: the link's own padding read as an indent. */
+.home-card__footer > .button--link {
+  padding-inline: 0;
+}
 
 /* The tip about apps draws its glyph in the accent colour, in a tinted square. */
 .home-card__icon--accent {
@@ -91,9 +96,5 @@
   margin: 0;
 }
 .home-card__below .usage-telemetry-disclosure__technical > summary {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
-  cursor: pointer;
 }
