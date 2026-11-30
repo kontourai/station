@@ -89,6 +89,7 @@ export async function mockTaskFirstHome(
   options: {
     sessionEvents?: Array<Record<string, unknown>>;
     historyCount?: number;
+    historyAge?: 'recent' | 'mixed';
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
@@ -126,18 +127,31 @@ export async function mockTaskFirstHome(
     },
   };
   const historyUpdatedAt = Date.now();
-  const historySessions = options.historyCount
-    ? Array.from({ length: options.historyCount }, (_, index) => ({
-        ...taskSession,
-        threadId: `history-${index}`,
-        conversationId: `conversation-${index}`,
-        displayTitle: `History session ${index}`,
-        eventCount: 0,
-        delegation: undefined,
-        lifecycleState: 'completed',
-        status: 'closed',
-        updatedAt: new Date(historyUpdatedAt - index * 60_000).toISOString(),
-      }))
+  const historyCount = options.historyCount ?? 0;
+  const historySessions = historyCount
+    ? Array.from({ length: historyCount }, (_, index) => {
+        const ageMs =
+          options.historyAge === 'mixed' && index >= 4
+            ? (8 + (82 * (index - 4)) / Math.max(1, historyCount - 5)) *
+              86_400_000
+            : index * 60_000;
+        const updatedAt = historyUpdatedAt - ageMs;
+        return {
+          ...taskSession,
+          threadId: `history-${index}`,
+          conversationId: `conversation-${index}`,
+          displayTitle: `History session ${index}`,
+          eventCount: 0,
+          delegation: undefined,
+          lifecycleState: 'completed',
+          status: 'closed',
+          createdAt:
+            options.historyAge === 'mixed'
+              ? new Date(updatedAt - 60_000).toISOString()
+              : taskSession.createdAt,
+          updatedAt: new Date(updatedAt).toISOString(),
+        };
+      })
     : [taskSession];
   await installVisualViewportFixture(page);
   await page.addInitScript(() => {

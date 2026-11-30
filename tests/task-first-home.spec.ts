@@ -2442,11 +2442,14 @@ for (const surface of ['Home', 'Task'] as const) {
   }
 }
 
-for (const viewport of [
-  { width: 1280, height: 900 },
-  { width: 390, height: 844 },
-]) {
-  test(`profiles Home with substantial session history at ${viewport.width}px`, async ({
+for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
+  (historyAge) =>
+    [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ].map((viewport) => ({ viewport, historyAge })),
+)) {
+  test(`profiles Home with ${historyAge === 'mixed' ? 'mixed-age' : 'substantial'} session history at ${viewport.width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -2455,7 +2458,17 @@ for (const viewport of [
       rowTitle: 'History session 1',
       failTasks: false,
     };
-    await mockTaskFirstHome(page, { historyCount: 1000, historyRefresh });
+    await mockTaskFirstHome(page, {
+      historyCount: 1000,
+      historyAge,
+      historyRefresh,
+    });
+    const profileSuffix = historyAge === 'mixed' ? '-mixed-age' : '';
+    const historyWorkload: Record<string, number> = { sessions: 1000 };
+    if (historyAge === 'mixed') {
+      historyWorkload.agedSessions = 996;
+      historyWorkload.oldestAgeDays = 90;
+    }
     const waitForRefreshReads = (clickTime?: () => Promise<number>) =>
       Promise.all(
         [
@@ -2483,8 +2496,8 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280 ? 'home-history' : 'home-history-mobile',
-      { sessions: 1000 },
+      `${viewport.width === 1280 ? 'home-history' : 'home-history-mobile'}${profileSuffix}`,
+      historyWorkload,
       async () => {
         const response = page.waitForResponse(
           (response) =>
@@ -2492,13 +2505,45 @@ for (const viewport of [
             '/api/orchestration/sessions/read-model',
         );
         await page.goto('/');
-        expect((await (await response).json()).data).toHaveLength(1000);
+        const sessions = (await (await response).json()).data;
+        expect(sessions).toHaveLength(1000);
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
         await expect(
           page.getByText('History session 0', { exact: true }).first(),
         ).toBeVisible();
+        if (historyAge === 'mixed') {
+          expect(
+            sessions.every(
+              (session: { createdAt: string; updatedAt: string }) =>
+                Date.parse(session.createdAt) <= Date.parse(session.updatedAt),
+            ),
+          ).toBe(true);
+          expect(
+            Date.parse(sessions[0].updatedAt) -
+              Date.parse(sessions[4].updatedAt),
+          ).toBe(8 * 86_400_000);
+          const agedLabel = await page.evaluate((stamp: string) => {
+            const date = new Date(stamp);
+            return new Intl.DateTimeFormat(undefined, {
+              month: 'short',
+              day: 'numeric',
+              ...(date.getFullYear() === new Date().getFullYear()
+                ? {}
+                : { year: 'numeric' as const }),
+            }).format(date);
+          }, sessions[4].updatedAt);
+          await expect(
+            page
+              .locator('.inbox-row')
+              .filter({
+                has: page.getByText('History session 4', { exact: true }),
+              })
+              .first()
+              .locator('.inbox-row__time'),
+          ).toContainText(agedLabel);
+        }
       },
     );
     await initialReads;
@@ -2509,10 +2554,12 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280
-        ? 'home-composer-typing'
-        : 'home-composer-typing-mobile',
-      { sessions: 1000, draftCharacters: draft.length },
+      `${
+        viewport.width === 1280
+          ? 'home-composer-typing'
+          : 'home-composer-typing-mobile'
+      }${profileSuffix}`,
+      { ...historyWorkload, draftCharacters: draft.length },
       async () => {
         await composer.click();
         await composer.pressSequentially(draft);
@@ -2581,8 +2628,8 @@ for (const viewport of [
     await profileJourney(
       page,
       testInfo,
-      viewport.width === 1280 ? 'home-refresh' : 'home-refresh-mobile',
-      { sessions: 1000, tasks: 1, authoritativeReads: 4 },
+      `${viewport.width === 1280 ? 'home-refresh' : 'home-refresh-mobile'}${profileSuffix}`,
+      { ...historyWorkload, tasks: 1, authoritativeReads: 4 },
       async () => {
         const refreshedReads = waitForRefreshReads(() =>
           measuredClick.evaluate((observation) => observation.clickedAt),
