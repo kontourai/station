@@ -2537,6 +2537,53 @@ describe('OrchestrationService', () => {
     ).toEqual({ kind: 'available', active: false });
   });
 
+  // #5739: the attention list reads every Session's Flow binding on each
+  // poll. The binding is one event, so the read must not replay the Session.
+  test('reads a Flow run binding without replaying the whole Session', async () => {
+    const threadId = 'flow-binding-read-5739';
+    await service.dispatch({
+      type: 'startSession',
+      input: { threadId, provider: 'claude' },
+    });
+    for (const [index, runId] of ['run-old', 'run-current'].entries()) {
+      eventStore.appendEvent({
+        eventId: `evt-5739-flow-${index}`,
+        provider: 'claude',
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'flow.run-attached',
+        runId,
+        definitionId: 'test-flow',
+        cwd: '/workspace/flow',
+        resumed: index > 0,
+      } as never);
+    }
+    for (let index = 0; index < 50; index += 1)
+      eventStore.appendEvent({
+        eventId: `evt-5739-noise-${index}`,
+        provider: 'claude',
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'content.delta',
+        itemId: `item-${index}`,
+        delta: 'x',
+      } as never);
+    const getRun = vi.spyOn(flowRunService, 'getRun').mockResolvedValue({
+      state: { status: 'active' },
+      openGates: [],
+      manifest: { evidence: [] },
+    } as never);
+    const listEvents = vi.spyOn(eventStore, 'listEvents');
+
+    await expect(service.readSessionFlowRun(threadId)).resolves.toMatchObject({
+      runId: 'run-current',
+      definitionId: 'test-flow',
+      cwd: '/workspace/flow',
+    });
+    expect(getRun).toHaveBeenCalledWith('/workspace/flow', 'run-current');
+    expect(listEvents).not.toHaveBeenCalledWith(threadId);
+  });
+
   /**
    * archive#4237: Station OBSERVES a connected runtime's tool calls, it does
    * not dispatch them. What it spools must therefore carry no exit code and no
@@ -32688,6 +32735,33 @@ describe('OrchestrationService', () => {
           resumed: false,
         }),
       ]);
+    });
+
+    // #5739: the workflow binding is one event; reading it must not replay
+    // the Session (the attention list reads it for every listed Session).
+    test('reads the workflow binding without replaying the whole Session', async () => {
+      const cwd = createTaskWorkspace();
+      await service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'task-binding-read',
+          provider: 'claude',
+          modelId: 'claude-sonnet',
+          cwd,
+          metadata: { taskSlug: 'demo-task' },
+        },
+      });
+      const listEvents = vi.spyOn(eventStore, 'listEvents');
+
+      await expect(
+        service.readSessionWorkflowState('task-binding-read'),
+      ).resolves.toMatchObject({
+        taskSlug: 'demo-task',
+        cwd,
+        ownership: 'station-owned',
+        state: { task_slug: 'demo-task' },
+      });
+      expect(listEvents).not.toHaveBeenCalledWith('task-binding-read');
     });
 
     test('no taskSlug: zero workflow events, no sidecar created', async () => {
