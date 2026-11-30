@@ -969,8 +969,11 @@ What each one establishes differs. Turn and invocation ids say whether two facts
 name the same turn: they cannot say which is later. The global sequence says
 which is later (it is monotonic across every Session, and a host clock that
 steps backward cannot invert it), but only within one stream epoch: a replacement
-event store restarts the numbering, and the event stream names its epoch on a
-snapshot and on a caught-up marker. A client compares sequences only within the
+event store restarts the numbering, and a supported home restore copies an older
+event store back, so it lowers the numbering without changing the store's stored
+identity. The event stream therefore names its epoch on a snapshot and on a
+caught-up marker as that identity combined with the home's recovery id: an
+ordinary restart keeps the epoch, and a restore changes it. A client compares sequences only within the
 epoch it recorded them in, and treats one from another epoch as absent. It
 therefore orders by sequence when
 both the fact and what it already holds carry one: a lower sequence changes
