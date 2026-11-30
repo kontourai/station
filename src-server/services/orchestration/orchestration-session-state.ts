@@ -98,6 +98,7 @@ import {
   projectReadTurnOutcomes,
   projectSessionLifecycle,
   type TurnIdentityAnchor,
+  turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
 import { SessionStartIndeterminateError } from './session-turn-boundary-binding.js';
 
@@ -1596,12 +1597,19 @@ function stringMeta(
 }
 
 /**
- * The terminal fact of the session's latest turn: its own `turn.completed`,
- * `turn.aborted` or a non-deferred `runtime.error`. Undefined when none was
- * observed. A terminal fact that names a different turn (a delayed completion
- * of an earlier turn, arriving after a reopened delegate's next
- * `turn.started`) is not this turn's. The turn's end time and its cut-off both
- * read this one fact.
+ * The terminal fact of the session's latest turn of its latest invocation:
+ * its own `turn.completed`, `turn.aborted` or `runtime.error`, read with the
+ * lifecycle's own identity rule (`acceptsTurnTerminalEvent` against
+ * `turnIdentityAnchorForEvents`). That anchor is the turn and invocation the
+ * latest start accepted, and a steer that carries no invocation keeps the
+ * invocation it steers, so a delayed completion of an earlier invocation that
+ * reuses a native turn id is not this turn's. Undefined when none was
+ * observed.
+ *
+ * A `runtime.error` that names no turn (a process-level error) is not a turn's
+ * outcome once the turn has its own terminal fact; it is the fact only for a
+ * turn that has none, which the process error ended. The turn's end time and
+ * its cut-off both read this one fact.
  */
 function latestTurnTerminalEvent(
   events: CanonicalRuntimeEvent[],
@@ -1614,24 +1622,26 @@ function latestTurnTerminalEvent(
     }
   }
   if (latestStart < 0) return undefined;
-  const turnId = events[latestStart]?.turnId;
+  const anchor = turnIdentityAnchorForEvents(events);
+  let unattributedError: CanonicalRuntimeEvent | undefined;
   for (let index = events.length - 1; index > latestStart; index -= 1) {
     const event = events[index];
     if (!event) continue;
-    if (turnId && event.turnId && event.turnId !== turnId) continue;
-    if (
-      events[latestStart]?.invocationId !== undefined &&
-      event.invocationId !== events[latestStart]?.invocationId
-    )
+    if (event.method === 'runtime.error' && isDeferredRetriableTurnError(event))
       continue;
+    if (isUnattributedRuntimeError(event)) {
+      unattributedError ??= event;
+      continue;
+    }
     if (
-      event.method === 'turn.completed' ||
-      event.method === 'turn.aborted' ||
-      (event.method === 'runtime.error' && !isDeferredRetriableTurnError(event))
+      (event.method === 'turn.completed' ||
+        event.method === 'turn.aborted' ||
+        event.method === 'runtime.error') &&
+      acceptsTurnTerminalEvent(event, anchor)
     )
       return event;
   }
-  return undefined;
+  return unattributedError;
 }
 
 /**
