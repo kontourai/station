@@ -9,6 +9,7 @@
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { defaultCodexGlobalConfigDir } from '../../../providers/auth/codex-auth.js';
@@ -506,7 +507,40 @@ describe('a start carries the namespace it was shown', () => {
   });
 });
 
+/**
+ * The account response as a client from before the sign-in fields parsed it:
+ * strict, so a field it does not know is refused outright.
+ */
+const PREVIOUS_ACCOUNTS_SHAPE = z
+  .object({
+    engine: z.enum(['claude', 'codex', 'muse']),
+    activeProfileRef: z.string().nullable(),
+    accounts: z.array(
+      z
+        .object({
+          ref: z.string().nullable(),
+          label: z.string(),
+          authState: z.enum(['authenticated', 'unauthenticated', 'unknown']),
+          login: z.enum(['device-code', 'browser-code', 'unavailable']),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
 describe('the sign-in fields of the accounts read are opt-in', () => {
+  test('a client that does not ask parses the response with the strict shape it had before, and one that asks does not', async () => {
+    const { app } = codexRoutes({}, { profiles: ['work'] });
+    const plain = await readJson<{ data: unknown }>(
+      await app.request('/agent/codex/accounts'),
+    );
+    expect(PREVIOUS_ACCOUNTS_SHAPE.safeParse(plain.data).success).toBe(true);
+    const asked = await readJson<{ data: unknown }>(
+      await app.request('/agent/codex/accounts?fields=sign-in'),
+    );
+    expect(PREVIOUS_ACCOUNTS_SHAPE.safeParse(asked.data).success).toBe(false);
+  });
+
   test('an older client gets exactly the account shape it had; one that asks gets the sign-in fields', async () => {
     const { app } = codexRoutes({}, { profiles: ['work'] });
 
