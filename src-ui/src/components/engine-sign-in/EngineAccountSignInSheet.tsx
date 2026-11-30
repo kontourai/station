@@ -262,13 +262,7 @@ function SheetBody({
         ? { namespace: namespaceAtOpen.current }
         : {}),
     });
-  }, [
-    signedIn,
-    stale,
-    onSignedIn,
-    accounts.data?.activeProfileRef,
-    namespaceAtOpen,
-  ]);
+  }, [signedIn, stale, onSignedIn, accounts.data?.activeProfileRef]);
   const phase = login?.phase;
   useEffect(() => {
     if (phase === 'completed') {

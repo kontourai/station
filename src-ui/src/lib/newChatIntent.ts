@@ -79,7 +79,10 @@ export function accountBindingRefusal(
     return 'Station could not confirm the sign-in';
   if (accounts.activeProfileRef !== null)
     return 'chats on this engine run on a saved account, not the one you signed in';
-  if (binding.namespace !== undefined && account.namespace !== binding.namespace)
+  if (
+    binding.namespace !== undefined &&
+    account.namespace !== binding.namespace
+  )
     return 'the engine now keeps its sign-in somewhere other than where you signed in';
   return undefined;
 }
