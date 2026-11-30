@@ -78,7 +78,7 @@ export interface PendingConsentJournal {
 }
 
 /** The journal is there but cannot be trusted: nothing is admitted on it. */
-export class TelemetryConsentJournalError extends Error {
+class TelemetryConsentJournalError extends Error {
   constructor(detail: string) {
     super(`The pending usage-sharing record is not readable (${detail}).`);
     this.name = 'TelemetryConsentJournalError';
@@ -136,7 +136,7 @@ function parseNotice(
  * Reads a journal strictly: the schema, every field of every record, and the
  * kinds. Anything else is an error, never a journal with the odd entry skipped.
  */
-export function parseConsentJournal(raw: string): PendingConsentJournal {
+function parseConsentJournal(raw: string): PendingConsentJournal {
   let value: unknown;
   try {
     value = JSON.parse(raw);
