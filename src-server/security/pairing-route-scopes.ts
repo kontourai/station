@@ -183,6 +183,13 @@ function isEngineLoginLeaf(request: { method: string; path: string }): boolean {
  * because only a home-possession or owner-standing principal reaches this arm.
  * The profile-management leaves (`device-code-profiles`, `enrolment`) are not
  * included.
+ *
+ * What a default-account login runs and where it writes are not inputs a
+ * connection edit can steer: the program is the one Station resolves for the
+ * engine, the environment is Station's scrubbed own plus the credential
+ * namespace it derives, and a connection that keeps a config home of its own is
+ * refused (app-home.ts `loginTarget`). So editing a connection needs no
+ * `engine:login`: it cannot change what a login does.
  */
 function isDefaultAccountLoginLeaf(request: {
   method: string;

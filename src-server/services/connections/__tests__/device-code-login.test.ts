@@ -371,6 +371,96 @@ describe('starting a login', () => {
   });
 });
 
+describe('one directory, two engines', () => {
+  test('each engine has its own login, status and cancel, so one never reads or stops the other’s', async () => {
+    const { manager, children } = harness();
+    const shared = '/shared/credential-home';
+
+    const codex = await manager.start('codex', shared);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+    const muse = await manager.start('muse', shared);
+
+    // The second engine starts its own login rather than being handed the first's.
+    expect(codex.kind).toBe('started');
+    expect(muse.kind).toBe('started');
+    expect(children).toHaveLength(2);
+    expect(manager.status(shared, 'codex')).toMatchObject({
+      engine: 'codex',
+      phase: 'awaiting-approval',
+    });
+    expect(manager.status(shared, 'muse')).toMatchObject({
+      engine: 'muse',
+      phase: 'starting',
+    });
+    expect(manager.status(shared, 'muse')).not.toHaveProperty('userCode');
+
+    manager.cancel(shared, 'muse');
+    expect(manager.status(shared, 'muse')?.phase).toBe('cancelled');
+    expect(manager.status(shared, 'codex')?.phase).toBe('awaiting-approval');
+    expect(children[0].stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling by attempt id', () => {
+  test('a cancel that lands while the start is still asking the engine stops it before it spawns', async () => {
+    const { manager, spawnLogin, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-aaaaaaaa',
+    );
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    release();
+
+    expect((await starting).kind).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+    // The same id never starts later either.
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-aaaaaaaa',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
+  test('it stops the attempt that carries the id, not a newer one on the same account', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-bbbbbbbb',
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-bbbbbbbb');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+    expect(children[0].stop).toHaveBeenCalledOnce();
+  });
+});
+
 describe('the default account', () => {
   test('signs in under the environment its sessions run with, and is checked under it', async () => {
     const { manager, children, spawned, verify } = harness();

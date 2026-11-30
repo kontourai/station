@@ -9,6 +9,13 @@ export interface EngineAccount {
   label: string;
   authState: EngineAccountAuthState;
   login: 'device-code' | 'browser-code' | 'unavailable';
+  /**
+   * The default account only: whether the engine's own command, run in a
+   * terminal on the host, signs in the account this entry's state is read from.
+   * False when sessions run under a config home of their own, which the bare
+   * command does not reach.
+   */
+  terminalSignIn?: boolean;
 }
 export interface EngineAccounts {
   engine: EngineAccountEngine;

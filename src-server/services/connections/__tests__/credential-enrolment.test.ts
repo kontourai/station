@@ -1,6 +1,8 @@
+import { basename, join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../../utils/child-process-environment.js';
 import {
+  credentialNamespaceKey,
   type EnrolmentDeps,
   enrolmentChildEnv,
   enrolmentCommand,
@@ -384,5 +386,27 @@ describe('the status subprocess never inherits Station’s own secrets', () => {
     );
     expect(env.CLAUDE_CONFIG_DIR).toBe('C:\new');
     expect(env).not.toHaveProperty('Claude_Config_Dir');
+  });
+});
+
+describe('the identity of a sign-in attempt', () => {
+  test('is the engine and the credential namespace, whatever the spelling of the directory', () => {
+    const dir = join(process.cwd(), 'tmp-namespace');
+    const key = credentialNamespaceKey('codex', dir, {});
+    // A relative alias of the same directory is the same namespace.
+    expect(
+      credentialNamespaceKey('codex', join(dir, '..', basename(dir)), {}),
+    ).toBe(key);
+    if (process.platform === 'win32' || process.platform === 'darwin')
+      expect(credentialNamespaceKey('codex', dir.toUpperCase(), {})).toBe(key);
+    // Another engine on the same directory is another attempt.
+    expect(credentialNamespaceKey('muse', dir, {})).not.toBe(key);
+    // The same directory reached through a config-home selector is another
+    // namespace (Claude's secure store is chosen by it), and a saved profile's
+    // (no selector) is another again.
+    expect(credentialNamespaceKey('codex', dir, { CODEX_HOME: dir })).not.toBe(
+      key,
+    );
+    expect(credentialNamespaceKey('codex', dir)).not.toBe(key);
   });
 });

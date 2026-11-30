@@ -85,6 +85,12 @@ import {
   engineLoginCapabilities,
   loginMechanisms,
 } from '../../services/connections/engine-login-capabilities.js';
+import {
+  type LoginAttemptRegistry,
+  LoginRefusedError,
+  loginAttempts,
+  readAttemptId,
+} from '../../services/connections/login-attempts.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
 import {
   appHomeImportRequestSchema,
@@ -274,6 +280,8 @@ export function createAppHomeRoutes(deps?: {
     engine: EnrolmentEngine,
   ) => Promise<EngineLoginCapabilities>;
   deviceCodeLogins?: DeviceCodeLoginManager;
+  /** Which sign-in attempts were cancelled by id; the runtime's shared one by default. */
+  loginAttempts?: LoginAttemptRegistry;
   accountAuth?: typeof verifyEnrolment;
   accountUsage?: typeof readCredentialUsage;
 }) {
@@ -456,11 +464,21 @@ export function createAppHomeRoutes(deps?: {
                 )
               ).state
             : 'unauthenticated';
+        // The default account is offered a login only where the login route
+        // will run one, and says whether the engine's bare command reaches the
+        // account this check reads.
+        const target =
+          item.ref === null
+            ? await accountTarget(param(c, 'id'), undefined)
+            : undefined;
+        const at = target ? loginTarget(param(c, 'id'), target) : undefined;
         accounts.push({
           ref: item.ref,
           label: item.label,
           authState: state,
-          login,
+          login: at && !at.ok ? 'unavailable' : login,
+          ...(at?.ok ? { terminalSignIn: at.terminalSignIn } : {}),
+          ...(at && !at.ok ? { terminalSignIn: false } : {}),
         });
       }
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
@@ -536,41 +554,120 @@ export function createAppHomeRoutes(deps?: {
       );
     }
   });
+  /**
+   * Where a sign-in for this target runs and is read, resolved once per request
+   * and then used for every call it makes (status, start, code, cancel), so one
+   * request cannot read one namespace and act on another.
+   *
+   * A saved profile signs in under its own home. The default account signs in
+   * only where Station itself can name the credential's home: the engine's own
+   * default home, or Station's app home when the connection uses it. The
+   * connection's saved overlay (its variables, a config home) is never an input
+   * to a login, so a connection edit made with the ordinary operate grant cannot
+   * change which program runs, with what environment, or where it writes. A
+   * connection whose sessions run under a config home of its own is refused
+   * here: its sign-in is the engine's own command on the host.
+   */
+  const loginTarget = (
+    id: string,
+    target: NonNullable<Awaited<ReturnType<typeof accountTarget>>>,
+  ):
+    | {
+        ok: true;
+        engine: EnrolmentEngine;
+        dir: string;
+        homeEnv?: Record<string, string>;
+        /** The engine's bare command signs in the account the status check reads. */
+        terminalSignIn: boolean;
+      }
+    | { ok: false; reason: string } => {
+    const engine = target.engine.provider;
+    if (target.ref !== undefined)
+      return { ok: true, engine, dir: target.dir, terminalSignIn: false };
+    if (engine === 'muse')
+      return {
+        ok: false,
+        reason: 'Station signs in Claude Code and Codex from here.',
+      };
+    const config = target.connection.config;
+    const overlay = target.engine.connectionEnvEngine
+      ? connectionSpawnEnv(config, target.engine.connectionEnvEngine)
+      : undefined;
+    const homeKey = target.engine.homeKey.toUpperCase();
+    if (
+      overlay &&
+      Object.keys(overlay).some((k) => k.toUpperCase() === homeKey)
+    )
+      return {
+        ok: false,
+        reason:
+          'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
+      };
+    if (appHomeActive(config)) {
+      const dir = appHomeProfileDir(id);
+      return {
+        ok: true,
+        engine,
+        dir,
+        homeEnv: target.engine.homeEnv(dir),
+        terminalSignIn: false,
+      };
+    }
+    return {
+      ok: true,
+      engine,
+      dir: target.engine.defaultHome(),
+      homeEnv: {},
+      terminalSignIn: true,
+    };
+  };
+  const attempts = () => deps?.loginAttempts ?? loginAttempts();
+  const readQueryAttemptId = (c: Context) =>
+    readAttemptId(c.req.query('attemptId'));
   app.get('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-    const target = await accountTarget(
-      param(c, 'id'),
-      c.req.query('profileRef'),
-    );
+    const id = param(c, 'id');
+    const target = await accountTarget(id, c.req.query('profileRef'));
     if (!target) return c.json(credentialRecoveryUnavailable(), 404);
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    const at = loginTarget(id, target);
+    if (!at.ok) return c.json({ success: true, data: { login: null } });
     const login =
-      target.engine.provider === 'claude'
-        ? browserCodeLoginManager().get(target.dir)
-        : loginProjection(deviceCodeLogins().status(target.dir));
+      at.engine === 'claude'
+        ? browserCodeLoginManager().get(at.dir, at.homeEnv)
+        : loginProjection(
+            deviceCodeLogins().status(at.dir, at.engine, at.homeEnv),
+          );
     return c.json({ success: true, data: { login: login ?? null } });
   });
   app.delete('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-    const target = await accountTarget(
-      param(c, 'id'),
-      c.req.query('profileRef'),
-    );
+    const attemptId = readQueryAttemptId(c);
+    if (attemptId === null)
+      return c.json({ success: false, error: 'Invalid sign-in request.' }, 400);
+    // Remembered before anything else: a start still on its way finds its id
+    // cancelled and never spawns, whether or not a login is registered yet.
+    if (attemptId) attempts().cancel(attemptId);
+    const id = param(c, 'id');
+    const target = await accountTarget(id, c.req.query('profileRef'));
     if (!target) return c.json(credentialRecoveryUnavailable(), 404);
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    const at = loginTarget(id, target);
+    if (!at.ok) return c.json({ success: true, data: { login: null } });
     const login =
-      target.engine.provider === 'claude'
-        ? browserCodeLoginManager().cancel(target.dir)
-        : loginProjection(deviceCodeLogins().cancel(target.dir));
+      at.engine === 'claude'
+        ? browserCodeLoginManager().cancel(at.dir, at.homeEnv, attemptId)
+        : loginProjection(
+            deviceCodeLogins().cancel(at.dir, at.engine, at.homeEnv, attemptId),
+          );
     return c.json({ success: true, data: { login: login ?? null } });
   });
   app.post('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    let attemptId: string | undefined;
     try {
-      const target = await accountTarget(
-        param(c, 'id'),
-        c.req.query('profileRef'),
-      );
+      const id = param(c, 'id');
+      const target = await accountTarget(id, c.req.query('profileRef'));
       if (!target) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       const body: unknown = await c.req.json();
@@ -578,50 +675,85 @@ export function createAppHomeRoutes(deps?: {
         !body ||
         typeof body !== 'object' ||
         Array.isArray(body) ||
-        Object.keys(body).some((key) => key !== 'code')
+        Object.keys(body).some((key) => key !== 'code' && key !== 'attemptId')
       )
         return c.json(
           { success: false, error: 'Invalid sign-in request.' },
           400,
         );
+      const sent = readAttemptId(
+        'attemptId' in body ? body.attemptId : undefined,
+      );
+      if (sent === null)
+        return c.json(
+          { success: false, error: 'Invalid sign-in request.' },
+          400,
+        );
+      attemptId = sent;
       const code = 'code' in body ? body.code : undefined;
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      const at = loginTarget(id, target);
+      if (!at.ok)
+        return c.json(
+          {
+            success: false,
+            error: at.reason,
+            data: { outcome: 'unsupported' },
+          },
+          409,
+        );
       if (code !== undefined) {
-        if (typeof code !== 'string' || target.engine.provider !== 'claude')
+        if (typeof code !== 'string' || at.engine !== 'claude')
           return c.json(
             { success: false, error: 'Invalid sign-in code.' },
             400,
           );
-        const login = browserCodeLoginManager().submit(target.dir, code, () =>
-          currentAccountRequest(c.req.raw),
+        const login = browserCodeLoginManager().submit(
+          at.dir,
+          code,
+          () => currentAccountRequest(c.req.raw),
+          at.homeEnv,
         );
         return c.json({ success: true, data: { login } });
       }
+      if (attempts().isCancelled(attemptId))
+        return c.json(
+          {
+            success: false,
+            error: 'This sign-in was cancelled.',
+            data: { outcome: 'cancelled' },
+          },
+          409,
+        );
       if (target.ref)
         await ensureCredentialProfileAppHome(
           target.engine.credentialProfileEngineId,
           target.ref,
         );
-      else await mkdir(target.dir, { recursive: true, mode: 0o700 });
+      else if (at.homeEnv && Object.keys(at.homeEnv).length > 0)
+        await mkdir(at.dir, { recursive: true, mode: 0o700 });
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      // The default account signs in where its sessions look for the
-      // credential: under the environment they run with (nothing, without an
-      // override), never under a config home Station invented for it.
-      const homeEnv = target.ref === undefined ? target.env : undefined;
-      if (target.engine.provider === 'claude') {
+      // Current means the person is still allowed to do this and has not
+      // cancelled this attempt: checked again by the manager after every step
+      // that awaits, so a cancel that lands mid-start stops it before a spawn.
+      const stillWanted = () =>
+        currentAccountRequest(c.req.raw) && !attempts().isCancelled(attemptId);
+      if (at.engine === 'claude') {
         const login = await browserCodeLoginManager().start(
-          target.dir,
-          () => currentAccountRequest(c.req.raw),
-          homeEnv,
+          at.dir,
+          stillWanted,
+          at.homeEnv,
+          attemptId,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         return c.json({ success: true, data: { login } });
       }
       const result = await deviceCodeLogins().start(
-        target.engine.provider,
-        target.dir,
-        () => currentAccountRequest(c.req.raw),
-        homeEnv,
+        at.engine,
+        at.dir,
+        stillWanted,
+        at.homeEnv,
+        attemptId,
       );
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       if (result.kind === 'started' || result.kind === 'existing')
@@ -640,12 +772,23 @@ export function createAppHomeRoutes(deps?: {
         },
         409,
       );
-    } catch {
+    } catch (error) {
+      if (attemptId && attempts().isCancelled(attemptId))
+        return c.json(
+          {
+            success: false,
+            error: 'This sign-in was cancelled.',
+            data: { outcome: 'cancelled' },
+          },
+          409,
+        );
       return c.json(
         {
           success: false,
           error:
-            'Sign-in could not complete. Check its status before trying again.',
+            error instanceof LoginRefusedError
+              ? error.message
+              : 'Sign-in could not complete. Check its status before trying again.',
         },
         409,
       );

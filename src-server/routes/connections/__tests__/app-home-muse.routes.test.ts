@@ -127,7 +127,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
     }>(res);
     expect(body.data.engine).toBe('muse');
     expect(body.data.accounts).toEqual([
-      expect.objectContaining({ ref: null, login: 'device-code' }),
+      expect.objectContaining({ ref: null, login: 'unavailable' }),
       expect.objectContaining({ ref: 'profile-a', login: 'device-code' }),
     ]);
   });

@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { spawnOwnedChild } from '../../infra/process-utils.js';
 import { BrowserCodeLoginManager } from '../browser-code-login.js';
+import { LoginAttemptRegistry } from '../login-attempts.js';
 
 const makeTempDir = trackTempDirs();
 const managers: BrowserCodeLoginManager[] = [];
@@ -141,14 +144,160 @@ test('the default account signs in under the environment its sessions run with, 
     }),
   });
   managers.push(manager);
-  await manager.start(dir, () => true, { SESSION_HOME: sessionHome });
-  await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('awaiting-code'));
-  manager.submit(dir, 'AUTH#STATE', () => true);
-  await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('completed'));
+  const homeEnv = { SESSION_HOME: sessionHome };
+  await manager.start(dir, () => true, homeEnv);
+  await vi.waitFor(() =>
+    expect(manager.get(dir, homeEnv)?.phase).toBe('awaiting-code'),
+  );
+  manager.submit(dir, 'AUTH#STATE', () => true, homeEnv);
+  await vi.waitFor(() =>
+    expect(manager.get(dir, homeEnv)?.phase).toBe('completed'),
+  );
   // The CLI saw the session environment and no config home pointing at `dir`.
   expect(
     JSON.parse(await readFile(join(sessionHome, 'seen.json'), 'utf8')),
   ).toEqual({ configDir: null });
   // Both sign-in checks (before the spawn, after the exit) asked under it too.
   expect(verify).toHaveBeenCalledTimes(2);
+});
+
+const CLAUDE_BROWSER_CAPABILITY = async () => ({
+  engine: 'claude' as const,
+  observedAt: new Date().toISOString(),
+  evidence: [
+    {
+      mechanism: 'browser-code' as const,
+      argument: '--claudeai',
+      observedCommand: ['claude', 'auth', 'login', '--help'],
+      observedMatch: '--claudeai',
+    },
+  ],
+});
+
+/** A login that prints its prompt and then waits, with a descendant of its own. */
+const WAITING_LOGIN_WITH_DESCENDANT = (pidFile: string) =>
+  `const{spawn}=require('node:child_process');const{writeFileSync}=require('node:fs');const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});writeFileSync(${JSON.stringify(pidFile)},String(c.pid));console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setInterval(()=>{},1000);`;
+
+test('a retry waits until the cancelled login’s whole process tree is gone', async () => {
+  const dir = makeTempDir('browser-login-cleanup-');
+  const pidFile = join(dir, 'descendant.pid');
+  const attempts = new LoginAttemptRegistry();
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    // Station's owned child, as production spawns it; the default termination
+    // (the owned-process tree kill the Codex login uses) stops it.
+    spawn: (command, args, options) => {
+      expect(command).toBe('claude');
+      void args;
+      return spawnOwnedChild(
+        process.execPath,
+        ['-e', WAITING_LOGIN_WITH_DESCENDANT(pidFile)],
+        { env: options.env, stdio: ['pipe', 'pipe', 'pipe'] },
+      ).proc as never;
+    },
+    verify: async () => ({ state: 'unauthenticated' }),
+    capabilities: CLAUDE_BROWSER_CAPABILITY,
+    attempts,
+  });
+  managers.push(manager);
+  await manager.start(dir, () => true);
+  await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('awaiting-code'));
+  await vi.waitFor(() => expect(existsSync(pidFile)).toBe(true));
+  const descendant = Number(await readFile(pidFile, 'utf8'));
+  const alive = () => {
+    try {
+      process.kill(descendant, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  expect(alive()).toBe(true);
+
+  manager.cancel(dir);
+  // Straight away the tree is still being stopped: a retry is refused rather
+  // than starting a second login beside it.
+  await expect(manager.start(dir, () => true)).rejects.toThrow(
+    /still stopping/,
+  );
+
+  // Once cleanup is confirmed a retry is accepted, and the descendant is gone.
+  await vi.waitFor(
+    async () => {
+      await manager.start(dir, () => true);
+    },
+    { timeout: 20_000, interval: 250 },
+  );
+  expect(alive()).toBe(false);
+}, 60_000);
+
+test('a cancel by attempt id before the start spawns leaves nothing running, and only that attempt is stopped', async () => {
+  const dir = makeTempDir('browser-login-attempt-');
+  const attempts = new LoginAttemptRegistry();
+  const spawned = vi.fn();
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (() => {
+      spawned();
+      throw new Error('must not spawn');
+    }) as never,
+    verify: async () => {
+      await hold;
+      return { state: 'unauthenticated' };
+    },
+    capabilities: CLAUDE_BROWSER_CAPABILITY,
+    attempts,
+  });
+  managers.push(manager);
+
+  const starting = manager.start(
+    dir,
+    () => true,
+    undefined,
+    'attempt-aaaaaaaa',
+  );
+  // Still asking the engine: nothing is registered, and the cancel by id lands.
+  manager.cancel(dir, undefined, 'attempt-aaaaaaaa');
+  release();
+  const record = await starting;
+
+  expect(record?.phase).toBe('cancelled');
+  expect(spawned).not.toHaveBeenCalled();
+  expect(manager.get(dir)).toBeUndefined();
+  // And a start that arrives after the cancel is refused outright.
+  expect(
+    (await manager.start(dir, () => true, undefined, 'attempt-aaaaaaaa')).phase,
+  ).toBe('cancelled');
+});
+
+test('two spellings of one credential directory are one login; a different namespace is another', async () => {
+  const dir = makeTempDir('browser-login-spelling-');
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (_c, _a, options) =>
+      spawn(
+        process.execPath,
+        [
+          '-e',
+          "console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setInterval(()=>{},1000)",
+        ],
+        { ...options, windowsHide: true },
+      ),
+    verify: async () => ({ state: 'unauthenticated' }),
+    capabilities: CLAUDE_BROWSER_CAPABILITY,
+    terminate: async (child) => {
+      child.kill();
+    },
+  });
+  managers.push(manager);
+  const first = await manager.start(dir, () => true);
+  const spelled = join(dir, '..', join(dir).split(/[\\/]/).pop() as string);
+  const second = await manager.start(spelled, () => true);
+  expect(second.startedAt).toBe(first.startedAt);
+  const other = await manager.start(dir, () => true, { SOME_HOME: dir });
+  expect(other.startedAt).not.toBe(first.startedAt);
 });

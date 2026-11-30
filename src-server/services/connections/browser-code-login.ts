@@ -1,14 +1,35 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { EngineAccountLogin } from '@kontourai/station-contracts/engine-accounts';
 import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
-import { enrolmentHomeEnv, verifyEnrolment } from './credential-enrolment.js';
+import { createLogger } from '../../utils/logger.js';
+import {
+  spawnOwnedChild,
+  terminateProcessTree,
+} from '../infra/process-utils.js';
+import {
+  credentialNamespaceKey,
+  enrolmentChildEnv,
+  enrolmentHomeEnv,
+  verifyEnrolment,
+} from './credential-enrolment.js';
 import {
   engineLoginCapabilities,
   mechanismEvidence,
 } from './engine-login-capabilities.js';
+import {
+  type LoginAttemptRegistry,
+  LoginRefusedError,
+  loginAttempts,
+} from './login-attempts.js';
+
+const logger = createLogger({ name: 'browser-code-login' });
 
 interface Session {
   record: EngineAccountLogin;
+  /** The identity this session was registered under: engine and credential namespace. */
+  readonly key: string;
+  /** The sheet's id for this attempt, when it sent one: a cancel by id finds it here. */
+  readonly attemptId?: string;
   child?: ChildProcessWithoutNullStreams;
   output: string;
   timer?: ReturnType<typeof setTimeout>;
@@ -27,29 +48,84 @@ export interface BrowserCodeLoginDeps {
   ) => ChildProcessWithoutNullStreams;
   verify: typeof verifyEnrolment;
   capabilities: typeof engineLoginCapabilities;
+  /**
+   * Stop the login's whole process tree and resolve only once it has exited.
+   * The default is the owned-process termination the Codex login uses.
+   */
+  terminate?: (child: ChildProcessWithoutNullStreams) => Promise<void>;
+  /** Which attempts were cancelled by id; the runtime's shared one by default. */
+  attempts?: LoginAttemptRegistry;
 }
+
+/** Claude's login as an owned, registered child: its descendants are Station's to stop. */
+function spawnOwnedLogin(
+  command: string,
+  args: string[],
+  options: { env: NodeJS.ProcessEnv },
+): ChildProcessWithoutNullStreams {
+  const { proc, release } = spawnOwnedChild(command, args, {
+    env: options.env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  proc.once('close', release);
+  return proc as ChildProcessWithoutNullStreams;
+}
+
+const KILL_GRACE_MS = 5000;
 
 /** Claude owns PKCE, code exchange and credential storage; Station relays its prompt. */
 export class BrowserCodeLoginManager {
   private readonly sessions = new Map<string, Session>();
   private readonly pending = new Map<string, symbol>();
+  /** Attempt id to the identity of the start that carries it, while it is starting. */
+  private readonly pendingAttempts = new Map<string, string>();
+  /** Process trees being stopped: a retry waits until each is confirmed gone. */
+  private readonly stopping = new Map<string, 'stopping' | 'unconfirmed'>();
   private closed = false;
   constructor(
     private readonly deps: BrowserCodeLoginDeps = {
       env: augmentedSpawnEnv,
-      spawn,
+      spawn: spawnOwnedLogin,
       verify: verifyEnrolment,
       capabilities: engineLoginCapabilities,
     },
   ) {}
-  get(dir: string) {
-    return this.sessions.get(dir)?.record;
+  /** Every call names the same identity: the credential namespace, not a spelling of it. */
+  private keyFor(dir: string, homeEnv?: Record<string, string>) {
+    return credentialNamespaceKey('claude', dir, homeEnv);
   }
-  cancel(dir: string) {
-    const session = this.sessions.get(dir);
+  get(dir: string, homeEnv?: Record<string, string>) {
+    return this.sessions.get(this.keyFor(dir, homeEnv))?.record;
+  }
+  private get attempts() {
+    return this.deps.attempts ?? loginAttempts();
+  }
+  /**
+   * Cancel the login for this account. With an attempt id, only that attempt:
+   * the id is remembered first, so a start still on its way (or still checking
+   * the engine) finds it cancelled and never spawns, and a newer attempt is left
+   * alone.
+   */
+  cancel(dir: string, homeEnv?: Record<string, string>, attemptId?: string) {
+    if (attemptId) this.attempts.cancel(attemptId);
+    const key = this.keyFor(dir, homeEnv);
+    const session = attemptId
+      ? [...this.sessions.values()].find((s) => s.attemptId === attemptId)
+      : this.sessions.get(key);
     if (session && this.live(session)) this.finish(session, 'cancelled');
-    this.pending.delete(dir);
-    return session?.record;
+    const pendingKey = attemptId ? this.pendingAttempts.get(attemptId) : key;
+    if (pendingKey) this.pending.delete(pendingKey);
+    return session?.record ?? (attemptId ? this.cancelledRecord() : undefined);
+  }
+  private cancelledRecord(): EngineAccountLogin {
+    const now = new Date().toISOString();
+    return {
+      engine: 'claude',
+      mechanism: 'browser-code',
+      phase: 'cancelled',
+      startedAt: now,
+      expiresAt: now,
+    };
   }
   close() {
     this.closed = true;
@@ -76,11 +152,24 @@ export class BrowserCodeLoginManager {
     };
     session.output = '';
     if (phase !== 'completed' && session.child) {
-      session.child.kill('SIGTERM');
+      // The whole tree, through the shared owned-process termination. The slot
+      // stays reserved until the exit is confirmed, so a retry never starts a
+      // second login beside one that is still running.
       const child = session.child;
-      const kill = setTimeout(() => child.kill('SIGKILL'), 5000);
-      kill.unref();
-      child.once('exit', () => clearTimeout(kill));
+      this.stopping.set(session.key, 'stopping');
+      const terminate =
+        this.deps.terminate ??
+        ((target: ChildProcessWithoutNullStreams) =>
+          terminateProcessTree(target, { graceMs: KILL_GRACE_MS }));
+      void terminate(child).then(
+        () => this.stopping.delete(session.key),
+        (error: unknown) => {
+          this.stopping.set(session.key, 'unconfirmed');
+          logger.warn('Claude login process tree did not confirm exit', {
+            error: String(error),
+          });
+        },
+      );
     }
   }
   /**
@@ -92,47 +181,63 @@ export class BrowserCodeLoginManager {
     dir: string,
     current: () => boolean,
     homeEnv?: Record<string, string>,
+    attemptId?: string,
   ) {
-    for (const [key, session] of this.sessions) {
+    const key = this.keyFor(dir, homeEnv);
+    if (this.attempts.isCancelled(attemptId)) return this.cancelledRecord();
+    for (const [name, session] of this.sessions) {
       if (
         !this.live(session) &&
         Date.parse(session.record.expiresAt) < Date.now() - 600000
       )
-        this.sessions.delete(key);
+        this.sessions.delete(name);
     }
-    const existing = this.sessions.get(dir);
+    const existing = this.sessions.get(key);
     if (existing && this.live(existing)) return existing.record;
+    if (this.stopping.has(key))
+      throw new LoginRefusedError(
+        'Station is still stopping the previous sign-in for this account. Try again shortly.',
+      );
     if (
       this.closed ||
-      this.pending.has(dir) ||
+      this.pending.has(key) ||
       this.pending.size +
+        this.stopping.size +
         [...this.sessions.values()].filter((s) => this.live(s)).length >=
         4
     )
-      throw new Error('Another sign-in is starting. Try again shortly.');
-    const pending = Symbol(dir);
-    this.pending.set(dir, pending);
+      throw new LoginRefusedError(
+        'Another sign-in is starting. Try again shortly.',
+      );
+    const pending = Symbol(key);
+    this.pending.set(key, pending);
+    if (attemptId) this.pendingAttempts.set(attemptId, key);
     try {
       const supported = mechanismEvidence(
         await this.deps.capabilities('claude'),
         'browser-code',
       );
       if (!supported?.argument)
-        throw new Error(
+        throw new LoginRefusedError(
           'This Claude installation does not offer browser sign-in.',
         );
       const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
       if (auth.state !== 'unauthenticated')
-        throw new Error(
+        throw new LoginRefusedError(
           auth.state === 'authenticated'
             ? 'This account is already signed in.'
             : 'Check this account’s sign-in status before trying again.',
         );
       const env = await this.deps.env();
-      if (!current() || this.pending.get(dir) !== pending || this.closed)
-        throw new Error('Sign-in access changed.');
+      // A cancel by id that arrived while the engine was being asked: nothing
+      // is spawned for an attempt nobody is waiting for.
+      if (this.attempts.isCancelled(attemptId)) return this.cancelledRecord();
+      if (!current() || this.pending.get(key) !== pending || this.closed)
+        throw new LoginRefusedError('Sign-in access changed.');
       const now = new Date();
       const session: Session = {
+        key,
+        ...(attemptId ? { attemptId } : {}),
         record: {
           engine: 'claude',
           mechanism: 'browser-code',
@@ -143,18 +248,20 @@ export class BrowserCodeLoginManager {
         output: '',
         submitted: false,
       };
-      this.sessions.set(dir, session);
+      this.sessions.set(key, session);
       let child: ChildProcessWithoutNullStreams;
       try {
         child = this.deps.spawn(
           'claude',
           ['auth', 'login', supported.argument],
           {
-            env: {
-              ...env,
+            // The login's environment is Station's own: the scrubbed ambient
+            // environment, the account's credential namespace, and the
+            // BROWSER echo. A connection's saved overlay is not an input.
+            env: enrolmentChildEnv('claude', env, {
               ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
               BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
-            },
+            }),
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
           },
@@ -266,11 +373,17 @@ export class BrowserCodeLoginManager {
       });
       return session.record;
     } finally {
-      if (this.pending.get(dir) === pending) this.pending.delete(dir);
+      if (this.pending.get(key) === pending) this.pending.delete(key);
+      if (attemptId) this.pendingAttempts.delete(attemptId);
     }
   }
-  submit(dir: string, code: string, current: () => boolean) {
-    const session = this.sessions.get(dir);
+  submit(
+    dir: string,
+    code: string,
+    current: () => boolean,
+    homeEnv?: Record<string, string>,
+  ) {
+    const session = this.sessions.get(this.keyFor(dir, homeEnv));
     if (
       !current() ||
       !session ||
@@ -278,9 +391,11 @@ export class BrowserCodeLoginManager {
       session.submitted ||
       !session.child
     )
-      throw new Error('This sign-in is no longer accepting a code.');
+      throw new LoginRefusedError(
+        'This sign-in is no longer accepting a code.',
+      );
     if (!/^[A-Za-z0-9._~#+/=-]{1,2048}$/.test(code))
-      throw new Error('Paste the code shown by Claude.');
+      throw new LoginRefusedError('Paste the code shown by Claude.');
     session.submitted = true;
     session.record = { ...session.record, phase: 'verifying' };
     session.child.stdin.write(`${code}\n`, (error) => {
