@@ -28,6 +28,8 @@ const TERMINAL_RECOVERY_COPY = new Map([
 ]);
 
 export interface StationFailure extends ChatErrorTranslation {
+  /** Station had nothing to say about the cause: `body` is the generic retry line. */
+  unexplained?: boolean;
   authority: 'source' | 'target' | 'unknown';
   delivery: 'refused' | 'uncertain';
   recovery: 'reconnect' | 'check' | 'retry';
@@ -191,6 +193,7 @@ export function describeStationFailure(
             title: 'Request failed',
             body: 'Try again in a moment.',
             disclosureRaw: true,
+            unexplained: true,
           }
         : translated;
   return {
@@ -231,6 +234,18 @@ function engineNotConnectedReason(
   if (phase === 'spawn')
     return `Station couldn't start ${engineName}. Check that it's installed on the Station computer.`;
   return `Station couldn't connect to ${engineName}. Open it in Customize › Engines to see why.`;
+}
+
+/**
+ * Why adding or enabling an engine failed: the cause when Station has one, and
+ * where to look when it does not. A bare "try again" would send the person
+ * round a loop that cannot end.
+ */
+export function describeEngineSetupFailure(error: unknown): string {
+  const failure = describeStationFailure(error);
+  return failure.unexplained
+    ? 'Customize › Engines shows what it still needs.'
+    : failure.body;
 }
 
 /**

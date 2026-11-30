@@ -1,7 +1,7 @@
 import { useMaterializeEngineAgentMutation } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
-import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import {
   findAuthoredAgentForEngineConnection,
   resolveNewChatAgentEnable,
@@ -89,9 +89,7 @@ export function useAgentEnable({
       onReady(materialized, true);
     } catch (error) {
       onFeedback(
-        `Could not enable ${engineLabel}: ${
-          error instanceof Error ? userFacingErrorMessage(error) : String(error)
-        }`,
+        `Could not enable ${engineLabel}: ${describeEngineSetupFailure(error)}`,
       );
     } finally {
       inFlightRef.current = false;

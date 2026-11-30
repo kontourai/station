@@ -443,7 +443,10 @@ describe('Home — what Station found', () => {
     const { container } = render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Kiro CLI could not be added.');
+    expect(alert.textContent).toContain(
+      'Kiro CLI could not be added. Customize › Engines shows what it still needs.',
+    );
+    expect(alert.textContent).not.toContain('Try again in a moment');
     expect(alert.querySelector('.empty')).toBeTruthy();
     expect(container.querySelector('p[role="alert"]')).toBeNull();
   });

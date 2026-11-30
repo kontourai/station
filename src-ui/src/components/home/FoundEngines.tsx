@@ -12,7 +12,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
-import { describeStationFailure } from '../../utils/stationFailure';
+import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
@@ -254,7 +254,7 @@ export function FoundEngines({
                   onSuccess: () => found.refetch(),
                   onError: (error) =>
                     setAddError(
-                      `${row.name} could not be added. ${describeStationFailure(error).body}`,
+                      `${row.name} could not be added. ${describeEngineSetupFailure(error)}`,
                     ),
                   onSettled: () => setAddingId(null),
                 });

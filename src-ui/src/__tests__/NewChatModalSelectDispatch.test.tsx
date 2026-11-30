@@ -674,7 +674,7 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(
-        /could not enable codex.*Try again in a moment\./i,
+        /could not enable codex.*Customize › Engines shows what it still needs\./i,
       );
     });
     expect(screen.queryByText(/registry write refused/i)).toBeNull();
