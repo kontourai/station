@@ -21,7 +21,13 @@ async function mockScheduleRunsApi(
     if (await fulfillStationShellRead(route)) return;
     await rejectUnexpectedFixtureRequest(route);
   });
-  await page.route('**/scheduler/**', rejectUnexpectedFixtureRequest);
+  // Unmodeled scheduler API requests are refused. Anchored at the API's own
+  // mount (the origin root), so a dev server's source modules under
+  // /src/components/scheduler/ are not mistaken for API traffic.
+  await page.route(
+    (url) => url.pathname.startsWith('/scheduler/'),
+    rejectUnexpectedFixtureRequest,
+  );
   await installE2EMockedStationConnection(page);
   await page.route('**/api/system/status', (route) =>
     route.request().method() === 'GET'
