@@ -214,6 +214,13 @@ export interface ResolvedExecutionTarget {
   workspace?: ResolvedWorkspaceTarget;
   /** Private evidence for cross-Environment project-slug disclosure. */
   projectDirectoryExactMatch?: boolean;
+  /**
+   * The credential selection the caller was shown, carried to the provider
+   * start so the adapter judges it against the read its environment is built
+   * from (see `ProviderSessionStartInput.expectedCredential`). A precondition
+   * only; absent for every ordinary start.
+   */
+  expectedCredential?: NonNullable<ExecutionTarget['expectedCredential']>;
   receipt: ExecutionResolutionReceipt;
 }
 
@@ -825,9 +832,14 @@ export async function resolveExecutionTarget(
     }
     if (!selection) refuse('the selection could not be read');
     else {
-      if (selection.activeProfileRef !== expectedCredential.profileRef)
+      // A start that names no account runs on the connection's active one,
+      // but the Agent's own saved account wins over it when a session starts.
+      if (
+        (pinned ?? selection.activeProfileRef) !== expectedCredential.profileRef
+      )
         refuse('another account is now the one sessions run on');
       if (
+        !pinned &&
         expectedCredential.profileRef === null &&
         expectedCredential.namespace !== undefined &&
         selection.namespace !== expectedCredential.namespace
@@ -946,6 +958,7 @@ export async function resolveExecutionTarget(
             workspaceResolution.projectDirectoryExactMatch,
         }
       : {}),
+    ...(expectedCredential ? { expectedCredential } : {}),
     receipt,
   };
 }

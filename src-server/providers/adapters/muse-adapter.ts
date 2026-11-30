@@ -94,6 +94,7 @@ import {
   CredentialProfileEnvironmentError,
   type ResolvedAppHome,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
   buildCliRuntimePrerequisites,
@@ -222,6 +223,7 @@ export interface MuseAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   /**
    * #1942: the same env, resolved WITHOUT creating anything
@@ -1612,10 +1614,21 @@ export class MuseAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
+    // A start shown an account it cannot be checked against is refused.
+    if (expectedCredential && !this.options.getAppHomeEnv)
+      throw new CredentialSelectionChangedError(
+        'it cannot be checked on this engine',
+      );
     try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
+      // The expectation is passed only when there is one: an ordinary start
+      // calls the resolver exactly as it always has.
+      return await (expectedCredential
+        ? this.options.getAppHomeEnv?.(credentialProfileRef, expectedCredential)
+        : this.options.getAppHomeEnv?.(credentialProfileRef));
     } catch (error) {
+      if (error instanceof CredentialSelectionChangedError) throw error;
       if (
         credentialProfileRef ||
         error instanceof CredentialProfileEnvironmentError
@@ -1719,7 +1732,10 @@ export class MuseAdapter implements ProviderAdapterShape {
     // anything is spawned. A selected profile that cannot be prepared refuses
     // the start (see `resolveAppHomeEnv`).
     const appHomeEnv = (
-      await this.resolveAppHomeEnv(input.credentialProfileRef)
+      await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      )
     )?.env;
     // chat-host-images: prepared once, here; the serve host and every exec
     // turn get this one folder, and none is created later in the session.

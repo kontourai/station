@@ -1613,6 +1613,22 @@ export interface ProviderSessionStartInput {
    * canonical events, receipts, telemetry, or runtime rows.
    */
   credentialProfileRef?: string;
+  /**
+   * Server-only precondition: the credential selection a foreground first send
+   * was shown (`ExecutionTarget.expectedCredential`), carried down to the place
+   * an adapter selects its credential and launch environment so it is judged
+   * against the same read the spawn is built from. It can only refuse a start
+   * (`execution_credential_changed`, before anything launches); it never
+   * selects a credential. Public orchestration commands omit it, and the
+   * orchestration service removes any value a caller supplies. Never copied
+   * into events, receipts or telemetry.
+   */
+  expectedCredential?: {
+    /** The saved account the caller signed in to, or `null` for the default one. */
+    profileRef: string | null;
+    /** For the default account: the opaque namespace name the caller was shown. */
+    namespace?: string;
+  };
   /** Keep the provider transcript resumable across Station restarts. */
   persistSession?: boolean;
   signal?: AbortSignal;

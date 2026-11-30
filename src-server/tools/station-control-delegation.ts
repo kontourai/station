@@ -7683,6 +7683,9 @@ export async function executeExecutionTargetMessage(
             ? { personChatStart: true as const }
             : {}),
           pendingStartClientTurnId: startContext?.pendingStartClientTurnId,
+          ...(startInput.expectedCredential
+            ? { expectedCredential: startInput.expectedCredential }
+            : {}),
           resourceAdmissionIntent:
             startContext?.resourceAdmissionIntent ??
             (ephemeral

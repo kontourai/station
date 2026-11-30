@@ -18,13 +18,15 @@ const hoisted = vi.hoisted(() => ({
   claude: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: unknown) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
       },
   codex: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: unknown) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
         resolveSourceHome?: (affinity: {
           kind: string;
@@ -37,7 +39,7 @@ const hoisted = vi.hoisted(() => ({
   muse: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: unknown) => Promise<unknown>;
         peekAppHomeEnv?: () => Promise<unknown>;
       },
 }));
@@ -282,5 +284,73 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
         CredentialProfileEnvUnavailableError,
       );
     }
+  });
+
+  it('every engine judges a first send’s expectation against the settings it builds the spawn from, and the launch read does too', {
+    timeout: 120_000,
+  }, async () => {
+    const homeDir = makeTempDir('station-runtime-expectation-');
+    ensureStationHomeSchemaSync(homeDir);
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: 'model-a',
+        agentConnections: {
+          claude: {},
+          codex: {},
+          muse: {
+            credentialRecovery: {
+              profiles: [{ ref: 'work' }],
+              group: { profileRefs: ['work'], enrolledProfileRefs: [] },
+              activeProfileRef: 'work',
+            },
+          },
+        },
+      }),
+    );
+    const { StationRuntime } = await import('../station-runtime.js');
+    const { selectCredentialFromSettings } = await import(
+      '../../../routes/connections/app-home.js'
+    );
+    expect(() => new StationRuntime({ projectHomeDir: homeDir })).toThrow(
+      'runtime construction stopped at the Discord gateway',
+    );
+
+    for (const [engine, options] of [
+      ['claude', hoisted.claude],
+      ['codex', hoisted.codex],
+    ] as const) {
+      const held = {
+        profileRef: null,
+        namespace: selectCredentialFromSettings(engine, {}).namespace,
+      };
+      // The settings this runtime reads select the default account in the
+      // namespace that was shown: the start goes on, exactly as without one.
+      await expect(options?.getAppHomeEnv?.(undefined, held)).resolves.toEqual({
+        profileRef: null,
+      });
+      for (const stale of [
+        { ...held, namespace: '0'.repeat(32) },
+        { profileRef: 'proxy' },
+      ]) {
+        await expect(
+          options?.getAppHomeEnv?.(undefined, stale),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+        // The connection launch environment is built from a second read of the
+        // same settings and refuses the same expectation before it is used.
+        await expect(
+          options?.getConnectionLaunch?.({ expectedCredential: stale }),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      }
+    }
+    // Muse reads its own connection: its active saved account is the one a
+    // start selects, and a default-account expectation is refused.
+    await expect(
+      hoisted.muse?.getAppHomeEnv?.(undefined, { profileRef: 'work' }),
+    ).resolves.toMatchObject({ profileRef: 'work' });
+    await expect(
+      hoisted.muse?.getAppHomeEnv?.(undefined, { profileRef: null }),
+    ).rejects.toMatchObject({ code: 'execution_credential_changed' });
   });
 });

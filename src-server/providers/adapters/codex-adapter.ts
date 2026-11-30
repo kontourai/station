@@ -109,6 +109,8 @@ import {
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import type { ConnectionLaunchGuard } from '../app-home/credential-profile-env.js';
 import {
   buildCliRuntimePrerequisites,
   type CliAuthState,
@@ -257,6 +259,7 @@ interface CodexAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -273,7 +276,9 @@ interface CodexAdapterOptions {
    * credentials, so it never blocks a spawn.
    */
   getConnectionEnv?: () => Promise<Record<string, string> | undefined>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Readiness seams, injectable so the installed branch and the probe's
    * environment are exercised on any host (a host without `codex` would
@@ -2314,10 +2319,19 @@ export class CodexAdapter implements ProviderAdapterShape {
       };
       appHome = 'source';
     } else {
-      resolvedHome = await this.resolveAppHomeEnv(input.credentialProfileRef);
+      resolvedHome = await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      );
       appHomeEnv = resolvedHome?.env;
       appHome = appHomeEnv ? 'profile' : 'global';
     }
+    // A start shown an account is judged where the environment is selected; a
+    // source home selects none, so it cannot be.
+    if (sourceAffinity && input.expectedCredential)
+      throw new CredentialSelectionChangedError(
+        'it cannot be checked on a resumed session',
+      );
     const quotaConnectionId = string(input.metadata?.connectionId);
     // #2376 slice 2: with the bound channel on, station-control travels as
     // `dynamicTools` at `bound` and no header token is minted. Codex keeps a
@@ -2380,7 +2394,16 @@ export class CodexAdapter implements ProviderAdapterShape {
     // the ambient env. An explicit configHome lands here exactly when no
     // profile/affinity home did (the runtime resolves only one of
     // configHome/useAppHome into these layers).
-    const connectionLaunch = await this.resolveConnectionLaunch();
+    const connectionLaunch = await this.resolveConnectionLaunch(
+      input.expectedCredential
+        ? {
+            ...(input.credentialProfileRef
+              ? { credentialProfileRef: input.credentialProfileRef }
+              : {}),
+            expectedCredential: input.expectedCredential,
+          }
+        : undefined,
+    );
     const connectionEnv = connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv
@@ -3462,10 +3485,21 @@ export class CodexAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
+    // A start shown an account it cannot be checked against is refused.
+    if (expectedCredential && !this.options.getAppHomeEnv)
+      throw new CredentialSelectionChangedError(
+        'it cannot be checked on this engine',
+      );
     try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
+      // The expectation is passed only when there is one: an ordinary start
+      // calls the resolver exactly as it always has.
+      return await (expectedCredential
+        ? this.options.getAppHomeEnv?.(credentialProfileRef, expectedCredential)
+        : this.options.getAppHomeEnv?.(credentialProfileRef));
     } catch (error) {
+      if (error instanceof CredentialSelectionChangedError) throw error;
       if (
         credentialProfileRef ||
         error instanceof CredentialProfileEnvironmentError
@@ -3486,11 +3520,11 @@ export class CodexAdapter implements ProviderAdapterShape {
    * block a spawn (the credential-profile branch of `resolveAppHomeEnv`
    * above stays the only fail-closed one).
    */
-  private async resolveConnectionLaunch(): Promise<
-    ReturnType<typeof engineProxyLaunch>
-  > {
+  private async resolveConnectionLaunch(
+    guard?: ConnectionLaunchGuard,
+  ): Promise<ReturnType<typeof engineProxyLaunch>> {
     if (this.options.getConnectionLaunch)
-      return this.options.getConnectionLaunch();
+      return this.options.getConnectionLaunch(guard);
     return { env: await this.resolveConnectionEnv(), args: [] };
   }
 

@@ -9679,6 +9679,7 @@ export class OrchestrationService {
             reviewIsolation: _untrustedReviewIsolation,
             confinement: _untrustedConfinement,
             confinementPlan: _untrustedConfinementPlan,
+            expectedCredential: _untrustedExpectedCredential,
             ...publicStartInput
           } = input as ProviderSessionStartInput;
           const admittedStartWorkspace =
@@ -9758,6 +9759,14 @@ export class OrchestrationService {
             startInput = {
               ...startInput,
               reviewIsolation: internal.reviewIsolation,
+            };
+          }
+          // Only the foreground composition may state which account a first
+          // send was shown; a body's value was removed above.
+          if (internal?.expectedCredential) {
+            startInput = {
+              ...startInput,
+              expectedCredential: internal.expectedCredential,
             };
           }
           // #2493: after the reserved-key strip removed any caller-supplied

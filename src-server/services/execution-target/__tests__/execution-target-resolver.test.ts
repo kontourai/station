@@ -621,20 +621,45 @@ describe('resolveExecutionTarget', () => {
       ).rejects.toMatchObject({ code: 'execution_credential_changed' });
     });
 
-    test('an expectation naming a saved account holds only while that account is the active one', async () => {
+    test('an expectation naming a saved account holds while that account is the one a start selects', async () => {
       const expected = { profileRef: 'work' };
+      // No pin: the connection's active account is the one selected.
       await expect(
-        resolveWith(
-          { activeProfileRef: 'work' },
-          { expected, agent: boundAgent('work') },
-        ),
+        resolveWith({ activeProfileRef: 'work' }, { expected }),
       ).resolves.toBeDefined();
+      await expect(
+        resolveWith({ activeProfileRef: 'other' }, { expected }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      // The Agent's own saved account wins over the active one at start, so a
+      // matching expectation is not refused for the active one disagreeing.
       await expect(
         resolveWith(
           { activeProfileRef: 'other' },
           { expected, agent: boundAgent('work') },
         ),
+      ).resolves.toBeDefined();
+      // ...and one naming a different account than the pin is.
+      await expect(
+        resolveWith(
+          { activeProfileRef: 'work' },
+          { expected, agent: boundAgent('other') },
+        ),
       ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+    });
+
+    test('the resolved target carries the expectation to the provider start, and an ordinary one carries none', async () => {
+      const expected = { profileRef: null, namespace: NAMESPACE };
+      const result = await resolveWith(
+        { activeProfileRef: null, namespace: NAMESPACE },
+        { expected },
+      );
+      expect(result.expectedCredential).toEqual(expected);
+      expect(JSON.stringify(result.receipt)).not.toContain(NAMESPACE);
+      const plain = await resolveExecutionTarget(
+        { environment: { kind: 'current' }, agent: agentId('codex') },
+        dependencies({ getAgent: boundAgent() }),
+      );
+      expect(plain).not.toHaveProperty('expectedCredential');
     });
 
     test('an absent expectation changes nothing and reads nothing', async () => {
