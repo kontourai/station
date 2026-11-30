@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -744,13 +744,19 @@ describe('FS Routes', () => {
           false,
           false,
         ]);
-        // The only lookups are the folder's own listing and entry checks:
-        // none names a host, a device or an object-namespace path.
+        // The only lookups are the folder's own listing and entry checks, all
+        // inside the listed folder. On Windows none names a host, a device or
+        // an object-namespace path; on POSIX the same pointer text is only an
+        // odd relative file name, so staying inside the folder is the claim.
         const looked = vi
           .mocked(stat)
           .mock.calls.map(([target]) => String(target));
         for (const target of looked) {
-          expect(target).not.toMatch(/127\.0\.0\.1|^[\\/]{2}|\\\?|\\\.|UNC/);
+          expect(target === parent || target.startsWith(parent + sep)).toBe(
+            true,
+          );
+          if (process.platform === 'win32')
+            expect(target).not.toMatch(/127\.0\.0\.1|^[\\/]{2}|\\\?|\\\.|UNC/);
         }
       } finally {
         rmSync(parent, { recursive: true, force: true });
