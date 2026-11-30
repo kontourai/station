@@ -13,7 +13,7 @@
   padding: var(--k-space-1);
   text-align: left;
   color: var(--k-text-muted);
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   font-weight: 500;
 }
 .schedule__logs td {
@@ -41,7 +41,7 @@
   padding: var(--k-space-4);
   flex: 1;
   overflow: auto;
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   font-family: var(--k-font-mono);
   color: var(--k-text);
   white-space: pre-wrap;
