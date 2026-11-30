@@ -30,7 +30,10 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationDelegationContext } from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-event-content';
-import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
+import {
+  isDeferredRetriableTurnError,
+  isProviderTriggeredTurn,
+} from '@kontourai/station-contracts/runtime-events';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
 import {
   type StationStateSource,
@@ -103,6 +106,15 @@ export interface BackgroundTaskEntry {
    * this field alone.
    */
   terminalAt?: number;
+  /**
+   * The turn (and invocation) a delegate card is waiting on: the latest the
+   * host started on it. Only a terminal event for this turn and invocation
+   * settles or relabels the card; one for another turn (a delayed completion
+   * of an earlier turn) does not. Absent until a turn start was seen, and for
+   * hosts that stamp no identity.
+   */
+  turnId?: string;
+  invocationId?: string;
   state: BackgroundTaskState;
   /**
    * Only on a `completed` delegate: its latest reply stopped at the engine's
@@ -600,8 +612,15 @@ function foldDelegateTurnStarted(
     firstLine(runtimeEventContentText(event.prompt)?.text) ??
     existing?.title ??
     'Delegated task';
+  const identity = nextCardTurnIdentity(existing, event);
   if (existing) {
-    if (existing.state === 'running' && existing.title === title) return state;
+    if (
+      existing.state === 'running' &&
+      existing.title === title &&
+      existing.turnId === identity.turnId &&
+      existing.invocationId === identity.invocationId
+    )
+      return state;
     const reopened = existing.state !== 'running';
     return {
       ...state,
@@ -612,6 +631,7 @@ function foldDelegateTurnStarted(
           // describe it.
           ...(reopened ? withCutOff(existing, false) : existing),
           title,
+          ...identity,
           ...(reopened
             ? {
                 state: 'running' as const,
@@ -636,7 +656,53 @@ function foldDelegateTurnStarted(
       title,
     },
   );
-  return { ...state, entries: { ...state.entries, [entry.id]: entry } };
+  return {
+    ...state,
+    entries: { ...state.entries, [entry.id]: { ...entry, ...identity } },
+  };
+}
+
+/**
+ * The turn identity a card waits on after `turn.started`, by the same rule the
+ * host's lifecycle uses: a start that names a turn and an invocation sets
+ * both; one with no invocation (a steer) keeps the invocation it steers
+ * unless the engine opened the turn on its own.
+ */
+function nextCardTurnIdentity(
+  existing: BackgroundTaskEntry | undefined,
+  event: Extract<OrchestrationEvent, { method: 'turn.started' }>,
+): { turnId: string | undefined; invocationId: string | undefined } {
+  if (event.invocationId && event.turnId)
+    return { turnId: event.turnId, invocationId: event.invocationId };
+  if (existing?.invocationId && !isProviderTriggeredTurn(event))
+    return { turnId: existing.turnId, invocationId: existing.invocationId };
+  return { turnId: event.turnId, invocationId: undefined };
+}
+
+/**
+ * Whether a live terminal event is for the turn and invocation the card waits
+ * on. Identity, not time, decides: a delayed completion of an earlier turn
+ * never settles or relabels the card. A card with no recorded identity, and
+ * an event that names none (a process exit), take the compatible answer.
+ */
+function isCardsTerminalEvent(
+  card: BackgroundTaskEntry,
+  event: { turnId?: string; invocationId?: string; recoveryTerminal?: unknown },
+): boolean {
+  if (
+    card.turnId !== undefined &&
+    event.turnId !== undefined &&
+    event.turnId !== card.turnId
+  )
+    return false;
+  if (
+    card.invocationId !== undefined &&
+    event.turnId !== undefined &&
+    event.invocationId !== card.invocationId &&
+    !event.recoveryTerminal
+  )
+    return false;
+  return true;
 }
 
 /** `entry` with its cut-off fact set or cleared: a card never keeps an earlier reply's. */
@@ -654,6 +720,11 @@ function closeDelegate(
   atIso: string | undefined,
   outcome: BackgroundTaskState,
   cutOff = false,
+  identity?: {
+    turnId?: string;
+    invocationId?: string;
+    recoveryTerminal?: unknown;
+  },
 ): BackgroundTasksState {
   const existing = state.entries[threadId];
   const parent = state.delegateParents[threadId];
@@ -673,6 +744,7 @@ function closeDelegate(
   ) {
     return state;
   }
+  if (identity && !isCardsTerminalEvent(existing, identity)) return state;
   const endedAt = parseTime(atIso, Date.now());
   const terminalAt = parseEpochMs(atIso);
   const entries = {
@@ -741,12 +813,22 @@ export function ingestBackgroundTaskEvent(
         // limit; the session summary that follows only confirms it.
         event.method === 'turn.completed' &&
           event.finishReason === 'max-tokens',
+        // Only the turn and invocation the card waits on settles it; a
+        // process exit names none.
+        event.method === 'session.exited' ? undefined : event,
       );
     }
     case 'runtime.error':
       // An error the engine says it will retry is not the turn's end.
       if (isDeferredRetriableTurnError(event)) return state;
-      return closeDelegate(state, event.threadId, event.createdAt, 'failed');
+      return closeDelegate(
+        state,
+        event.threadId,
+        event.createdAt,
+        'failed',
+        false,
+        event,
+      );
     default:
       return state;
   }

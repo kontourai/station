@@ -1252,14 +1252,18 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         state,
         event(method, { threadId: THREAD, turnId: 't1', createdAt, ...fields }),
       );
+    // Every prior card waits on turn t1 (what `live` stamps by default), so
+    // each table row runs under the identity rule: the event is for the turn
+    // the card waits on.
+    const started = () => live(opened(), 'turn.started', { prompt: 'go' });
     const PRIORS: Record<string, () => ReturnType<typeof opened>> = {
-      running: opened,
+      running: started,
       completed: () =>
-        live(opened(), 'turn.completed', { finishReason: 'stop' }),
+        live(started(), 'turn.completed', { finishReason: 'stop' }),
       'completed cut off': () =>
-        live(opened(), 'turn.completed', { finishReason: 'max-tokens' }),
-      failed: () => live(opened(), 'runtime.error', { message: 'boom' }),
-      stopped: () => live(opened(), 'turn.aborted'),
+        live(started(), 'turn.completed', { finishReason: 'max-tokens' }),
+      failed: () => live(started(), 'runtime.error', { message: 'boom' }),
+      stopped: () => live(started(), 'turn.aborted'),
     };
     const summaryFor = (
       status: 'completed' | 'cancelled' | 'failed',
@@ -1338,9 +1342,14 @@ describe('reconcileBackgroundTasksSnapshot', () => {
 
     const liveCases = Object.keys(PRIORS).flatMap((prior) =>
       (['older', 'equal', 'newer'] as const).flatMap((order) =>
-        (['deferred retriable error', 'cancelled completion'] as const).map(
-          (fact) => [prior, fact, order] as const,
-        ),
+        (
+          [
+            'deferred retriable error',
+            'cancelled completion',
+            'completion of another turn',
+            'process-level error',
+          ] as const
+        ).map((fact) => [prior, fact, order] as const),
       ),
     );
     test.each(liveCases)('%s card + live %s, %s', (prior, fact, order) => {
@@ -1354,19 +1363,42 @@ describe('reconcileBackgroundTasksSnapshot', () => {
               { provider: 'codex', retriable: true, message: 'retrying' },
               TIMES[order],
             )
-          : live(
-              before,
-              'turn.completed',
-              { finishReason: 'cancelled' },
-              TIMES[order],
-            );
+          : fact === 'cancelled completion'
+            ? live(
+                before,
+                'turn.completed',
+                { finishReason: 'cancelled' },
+                TIMES[order],
+              )
+            : fact === 'completion of another turn'
+              ? live(
+                  before,
+                  'turn.completed',
+                  { turnId: 't0', finishReason: 'max-tokens' },
+                  TIMES[order],
+                )
+              : live(
+                  before,
+                  'runtime.error',
+                  { turnId: undefined, message: 'the engine process died' },
+                  TIMES[order],
+                );
+      // The card settles only for its own turn: a cancelled completion stops
+      // a running card, a process-level error fails a running one (the
+      // process died under it); nothing else changes anything.
       const expected =
         prior === 'running' && fact === 'cancelled completion'
           ? 'Stopped'
-          : priorLabel;
+          : prior === 'running' && fact === 'process-level error'
+            ? 'Failed'
+            : priorLabel;
       expect(label(after.entries[THREAD]!)).toBe(expected);
-      // A deferred retry changes nothing at all: the very same card.
-      if (fact === 'deferred retriable error')
+      // The facts that change nothing leave the very same card.
+      if (
+        fact === 'deferred retriable error' ||
+        fact === 'completion of another turn' ||
+        (fact === 'process-level error' && prior !== 'running')
+      )
         expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
     });
 
@@ -1380,6 +1412,91 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         expect(
           label(live(opened(), 'runtime.error', fields).entries[THREAD]!),
         ).toBe('Failed');
+    });
+
+    // A live terminal event settles a card only for the turn and invocation
+    // it waits on (the card opened by turn t2, invocation inv-2).
+    describe('live terminal event x identity, on a card waiting on t2/inv-2', () => {
+      const waiting = () =>
+        live(opened(), 'turn.started', {
+          turnId: 't2',
+          invocationId: 'inv-2',
+          prompt: 'go',
+        });
+      const EVENTS = {
+        'completed whole': [
+          'turn.completed',
+          { finishReason: 'stop' },
+          'completed',
+          false,
+        ],
+        'completed cut off': [
+          'turn.completed',
+          { finishReason: 'max-tokens' },
+          'completed',
+          true,
+        ],
+        aborted: ['turn.aborted', {}, 'stopped', false],
+        'attributed error': [
+          'runtime.error',
+          { message: 'boom' },
+          'failed',
+          false,
+        ],
+      } as const;
+      const IDENTITIES = {
+        'same turn and invocation': [
+          { turnId: 't2', invocationId: 'inv-2' },
+          true,
+        ],
+        'another turn': [{ turnId: 't1', invocationId: 'inv-2' }, false],
+        'another invocation of the same turn id': [
+          { turnId: 't2', invocationId: 'inv-1' },
+          false,
+        ],
+        'no invocation on the event': [{ turnId: 't2' }, false],
+      } as const;
+      const cases = Object.keys(EVENTS).flatMap((kind) =>
+        Object.keys(IDENTITIES).map((who) => [kind, who] as const),
+      );
+      test.each(cases)('%s from %s', (kind, who) => {
+        const [method, fields, state, cutOff] =
+          EVENTS[kind as keyof typeof EVENTS];
+        const [identity, settles] = IDENTITIES[who as keyof typeof IDENTITIES];
+        const before = waiting();
+        const after = live(before, method, { ...fields, ...identity });
+        if (settles) {
+          expect(after.entries[THREAD]).toMatchObject({ state });
+          expect(after.entries[THREAD]?.cutOff === true).toBe(cutOff);
+        } else {
+          // Not this turn's: the very same card, still running.
+          expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+          expect(after.entries[THREAD]?.state).toBe('running');
+        }
+      });
+
+      test('a steer with no invocation keeps the invocation the card waits on, and a process exit still stops it', () => {
+        let state = live(waiting(), 'turn.started', {
+          turnId: 't2',
+          inputKind: 'steer',
+          prompt: 'steer',
+        });
+        expect(state.entries[THREAD]).toMatchObject({
+          turnId: 't2',
+          invocationId: 'inv-2',
+        });
+        const late = live(state, 'turn.completed', {
+          turnId: 't2',
+          invocationId: 'inv-1',
+          finishReason: 'max-tokens',
+        });
+        expect(late.entries[THREAD]?.state).toBe('running');
+        state = ingestBackgroundTaskEvent(
+          state,
+          event('session.exited', { threadId: THREAD, createdAt: END }),
+        );
+        expect(state.entries[THREAD]?.state).toBe('stopped');
+      });
     });
 
     describe('the re-check 3 probe sequences', () => {
@@ -1495,6 +1612,72 @@ describe('reconcileBackgroundTasksSnapshot', () => {
           terminalAt: Date.parse('2026-07-29T00:08:59.000Z'),
         });
         expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      });
+
+      // Re-check 5, counterexample 1: the earlier turn's output-limit
+      // completion is delayed past the current turn's start, and both are
+      // recorded at the same millisecond. Identity, not time, says which one
+      // the card is waiting on.
+      test('a delayed completion of an earlier turn does not settle a card waiting on the current turn, even at the same millisecond', () => {
+        let state = live(opened(), 'turn.started', {
+          turnId: 't1',
+          prompt: 'a',
+        });
+        state = live(state, 'turn.started', { turnId: 't2', prompt: 'b' });
+        const stale = live(state, 'turn.completed', {
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        });
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = live(stale, 'turn.completed', {
+          turnId: 't2',
+          finishReason: 'stop',
+        });
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse(END),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        // Its summary (current whole result at the same time), applied twice.
+        for (let i = 0; i < 2; i += 1)
+          state = reconcileBackgroundTasksSnapshot(
+            state,
+            summaryFor('completed', false, END),
+          );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+        // And a store that never saw the turns reads the same result.
+        expect(
+          label(
+            reconcileBackgroundTasksSnapshot(
+              createEmptyBackgroundTasksState(),
+              summaryFor('completed', false, END),
+            ).entries[THREAD]!,
+          ),
+        ).toBe('Run finished');
+      });
+
+      // Re-check 5, counterexample 3 (the dock half; the summary half is in
+      // session-summary-cut-off-turn-scope.test.ts through SQLite).
+      test('a process-level error after a completed cut-off turn leaves its label and end', () => {
+        const done = live(
+          live(opened(), 'turn.started', { turnId: 't1', prompt: 'go' }),
+          'turn.completed',
+          { turnId: 't1', finishReason: 'max-tokens' },
+        );
+        const after = ingestBackgroundTaskEvent(
+          done,
+          event('runtime.error', {
+            threadId: THREAD,
+            message: 'the engine process died',
+            createdAt: '2026-07-29T00:06:00.000Z',
+          }),
+        );
+        expect(after.entries[THREAD]).toBe(done.entries[THREAD]);
+        expect(after.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse(END),
+        });
       });
 
       test('an engine cancellation completion reads stopped, and its equal-time cancelled snapshot confirms it', () => {

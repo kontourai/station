@@ -230,11 +230,13 @@ const SCENARIOS: Record<string, (decorate?: (row: Row) => Row) => unknown> = {
   },
 };
 
-// `terminalAt` is bookkeeping for ordering terminal facts, added after the
-// pre-contract store these expectations were frozen from; every other member
-// of a card stays exactly as it was.
-const withoutTerminalAt = (key: string, value: unknown) =>
-  key === 'terminalAt' ? undefined : value;
+// `terminalAt`, `turnId` and `invocationId` are bookkeeping for settling a
+// card by the host's own identity and order, added after the pre-contract
+// store these expectations were frozen from; every other member of a card
+// stays exactly as it was.
+const BOOKKEEPING = new Set(['terminalAt', 'turnId', 'invocationId']);
+const withoutBookkeeping = (key: string, value: unknown) =>
+  BOOKKEEPING.has(key) ? undefined : value;
 
 /** Frozen from the pre-contract store; see the file docblock. */
 const EXPECTED: Record<string, string> = {
@@ -278,7 +280,7 @@ describe('#2456 background-task cards are unchanged through the child-work rende
 
   for (const [name, run] of Object.entries(SCENARIOS)) {
     test(name, () => {
-      const actual = JSON.stringify(run(), withoutTerminalAt);
+      const actual = JSON.stringify(run(), withoutBookkeeping);
       if (process.env.CHILD_WORK_PARITY_PRINT) {
         console.log(`PARITY ${name} ${JSON.stringify(actual)}`);
       }
@@ -296,7 +298,7 @@ describe('#2456 background-task cards are unchanged through the child-work rende
     test(`${name} from a current server's childWork.asChild`, () => {
       expect(
         JSON.parse(
-          JSON.stringify(SCENARIOS[name](currentServerRow), withoutTerminalAt),
+          JSON.stringify(SCENARIOS[name](currentServerRow), withoutBookkeeping),
         ),
       ).toEqual(JSON.parse(EXPECTED[name]));
     });
