@@ -144,10 +144,12 @@ import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useWorkingChatFocus } from '../../hooks/useWorkingChatFocus';
 import {
+  admitBoundNewChatIntent,
   dockAcceptsNewChatIntent,
   type NewChatIntent,
   newChatIntentCarriesPayload,
   readNewChatIntent,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import { openingConversationLabel } from '../../lib/notificationStationOpen';
 import { projectCreationRecoveryIdentity } from '../../lib/project-onboarding-recovery';
@@ -1166,6 +1168,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -3222,7 +3228,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (!dockAcceptsNewChatIntent(intent, hasImmutableProjectScope)) return;
       // Tell the sender a dock took it, so it may hand its draft over.
       event.preventDefault();
-      requestNewChat(intent);
+      // A start held for a sign-in is bound to what the person signed in to:
+      // this dock starts it only on that same Station, else it keeps the draft.
+      requestNewChat(
+        admitBoundNewChatIntent(
+          intent,
+          requestAuthority ? stationIdentityKey(requestAuthority) : undefined,
+        ),
+      );
     };
     // station#1297: `HomeView.continueWork` / `ProjectSidebar` request focus
     // from outside the ChatDock subtree. The request used to carry only
@@ -3355,6 +3368,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     agentsLoaded,
     showSurface,
     requestNewChat,
+    requestAuthority,
   ]);
 
   const beginColdReaderOpen = useCallback(() => {
@@ -5038,6 +5052,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startSelection: newChatSelection,
                                   handoff: newChatHandoff,
                                   selectionInvalid: newChatSelectionInvalid,
+                                  startBinding: newChatBinding,
+                                  startBindingInvalid: newChatBindingInvalid,
+                                  onBoundStart: newChatBoundStart,
+                                  startRefusal: newChatStartRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,

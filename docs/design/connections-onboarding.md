@@ -598,9 +598,14 @@ and Station checks again on its own. With installed engines and none signed in,
 **Start** reads **Sign in and start**: it opens that sheet, keeps the message in the
 field, and sends it on that engine once it can run. The hint under the field says
 Station will record that engine as the default for new chats, only when none is
-stored. The held message is sent only to the connection, Station and account it
-was asked for; otherwise it stays in the field with the reason. The default is
-recorded for the engine signed in to, not for whichever verified engine comes first.
+stored. The held message is bound, when the button is pressed, to the Station the page
+was connected to (its address and credential, not "current"), the connection, the
+Agent and the default account. Home checks that once the engine is signed in
+(reading the account again, not trusting the moment the sheet finished), and the
+dock checks it again on admission and at the start; otherwise the message stays in
+the field with the reason. The default is recorded only after the dock has
+checked the start against that binding, and only for the engine signed in to; a
+cancel or a mismatch records nothing, and the reservation ends with the page.
 **Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
 

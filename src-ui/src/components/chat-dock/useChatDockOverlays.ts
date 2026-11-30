@@ -195,6 +195,12 @@ export function useChatDockOverlays({
   const [newChatHandoff, setNewChatHandoff] =
     useState<NewChatIntent['handoff']>();
   const [newChatSelectionInvalid, setNewChatSelectionInvalid] = useState(false);
+  const [newChatBinding, setNewChatBinding] =
+    useState<NewChatIntent['binding']>();
+  const [newChatBindingInvalid, setNewChatBindingInvalid] = useState(false);
+  const [newChatBoundStart, setNewChatBoundStart] =
+    useState<NewChatIntent['onBoundStart']>();
+  const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
   const [newChatRequestEpoch, setNewChatRequestEpoch] = useState(0);
   const setShowNewChatModal = useCallback(
     (
@@ -230,6 +236,12 @@ export function useChatDockOverlays({
       setNewChatSelection(open ? options?.selection : undefined);
       setNewChatHandoff(open ? options?.handoff : undefined);
       setNewChatSelectionInvalid(open && options?.selectionInvalid === true);
+      setNewChatBinding(open ? options?.binding : undefined);
+      setNewChatBoundStart(
+        open && options?.onBoundStart ? () => options.onBoundStart : undefined,
+      );
+      setNewChatBindingInvalid(open && options?.bindingInvalid === true);
+      setNewChatStartRefusal(open ? options?.startRefusal : undefined);
       if (open) {
         onReaderIntent();
         setMobileInboxOpen(false);
@@ -328,6 +340,10 @@ export function useChatDockOverlays({
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,

@@ -28,7 +28,9 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
+  type NewChatStartBinding,
   type NewChatStartSelection,
+  startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
@@ -61,11 +63,7 @@ import {
 } from '../modals/new-chat-modal-utils';
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
-import {
-  engineAgentFor,
-  resumeRefusal,
-  signInTargetFor,
-} from './first-run-sign-in';
+import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
@@ -609,8 +607,12 @@ export function HomeStartComposer({
     canChoose: Boolean(agent),
     projectSelected: Boolean(viewModel.selectedProject),
   });
-  /** Start the message in the chat dock, on `target` (the chip's Agent unless a sign-in just made another ready). */
-  const startWith = (target: typeof agent) => {
+  /**
+   * Start the message in the chat dock, on `target` (the chip's Agent unless a
+   * sign-in just made another ready). A start held for a sign-in carries what it
+   * was bound to; the dock checks it again before it starts the chat.
+   */
+  const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
     if (inFlight.current) return;
     if (projectSlug) setDockState(true);
     const sentText = prompt;
@@ -624,8 +626,21 @@ export function HomeStartComposer({
       selection: target
         ? start.startSelection(target)
         : { context: start.startSelection().context },
+      ...(bound
+        ? {
+            binding: bound,
+            // The dock reports whether it checked the start and took it: the
+            // default for new chats is recorded on its word, and only then.
+            onBoundStart: (result: 'verified' | 'refused') => {
+              if (result === 'verified') firstRun?.commitDefault(bound);
+              else firstRun?.releaseDefault();
+            },
+          }
+        : {}),
       onClosed: (outcome, dockDraft) => {
         inFlight.current = false;
+        // A bound start that ended without starting its chat records nothing.
+        if (bound && outcome === 'dismissed') firstRun?.releaseDefault();
         if (outcome === 'dismissed') {
           const returned = dockDraft ?? sentText;
           // The field moved on (or Home is gone): the dock's draft
@@ -693,7 +708,9 @@ export function HomeStartComposer({
   const finishPendingStart = firstRun?.finishPendingStart;
   const refetchFound = firstRun?.found.refetch;
   const resumeAgent = pendingStart
-    ? viewModel.flatList.find((entry) => entry.slug === pendingStart.agentSlug)
+    ? viewModel.flatList.find(
+        (entry) => entry.slug === pendingStart.binding.agentSlug,
+      )
     : undefined;
   const resumeReady =
     Boolean(resumeAgent && agentRunnability(resumeAgent).runnable) &&
@@ -707,15 +724,25 @@ export function HomeStartComposer({
   refreshSetupRef.current = refreshSetup;
   const resumeName = resumeAgent?.name ?? 'The engine';
   // What the message was to go to still has to be what it would go to: the same
-  // connection, Station and account. Otherwise it is kept and the person is told.
+  // Station (by its own identity, not "current"), connection, Agent and place to
+  // run. Otherwise it is kept and the person is told. The account is read again
+  // just before the send.
   const refusal =
     pendingStart && resumeAgent
-      ? resumeRefusal({
-          pending: pendingStart,
-          agent: resumeAgent,
-          stationNow: stationFor(resumeAgent),
+      ? startBindingRefusal(pendingStart.binding, {
+          stationKey: firstRun?.stationKey ?? '',
+          station: stationFor(resumeAgent),
+          connectionId: resumeAgent.execution?.agentConnectionId,
+          agentSlug: resumeAgent.slug,
         })
       : undefined;
+  const keepMessage = (reason: string) => {
+    firstRun?.releaseDefault();
+    setNotice({
+      text: `Signed in, but your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
+      tone: 'status',
+    });
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
   useEffect(() => {
     if (!pendingStart) return;
@@ -726,7 +753,8 @@ export function HomeStartComposer({
     look();
     const poll = setInterval(look, 2500);
     const giveUp = setTimeout(() => {
-      finishPendingStart?.(pendingStart.token, false);
+      finishPendingStart?.(pendingStart.token);
+      firstRun?.releaseDefault();
       setNotice({
         text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
         tone: 'status',
@@ -741,17 +769,30 @@ export function HomeStartComposer({
   useEffect(() => {
     if (!pendingStart) return;
     if (refusal) {
-      finishPendingStart?.(pendingStart.token, false);
-      setNotice({
-        text: `Signed in, but your message was not sent: ${refusal}. It is kept here; choose where it should go and press Start.`,
-        tone: 'status',
-      });
+      finishPendingStart?.(pendingStart.token);
+      keepMessage(refusal);
       return;
     }
     if (!resumeReady) return;
-    finishPendingStart?.(pendingStart.token);
-    // The message was emptied while signing in: nothing is left to send.
-    if (promptRef.current.trim()) startWith(resumeAgent);
+    const held = pendingStart;
+    // The account is read again here, at the send, not taken from the moment
+    // the sign-in finished: the engine must say it is signed in and chats must
+    // run on that default account.
+    finishPendingStart?.(held.token);
+    void (async () => {
+      const unverified = await firstRun?.verifyAccount(held.binding);
+      if (!mounted.current) return;
+      if (unverified) {
+        keepMessage(unverified);
+        return;
+      }
+      // The message was emptied while signing in: nothing is left to send.
+      if (!promptRef.current.trim()) {
+        firstRun?.releaseDefault();
+        return;
+      }
+      startWith(resumeAgent, held.binding);
+    })();
   }, [pendingStart, resumeReady, refusal]);
 
   // "Use …" on a row: that engine becomes the chip's choice for this message.

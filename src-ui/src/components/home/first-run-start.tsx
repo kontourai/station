@@ -9,6 +9,7 @@
  * behaves as it always did.
  */
 
+import { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import {
   createContext,
   type ReactNode,
@@ -19,7 +20,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { reserveNewChatDefault } from '../../hooks/useRecordNewChatDefault';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  commitNewChatDefault,
+  releaseNewChatDefault,
+  reserveNewChatDefault,
+} from '../../hooks/useRecordNewChatDefault';
+import {
+  type NewChatStartBinding,
+  stationIdentityKey,
+} from '../../lib/newChatIntent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { EngineAccountSignInSheet } from '../engine-sign-in/EngineAccountSignInSheet';
@@ -28,18 +38,14 @@ import type { useFoundEngines } from './FoundEngines';
 import type { FoundEngine } from './found-engines';
 
 /**
- * What the person asked for when they pressed "Sign in and start", and what
- * the sign-in then reported. The message is sent only if all of it still holds
- * once the engine is signed in: the same connection, the same Station to run on,
- * and the default account (the one just signed in) being the one chats run on.
+ * What the person asked for when they pressed "Sign in and start", fixed at that
+ * moment: the Station this page was connected to, where the message was to run,
+ * the connection and Agent, and the default account. Whatever the sign-in
+ * reports later, the message is sent only if the same still holds, checked here
+ * once the engine is signed in and again by the dock that starts it.
  */
 interface PendingStart {
-  connectionId: string;
-  agentSlug: string;
-  /** Where the message was to run when it was asked for ('current' or a Station id). */
-  station: string;
-  /** The saved account chats run on once the engine is signed in; `null` is the default account. */
-  activeProfileRef: string | null;
+  binding: NewChatStartBinding;
   token: number;
 }
 
@@ -54,7 +60,7 @@ interface FirstRunStart {
   /**
    * Open the sign-in for a found engine. With `thenStart`, the message in the
    * composer is started on that engine's Agent once the engine says it is
-   * signed in.
+   * signed in; `station` is where the message was to run.
    */
   signIn: (
     row: FoundEngine,
@@ -64,7 +70,22 @@ interface FirstRunStart {
   messageKept: boolean;
   setMessageKept: (kept: boolean) => void;
   pendingStart: PendingStart | null;
-  finishPendingStart: (token: number, sent?: boolean) => void;
+  /** The Station this page is connected to now, as the binding names it. */
+  stationKey: string | undefined;
+  finishPendingStart: (token: number) => void;
+  /**
+   * Read the engine's accounts again and say why the start must not go ahead,
+   * or `undefined` when the default account is signed in and is the account
+   * chats run on. A read that fails is a refusal.
+   */
+  verifyAccount: (binding: NewChatStartBinding) => Promise<string | undefined>;
+  /**
+   * The dock has checked the start against its binding and is about to start
+   * the chat: the engine becomes the default for new chats now, not before.
+   */
+  commitDefault: (binding: NewChatStartBinding) => void;
+  /** The start did not go to the engine signed in to: no default is recorded. */
+  releaseDefault: () => void;
   chosen: EngineChoice | null;
   chooseEngine: (row: FoundEngine) => void;
 }
@@ -91,17 +112,26 @@ export function FirstRunStartProvider({
   enabled: boolean;
   children: ReactNode;
 }) {
+  const scope = useHostRequestAuthorityScope();
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const stationKey = scope ? stationIdentityKey(scope) : undefined;
   const [signing, setSigning] = useState<{
     row: FoundEngine;
-    agentSlug?: string;
-    station?: string;
+    binding?: NewChatStartBinding;
   } | null>(null);
+  // This provider's hold on the default for new chats. It is its own, so a
+  // release that arrives late never clears another one, and it ends with the
+  // provider: nothing is left reserved behind a page that is gone.
+  const owner = useRef({}).current;
+  const release = useCallback(() => releaseNewChatDefault(owner), [owner]);
+  useEffect(() => release, [release]);
   useEffect(() => {
     if (!enabled) {
-      reserveNewChatDefault(undefined);
+      release();
       setSigning(null);
     }
-  }, [enabled]);
+  }, [enabled, release]);
   const [messageKept, setMessageKept] = useState(false);
   const [pendingStart, setPendingStart] = useState<PendingStart | null>(null);
   const [chosen, setChosen] = useState<EngineChoice | null>(null);
@@ -110,44 +140,85 @@ export function FirstRunStartProvider({
 
   const signIn = useCallback(
     (row: FoundEngine, thenStart?: { agentSlug: string; station: string }) => {
-      // The default recorded for new chats is the engine being signed in to.
-      reserveNewChatDefault(thenStart?.agentSlug);
-      setSigning({ row, ...(thenStart ?? {}) });
+      const current = scopeRef.current;
+      const binding: NewChatStartBinding | undefined =
+        thenStart && current
+          ? {
+              stationKey: stationIdentityKey(current),
+              station: thenStart.station,
+              connectionId: row.id,
+              agentSlug: thenStart.agentSlug,
+              account: 'default',
+            }
+          : undefined;
+      // The default recorded for new chats is held for the engine being signed
+      // in to: nothing is recorded until the start has been checked.
+      if (binding)
+        reserveNewChatDefault(owner, {
+          agentSlug: binding.agentSlug,
+          connectionId: binding.connectionId,
+          stationKey: binding.stationKey,
+        });
+      else release();
+      setSigning({ row, ...(binding ? { binding } : {}) });
     },
-    [],
+    [owner, release],
   );
   const closeSignIn = useCallback(() => {
-    reserveNewChatDefault(undefined);
+    release();
     setSigning(null);
-  }, []);
-  const finishPendingStart = useCallback((token: number, sent = true) => {
-    // A start that did not go to the engine signed in to gives the reservation
-    // back; one that did leaves it for the record to be made.
-    if (!sent) reserveNewChatDefault(undefined);
+  }, [release]);
+  const finishPendingStart = useCallback((token: number) => {
     setPendingStart((current) => (current?.token === token ? null : current));
+  }, []);
+  const releaseDefault = useCallback(() => release(), [release]);
+  const commitDefault = useCallback(
+    (binding: NewChatStartBinding) => {
+      // The engine is recorded as the default only for the Station the
+      // reservation was made on; the record itself is written by the hook that
+      // owns it, for exactly the engine and connection reserved.
+      const live = scopeRef.current;
+      if (live && stationIdentityKey(live) === binding.stationKey)
+        commitNewChatDefault(owner);
+      else release();
+    },
+    [owner, release],
+  );
+  const verifyAccount = useCallback(async (binding: NewChatStartBinding) => {
+    const current = scopeRef.current;
+    if (!current || stationIdentityKey(current) !== binding.stationKey)
+      return 'this page is connected to a different Station than the one you signed in on';
+    try {
+      const accounts = await fetchEngineAccounts(binding.connectionId, current);
+      const live = scopeRef.current;
+      if (!live || stationIdentityKey(live) !== binding.stationKey)
+        return 'this page is connected to a different Station than the one you signed in on';
+      const account = accounts.accounts.find((entry) => entry.ref === null);
+      if (account?.authState !== 'authenticated')
+        return 'Station could not confirm the sign-in';
+      if (accounts.activeProfileRef !== null)
+        return 'chats on this engine run on a saved account, not the one you signed in';
+      return undefined;
+    } catch {
+      return 'Station could not confirm the sign-in';
+    }
   }, []);
   const chooseEngine = useCallback((row: FoundEngine) => {
     tokens.current += 1;
     setChosen({ connectionId: row.id, token: tokens.current });
   }, []);
-  const signedIn = useCallback(
-    (account: { activeProfileRef: string | null }) => {
-      if (!signing) return;
-      refetch();
-      if (signing.agentSlug && signing.station) {
-        tokens.current += 1;
-        setPendingStart({
-          connectionId: signing.row.id,
-          agentSlug: signing.agentSlug,
-          station: signing.station,
-          activeProfileRef: account.activeProfileRef,
-          token: tokens.current,
-        });
-      }
-      setSigning(null);
-    },
-    [signing, refetch],
-  );
+  // The sign-in finished: the held message is queued against what it was bound
+  // to when the button was pressed. Nothing the sheet reports (an account, a
+  // profile) is taken from it; the account is read again before the send.
+  const signedIn = useCallback(() => {
+    if (!signing) return;
+    refetch();
+    if (signing.binding) {
+      tokens.current += 1;
+      setPendingStart({ binding: signing.binding, token: tokens.current });
+    }
+    setSigning(null);
+  }, [signing, refetch]);
 
   const value = useMemo<FirstRunStart | null>(
     () =>
@@ -158,7 +229,11 @@ export function FirstRunStartProvider({
             messageKept,
             setMessageKept,
             pendingStart,
+            stationKey,
             finishPendingStart,
+            verifyAccount,
+            commitDefault,
+            releaseDefault,
             chosen,
             chooseEngine,
           }
@@ -169,12 +244,19 @@ export function FirstRunStartProvider({
       signIn,
       messageKept,
       pendingStart,
+      stationKey,
       finishPendingStart,
+      verifyAccount,
+      commitDefault,
+      releaseDefault,
       chosen,
       chooseEngine,
     ],
   );
   const row = signing?.row;
+  // The row as the inventory shows it now: a connection that keeps its sign-in
+  // in a folder of its own is seen to be signed in here.
+  const liveRow = row ? found.rows.find((entry) => entry.id === row.id) : row;
   return (
     <FirstRunStartContext.Provider value={value}>
       {children}
@@ -185,6 +267,10 @@ export function FirstRunStartProvider({
           command={row.signIn.command}
           hostName={found.hostName}
           messageKept={messageKept}
+          signedInElsewhere={
+            liveRow?.step === 'signed-in' || liveRow?.step === 'ready'
+          }
+          recheck={found.refetch}
           onClose={closeSignIn}
           onSignedIn={signedIn}
         />
@@ -207,10 +293,7 @@ export function FirstRunStartProvider({
             </>
           }
         >
-          <EngineSignInPanel
-            connectionId={row.id}
-            onSignedIn={() => signedIn({ activeProfileRef: null })}
-          />
+          <EngineSignInPanel connectionId={row.id} onSignedIn={signedIn} />
         </Dialog>
       )}
     </FirstRunStartContext.Provider>

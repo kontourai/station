@@ -1454,7 +1454,11 @@ separate check, not a claim that this credential carries every scope.
 The engine sign-in exception admits a currently verified operator to the profile
 index, account metadata, and the account-login leaves, and the person at the
 host (the launcher's signed-in session) to the account-login and accounts leaves
-only, not the profile-management ones. A paired device needs explicit
+only, not the profile-management ones, and the handler admits that person only
+when no saved profile is addressed: a saved profile's sign-in still needs the
+operator or an explicit `engine:login` grant. One predicate decides this for the
+login routes and for the accounts read's `allowed.signIn`, so the read cannot
+advertise what a route refuses. A paired device needs explicit
 `engine:login`; agents and read-only devices are refused. Account metadata projects references, labels,
 authentication state and observed login support; it excludes paths, commands,
 environment, policy and diagnostics. Current authority is checked before private
@@ -1466,7 +1470,15 @@ are removed after every overlay) plus the credential namespace Station derives,
 and a connection that keeps a config home of its own is refused. A login is
 identified by its engine and canonical credential namespace, and by an attempt
 id the sheet makes, so a cancel is effective before the start has registered
-anything and never reaches another engine or attempt. Claude's login runs as an
+anything and never reaches another engine or attempt. The attempt is pinned, when
+it starts, to its connection, account, engine and namespace: its status, code and
+cancel use that pin and not the connection's current configuration, and editing the
+namespace settings while it is live is refused. The default account's status check
+runs from the same resolver, never the connection's saved overlay. Changing
+`useAppHome` is an ordinary connection edit that the Connections screen offers to
+a device that may operate, so it stays under `orchestration:operate`; the pin and
+the refusal while a login is live are what keep that edit from steering a running
+login. Claude's login runs as an
 owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root

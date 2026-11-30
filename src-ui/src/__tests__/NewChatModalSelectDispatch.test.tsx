@@ -1755,6 +1755,106 @@ describe('the start composer in the dock', () => {
     });
   });
 
+  describe('a start held for a sign-in is bound to what the person signed in to', () => {
+    const SCOPE = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    const BINDING = {
+      stationKey: JSON.stringify([SCOPE.apiBase, SCOPE.authorityKey]),
+      station: 'current',
+      connectionId: 'codex',
+      agentSlug: 'codex-agent',
+      account: 'default' as const,
+    };
+    const bound = (
+      binding: Partial<typeof BINDING> | undefined = {},
+      extra: Partial<ComponentProps<typeof NewChatModal>> = {},
+    ) => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(vi.fn(), {
+        startWithDefault: true,
+        initialPrompt: 'From Home',
+        startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+        startBinding: { ...BINDING, ...binding },
+        onBoundStart,
+        ...extra,
+      });
+      return { onSelect, onBoundStart };
+    };
+
+    test('a binding that still holds starts the chat once and says it was verified', async () => {
+      const { onSelect, onBoundStart } = bound();
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
+      expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('verified');
+    });
+
+    test.each([
+      [
+        'the Agent now runs on another connection',
+        { connectionId: 'another-connection' },
+        /runs on a different connection/,
+      ],
+      [
+        'the page is connected to another Station',
+        {
+          stationKey: JSON.stringify([SCOPE.apiBase, 'authority-b']),
+        },
+        /different Station than the one you signed in on/,
+      ],
+      [
+        'the message would run on another Station',
+        { station: 'env-elsewhere' },
+        /would now run on a different Station/,
+      ],
+      [
+        'the start names another Agent',
+        { agentSlug: 'assistant' },
+        /not the one this would start/,
+      ],
+    ])(
+      'nothing starts and the message is kept when %s after Home handed off',
+      async (_what, change, sentence) => {
+        const { onSelect, onBoundStart } = bound(change);
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(screen.getByText(/Your message was not sent/)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test('a binding that did not parse starts nothing and keeps the message', async () => {
+      const { onSelect } = bound(undefined, {
+        startBinding: undefined,
+        startBindingInvalid: true,
+      });
+      expect(await screen.findByText(/Your message was not sent/)).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    test('a start the dock already refused when it took the request shows the message and says why', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'From Home',
+        startRefusal: 'this page is connected to a different Station',
+      });
+      expect(
+        await screen.findByText(
+          /this page is connected to a different Station/,
+        ),
+      ).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+  });
+
   // #3350 item 1: the dock names a project the list has not loaded. The
   // start waits instead of running global with the global Model.
   test('a bound project whose list is still loading holds the chips and the start', async () => {

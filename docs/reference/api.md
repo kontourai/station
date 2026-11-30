@@ -7798,8 +7798,9 @@ selected profile. `status: unavailable` reports persistence failure without
 making the live limits unreadable. Full metadata and identity remain live only.
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
-`engine:login`, a verified operator, or the person at the host. A saved profile
-signs in under its own config home. Omit the reference to sign in the default
+`engine:login`, a verified operator, or, for the default account only, the person
+at the host (a saved profile is refused for the person at the host in the
+handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
 account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
 program Station resolves for the engine, under Station's own scrubbed
 environment plus the credential namespace Station derives (the engine's own
@@ -7807,13 +7808,26 @@ default home, or Station's app home when the connection uses it). A connection's
 saved environment overlay is never an input, and a connection that keeps a
 config home of its own is refused (409, `outcome: unsupported`); `GET
 .../accounts` marks it `login: unavailable`, `terminalSignIn: false`. A default
-account that is already signed in is refused, as a profile is. POST `{}` starts
+account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account's status with the same resolver (never the connection's saved
+environment overlay), so a connection with a config home of its own answers
+`unknown` with no status process run; it also carries `allowed.signIn`, the answer
+the login routes themselves give this caller. POST `{}` starts
 the observed provider-owned login; POST `{attemptId}` starts it as one attempt
-(8 to 64 characters of `A-Za-z0-9_-`), and `DELETE ...?attemptId=` cancels that
-attempt even before the start has registered anything: a cancelled id never
-starts a process and never stops another attempt. POST `{code}` relays a Claude
-browser code to its CLI stdin. GET projects status; DELETE without an id cancels
-the account's login. A login is identified by its engine and canonical credential
+(8 to 64 characters of `A-Za-z0-9_-`), and the attempt is pinned to the target it
+started on: connection, account, engine and credential namespace. Every later
+step that names the id (`GET ...?attemptId=`, POST `{code, attemptId}`,
+`DELETE ...?attemptId=`) goes to that pinned target and that attempt's own login,
+even if the connection was edited since, and answers `attempt: yours | other |
+none`: a login somebody else started on the same account is `other`, shown as
+running and never adopted. A cancel by id is effective even before the start has
+registered anything: a cancelled id never starts a process and never stops another
+attempt. Changing the settings that choose the namespace (`useAppHome`,
+`configHome`) while a login for that connection is running is refused (409).
+POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
+a default account's code with no live attempt of its own is refused (409). GET
+without an id projects the account's status; DELETE without an id cancels the
+account's login. A login is identified by its engine and canonical credential
 namespace. The server checks current authority before private work and
 publication. Credentials and private CLI output are never returned. Refused
 starts return a safe reason, with Codex outcomes when available.

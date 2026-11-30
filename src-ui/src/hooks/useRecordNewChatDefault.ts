@@ -22,25 +22,72 @@ let attempted = false;
 /** Test seam: a fresh page load. */
 export function resetRecordNewChatDefaultForTests() {
   attempted = false;
-  reservedSlug = undefined;
+  reservation = undefined;
 }
 
 /**
- * The Agent a person asked to sign in to and start with ("Sign in and start"),
- * while that sign-in is running. The default recorded for new chats is then that
- * Agent's, as the hint under Start promised, not whichever verified engine comes
- * first in the fixed order when several become ready together. Released when the
- * sign-in is cancelled or the start can no longer go to it, so the fixed order
- * applies again.
+ * What a person asked for with "Sign in and start": the engine they are signing
+ * in to, held while that sign-in and the start that waits on it are under way.
+ * The hint under Start promised that engine becomes the default for new chats,
+ * and only if the message really goes to it. So while a reservation stands
+ * nothing is recorded here at all (not that engine, and not whichever verified
+ * engine is first in the fixed order): the reservation's owner records the
+ * default itself, once the start has been checked against its target at the
+ * seam that owns it, or releases it and the fixed order applies again.
+ *
+ * The owner commits it once the start has been checked at the seam that owns it
+ * (the dock, against what the person signed in to). Only then does the record
+ * below write the default, and only for that engine, on that connection.
+ *
+ * It belongs to its owner: only that owner releases it, so a late release from
+ * a sign-in that has already been replaced cannot clear a newer one, and the
+ * owner releases it when it goes away.
  */
-let reservedSlug: string | undefined;
+export interface NewChatDefaultReservation {
+  agentSlug: string;
+  connectionId: string;
+  /** `stationIdentityKey` of the Station the sign-in was for. */
+  stationKey: string;
+}
+interface Reserved {
+  owner: object;
+  target: NewChatDefaultReservation;
+  committed: boolean;
+}
+let reservation: Reserved | undefined;
 const reservationListeners = new Set<() => void>();
-export function reserveNewChatDefault(slug: string | undefined) {
-  if (reservedSlug === slug) return;
-  reservedSlug = slug;
+function emitReservation() {
   for (const listener of reservationListeners) listener();
 }
-function useReservedNewChatDefault(): string | undefined {
+export function reserveNewChatDefault(
+  owner: object,
+  target: NewChatDefaultReservation,
+) {
+  reservation = { owner, target, committed: false };
+  emitReservation();
+}
+/** The start was checked and taken: the reserved engine may now be recorded. */
+export function commitNewChatDefault(owner: object) {
+  if (reservation?.owner !== owner || reservation.committed) return;
+  reservation = { ...reservation, committed: true };
+  emitReservation();
+}
+function releaseCommittedNewChatDefault() {
+  if (!reservation?.committed) return;
+  reservation = undefined;
+  emitReservation();
+}
+/** Test seam: whether a reservation is standing. */
+export function newChatDefaultReservedForTests(): boolean {
+  return reservation !== undefined;
+}
+/** Release `owner`'s reservation; one held by another owner is left alone. */
+export function releaseNewChatDefault(owner: object) {
+  if (reservation?.owner !== owner) return;
+  reservation = undefined;
+  emitReservation();
+}
+function useNewChatDefaultReservation(): Reserved | undefined {
   return useSyncExternalStore(
     (listener) => {
       reservationListeners.add(listener);
@@ -48,8 +95,8 @@ function useReservedNewChatDefault(): string | undefined {
         reservationListeners.delete(listener);
       };
     },
-    () => reservedSlug,
-    () => reservedSlug,
+    () => reservation,
+    () => reservation,
   );
 }
 
@@ -87,7 +134,7 @@ export function useRecordNewChatDefault({
     onError: (error) =>
       log.api('Failed to record the default for new chats:', error),
   });
-  const reserved = useReservedNewChatDefault();
+  const reserved = useNewChatDefaultReservation();
   const verified = (agent: AgentData) =>
     engineSignInVerified(
       engines.data?.find(
@@ -101,14 +148,19 @@ export function useRecordNewChatDefault({
     engines.data &&
     !engines.isFetching
       ? reserved
-        ? // The engine the person signed in to, once it is verified: never a
-          // different one that happened to be ready first.
-          firstSignedInEngine(
-            selectGlobalContextAgents(agents).filter(
-              (agent) => agent.slug === reserved,
-            ),
-            verified,
-          )
+        ? // A held "Sign in and start": nothing until its start has been
+          // checked, then only the engine it was for, on its own connection.
+          reserved.committed
+          ? firstSignedInEngine(
+              selectGlobalContextAgents(agents).filter(
+                (agent) =>
+                  agent.slug === reserved.target.agentSlug &&
+                  agent.execution?.agentConnectionId ===
+                    reserved.target.connectionId,
+              ),
+              verified,
+            )
+          : undefined
         : firstSignedInEngine(selectGlobalContextAgents(agents), verified)
       : undefined;
   const ready = pick ? canAgentStartChat(pick, agentConnections) : false;
@@ -116,6 +168,11 @@ export function useRecordNewChatDefault({
   useEffect(() => {
     if (!pick || !ready || attempted) return;
     attempted = true;
-    mutate({ agent: pick.slug, reason: 'first-signed-in' });
-  }, [pick, ready, mutate]);
+    const value = { agent: pick.slug, reason: 'first-signed-in' } as const;
+    // A committed reservation has done its work once the record is written (or
+    // refused); an ordinary first-signed-in record holds nothing.
+    if (reserved?.committed)
+      mutate(value, { onSettled: () => releaseCommittedNewChatDefault() });
+    else mutate(value);
+  }, [pick, ready, mutate, reserved?.committed]);
 }

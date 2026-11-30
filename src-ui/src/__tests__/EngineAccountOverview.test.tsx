@@ -523,6 +523,8 @@ async function renderSignedOutDefault(options: {
   engineLogin: boolean;
   terminalSignIn?: boolean;
   login?: 'device-code' | 'unavailable';
+  /** What the accounts read says this caller may do; absent = an older server. */
+  allowed?: boolean;
 }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -558,6 +560,9 @@ async function renderSignedOutDefault(options: {
           data: {
             engine: 'codex',
             activeProfileRef: null,
+            ...(options.allowed === undefined
+              ? {}
+              : { allowed: { signIn: options.allowed } }),
             accounts: [
               {
                 ref: null,
@@ -612,7 +617,34 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
     terminalSignIn: false,
   });
 
+  // Named by the engine, with the way forward; the host is named only when known.
   expect(
-    await screen.findByText(/keeps its sign-in in a folder of its own/),
+    await screen.findByText(
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to Codex the way this connection was set up, then choose Refresh.',
+    ),
   ).toBeTruthy();
+  expect(screen.queryByText(/keeps its sign-in/)).toBeNull();
+});
+
+test('the accounts read decides who may sign in: the person at the host with no grant sees Sign in, an older server falls back to the grant', async () => {
+  // The read says this caller may (the person at the host holds no engine:login).
+  await renderSignedOutDefault({
+    engineLogin: false,
+    allowed: true,
+  });
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(
+    screen.queryByText('Sign-in access is disabled for this device.'),
+  ).toBeNull();
+});
+
+test('a caller who may read accounts but whom the read says may not sign in is told so', async () => {
+  await renderSignedOutDefault({ engineLogin: false, allowed: false });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });

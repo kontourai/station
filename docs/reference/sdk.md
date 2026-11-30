@@ -6864,12 +6864,18 @@ selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
 keys partition API base, authority, engine connection and profile. Login retries
 are disabled and live status polls only while a login is pending. The login
-mutation's `start` and `cancel` actions take an optional `attemptId` (8 to 64
+mutation's `start`, `code` and `cancel` actions take an optional `attemptId` (8 to 64
 characters of `A-Za-z0-9_-`) naming one attempt: a cancel by id is effective
 even before the server has registered the start, and never stops another
-attempt on the same account. A `null` profile reference is the engine's default
-account (Claude Code and Codex), whose account entry also says whether the
-engine's own command signs it in (`terminalSignIn`). Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
+attempt on the same account. The mutation returns the server's answer
+(`login`, and `attempt`: `yours`, `other` or `none`), and
+`useEngineAccountAttemptQuery` reads one attempt's login by its id, so a caller
+owns an attempt only on the server's acknowledgement. `fetchEngineAccounts` reads
+the accounts once, uncached, for a check made at one moment. A `null` profile
+reference is the engine's default account (Claude Code and Codex), whose account
+entry also says whether the engine's own command signs it in (`terminalSignIn`),
+and the read carries `allowed.signIn` (optional), whether this caller may start,
+answer and cancel it. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
 `@kontourai/station-contracts/engine-accounts`. Quota queries strictly parse
 optional account/credit/model, Claude spending/breakdown/limit metadata and
 response-shape audit fields and bounded hourly allowance history on both

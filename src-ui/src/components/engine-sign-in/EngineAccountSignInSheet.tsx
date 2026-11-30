@@ -1,10 +1,13 @@
+import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
+  useEngineAccountAttemptQuery,
   useEngineAccountLoginMutation,
   useEngineAccountLoginQuery,
   useEngineAccountsQuery,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field, Input } from '@kontourai/ui/react';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -14,10 +17,14 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { AgentIcon } from '../icons/AgentIcon';
 import { ErrorState, SkeletonBlock } from '../state';
+import { providerSignInLink } from './sign-in-links';
 import './EngineAccountSignInSheet.css';
 
 /** How often the sheet asks the engine again whether it is signed in. */
 const RECHECK_MS = 4000;
+
+/** What the server says when the login a code was meant for has ended. */
+const NO_LONGER_ACCEPTING = 'This sign-in is no longer accepting a code.';
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -35,36 +42,13 @@ function sentenceFor(error: unknown): string {
     : describeStationFailure(error).body;
 }
 
-/** An https link with no credentials in it, or nothing: never a link to follow blindly. */
-function safeSignInLink(link: string | undefined): string | undefined {
-  if (!link) return undefined;
-  try {
-    const url = new URL(link);
-    return url.protocol === 'https:' && !url.username && !url.password
-      ? url.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
- * Where the sheet opens a sign-in page by itself. Only a provider's own sign-in
- * origin: the link comes from the engine's output, so anything else is left to
- * the person's explicit "Open the sign-in page" and never opens on its own.
+ * Whose sign-in this sheet is showing. The sheet owns an attempt only once the
+ * server has acknowledged the id the sheet sent (`yours`); a start that meets a
+ * login somebody else started comes back `other`, and is shown as already
+ * running, never adopted: no code field and no cancel for it.
  */
-const TRUSTED_SIGN_IN_HOSTS = new Set([
-  'claude.com',
-  'claude.ai',
-  'platform.claude.com',
-  'console.anthropic.com',
-  'auth.openai.com',
-  'chatgpt.com',
-]);
-function opensByItself(link: string | undefined): boolean {
-  const safe = safeSignInLink(link);
-  return Boolean(safe && TRUSTED_SIGN_IN_HOSTS.has(new URL(safe).hostname));
-}
+type Ack = 'yours' | 'other' | 'none';
 
 function SheetBody({
   engineId,
@@ -73,6 +57,8 @@ function SheetBody({
   hostName,
   scope,
   messageKept,
+  signedInElsewhere,
+  recheck,
   onClose,
   onSignedIn,
 }: {
@@ -82,11 +68,27 @@ function SheetBody({
   hostName: string;
   scope: ApiScope;
   messageKept: boolean;
+  signedInElsewhere: boolean;
+  recheck?: () => void;
   onClose: () => void;
   onSignedIn: (account: { activeProfileRef: string | null }) => void;
 }) {
   const accounts = useEngineAccountsQuery(engineId, scope, true);
-  const loginQuery = useEngineAccountLoginQuery(engineId, null, scope, true);
+  // What runs on the account before this sheet has started anything: a login
+  // already running there is somebody else's.
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const loginQuery = useEngineAccountLoginQuery(
+    engineId,
+    null,
+    scope,
+    attemptId === null,
+  );
+  const attemptQuery = useEngineAccountAttemptQuery(
+    engineId,
+    scope,
+    attemptId ?? '',
+    attemptId !== null,
+  );
   const mutation = useEngineAccountLoginMutation(engineId, null, scope);
   // Cancelling has a mutation of its own: it must go out even while the start
   // is still pending, and a reset of the start's must not swallow it.
@@ -94,59 +96,126 @@ function SheetBody({
   // The id of the attempt this sheet last started. A cancel by id reaches the
   // server whether or not it has registered the start yet, and never stops a
   // newer attempt.
-  const attemptId = useRef<string | null>(null);
+  const attemptRef = useRef<string | null>(null);
+  const [ack, setAck] = useState<{
+    owner: Ack;
+    login: NonNullable<typeof attemptQuery.data>['login'];
+  } | null>(null);
+  const [starting, setStarting] = useState(false);
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [failure, setFailure] = useState('');
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
-  const [startedHere, setStartedHere] = useState(false);
   const started = useRef(false);
   const done = useRef(false);
   const opened = useRef('');
 
   const account = accounts.data?.accounts.find((entry) => entry.ref === null);
-  const login = loginQuery.data;
+
+  // Whether this caller may sign in at all: the accounts read says so with the
+  // same check the login routes use. A server that does not say falls back to
+  // the grant check.
+  const serverSaysAllowed = accounts.data?.allowed?.signIn;
+  const grant = useQuery({
+    queryKey: ['engine-sign-in-authority', scope.apiBase, scope.authorityKey],
+    enabled: accounts.isSuccess && serverSaysAllowed === undefined,
+    queryFn: ({ signal }) =>
+      getAuthorityObservation(scope.apiBase, { requestScope: scope, signal }),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const allowed: boolean | undefined =
+    serverSaysAllowed ??
+    (grant.isError
+      ? // Not knowable: the route decides, and says so if it refuses.
+        true
+      : grant.data
+        ? grant.data.grant.kind === 'operator' ||
+          grant.data.grant.grantedScopes.includes('engine:login')
+        : undefined);
+
+  const polled = attemptQuery.data;
+  // After the server has acknowledged the attempt, its own answer by id is the
+  // truth about it; before that, the acknowledgement itself.
+  const login = attemptId
+    ? polled
+      ? polled.login
+      : (ack?.login ?? null)
+    : (loginQuery.data ?? null);
   const live =
     !!login &&
     ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
       login.phase,
     );
+  // Owned only on the server's say-so: its answer to the start, or its answer
+  // to a read by the id this sheet sent. Another attempt's login is `other`.
+  const owner: Ack | undefined =
+    ack?.owner === 'other' || polled?.attempt === 'other'
+      ? 'other'
+      : ack?.owner === 'yours' || polled?.attempt === 'yours'
+        ? 'yours'
+        : undefined;
+  const mine = owner === 'yours';
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
   const refetchAccounts = accounts.refetch;
-  const refetchLogin = loginQuery.refetch;
-  const signedIn = account?.authState === 'authenticated';
+  const refetchAttempt = attemptQuery.refetch;
+  const recheckRef = useRef(recheck);
+  recheckRef.current = recheck;
+  // The inventory's word counts only where the account read cannot give its own
+  // (a connection that keeps its sign-in in a folder of its own).
+  const signedIn =
+    account?.authState === 'authenticated' ||
+    (account?.authState === 'unknown' && signedInElsewhere);
 
   const cancelAttempt = (id: string) =>
     cancelling.mutateAsync({ kind: 'cancel', attemptId: id });
 
   const start = () => {
     setFailure('');
-    setStartedHere(true);
+    setCodeError('');
     const id = randomCorrelationId();
-    attemptId.current = id;
+    attemptRef.current = id;
+    setAttemptId(id);
+    setAck(null);
+    setStarting(true);
     mutation.mutate(
       { kind: 'start', attemptId: id },
       {
-        onError: (error) => setFailure(sentenceFor(error)),
+        onSuccess: (result) => {
+          if (attemptRef.current !== id) return;
+          setAck({ owner: result.attempt, login: result.login });
+        },
+        onError: (error) => {
+          if (attemptRef.current === id) setFailure(sentenceFor(error));
+        },
         onSettled: () => {
           mutation.reset();
-          void refetchLogin();
+          if (attemptRef.current !== id) return;
+          setStarting(false);
+          void refetchAttempt();
         },
       },
     );
   };
 
   // Opening the sheet is the person's go-ahead: the sign-in starts once the
-  // engine has said it is signed out and offers a login Station can run.
+  // engine has said it is signed out, offers a login Station can run and this
+  // caller may run it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: start is a fresh closure each render; the ref makes this once per open.
   useEffect(() => {
     if (started.current || !account || loginQuery.isLoading) return;
     if (account.authState !== 'unauthenticated') return;
     if (account.login === 'unavailable') return;
+    if (allowed === undefined) return;
     started.current = true;
+    if (!allowed) return;
     // A login already running was not started by this sheet: it is left alone,
     // not adopted (its code field, page and cancel belong to whoever started it).
     if (live) return;
     start();
-  }, [account, live, loginQuery.isLoading]);
+  }, [account, allowed, live, loginQuery.isLoading]);
 
   // The engine's own answer ends the wait, whichever way the person signed in
   // (this sheet's login or the command in their own terminal).
@@ -157,18 +226,24 @@ function SheetBody({
   }, [signedIn, onSignedIn, accounts.data?.activeProfileRef]);
   const phase = login?.phase;
   useEffect(() => {
-    if (phase === 'completed') void refetchAccounts();
+    if (phase === 'completed') {
+      void refetchAccounts();
+      recheckRef.current?.();
+    }
   }, [phase, refetchAccounts]);
 
   // "Station checks again on its own": the same read the sheet opened with.
   useEffect(() => {
     if (signedIn) return;
-    const timer = setInterval(() => void refetchAccounts(), RECHECK_MS);
+    const timer = setInterval(() => {
+      void refetchAccounts();
+      recheckRef.current?.();
+    }, RECHECK_MS);
     return () => clearInterval(timer);
   }, [signedIn, refetchAccounts]);
 
   const openSignInPage = (link: string | undefined) => {
-    const safe = safeSignInLink(link);
+    const safe = providerSignInLink(link);
     if (!safe) {
       setFailure('The sign-in link is not one Station can open. Start again.');
       return;
@@ -177,9 +252,10 @@ function SheetBody({
       setFailure('The sign-in page could not be opened. Try opening it again.'),
     );
   };
-  // The page the engine asks the person to approve in opens by itself, once.
+  // The page the engine asks the person to approve in opens by itself, once,
+  // for this sheet's own attempt only.
   const link =
-    startedHere && live && opensByItself(login?.verificationUri)
+    mine && live && providerSignInLink(login?.verificationUri)
       ? login?.verificationUri
       : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: openSignInPage is a fresh closure each render; the ref keeps this to one open per link.
@@ -192,12 +268,15 @@ function SheetBody({
   // The sheet going away for any reason (Cancel, the close button, Escape, the
   // page leaving first run) stops the attempt it started, unless the engine has
   // already said it is signed in. It goes out by the attempt's id, so it is
-  // effective before the start has registered anything.
+  // effective before the start has registered anything, and the server stops
+  // only the login that id started.
   const cancelOnLeave = useRef<() => void>(() => undefined);
   cancelOnLeave.current = () => {
-    const id = attemptId.current;
-    if (!id || done.current) return;
-    attemptId.current = null;
+    const id = attemptRef.current;
+    // A start that met somebody else's login started nothing: there is no
+    // attempt of this sheet's to stop, and theirs is not touched.
+    if (!id || done.current || ownerRef.current === 'other') return;
+    attemptRef.current = null;
     void cancelAttempt(id).catch(() => undefined);
   };
   useEffect(() => () => cancelOnLeave.current(), []);
@@ -209,31 +288,55 @@ function SheetBody({
 
   // Try again: the failed attempt is stopped by its id first, then a new one starts.
   const tryAgain = async () => {
-    const previous = attemptId.current;
+    const previous = attemptRef.current;
     if (previous) {
-      attemptId.current = null;
+      attemptRef.current = null;
       await cancelAttempt(previous).catch(() => undefined);
     }
     start();
   };
 
-  const asksForCode = startedHere && login?.phase === 'awaiting-code';
-  const checking = startedHere && login?.phase === 'verifying';
-  const waiting = startedHere && live;
-  const failed = startedHere && !live && login?.phase === 'failed';
-  // The engine's bare command signs in the account this sheet checks, unless the
-  // connection keeps its sign-in in a folder of its own (the server says so).
-  const commandReaches = account?.terminalSignIn !== false;
+  const asksForCode = mine && login?.phase === 'awaiting-code';
+  const checking = mine && login?.phase === 'verifying';
+  const waiting = starting || (mine && live);
+  const failed = mine && !live && login?.phase === 'failed';
+  // The engine's bare command signs in the account this sheet checks only when
+  // the server has said so. Until it has (loading, an error, an older server)
+  // no command is shown.
+  const commandReaches = account?.terminalSignIn === true;
+  const ownFolder =
+    !!account &&
+    account.terminalSignIn === false &&
+    !signedIn &&
+    !waiting &&
+    allowed !== false;
   const byHand =
     !!account &&
     account.login === 'unavailable' &&
     !signedIn &&
     !waiting &&
-    commandReaches;
-  const ownFolder = !!account && !commandReaches && !signedIn && !waiting;
-  // Somebody else's login is running (another window, or an earlier attempt
-  // that is still being stopped): this sheet waits for the engine's own answer.
-  const foreign = live && !startedHere && !signedIn;
+    !ownFolder &&
+    allowed !== false;
+  // Somebody else's login is running (another window, a start that met one, or
+  // an attempt that was taken over): this sheet waits for the engine's own answer.
+  const foreign =
+    !signedIn &&
+    !starting &&
+    (owner === 'other' || (attemptId === null && live));
+  // The login this sheet's own start was refused, or its signed-out account
+  // with nothing running: a way to start one.
+  const canStartNow =
+    !!account &&
+    allowed === true &&
+    account.authState === 'unauthenticated' &&
+    account.login !== 'unavailable' &&
+    !signedIn &&
+    !waiting &&
+    !foreign &&
+    !failed &&
+    !failure &&
+    started.current &&
+    attemptId === null;
 
   return (
     <Dialog
@@ -265,7 +368,7 @@ function SheetBody({
           <ErrorState
             variant="compact"
             title={`Station could not check ${engineName}'s sign-in`}
-            description="Try again, or sign in with the command below."
+            description="Try again."
             action={
               <Button onClick={() => void refetchAccounts()}>Retry</Button>
             }
@@ -286,11 +389,11 @@ function SheetBody({
                   <p className="engine-sign-in-sheet__waiting-title">
                     {checking
                       ? 'Checking sign-in…'
-                      : login?.phase === 'starting'
+                      : starting || login?.phase === 'starting'
                         ? 'Starting sign-in…'
                         : 'Finish signing in in your browser'}
                   </p>
-                  {!checking && login?.phase !== 'starting' && (
+                  {!checking && !starting && login?.phase !== 'starting' && (
                     <p className="engine-sign-in-sheet__waiting-text">
                       {asksForCode
                         ? `${engineName} opened its sign-in page. Approve access there, then paste the code it shows. `
@@ -299,7 +402,7 @@ function SheetBody({
                       in.
                     </p>
                   )}
-                  {login?.userCode && (
+                  {mine && login?.userCode && (
                     <p className="engine-sign-in-sheet__waiting-text">
                       Enter this code there:{' '}
                       <code className="engine-sign-in-sheet__user-code">
@@ -311,30 +414,43 @@ function SheetBody({
               </div>
             )}
             {foreign && (
-              <p className="engine-sign-in-sheet__waiting-text">
-                A sign-in for {engineName} is already running on {hostName}.
+              <p className="engine-sign-in-sheet__waiting-text" role="status">
+                A sign-in is already running for {engineName} on {hostName}.
                 This closes by itself once {engineName} says you’re signed in.
+              </p>
+            )}
+            {allowed === false && !signedIn && (
+              <p className="engine-sign-in-sheet__waiting-text">
+                Sign-in access is disabled for this device.
               </p>
             )}
             {ownFolder && (
               <p className="engine-sign-in-sheet__waiting-text">
-                {engineName} keeps its sign-in for this connection in a folder
-                of its own, so Station can’t sign it in from here.
+                {engineName} keeps this connection’s sign-in in a folder of its
+                own, so Station can’t sign it in from here. Sign in to{' '}
+                {engineName} the way this connection was set up on {hostName}.
+                This closes by itself once {engineName} says you’re signed in.
               </p>
             )}
-            {byHand && (
-              <p className="engine-sign-in-sheet__waiting-text">
-                Station can’t start {engineName}’s sign-in itself with the
-                version on {hostName}. Sign in with the command below.
-              </p>
-            )}
+            {byHand &&
+              (commandReaches ? (
+                <p className="engine-sign-in-sheet__waiting-text">
+                  Station can’t start {engineName}’s sign-in itself with the
+                  version on {hostName}. Sign in with the command below.
+                </p>
+              ) : (
+                <p className="engine-sign-in-sheet__waiting-text">
+                  Station can’t start {engineName}’s sign-in itself with the
+                  version on {hostName}.
+                </p>
+              ))}
             {(failed || failure) && (
               <ErrorState
                 variant="compact"
                 title="The sign-in did not finish"
                 description={failure || login?.reason || 'Try again.'}
                 action={
-                  account && account.login !== 'unavailable' ? (
+                  account && account.login !== 'unavailable' && allowed ? (
                     <Button
                       onClick={() => void tryAgain()}
                       pending={mutation.isPending}
@@ -345,7 +461,12 @@ function SheetBody({
                 }
               />
             )}
-            {waiting && safeSignInLink(login?.verificationUri) && (
+            {canStartNow && (
+              <Button variant="primary" onClick={start}>
+                Sign in
+              </Button>
+            )}
+            {mine && live && providerSignInLink(login?.verificationUri) && (
               <div className="engine-sign-in-sheet__links">
                 <Button
                   variant="link"
@@ -361,15 +482,25 @@ function SheetBody({
                 onSubmit={(event) => {
                   event.preventDefault();
                   const value = code.trim();
-                  if (!value || mutation.isPending) return;
+                  const id = attemptRef.current;
+                  if (!value || !id || mutation.isPending) return;
                   setCode('');
+                  setCodeError('');
                   mutation.mutate(
-                    { kind: 'code', code: value },
+                    { kind: 'code', code: value, attemptId: id },
                     {
-                      onError: (error) => setFailure(sentenceFor(error)),
+                      onError: (error) => {
+                        if (attemptRef.current !== id) return;
+                        const sentence = sentenceFor(error);
+                        // A login that has ended is a failure of the sign-in;
+                        // one still waiting is a code to paste again.
+                        if (sentence === NO_LONGER_ACCEPTING)
+                          setFailure(sentence);
+                        else setCodeError(sentence);
+                      },
                       onSettled: () => {
                         mutation.reset();
-                        void refetchLogin();
+                        void refetchAttempt();
                       },
                     },
                   );
@@ -378,13 +509,17 @@ function SheetBody({
                 <Field
                   label={`Code from ${engineName}`}
                   htmlFor="engine-sign-in-code"
+                  error={codeError || undefined}
                 >
                   <Input
                     id="engine-sign-in-code"
                     type="password"
                     autoComplete="off"
                     value={code}
-                    onChange={(event) => setCode(event.target.value)}
+                    onChange={(event) => {
+                      setCode(event.target.value);
+                      if (codeError) setCodeError('');
+                    }}
                     maxLength={2048}
                     required
                   />
@@ -449,6 +584,14 @@ export function EngineAccountSignInSheet(props: {
   hostName: string;
   /** A message waits in the composer: the footer says it is kept. */
   messageKept: boolean;
+  /**
+   * Station's connection inventory already shows this engine signed in. It is
+   * the way a connection that keeps its sign-in in a folder of its own is seen
+   * to be signed in, since that account's status is not read here.
+   */
+  signedInElsewhere?: boolean;
+  /** Read the connection inventory again; called with each re-check. */
+  recheck?: () => void;
   onClose: () => void;
   /** The engine says its default account is signed in; `activeProfileRef` is the saved account sessions run on, if any. */
   onSignedIn: (account: { activeProfileRef: string | null }) => void;
@@ -465,5 +608,8 @@ export function EngineAccountSignInSheet(props: {
         <p>Connect to this Station to sign in.</p>
       </Dialog>
     );
-  return <SheetBody {...props} scope={scope} />;
+  const { signedInElsewhere = false, ...rest } = props;
+  return (
+    <SheetBody {...rest} signedInElsewhere={signedInElsewhere} scope={scope} />
+  );
 }

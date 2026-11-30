@@ -179,9 +179,14 @@ Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
 chat reads it. A connection's saved environment is never an input; a connection
-that keeps a config home of its own is not signed in from here, and its sheet
-offers no terminal command either, since the bare command would sign in another
-account. Muse keeps its own sign-in. Station reports completion only when the
+that keeps a config home of its own is not signed in from here, its status is not
+read by running anything, and its sheet offers no terminal command either, since
+the bare command would sign in another account: it says to sign in the way the
+connection was set up and then choose Refresh. Every step of a sign-in belongs to
+the attempt that started it: a code goes to that attempt's own login, a second
+window that meets a running sign-in is told one is already running (it never
+answers or cancels it), and the sign-in page opens only at a provider's own
+sign-in address. Muse keeps its own sign-in. Station reports completion only when the
 engine confirms it, never replaces an account that is already signed in, and
 stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start

@@ -19,6 +19,7 @@ import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import { useNewChatSelectionModel } from '../hooks/useNewChatSelectionModel';
 import { trackContextAgent } from '../hooks/useRecentAgents';
 import {
+  releaseNewChatDefault,
   reserveNewChatDefault,
   resetRecordNewChatDefaultForTests,
 } from '../hooks/useRecordNewChatDefault';
@@ -327,12 +328,24 @@ describe('the default for new chats', () => {
     });
   });
 
-  test('two engines becoming ready together: the one signed in to for "Sign in and start" is recorded, not the first in the fixed order', () => {
+  const OWNER = {};
+  const RESERVATION = {
+    agentSlug: 'codex',
+    connectionId: 'codex',
+    stationKey: '["http://station.test","new-chat-default-authority"]',
+  };
+  const TWO_ENGINES = [
+    STATION,
+    engineAgent('claude', 'Claude Code', true),
+    engineAgent('codex', 'Codex', true),
+  ];
+
+  test('while a Sign in and start is held, nothing is recorded, not even the engine signed in to', () => {
     signedIn(
       engine('claude', 'Claude Code', 'signed-out'),
       engine('codex', 'Codex', 'signed-out'),
     );
-    reserveNewChatDefault('codex');
+    reserveNewChatDefault(OWNER, RESERVATION);
     const view = renderSelection([
       STATION,
       engineAgent('claude', 'Claude Code', false),
@@ -340,22 +353,12 @@ describe('the default for new chats', () => {
     ]);
     expect(state.record).not.toHaveBeenCalled();
 
-    // Both engines read as signed in on the same refresh. Claude Code is first
-    // in the fixed order, but the hint promised the engine that was signed in to.
+    // Both engines read as signed in on the same refresh. The held start has
+    // not been checked against its target yet, so no default is written, for
+    // Claude Code (first in the fixed order) or for Codex (the engine asked for).
     signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
-    view.rerender({
-      list: [
-        STATION,
-        engineAgent('claude', 'Claude Code', true),
-        engineAgent('codex', 'Codex', true),
-      ],
-    });
-
-    expect(state.record).toHaveBeenCalledTimes(1);
-    expect(state.record).toHaveBeenCalledWith({
-      agent: 'codex',
-      reason: 'first-signed-in',
-    });
+    view.rerender({ list: TWO_ENGINES });
+    expect(state.record).not.toHaveBeenCalled();
   });
 
   test('a released reservation gives the default back to the fixed order', () => {
@@ -363,26 +366,29 @@ describe('the default for new chats', () => {
       engine('claude', 'Claude Code', 'signed-out'),
       engine('codex', 'Codex', 'signed-out'),
     );
-    reserveNewChatDefault('codex');
+    reserveNewChatDefault(OWNER, RESERVATION);
     const view = renderSelection([
       STATION,
       engineAgent('claude', 'Claude Code', false),
       engineAgent('codex', 'Codex', false),
     ]);
-    // The sign-in was cancelled.
-    reserveNewChatDefault(undefined);
+    // The sign-in was cancelled, or its start was refused.
+    releaseNewChatDefault(OWNER);
     signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
-    view.rerender({
-      list: [
-        STATION,
-        engineAgent('claude', 'Claude Code', true),
-        engineAgent('codex', 'Codex', true),
-      ],
-    });
+    view.rerender({ list: TWO_ENGINES });
     expect(state.record).toHaveBeenCalledWith({
       agent: 'claude',
       reason: 'first-signed-in',
     });
+  });
+
+  test('a release by another owner does not give up a reservation that is not its own', () => {
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
+    reserveNewChatDefault(OWNER, RESERVATION);
+    // A sign-in that was replaced releases late.
+    releaseNewChatDefault({});
+    renderSelection(TWO_ENGINES);
+    expect(state.record).not.toHaveBeenCalled();
   });
 
   test('Station’s own engine is the fallback, never recorded; Claude Code is recorded once it signs in', () => {

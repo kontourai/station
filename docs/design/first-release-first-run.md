@@ -75,7 +75,7 @@ On a phone: Same order. The hint sits under the 44px Start button.
 
 ### `first-run-04` Signing in to Claude Code
 
-On a phone: A bottom sheet with a grab handle, a 44px close and a 44px Cancel.
+On a phone: A bottom sheet with a 44px close and a full-width 44px Cancel. Amended while building: the grab handle belongs to the shared sheet's drag gesture, which is still a Feature Preview (Sheet gestures). The sheet shows the handle when that preview is on, and Station never draws a handle that cannot be dragged.
 
 1. **The waiting state names what happens and closes by itself.** Delegated CLI login with status verification exists, but it is written for added profiles. Backend check: the same path signs in the default account. It also backs the "Sign in" button on the Claude Code and Codex rows of `first-run-02` (change 2). For Claude Code the waiting state also asks for the code Claude's sign-in page shows after approval. It is a masked "Code from Claude Code" field with "Finish sign-in", and the line reads "Approve access there, then paste the code it shows." Once the code is sent, the sheet reads "Checking sign-in…" and closes by itself. Codex shows its device code and needs no field. The code goes only to the engine's own login on the host, and it is never kept with the message. Amended while building: Station hands Claude Code's sign-in link to the person's browser, which may be on another device, and Claude finishes that flow only with a code pasted back. _(new screen state, backend check first; slice 1.9)_
 2. **A terminal fallback, `claude auth login`, then an automatic re-check.** There is no dead end if the browser hand-off fails. _(layout; slice 1.9)_

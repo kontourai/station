@@ -5,6 +5,7 @@ import type {
   EngineAccountUsageMetadata,
 } from '@kontourai/station-contracts/engine-accounts';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
+import { useDevicePresentation } from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   type EngineAccount,
@@ -19,6 +20,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
@@ -112,11 +114,15 @@ function AccountPage({
     intervalMs: 60_000,
     enabled: canManage,
   });
-  const accounts = useEngineAccountsQuery(
-    connectionId,
-    scope,
-    canManage || canLogin,
-  );
+  // Read for everyone: whether this caller may sign in is the answer of the
+  // read itself (the same check the login routes make), and `canLogin` is only
+  // the answer for a server that does not say.
+  const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  const signInAllowed = accounts.data?.allowed?.signIn ?? canLogin;
+  // Named as Home names it: the engine, not the company.
+  const engineName =
+    engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
+  const hostName = useDevicePresentation(scope.apiBase)?.hostName;
   const ref =
     selected === undefined ||
     !accounts.data?.accounts.some((account) => account.ref === selected)
@@ -142,19 +148,25 @@ function AccountPage({
     if (canManage) void usage.refetch();
     if (canReadActivity) void activity.refetch();
   };
-  if (!canManage && !canLogin)
+  if (accounts.isLoading)
+    return <SkeletonBlock count={3} label="Loading engine accounts" />;
+  if (!canManage && !canLogin && (accounts.isError || !accounts.data))
     return (
       <section className="engine-account-overview">
         <p>Account access is disabled for this device.</p>
       </section>
     );
-  if (accounts.isLoading)
-    return <SkeletonBlock count={3} label="Loading engine accounts" />;
   if (accounts.isError || !accounts.data)
     return (
       <section className="engine-account-overview" role="alert">
         <p>Accounts could not be loaded.</p>
         <Button onClick={() => void accounts.refetch()}>Retry</Button>
+      </section>
+    );
+  if (!canManage && !signInAllowed)
+    return (
+      <section className="engine-account-overview">
+        <p>Account access is disabled for this device.</p>
       </section>
     );
   return (
@@ -256,7 +268,9 @@ function AccountPage({
             account={account}
             connectionId={connectionId}
             scope={scope}
-            allowed={canLogin}
+            allowed={signInAllowed}
+            engineName={engineName}
+            hostName={hostName}
             onCompleted={() => {
               refresh();
               setNotice('Signed in.');
@@ -408,14 +422,21 @@ function AccountLogin({
   connectionId,
   scope,
   allowed,
+  engineName,
+  hostName,
   onCompleted,
 }: {
   account: EngineAccount;
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   allowed: boolean;
+  engineName: string;
+  hostName: string | undefined;
   onCompleted: () => void;
 }) {
+  // The default account's sign-in is addressed by the attempt that started it:
+  // a code goes to that attempt's own login, and so does a cancel.
+  const attemptId = useRef<string | undefined>(undefined);
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
   const query = useEngineAccountLoginQuery(
@@ -442,14 +463,25 @@ function AccountLogin({
       onCompleted();
     }
   }, [login, onCompleted]);
-  const act = (action: Parameters<typeof mutation.mutate>[0]) =>
-    mutation.mutate(action, {
+  const act = (action: Parameters<typeof mutation.mutate>[0]) => {
+    let sent = action;
+    if (account.ref === null) {
+      if (action.kind === 'start') {
+        attemptId.current = randomCorrelationId();
+        sent = { kind: 'start', attemptId: attemptId.current };
+      } else if (action.kind === 'code')
+        sent = { ...action, attemptId: attemptId.current };
+      else if (action.kind === 'cancel')
+        sent = { kind: 'cancel', attemptId: attemptId.current };
+    }
+    mutation.mutate(sent, {
       onError: (error) => setFailure(describeStationFailure(error).body),
       onSettled: () => {
         mutation.reset();
         void query.refetch();
       },
     });
+  };
   if (!allowed && account.ref === null && account.authState === 'authenticated')
     return null;
   if (!allowed)
@@ -478,24 +510,22 @@ function AccountLogin({
           </p>
         )}
         <ResponsiveSurfaceActions className="engine-account-overview__login-actions">
-          {login.verificationUri && (
+          {providerSignInLink(login.verificationUri) && (
             <Button
               onClick={() => {
-                try {
-                  const uri = new URL(login.verificationUri!);
-                  if (
-                    uri.protocol === 'https:' &&
-                    !uri.username &&
-                    !uri.password
-                  )
-                    void openExternalLink(uri.href).catch(() =>
-                      setFailure(
-                        'The sign-in page could not be opened. Try opening it again.',
-                      ),
-                    );
-                } catch {
-                  setFailure('The sign-in link is invalid. Start again.');
+                // Only a provider's own sign-in page, at its known entry path.
+                const link = providerSignInLink(login.verificationUri);
+                if (!link) {
+                  setFailure(
+                    'The sign-in link is not one Station can open. Start again.',
+                  );
+                  return;
                 }
+                void openExternalLink(link).catch(() =>
+                  setFailure(
+                    'The sign-in page could not be opened. Try opening it again.',
+                  ),
+                );
               }}
             >
               Open {account.login === 'browser-code' ? 'Claude' : 'OpenAI'}{' '}
@@ -592,7 +622,7 @@ function AccountLogin({
         account.authState !== 'authenticated' && (
           <small>
             {account.terminalSignIn === false
-              ? 'This connection keeps its sign-in in a folder of its own, so Station can’t sign it in from here.'
+              ? `${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to ${engineName} the way this connection was set up${hostName ? ` on ${hostName}` : ''}, then choose Refresh.`
               : 'Update the engine to enable sign-in.'}
           </small>
         )}

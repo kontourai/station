@@ -33,7 +33,10 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
-import { resetRecordNewChatDefaultForTests } from '../../../hooks/useRecordNewChatDefault';
+import {
+  newChatDefaultReservedForTests,
+  resetRecordNewChatDefaultForTests,
+} from '../../../hooks/useRecordNewChatDefault';
 import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
 
 /** The fake engine, and what Station has read of it. */
@@ -55,6 +58,8 @@ const engine = vi.hoisted(() => {
     accountsSeenSignedIn: false,
     /** The next code Claude is given is not a code: the server says so. */
     rejectCode: false,
+    /** The login ended on the host: a code is refused, and the next read says failed. */
+    codeEnded: false,
     /** The saved account chats run on, or null for the default account. */
     activeProfileRef: null as string | null,
     /** Whether the engine's bare command reaches the account the sheet checks. */
@@ -66,7 +71,28 @@ const engine = vi.hoisted(() => {
     attemptIds: [] as string[],
     cancelledAttemptIds: [] as string[],
     codes: [] as string[],
+    /** The attempt id each code was sent with. */
+    codeAttemptIds: [] as Array<string | undefined>,
     cancels: 0,
+    /** Whose login is running: an attempt id, or 'someone-else', or null. */
+    loginOwner: null as null | string,
+    /** The next start meets a login somebody else started. */
+    meetForeign: false,
+    /** What the accounts read says this caller may do; undefined = an older server. */
+    allowed: undefined as undefined | boolean,
+    /** The accounts read fails. */
+    accountsError: false,
+    /** The terminal answer the accounts read gives; undefined = not said. */
+    terminalSaid: true as undefined | boolean,
+    /** The read made just before the send fails. */
+    verifyThrows: false,
+    /** The Station this page is connected to. */
+    authorityKey: 'sign-in-and-start',
+    /** What the link the engine printed is. */
+    verificationUri:
+      'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+    /** The grant the authority observation reports. */
+    grant: { kind: 'operator' } as Record<string, unknown>,
     /** The default for new chats once Station records one. */
     /** The app config as Home reads it: read, with no default for new chats yet. */
     config: {} as undefined | Record<string, unknown>,
@@ -205,7 +231,7 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'sign-in-and-start',
+    authorityKey: engine.state.authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -241,147 +267,234 @@ vi.mock('@kontourai/station-sdk/authority-observation', () => ({
     schemaVersion: 'station.authority-observation/v1',
     environmentId: 'env-sign-in',
     principal: { kind: 'human', id: 'owner' },
-    grant: { kind: 'operator' },
+    grant: engine.state.grant,
   }),
 }));
 
 /** The engine's own login for its default account, as the routes answer it. */
-vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  useEngineAccountsQuery: () => {
-    useEngineVersion();
-    return {
-      data: {
-        engine: 'claude',
-        activeProfileRef: engine.state.activeProfileRef,
-        accounts: [
-          {
-            ref: null,
-            label: 'Default account',
-            // What the last read said. The sheet's own re-check is what reads
-            // the engine again: nothing here publishes a sign-in by itself.
-            authState: engine.state.accountsSeenSignedIn
-              ? 'authenticated'
-              : 'unauthenticated',
-            login: engine.state.mechanism,
-            terminalSignIn: engine.state.terminalSignIn,
-          },
-        ],
+vi.mock('@kontourai/station-sdk/engine-accounts', () => {
+  const accountsBody = (signedIn: boolean) => ({
+    engine: 'claude',
+    activeProfileRef: engine.state.activeProfileRef,
+    ...(engine.state.allowed === undefined
+      ? {}
+      : { allowed: { signIn: engine.state.allowed } }),
+    accounts: [
+      {
+        ref: null,
+        label: 'Default account',
+        authState: signedIn ? 'authenticated' : 'unauthenticated',
+        login: engine.state.mechanism,
+        ...(engine.state.terminalSaid === undefined
+          ? {}
+          : { terminalSignIn: engine.state.terminalSaid }),
       },
-      isLoading: false,
-      isError: false,
-      refetch: async () => {
-        engine.state.accountsSeenSignedIn = engine.state.signedIn;
-        engine.emit();
-        return {};
-      },
-    };
-  },
-  useEngineAccountUsageQuery: () => ({ data: undefined }),
-  useEngineAccountLoginQuery: () => {
-    useEngineVersion();
-    return {
-      data: engine.state.login,
-      isLoading: false,
-      isError: false,
-      refetch: async () => ({}),
-    };
-  },
-  useEngineAccountLoginMutation: () => {
-    const run = async (
-      action:
-        | { kind: 'start'; attemptId?: string }
-        | { kind: 'code'; code: string }
-        | { kind: 'cancel'; attemptId?: string },
-    ) => {
-      if (action.kind === 'start') {
-        if (action.attemptId) engine.state.attemptIds.push(action.attemptId);
-        // The request is on its way: nothing is registered until it settles.
-        if (engine.state.holdStart) await engine.state.holdStart;
-        // A start whose attempt was cancelled meanwhile never starts anything.
-        if (
-          action.attemptId &&
-          engine.state.cancelledAttemptIds.includes(action.attemptId)
-        )
-          return;
-      }
-      if (action.kind === 'start' && engine.state.failNext) {
-        engine.state.starts += 1;
-        engine.state.failNext = false;
+    ],
+  });
+  const isLive = (login: Record<string, unknown> | null) =>
+    !!login &&
+    ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
+      String(login.phase),
+    );
+  const ownerOf = (attemptId: string) =>
+    engine.state.loginOwner === attemptId
+      ? 'yours'
+      : isLive(engine.state.login)
+        ? 'other'
+        : 'none';
+  type Action =
+    | { kind: 'start'; attemptId?: string }
+    | { kind: 'code'; code: string; attemptId?: string }
+    | { kind: 'cancel'; attemptId?: string };
+  const run = async (action: Action) => {
+    if (action.kind === 'start') {
+      if (action.attemptId) engine.state.attemptIds.push(action.attemptId);
+      // The request is on its way: nothing is registered until it settles.
+      if (engine.state.holdStart) await engine.state.holdStart;
+      // A start whose attempt was cancelled meanwhile never starts anything.
+      if (
+        action.attemptId &&
+        engine.state.cancelledAttemptIds.includes(action.attemptId)
+      )
+        return { login: null, attempt: 'none' };
+      if (engine.state.meetForeign) {
+        engine.state.meetForeign = false;
+        engine.state.loginOwner = 'someone-else';
         engine.state.login = {
           engine: 'claude',
           mechanism: 'browser-code',
-          phase: 'failed',
-          reason: 'Sign-in did not complete. Start again.',
+          phase: 'awaiting-code',
+          verificationUri: engine.state.verificationUri,
         };
-      } else if (action.kind === 'start') {
-        engine.state.starts += 1;
-        engine.state.login =
-          engine.state.mechanism === 'device-code'
-            ? {
-                engine: 'codex',
-                mechanism: 'device-code',
-                phase: 'awaiting-approval',
-                verificationUri: 'https://auth.example.com/device',
-                userCode: 'ABCD-1234',
-              }
-            : {
-                engine: 'claude',
-                mechanism: 'browser-code',
-                phase: 'awaiting-code',
-                verificationUri:
-                  'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
-              };
-      } else if (action.kind === 'code' && engine.state.rejectCode) {
+        engine.emit();
+        return { login: engine.state.login, attempt: 'other' };
+      }
+    }
+    if (action.kind === 'start' && engine.state.failNext) {
+      engine.state.starts += 1;
+      engine.state.failNext = false;
+      engine.state.loginOwner = action.attemptId ?? null;
+      engine.state.login = {
+        engine: 'claude',
+        mechanism: 'browser-code',
+        phase: 'failed',
+        reason: 'Sign-in did not complete. Start again.',
+      };
+    } else if (action.kind === 'start') {
+      engine.state.starts += 1;
+      engine.state.loginOwner = action.attemptId ?? null;
+      engine.state.login =
+        engine.state.mechanism === 'device-code'
+          ? {
+              engine: 'codex',
+              mechanism: 'device-code',
+              phase: 'awaiting-approval',
+              verificationUri: 'https://auth.openai.com/codex/device',
+              userCode: 'ABCD-1234',
+            }
+          : {
+              engine: 'claude',
+              mechanism: 'browser-code',
+              phase: 'awaiting-code',
+              verificationUri: engine.state.verificationUri,
+            };
+    } else if (action.kind === 'code') {
+      engine.state.codeAttemptIds.push(action.attemptId);
+      // A code goes to the login of the attempt that is waiting for it.
+      if (
+        !action.attemptId ||
+        engine.state.loginOwner !== action.attemptId ||
+        !isLive(engine.state.login) ||
+        engine.state.codeEnded
+      ) {
+        if (engine.state.codeEnded)
+          engine.state.login = {
+            engine: 'claude',
+            mechanism: 'browser-code',
+            phase: 'failed',
+            reason: 'Claude Code stopped before it said you’re signed in.',
+          };
+        engine.state.codeEnded = false;
+        engine.emit();
+        throw new Error('This sign-in is no longer accepting a code.');
+      }
+      if (engine.state.rejectCode)
         // The route's own sentence, raised as a plain error as the SDK raises it.
         throw new Error('Paste the code shown by Claude.');
-      } else if (action.kind === 'code') {
-        engine.state.codes.push(action.code);
-        // The CLI exits and its status now says signed in.
-        engine.state.signedIn = true;
-        engine.state.login = {
-          engine: 'claude',
-          mechanism: 'browser-code',
-          phase: 'completed',
-        };
-      } else {
-        engine.state.cancels += 1;
-        if (action.attemptId)
-          engine.state.cancelledAttemptIds.push(action.attemptId);
+      engine.state.codes.push(action.code);
+      // The CLI exits and its status now says signed in.
+      engine.state.signedIn = true;
+      engine.state.login = {
+        engine: 'claude',
+        mechanism: 'browser-code',
+        phase: 'completed',
+      };
+    } else {
+      engine.state.cancels += 1;
+      if (action.attemptId)
+        engine.state.cancelledAttemptIds.push(action.attemptId);
+      // Only the login that attempt started is stopped.
+      if (!action.attemptId || engine.state.loginOwner === action.attemptId) {
         engine.state.login = {
           engine: 'claude',
           mechanism: 'browser-code',
           phase: 'cancelled',
         };
       }
-      engine.emit();
-    };
+    }
+    engine.emit();
     return {
+      login: engine.state.login,
+      attempt:
+        action.kind === 'start' && action.attemptId
+          ? ownerOf(action.attemptId)
+          : 'none',
+    };
+  };
+  return {
+    fetchEngineAccounts: async () => {
+      if (engine.state.verifyThrows) throw new Error('read failed');
+      return accountsBody(engine.state.signedIn);
+    },
+    useEngineAccountsQuery: () => {
+      useEngineVersion();
+      return {
+        // What the last read said. The sheet's own re-check is what reads the
+        // engine again: nothing here publishes a sign-in by itself.
+        data: engine.state.accountsError
+          ? undefined
+          : accountsBody(engine.state.accountsSeenSignedIn),
+        isLoading: false,
+        isError: engine.state.accountsError,
+        isSuccess: !engine.state.accountsError,
+        refetch: async () => {
+          engine.state.accountsSeenSignedIn = engine.state.signedIn;
+          engine.emit();
+          return {};
+        },
+      };
+    },
+    useEngineAccountUsageQuery: () => ({ data: undefined }),
+    useEngineAccountLoginQuery: (
+      _id: string,
+      _ref: string | null,
+      _scope: unknown,
+      enabled: boolean,
+    ) => {
+      useEngineVersion();
+      return {
+        data: enabled ? engine.state.login : undefined,
+        isLoading: false,
+        isError: false,
+        refetch: async () => ({}),
+      };
+    },
+    useEngineAccountAttemptQuery: (
+      _id: string,
+      _scope: unknown,
+      attemptId: string,
+      enabled: boolean,
+    ) => {
+      useEngineVersion();
+      return {
+        data: enabled
+          ? { login: engine.state.login, attempt: ownerOf(attemptId) }
+          : undefined,
+        isLoading: false,
+        isError: false,
+        refetch: async () => ({}),
+      };
+    },
+    useEngineAccountLoginMutation: () => ({
       isPending: false,
       reset: () => undefined,
       mutateAsync: run,
       mutate: (
-        action:
-          | { kind: 'start'; attemptId?: string }
-          | { kind: 'code'; code: string }
-          | { kind: 'cancel'; attemptId?: string },
+        action: Action,
         options?: {
+          onSuccess?: (result: unknown) => void;
           onSettled?: () => void;
           onError?: (error: unknown) => void;
         },
       ) => {
         void run(action)
+          .then((result) => options?.onSuccess?.(result))
           .catch((error: unknown) => options?.onError?.(error))
           .then(() => options?.onSettled?.());
       },
-    };
-  },
-}));
+    }),
+  };
+});
 
 vi.mock('@kontourai/station-sdk', () => ({
   useNewChatDefaultCapability: () => ({ data: true }),
   useRecordNewChatDefaultMutation: () => ({
-    mutate: (value: { agent: string; reason: string }) => {
+    mutate: (
+      value: { agent: string; reason: string },
+      options?: { onSettled?: () => void },
+    ) => {
       engine.state.recorded.push(value);
+      queueMicrotask(() => options?.onSettled?.());
       engine.state.config = { ...engine.state.config, newChatDefault: value };
       engine.emit();
     },
@@ -505,9 +618,18 @@ function FirstRunHome() {
 
 /** The dock, as ChatDock is: it takes the intent a start dispatches. */
 const intents: Array<CustomEvent> = [];
+/** What the stand-in dock does with a bound start it takes. */
+const dockDecides = {
+  result: 'verified' as 'verified' | 'refused',
+  /** What had been recorded as the default when the dock decided. */
+  recordedAtDecision: [] as Array<{ agent: string; reason: string }>,
+};
 const dock = (event: Event) => {
   event.preventDefault();
   intents.push(event as CustomEvent);
+  const detail = (event as CustomEvent).detail;
+  dockDecides.recordedAtDecision = [...engine.state.recorded];
+  detail.onBoundStart?.(dockDecides.result);
 };
 
 function renderHome() {
@@ -557,7 +679,19 @@ beforeEach(() => {
     attemptIds: [],
     cancelledAttemptIds: [],
     codes: [],
+    codeAttemptIds: [],
+    codeEnded: false,
     cancels: 0,
+    loginOwner: null,
+    meetForeign: false,
+    allowed: undefined,
+    accountsError: false,
+    terminalSaid: true,
+    verifyThrows: false,
+    authorityKey: 'sign-in-and-start',
+    verificationUri:
+      'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+    grant: { kind: 'operator' },
     config: {},
     recorded: [],
     opened: [],
@@ -565,6 +699,8 @@ beforeEach(() => {
   });
   withOpenCode.on = false;
   intents.length = 0;
+  dockDecides.result = 'verified';
+  dockDecides.recordedAtDecision = [];
   window.addEventListener('station:open-new-chat', dock);
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -755,7 +891,7 @@ describe('Sign in and start', () => {
 });
 
 describe('A code Claude rejects', () => {
-  test('shows the server’s own sentence under "The sign-in did not finish" with Try again, and keeps the message', async () => {
+  test('shows the server’s sentence on the code field, with no Try again, and keeps the field for another paste', async () => {
     engine.state.rejectCode = true;
     renderHome();
     fireEvent.change(message(), { target: { value: DRAFT } });
@@ -776,12 +912,16 @@ describe('A code Claude rejects', () => {
       within(sheet).getByRole('button', { name: 'Finish sign-in' }),
     );
 
+    // The sentence is the field's own error; the login is still waiting.
     expect(
       await within(sheet).findByText('Paste the code shown by Claude.'),
     ).toBeTruthy();
-    expect(within(sheet).getByText('The sign-in did not finish')).toBeTruthy();
+    expect(within(sheet).queryByText('The sign-in did not finish')).toBeNull();
     expect(
-      within(sheet).getByRole('button', { name: 'Try again' }),
+      within(sheet).queryByRole('button', { name: 'Try again' }),
+    ).toBeNull();
+    expect(
+      within(sheet).getByText('Finish signing in in your browser'),
     ).toBeTruthy();
     // Cleared when sent: the rejected code is not left in the field, and the
     // draft is untouched.
@@ -789,6 +929,45 @@ describe('A code Claude rejects', () => {
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
     expect(engine.state.codes).toEqual([]);
     expect(intents).toHaveLength(0);
+
+    // Editing the field clears the error, and another paste goes through.
+    engine.state.rejectCode = false;
+    fireEvent.change(field, { target: { value: 'AUTH#STATE' } });
+    expect(
+      within(sheet).queryByText('Paste the code shown by Claude.'),
+    ).toBeNull();
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+    await waitFor(() => expect(engine.state.codes).toEqual(['AUTH#STATE']));
+  });
+
+  test('a login that has ended says "The sign-in did not finish", with Try again', async () => {
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    const field = await within(sheet).findByLabelText(/Code from Claude Code/);
+    // The login ended on the host before this sheet had heard: the server's
+    // own refusal when the code arrives, and the next read says it failed.
+    engine.state.codeEnded = true;
+    fireEvent.change(field, { target: { value: 'AUTH#STATE' } });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+    expect(
+      await within(sheet).findByText('The sign-in did not finish'),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByText('This sign-in is no longer accepting a code.'),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByRole('button', { name: 'Try again' }),
+    ).toBeTruthy();
   });
 });
 
@@ -821,7 +1000,7 @@ describe('Cancelling and binding', () => {
 
     // The start that was on its way never started a login, and the draft stays.
     expect(engine.state.starts).toBe(0);
-    expect(engine.state.login).toMatchObject({ phase: 'cancelled' });
+    expect(engine.state.login).toBeNull();
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
   });
@@ -879,16 +1058,239 @@ describe('Cancelling and binding', () => {
 
   test('a connection with a sign-in folder of its own gets no terminal command, since it would sign in another account', async () => {
     engine.state.mechanism = 'unavailable';
-    engine.state.terminalSignIn = false;
+    engine.state.terminalSaid = false;
     const sheet = await openSheet();
 
     expect(
       within(sheet).getByText(
-        /keeps its sign-in for this connection in a folder/,
+        'Claude Code keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to Claude Code the way this connection was set up on Studio Mac. This closes by itself once Claude Code says you’re signed in.',
       ),
     ).toBeTruthy();
     expect(within(sheet).queryByText('claude auth login')).toBeNull();
     expect(within(sheet).queryByText(/Prefer your own terminal/)).toBeNull();
+  });
+});
+
+describe('Every step is bound to the attempt and what was asked for', () => {
+  const openSheet = async () => {
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    return screen.findByRole('dialog', { name: /Sign in to Claude Code/ });
+  };
+  const pasteCode = async (sheet: HTMLElement) => {
+    fireEvent.change(
+      await within(sheet).findByLabelText(/Code from Claude Code/),
+      {
+        target: { value: 'AUTH#STATE' },
+      },
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+  };
+
+  test('the code goes to the attempt this sheet started, by its id', async () => {
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(engine.state.codes).toHaveLength(1));
+    expect(engine.state.attemptIds).toHaveLength(1);
+    expect(engine.state.codeAttemptIds).toEqual(engine.state.attemptIds);
+  });
+
+  test('a start that meets a sign-in somebody else started says one is already running, with no code field and nothing of theirs cancelled', async () => {
+    engine.state.meetForeign = true;
+    const sheet = await openSheet();
+
+    expect(
+      await within(sheet).findByText(
+        /A sign-in is already running for Claude Code on Studio Mac/,
+      ),
+    ).toBeTruthy();
+    expect(within(sheet).queryByLabelText(/Code from Claude Code/)).toBeNull();
+    expect(
+      within(sheet).queryByText('Finish signing in in your browser'),
+    ).toBeNull();
+    // Their page is not opened for them either.
+    expect(engine.state.opened).toEqual([]);
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    // Closing sends no cancel, and their login is still running.
+    expect(engine.state.cancels).toBe(0);
+    expect(engine.state.login).toMatchObject({ phase: 'awaiting-code' });
+    expect(intents).toHaveLength(0);
+  });
+
+  test('"Starting sign-in…" shows while the start is on its way', async () => {
+    engine.state.holdStart = new Promise<void>(() => undefined);
+    const sheet = await openSheet();
+    expect(await within(sheet).findByText('Starting sign-in…')).toBeTruthy();
+    expect(within(sheet).queryByLabelText(/Code from Claude Code/)).toBeNull();
+  });
+
+  test('a caller who may not sign in is told so and nothing is started; the command stays', async () => {
+    engine.state.allowed = false;
+    const sheet = await openSheet();
+    expect(
+      await within(sheet).findByText(
+        'Sign-in access is disabled for this device.',
+      ),
+    ).toBeTruthy();
+    expect(engine.state.starts).toBe(0);
+    expect(engine.state.attemptIds).toEqual([]);
+    expect(within(sheet).getByText('claude auth login')).toBeTruthy();
+  });
+
+  test('with no say from the server, the grant decides: a device without engine:login starts nothing', async () => {
+    engine.state.allowed = undefined;
+    engine.state.grant = {
+      kind: 'device',
+      grantedScopes: ['orchestration:read'],
+    };
+    const sheet = await openSheet();
+    expect(
+      await within(sheet).findByText(
+        'Sign-in access is disabled for this device.',
+      ),
+    ).toBeTruthy();
+    expect(engine.state.starts).toBe(0);
+  });
+
+  test('no terminal command is shown until the server has said the command reaches this account', async () => {
+    engine.state.terminalSaid = undefined;
+    const sheet = await openSheet();
+    await within(sheet).findByText('Finish signing in in your browser');
+    expect(within(sheet).queryByText('claude auth login')).toBeNull();
+    expect(within(sheet).queryByText(/Prefer your own terminal/)).toBeNull();
+  });
+
+  test('when the accounts read fails there is a retry and no command to run', async () => {
+    engine.state.accountsError = true;
+    const sheet = await openSheet();
+    expect(
+      await within(sheet).findByText(
+        /Station could not check Claude Code's sign-in/,
+      ),
+    ).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(within(sheet).queryByText('claude auth login')).toBeNull();
+    expect(within(sheet).queryByText(/below/)).toBeNull();
+  });
+
+  test.each([
+    [
+      'another host that merely starts with a provider name',
+      'https://claude.com.evil.example/oauth/authorize',
+    ],
+    [
+      'the provider origin on another port',
+      'https://claude.com:8443/oauth/authorize',
+    ],
+    [
+      'the provider origin at a path that is not a sign-in entry',
+      'https://claude.com/settings',
+    ],
+    ['plain http', 'http://claude.com/oauth/authorize'],
+  ])('a link to %s is neither opened nor offered', async (_name, uri) => {
+    engine.state.verificationUri = uri;
+    const sheet = await openSheet();
+    await within(sheet).findByText('Finish signing in in your browser');
+    expect(engine.state.opened).toEqual([]);
+    expect(
+      within(sheet).queryByRole('button', {
+        name: 'Open the sign-in page again',
+      }),
+    ).toBeNull();
+  });
+
+  test('the engine’s own device page opens at its entry path', async () => {
+    engine.state.mechanism = 'device-code';
+    const sheet = await openSheet();
+    await within(sheet).findByText('ABCD-1234');
+    expect(engine.state.opened).toEqual([
+      'https://auth.openai.com/codex/device',
+    ]);
+  });
+
+  test('a message is not sent when the page is connected to another Station by the time the engine says it is signed in', async () => {
+    const sheet = await openSheet();
+    await within(sheet).findByLabelText(/Code from Claude Code/);
+    // "current" means whichever Station the page talks to: it is another one now.
+    engine.state.authorityKey = 'another-station';
+    engine.emit();
+    await pasteCode(sheet);
+
+    await screen.findByText(
+      /your message was not sent: this page is connected to a different Station/,
+    );
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    // The held start gave the default back: nothing waits on it any more.
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('the account is read again at the send: a read that fails keeps the message', async () => {
+    const sheet = await openSheet();
+    await within(sheet).findByLabelText(/Code from Claude Code/);
+    engine.state.verifyThrows = true;
+    await pasteCode(sheet);
+
+    await screen.findByText(
+      /your message was not sent: Station could not confirm the sign-in/,
+    );
+    expect(intents).toHaveLength(0);
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('the start carries what it was bound to, and nothing is recorded before the dock has checked it', async () => {
+    const sheet = await openSheet();
+    // Held while the sign-in runs: nothing is recorded yet.
+    expect(newChatDefaultReservedForTests()).toBe(true);
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    expect(intents[0].detail.binding).toEqual({
+      stationKey: JSON.stringify(['http://station.test', 'sign-in-and-start']),
+      station: 'current',
+      connectionId: 'claude',
+      agentSlug: 'claude',
+      account: 'default',
+    });
+    // Nothing had been recorded when the dock decided, though the engine was
+    // already signed in; the dock said it checked and took the start, and now it is.
+    expect(dockDecides.recordedAtDecision).toEqual([]);
+    expect(engine.state.recorded).toEqual([
+      { agent: 'claude', reason: 'first-signed-in' },
+    ]);
+    await waitFor(() => expect(newChatDefaultReservedForTests()).toBe(false));
+  });
+
+  test('a start the dock refuses records no default and gives the reservation back', async () => {
+    dockDecides.result = 'refused';
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    // Still nothing recorded when the dock refused; the reservation is given
+    // back and the ordinary first-signed-in rule is all that is left.
+    expect(dockDecides.recordedAtDecision).toEqual([]);
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('Cancel gives the reservation back, and so does leaving Home', async () => {
+    const sheet = await openSheet();
+    expect(newChatDefaultReservedForTests()).toBe(true);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(newChatDefaultReservedForTests()).toBe(false);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    await screen.findByRole('dialog', { name: /Sign in to Claude Code/ });
+    expect(newChatDefaultReservedForTests()).toBe(true);
+    cleanup();
+    expect(newChatDefaultReservedForTests()).toBe(false);
   });
 });
 

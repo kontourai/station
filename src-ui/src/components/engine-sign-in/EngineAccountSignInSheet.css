@@ -77,14 +77,14 @@
 }
 
 /* A phone: the shared sheet geometry (the surface's data-sheet), docked to the
-   bottom edge with a full-width footer. */
+   bottom edge with a full-width footer. The height is the shared dialog's own
+   (`.station-dialog`), not a value of this sheet's. */
 .engine-sign-in-sheet__overlay[data-sheet] {
   align-items: flex-end;
   padding: 0;
 }
 .engine-sign-in-sheet__overlay[data-sheet] .station-dialog {
   width: 100%;
-  max-height: min(92dvh, 720px);
   border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
 }
 .engine-sign-in-sheet__overlay[data-sheet] .station-dialog__footer {
