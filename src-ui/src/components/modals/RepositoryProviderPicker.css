@@ -7,9 +7,11 @@
   min-inline-size: 0;
 }
 
-.repository-provider-picker__label {
+/* The text is the shared `editor-label`; this only lays it out in the row of
+   chips (its bottom margin would lift it off their centre line). */
+.repository-provider-picker > .repository-provider-picker__label {
+  margin-block-end: 0;
   margin-inline-end: auto;
-  color: var(--k-text);
   white-space: nowrap;
 }
 

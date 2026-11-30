@@ -180,8 +180,10 @@
 .path-autocomplete__browse-btn--labelled {
   color: var(--k-text);
   background: var(--bg-primary);
+  /* Beside the secondary buttons, so the same border and type size. */
+  border-color: var(--k-line-strong);
   inline-size: auto;
   min-block-size: 44px;
   padding-inline: var(--k-space-4);
-  font-size: var(--k-text-sm);
+  font-size: var(--k-text-md);
 }

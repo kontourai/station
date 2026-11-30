@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: var(--k-space-5);
   background: var(--overlay-modal);
 }
 
@@ -16,7 +16,6 @@
 }
 .new-project-modal__intents legend {
   margin-bottom: var(--k-space-3);
-  font-weight: 600;
 }
 .new-project-modal__intent-grid {
   display: grid;
@@ -24,14 +23,26 @@
   gap: var(--k-space-3);
 }
 .new-project-modal__intent {
-  display: flex;
-  gap: var(--k-space-2);
-  align-items: flex-start;
+  position: relative;
+  /* Icon and title on the first row, the description under both at the
+     tile's full width. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon title"
+    "description description";
+  align-items: center;
+  column-gap: var(--k-space-2);
+  row-gap: var(--k-space-1);
   padding: var(--k-space-3);
   min-height: 44px;
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   cursor: pointer;
+}
+/* The title and the description are the tile's grid items. */
+.new-project-modal__intent > span {
+  display: contents;
 }
 .new-project-modal__intent:has(input:checked) {
   border-color: var(--k-action);
@@ -48,24 +59,22 @@
   opacity: 0;
   cursor: pointer;
 }
-.new-project-modal__intent {
-  position: relative;
-}
 .new-project-modal__intent-icon {
-  flex: none;
+  grid-area: icon;
   inline-size: var(--k-space-5);
   block-size: var(--k-space-5);
 }
 .new-project-modal__intent:focus-within {
   outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
+  /* Inside the tile: the scrollport would clip the outer edge. */
+  outline-offset: -2px;
 }
-.new-project-modal__intent strong,
-.new-project-modal__intent small {
-  display: block;
+.new-project-modal__intent strong {
+  grid-area: title;
+  min-inline-size: 0;
 }
 .new-project-modal__intent small {
-  margin-top: var(--k-space-1);
+  grid-area: description;
   color: var(--k-text-muted);
 }
 
@@ -95,23 +104,22 @@
   display: flex;
   flex-shrink: 0;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--k-space-4);
   margin-bottom: var(--k-space-3);
 }
 
 .new-project-modal__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1.65rem;
+  font-size: var(--k-text-xl);
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
 .new-project-modal__subtitle {
-  margin: 0.55rem 0 0;
-  max-width: 42rem;
+  margin: var(--k-space-2) 0 0;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--k-text-md);
   line-height: 1.55;
 }
 
@@ -152,25 +160,13 @@
 .new-project-modal__recovery {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.88rem;
-}
-
-.new-project-modal__working-dir-input {
-  min-height: 3.2rem;
-  padding: 0.95rem 1rem;
-  font-size: 0.98rem;
-  border-radius: 12px;
-  background: color-mix(
-    in srgb,
-    var(--bg-primary) 88%,
-    var(--surface-lift) 12%
-  );
+  font-size: var(--k-text-md);
 }
 
 .new-project-modal__identity-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--k-space-3);
 }
 
 .new-project-modal__identity-icon {
@@ -193,36 +189,36 @@
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.25rem;
-  padding-top: 0.75rem;
+  gap: var(--k-space-3);
+  margin-top: var(--k-space-1);
+  padding-top: var(--k-space-3);
   border-top: 1px solid var(--border-primary);
   background: var(--bg-primary);
 }
 
 .new-project-modal__error {
-  padding: 0.9rem 1rem;
+  padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--error-border);
   border-radius: 12px;
   background: var(--error-bg);
   color: var(--error-text);
-  font-size: 0.88rem;
+  font-size: var(--k-text-md);
 }
 
 /* Field-level refusal (4-HOME-007/008): sits under the input it belongs to,
    not in the form-wide error block, so the message names the field. */
 .new-project-modal__field-error {
-  margin: 0.35rem 0 0;
+  margin: var(--k-space-1) 0 0;
   color: var(--error-text);
-  font-size: 0.82rem;
+  font-size: var(--k-text-sm);
 }
 
 /* The cached duplicate suspicion (4-HOME-007 review): a warning the user can
    proceed past, not the red refusal above. */
 .new-project-modal__field-advisory {
-  margin: 0.35rem 0 0;
+  margin: var(--k-space-1) 0 0;
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--k-text-sm);
 }
 
 @media (max-width: 780px) {
@@ -239,7 +235,7 @@
     max-height: calc(100% - 2.5rem) !important;
     min-height: 0;
     overflow: hidden;
-    padding: 1.1rem;
+    padding: var(--k-space-4);
   }
 
   /* On a phone it is a sheet from the bottom edge. */
@@ -264,10 +260,17 @@
   /* Once one is picked, the choices shrink to three icon tiles. */
   .new-project-modal__intents--compact .new-project-modal__intent-grid {
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: var(--k-space-2);
   }
   .new-project-modal__intents--compact .new-project-modal__intent {
-    flex-direction: column;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "icon"
+      "title";
+    justify-items: center;
+    /* "Clone from Git" stays on one line in a third of a 390px phone: its
+       title is 99.6px wide, and 8px of padding on a 111px tile leaves 93px. */
+    padding-inline: var(--k-space-1);
     text-align: center;
   }
   .new-project-modal__intents--compact .new-project-modal__intent small {
@@ -291,10 +294,13 @@
 
 @media (max-width: 380px) {
   .new-project-modal {
-    padding: 0.85rem;
+    padding: var(--k-space-3);
   }
 }
 
+.new-project-modal__options {
+  border-top: 1px solid var(--k-line);
+}
 .new-project-modal__options summary {
   display: flex;
   align-items: center;
@@ -304,6 +310,8 @@
   list-style: none;
   cursor: pointer;
   color: var(--k-text);
+  /* The size of every field label in the form. */
+  font-size: var(--k-text-sm);
   font-weight: 500;
 }
 .new-project-modal__options summary::-webkit-details-marker {
@@ -324,11 +332,10 @@
 }
 .new-project-modal__options summary:focus-visible {
   outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
-}
-
-.new-project-modal__subtitle {
-  max-inline-size: none;
+  /* Inside the row: it fills the scrollport's width, which clips the outer
+     edge. `!important` because the product-level focus ring sets its offset
+     that way (index.css), as the browser pane does for the same reason. */
+  outline-offset: -2px !important;
 }
 
 .new-project-modal__name-input--derived {
@@ -379,6 +386,7 @@
   margin: 0 auto 0 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+  text-wrap: pretty;
 }
 .new-project-modal__hint svg {
   flex: none;
@@ -417,6 +425,11 @@
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);
 }
+/* On the failure tint the green link colour measures 3.8:1; the text colour
+   passes, and the control stays a link-style button. */
+.new-project-modal__clone-failure-actions .button--link {
+  color: var(--k-text);
+}
 .new-project-modal__clone-failure .empty {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -436,7 +449,7 @@
 .new-project-modal__clone-failure .empty__action {
   justify-self: stretch;
 }
-.new-project-modal__url-input[aria-invalid="true"] {
+.new-project-modal .editor-input[aria-invalid="true"] {
   border-color: var(--k-negative);
   box-shadow: inset 0 0 0 1px var(--k-negative);
 }

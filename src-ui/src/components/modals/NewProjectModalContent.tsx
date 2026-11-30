@@ -80,9 +80,7 @@ function NewProjectFormActions({
   return (
     <ResponsiveSurfaceActions className="new-project-modal__actions">
       {hint && (
-        <p
-          className={`new-project-modal__hint${hint.plain ? ' new-project-modal__hint--plain' : ''}`}
-        >
+        <p className="new-project-modal__hint">
           {!hint.plain && <InfoGlyph aria-hidden="true" />}
           {hint.text}
         </p>
@@ -433,11 +431,6 @@ function NewProjectForm({
       onSubmit={(event) => {
         if (needsFolder || needsUrl || clone?.cloning) {
           event.preventDefault();
-          return;
-        }
-        if (cloning && clone && !saved && clone.malformedUrl) {
-          event.preventDefault();
-          clone.create();
           return;
         }
         if (cloning && clone && !saved) {

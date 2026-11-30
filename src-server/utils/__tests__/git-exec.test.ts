@@ -1,5 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { gitEnv } from '../git-exec.js';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { execGitSync, gitEnv, hardenedGitEnv } from '../git-exec.js';
 
 describe('gitEnv', () => {
   let savedGitDir: string | undefined;
@@ -56,5 +61,97 @@ describe('gitEnv', () => {
 
     expect('GIT_DIR' in env).toBe(false);
     expect('GIT_WORK_TREE' in env).toBe(false);
+  });
+});
+
+/**
+ * Windows compares environment names without case, and Node's snapshot of
+ * `process.env` keeps the spelling the parent used. Each test inherits the
+ * spelling the host reads as the same name (lowercase on Windows, the only
+ * spelling git reads elsewhere), so the scrub is proved against the host's own
+ * rule and not a simulated one.
+ */
+describe('inherited git configuration in the host spelling', () => {
+  const spell = (name: string) =>
+    process.platform === 'win32' ? name.toLowerCase() : name;
+  const spellings = (env: NodeJS.ProcessEnv, name: string) =>
+    Object.keys(env).filter((key) => key.toUpperCase() === name);
+  const dirs: string[] = [];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    for (const dir of dirs.splice(0))
+      rmSync(dir, { recursive: true, force: true });
+  });
+  const temp = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'station-env-names-'));
+    dirs.push(dir);
+    return dir;
+  };
+
+  test('gitEnv drops the whole config family however it is spelled', () => {
+    vi.stubEnv(spell('GIT_CONFIG_PARAMETERS'), "'test.inherited=VISIBLE'");
+    vi.stubEnv(spell('GIT_CONFIG_COUNT'), '1');
+    vi.stubEnv(spell('GIT_CONFIG_KEY_0'), 'test.inherited');
+    vi.stubEnv(spell('GIT_CONFIG_VALUE_0'), 'VISIBLE');
+    const env = gitEnv();
+    for (const name of [
+      'GIT_CONFIG_PARAMETERS',
+      'GIT_CONFIG_COUNT',
+      'GIT_CONFIG_KEY_0',
+      'GIT_CONFIG_VALUE_0',
+    ])
+      expect(spellings(env, name), name).toEqual([]);
+  });
+
+  test('an explicit value leaves exactly one spelling of its name', () => {
+    vi.stubEnv(
+      spell('GIT_CONFIG_GLOBAL'),
+      join(tmpdir(), 'elsewhere.gitconfig'),
+    );
+    vi.stubEnv(spell('GIT_TERMINAL_PROMPT'), '1');
+    const env = hardenedGitEnv(NO_GLOBAL_GIT_CONFIG_ENV);
+    expect(spellings(env, 'GIT_CONFIG_GLOBAL')).toEqual(['GIT_CONFIG_GLOBAL']);
+    expect(env.GIT_CONFIG_GLOBAL).toBe('');
+    expect(spellings(env, 'GIT_TERMINAL_PROMPT')).toEqual([
+      'GIT_TERMINAL_PROMPT',
+    ]);
+    expect(env.GIT_TERMINAL_PROMPT).toBe('0');
+  });
+
+  test('real git, with the inherited family set, sees none of it', () => {
+    const dir = temp();
+    const repo = join(dir, 'repo');
+    execFileSync('git', ['init', '-q', repo], { windowsHide: true });
+    const elsewhere = join(dir, 'elsewhere.gitconfig');
+    writeFileSync(
+      elsewhere,
+      ['[test]', '  fromglobal = VISIBLE', ''].join('\n'),
+    );
+    vi.stubEnv(spell('GIT_CONFIG_COUNT'), '1');
+    vi.stubEnv(spell('GIT_CONFIG_KEY_0'), 'test.frompair');
+    vi.stubEnv(spell('GIT_CONFIG_VALUE_0'), 'VISIBLE');
+    vi.stubEnv(spell('GIT_CONFIG_PARAMETERS'), "'test.fromparameters=VISIBLE'");
+    vi.stubEnv(spell('GIT_CONFIG_GLOBAL'), elsewhere);
+
+    // Control: plain git reads every one of them, so seeing none below means
+    // the scrub removed them, not that the spelling was never read.
+    const plain = execFileSync('git', ['config', '--list'], {
+      cwd: repo,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    for (const key of ['frompair', 'fromparameters', 'fromglobal'])
+      expect(plain, `control reads ${key}`).toContain(`test.${key}=VISIBLE`);
+
+    const station = String(
+      execGitSync(['config', '--list'], {
+        cwd: repo,
+        env: { ...NO_GLOBAL_GIT_CONFIG_ENV },
+        encoding: 'utf8',
+      }),
+    );
+    expect(station).not.toContain('VISIBLE');
+    // The settings Station adds itself still arrive: one count, its own pairs.
+    expect(station).toContain('credential.helper=');
   });
 });

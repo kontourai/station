@@ -18,6 +18,8 @@ interface DirectoryFieldProps {
    */
   notice?: string | null;
   onDirectoryChange: (value: string) => void;
+  /** The field has lost focus (after the autocomplete settles). */
+  onDirectoryBlur?: () => void;
 }
 
 export function NewProjectDirectoryField({
@@ -26,6 +28,7 @@ export function NewProjectDirectoryField({
   error,
   notice,
   onDirectoryChange,
+  onDirectoryBlur,
 }: DirectoryFieldProps) {
   const described = error ?? notice;
   return (
@@ -38,6 +41,7 @@ export function NewProjectDirectoryField({
         id="new-project-directory"
         value={directory}
         onChange={onDirectoryChange}
+        onBlur={onDirectoryBlur}
         // #4405 (A33): `~/…` is accepted on every host; `/path/to/project`
         // read as a POSIX-only path on a Windows Station.
         placeholder="~/code/my-project"

@@ -92,12 +92,21 @@ station cloud verify-workspace --archive=/private/import/acme.workspace.enc \
   --workspace-paused --json
 ```
 
-The package runner's Git steps read no user configuration, with one deliberate
-exception: they run with `GIT_CONFIG_GLOBAL` set to the empty string and
-`GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home is never read.
+The package runner's Git steps skip the account's global and system
+configuration files: they run with `GIT_CONFIG_GLOBAL` set to the empty string
+and `GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home is never
+read. The sources still read are the repository's own configuration and the
+command line. Environment names are matched the way the host matches them, so on
+Windows a lowercase `git_config_global` or `git_config_parameters` inherited by
+Station is dropped too.
+
 The content-policy queries (`ls-files`, `check-attr` and the three settings
-`core.autocrlf`, `core.eol` and `core.filemode`) are the exception: they consult the account's Git configuration
-on purpose, and the package refuses to carry what they read.
+`core.autocrlf`, `core.eol` and `core.filemode`) are the one exception: they consult
+the account's Git configuration on purpose, because the checkout was made under
+it. Supported values (`core.autocrlf` `true`, `false` or `input`; `core.eol`
+`native`, `lf` or `crlf`; `core.filemode` as set) are carried in the package and
+restored on the target. A value outside those, an external attribute policy and a
+custom clean or smudge filter (including LFS) are refused, not carried.
 
 Verification checks HEAD, branch, staged index entries, Git content policy, and
 supported working-file bytes. It reuses the bounded capture/import codecs and

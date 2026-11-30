@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -645,21 +646,65 @@ test('mounted acquisition revocation during real Git credential setup prevents c
   expect(existsSync(record.checkoutPath)).toBe(false);
 });
 
+const slashed = (path: string) => path.replaceAll('\\', '/');
+/** A shell command that records it ran, then passes the file through. */
+const smudgeTo = (marker: string) => `touch '${slashed(marker)}'; cat`;
+/**
+ * The spelling the host reads as a config variable's name. Windows compares
+ * names without case, and Node keeps the parent's spelling, so a lowercase
+ * `git_config_global` is the case that matters there; elsewhere git reads only
+ * the upper-case one.
+ */
+const spell = (name: string) =>
+  process.platform === 'win32' ? name.toLowerCase() : name;
+
+/** Commit `.gitattributes` that routes files to named filter drivers. */
+function selectFilters(source: string, files: Record<string, string>) {
+  writeFileSync(
+    join(source, '.gitattributes'),
+    `${Object.entries(files)
+      .map(([file, filter]) => `${file} filter=${filter}`)
+      .join('\n')}\n`,
+  );
+  for (const file of Object.keys(files)) {
+    if (file !== 'README.md') writeFileSync(join(source, file), `${file}\n`);
+  }
+  execGitSync(['add', '.'], { cwd: source });
+  execGitSync(
+    [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.test',
+      'commit',
+      '-m',
+      'select filters',
+    ],
+    { cwd: source },
+  );
+}
+
 /**
  * A user's global git configuration planted where git looks for it: a
  * ~/.gitconfig (HOME and USERPROFILE) carrying an obvious key, a filter that
- * would write a marker when a file is checked out, an unconditional include
- * and an includeIf that matches every repository, and a hooks path. If any step
- * read it, the marker or the key would show.
+ * writes a marker when a file is checked out, an unconditional include and an
+ * includeIf that matches every repository, and a hooks path holding a REAL
+ * `post-checkout` hook that writes its own marker. If any step read it, a
+ * marker or the key would show.
  */
-function plantGlobalConfig(root: string, marker: string) {
+function plantGlobalConfig(root: string, filterMarker: string) {
   const home = join(root, 'planted-home');
-  mkdirSync(join(home, 'hooks'), { recursive: true });
-  const slashed = (path: string) => path.replaceAll('\\', '/');
-  const smudge = `"touch '${slashed(marker)}'; cat"`;
+  const hooks = join(home, 'hooks');
+  const hookMarker = join(root, 'planted-hook-ran');
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(
+    join(hooks, 'post-checkout'),
+    `#!/bin/sh\ntouch '${slashed(hookMarker)}'\n`,
+  );
+  chmodSync(join(hooks, 'post-checkout'), 0o755);
   writeFileSync(
     join(home, 'included.gitconfig'),
-    `[filter "acquisition-review"]\n  smudge = ${smudge}\n`,
+    `[filter "acquisition-review"]\n  smudge = "${smudgeTo(filterMarker)}"\n`,
   );
   writeFileSync(
     join(home, '.gitconfig'),
@@ -667,7 +712,7 @@ function plantGlobalConfig(root: string, marker: string) {
       '[user]',
       '  name = PLANTED-GLOBAL',
       '[core]',
-      `  hooksPath = ${slashed(join(home, 'hooks'))}`,
+      `  hooksPath = ${slashed(hooks)}`,
       '[include]',
       `  path = ${slashed(join(home, 'included.gitconfig'))}`,
       '[includeIf "gitdir:**"]',
@@ -678,42 +723,61 @@ function plantGlobalConfig(root: string, marker: string) {
   vi.stubEnv('HOME', home);
   vi.stubEnv('USERPROFILE', home);
   vi.stubEnv('XDG_CONFIG_HOME', join(home, 'xdg'));
-  return home;
+  return { home, hookMarker };
 }
 
-test('a planted global git config is read by no acquisition git step, and a real local clone is ready (#5721)', async () => {
-  const f = fixture();
-  const marker = join(f.home, 'planted-filter-ran');
-  writeFileSync(
-    join(f.source, '.gitattributes'),
-    'README.md filter=acquisition-review\n',
-  );
-  execGitSync(['add', '.'], { cwd: f.source });
-  execGitSync(
-    [
-      '-c',
-      'user.name=Fixture',
-      '-c',
-      'user.email=fixture@example.test',
-      'commit',
-      '-m',
-      'select the planted filter',
-    ],
-    { cwd: f.source },
-  );
-  const planted = plantGlobalConfig(f.home, marker);
+/**
+ * The argv of every top-level git process whose configuration included the
+ * planted global file, from a Trace2 event log. Trace2 reports each config
+ * value it is asked to (`GIT_TRACE2_CONFIG_PARAMS`) with the scope it came
+ * from, for the process and the git processes it spawned.
+ */
+function processesThatReadThePlant(traceFile: string): string[][] {
+  if (!existsSync(traceFile)) return [];
+  const argvOf = new Map<string, string[]>();
+  const readers = new Set<string>();
+  for (const line of readFileSync(traceFile, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    const event = JSON.parse(line) as Record<string, unknown>;
+    const sid = String(event.sid);
+    const root = sid.split('/')[0];
+    if (event.event === 'start' && sid === root)
+      argvOf.set(root, (event.argv as string[]).slice(1));
+    if (
+      event.event === 'def_param' &&
+      event.scope === 'global' &&
+      event.value === 'PLANTED-GLOBAL'
+    )
+      readers.add(root);
+  }
+  return [...readers].map((root) => argvOf.get(root) ?? ['<unknown>']);
+}
+const traceReads = (traceFile: string) => {
+  vi.stubEnv('GIT_TRACE2_EVENT', traceFile);
+  vi.stubEnv('GIT_TRACE2_CONFIG_PARAMS', 'user.name');
+};
 
-  // Control: with the planted config readable, real git DOES run its filter on
-  // a plain checkout, so the planted config is effective in this environment
-  // and the absence below proves something.
+test('a planted global git config is read by no offline acquisition git step, and a real local clone is ready (#5721)', async () => {
+  const f = fixture();
+  const filterMarker = join(f.home, 'planted-filter-ran');
+  selectFilters(f.source, { 'README.md': 'acquisition-review' });
+  const { home: planted, hookMarker } = plantGlobalConfig(f.home, filterMarker);
+
+  // Controls: with the planted config readable, real git DOES run its filter
+  // and its hook on a plain clone, so the planted config is effective in this
+  // environment and the absences below prove something.
   const control = join(f.home, 'control-checkout');
   // Plain git, not Station's hardened wrapper, which would also decline file clones.
   execFileSync('git', ['clone', '--no-local', f.source, control], {
     windowsHide: true,
     stdio: 'ignore',
   });
-  expect(existsSync(marker)).toBe(true);
-  rmSync(marker);
+  expect(existsSync(filterMarker), 'control: the planted filter ran').toBe(
+    true,
+  );
+  expect(existsSync(hookMarker), 'control: the planted hook ran').toBe(true);
+  rmSync(filterMarker);
+  rmSync(hookMarker);
   expect(
     execFileSync('git', ['config', '--get', 'user.name'], {
       cwd: control,
@@ -722,15 +786,14 @@ test('a planted global git config is read by no acquisition git step, and a real
     }).trim(),
   ).toBe('PLANTED-GLOBAL');
 
-  const seen: Array<{ global?: string; env: Record<string, unknown> }> = [];
+  const seen: Array<{ args: string[]; env: NodeJS.ProcessEnv }> = [];
   const real = gitExec.execGit;
   vi.spyOn(gitExec, 'execGit').mockImplementation((args, options) => {
-    seen.push({
-      global: options?.env?.GIT_CONFIG_GLOBAL,
-      env: { ...(options?.env ?? {}) },
-    });
+    seen.push({ args: [...args], env: { ...(options?.env ?? {}) } });
     return real(args, options);
   });
+  const acquireTrace = join(f.home, 'acquire.trace2');
+  traceReads(acquireTrace);
 
   const acquired = await f.service.acquire({
     requestId: randomUUID(),
@@ -744,9 +807,63 @@ test('a planted global git config is read by no acquisition git step, and a real
   expect(readFileSync(join(acquired.checkoutPath, 'README.md'), 'utf8')).toBe(
     'first revision',
   );
-  // Nothing the planted config says took effect.
-  expect(existsSync(marker)).toBe(false);
+  // Nothing the planted config says took effect: not its filter, not its hook.
+  expect(existsSync(filterMarker)).toBe(false);
+  expect(existsSync(hookMarker)).toBe(false);
   expect(existsSync(join(planted, 'hook-ran'))).toBe(false);
+
+  // Every step but two says no global config, in so many words: an empty
+  // global file, never the null device, never a file. The two that keep the
+  // account's configuration are the clone and the first remote read.
+  const keepsAccount = (step: { args: string[] }) =>
+    step.args.includes('clone');
+  const firstRemoteRead = seen.findIndex((step) =>
+    step.args.includes('remote'),
+  );
+  expect(firstRemoteRead, 'the clone identity read happened').toBeGreaterThan(
+    0,
+  );
+  seen.forEach((step, index) => {
+    const label = step.args.filter((arg) => !arg.startsWith('-')).join(' ');
+    if (keepsAccount(step) || index === firstRemoteRead) {
+      expect(step.env.GIT_CONFIG_GLOBAL, label).toBeUndefined();
+    } else {
+      expect(step.env.GIT_CONFIG_GLOBAL, label).toBe('');
+      expect(step.env.GIT_CONFIG_NOSYSTEM, label).toBe('1');
+    }
+    expect(Object.values(step.env)).not.toContain(devNull);
+  });
+  expect(
+    seen.filter((step) => step.env.GIT_CONFIG_GLOBAL === '').length,
+  ).toBeGreaterThanOrEqual(3);
+
+  // And real git agrees: of the processes Station ran, only the clone, the
+  // first remote read and the settings reads that precede them (`config
+  // --get-regexp`, which only a network-class command triggers) loaded the
+  // planted file. A rev-parse, a config listing and the checkout did not.
+  const acquireReaders = processesThatReadThePlant(acquireTrace);
+  expect(acquireReaders.length).toBeGreaterThan(0);
+  for (const argv of acquireReaders)
+    expect(
+      argv.some((arg) => ['clone', 'remote', '--get-regexp'].includes(arg)),
+      `an offline step read the planted config: ${argv.join(' ')}`,
+    ).toBe(true);
+
+  // Reuse (the other call site) reads none of it, in any process.
+  const reuseTrace = join(f.home, 'reuse.trace2');
+  traceReads(reuseTrace);
+  seen.length = 0;
+  const reused = await f.service.reuse(acquired.request.requestId, () => {});
+  expect(reused.phase).toBe('ready');
+  expect(seen.length).toBeGreaterThanOrEqual(5);
+  for (const step of seen)
+    expect(step.env.GIT_CONFIG_GLOBAL, step.args.join(' ')).toBe('');
+  expect(existsSync(reuseTrace), 'reuse ran git under the trace').toBe(true);
+  expect(processesThatReadThePlant(reuseTrace)).toEqual([]);
+  expect(existsSync(filterMarker)).toBe(false);
+  expect(existsSync(hookMarker)).toBe(false);
+  // Last, because this plain read of the checkout loads the planted file
+  // itself and would show in the traces above.
   expect(
     execGitSync(['config', '--local', '--list'], {
       cwd: acquired.checkoutPath,
@@ -755,18 +872,61 @@ test('a planted global git config is read by no acquisition git step, and a real
       .toString()
       .includes('PLANTED'),
   ).toBe(false);
-  // The steps after the clone say so explicitly: an empty global config, never
-  // the null device, never a file.
-  const afterClone = seen.filter((step) => step.global !== undefined);
-  expect(afterClone.length).toBeGreaterThan(0);
-  for (const step of afterClone) {
-    expect(step.global).toBe('');
-    expect(step.env.GIT_CONFIG_NOSYSTEM).toBe('1');
-  }
-  for (const step of seen)
-    expect(Object.values(step.env)).not.toContain(devNull);
+});
 
-  // Reuse (the other call site) is clean under the same planted config.
+test('inherited git config variables, in the spelling the host reads, reach no acquisition step', async () => {
+  const f = fixture();
+  const markers = {
+    pair: join(f.home, 'pair-ran'),
+    parameters: join(f.home, 'parameters-ran'),
+    global: join(f.home, 'global-ran'),
+  };
+  selectFilters(f.source, {
+    'README.md': 'f-pair',
+    'b.txt': 'f-parameters',
+    'c.txt': 'f-global',
+  });
+  const elsewhere = join(f.home, 'elsewhere.gitconfig');
+  writeFileSync(
+    elsewhere,
+    `[filter "f-global"]\n  smudge = "${smudgeTo(markers.global)}"\n`,
+  );
+  const quoted = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  vi.stubEnv(spell('GIT_CONFIG_COUNT'), '1');
+  vi.stubEnv(spell('GIT_CONFIG_KEY_0'), 'filter.f-pair.smudge');
+  vi.stubEnv(spell('GIT_CONFIG_VALUE_0'), smudgeTo(markers.pair));
+  vi.stubEnv(
+    spell('GIT_CONFIG_PARAMETERS'),
+    quoted(`filter.f-parameters.smudge=${smudgeTo(markers.parameters)}`),
+  );
+  vi.stubEnv(spell('GIT_CONFIG_GLOBAL'), elsewhere);
+
+  // Control: plain git in this environment runs all three filters.
+  const control = join(f.home, 'control-checkout');
+  execFileSync('git', ['clone', '--no-local', f.source, control], {
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  for (const [name, marker] of Object.entries(markers))
+    expect(existsSync(marker), `control: the ${name} filter ran`).toBe(true);
+  for (const marker of Object.values(markers)) rmSync(marker);
+
+  const acquired = await f.service.acquire({
+    requestId: randomUUID(),
+    sourceUrl: f.source,
+    sourceRef: 'main',
+  });
+  expect(acquired.phase).toBe('ready');
+  for (const file of ['README.md', 'b.txt', 'c.txt'])
+    expect(existsSync(join(acquired.checkoutPath, file)), file).toBe(true);
+  for (const [name, marker] of Object.entries(markers))
+    expect(existsSync(marker), `the ${name} filter did not run`).toBe(false);
+
+  // Reuse verification (a status over a rebuilt index) sees none of it either.
   const reused = await f.service.reuse(acquired.request.requestId, () => {});
   expect(reused.phase).toBe('ready');
+  for (const [name, marker] of Object.entries(markers))
+    expect(existsSync(marker), `reuse: the ${name} filter did not run`).toBe(
+      false,
+    );
 });

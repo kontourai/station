@@ -50,7 +50,7 @@ export function NewProjectSourceChoice({
     <fieldset
       className={`new-project-modal__intents${compact ? ' new-project-modal__intents--compact' : ''}`}
     >
-      <legend>Where does the work live?</legend>
+      <legend className="editor-label">Where does the work live?</legend>
       <div className="new-project-modal__intent-grid">
         {choices
           .filter((choice) => choice.offered)

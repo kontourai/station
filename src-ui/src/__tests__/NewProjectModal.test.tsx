@@ -367,7 +367,10 @@ vi.mock('../components/PathAutocomplete', async (importOriginal) => {
           aria-label="Project folder"
           value={value}
           placeholder={placeholder}
+          aria-invalid={rest['aria-invalid']}
           onChange={(event) => onChange(event.target.value)}
+          // The real field reports a blur after its autocomplete settles.
+          onBlur={() => rest.onBlur?.()}
         />
       ),
   };
@@ -1922,11 +1925,50 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/code/nope' },
     });
+    fireEvent.blur(screen.getByLabelText('Project folder'));
     expect((await screen.findByRole('alert')).textContent).toBe(
       "That folder doesn't exist on Kontour Station",
     );
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
     expect(createProjectButton()).toHaveProperty('disabled', true);
+  });
+
+  test('a folder still being typed is not reported missing until the field loses focus', async () => {
+    // `/code/marketing-si` is a prefix of a folder that exists; the server,
+    // asked about the prefix, says it is not there.
+    reposQueryState.data = {
+      workspace: '/code/marketing-si',
+      workspaceIsRepo: false,
+      repos: [],
+      answered: false,
+      folderMissing: true,
+    };
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    const field = screen.getByLabelText('Project folder');
+    field.focus();
+    fireEvent.change(field, { target: { value: '/code/marketing-si' } });
+    // Well past the detection pause: the answer is in, and still unsaid.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/doesn't exist/)).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    // Create is blocked all the while: the form owns that, not the message.
+    expect(createProjectButton()).toHaveProperty('disabled', true);
+
+    // Typing on keeps it quiet; leaving the field says it.
+    fireEvent.change(field, { target: { value: '/code/marketing-sit' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.blur(field);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That folder doesn't exist on Kontour Station",
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(createProjectButton()).toHaveProperty('disabled', true);
+
+    // Back in the field and typing again, it goes quiet again.
+    fireEvent.change(field, { target: { value: '/code/marketing-site' } });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('a path that does not exist blocks Create even with a name typed by hand', async () => {
@@ -1942,6 +1984,7 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), {
       target: { value: '/code/nope' },
     });
+    fireEvent.blur(screen.getByLabelText('Project folder'));
     await screen.findByText("That folder doesn't exist on Kontour Station");
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'My Own Name' },

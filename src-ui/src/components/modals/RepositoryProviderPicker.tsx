@@ -68,7 +68,10 @@ export function RepositoryProviderPicker({
         role="group"
         aria-labelledby={labelId}
       >
-        <span className="repository-provider-picker__label" id={labelId}>
+        <span
+          className="repository-provider-picker__label editor-label"
+          id={labelId}
+        >
           Clone from
         </span>
         {hosts.map(({ id, label }) => (

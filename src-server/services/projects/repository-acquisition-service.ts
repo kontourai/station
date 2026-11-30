@@ -142,6 +142,16 @@ function validateSource(
   }
 }
 
+/**
+ * Every git step after the clone except the first remote read: they answer
+ * from the checkout's own files and need neither the account's credentials
+ * nor its proxy, so they read no global or system configuration. Only the
+ * clone (credential helpers, proxy) and the first remote read after it (the
+ * clone identity check) keep the ordinary environment; `connections.md` names
+ * them.
+ */
+const OFFLINE_GIT_ENV: NodeJS.ProcessEnv = { ...NO_GLOBAL_GIT_CONFIG_ENV };
+
 async function workingDirectory(
   record: RepositoryAcquisition,
 ): Promise<string> {
@@ -361,6 +371,7 @@ export class RepositoryAcquisitionService {
       const repository = await requireProjectRepository(
         record.checkoutPath,
         record.checkoutPath,
+        { env: OFFLINE_GIT_ENV },
       );
       const checkout = await lstat(record.checkoutPath);
       if (
@@ -369,12 +380,17 @@ export class RepositoryAcquisitionService {
         repository.top !== (await realpath(record.checkoutPath))
       )
         throw new Error('Checkout root changed.');
-      const config = await checkRepositoryConfig(record.checkoutPath, 'read');
+      const config = await checkRepositoryConfig(
+        record.checkoutPath,
+        'read',
+        [],
+        OFFLINE_GIT_ENV,
+      );
       if (!config.ok) throw new Error('Checkout configuration was refused.');
       const options = {
         cwd: record.checkoutPath,
         timeout: 10000,
-        env: { ...NO_GLOBAL_GIT_CONFIG_ENV },
+        env: { ...OFFLINE_GIT_ENV },
       };
       const commit = (
         await execGit(['rev-parse', '--verify', 'HEAD^{commit}'], options)
@@ -407,7 +423,9 @@ export class RepositoryAcquisitionService {
       } finally {
         await rm(indexDirectory, { recursive: true, force: true });
       }
-      const remotes = await readCheckoutRemotes(record.checkoutPath);
+      const remotes = await readCheckoutRemotes(record.checkoutPath, {
+        env: OFFLINE_GIT_ENV,
+      });
       if (
         commit !== record.resolvedCommit ||
         status.trim() ||
@@ -523,12 +541,18 @@ export class RepositoryAcquisitionService {
             assertCurrent,
             cwd: checkoutPath,
             timeout: 10000,
+            env: { ...OFFLINE_GIT_ENV },
           })
         ).stdout.trim();
         assertCurrent();
         if (!/^[a-f0-9]{40,64}$/.test(commit))
           throw new Error('Commit could not be resolved.');
-        const config = await checkRepositoryConfig(checkoutPath, 'read');
+        const config = await checkRepositoryConfig(
+          checkoutPath,
+          'read',
+          [],
+          OFFLINE_GIT_ENV,
+        );
         assertCurrent();
         if (!config.ok) throw new Error('Checkout configuration was refused.');
         await execGit(['checkout', '--detach', commit, '--'], {
@@ -536,7 +560,7 @@ export class RepositoryAcquisitionService {
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
-          env: { ...NO_GLOBAL_GIT_CONFIG_ENV },
+          env: { ...OFFLINE_GIT_ENV },
         });
         assertCurrent();
         const selectedDirectory = await workingDirectory(acquiring);

@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -34,12 +35,15 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...actual,
+    open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
     stat: vi.fn(actual.stat),
   };
 });
 
-const { readdir, stat } = await import('node:fs/promises');
+const { open, readdir, stat } = await import('node:fs/promises');
+const realFs =
+  await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
 const { createFsRoutes } = await import('../fs.js');
 
 function errnoError(code: string): NodeJS.ErrnoException {
@@ -275,6 +279,15 @@ describe('FS Routes', () => {
       source: 'session',
       pairingSource: 'pairing-code',
     };
+    // One of the owner's own paired devices on a personal Station: the auth
+    // boundary stamps it `standing: 'owner-device'`, which binds the owner
+    // flag. It differs from REMOTE_READ_ONLY in that one fact.
+    const OWNER_DEVICE: RuntimeAuthenticatedRequestPrincipal = {
+      ...REMOTE_READ_ONLY,
+      credential: 'owner-phone',
+      deviceId: 'owner-phone',
+      standing: 'owner-device',
+    };
     const INTERNAL: RuntimeAuthenticatedRequestPrincipal = {
       kind: 'internal',
       credential: 'internal-token',
@@ -456,6 +469,39 @@ describe('FS Routes', () => {
       }
     });
 
+    test('an owner device on a personal Station is told, as the operator in person is', async () => {
+      const parent = folderOfRepositories();
+      try {
+        const asOperator = marked(
+          await json(await listingAs(OPERATOR)(parent)),
+        );
+        const asOwnerDevice = marked(
+          await json(await listingAs(OWNER_DEVICE)(parent)),
+        );
+        expect(asOwnerDevice).toEqual(asOperator);
+        expect(asOwnerDevice['a-repo']).toBe(true);
+        expect(asOwnerDevice['a-worktree']).toBe(true);
+        expect(asOwnerDevice['a-plain-folder']).toBe(false);
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    test('an owner device that an agent is driving is not told', async () => {
+      const parent = folderOfRepositories();
+      try {
+        const body = await json(
+          await listingAs(OWNER_DEVICE, {
+            [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+          })(parent),
+        );
+        for (const entry of body.data.entries)
+          expect(entry).not.toHaveProperty('isGitRepository');
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
     test.each([
       ['a read-only remote credential', REMOTE_READ_ONLY, {}],
       ["Station's internal principal acting for an agent", INTERNAL, {}],
@@ -513,6 +559,83 @@ describe('FS Routes', () => {
       } finally {
         rmSync(parent, { recursive: true, force: true });
       }
+    });
+
+    describe('a .git file replaced between the type check and the read', () => {
+      // The pointer the replacement carries is a valid one: without the check
+      // that binds the read to the file that was opened, the folder would be
+      // reported as a repository on the strength of a file nobody inspected.
+      const VALID = 'gitdir: ../main-git/worktrees/wt\n';
+
+      function folderWithPointer(text: string) {
+        const parent = mkdtempSync(join(tmpdir(), 'station-browse-swap-'));
+        mkdirSync(join(parent, 'main-git', 'worktrees', 'wt'), {
+          recursive: true,
+        });
+        writeFileSync(
+          join(parent, 'main-git', 'worktrees', 'wt', 'HEAD'),
+          'ref: refs/heads/wt\n',
+        );
+        mkdirSync(join(parent, 'swapped'));
+        writeFileSync(join(parent, 'swapped', '.git'), text);
+        return parent;
+      }
+
+      /** Runs `replace` just before the next `open`, the way a concurrent
+       * writer between the `lstat` and the `open` would. */
+      function replaceBeforeOpen(replace: () => void) {
+        vi.mocked(open).mockImplementationOnce(async (...args) => {
+          replace();
+          return realFs.open(...args);
+        });
+      }
+
+      test('control: the replacement, in place from the start, is a repository', async () => {
+        const parent = folderWithPointer(VALID);
+        try {
+          const body = await json(await listingAs(OPERATOR)(parent));
+          expect(marked(body).swapped).toBe(true);
+        } finally {
+          rmSync(parent, { recursive: true, force: true });
+        }
+      });
+
+      test('another regular file swapped in is not read as the marker', async () => {
+        const parent = folderWithPointer('not a repository\n');
+        try {
+          const marker = join(parent, 'swapped', '.git');
+          writeFileSync(join(parent, 'swapped', 'replacement'), VALID);
+          replaceBeforeOpen(() =>
+            renameSync(join(parent, 'swapped', 'replacement'), marker),
+          );
+          const body = await json(await listingAs(OPERATOR)(parent));
+          expect(marked(body).swapped).toBe(false);
+          expect(readFileSync(marker, 'utf8')).toBe(VALID);
+        } finally {
+          rmSync(parent, { recursive: true, force: true });
+        }
+      });
+
+      test('a link swapped in is not followed', async (ctx) => {
+        const parent = folderWithPointer('not a repository\n');
+        try {
+          writeFileSync(join(parent, 'swapped-target'), VALID);
+          const link = join(parent, 'swapped', 'replacement');
+          try {
+            symlinkSync(join(parent, 'swapped-target'), link, 'file');
+          } catch {
+            ctx.skip('this host cannot make symlinks');
+            return;
+          }
+          replaceBeforeOpen(() =>
+            renameSync(link, join(parent, 'swapped', '.git')),
+          );
+          const body = await json(await listingAs(OPERATOR)(parent));
+          expect(marked(body).swapped).toBe(false);
+        } finally {
+          rmSync(parent, { recursive: true, force: true });
+        }
+      });
     });
 
     test('folders past the check limit are left unmarked, never marked as not Git', async () => {

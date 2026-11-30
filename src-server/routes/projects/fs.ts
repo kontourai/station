@@ -1,3 +1,4 @@
+import { constants as fsConstants } from 'node:fs';
 import { lstat, open, readdir, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { Hono } from 'hono';
@@ -106,9 +107,25 @@ async function isGitRepositoryByStructure(
     // A worktree's pointer is exactly "gitdir: <path>" and trailing line
     // endings (Git strips those, and only those), and short. Anything else (no space after
     // the colon, a second line) is a file Git rejects, so it is not a repository.
-    const handle = await open(marker, 'r');
+    // The checks that decide it run on the file that was OPENED: where the OS
+    // has `O_NOFOLLOW` a link swapped in after the `lstat` is refused at open,
+    // and the handle must be a regular file and the very file `lstat` saw, so a
+    // replacement between the two reads as "not a repository", never as the
+    // replacement's contents.
+    const handle = await open(
+      marker,
+      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+    );
     let text: string;
     try {
+      const opened = await handle.stat();
+      if (
+        !opened.isFile() ||
+        opened.size > POINTER_READ_BYTES ||
+        opened.dev !== info.dev ||
+        opened.ino !== info.ino
+      )
+        return false;
       const buffer = Buffer.alloc(POINTER_READ_BYTES + 1);
       const { bytesRead } = await handle.read(
         buffer,

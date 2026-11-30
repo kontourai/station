@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
 import { CheckGlyph, FolderGlyph } from '../icons/Glyph';
 import { NewProjectDirectoryField } from './NewProjectFormFields';
@@ -14,7 +15,10 @@ function changeCount(count: number): string {
  * "A folder": the folder field, and what the server found in it. The line
  * under the field always answers once the path has settled: a repository
  * root gets its branch and changes (with a check, from git's own answer);
- * any other folder says so; a path that does not exist is a field error.
+ * any other folder says so; a path that does not exist is a field error, said
+ * once the field has lost focus: while a path is still being typed it is a
+ * prefix of the folder the autocomplete is offering, not a mistake. Create
+ * stays disabled throughout (the form owns that).
  */
 export function NewProjectFolderSource({
   state,
@@ -25,6 +29,10 @@ export function NewProjectFolderSource({
 }) {
   const { draft, submission } = state;
   const { folder } = draft;
+  // True from a keystroke in the field until it loses focus. A folder that was
+  // never typed here (one carried in from "Add a project for this folder")
+  // has no pause to wait for, so its answer shows at once.
+  const [typing, setTyping] = useState(false);
   return (
     <>
       <NewProjectDirectoryField
@@ -32,12 +40,14 @@ export function NewProjectFolderSource({
         stationName={stationName}
         error={
           submission.directoryError ??
-          (folder.state === 'missing'
+          (folder.state === 'missing' && !typing
             ? `That folder doesn't exist on ${stationName}`
             : null)
         }
         notice={submission.directoryNotice}
+        onDirectoryBlur={() => setTyping(false)}
         onDirectoryChange={(directory) => {
+          setTyping(true);
           if (
             normalizeWorkingDirectory(directory) !== draft.normalizedDirectory
           ) {

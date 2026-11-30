@@ -84,25 +84,21 @@ export function NewProjectCloneSource({
                       Try again
                     </Button>
                     {onUseFolder && (
-                      <button
-                        type="button"
-                        className="button button--link"
-                        onClick={onUseFolder}
-                      >
+                      <Button variant="link" onClick={onUseFolder}>
                         Use a folder instead
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {failure.details.length > 0 && (
-                    <button
-                      type="button"
-                      className="button button--link new-project-modal__clone-failure-toggle"
+                    <Button
+                      variant="link"
+                      className="new-project-modal__clone-failure-toggle"
                       aria-expanded={detailsOpen}
                       aria-controls={detailsId}
                       onClick={() => setDetailsOpen((open) => !open)}
                     >
                       Details
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {detailsOpen && failure.details.length > 0 && (
