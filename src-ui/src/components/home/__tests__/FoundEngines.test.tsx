@@ -663,6 +663,25 @@ describe('Home — Change default', () => {
     expect(document.activeElement).toBe(other);
   });
 
+  test('a save from a chooser that was dismissed never closes the one reopened since', () => {
+    twoReadyEngines();
+    sdk.holdRecord = true;
+    render(<Harness />);
+    const change = screen.getByRole('button', { name: 'Change default' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    const first = sdk.releaseRecord;
+    // The trigger closes the chooser while its write is out, and opens a new one.
+    fireEvent.click(change);
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    fireEvent.click(change);
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+    act(() => first?.());
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+  });
+
   test('Cancel is the same height class as the Select, not a small button', () => {
     twoReadyEngines();
     render(<Harness />);

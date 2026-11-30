@@ -704,6 +704,24 @@ describe('New chats start on …', () => {
     expect(document.activeElement).toBe(change);
   });
 
+  test('a save from a chooser that was dismissed never closes the one reopened since', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    const first = state.releaseRecord;
+    // The trigger closes the chooser while its write is out, and opens a new one.
+    fireEvent.click(change);
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    fireEvent.click(change);
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+    act(() => first?.());
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+  });
+
   test('a save that finishes after the chooser was already dismissed does nothing', () => {
     state.holdRecord = true;
     const { unmount } = render(<CustomizeLanding />);
@@ -1207,8 +1225,17 @@ async function tapAreas(page: import('@playwright/test').Page) {
                 `${Math.round(px)},${Math.round(py)} goes to ${owner(px, py)?.textContent}`,
               );
           }
+      // The action's own painted box is the one place a tap must always reach
+      // it: a neighbour's tap area laid over the words would take it.
+      let ownBoxStolen = 0;
+      for (let px = box.left + 1; px < box.right - 1; px += 2)
+        for (let py = box.top + 1; py < box.bottom - 1; py += 2) {
+          const hit = owner(px, py);
+          if (hit && hit !== element) ownBoxStolen += 1;
+        }
       return {
         name: (element.textContent ?? '').trim(),
+        ownBoxStolen,
         width: right + left + 1,
         height: up + down + 1,
         stolen,
@@ -1269,7 +1296,11 @@ describe.skipIf(!chromiumAvailable)(
         },
         engineAgent('codex', 'Codex'),
       ];
-      const css = ['../index.css', '../views/customize/customize.css']
+      const css = [
+        '../index.css',
+        '../components/PageCallout.css',
+        '../views/customize/customize.css',
+      ]
         .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
         .join('\n');
       assertNoImportsSurvive(css);
@@ -1344,6 +1375,11 @@ describe.skipIf(!chromiumAvailable)(
             target.stolen,
             `${target.name} points that go elsewhere: ${target.where.join('; ')}`,
           ).toBe(0);
+          // A neighbour's area never covers this action's own words.
+          expect(
+            target.ownBoxStolen,
+            `${target.name} words covered by another action`,
+          ).toBe(0);
         }
         // No two actions share a tap: no overlapping areas anywhere.
         expect(taps.overlaps).toEqual([]);
@@ -1358,7 +1394,11 @@ describe.skipIf(!chromiumAvailable)(
       freshStation();
       state.engines = [];
       state.agents = [];
-      const css = ['../index.css', '../views/customize/customize.css']
+      const css = [
+        '../index.css',
+        '../components/PageCallout.css',
+        '../views/customize/customize.css',
+      ]
         .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
         .join('\n');
       assertNoImportsSurvive(css);
@@ -1386,6 +1426,7 @@ describe.skipIf(!chromiumAvailable)(
             `${target.name} tappable width`,
           ).toBeGreaterThanOrEqual(44);
           expect(target.stolen, `${target.name} stolen`).toBe(0);
+          expect(target.ownBoxStolen, `${target.name} words covered`).toBe(0);
         }
         expect(taps.overlaps).toEqual([]);
       } finally {
