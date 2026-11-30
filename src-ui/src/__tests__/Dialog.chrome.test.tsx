@@ -14,6 +14,18 @@ const INDEX_CSS = readFileSync(
   'utf8',
 );
 
+function Result() {
+  const [long, setLong] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setLong((value) => !value)}>
+        toggle
+      </button>
+      {long && <p>a long result arrives</p>}
+    </>
+  );
+}
+
 describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
   test('renders eyebrow, title, subtitle, close X, body and footer in one contract', () => {
     render(
@@ -79,17 +91,6 @@ describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
     const client = vi
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockImplementation(() => sizes.clientHeight);
-    function Result() {
-      const [long, setLong] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setLong((value) => !value)}>
-            toggle
-          </button>
-          {long && <p>a long result arrives</p>}
-        </>
-      );
-    }
     try {
       render(
         <Dialog title="Output" closeLabel="Close output" onClose={vi.fn()}>
