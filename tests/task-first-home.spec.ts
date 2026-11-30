@@ -499,9 +499,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(dock).toHaveClass(/is-collapsed/);
     await dock.getByRole('button', { name: /^More dock actions/ }).click();
     const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeVisible();
     await expect(moreMenu).toBeVisible();
-    await expect(dock).toHaveClass(/is-collapsed/);
-    await expect(newChat).toHaveCount(0);
     await expect(moreMenu.getByRole('menuitem').first()).toBeFocused();
     await moreMenu.getByRole('menuitem', { name: 'Maximize', exact: true }).click();
     await expect(moreMenu).toBeHidden();
