@@ -1,35 +1,20 @@
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { pagePresses, pressesAtArrival } from '../../lib/page-presses';
 import {
   afterInitialStartup,
   initialStartupIsActive,
 } from '../../lib/startup-presentation';
 
 /**
- * How many times the person has pressed the pointer or a key on the page. A
- * click on non-focusable content sends focus back to the page, where it reads
- * as unclaimed, so where focus is now cannot tell "nobody used the page" from
- * "somebody did and then clicked the heading". The count can: a link takes the
- * count when its page arrives and compares it when the run does. Presses while
- * the launch intro covers the app are not the person using the page.
- */
-let presses = 0;
-if (typeof document !== 'undefined') {
-  const count = () => {
-    if (!initialStartupIsActive()) presses += 1;
-  };
-  document.addEventListener('pointerdown', count, true);
-  document.addEventListener('keydown', count, true);
-}
-
-/**
- * The press count as a page for `link` arrives, held for as long as the link
- * is the same. Pass it to every host of the link's focus, so one that mounts
- * after the person has used the page (the run table, which exists once there
- * are runs) still knows it.
+ * The press count as the page for `link` arrived: when the router committed
+ * the link's URL, not when this page rendered (see `lib/page-presses`). Held
+ * for as long as the link is the same. Pass it to every host of the link's
+ * focus, so one that mounts after the person has used the page (the run table,
+ * which exists once there are runs) still knows it.
  */
 export function useLinkArrival(link: string | null | undefined): number {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new link is a new arrival
-  return useMemo(() => presses, [link]);
+  return useMemo(() => pressesAtArrival(link), [link]);
 }
 
 /** Where focus rests before anyone has put it anywhere: the page's own. */
@@ -78,7 +63,7 @@ export function useDeepLinkRunFocus(
 ): void {
   const last = useRef<Applied | null>(null);
   // A host that mounts with the page has no earlier arrival to be told of.
-  const ownArrival = useRef(presses);
+  const ownArrival = useRef(pressesAtArrival(link));
   const arrival = arrivedAt ?? ownArrival.current;
   useEffect(() => {
     if (!link || !targetId) return;
@@ -94,13 +79,13 @@ export function useDeepLinkRunFocus(
           (!prior.row.isConnected || !prior.row.hasAttribute('tabindex'));
         const handoff =
           prior.applied &&
-          presses === arrival &&
+          pagePresses() === arrival &&
           (active === prior.row || replacedItself);
         last.current = { link, runId: targetId, row, applied: handoff };
         if (handoff) row.focus();
         return;
       }
-      const apply = presses === arrival && focusIsUnclaimed();
+      const apply = pagePresses() === arrival && focusIsUnclaimed();
       last.current = { link, runId: targetId, row, applied: apply };
       if (apply) row.focus();
     };

@@ -9,6 +9,7 @@ import {
   setCollapsedDialogEntryAdopter,
 } from '../components/dialog-history';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { noteLocationCommitted } from '../lib/page-presses';
 import { type DockMode, normalizeDockMode } from '../types';
 import {
   type OpenFilePreviewIntent,
@@ -992,6 +993,9 @@ class NavigationStore {
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
     window.history.pushState(nextHistoryState, '', url.toString());
+    // The moment a link's URL is committed, before any route renders it: a
+    // press after this is the person using the arriving page.
+    noteLocationCommitted();
     this.historyIndex = nextIndex;
     // A push discards every forward entry the browser held.
     for (const index of [...this.entryLocations.keys()])
@@ -1040,6 +1044,7 @@ class NavigationStore {
       '',
       url.toString(),
     );
+    noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
   }

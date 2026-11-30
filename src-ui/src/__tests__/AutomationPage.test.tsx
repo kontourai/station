@@ -121,6 +121,7 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
 }));
 
+import { noteLocationCommitted } from '../lib/page-presses';
 import { AutomationPage } from '../views/schedule/AutomationPage';
 import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
 
@@ -176,6 +177,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   window.history.replaceState({}, '', '/automations/digest');
+  noteLocationCommitted();
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
@@ -879,6 +881,54 @@ describe('the log and the strip', () => {
       state.runs = [];
       state.fetched = false;
       window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      noteLocationCommitted();
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+    });
+
+    // The page's arrival is when the router committed the link's URL, not
+    // when React rendered it: a lazy route can render long after, and a press
+    // in between is the person using the page.
+    test.each([
+      ['pointer', () => fireEvent.pointerDown(document.body)],
+      ['key', () => fireEvent.keyDown(document.body, { key: 'Shift' })],
+    ] as const)(
+      'a %s press after the link was committed but before the page rendered is the person using it',
+      async (_kind, press) => {
+        state.runs = [];
+        state.fetched = false;
+        window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+        noteLocationCommitted();
+        // The route is still loading; the person presses.
+        press();
+        const view = render(<AutomationPage name="digest" />);
+        state.fetched = true;
+        state.runs = manyRuns(3);
+        view.rerender(<AutomationPage name="digest" />);
+        await waitFor(() =>
+          expect(
+            document.querySelector(
+              '[data-run-id="schedule:built-in:digest:m1"]',
+            ),
+          ).toBeTruthy(),
+        );
+        expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      },
+    );
+
+    test('a press just before the link was committed still lets the run take focus', async () => {
+      state.runs = [];
+      state.fetched = false;
+      fireEvent.pointerDown(document.body);
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      noteLocationCommitted();
       const view = render(<AutomationPage name="digest" />);
       state.fetched = true;
       state.runs = manyRuns(3);
