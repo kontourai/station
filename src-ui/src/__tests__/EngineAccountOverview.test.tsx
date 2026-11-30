@@ -624,6 +624,10 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/keeps its sign-in/)).toBeNull();
+  // The way forward is the sentence above, not a second line asking for a status check.
+  expect(
+    screen.queryByText('Check account status before signing in.'),
+  ).toBeNull();
 });
 
 test('the accounts read decides who may sign in: the person at the host with no grant sees Sign in, an older server falls back to the grant', async () => {
