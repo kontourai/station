@@ -92,6 +92,7 @@ export async function mockTaskFirstHome(
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
+    nativeExecution?: { model: string };
     /**
      * The project's own default Model, a second model the Codex runtime
      * catalog also lists. Absent, the project names none and the agent
@@ -102,8 +103,8 @@ export async function mockTaskFirstHome(
 ) {
   const taskSession = {
     threadId: 'task-first-home',
-    provider: 'codex',
-    model: 'gpt-5.3-codex',
+    provider: options.nativeExecution ? 'station-agent' : 'codex',
+    model: options.nativeExecution?.model ?? 'gpt-5.3-codex',
     projectSlug: 'station',
     assignedAgentSlug: 'codex-agent',
     status: 'ready',
@@ -514,7 +515,7 @@ export async function mockTaskFirstHome(
           sessionId: taskSession.threadId,
           agentId: agentId(taskSession.assignedAgentSlug),
           provider: taskSession.provider,
-          engineConnectionId: 'codex',
+          engineConnectionId: options.nativeExecution ? undefined : 'codex',
           model: taskSession.model,
         },
         transcript: { available: true, owner: 'runtime', messageCount: 0 },
@@ -760,6 +761,9 @@ export async function mockTaskFirstHome(
           foregroundMessageReceiptEnvelope({
             conversationId: 'task-first-home',
             providerTurnId: 'task-first-home-start',
+            resolution: options.nativeExecution
+              ? { provider: 'station-agent' }
+              : undefined,
             agent:
               typeof (input.target as { agent?: unknown } | undefined)
                 ?.agent === 'string'
@@ -785,6 +789,9 @@ export async function mockTaskFirstHome(
           foregroundMessageReceiptEnvelope({
             conversationId: decodeURIComponent(continueMatch[1]),
             agent: 'codex-agent',
+            resolution: options.nativeExecution
+              ? { provider: 'station-agent' }
+              : undefined,
           }),
         ),
       );
