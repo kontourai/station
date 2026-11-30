@@ -3034,6 +3034,18 @@ model-catalog and prerequisite inclusion and discovery policy are
 explicit inputs. The boot-time built-in agent binding excludes model discovery and
 commands, because either can start an engine's program and readiness comes from
 prerequisites alone.
+Inspection detects an engine without starting it unless the engine is added and
+turned on. For any other engine (turned off, or in the engine catalogue without
+a registry entry), `ConnectionService` passes `engineAdded` and the inspector asks
+the Adapter for `getPrerequisites({ detectOnly: true })`: the program is found on
+the path and the sign-in is read from files, and no `--version`, sign-in status
+command, SDK query or model-catalogue read runs. The catalogue then says its
+models were not listed, instead of claiming none exist. The system status route
+applies the same rule to the engine readiness and prerequisite reads, the
+account and sign-in-profile reads and the quota read refuse to start a turned-off
+engine, and boot warms Claude Code's probe only when it is added and turned on.
+Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
+`detectOnly`.
 Public connection identity is mapped at the composition Seam from the Adapter's
 canonical EngineId. Partial results state whether facts came from live observation,
 built-in fallback, or neither. Adapter failure cannot throw through the total Interface

@@ -913,6 +913,17 @@ Codex, Claude Code, OpenCode, Kiro, and similar agent apps are Engines. Use
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.
 
+Detecting an engine never starts it. Listing engines (Customize → Engines, the
+engine pages, Home's found engines and the connections APIs) finds an engine's
+command on `PATH` and reads its sign-in files, and runs none of its programs:
+no version or sign-in command, no model list, no quota read. Station starts an
+engine's program only for an engine that is added and turned on, and only when
+the work needs it (a model list, a chat turn, a sign-in). An engine that is
+turned off, or that you have not added, shows what Station could read without
+starting it: found or not found, and sign-in "not checked" where only the
+engine itself could say. Its model list reads "Station lists this engine's
+models once it is added and turned on."
+
 | Engine | Command Station looks for | How Station runs it |
 | --- | --- | --- |
 | Claude Code | `claude` | Native adapter; startup can adopt it |
