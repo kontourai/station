@@ -23,10 +23,12 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   commitNewChatDefault,
+  declineNewChatDefault,
   releaseNewChatDefault,
   reserveNewChatDefault,
 } from '../../hooks/useRecordNewChatDefault';
 import {
+  accountBindingRefusal,
   type NewChatStartBinding,
   stationIdentityKey,
 } from '../../lib/newChatIntent';
@@ -70,6 +72,12 @@ interface FirstRunStart {
   messageKept: boolean;
   setMessageKept: (kept: boolean) => void;
   pendingStart: PendingStart | null;
+  /**
+   * Counts up while a held start waits for its engine to be ready, so the
+   * composer re-reads its own readiness on each beat (the provider owns the
+   * timer; the composer owns the readiness it reads).
+   */
+  pendingBeat: number;
   /** The Station this page is connected to now, as the binding names it. */
   stationKey: string | undefined;
   finishPendingStart: (token: number) => void;
@@ -84,8 +92,10 @@ interface FirstRunStart {
    * the chat: the engine becomes the default for new chats now, not before.
    */
   commitDefault: (binding: NewChatStartBinding) => void;
-  /** The start did not go to the engine signed in to: no default is recorded. */
+  /** The hold ends with nothing decided (the wait ran out, the message was emptied). */
   releaseDefault: () => void;
+  /** The start did not go to the engine signed in to: no default is recorded for it. */
+  declineDefault: () => void;
   chosen: EngineChoice | null;
   chooseEngine: (row: FoundEngine) => void;
 }
@@ -125,7 +135,19 @@ export function FirstRunStartProvider({
   // provider: nothing is left reserved behind a page that is gone.
   const owner = useRef({}).current;
   const release = useCallback(() => releaseNewChatDefault(owner), [owner]);
-  useEffect(() => release, [release]);
+  const [pendingStart, setPendingStart] = useState<PendingStart | null>(null);
+  const [pendingBeat, setPendingBeat] = useState(0);
+  // Leaving Home with a start still held means the message did not go to the
+  // engine: that is a refusal (nothing is recorded), not a plain release.
+  const heldRef = useRef(false);
+  heldRef.current = pendingStart !== null;
+  useEffect(
+    () => () => {
+      if (heldRef.current) declineNewChatDefault(owner);
+      else releaseNewChatDefault(owner);
+    },
+    [owner],
+  );
   useEffect(() => {
     if (!enabled) {
       release();
@@ -133,10 +155,22 @@ export function FirstRunStartProvider({
     }
   }, [enabled, release]);
   const [messageKept, setMessageKept] = useState(false);
-  const [pendingStart, setPendingStart] = useState<PendingStart | null>(null);
+  const { refetch } = found;
+  // The wait for a held start's engine: one beat every 2.5 seconds, each beat
+  // re-reading the connection inventory here and prompting the composer to
+  // re-read its own readiness.
+  const heldToken = pendingStart?.token;
+  useEffect(() => {
+    if (heldToken === undefined) return;
+    refetch();
+    const beat = setInterval(() => {
+      refetch();
+      setPendingBeat((count) => count + 1);
+    }, 2500);
+    return () => clearInterval(beat);
+  }, [heldToken, refetch]);
   const [chosen, setChosen] = useState<EngineChoice | null>(null);
   const tokens = useRef(0);
-  const { refetch } = found;
 
   const signIn = useCallback(
     (row: FoundEngine, thenStart?: { agentSlug: string; station: string }) => {
@@ -172,6 +206,11 @@ export function FirstRunStartProvider({
     setPendingStart((current) => (current?.token === token ? null : current));
   }, []);
   const releaseDefault = useCallback(() => release(), [release]);
+  // The held start did not go to the engine: nothing is recorded as the default.
+  const declineDefault = useCallback(
+    () => declineNewChatDefault(owner),
+    [owner],
+  );
   const commitDefault = useCallback(
     (binding: NewChatStartBinding) => {
       // The engine is recorded as the default only for the Station the
@@ -179,10 +218,14 @@ export function FirstRunStartProvider({
       // owns it, for exactly the engine and connection reserved.
       const live = scopeRef.current;
       if (live && stationIdentityKey(live) === binding.stationKey)
-        commitNewChatDefault(owner);
-      else release();
+        commitNewChatDefault(owner, {
+          agentSlug: binding.agentSlug,
+          connectionId: binding.connectionId,
+          stationKey: binding.stationKey,
+        });
+      else declineNewChatDefault(owner);
     },
-    [owner, release],
+    [owner],
   );
   const verifyAccount = useCallback(async (binding: NewChatStartBinding) => {
     const current = scopeRef.current;
@@ -193,12 +236,7 @@ export function FirstRunStartProvider({
       const live = scopeRef.current;
       if (!live || stationIdentityKey(live) !== binding.stationKey)
         return 'this page is connected to a different Station than the one you signed in on';
-      const account = accounts.accounts.find((entry) => entry.ref === null);
-      if (account?.authState !== 'authenticated')
-        return 'Station could not confirm the sign-in';
-      if (accounts.activeProfileRef !== null)
-        return 'chats on this engine run on a saved account, not the one you signed in';
-      return undefined;
+      return accountBindingRefusal(binding, accounts);
     } catch {
       return 'Station could not confirm the sign-in';
     }
@@ -210,15 +248,26 @@ export function FirstRunStartProvider({
   // The sign-in finished: the held message is queued against what it was bound
   // to when the button was pressed. Nothing the sheet reports (an account, a
   // profile) is taken from it; the account is read again before the send.
-  const signedIn = useCallback(() => {
-    if (!signing) return;
-    refetch();
-    if (signing.binding) {
-      tokens.current += 1;
-      setPendingStart({ binding: signing.binding, token: tokens.current });
-    }
-    setSigning(null);
-  }, [signing, refetch]);
+  const signedIn = useCallback(
+    (account?: { namespace?: string }) => {
+      if (!signing) return;
+      refetch();
+      if (signing.binding) {
+        // The reservation is for the complete binding: the credential namespace
+        // the sheet read before signing in is part of it from here on.
+        const binding: NewChatStartBinding = {
+          ...signing.binding,
+          ...(account?.namespace !== undefined
+            ? { namespace: account.namespace }
+            : {}),
+        };
+        tokens.current += 1;
+        setPendingStart({ binding, token: tokens.current });
+      }
+      setSigning(null);
+    },
+    [signing, refetch],
+  );
 
   const value = useMemo<FirstRunStart | null>(
     () =>
@@ -229,11 +278,13 @@ export function FirstRunStartProvider({
             messageKept,
             setMessageKept,
             pendingStart,
+            pendingBeat,
             stationKey,
             finishPendingStart,
             verifyAccount,
             commitDefault,
             releaseDefault,
+            declineDefault,
             chosen,
             chooseEngine,
           }
@@ -244,11 +295,13 @@ export function FirstRunStartProvider({
       signIn,
       messageKept,
       pendingStart,
+      pendingBeat,
       stationKey,
       finishPendingStart,
       verifyAccount,
       commitDefault,
       releaseDefault,
+      declineDefault,
       chosen,
       chooseEngine,
     ],

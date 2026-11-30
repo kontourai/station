@@ -10,6 +10,8 @@ import { selectGlobalContextAgents } from '../components/agent-selection-policy'
 import { engineSignInVerified } from '../components/home/found-engines';
 import { firstSignedInEngine } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { stationIdentityKey } from '../lib/newChatIntent';
 import { canAgentStartChat } from '../utils/execution';
 import { log } from '../utils/logger';
 
@@ -23,6 +25,7 @@ let attempted = false;
 export function resetRecordNewChatDefaultForTests() {
   attempted = false;
   reservation = undefined;
+  declined.length = 0;
 }
 
 /**
@@ -38,6 +41,11 @@ export function resetRecordNewChatDefaultForTests() {
  * The owner commits it once the start has been checked at the seam that owns it
  * (the dock, against what the person signed in to). Only then does the record
  * below write the default, and only for that engine, on that connection.
+ *
+ * A start that was held and then did not go (the dock refused it, the message
+ * was kept) is `decline`d: for the rest of the page's life that engine on that
+ * connection is not recorded as the default by the ordinary rule either, since
+ * the person was told it would be the default only if the message went to it.
  *
  * It belongs to its owner: only that owner releases it, so a late release from
  * a sign-in that has already been replaced cannot clear a newer one, and the
@@ -66,10 +74,42 @@ export function reserveNewChatDefault(
   reservation = { owner, target, committed: false };
   emitReservation();
 }
-/** The start was checked and taken: the reserved engine may now be recorded. */
-export function commitNewChatDefault(owner: object) {
+/**
+ * The start was checked and taken: the reserved engine may now be recorded. It
+ * is committed for the complete target that was reserved (engine, connection and
+ * Station) and for nothing else; anything different releases it.
+ */
+export function commitNewChatDefault(
+  owner: object,
+  target: NewChatDefaultReservation,
+) {
   if (reservation?.owner !== owner || reservation.committed) return;
+  const held = reservation.target;
+  if (
+    held.agentSlug !== target.agentSlug ||
+    held.connectionId !== target.connectionId ||
+    held.stationKey !== target.stationKey
+  ) {
+    // Not the start that was reserved: it did not go to this engine.
+    declineNewChatDefault(owner);
+    return;
+  }
   reservation = { ...reservation, committed: true };
+  emitReservation();
+}
+/** Engines whose held start did not go: not recorded by the ordinary rule this page load. */
+const declined: Array<
+  Pick<NewChatDefaultReservation, 'agentSlug' | 'connectionId'>
+> = [];
+/** Release `owner`'s reservation because its start did not go to the engine. */
+export function declineNewChatDefault(owner: object) {
+  if (reservation?.owner !== owner) return;
+  if (!reservation.committed)
+    declined.push({
+      agentSlug: reservation.target.agentSlug,
+      connectionId: reservation.target.connectionId,
+    });
+  reservation = undefined;
   emitReservation();
 }
 function releaseCommittedNewChatDefault() {
@@ -135,6 +175,8 @@ export function useRecordNewChatDefault({
       log.api('Failed to record the default for new chats:', error),
   });
   const reserved = useNewChatDefaultReservation();
+  const scope = useHostRequestAuthorityScope();
+  const here = scope ? stationIdentityKey(scope) : undefined;
   const verified = (agent: AgentData) =>
     engineSignInVerified(
       engines.data?.find(
@@ -150,7 +192,7 @@ export function useRecordNewChatDefault({
       ? reserved
         ? // A held "Sign in and start": nothing until its start has been
           // checked, then only the engine it was for, on its own connection.
-          reserved.committed
+          reserved.committed && reserved.target.stationKey === here
           ? firstSignedInEngine(
               selectGlobalContextAgents(agents).filter(
                 (agent) =>
@@ -161,7 +203,17 @@ export function useRecordNewChatDefault({
               verified,
             )
           : undefined
-        : firstSignedInEngine(selectGlobalContextAgents(agents), verified)
+        : firstSignedInEngine(
+            selectGlobalContextAgents(agents).filter(
+              (agent) =>
+                !declined.some(
+                  (entry) =>
+                    entry.agentSlug === agent.slug &&
+                    entry.connectionId === agent.execution?.agentConnectionId,
+                ),
+            ),
+            verified,
+          )
       : undefined;
   const ready = pick ? canAgentStartChat(pick, agentConnections) : false;
   const { mutate } = record;

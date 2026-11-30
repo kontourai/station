@@ -657,3 +657,208 @@ test('a caller who may read accounts but whom the read says may not sign in is t
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });
+
+/** A default account signing in through the routes, recording what is asked of them. */
+async function renderDefaultAccount(options: {
+  /** A login already running on the account that this view did not start. */
+  foreignLogin?: boolean;
+  profiles?: Array<{ ref: string; signInAllowed: boolean }>;
+  defaultAllowed?: boolean;
+}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const calls: Array<{ method: string; path: string; body?: string }> = [];
+  let login: Record<string, unknown> | null = options.foreignLogin
+    ? {
+        engine: 'claude',
+        mechanism: 'browser-code',
+        phase: 'awaiting-code',
+        startedAt: '2026-11-30T00:00:00.000Z',
+        expiresAt: '2026-11-30T00:15:00.000Z',
+        verificationUri:
+          'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+      }
+    : null;
+  let owner: string | null = options.foreignLogin ? 'someone-else' : null;
+  const reply = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url, init) => {
+      const u = new URL(String(url));
+      const method = init?.method ?? 'GET';
+      if (u.pathname === '/api/auth/authority')
+        return reply({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'test',
+          principal: { kind: 'human', id: 'human:local:operator' },
+          grant: { kind: 'operator' },
+        });
+      if (u.pathname.endsWith('/accounts'))
+        return reply({
+          success: true,
+          data: {
+            engine: 'claude',
+            activeProfileRef: null,
+            allowed: { signIn: options.defaultAllowed ?? true },
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'unauthenticated',
+                login: 'browser-code',
+                terminalSignIn: true,
+                signInAllowed: options.defaultAllowed ?? true,
+              },
+              ...(options.profiles ?? []).map((p) => ({
+                ref: p.ref,
+                label: p.ref,
+                authState: 'unauthenticated',
+                login: 'browser-code',
+                signInAllowed: p.signInAllowed,
+              })),
+            ],
+          },
+        });
+      if (u.pathname.endsWith('/account-login')) {
+        const body = typeof init?.body === 'string' ? init.body : undefined;
+        calls.push({ method, path: u.pathname + u.search, body });
+        const asked =
+          u.searchParams.get('attemptId') ??
+          body?.match(/"attemptId":"([^"]+)"/)?.[1] ??
+          null;
+        if (method === 'POST' && body?.includes('"code"')) {
+          login = { ...login, phase: 'verifying' };
+          return reply({ success: true, data: { login } });
+        }
+        if (method === 'POST') {
+          login = {
+            engine: 'claude',
+            mechanism: 'browser-code',
+            phase: 'awaiting-code',
+            startedAt: '2026-11-30T00:00:00.000Z',
+            expiresAt: '2026-11-30T00:15:00.000Z',
+            verificationUri:
+              'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+          };
+          owner = asked;
+          return reply({
+            success: true,
+            data: { login, ...(asked ? { attempt: 'yours' } : {}) },
+          });
+        }
+        if (method === 'DELETE') {
+          if (asked && asked === owner)
+            login = { ...login, phase: 'cancelled' };
+          return reply({ success: true, data: { login } });
+        }
+        return reply({
+          success: true,
+          data: {
+            login,
+            ...(asked
+              ? {
+                  attempt: login
+                    ? asked === owner
+                      ? 'yours'
+                      : 'other'
+                    : 'none',
+                }
+              : {}),
+          },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  render(
+    <QueryClientProvider client={client}>
+      <EngineAccountOverview connectionId="claude" engine="claude" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Signed out');
+  return { calls };
+}
+
+/** The Sign in button, once the view has read the account's login. */
+async function signInEnabled() {
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+}
+
+const attemptOf = (call: { path: string; body?: string } | undefined) =>
+  call?.path.match(/attemptId=([^&]+)/)?.[1] ??
+  call?.body?.match(/"attemptId":"([^"]+)"/)?.[1];
+
+test('the default account is signed in as one named attempt: start, code and cancel carry its id', async () => {
+  const { calls } = await renderDefaultAccount({});
+  await signInEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByLabelText('Code from Claude');
+  const id = attemptOf(calls.find((c) => c.method === 'POST'));
+  expect(id).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Code from Claude'), {
+    target: { value: 'AUTH#STATE' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Finish sign-in' }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.body?.includes('AUTH#STATE'))).toBe(true),
+  );
+  expect(attemptOf(calls.find((c) => c.body?.includes('AUTH#STATE')))).toBe(id);
+  // After the start every read is by that id, never by the namespace alone.
+  const afterStart = calls.slice(
+    calls.findIndex((c) => c.method === 'POST') + 1,
+  );
+  for (const read of afterStart.filter((c) => c.method === 'GET'))
+    expect(attemptOf(read)).toBe(id);
+});
+
+test('Cancel stops the attempt this view started, by its id', async () => {
+  const { calls } = await renderDefaultAccount({});
+  await signInEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByRole('button', { name: 'Cancel' });
+  const id = attemptOf(calls.find((c) => c.method === 'POST'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(true),
+  );
+  expect(attemptOf(calls.find((c) => c.method === 'DELETE'))).toBe(id);
+});
+
+test('a sign-in already running that this view did not start is shown as running, with no code field, link or cancel', async () => {
+  const { calls } = await renderDefaultAccount({ foreignLogin: true });
+  expect(
+    await screen.findByText(/A sign-in is already running for Claude Code/),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Code from Claude')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Open Claude sign-in/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  // And nothing was sent that could have stopped it.
+  expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+});
+
+test('each account says its own permission: the default may be signed in while a saved profile is told it may not', async () => {
+  await renderDefaultAccount({
+    defaultAllowed: true,
+    profiles: [{ ref: 'work', signInAllowed: false }],
+  });
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
+    target: { value: 'work' },
+  });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+});

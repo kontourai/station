@@ -9,7 +9,9 @@ import { useDevicePresentation } from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   type EngineAccount,
+  type EngineAccountLogin,
   useCreateEngineAccountMutation,
+  useEngineAccountAttemptQuery,
   useEngineAccountLoginMutation,
   useEngineAccountLoginQuery,
   useEngineAccountsQuery,
@@ -118,7 +120,14 @@ function AccountPage({
   // read itself (the same check the login routes make), and `canLogin` is only
   // the answer for a server that does not say.
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
-  const signInAllowed = accounts.data?.allowed?.signIn ?? canLogin;
+  // The default account and a saved profile are admitted by different checks,
+  // so each says its own (`signInAllowed`). An older Station says only the
+  // default account's answer (`allowed`), and a profile falls back to the grant.
+  const signInAllowedFor = (entry: EngineAccount | undefined) =>
+    entry?.signInAllowed ??
+    (entry?.ref === null
+      ? (accounts.data?.allowed?.signIn ?? canLogin)
+      : canLogin);
   // Named as Home names it: the engine, not the company.
   const engineName =
     engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
@@ -163,7 +172,7 @@ function AccountPage({
         <Button onClick={() => void accounts.refetch()}>Retry</Button>
       </section>
     );
-  if (!canManage && !signInAllowed)
+  if (!canManage && !accounts.data.accounts.some(signInAllowedFor))
     return (
       <section className="engine-account-overview">
         <p>Account access is disabled for this device.</p>
@@ -268,7 +277,7 @@ function AccountPage({
             account={account}
             connectionId={connectionId}
             scope={scope}
-            allowed={signInAllowed}
+            allowed={signInAllowedFor(account)}
             engineName={engineName}
             hostName={hostName}
             onCompleted={() => {
@@ -434,16 +443,29 @@ function AccountLogin({
   hostName: string | undefined;
   onCompleted: () => void;
 }) {
-  // The default account's sign-in is addressed by the attempt that started it:
-  // a code goes to that attempt's own login, and so does a cancel.
-  const attemptId = useRef<string | undefined>(undefined);
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
-  const query = useEngineAccountLoginQuery(
+  // The default account is acted on only as one named attempt, exactly as
+  // Home's sheet does: the id this view sent, the server's acknowledgement of
+  // it, and reads and cancels by that id. A saved profile keeps its own flow,
+  // which reads and cancels the profile (its folder belongs to it alone).
+  const isDefault = account.ref === null;
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [ack, setAck] = useState<{
+    owner: 'yours' | 'other' | 'none';
+    login: EngineAccountLogin | null;
+  } | null>(null);
+  const byProfile = useEngineAccountLoginQuery(
     connectionId,
     account.ref,
     scope,
-    allowed,
+    allowed && (!isDefault || attemptId === null),
+  );
+  const byAttempt = useEngineAccountAttemptQuery(
+    connectionId,
+    scope,
+    attemptId ?? '',
+    allowed && isDefault && attemptId !== null,
   );
   const mutation = useEngineAccountLoginMutation(
     connectionId,
@@ -451,34 +473,65 @@ function AccountLogin({
     scope,
   );
   const completed = useRef<string | undefined>(undefined);
-  const login = query.data;
+  const polled = byAttempt.data;
+  const login =
+    isDefault && attemptId
+      ? polled
+        ? polled.login
+        : (ack?.login ?? null)
+      : (byProfile.data ?? null);
+  const query = isDefault && attemptId ? byAttempt : byProfile;
+  const owner: 'yours' | 'other' | undefined = !isDefault
+    ? 'yours'
+    : ack?.owner === 'other' || polled?.attempt === 'other'
+      ? 'other'
+      : ack?.owner === 'yours' || polled?.attempt === 'yours'
+        ? 'yours'
+        : undefined;
   const active =
     !!login &&
     ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
       login.phase,
     );
+  // A login on the default account this view did not start: shown as running,
+  // with no code field, link or cancel of its own.
+  const foreign = isDefault && active && owner !== 'yours';
   useEffect(() => {
-    if (login?.phase === 'completed' && completed.current !== login.startedAt) {
+    if (
+      owner === 'yours' &&
+      login?.phase === 'completed' &&
+      completed.current !== login.startedAt
+    ) {
       completed.current = login.startedAt;
       onCompleted();
     }
-  }, [login, onCompleted]);
+  }, [login, owner, onCompleted]);
   const act = (action: Parameters<typeof mutation.mutate>[0]) => {
     let sent = action;
-    if (account.ref === null) {
-      if (action.kind === 'start') {
-        attemptId.current = randomCorrelationId();
-        sent = { kind: 'start', attemptId: attemptId.current };
-      } else if (action.kind === 'code')
-        sent = { ...action, attemptId: attemptId.current };
-      else if (action.kind === 'cancel')
-        sent = { kind: 'cancel', attemptId: attemptId.current };
-    }
+    let id: string | null = attemptId;
+    if (isDefault && action.kind === 'start') {
+      id = randomCorrelationId();
+      setAttemptId(id);
+      setAck(null);
+      sent = { kind: 'start', attemptId: id };
+    } else if (isDefault && action.kind === 'code')
+      sent = { ...action, ...(id ? { attemptId: id } : {}) };
+    else if (isDefault && action.kind === 'cancel')
+      sent = { kind: 'cancel', ...(id ? { attemptId: id } : {}) };
+    // The default account never acts without an attempt of its own.
+    if (isDefault && !id) return;
     mutation.mutate(sent, {
+      onSuccess: (result) => {
+        if (isDefault && action.kind === 'start')
+          setAck({ owner: result.attempt, login: result.login });
+      },
       onError: (error) => setFailure(describeStationFailure(error).body),
       onSettled: () => {
         mutation.reset();
-        void query.refetch();
+        // The read that follows is the one this action's attempt is read by.
+        if (isDefault) {
+          if (id) void byAttempt.refetch();
+        } else void byProfile.refetch();
       },
     });
   };
@@ -493,7 +546,14 @@ function AccountLogin({
         <Button onClick={() => void query.refetch()}>Check status</Button>
       </div>
     );
-  if (active)
+  if (foreign)
+    return (
+      <small role="status">
+        A sign-in is already running for {engineName}
+        {hostName ? ` on ${hostName}` : ''}.
+      </small>
+    );
+  if (active && login)
     return (
       <div className="engine-account-overview__login" aria-live="polite">
         {failure && (
@@ -600,7 +660,9 @@ function AccountLogin({
           </Button>
         </p>
       )}
-      {login?.phase === 'failed' && <p role="alert">{login.reason}</p>}
+      {login?.phase === 'failed' && owner === 'yours' && (
+        <p role="alert">{login.reason}</p>
+      )}
       {account.authState === 'unauthenticated' && (
         <Button
           disabled={

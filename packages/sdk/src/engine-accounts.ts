@@ -17,6 +17,7 @@ const engineAccountsSchema = z
           login: z.enum(['device-code', 'browser-code', 'unavailable']),
           terminalSignIn: z.boolean().optional(),
           signInAllowed: z.boolean().optional(),
+          namespace: z.string().optional(),
         })
         .strict(),
     ),
@@ -313,12 +314,20 @@ export function useEngineAccountsQuery(
   id: string,
   scope: ApiRequestScope,
   enabled: boolean,
+  options: {
+    /**
+     * Read again when this observer mounts even if another view cached an
+     * answer, for a screen that acts on what it reads (a sign-in).
+     */
+    fresh?: boolean;
+  } = {},
 ) {
   return useQuery({
     queryKey: key(scope, id, 'accounts', null),
     queryFn: async ({ signal }) => fetchEngineAccounts(id, scope, signal),
     enabled,
     ...queryPolicy,
+    ...(options.fresh ? { refetchOnMount: 'always' as const } : {}),
   });
 }
 export function useEngineAccountUsageQuery(

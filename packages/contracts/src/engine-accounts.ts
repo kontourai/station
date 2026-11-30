@@ -24,6 +24,14 @@ export interface EngineAccount {
    * the caller's grant for a profile.
    */
   signInAllowed?: boolean;
+  /**
+   * For the default account: an opaque name for the credential namespace its
+   * sessions and its sign-in use (an engine's own home, or Station's app home
+   * for the connection). It carries no path, and changes when the connection is
+   * switched to another namespace, so a start held for a sign-in can tell that
+   * the account it was asked for is no longer the one chats would run on.
+   */
+  namespace?: string;
 }
 export interface EngineAccounts {
   engine: EngineAccountEngine;

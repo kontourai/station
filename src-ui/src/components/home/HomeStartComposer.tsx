@@ -614,6 +614,9 @@ export function HomeStartComposer({
    */
   const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
     if (inFlight.current) return;
+    // Whether the dock accepted the bound start and said so: after that the
+    // default belongs to the record, and nothing here releases it.
+    let committed = false;
     if (projectSlug) setDockState(true);
     const sentText = prompt;
     const sentFiles = startFiles;
@@ -632,15 +635,18 @@ export function HomeStartComposer({
             // The dock reports whether it checked the start and took it: the
             // default for new chats is recorded on its word, and only then.
             onBoundStart: (result: 'verified' | 'refused') => {
-              if (result === 'verified') firstRun?.commitDefault(bound);
-              else firstRun?.releaseDefault();
+              if (result === 'verified') {
+                committed = true;
+                firstRun?.commitDefault(bound);
+              } else firstRun?.declineDefault();
             },
           }
         : {}),
       onClosed: (outcome, dockDraft) => {
         inFlight.current = false;
-        // A bound start that ended without starting its chat records nothing.
-        if (bound && outcome === 'dismissed') firstRun?.releaseDefault();
+        // A bound start that ended without the dock having accepted it records
+        // nothing, whether it was dismissed or started by hand from the draft.
+        if (bound && !committed) firstRun?.declineDefault();
         if (outcome === 'dismissed') {
           const returned = dockDraft ?? sentText;
           // The field moved on (or Home is gone): the dock's draft
@@ -706,7 +712,6 @@ export function HomeStartComposer({
   // "Starting…", the message stays in the field, and Station keeps looking.
   const pendingStart = firstRun?.pendingStart ?? null;
   const finishPendingStart = firstRun?.finishPendingStart;
-  const refetchFound = firstRun?.found.refetch;
   const resumeAgent = pendingStart
     ? viewModel.flatList.find(
         (entry) => entry.slug === pendingStart.binding.agentSlug,
@@ -737,7 +742,7 @@ export function HomeStartComposer({
         })
       : undefined;
   const keepMessage = (reason: string) => {
-    firstRun?.releaseDefault();
+    firstRun?.declineDefault();
     setNotice({
       text: `Signed in, but your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
       tone: 'status',
@@ -746,12 +751,6 @@ export function HomeStartComposer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
   useEffect(() => {
     if (!pendingStart) return;
-    const look = () => {
-      void refreshSetupRef.current().catch(() => undefined);
-      refetchFound?.();
-    };
-    look();
-    const poll = setInterval(look, 2500);
     const giveUp = setTimeout(() => {
       finishPendingStart?.(pendingStart.token);
       firstRun?.releaseDefault();
@@ -760,11 +759,17 @@ export function HomeStartComposer({
         tone: 'status',
       });
     }, 30_000);
-    return () => {
-      clearInterval(poll);
-      clearTimeout(giveUp);
-    };
+    return () => clearTimeout(giveUp);
   }, [pendingStart?.token]);
+  // The readiness this start waits on is read here, on every beat of the wait
+  // the provider keeps (it also re-reads the connection inventory), not on a
+  // timer of this surface's own.
+  const beat = firstRun?.pendingBeat;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one read per beat of one wait.
+  useEffect(() => {
+    if (!pendingStart) return;
+    void refreshSetupRef.current().catch(() => undefined);
+  }, [pendingStart?.token, beat]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
   useEffect(() => {
     if (!pendingStart) return;

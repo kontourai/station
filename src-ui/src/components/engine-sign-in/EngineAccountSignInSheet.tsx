@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
+import { stationIdentityKey } from '../../lib/newChatIntent';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
@@ -59,6 +60,7 @@ function SheetBody({
   messageKept,
   signedInElsewhere,
   recheck,
+  stale,
   onClose,
   onSignedIn,
 }: {
@@ -66,14 +68,32 @@ function SheetBody({
   engineName: string;
   command: string;
   hostName: string;
+  /** The Station this sheet opened on; every request it makes goes there. */
   scope: ApiScope;
   messageKept: boolean;
+  /** The page is now connected to another Station: this sheet starts nothing more. */
+  stale: boolean;
   signedInElsewhere: boolean;
   recheck?: () => void;
   onClose: () => void;
-  onSignedIn: (account: { activeProfileRef: string | null }) => void;
+  onSignedIn: (account: {
+    activeProfileRef: string | null;
+    namespace?: string;
+  }) => void;
 }) {
-  const accounts = useEngineAccountsQuery(engineId, scope, true);
+  const accounts = useEngineAccountsQuery(engineId, scope, true, {
+    fresh: true,
+  });
+  // What this sheet shows and starts from is a read made since it opened, never
+  // one a row beside it cached: the terminal command, the sign-in state and the
+  // permission are all read here, and a read that fails hides them.
+  const openedAt = useRef(Date.now());
+  const freshRead =
+    accounts.isSuccess &&
+    !accounts.isError &&
+    accounts.dataUpdatedAt >= openedAt.current;
+  const checkingAccounts =
+    accounts.isLoading || (!accounts.isError && !freshRead);
   // What runs on the account before this sheet has started anything: a login
   // already running there is somebody else's.
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -102,23 +122,34 @@ function SheetBody({
     login: NonNullable<typeof attemptQuery.data>['login'];
   } | null>(null);
   const [starting, setStarting] = useState(false);
+  // Set when the sheet is dismissed or its Station is left: nothing starts after.
+  const gone = useRef(false);
+  const staleRef = useRef(stale);
+  staleRef.current = stale;
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
   const [failure, setFailure] = useState('');
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
+  // The credential namespace the account was read in when this sheet opened:
+  // what a held start is bound to, whatever it reads once signed in.
+  const namespaceAtOpen = useRef<string | undefined>(undefined);
   const started = useRef(false);
   const done = useRef(false);
   const opened = useRef('');
 
-  const account = accounts.data?.accounts.find((entry) => entry.ref === null);
+  const account = freshRead
+    ? accounts.data?.accounts.find((entry) => entry.ref === null)
+    : undefined;
 
   // Whether this caller may sign in at all: the accounts read says so with the
   // same check the login routes use. A server that does not say falls back to
   // the grant check.
-  const serverSaysAllowed = accounts.data?.allowed?.signIn;
+  const serverSaysAllowed = freshRead
+    ? accounts.data?.allowed?.signIn
+    : undefined;
   const grant = useQuery({
     queryKey: ['engine-sign-in-authority', scope.apiBase, scope.authorityKey],
-    enabled: accounts.isSuccess && serverSaysAllowed === undefined,
+    enabled: freshRead && serverSaysAllowed === undefined,
     queryFn: ({ signal }) =>
       getAuthorityObservation(scope.apiBase, { requestScope: scope, signal }),
     staleTime: 0,
@@ -135,6 +166,8 @@ function SheetBody({
           grant.data.grant.grantedScopes.includes('engine:login')
         : undefined);
 
+  if (namespaceAtOpen.current === undefined && account?.namespace !== undefined)
+    namespaceAtOpen.current = account.namespace;
   const polled = attemptQuery.data;
   // After the server has acknowledged the attempt, its own answer by id is the
   // truth about it; before that, the acknowledgement itself.
@@ -173,6 +206,7 @@ function SheetBody({
     cancelling.mutateAsync({ kind: 'cancel', attemptId: id });
 
   const start = () => {
+    if (gone.current || staleRef.current) return;
     setFailure('');
     setCodeError('');
     const id = randomCorrelationId();
@@ -205,7 +239,7 @@ function SheetBody({
   // caller may run it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: start is a fresh closure each render; the ref makes this once per open.
   useEffect(() => {
-    if (started.current || !account || loginQuery.isLoading) return;
+    if (started.current || stale || !account || loginQuery.isLoading) return;
     if (account.authState !== 'unauthenticated') return;
     if (account.login === 'unavailable') return;
     if (allowed === undefined) return;
@@ -215,15 +249,26 @@ function SheetBody({
     // not adopted (its code field, page and cancel belong to whoever started it).
     if (live) return;
     start();
-  }, [account, allowed, live, loginQuery.isLoading]);
+  }, [account, allowed, live, loginQuery.isLoading, stale]);
 
   // The engine's own answer ends the wait, whichever way the person signed in
   // (this sheet's login or the command in their own terminal).
   useEffect(() => {
-    if (done.current || !signedIn) return;
+    if (done.current || !signedIn || stale) return;
     done.current = true;
-    onSignedIn({ activeProfileRef: accounts.data?.activeProfileRef ?? null });
-  }, [signedIn, onSignedIn, accounts.data?.activeProfileRef]);
+    onSignedIn({
+      activeProfileRef: accounts.data?.activeProfileRef ?? null,
+      ...(namespaceAtOpen.current !== undefined
+        ? { namespace: namespaceAtOpen.current }
+        : {}),
+    });
+  }, [
+    signedIn,
+    stale,
+    onSignedIn,
+    accounts.data?.activeProfileRef,
+    namespaceAtOpen,
+  ]);
   const phase = login?.phase;
   useEffect(() => {
     if (phase === 'completed') {
@@ -272,6 +317,7 @@ function SheetBody({
   // only the login that id started.
   const cancelOnLeave = useRef<() => void>(() => undefined);
   cancelOnLeave.current = () => {
+    gone.current = true;
     const id = attemptRef.current;
     // A start that met somebody else's login started nothing: there is no
     // attempt of this sheet's to stop, and theirs is not touched.
@@ -286,13 +332,14 @@ function SheetBody({
     onClose();
   };
 
-  // Try again: the failed attempt is stopped by its id first, then a new one starts.
+  // Try again: the failed attempt is stopped by its id first, then a new one
+  // starts. The attempt keeps its id until that stop has resolved, so a dismissal
+  // meanwhile still finds it, and nothing starts once the sheet is gone.
   const tryAgain = async () => {
     const previous = attemptRef.current;
-    if (previous) {
-      attemptRef.current = null;
-      await cancelAttempt(previous).catch(() => undefined);
-    }
+    if (previous) await cancelAttempt(previous).catch(() => undefined);
+    if (gone.current || staleRef.current || attemptRef.current !== previous)
+      return;
     start();
   };
 
@@ -362,13 +409,13 @@ function SheetBody({
       }
     >
       <div className="engine-sign-in-sheet">
-        {accounts.isLoading ? (
+        {checkingAccounts ? (
           <SkeletonBlock count={2} label="Checking sign-in" />
         ) : accounts.isError ? (
           <ErrorState
             variant="compact"
-            title={`Station could not check ${engineName}'s sign-in`}
-            description="Try again."
+            title={`Station could not check ${engineName}’s sign-in`}
+            description={sentenceFor(accounts.error)}
             action={
               <Button onClick={() => void refetchAccounts()}>Retry</Button>
             }
@@ -538,35 +585,35 @@ function SheetBody({
                 </Button>
               </form>
             )}
-          </>
-        )}
-        {commandReaches && (
-          <>
-            <h3 className="engine-sign-in-sheet__section">
-              Prefer your own terminal?
-            </h3>
-            <div className="engine-sign-in-sheet__codebox">
-              <code>{command}</code>
-              <Button
-                size="sm"
-                aria-label={`Copy the ${engineName} sign-in command`}
-                onClick={() => {
-                  void copyToClipboard(command).then((ok) =>
-                    setCopied(ok ? 'yes' : 'failed'),
-                  );
-                }}
-              >
-                {copied === 'yes'
-                  ? 'Copied'
-                  : copied === 'failed'
-                    ? "Can't copy"
-                    : 'Copy'}
-              </Button>
-            </div>
-            <p className="engine-sign-in-sheet__hint">
-              Run it on {hostName}, then come back. Station checks again on its
-              own.
-            </p>
+            {commandReaches && (
+              <>
+                <h3 className="engine-sign-in-sheet__section">
+                  Prefer your own terminal?
+                </h3>
+                <div className="engine-sign-in-sheet__codebox">
+                  <code>{command}</code>
+                  <Button
+                    size="sm"
+                    aria-label={`Copy the ${engineName} sign-in command`}
+                    onClick={() => {
+                      void copyToClipboard(command).then((ok) =>
+                        setCopied(ok ? 'yes' : 'failed'),
+                      );
+                    }}
+                  >
+                    {copied === 'yes'
+                      ? 'Copied'
+                      : copied === 'failed'
+                        ? "Can't copy"
+                        : 'Copy'}
+                  </Button>
+                </div>
+                <p className="engine-sign-in-sheet__hint">
+                  Run it on {hostName}, then come back. Station checks again on
+                  its own.
+                </p>
+              </>
+            )}
           </>
         )}
       </div>
@@ -599,9 +646,25 @@ export function EngineAccountSignInSheet(props: {
   recheck?: () => void;
   onClose: () => void;
   /** The engine says its default account is signed in; `activeProfileRef` is the saved account sessions run on, if any. */
-  onSignedIn: (account: { activeProfileRef: string | null }) => void;
+  onSignedIn: (account: {
+    activeProfileRef: string | null;
+    namespace?: string;
+  }) => void;
 }) {
-  const scope = useHostRequestAuthorityScope();
+  const live = useHostRequestAuthorityScope();
+  // The Station this sheet opened on, fixed for its life: a reconnect to another
+  // Station closes it rather than moving it, and anything it still has to cancel
+  // is cancelled on the Station it was started on.
+  const opened = useRef<ApiScope | null>(null);
+  if (!opened.current && live) opened.current = live;
+  const scope = opened.current;
+  const stale =
+    !!scope &&
+    (!live || stationIdentityKey(live) !== stationIdentityKey(scope));
+  const { onClose } = props;
+  useEffect(() => {
+    if (stale) onClose();
+  }, [stale, onClose]);
   if (!scope)
     return (
       <Dialog
@@ -615,6 +678,12 @@ export function EngineAccountSignInSheet(props: {
     );
   const { signedInElsewhere = false, ...rest } = props;
   return (
-    <SheetBody {...rest} signedInElsewhere={signedInElsewhere} scope={scope} />
+    <SheetBody
+      key={props.engineId}
+      {...rest}
+      signedInElsewhere={signedInElsewhere}
+      scope={scope}
+      stale={stale}
+    />
   );
 }

@@ -8,6 +8,7 @@
  * so its `/agent/:id/app-home…` path never collides with that file's
  * `/agents` (plural, existing) or `/:id` (catch-all) routes.
  */
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -74,6 +75,7 @@ import {
 } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import {
+  credentialNamespaceKey,
   type EnrolmentEngine,
   enrolmentCommand,
   verifyEnrolment,
@@ -510,6 +512,14 @@ export function createAppHomeRoutes(deps?: {
           // Each account says what this caller may do with it: the default
           // account and a saved profile are admitted by different checks.
           signInAllowed: mayLogin(c, item.ref !== null),
+          ...(at?.ok
+            ? {
+                namespace: createHash('sha256')
+                  .update(credentialNamespaceKey(at.engine, at.dir, at.homeEnv))
+                  .digest('hex')
+                  .slice(0, 32),
+              }
+            : {}),
         });
       }
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);

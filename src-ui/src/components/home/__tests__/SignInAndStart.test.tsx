@@ -82,6 +82,14 @@ const engine = vi.hoisted(() => {
     allowed: undefined as undefined | boolean,
     /** The accounts read fails. */
     accountsError: false,
+    /** The answer the sheet has is one a row cached before it opened. */
+    accountsCached: false,
+    /** The first accounts read has not answered yet. */
+    accountsHeld: false,
+    /** A cancel that is still on its way: it settles when this does. */
+    holdCancel: null as null | Promise<void>,
+    /** Every start and cancel, with the Station it went to. */
+    requests: [] as Array<{ kind: string; authorityKey: string }>,
     /** The terminal answer the accounts read gives; undefined = not said. */
     terminalSaid: true as undefined | boolean,
     /** The read made just before the send fails. */
@@ -306,7 +314,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
     | { kind: 'start'; attemptId?: string }
     | { kind: 'code'; code: string; attemptId?: string }
     | { kind: 'cancel'; attemptId?: string };
-  const run = async (action: Action) => {
+  const run = async (action: Action, scope?: { authorityKey: string }) => {
+    engine.state.requests.push({
+      kind: action.kind,
+      authorityKey: scope?.authorityKey ?? 'unknown',
+    });
+    if (action.kind === 'cancel' && engine.state.holdCancel)
+      await engine.state.holdCancel;
     if (action.kind === 'start') {
       if (action.attemptId) engine.state.attemptIds.push(action.attemptId);
       // The request is on its way: nothing is registered until it settles.
@@ -338,7 +352,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
         engine: 'claude',
         mechanism: 'browser-code',
         phase: 'failed',
-        reason: 'Sign-in did not complete. Start again.',
+        reason: 'Claude Code stopped before it said you’re signed in.',
       };
     } else if (action.kind === 'start') {
       engine.state.starts += 1;
@@ -421,12 +435,18 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
       return {
         // What the last read said. The sheet's own re-check is what reads the
         // engine again: nothing here publishes a sign-in by itself.
-        data: engine.state.accountsError
-          ? undefined
-          : accountsBody(engine.state.accountsSeenSignedIn),
-        isLoading: false,
+        data:
+          engine.state.accountsError || engine.state.accountsHeld
+            ? undefined
+            : accountsBody(engine.state.accountsSeenSignedIn),
+        isLoading: engine.state.accountsHeld,
         isError: engine.state.accountsError,
-        isSuccess: !engine.state.accountsError,
+        isSuccess: !engine.state.accountsError && !engine.state.accountsHeld,
+        error: engine.state.accountsError ? new Error('Unavailable.') : null,
+        // A read made since the sheet opened, unless a test says it is cached.
+        dataUpdatedAt: engine.state.accountsCached
+          ? 0
+          : Number.MAX_SAFE_INTEGER,
         refetch: async () => {
           engine.state.accountsSeenSignedIn = engine.state.signedIn;
           engine.emit();
@@ -465,10 +485,14 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
         refetch: async () => ({}),
       };
     },
-    useEngineAccountLoginMutation: () => ({
+    useEngineAccountLoginMutation: (
+      _id: string,
+      _ref: string | null,
+      scope: { authorityKey: string },
+    ) => ({
       isPending: false,
       reset: () => undefined,
-      mutateAsync: run,
+      mutateAsync: (action: Action) => run(action, scope),
       mutate: (
         action: Action,
         options?: {
@@ -477,7 +501,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
           onError?: (error: unknown) => void;
         },
       ) => {
-        void run(action)
+        void run(action, scope)
           .then((result) => options?.onSuccess?.(result))
           .catch((error: unknown) => options?.onError?.(error))
           .then(() => options?.onSettled?.());
@@ -686,6 +710,10 @@ beforeEach(() => {
     meetForeign: false,
     allowed: undefined,
     accountsError: false,
+    accountsCached: false,
+    accountsHeld: false,
+    holdCancel: null,
+    requests: [],
     terminalSaid: true,
     verifyThrows: false,
     authorityKey: 'sign-in-and-start',
@@ -850,7 +878,9 @@ describe('Sign in and start', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Sign-in did not complete. Start again.');
+    await within(sheet).findByText(
+      'Claude Code stopped before it said you’re signed in.',
+    );
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
 
@@ -1008,7 +1038,9 @@ describe('Cancelling and binding', () => {
   test('Try again cancels the failed attempt by its id and starts a new one with its own', async () => {
     engine.state.failNext = true;
     const sheet = await openSheet();
-    await within(sheet).findByText('Sign-in did not complete. Start again.');
+    await within(sheet).findByText(
+      'Claude Code stopped before it said you’re signed in.',
+    );
     const [first] = engine.state.attemptIds;
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
@@ -1176,10 +1208,13 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     const sheet = await openSheet();
     expect(
       await within(sheet).findByText(
-        /Station could not check Claude Code's sign-in/,
+        /Station could not check Claude Code’s sign-in/,
       ),
     ).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    // The read's own reason, not "Try again." above a Retry button.
+    expect(within(sheet).getByText('Unavailable.')).toBeTruthy();
+    expect(within(sheet).queryByText('Try again.')).toBeNull();
     expect(within(sheet).queryByText('claude auth login')).toBeNull();
     expect(within(sheet).queryByText(/below/)).toBeNull();
   });
@@ -1219,21 +1254,82 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     ]);
   });
 
-  test('a message is not sent when the page is connected to another Station by the time the engine says it is signed in', async () => {
+  test('a reconnect to another Station while the sheet is open closes it: nothing more goes to the new Station and the message is kept', async () => {
     const sheet = await openSheet();
     await within(sheet).findByLabelText(/Code from Claude Code/);
     // "current" means whichever Station the page talks to: it is another one now.
     engine.state.authorityKey = 'another-station';
     engine.emit();
-    await pasteCode(sheet);
 
-    await screen.findByText(
-      /your message was not sent: this page is connected to a different Station/,
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull(),
     );
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
-    // The held start gave the default back: nothing waits on it any more.
+    // What the sheet still had to stop went to the Station it started on.
+    expect(
+      engine.state.requests.filter(
+        (r) => r.authorityKey !== 'sign-in-and-start',
+      ),
+    ).toEqual([]);
     expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('a reconnect while the sheet is still waiting for its first read starts nothing on the new Station', async () => {
+    engine.state.accountsHeld = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    await screen.findByRole('dialog', { name: /Sign in to Claude Code/ });
+    engine.state.authorityKey = 'another-station';
+    engine.emit();
+    // The read the sheet was waiting for answers now.
+    engine.state.accountsHeld = false;
+    engine.emit();
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull(),
+    );
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+    expect(engine.state.starts).toBe(0);
+    expect(engine.state.attemptIds).toEqual([]);
+    expect(engine.state.requests).toEqual([]);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+  });
+
+  test('closing the sheet while Try again is still stopping the failed attempt never starts another', async () => {
+    engine.state.failNext = true;
+    const sheet = await openSheet();
+    await within(sheet).findByText(
+      'Claude Code stopped before it said you’re signed in.',
+    );
+    const [first] = engine.state.attemptIds;
+    let release: () => void = () => undefined;
+    engine.state.holdCancel = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
+    // The stop of the failed attempt is on its way; the person dismisses the sheet.
+    await waitFor(() =>
+      expect(engine.state.cancelledAttemptIds).not.toContain(first),
+    );
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    release();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+    expect(engine.state.attemptIds).toEqual([first]);
+    expect(engine.state.starts).toBe(1);
+    expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull();
+  });
+
+  test('an answer a row cached is not enough: the command waits for a read made since the sheet opened', async () => {
+    engine.state.accountsCached = true;
+    const sheet = await openSheet();
+    expect(within(sheet).queryByText('claude auth login')).toBeNull();
+    expect(engine.state.starts).toBe(0);
   });
 
   test('the account is read again at the send: a read that fails keeps the message', async () => {
@@ -1281,6 +1377,40 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     // back and the ordinary first-signed-in rule is all that is left.
     expect(dockDecides.recordedAtDecision).toEqual([]);
     expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('after a refused start the durable preference stays empty, even though the engine is signed in and the ordinary rule keeps looking', async () => {
+    dockDecides.result = 'refused';
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    // Time for the ordinary first-signed-in observer to act, if it were let to.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)));
+
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('after leaving Home with a start still held the durable preference stays empty on the next visit', async () => {
+    // Station keeps answering "signed out" for a while: the start is held.
+    engine.state.staleUntil = Date.now() + 60_000;
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull(),
+    );
+    expect(intents).toHaveLength(0);
+
+    // Home goes away with the message still waiting for its engine.
+    cleanup();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+    engine.state.staleUntil = 0;
+    renderHome();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 800)));
+
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
   });
 
   test('Cancel gives the reservation back, and so does leaving Home', async () => {

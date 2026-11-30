@@ -40,14 +40,23 @@
   display: flex;
   font-size: var(--k-text-sm);
 }
+/* The code and its button on one row. The label above and the field's error
+   below belong to the code alone, so the button stays level with the input. */
 .engine-sign-in-sheet__code {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--k-space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-2) var(--k-space-3);
+  align-items: center;
 }
-.engine-sign-in-sheet__code > :first-child {
-  flex: 1 1 12rem;
+.engine-sign-in-sheet__code > .field {
+  display: contents;
+}
+.engine-sign-in-sheet__code .field__label {
+  grid-column: 1 / -1;
+}
+.engine-sign-in-sheet__code > button[type="submit"] {
+  grid-row: 2;
+  grid-column: 2;
 }
 .engine-sign-in-sheet__section {
   margin: var(--k-space-3) 0 0;

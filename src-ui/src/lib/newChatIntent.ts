@@ -38,6 +38,11 @@ export interface NewChatStartBinding {
   agentSlug: string;
   /** The account that was signed in: always the engine's default account. */
   account: 'default';
+  /**
+   * The credential namespace the engine's default account was read in when the
+   * sign-in finished (`EngineAccount.namespace`), when the Station names one.
+   */
+  namespace?: string;
 }
 
 /**
@@ -50,6 +55,33 @@ export function stationIdentityKey(scope: {
   authorityKey: string;
 }): string {
   return JSON.stringify([scope.apiBase, scope.authorityKey]);
+}
+
+/**
+ * Why the account a start was bound to is not the one chats would run on now,
+ * read from a fresh answer of the engine's accounts, or `undefined` when it is:
+ * the default account is signed in, chats run on it (no saved profile is
+ * active), and it is still in the credential namespace it was signed in under.
+ */
+export function accountBindingRefusal(
+  binding: NewChatStartBinding,
+  accounts: {
+    activeProfileRef: string | null;
+    accounts: ReadonlyArray<{
+      ref: string | null;
+      authState: string;
+      namespace?: string;
+    }>;
+  },
+): string | undefined {
+  const account = accounts.accounts.find((entry) => entry.ref === null);
+  if (account?.authState !== 'authenticated')
+    return 'Station could not confirm the sign-in';
+  if (accounts.activeProfileRef !== null)
+    return 'chats on this engine run on a saved account, not the one you signed in';
+  if (binding.namespace !== undefined && account.namespace !== binding.namespace)
+    return 'the engine now keeps its sign-in somewhere other than where you signed in';
+  return undefined;
 }
 
 /** What the owner of a start sees now, to hold against its binding. */
@@ -304,7 +336,8 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
 
 function readBinding(value: unknown): NewChatStartBinding | undefined {
   if (!isRecord(value)) return undefined;
-  const { stationKey, station, connectionId, agentSlug, account } = value;
+  const { stationKey, station, connectionId, agentSlug, account, namespace } =
+    value;
   if (
     typeof stationKey !== 'string' ||
     !stationKey ||
@@ -314,10 +347,18 @@ function readBinding(value: unknown): NewChatStartBinding | undefined {
     !connectionId ||
     typeof agentSlug !== 'string' ||
     !agentSlug ||
-    account !== 'default'
+    account !== 'default' ||
+    (namespace !== undefined && typeof namespace !== 'string')
   )
     return undefined;
-  return { stationKey, station, connectionId, agentSlug, account };
+  return {
+    stationKey,
+    station,
+    connectionId,
+    agentSlug,
+    account,
+    ...(namespace !== undefined ? { namespace } : {}),
+  };
 }
 
 function readHandoff(value: unknown): NewChatHandoff | undefined {

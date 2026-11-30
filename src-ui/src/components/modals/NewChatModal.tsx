@@ -7,6 +7,7 @@ import {
   type DelegatedTaskHandle,
   useSkillExperienceInventoryQuery,
 } from '@kontourai/station-sdk';
+import { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import {
   applyReturnFocus,
   captureReturnFocus,
@@ -51,6 +52,7 @@ import {
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
+  accountBindingRefusal,
   type NewChatHandoff,
   type NewChatStartBinding,
   type NewChatStartSelection,
@@ -800,6 +802,8 @@ export function NewChatModal({
       composer?: boolean;
       /** Home's Model choice, used as given (a start from Home). */
       choice?: NewChatModelChoice;
+      /** Called once with whether the dock accepted the start (its handler resolved). */
+      onOutcome?: (accepted: boolean) => void;
     } = {},
   ) => {
     const composer = options.composer === true;
@@ -1092,6 +1096,7 @@ export function NewChatModal({
           ),
         )
           .then(() => {
+            options.onOutcome?.(true);
             try {
               trackContextAgent(namespace, selectedContext, agent.slug);
             } catch {
@@ -1099,6 +1104,7 @@ export function NewChatModal({
             }
           })
           .catch((error) => {
+            options.onOutcome?.(false);
             submitInFlight.current = false;
             startedRef.current = false;
             setSubmitting(false);
@@ -1108,6 +1114,7 @@ export function NewChatModal({
             );
           });
       } catch (error) {
+        options.onOutcome?.(false);
         submitInFlight.current = false;
         startedRef.current = false;
         setSubmitting(false);
@@ -1220,7 +1227,37 @@ export function NewChatModal({
           refuseBoundStart(unbound);
           return;
         }
-        onBoundStart?.('verified');
+        // The account is read here, at the last owner before the chat starts:
+        // the default account must be signed in, chats must run on it, and it
+        // must still be in the credential namespace it was signed in under.
+        // A read that cannot say is a refusal. Only a start the dock accepts is
+        // reported as verified.
+        const binding = startBinding;
+        const scope = taskScope;
+        void (async () => {
+          const refusal = await readBoundAccountRefusal(binding, scope);
+          if (
+            !requestActive.current ||
+            (initialAuthority.current && !initialAuthority.current.isCurrent())
+          )
+            return refuseBoundStart(
+              refusal ?? 'this request is no longer current',
+            );
+          if (refusal) return refuseBoundStart(refusal);
+          let decided = false;
+          const decide = (accepted: boolean) => {
+            if (decided) return;
+            decided = true;
+            onBoundStart?.(accepted ? 'verified' : 'refused');
+          };
+          handleSelect(ready, {
+            choice: startSelection?.model,
+            onOutcome: decide,
+          });
+          // A start the dialog turned back (feedback shown, nothing dispatched).
+          if (!startedRef.current) decide(false);
+        })();
+        return;
       }
       if (ready) handleSelect(ready, { choice: startSelection?.model });
       else if (prepare) void handleEnable(prepare);
@@ -1253,6 +1290,23 @@ export function NewChatModal({
         ? 'what the start was bound to could not be read'
         : undefined,
   );
+  const readBoundAccountRefusal = async (
+    binding: NewChatStartBinding | undefined,
+    scope: typeof taskScope,
+  ): Promise<string | undefined> => {
+    if (!binding || !scope) return 'Station could not confirm the sign-in';
+    try {
+      const accounts = await fetchEngineAccounts(binding.connectionId, scope);
+      if (
+        !scope.isCurrent() ||
+        stationIdentityKey(scope) !== binding.stationKey
+      )
+        return 'this page is connected to a different Station than the one you signed in on';
+      return accountBindingRefusal(binding, accounts);
+    } catch {
+      return 'Station could not confirm the sign-in';
+    }
+  };
   const refuseBoundStart = useEffectEvent((reason: string) => {
     onBoundStart?.('refused');
     setShowChatOptions(true);
