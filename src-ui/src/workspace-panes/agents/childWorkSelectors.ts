@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
+import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../../utils/child-work-display';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 
 /**
@@ -868,6 +869,8 @@ export function workCountLabel(counts: WorkCounts): string {
     ...part(counts.commands, 'command', 'commands'),
     ...part(counts.monitors, 'monitor', 'monitors'),
     ...part(counts.tools, 'tool', 'tools'),
-    ...(counts.cutOff > 0 ? [`${counts.cutOff} cut off`] : []),
+    ...(counts.cutOff > 0
+      ? [`${counts.cutOff} ${CHILD_WORK_GROUP_CUT_OFF_LABEL}`]
+      : []),
   ].join(' · ');
 }

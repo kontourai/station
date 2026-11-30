@@ -40,9 +40,9 @@ export const CHILD_WORK_STATUS_LABEL: Record<ChildWorkDisplayStatus, string> = {
 };
 
 /**
- * The status word a child shows: "Cut off" for a finished delegate whose
- * reply stopped at the engine's output limit (`childWorkCutOff`), otherwise
- * its status's own word.
+ * The status word a child shows: "Cut off" for a completed child whose
+ * latest reply stopped at the engine's output limit (`childWorkCutOff`),
+ * otherwise its status's own word.
  */
 export function childWorkStatusLabel(
   item: Pick<ChildWorkItem, 'status' | 'endedBy' | 'cutOff'>,
@@ -51,6 +51,13 @@ export function childWorkStatusLabel(
     ? SESSION_STATUS_WORDS.cutOff
     : CHILD_WORK_STATUS_LABEL[childWorkDisplayStatus(item)];
 }
+
+/**
+ * The group tail for children cut off at the output limit ("1 finished · 1 cut
+ * off"). A cut-off child is counted apart from the finished ones, not among
+ * them.
+ */
+export const CHILD_WORK_GROUP_CUT_OFF_LABEL = 'cut off';
 
 /**
  * A status as a count's tail in a group heading ("2 finished · 1 running"),

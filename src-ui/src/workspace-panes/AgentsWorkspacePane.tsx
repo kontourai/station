@@ -50,6 +50,7 @@ import {
   useChatStoreKey,
 } from '../hooks/useBackgroundTasks';
 import { useElapsedClock } from '../hooks/useElapsedClock';
+import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
@@ -752,7 +753,7 @@ function ChatWorkGroup({
   const counts = [
     ...(group.running.length > 0 ? [`${group.running.length} running`] : []),
     ...(whole > 0 ? [`${whole} finished`] : []),
-    ...(cutOff > 0 ? [`${cutOff} cut off`] : []),
+    ...(cutOff > 0 ? [`${cutOff} ${CHILD_WORK_GROUP_CUT_OFF_LABEL}`] : []),
   ].join(' · ');
   const openThreadId = group.openThreadId;
   return (

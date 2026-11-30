@@ -31,7 +31,11 @@ function Providers({ children }: PropsWithChildren) {
   );
 }
 
-/** A delegate as the server projects it (`projectDelegateChildWork`). */
+/**
+ * A completed child anchored to a spawning tool call, supplied directly to the
+ * card. It is the shape of a child a producer would report (`cutOff` rides
+ * beside `completed`); no producer sends one today.
+ */
 function delegate(
   childId: string,
   extra: Partial<ChildWorkItem> = {},

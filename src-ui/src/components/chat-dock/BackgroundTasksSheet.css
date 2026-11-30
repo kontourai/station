@@ -328,6 +328,8 @@
 }
 
 .work-status-mark {
+  /* The mark is 1em: size it with the word beside it, like every Cut off mark. */
+  font-size: var(--k-text-sm);
   display: inline-flex;
   flex: 0 1 auto;
   min-width: 0;

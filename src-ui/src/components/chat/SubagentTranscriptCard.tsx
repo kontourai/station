@@ -9,6 +9,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import { useId, useState } from 'react';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import {
+  CHILD_WORK_GROUP_CUT_OFF_LABEL,
   CHILD_WORK_GROUP_STATUS_LABEL,
   CHILD_WORK_MODEL_SOURCE_TEXT,
   childWorkGroupLabel,
@@ -170,7 +171,7 @@ export function SubagentTranscriptCard({
   const cutOff = childWorkCutOff(item);
   const status = childWorkDisplayStatus(item);
   const statusLabel = childWorkStatusLabel(item);
-  // A cut-off delegate is not a finished one: it keeps its own styling.
+  // A cut-off child is not a finished one: it keeps its own styling.
   const statusKey = cutOff ? 'cut-off' : status;
 
   return (
@@ -425,7 +426,7 @@ function SubagentCallGroup({
             {[...counts]
               .map(
                 ([status, count]) =>
-                  `${count} ${status === 'cut-off' ? 'cut off' : CHILD_WORK_GROUP_STATUS_LABEL[status]}`,
+                  `${count} ${status === 'cut-off' ? CHILD_WORK_GROUP_CUT_OFF_LABEL : CHILD_WORK_GROUP_STATUS_LABEL[status]}`,
               )
               .join(' · ')}
           </span>

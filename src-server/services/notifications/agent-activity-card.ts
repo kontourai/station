@@ -17,6 +17,7 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
 } from '@kontourai/station-contracts/session-attention';
@@ -37,7 +38,7 @@ export type AgentActivityPhase =
  * not know the label draws it in its neutral colour, and the sender's totals
  * keep its counts right.
  */
-const CUT_OFF_STATUS = 'Cut off';
+const CUT_OFF_STATUS = SESSION_STATUS_WORDS.cutOff;
 
 /** The plugin's `ActivityPhase.status` row labels (matched exactly on the phone). */
 const PHASE_STATUS: Record<AgentActivityPhase, string> = {
