@@ -1188,6 +1188,7 @@ non-retryable.
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
+| `execution_credential_changed` | `conflict` | `false` |
 | `execution_engine_changed` | `conflict` | `false` |
 | `feature_preview_disabled` | `unavailable` | `true` |
 | `foreground_message_indeterminate` | `indeterminate` | `false` |

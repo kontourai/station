@@ -603,15 +603,19 @@ was connected to (its address and credential, not "current"), the connection, th
 Agent and the default account. The binding also names the
 default account and the credential namespace it was read in. Home checks it once
 the engine is signed in (reading the account again, not trusting the moment the
-sheet finished), the dock checks the Station and Agent on admission, and the last
+sheet finished), the dock checks the Station and Agent on admission, the last
 owner before the chat starts reads the account again (signed in, no saved account
-active, same namespace; a read that cannot say is a refusal); otherwise the
+active, same namespace; a read that cannot say is a refusal) as an early, friendly
+check, and the runtime enforces it: the first send carries the account and
+namespace that were signed in to, and the runtime refuses it when its own selection
+is another; otherwise the
 message stays in the field with the reason. The sheet keeps the Station it opened
 on and closes if the page moves to another. The default is recorded only for a
-start the dock has accepted, and only for the engine signed in to; a refusal, a
-start that went nowhere or leaving Home with the start still held records nothing,
-and the ordinary first-signed-in rule leaves that engine alone for the rest of
-the page's life.
+start the dock has accepted (it reports that as the draft closes as started), and
+only for the engine signed in to; a refusal, a start that went nowhere, a wait that
+ran out or leaving Home with the start still undecided records nothing, and the
+ordinary first-signed-in rule leaves that engine (on that Station) alone only until
+a chat is next started on it, after which it applies again.
 **Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
 

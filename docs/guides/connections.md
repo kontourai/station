@@ -190,8 +190,10 @@ sign-in address. Customize › Engines acts on the default account the same way
 (it keeps the attempt it started and reads and cancels by that id), and asks the
 server for each account's own permission. Changing where an engine keeps its
 sign-in (the app-home switch, a config home, or the same selector as a variable)
-needs the permission to sign engines in, and waits for a sign-in that is running
-or starting. Muse keeps its own sign-in. Station reports completion only when the
+needs the permission to sign engines in, waits for a sign-in that is running or
+starting, and cannot overlap one: the write and the sign-in start take turns on the
+connection. A sign-in start names the namespace it was shown, and is refused with a
+reason if the engine's sign-in was moved since the sheet opened. Muse keeps its own sign-in. Station reports completion only when the
 engine confirms it, never replaces an account that is already signed in, and
 stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start

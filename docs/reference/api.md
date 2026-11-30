@@ -7811,14 +7811,22 @@ config home of its own is refused (409, `outcome: unsupported`); `GET
 account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
-`unknown` with no status process run; it also carries `allowed.signIn`, the answer
-the login routes themselves give this caller for the default account, and on each
-account `signInAllowed`, that account's own answer (the default account and a
-saved profile are admitted by different checks). The default account entry also
-carries `namespace`, an opaque name for the credential namespace it signs in
-under, which changes when the connection is switched to another. POST `{}` starts
-the observed provider-owned login; POST `{attemptId}` starts it as one attempt
-(8 to 64 characters of `A-Za-z0-9_-`), and the attempt is pinned to the target it
+`unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also
+carries `allowed.signIn`, the answer the login routes themselves give this caller
+for the default account, and on each account `signInAllowed`, that account's own
+answer (the default account and a saved profile are admitted by different
+checks), `terminalSignIn`, and on the default account `namespace`, an opaque name
+for the credential namespace it signs in under, which changes when the connection
+is switched to another. Without the query the response is exactly the account
+shape that existed before these fields, so a client that parses it strictly is not
+broken by them. For a saved profile (`?profileRef=`), POST `{}` starts the
+observed provider-owned login and DELETE without an id cancels it. For the
+default account, POST `{attemptId, namespace}` starts it as one attempt
+(`attemptId`: 8 to 64 characters of `A-Za-z0-9_-`; `namespace`: the one the
+accounts read showed). The server compares that namespace with the current one,
+inside the connection's critical section and before it reserves the attempt or
+spawns anything, and refuses a different one with 409 and
+`code: "sign_in_namespace_changed"`. The attempt is pinned to the target it
 started on: connection, account, engine and credential namespace. Every later
 step that names the id (`GET ...?attemptId=`, POST `{code, attemptId}`,
 `DELETE ...?attemptId=`) goes to that pinned target and that attempt's own login,
@@ -7829,14 +7837,23 @@ registered anything: a cancelled id never starts a process and never stops anoth
 attempt. The default account is only ever acted on as one named attempt: a start,
 a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
 its own no-id flow, since its folder belongs to it alone). The caller's authority
-and the target are validated before a cancellation id is remembered or a process
-is touched, and every by-id lookup in a manager is constrained to the pinned
-namespace and connection, so an id never reaches a login elsewhere. A `PUT
-/api/connections/:id` that changes the credential namespace (`useAppHome`,
-`configHome`, or the same selector saved as `CLAUDE_CONFIG_DIR`,
-`CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in the env map) needs sign-in
-authority (403 otherwise) and is refused (409) while a login for that connection
-is running or still starting.
+and the target are validated before a cancellation id is remembered, and a
+cancellation recorded before any pin exists is scoped to the namespace the caller
+was authorized for, so it never cancels the same id somewhere else. A request that
+names a saved account (`profileRef`) does not reach the default account's
+attempt, and the pin is read again after the target is resolved. Every by-id
+lookup in a manager is constrained to the pinned namespace and connection, so an
+id never reaches a login elsewhere. A write that
+changes the credential namespace (`useAppHome`, `configHome`, or the same selector
+saved as `CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in
+the env map) needs sign-in authority (403 otherwise) and is refused (409) while a
+login for that connection is running or still starting. It is the same guard for
+both write entries, `PUT /api/connections/:id` and `POST /api/connections` naming
+an existing engine registration, and both run in the connection's critical section
+with the sign-in start, so a write admitted before a start cannot commit during the
+start's capability probe. `POST /api/connections` is create-only: an engine
+connection is adapter-owned and cannot be created, so it is refused (409) rather
+than updated through that route.
 POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
 a default account's code with no live attempt of its own is refused (409). GET
 without an id projects the account's status; DELETE without an id cancels the

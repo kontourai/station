@@ -818,8 +818,10 @@ already has one. The message is sent only to what you asked for: if, once you ar
 signed in, that engine is on a different connection or Station, the page is now
 connected to another Station, or chats on it run on a saved account rather than
 the one you signed in, the message stays in the field and Station says why. The
-account is read once more just before the chat starts, so a saved account that
-became the one chats run on, or a sign-in kept somewhere else, stops the send. The
+account is read once more just before the chat starts, and the first send itself
+carries the account you signed in to, so a saved account that became the one chats
+run on, or a sign-in kept somewhere else, stops the send even if it changes after
+that read. The
 default for new chats is set only once the message has actually been started on
 that engine; if it was not, the default stays as it was. If another sign-in is already running for the engine, the sheet says
 so and leaves it alone. Closing the sheet, however it closes, stops the

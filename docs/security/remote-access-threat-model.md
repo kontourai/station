@@ -1483,8 +1483,18 @@ connection is running or still starting. The Connections screen offers the switc
 only to the operator or a device that may manage access, so nothing the screen
 offers is lost; the pin keeps a login that was already started on its namespace.
 Every default-account start, code and cancel names its attempt, a cancellation id
-is remembered only after the caller and target are validated, and every manager
-lookup by id is constrained to the pinned namespace and connection. Claude's login runs as an
+is remembered only after the caller and target are validated (and scoped to the
+namespace the caller was authorized for), and every manager lookup by id is
+constrained to the pinned namespace and connection. A default-account start also
+names the namespace the person was shown and is refused if it is not the current
+one. The namespace-affecting writes (PUT, and POST naming an existing
+registration) and the sign-in start share one per-connection critical section, so
+a write admitted first cannot commit during the start's capability probe. What a
+held message may run on is enforced where the engine's credential selection is
+made: the first send carries `expectedCredential` and the runtime refuses it, with
+`execution_credential_changed`, when its own selection (the Agent's pin, the
+connection's active saved account, the default account's namespace) differs or
+cannot be read. Claude's login runs as an
 owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root
