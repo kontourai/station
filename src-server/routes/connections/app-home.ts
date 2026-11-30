@@ -56,10 +56,17 @@ import {
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
 import {
+  maySignInEngines,
+  maySignInSavedProfile,
+} from '../../security/engine-login-authority.js';
+import {
   managedEngineRefusalBody,
   managedEngineRefusalFor,
 } from '../../security/managed-engine-limits.js';
-import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
+import {
+  type BrowserCodeLoginManager,
+  browserCodeLoginManager,
+} from '../../services/connections/browser-code-login.js';
 import {
   appHomeActive,
   type ConnectionEnvEngine,
@@ -87,6 +94,7 @@ import {
 } from '../../services/connections/engine-login-capabilities.js';
 import {
   type LoginAttemptRegistry,
+  type LoginPin,
   LoginRefusedError,
   loginAttempts,
   readAttemptId,
@@ -282,6 +290,11 @@ export function createAppHomeRoutes(deps?: {
   deviceCodeLogins?: DeviceCodeLoginManager;
   /** Which sign-in attempts were cancelled by id; the runtime's shared one by default. */
   loginAttempts?: LoginAttemptRegistry;
+  /**
+   * Who may sign in (a saved profile, or the default account). The shared
+   * predicate by default; injected so a route test needs no auth boundary.
+   */
+  mayLogin?: (c: Context, savedProfile: boolean) => boolean;
   accountAuth?: typeof verifyEnrolment;
   accountUsage?: typeof readCredentialUsage;
 }) {
@@ -453,25 +466,40 @@ export function createAppHomeRoutes(deps?: {
         })),
       ]) {
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+        // The default account's status check runs from the same trusted resolver
+        // as its login: Station's scrubbed environment plus the namespace
+        // Station derives, never the connection's saved overlay. A connection
+        // that keeps a config home of its own has no resolver, so no
+        // subprocess runs for it and its state reads unknown.
+        const at =
+          item.ref === null ? loginTarget(param(c, 'id'), base) : undefined;
         const state =
-          item.ref === null || existsSync(item.dir)
-            ? (
-                await readAccountAuth(
-                  base.engine.provider,
-                  item.dir,
-                  undefined,
-                  'env' in item ? item.env : undefined,
-                )
-              ).state
-            : 'unauthenticated';
+          item.ref === null
+            ? at?.ok
+              ? (
+                  await readAccountAuth(
+                    base.engine.provider,
+                    at.dir,
+                    undefined,
+                    at.homeEnv,
+                  )
+                ).state
+              : base.engine.provider === 'muse'
+                ? (
+                    await readAccountAuth(
+                      base.engine.provider,
+                      item.dir,
+                      undefined,
+                      item.env,
+                    )
+                  ).state
+                : ('unknown' as const)
+            : existsSync(item.dir)
+              ? (await readAccountAuth(base.engine.provider, item.dir)).state
+              : 'unauthenticated';
         // The default account is offered a login only where the login route
         // will run one, and says whether the engine's bare command reaches the
         // account this check reads.
-        const target =
-          item.ref === null
-            ? await accountTarget(param(c, 'id'), undefined)
-            : undefined;
-        const at = target ? loginTarget(param(c, 'id'), target) : undefined;
         accounts.push({
           ref: item.ref,
           label: item.label,
@@ -488,6 +516,9 @@ export function createAppHomeRoutes(deps?: {
           engine: base.engine.provider,
           accounts,
           activeProfileRef: base.recovery.application.activeProfileRef ?? null,
+          // The same predicate the login routes admit with, so a screen never
+          // offers what the route would refuse.
+          allowed: { signIn: mayLogin(c, false) },
         } satisfies EngineAccounts,
       });
     } catch {
@@ -622,36 +653,115 @@ export function createAppHomeRoutes(deps?: {
     };
   };
   const attempts = () => deps?.loginAttempts ?? loginAttempts();
+  const mayLogin = (c: Context, savedProfile: boolean) =>
+    (
+      deps?.mayLogin ??
+      ((ctx, saved) =>
+        saved ? maySignInSavedProfile(ctx) : maySignInEngines(ctx))
+    )(c, savedProfile);
   const readQueryAttemptId = (c: Context) =>
     readAttemptId(c.req.query('attemptId'));
+  /** A pin's target, shaped as the managers take it. */
+  const pinnedTarget = (pin: LoginPin) => ({
+    ok: true as const,
+    engine: pin.engine,
+    dir: pin.dir,
+    ...(pin.homeEnv ? { homeEnv: pin.homeEnv } : {}),
+  });
   /**
-   * Resolve the login a status or cancel request is about, once, or the
-   * response that ends it: a refusal, an unknown target, or no login to speak of.
+   * Resolve the login a request is about, once, or the response that ends it.
+   *
+   * An attempt the server already pinned is addressed by its pin, never by the
+   * connection's current configuration: a status read, a code or a cancel for
+   * attempt X reaches X's own namespace even if the connection was edited since,
+   * and is authorized against the account that attempt was started for.
+   * Anything else resolves from the current configuration.
    */
-  const resolveLogin = async (c: Context) => {
+  const resolveLogin = async (c: Context, attemptId?: string) => {
     const id = param(c, 'id');
+    // Who may do this is decided before anything about the target is looked up,
+    // so a refusal never tells a caller whether a saved profile exists.
+    if (
+      !attempts().pinFor(attemptId) &&
+      !mayLogin(c, c.req.query('profileRef') !== undefined)
+    )
+      return { response: accountRefusal(c) };
+    const pinned = attempts().pinFor(attemptId);
+    if (pinned && pinned.connectionId === id) {
+      if (!mayLogin(c, pinned.accountRef !== null))
+        return { response: accountRefusal(c) };
+      return { at: pinnedTarget(pinned), pin: pinned };
+    }
     const target = await accountTarget(id, c.req.query('profileRef'));
     if (!target)
       return { response: c.json(credentialRecoveryUnavailable(), 404) };
     if (!currentAccountRequest(c.req.raw))
       return { response: accountRefusal(c) };
+    if (!mayLogin(c, target.ref !== undefined))
+      return { response: accountRefusal(c) };
     const at = loginTarget(id, target);
     if (!at.ok)
       return { response: c.json({ success: true, data: { login: null } }) };
-    return { at };
+    return { at, pin: undefined };
   };
   app.get('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-    const resolved = await resolveLogin(c);
+    const attemptId = readQueryAttemptId(c);
+    if (attemptId === null)
+      return c.json({ success: false, error: 'Invalid sign-in request.' }, 400);
+    const resolved = await resolveLogin(c, attemptId);
     if ('response' in resolved) return resolved.response;
     const { at } = resolved;
-    const login =
+    if (!attemptId) {
+      const login =
+        at.engine === 'claude'
+          ? browserCodeLoginManager().get(at.dir, at.homeEnv)
+          : loginProjection(
+              deviceCodeLogins().status(at.dir, at.engine, at.homeEnv),
+            );
+      return c.json({ success: true, data: { login: login ?? null } });
+    }
+    // Asked for by attempt id: whose login is this? The sheet's own attempt
+    // (`yours`), a login somebody else started on the same account (`other`,
+    // shown as already running, never adopted), or nothing live.
+    // An attempt id belongs to the connection and engine it was started on:
+    // asked for under another connection it is nobody's, never shown.
+    const heldHere = (pin: LoginPin | undefined) =>
+      pin?.connectionId === param(c, 'id') && pin.engine === at.engine;
+    const claudeFound =
+      at.engine === 'claude'
+        ? browserCodeLoginManager().findByAttempt(attemptId)
+        : undefined;
+    const deviceFound =
+      at.engine === 'claude'
+        ? undefined
+        : deviceCodeLogins().findByAttempt(attemptId);
+    const own = claudeFound
+      ? heldHere(claudeFound.pin)
+        ? claudeFound.record
+        : undefined
+      : deviceFound && heldHere(deviceFound.pin)
+        ? loginProjection(deviceFound.record)
+        : undefined;
+    if (own)
+      return c.json({ success: true, data: { login: own, attempt: 'yours' } });
+    const current =
       at.engine === 'claude'
         ? browserCodeLoginManager().get(at.dir, at.homeEnv)
         : loginProjection(
             deviceCodeLogins().status(at.dir, at.engine, at.homeEnv),
           );
-    return c.json({ success: true, data: { login: login ?? null } });
+    const live =
+      current &&
+      ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
+        current.phase,
+      );
+    return c.json({
+      success: true,
+      data: live
+        ? { login: current, attempt: 'other' }
+        : { login: null, attempt: 'none' },
+    });
   });
   app.delete('/agent/:id/account-login', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
@@ -661,7 +771,7 @@ export function createAppHomeRoutes(deps?: {
     // Remembered before anything else: a start still on its way finds its id
     // cancelled and never spawns, whether or not a login is registered yet.
     if (attemptId) attempts().cancel(attemptId);
-    const resolved = await resolveLogin(c);
+    const resolved = await resolveLogin(c, attemptId);
     if ('response' in resolved) return resolved.response;
     const { at } = resolved;
     const login =
@@ -677,6 +787,8 @@ export function createAppHomeRoutes(deps?: {
     let attemptId: string | undefined;
     try {
       const id = param(c, 'id');
+      if (!mayLogin(c, c.req.query('profileRef') !== undefined))
+        return accountRefusal(c);
       const target = await accountTarget(id, c.req.query('profileRef'));
       if (!target) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
@@ -702,6 +814,50 @@ export function createAppHomeRoutes(deps?: {
       attemptId = sent;
       const code = 'code' in body ? body.code : undefined;
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      if (code !== undefined) {
+        // A code goes to the login of the attempt that is waiting for it: the
+        // pinned target and that attempt's own process, never whichever login
+        // is awaiting a code on the namespace now. A default account's code
+        // names its attempt; only a saved profile's legacy flow may not.
+        const pinned = attempts().pinFor(attemptId);
+        if (target.ref === undefined && !(pinned && pinned.connectionId === id))
+          return c.json(
+            {
+              success: false,
+              error: 'This sign-in is no longer accepting a code.',
+            },
+            409,
+          );
+        if (
+          typeof code !== 'string' ||
+          (pinned?.engine ?? target.engine.provider) !== 'claude'
+        )
+          return c.json(
+            { success: false, error: 'Invalid sign-in code.' },
+            400,
+          );
+        const stillCurrent = () => currentAccountRequest(c.req.raw);
+        let login: ReturnType<BrowserCodeLoginManager['submit']>;
+        if (attemptId) {
+          login = browserCodeLoginManager().submitByAttempt(
+            attemptId,
+            code,
+            stillCurrent,
+          );
+        } else {
+          // A saved profile's own flow, which sends no attempt id.
+          const legacy = loginTarget(id, target);
+          if (!legacy.ok)
+            return c.json({ success: false, error: legacy.reason }, 409);
+          login = browserCodeLoginManager().submit(
+            legacy.dir,
+            code,
+            stillCurrent,
+            legacy.homeEnv,
+          );
+        }
+        return c.json({ success: true, data: { login } });
+      }
       const at = loginTarget(id, target);
       if (!at.ok)
         return c.json(
@@ -712,20 +868,6 @@ export function createAppHomeRoutes(deps?: {
           },
           409,
         );
-      if (code !== undefined) {
-        if (typeof code !== 'string' || at.engine !== 'claude')
-          return c.json(
-            { success: false, error: 'Invalid sign-in code.' },
-            400,
-          );
-        const login = browserCodeLoginManager().submit(
-          at.dir,
-          code,
-          () => currentAccountRequest(c.req.raw),
-          at.homeEnv,
-        );
-        return c.json({ success: true, data: { login } });
-      }
       if (attempts().isCancelled(attemptId))
         return c.json(
           {
@@ -735,42 +877,90 @@ export function createAppHomeRoutes(deps?: {
           },
           409,
         );
+      // The target is fixed here, for this attempt: engine, account and the
+      // credential namespace. A second request naming the same id for another
+      // target is refused, and every later step uses this pin.
+      const wanted: LoginPin = {
+        connectionId: id,
+        accountRef: target.ref ?? null,
+        engine: at.engine,
+        dir: at.dir,
+        ...(at.homeEnv ? { homeEnv: at.homeEnv } : {}),
+      };
+      const pin = attemptId ? attempts().pin(attemptId, wanted) : wanted;
+      if (
+        pin.connectionId !== wanted.connectionId ||
+        pin.accountRef !== wanted.accountRef ||
+        pin.engine !== wanted.engine ||
+        pin.dir !== wanted.dir ||
+        JSON.stringify(pin.homeEnv ?? {}) !==
+          JSON.stringify(wanted.homeEnv ?? {})
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This sign-in was started for another account.',
+          },
+          409,
+        );
       if (target.ref)
         await ensureCredentialProfileAppHome(
           target.engine.credentialProfileEngineId,
           target.ref,
         );
-      else if (at.homeEnv && Object.keys(at.homeEnv).length > 0)
-        await mkdir(at.dir, { recursive: true, mode: 0o700 });
+      else if (pin.homeEnv && Object.keys(pin.homeEnv).length > 0)
+        await mkdir(pin.dir, { recursive: true, mode: 0o700 });
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       // Current means the person is still allowed to do this and has not
       // cancelled this attempt: checked again by the manager after every step
       // that awaits, so a cancel that lands mid-start stops it before a spawn.
       const stillWanted = () =>
         currentAccountRequest(c.req.raw) && !attempts().isCancelled(attemptId);
-      if (at.engine === 'claude') {
+      if (pin.engine === 'claude') {
         const login = await browserCodeLoginManager().start(
-          at.dir,
+          pin.dir,
           stillWanted,
-          at.homeEnv,
+          pin.homeEnv,
           attemptId,
+          pin,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-        return c.json({ success: true, data: { login } });
-      }
-      const result = await deviceCodeLogins().start(
-        at.engine,
-        at.dir,
-        stillWanted,
-        at.homeEnv,
-        attemptId,
-      );
-      if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      if (result.kind === 'started' || result.kind === 'existing')
+        const owned = attemptId
+          ? browserCodeLoginManager().findByAttempt(attemptId) !== undefined
+          : undefined;
         return c.json({
           success: true,
-          data: { login: loginProjection(result.record) },
+          data: {
+            login,
+            ...(owned === undefined
+              ? {}
+              : { attempt: owned ? 'yours' : 'other' }),
+          },
         });
+      }
+      const result = await deviceCodeLogins().start(
+        pin.engine,
+        pin.dir,
+        stillWanted,
+        pin.homeEnv,
+        attemptId,
+        pin,
+      );
+      if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      if (result.kind === 'started' || result.kind === 'existing') {
+        const owned = attemptId
+          ? deviceCodeLogins().findByAttempt(attemptId) !== undefined
+          : undefined;
+        return c.json({
+          success: true,
+          data: {
+            login: loginProjection(result.record),
+            ...(owned === undefined
+              ? {}
+              : { attempt: owned ? 'yours' : 'other' }),
+          },
+        });
+      }
       return c.json(
         {
           success: false,

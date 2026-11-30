@@ -105,6 +105,7 @@ function museRoutes() {
   const app = createAppHomeRoutes({
     connectionService: service as never,
     isLoginReadCurrent: () => true,
+    mayLogin: () => true,
     loginCapabilities: capabilities,
     accountAuth: (async () => ({ state: 'unauthenticated' })) as never,
     deviceCodeLogins,

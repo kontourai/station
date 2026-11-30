@@ -6,11 +6,14 @@ import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
+import { loginTargetSettings } from '../../services/connections/connection-env.js';
 import {
   ConnectionAlreadyExistsError,
   type ConnectionService,
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
+import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -275,6 +278,27 @@ export function createConnectionRoutes(
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
       const existing = await connectionService.getConnection(id);
+      // A sign-in that is running was started against one credential namespace.
+      // Editing the settings that choose it underneath that attempt would move
+      // its destination, so it waits until the attempt has ended. (Changing
+      // them is an ordinary connection edit, which the Connections screen offers
+      // to any device that may operate: the attempt is pinned instead, and
+      // that edit needs no sign-in grant.)
+      if (
+        existing &&
+        loginTargetSettings(existing.config) !==
+          loginTargetSettings(body.config) &&
+        (browserCodeLoginManager().hasLive(id) ||
+          deviceCodeLoginManager().hasLive(id))
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
+          },
+          409,
+        );
       const mutation = await saveConnection(
         restoreConnectionSecrets({ ...body, id }, existing),
       );

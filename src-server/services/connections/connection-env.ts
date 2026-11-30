@@ -1,4 +1,7 @@
-import { sanitizeConnectionConfigHome } from '@kontourai/station-contracts/connection';
+import {
+  appHomeActive,
+  sanitizeConnectionConfigHome,
+} from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -73,6 +76,21 @@ export function sanitizeConnectionEnvMap(
     sanitized[rawKey] = rawVal;
   }
   return sanitized;
+}
+
+/**
+ * The saved settings that decide which credential namespace a default-account
+ * login runs in: whether the connection uses Station's app home, and a config
+ * home of its own. A change to either while a login for that connection is
+ * running would move the login's destination, so it is refused then.
+ */
+export function loginTargetSettings(
+  config: Record<string, unknown> | undefined,
+): string {
+  return JSON.stringify([
+    appHomeActive(config),
+    sanitizeConnectionConfigHome(config?.configHome) ?? null,
+  ]);
 }
 
 const CONNECTION_CONFIG_HOME_ENV_KEYS = {

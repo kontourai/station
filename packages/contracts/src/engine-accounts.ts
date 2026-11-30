@@ -21,6 +21,13 @@ export interface EngineAccounts {
   engine: EngineAccountEngine;
   accounts: EngineAccount[];
   activeProfileRef: string | null;
+  /**
+   * What this caller may do, decided by the same check the login routes admit
+   * with: whether it may start, answer and cancel the default account's
+   * sign-in. Absent from an older Station, where a screen falls back to the
+   * caller's grant.
+   */
+  allowed?: { signIn: boolean };
 }
 export interface EngineAccountUsageWindow {
   id: string;

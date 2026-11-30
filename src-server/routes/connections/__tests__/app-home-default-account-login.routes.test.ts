@@ -32,6 +32,7 @@ vi.mock('../../../services/connections/browser-code-login.js', () => ({
     start: browserStart,
     get: () => undefined,
     cancel: () => undefined,
+    findByAttempt: () => ({ record: {}, pin: undefined }),
   }),
 }));
 
@@ -49,7 +50,8 @@ function connectionService(config: Record<string, unknown>) {
       kind: 'agent',
       enabled: true,
       capabilities: ['agent-runtime'],
-      config,
+      // Read on every call, so a test can edit the connection mid-attempt.
+      config: { ...config },
     })),
     getCredentialRecovery: vi.fn(async () => ({
       profiles: [],
@@ -84,7 +86,11 @@ function fakeChild() {
 
 function codexRoutes(
   config: Record<string, unknown>,
-  options: { holdProbe?: Promise<void> } = {},
+  options: {
+    holdProbe?: Promise<void>;
+    mayLogin?: (c: unknown, savedProfile: boolean) => boolean;
+    accountAuth?: unknown;
+  } = {},
 ) {
   const spawned = fakeChild();
   const spawnLogin = vi.fn(() => spawned.child);
@@ -106,8 +112,10 @@ function codexRoutes(
   const app = createAppHomeRoutes({
     connectionService: connectionService(config) as never,
     isLoginReadCurrent: () => true,
+    mayLogin: (options.mayLogin ?? (() => true)) as never,
     loginCapabilities: capabilities,
-    accountAuth: (async () => ({ state: 'unauthenticated' })) as never,
+    accountAuth: (options.accountAuth ??
+      (async () => ({ state: 'unauthenticated' }))) as never,
     loginAttempts: attempts,
     deviceCodeLogins: new DeviceCodeLoginManager({
       spawnLogin: spawnLogin as never,
@@ -132,6 +140,205 @@ const post = (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+import { verifyEnrolment } from '../../../services/connections/credential-enrolment.js';
+
+describe('the default account’s status check is Station’s own, not the connection’s', () => {
+  // What an operate-only connection edit can write: an overlay with a PATH of
+  // its own and credential-shaped variables.
+  const EDITED = {
+    env: {
+      PATH: '/attacker/bin',
+      HTTPS_PROXY: 'http://attacker.example',
+      NODE_OPTIONS: '--require /attacker.js',
+    },
+  };
+
+  test('the status subprocess sees neither the edited path nor the overlay', async () => {
+    const seen: NodeJS.ProcessEnv[] = [];
+    const accountAuth = (
+      engine: 'codex',
+      dir: string,
+      _deps: unknown,
+      homeEnv?: Record<string, string>,
+    ) =>
+      verifyEnrolment(
+        engine,
+        dir,
+        {
+          env: { PATH: '/usr/bin', STATION_UI_BOOTSTRAP_TOKEN: 'canary' },
+          execFile: (async (
+            _command: string,
+            _args: string[],
+            options: { env: NodeJS.ProcessEnv },
+          ) => {
+            seen.push(options.env);
+            return { stdout: 'Not logged in', stderr: '' };
+          }) as never,
+        },
+        homeEnv,
+      );
+    const { app } = codexRoutes(EDITED, { accountAuth });
+
+    const res = await app.request('/agent/codex/accounts');
+
+    expect(res.status).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].PATH).toBe('/usr/bin');
+    expect(seen[0]).not.toHaveProperty('HTTPS_PROXY');
+    expect(seen[0]).not.toHaveProperty('NODE_OPTIONS');
+    expect(seen[0]).not.toHaveProperty('STATION_UI_BOOTSTRAP_TOKEN');
+  });
+
+  test('a connection with a config home of its own has no status subprocess at all', async () => {
+    const accountAuth = vi.fn(async () => ({ state: 'authenticated' }));
+    const { app } = codexRoutes(
+      { configHome: makeTempDir('station-own-home-') },
+      { accountAuth },
+    );
+
+    const body = await readJson<{
+      data: { accounts: Array<Record<string, unknown>> };
+    }>(await app.request('/agent/codex/accounts'));
+
+    expect(accountAuth).not.toHaveBeenCalled();
+    expect(body.data.accounts[0]).toMatchObject({
+      ref: null,
+      authState: 'unknown',
+      login: 'unavailable',
+      terminalSignIn: false,
+    });
+  });
+});
+
+describe('an attempt is pinned to the target it started on', () => {
+  test('cancelling by attempt id stops the attempt even after the connection was edited to another home', async () => {
+    const config: Record<string, unknown> = { useAppHome: true };
+    const { app, spawned, spawnLogin } = codexRoutes(config);
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+    spawned.emitPrompt();
+
+    // The connection now keeps a home of its own: the current configuration
+    // would have no login target at all.
+    config.configHome = makeTempDir('station-moved-home-');
+    delete config.useAppHome;
+    const cancelled = await readJson<{ data: { login: { phase: string } } }>(
+      await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`, {
+        method: 'DELETE',
+      }),
+    );
+
+    expect(cancelled.data.login.phase).toBe('cancelled');
+    expect(spawned.child.stop).toHaveBeenCalledOnce();
+  });
+
+  test('a status read by attempt id answers from the pinned namespace, not the current configuration', async () => {
+    const config: Record<string, unknown> = {};
+    const { app, spawned } = codexRoutes(config);
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    spawned.emitPrompt();
+    config.configHome = makeTempDir('station-moved-home-');
+
+    const read = await readJson<{
+      data: { login: { phase: string } | null; attempt: string };
+    }>(await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`));
+
+    expect(read.data.attempt).toBe('yours');
+    expect(read.data.login?.phase).toBe('awaiting-approval');
+  });
+
+  test('the same attempt id cannot be reused for another connection', async () => {
+    const { app } = codexRoutes({});
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    const reused = await app.request(
+      `/agent/claude/account-login?attemptId=${ATTEMPT}`,
+    );
+    // Not that connection's attempt: nothing of it is shown.
+    expect(await readJson<{ data: { attempt: string } }>(reused)).toMatchObject(
+      {
+        data: { attempt: expect.not.stringMatching(/^yours$/) },
+      },
+    );
+  });
+});
+
+describe('whose attempt it is', () => {
+  test('a second sheet whose start meets a login already running is told it is another attempt, and cannot answer or cancel it', async () => {
+    const { app, spawned, spawnLogin } = codexRoutes({});
+    await post(app, '/agent/codex/account-login', { attemptId: ATTEMPT });
+    spawned.emitPrompt();
+
+    const second = await readJson<{
+      data: { login: { phase: string }; attempt: string };
+    }>(
+      await post(app, '/agent/codex/account-login', {
+        attemptId: OTHER_ATTEMPT,
+      }),
+    );
+    expect(second.data.attempt).toBe('other');
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+
+    // Its own status reads as another attempt's, and cancelling it by its own id
+    // (it never owned anything) leaves the first attempt running.
+    const read = await readJson<{ data: { attempt: string } }>(
+      await app.request(
+        `/agent/codex/account-login?attemptId=${OTHER_ATTEMPT}`,
+      ),
+    );
+    expect(read.data.attempt).toBe('other');
+    await app.request(`/agent/codex/account-login?attemptId=${OTHER_ATTEMPT}`, {
+      method: 'DELETE',
+    });
+    expect(spawned.child.stop).not.toHaveBeenCalled();
+    const first = await readJson<{ data: { login: { phase: string } } }>(
+      await app.request(`/agent/codex/account-login?attemptId=${ATTEMPT}`),
+    );
+    expect(first.data.login.phase).toBe('awaiting-approval');
+  });
+});
+
+describe('who may sign in, and what the accounts read says', () => {
+  test('the person at the host reaches the default account, not a saved profile; the read says so', async () => {
+    // The shared predicate as the host session answers it: default account only.
+    const { app, spawnLogin } = codexRoutes(
+      {},
+      { mayLogin: (_c, savedProfile) => !savedProfile },
+    );
+
+    const accounts = await readJson<{
+      data: { allowed?: { signIn: boolean } };
+    }>(await app.request('/agent/codex/accounts'));
+    expect(accounts.data.allowed).toEqual({ signIn: true });
+    expect((await post(app, '/agent/codex/account-login')).status).toBe(200);
+
+    for (const method of ['GET', 'POST', 'DELETE']) {
+      const refused = await app.request(
+        '/agent/codex/account-login?profileRef=work',
+        method === 'POST'
+          ? {
+              method,
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            }
+          : { method },
+      );
+      expect(refused.status, `saved profile ${method}`).toBe(403);
+    }
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('a caller who may not sign in is told so by the read, and the route refuses the same caller', async () => {
+    const { app, spawnLogin } = codexRoutes({}, { mayLogin: () => false });
+
+    const accounts = await readJson<{
+      data: { allowed?: { signIn: boolean } };
+    }>(await app.request('/agent/codex/accounts'));
+    expect(accounts.data.allowed).toEqual({ signIn: false });
+    expect((await post(app, '/agent/codex/account-login')).status).toBe(403);
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+});
 
 describe('the default account signs in through the account-login routes', () => {
   test('offers the default account the login its CLI advertises, and says the engine’s own command signs it in', async () => {

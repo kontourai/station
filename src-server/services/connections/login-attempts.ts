@@ -27,8 +27,25 @@ export function readAttemptId(value: unknown): string | undefined | null {
   return typeof value === 'string' && ATTEMPT_ID.test(value) ? value : null;
 }
 
+/**
+ * The one immutable target an attempt was started against: the connection, the
+ * account (`null` is the default account), the engine and the credential
+ * namespace (directory and the environment that selects it). It is fixed when
+ * the attempt starts. Every later step (status, code, cancel) reads this, never
+ * the connection's current configuration, so a configuration change made while
+ * the attempt runs cannot move it to another namespace or leave it unstoppable.
+ */
+export interface LoginPin {
+  readonly connectionId: string;
+  readonly accountRef: string | null;
+  readonly engine: 'claude' | 'codex' | 'muse';
+  readonly dir: string;
+  readonly homeEnv?: Record<string, string>;
+}
+
 export class LoginAttemptRegistry {
   readonly #cancelled = new Map<string, number>();
+  readonly #pins = new Map<string, { pin: LoginPin; until: number }>();
   readonly #now: () => number;
 
   constructor(now: () => number = Date.now) {
@@ -46,6 +63,30 @@ export class LoginAttemptRegistry {
     }
   }
 
+  /**
+   * Fix the target an attempt runs against, the first time it is started. A
+   * later request naming the same id for a different target is refused by the
+   * caller (see {@link pinFor}); the pin is never rewritten.
+   */
+  pin(attemptId: string, pin: LoginPin): LoginPin {
+    this.#prune();
+    const existing = this.#pins.get(attemptId);
+    if (existing) return existing.pin;
+    this.#pins.set(attemptId, { pin, until: this.#now() + REMEMBER_MS });
+    while (this.#pins.size > MAX_REMEMBERED) {
+      const oldest = this.#pins.keys().next().value;
+      if (oldest === undefined) break;
+      this.#pins.delete(oldest);
+    }
+    return pin;
+  }
+
+  pinFor(attemptId: string | undefined): LoginPin | undefined {
+    if (!attemptId) return undefined;
+    this.#prune();
+    return this.#pins.get(attemptId)?.pin;
+  }
+
   isCancelled(attemptId: string | undefined): boolean {
     if (!attemptId) return false;
     this.#prune();
@@ -56,6 +97,8 @@ export class LoginAttemptRegistry {
     const now = this.#now();
     for (const [id, until] of this.#cancelled)
       if (until <= now) this.#cancelled.delete(id);
+    for (const [id, entry] of this.#pins)
+      if (entry.until <= now) this.#pins.delete(id);
   }
 }
 

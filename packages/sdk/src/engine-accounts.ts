@@ -7,6 +7,7 @@ const engineAccountsSchema = z
   .object({
     engine: engineAccountEngine,
     activeProfileRef: z.string().nullable(),
+    allowed: z.object({ signIn: z.boolean() }).strict().optional(),
     accounts: z.array(
       z
         .object({

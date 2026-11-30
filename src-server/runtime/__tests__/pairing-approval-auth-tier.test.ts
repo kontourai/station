@@ -1397,12 +1397,31 @@ describe('delegated engine sign-in HTTP admission', () => {
       '203.0.113.42',
     );
     expect(accounts.status).toBe(200);
+    // The accounts read tells the screen the same thing the route will do.
+    expect(
+      ((await accounts.json()) as { data: { allowed?: { signIn: boolean } } })
+        .data.allowed,
+    ).toEqual({ signIn: true });
     const start = await harness.request(
       path,
       { ...cookieInit(credential, 'POST'), body: '{}' },
       '203.0.113.42',
     );
     expect(start.status).not.toBe(403);
+    // The host exception is the default account only: a saved profile's
+    // sign-in is refused by the handler for the same person, on every method.
+    const startsBefore = starts.mock.calls.length;
+    for (const method of ['GET', 'POST', 'DELETE'] as const) {
+      const profile = await harness.request(
+        `${path}?profileRef=work`,
+        method === 'POST'
+          ? { ...cookieInit(credential, method), body: '{}' }
+          : cookieInit(credential, method),
+        '203.0.113.42',
+      );
+      expect(profile.status, `saved profile ${method}`).toBe(403);
+    }
+    expect(starts.mock.calls.length).toBe(startsBefore);
     // It does not widen to the profile management leaves.
     const profiles = await harness.request(
       '/api/connections/agent/codex/device-code-profiles',

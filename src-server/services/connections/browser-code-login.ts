@@ -18,6 +18,7 @@ import {
 } from './engine-login-capabilities.js';
 import {
   type LoginAttemptRegistry,
+  type LoginPin,
   LoginRefusedError,
   loginAttempts,
 } from './login-attempts.js';
@@ -30,6 +31,8 @@ interface Session {
   readonly key: string;
   /** The sheet's id for this attempt, when it sent one: a cancel by id finds it here. */
   readonly attemptId?: string;
+  /** The target this attempt was started against; every later step uses it. */
+  readonly pin?: LoginPin;
   child?: ChildProcessWithoutNullStreams;
   output: string;
   timer?: ReturnType<typeof setTimeout>;
@@ -117,6 +120,39 @@ export class BrowserCodeLoginManager {
     if (pendingKey) this.pending.delete(pendingKey);
     return session?.record ?? (attemptId ? this.cancelledRecord() : undefined);
   }
+  /** The attempt that owns the login on this namespace now, if one does. */
+  attemptOf(dir: string, homeEnv?: Record<string, string>) {
+    return this.sessions.get(this.keyFor(dir, homeEnv))?.attemptId;
+  }
+  /** An attempt by its id: its record and the target it was pinned to. */
+  findByAttempt(attemptId: string) {
+    for (const session of this.sessions.values())
+      if (session.attemptId === attemptId)
+        return { record: session.record, pin: session.pin };
+    return undefined;
+  }
+  /** Whether a login for this connection is running (its target must not change). */
+  hasLive(connectionId: string): boolean {
+    for (const session of this.sessions.values())
+      if (this.live(session) && session.pin?.connectionId === connectionId)
+        return true;
+    return false;
+  }
+  /**
+   * Answer the attempt's own login with a code. The process is the one that
+   * attempt started, not whichever login is awaiting a code on the namespace
+   * now, so a stale sheet cannot hand its code to another attempt.
+   */
+  submitByAttempt(attemptId: string, code: string, current: () => boolean) {
+    const session = [...this.sessions.values()].find(
+      (entry) => entry.attemptId === attemptId,
+    );
+    if (!session)
+      throw new LoginRefusedError(
+        'This sign-in is no longer accepting a code.',
+      );
+    return this.submitSession(session, code, current);
+  }
   private cancelledRecord(): EngineAccountLogin {
     const now = new Date().toISOString();
     return {
@@ -182,6 +218,7 @@ export class BrowserCodeLoginManager {
     current: () => boolean,
     homeEnv?: Record<string, string>,
     attemptId?: string,
+    pin?: LoginPin,
   ) {
     const key = this.keyFor(dir, homeEnv);
     if (this.attempts.isCancelled(attemptId)) return this.cancelledRecord();
@@ -238,6 +275,7 @@ export class BrowserCodeLoginManager {
       const session: Session = {
         key,
         ...(attemptId ? { attemptId } : {}),
+        ...(pin ? { pin } : {}),
         record: {
           engine: 'claude',
           mechanism: 'browser-code',
@@ -361,7 +399,7 @@ export class BrowserCodeLoginManager {
               : 'failed',
             code === 0 && verified.state === 'authenticated'
               ? undefined
-              : 'Sign-in did not complete. Start again.',
+              : 'Claude Code stopped before it said you’re signed in.',
           );
         } catch {
           this.finish(
@@ -384,6 +422,13 @@ export class BrowserCodeLoginManager {
     homeEnv?: Record<string, string>,
   ) {
     const session = this.sessions.get(this.keyFor(dir, homeEnv));
+    return this.submitSession(session, code, current);
+  }
+  private submitSession(
+    session: Session | undefined,
+    code: string,
+    current: () => boolean,
+  ) {
     if (
       !current() ||
       !session ||

@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
+import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
+import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
 import { createConnectionRoutes } from '../connections.js';
 
 function createMockConnectionService() {
@@ -323,6 +325,57 @@ describe('Connection Routes', () => {
         { id: 'qwen3:30b', name: 'Qwen 3 30B', originalId: 'qwen3:30b' },
       ],
     });
+  });
+
+  test('PUT refuses to change where a sign-in signs in while a sign-in for that connection is running', async () => {
+    const live = new Set<string>();
+    vi.spyOn(browserCodeLoginManager(), 'hasLive').mockImplementation((id) =>
+      live.has(id),
+    );
+    vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockReturnValue(false);
+    const service = createMockConnectionService();
+    service.getConnection = vi
+      .fn()
+      .mockResolvedValue({
+        id: 'claude',
+        kind: 'agent',
+        type: 'claude',
+        config: {},
+      });
+    const saved = vi.fn(async (config: unknown) => ({
+      value: config,
+      activation: undefined,
+    }));
+    (service as any).saveConnection = saved;
+    const app = createConnectionRoutes(service as any, {
+      applyConfigurationMutation: async (operation: any) =>
+        operation(() => undefined),
+    });
+    const put = (config: Record<string, unknown>) =>
+      app.request('/claude', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'agent',
+          type: 'claude',
+          name: 'Claude Code',
+          enabled: true,
+          config,
+          capabilities: ['agent-runtime'],
+        }),
+      });
+
+    // Nothing running: the edit goes through.
+    expect((await put({ useAppHome: true })).status).toBe(200);
+    // A login is running: changing the namespace is refused and nothing is saved.
+    live.add('claude');
+    saved.mockClear();
+    const refused = await put({ useAppHome: true });
+    expect(refused.status).toBe(409);
+    expect(saved).not.toHaveBeenCalled();
+    // An edit that leaves the namespace alone is not held up.
+    expect((await put({})).status).toBe(200);
+    vi.restoreAllMocks();
   });
 
   test('PUT and DELETE keep every connection kind inside configuration mutations', async () => {

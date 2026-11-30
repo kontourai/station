@@ -48,7 +48,11 @@ import {
   engineLoginCapabilities,
   mechanismEvidence,
 } from './engine-login-capabilities.js';
-import { type LoginAttemptRegistry, loginAttempts } from './login-attempts.js';
+import {
+  type LoginAttemptRegistry,
+  type LoginPin,
+  loginAttempts,
+} from './login-attempts.js';
 
 const logger = createLogger({ name: 'device-code-login' });
 
@@ -296,6 +300,8 @@ interface LoginSession {
   readonly homeEnv?: Record<string, string>;
   /** The sheet's id for this attempt, when it sent one. */
   readonly attemptId?: string;
+  /** The target this attempt was started against; every later step uses it. */
+  readonly pin?: LoginPin;
   child?: DeviceCodeChildProcess;
   /** Set the moment a terminal phase is decided, so a later exit cannot revise it. */
   settled: boolean;
@@ -313,6 +319,7 @@ interface PendingStart {
   /** The attempt's identity, pinned when the start began. */
   readonly key: string;
   readonly attemptId?: string;
+  readonly pin?: LoginPin;
   cancelled?: DeviceCodeLoginRecord;
 }
 
@@ -357,6 +364,34 @@ export class DeviceCodeLoginManager {
     return this.#sessionFor(profileDir, engine, homeEnv)?.record;
   }
 
+  /** The attempt that owns the login on this namespace now, if one does. */
+  attemptOf(
+    profileDir: string,
+    engine: EnrolmentEngine,
+    homeEnv?: Record<string, string>,
+  ): string | undefined {
+    return this.#sessionFor(profileDir, engine, homeEnv)?.attemptId;
+  }
+
+  /** An attempt by its id: its record and the target it was pinned to. */
+  findByAttempt(
+    attemptId: string,
+  ): { record: DeviceCodeLoginRecord; pin: LoginPin | undefined } | undefined {
+    this.#prune();
+    for (const session of this.#sessions.values())
+      if (session.attemptId === attemptId)
+        return { record: session.record, pin: session.pin };
+    return undefined;
+  }
+
+  /** Whether a login for this connection is running (its target must not change). */
+  hasLive(connectionId: string): boolean {
+    for (const session of this.#sessions.values())
+      if (isLive(session.record) && session.pin?.connectionId === connectionId)
+        return true;
+    return false;
+  }
+
   #sessionFor(
     profileDir: string,
     engine: EnrolmentEngine | undefined,
@@ -393,6 +428,7 @@ export class DeviceCodeLoginManager {
     isCurrent: () => boolean = () => true,
     homeEnv?: Record<string, string>,
     attemptId?: string,
+    pin?: LoginPin,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
     if (this.#attempts.isCancelled(attemptId)) {
@@ -419,6 +455,7 @@ export class DeviceCodeLoginManager {
       engine,
       key,
       ...(attemptId ? { attemptId } : {}),
+      ...(pin ? { pin } : {}),
     };
     this.#pending.add(pending);
     try {
@@ -495,6 +532,7 @@ export class DeviceCodeLoginManager {
       profileDir,
       ...(homeEnv ? { homeEnv } : {}),
       ...(pending.attemptId ? { attemptId: pending.attemptId } : {}),
+      ...(pending.pin ? { pin: pending.pin } : {}),
       settled: false,
       cancelTimers: [],
       record: {

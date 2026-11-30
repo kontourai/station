@@ -1556,18 +1556,24 @@ test('account reads follow the connection home without creating it or changing e
     const app = createAppHomeRoutes({
       connectionService: service,
       isLoginReadCurrent: () => true,
+      mayLogin: () => true,
       loginCapabilities: loginCapabilitiesStub(),
       accountAuth: auth,
       accountUsage: usage,
     });
     const accounts = await app.request('/agent/codex/accounts');
     expect(accounts.status).toBe(200);
-    expect(auth).toHaveBeenCalledWith(
-      'codex',
-      root,
-      undefined,
-      expect.objectContaining({ CODEX_HOME: root }),
-    );
+    // A connection that keeps a config home of its own has no trusted resolver:
+    // no sign-in status subprocess runs for it, so none receives its configuration.
+    expect(auth).not.toHaveBeenCalled();
+    expect(
+      ((await accounts.clone().json()) as { data: { accounts: unknown[] } })
+        .data.accounts[0],
+    ).toMatchObject({
+      ref: null,
+      authState: 'unknown',
+      login: 'unavailable',
+    });
     const response = await app.request('/agent/codex/account-usage');
     expect(response.status).toBe(200);
     expect(usage).toHaveBeenCalledWith('codex', root);
