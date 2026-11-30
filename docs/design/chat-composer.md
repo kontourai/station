@@ -186,7 +186,7 @@ Start (stacked, each 44 px high, at phone width). The location line is left out
 there while no other Station can be chosen, because the note already names the
 computer. When the Agent shown is an engine that is installed but not signed in, on
 first-run Home, Start reads **Sign in and start**: it opens that engine's sign-in
-and sends the message, kept in the field meanwhile, once the engine can run.
+and sends the message, kept in the field meanwhile, once the engine can run, to the Station, connection and account that were asked for.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. Compact Home drafts shorten the message box.
 
