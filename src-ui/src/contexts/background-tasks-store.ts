@@ -30,6 +30,7 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationDelegationContext } from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-event-content';
+import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
 import {
   type StationStateSource,
@@ -719,7 +720,12 @@ export function ingestBackgroundTaskEvent(
         next,
         event.threadId,
         event.createdAt,
-        DELEGATE_TERMINAL_OUTCOME[event.method],
+        // OpenCode and Muse end an interrupted turn as `turn.completed` with
+        // `finishReason: 'cancelled'`, which the server records as canceled:
+        // the card reads stopped, as its summary will confirm.
+        event.method === 'turn.completed' && event.finishReason === 'cancelled'
+          ? 'stopped'
+          : DELEGATE_TERMINAL_OUTCOME[event.method],
         // The terminal event itself says the reply stopped at the output
         // limit; the session summary that follows only confirms it.
         event.method === 'turn.completed' &&
@@ -727,6 +733,8 @@ export function ingestBackgroundTaskEvent(
       );
     }
     case 'runtime.error':
+      // An error the engine says it will retry is not the turn's end.
+      if (isDeferredRetriableTurnError(event)) return state;
       return closeDelegate(state, event.threadId, event.createdAt, 'failed');
     default:
       return state;
@@ -784,6 +792,77 @@ function snapshotDelegateChildWork(
     ...(delegation.targetId ? { kindLabel: delegation.targetId } : {}),
     controls: { stop: 'delegate-interrupt' },
   };
+}
+
+/** A card state a delegate's snapshot or summary can leave it in for good. */
+const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
+  'completed',
+  'failed',
+  'stopped',
+]);
+
+/**
+ * The one rule for a delegate card and a dated authoritative terminal fact
+ * from a snapshot or summary (completed with its effective cut-off flag,
+ * stopped, failed). Every snapshot settle and correction goes through it.
+ *
+ * - A card still running (or unresolved, against a child that says more)
+ *   takes the child's terminal outcome, as it always did.
+ * - A card already in a terminal state (completed, failed or stopped: a
+ *   failed lifecycle can reopen on the same session) takes a dated definitive
+ *   fact whose end is strictly newer than its recorded end: status, `endedAt`
+ *   and flag together, so a later, older fact cannot win.
+ * - A fact older than the recorded end is rejected, status and flag both.
+ * - A fact at the same time confirms the card: the live mapping already
+ *   agrees, so only a completed card's flag is taken from a completed fact.
+ * - An undated fact keeps the compatible correction: a completed child's
+ *   cut-off flag corrects a completed card, and nothing else changes.
+ *
+ * Returns the card to store, or undefined when nothing changes.
+ */
+function reconcileDelegateTerminal(
+  existing: BackgroundTaskEntry,
+  child: ChildWorkItem,
+  fallbackEndedAt: number,
+): BackgroundTaskEntry | undefined {
+  const cutOff = childWorkCutOff(child);
+  const state = CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)];
+  const dated = parseEpochMs(child.endedAt);
+  if (
+    existing.state === 'running' ||
+    (existing.state === 'unresolved' && child.status !== 'unresolved')
+  ) {
+    // station#2530 review 2 round 2: `child.status` is already the honest
+    // fact for BOTH server vintages (`snapshotDelegateChildWork` synthesizes
+    // 'unresolved' for an older server's bare `delegation` row exactly as
+    // `projectDelegateChildWork` does for a current server's own demotion).
+    // Neither means a stop was requested; 'stopped' is a claim nothing
+    // derived. Map through `CHILD_WORK_CARD_STATE` unconditionally so a
+    // genuine richer terminal status still comes through.
+    return {
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated ?? fallbackEndedAt,
+    };
+  }
+  if (!TERMINAL_CARD_STATES.has(existing.state)) return undefined;
+  const definitive =
+    child.status === 'completed' ||
+    child.status === 'cancelled' ||
+    child.status === 'failed';
+  if (!definitive) return undefined;
+  const sameFlagCorrection = () =>
+    existing.state === 'completed' &&
+    child.status === 'completed' &&
+    (existing.cutOff === true) !== cutOff
+      ? withCutOff(existing, cutOff)
+      : undefined;
+  if (dated === undefined) return sameFlagCorrection();
+  const recorded = existing.endedAt ?? 0;
+  if (dated > recorded)
+    return { ...withCutOff(existing, cutOff), state, endedAt: dated };
+  if (dated === recorded) return sameFlagCorrection();
+  return undefined;
 }
 
 /**
@@ -884,80 +963,18 @@ export function reconcileBackgroundTasksSnapshot(
       continue;
     }
 
-    if (
-      !isActive &&
-      (existing.state === 'running' ||
-        (existing.state === 'unresolved' && child.status !== 'unresolved'))
-    ) {
-      const endedAt = parseTime(
-        child.endedAt ?? session.lastEventAt,
-        Date.now(),
+    if (!isActive) {
+      const settled = reconcileDelegateTerminal(
+        existing,
+        child,
+        parseTime(session.lastEventAt, Date.now()),
       );
-      const entries = {
-        ...next.entries,
-        [existing.id]: {
-          ...withCutOff(existing, childWorkCutOff(child)),
-          // station#2530 review 2 round 2: `child.status` is already the
-          // honest fact for BOTH server vintages — `snapshotDelegateChildWork`
-          // synthesizes 'unresolved' for an older server's bare `delegation`
-          // row exactly as `projectDelegateChildWork` does for a current
-          // server's own demotion (see both functions above). Neither means
-          // a stop was requested; 'stopped' is a claim nothing derived. Map
-          // through `CHILD_WORK_CARD_STATE` unconditionally so a genuine
-          // richer terminal status (completed/failed/cancelled/
-          // stopped-unconfirmed) still comes through, and the two server
-          // vintages agree on 'unresolved' when nothing settled it.
-          state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
-          endedAt,
-        },
-      };
-      next = pruneFinished(next, entries, existing.chatThreadId);
-      continue;
-    }
-
-    // A card already closed as completed that the snapshot says ended later,
-    // stopped or failed: the replacement stream's snapshot is authoritative
-    // and the events in between were missed. Take the newer terminal outcome
-    // and its recorded time; the earlier reply's cut-off no longer applies. An
-    // unresolved, undated or older child changes nothing.
-    const newerEnd = parseEpochMs(child.endedAt);
-    if (
-      !isActive &&
-      existing.state === 'completed' &&
-      (child.status === 'cancelled' || child.status === 'failed') &&
-      newerEnd !== undefined &&
-      newerEnd > (existing.endedAt ?? 0)
-    ) {
-      next = pruneFinished(
-        next,
-        {
-          ...next.entries,
-          [existing.id]: {
-            ...withCutOff(existing, false),
-            state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
-            endedAt: newerEnd,
-          },
-        },
-        existing.chatThreadId,
-      );
-      continue;
-    }
-
-    // A card the live terminal event already closed as completed: the
-    // summary's own word is the authoritative one for its cut-off fact.
-    if (
-      !isActive &&
-      existing.state === 'completed' &&
-      child.status === 'completed' &&
-      (existing.cutOff === true) !== childWorkCutOff(child)
-    ) {
-      next = {
-        ...next,
-        entries: {
-          ...next.entries,
-          [existing.id]: withCutOff(existing, childWorkCutOff(child)),
-        },
-      };
+      if (settled)
+        next = pruneFinished(
+          next,
+          { ...next.entries, [existing.id]: settled },
+          existing.chatThreadId,
+        );
     }
   }
   for (const session of payload.sessions) {

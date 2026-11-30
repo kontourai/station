@@ -1043,7 +1043,8 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         );
         expect(ended.entries[THREAD]).toMatchObject({ state });
         expect(ended.entries[THREAD]).not.toHaveProperty('cutOff');
-        // And closed straight from a cut-off card, with no reopen seen.
+        // And a terminal event straight onto a fresh running card, with no
+        // earlier cut-off reply to clear.
         const direct = ingestBackgroundTaskEvent(
           opened(),
           event(method, { threadId: THREAD, turnId: 't1' }),
@@ -1190,6 +1191,263 @@ describe('reconcileBackgroundTasksSnapshot', () => {
             cutOff: true,
           });
         }
+      });
+    });
+  });
+
+  // One rule for a delegate card and a terminal fact (see
+  // `reconcileDelegateTerminal`). The table is prior card state x incoming
+  // fact x time order; the expected label is read off the rule, not the code:
+  //   running card              -> takes any definitive fact, whatever its time
+  //   terminal card (end T)     -> a snapshot fact strictly newer than T
+  //                                replaces status, end and flag; an older one
+  //                                is rejected; an equal one confirms the card
+  //                                (the live mapping already agrees)
+  //   equal or undated completed fact -> may only correct a completed
+  //                                card's flag
+  //   deferred retriable error  -> never settles a card
+  //   cancelled completion      -> a live stop: settles a running card only
+  describe('delegate card x terminal fact x time order', () => {
+    const THREAD = 'task:table-delegate';
+    const END = '2026-07-29T00:05:00.000Z';
+    const TIMES = {
+      older: '2026-07-29T00:01:00.000Z',
+      equal: END,
+      newer: '2026-07-29T00:08:00.000Z',
+      undated: undefined,
+    } as const;
+    type Order = keyof typeof TIMES;
+    const ORDERS: Order[] = ['older', 'equal', 'newer', 'undated'];
+
+    const label = (card: { state: string; cutOff?: true }) =>
+      card.state === 'completed'
+        ? card.cutOff
+          ? 'Cut off'
+          : 'Run finished'
+        : card.state === 'failed'
+          ? 'Failed'
+          : card.state === 'stopped'
+            ? 'Stopped'
+            : 'Running';
+
+    const opened = () =>
+      ingestBackgroundTaskEvent(
+        createEmptyBackgroundTasksState(),
+        event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        }),
+      );
+    const live = (
+      state: ReturnType<typeof opened>,
+      method: string,
+      fields: Record<string, unknown> = {},
+      createdAt = END,
+    ) =>
+      ingestBackgroundTaskEvent(
+        state,
+        event(method, { threadId: THREAD, turnId: 't1', createdAt, ...fields }),
+      );
+    const PRIORS: Record<string, () => ReturnType<typeof opened>> = {
+      running: opened,
+      completed: () =>
+        live(opened(), 'turn.completed', { finishReason: 'stop' }),
+      'completed cut off': () =>
+        live(opened(), 'turn.completed', { finishReason: 'max-tokens' }),
+      failed: () => live(opened(), 'runtime.error', { message: 'boom' }),
+      stopped: () => live(opened(), 'turn.aborted'),
+    };
+    const summaryFor = (
+      status: 'completed' | 'cancelled' | 'failed',
+      cutOff: boolean,
+      endedAt: string | undefined,
+    ) =>
+      payload([
+        {
+          provider: 'claude',
+          threadId: THREAD,
+          status: 'ready',
+          hasActiveTurn: false,
+          lastEventAt: '2026-07-29T00:09:00.000Z',
+          delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          childWork: {
+            asChild: {
+              producer: 'station-delegate' as const,
+              reporterThreadId: THREAD,
+              childId: THREAD,
+              status,
+              ...(cutOff ? { cutOff: true as const } : {}),
+              ...(endedAt ? { endedAt } : {}),
+              parent: { taskId: 'chat-1' },
+              controls: { stop: 'delegate-interrupt' as const },
+            },
+          },
+        },
+      ]);
+    const FACTS = {
+      'completed whole': ['completed', false, 'Run finished'],
+      'completed cut off': ['completed', true, 'Cut off'],
+      stopped: ['cancelled', false, 'Stopped'],
+      failed: ['failed', false, 'Failed'],
+    } as const;
+
+    const snapshotCases = Object.keys(PRIORS).flatMap((prior) =>
+      Object.keys(FACTS).flatMap((fact) =>
+        ORDERS.map((order) => [prior, fact, order] as const),
+      ),
+    );
+    test.each(snapshotCases)(
+      '%s card + %s snapshot, %s',
+      (prior, fact, order) => {
+        const [status, cutOff, factLabel] = FACTS[fact as keyof typeof FACTS];
+        const before = PRIORS[prior]!();
+        const priorLabel = label(before.entries[THREAD]!);
+        const after = reconcileBackgroundTasksSnapshot(
+          before,
+          summaryFor(status, cutOff, TIMES[order]),
+        );
+        const card = after.entries[THREAD]!;
+        let expected: string;
+        if (prior === 'running') expected = factLabel;
+        else if (order === 'newer') expected = factLabel;
+        else if (
+          (order === 'undated' || order === 'equal') &&
+          status === 'completed' &&
+          (priorLabel === 'Run finished' || priorLabel === 'Cut off')
+        )
+          expected = factLabel; // the compatible flag correction
+        else expected = priorLabel;
+        expect(label(card)).toBe(expected);
+        // The recorded end follows an accepted newer fact and never moves back.
+        if (prior !== 'running' && order === 'newer')
+          expect(card.endedAt).toBe(Date.parse(TIMES.newer));
+        if (prior !== 'running' && (order === 'older' || order === 'equal'))
+          expect(card.endedAt).toBe(Date.parse(END));
+      },
+    );
+
+    const liveCases = Object.keys(PRIORS).flatMap((prior) =>
+      (['older', 'equal', 'newer'] as const).flatMap((order) =>
+        (['deferred retriable error', 'cancelled completion'] as const).map(
+          (fact) => [prior, fact, order] as const,
+        ),
+      ),
+    );
+    test.each(liveCases)('%s card + live %s, %s', (prior, fact, order) => {
+      const before = PRIORS[prior]!();
+      const priorLabel = label(before.entries[THREAD]!);
+      const after =
+        fact === 'deferred retriable error'
+          ? live(
+              before,
+              'runtime.error',
+              { provider: 'codex', retriable: true, message: 'retrying' },
+              TIMES[order],
+            )
+          : live(
+              before,
+              'turn.completed',
+              { finishReason: 'cancelled' },
+              TIMES[order],
+            );
+      const expected =
+        prior === 'running' && fact === 'cancelled completion'
+          ? 'Stopped'
+          : priorLabel;
+      expect(label(after.entries[THREAD]!)).toBe(expected);
+    });
+
+    // A terminal runtime.error still settles a running card as failed; only a
+    // deferred retriable one (Codex, will retry) does not.
+    test('a terminal runtime.error settles a running card as failed', () => {
+      for (const fields of [
+        { provider: 'codex', retriable: false },
+        { provider: 'claude', retriable: true },
+      ])
+        expect(
+          label(live(opened(), 'runtime.error', fields).entries[THREAD]!),
+        ).toBe('Failed');
+    });
+
+    describe('the re-check 3 probe sequences', () => {
+      test('a cut-off completion after a failure seen on an earlier reconnect replaces the failed card', () => {
+        let state = live(
+          opened(),
+          'turn.completed',
+          { finishReason: 'stop' },
+          '2026-07-29T00:00:03.000Z',
+        );
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:01:00.000Z'),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Failed');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', true, '2026-07-29T00:02:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+      });
+
+      test('a newer whole completion moves the recorded end, so a stale failure cannot replace it', () => {
+        let state = live(
+          opened(),
+          'turn.completed',
+          { finishReason: 'max-tokens' },
+          '2026-07-29T00:00:03.000Z',
+        );
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, '2026-07-29T00:02:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:01:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+      });
+
+      test('a deferred Codex retry does not fail the card, and the same turn then completes', () => {
+        let state = live(opened(), 'runtime.error', {
+          provider: 'codex',
+          retriable: true,
+          message: 'will retry',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Running');
+        state = live(state, 'turn.completed', { finishReason: 'stop' });
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, END),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      test('an engine cancellation completion reads stopped, and its equal-time cancelled snapshot confirms it', () => {
+        let state = live(opened(), 'turn.completed', {
+          finishReason: 'cancelled',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Stopped');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('cancelled', false, END),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Stopped');
+        expect(state.entries[THREAD]).toMatchObject({
+          endedAt: Date.parse(END),
+        });
       });
     });
   });
