@@ -173,6 +173,31 @@ function isEngineLoginLeaf(request: { method: string; path: string }): boolean {
 }
 
 /**
+ * The leaves Home's and Customize's sign-in sheet drive for an engine's
+ * default account: the accounts read and the account-login start, status and
+ * cancel. The person at the host (the launcher's signed-in session, which holds
+ * no `engine:login` grant of its own) is admitted on exactly these, as on the
+ * ACP sign-in leaves. The scope layer sees the path, not the query, so a saved
+ * profile's login (`?profileRef=`) rides the same leaf; the handler still
+ * resolves every target itself, and agents and read-only devices stay refused
+ * because only a home-possession or owner-standing principal reaches this arm.
+ * The profile-management leaves (`device-code-profiles`, `enrolment`) are not
+ * included.
+ */
+function isDefaultAccountLoginLeaf(request: {
+  method: string;
+  path: string;
+}): boolean {
+  const path = request.path.split('?')[0] ?? request.path;
+  return (
+    (request.method === 'GET' &&
+      /^\/api\/connections\/agent\/[^/]+\/accounts$/.test(path)) ||
+    (['GET', 'POST', 'DELETE'].includes(request.method) &&
+      /^\/api\/connections\/agent\/[^/]+\/account-login$/.test(path))
+  );
+}
+
+/**
  * The engine sign-in and key leaves (acp-sign-in.ts). Their handler admits
  * the operator in person, by the operator credential or a home-possession
  * credential, so this table admits both too.
@@ -280,7 +305,7 @@ export function pairingScopeSatisfiesHttpRoute(
       isEngineLoginLeaf(request)) ||
     (verifiedHomeOperator &&
       requiredScope === PAIRING_SCOPE_ENGINE_LOGIN &&
-      isEngineSignInLeaf(request)) ||
+      (isEngineSignInLeaf(request) || isDefaultAccountLoginLeaf(request))) ||
     (requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
       isPairingApprovalLeaf(request) &&
       pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_APPROVE)) ||
