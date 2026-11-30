@@ -8,16 +8,10 @@ import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import { expect, type Page } from '@playwright/test';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { test } from './helpers/fixture-audit';
-import { waitForLocalUiAccessReadiness } from './helpers/local-ui-access-readiness';
-
-/**
- * How long a journey allows the browser's first load: the access gate settling
- * and the authenticated shell mounting. It is a startup deadline of its own,
- * below the runner's per-test timeout, so a loaded host that is still
- * "Checking this browser's Station access…" is not charged to the journey's
- * first 5-second assertion. The journey's actions keep their normal deadlines.
- */
-const SHELL_STARTUP_DEADLINE_MS = 20_000;
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
 
 type ScheduleJobRecord = {
   name: string;
@@ -543,9 +537,12 @@ test.describe('Schedule Page', () => {
   test('covers add, edit, duplicate, run, pause, resume and delete from the row menu', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, which is longer than the
+    // runner's default per-test timeout; the journey's actions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     const { runCalls, createBodies } = await seedScheduleCrudApi(page);
     await page.goto('/automations');
-    await waitForLocalUiAccessReadiness(page, SHELL_STARTUP_DEADLINE_MS);
+    await waitForLocalUiAccessReadiness(page);
 
     await expect(
       page.getByRole('heading', { name: 'Automations', exact: true, level: 1 }),

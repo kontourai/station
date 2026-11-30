@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
+  chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
 import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
@@ -70,6 +71,9 @@ async function measure(pg: Page) {
 }
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
+// A run that requires a browser must fail without one, never skip to green.
+if (chromiumRequired() && !chromiumAvailable)
+  throw new Error('Chromium is required for this run and is not installed');
 
 describe.skipIf(!chromiumAvailable)(
   'the automation status pill, measured',
@@ -117,6 +121,11 @@ describe.skipIf(!chromiumAvailable)(
           const missed = await measured(theme, 'Missed', width);
           expect(paused.dotBorderStyle).toBe('solid');
           expect(missed.dotBorderStyle).toBe('dashed');
+          // Rings, not filled dots: transparent inside, and never the green.
+          for (const m of [paused, missed]) {
+            expect(m.dotBackground).toBe('rgba(0, 0, 0, 0)');
+            expect(m.dotBackground).not.toBe(m.positive);
+          }
           // Neither is green: only Active takes the colour.
           expect(paused.color).not.toBe(paused.positive);
           expect(missed.color).not.toBe(missed.positive);
