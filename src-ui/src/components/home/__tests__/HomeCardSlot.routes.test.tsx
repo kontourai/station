@@ -865,6 +865,14 @@ test('where no destination has an address the card says nothing is sent, with no
     expect(lede(card)).toBe(
       'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.',
     );
+    // The saved choices agree (both Anonymous), so that is what is selected.
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
+    ).toHaveProperty('checked', true);
+    for (const tier of ['off', 'full'] as const)
+      expect(
+        screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
+      ).toHaveProperty('checked', false);
   } finally {
     await finish(host, view);
   }

@@ -1253,3 +1253,47 @@ test('a lock another process broke as stale is not released by the choice that l
     await finish(h);
   }
 });
+
+test('the answers to a refused or un-undone choice are fixed sentences with a code, never the underlying error text', async () => {
+  const h = await host({ operator: 'off', kontour: 'off' });
+  try {
+    const refused = await h.put({
+      telemetryTier: { operator: 'lite', kontour: 'lite' },
+      telemetryConsent: {
+        acknowledgements: [],
+        notices: [
+          {
+            publisher: 'operator',
+            inventoryRevision: 'not-the-shown-revision',
+          },
+        ],
+      },
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      success: false,
+      error: 'What is included changed. Review it and try again.',
+      code: 'telemetry_notice_changed',
+    });
+
+    const daily = TelemetryLocalState.prototype.daily;
+    vi.spyOn(TelemetryLocalState.prototype, 'daily').mockImplementation(
+      function (this: TelemetryLocalState, update) {
+        if (existsSync(pendingFile(h)))
+          return Promise.reject(new Error('SECRET-DETAIL /private/path'));
+        return daily.call(this, update);
+      },
+    );
+    const pending = await h.put(liteChoice(await lite(h)));
+    expect(pending.status).toBe(500);
+    const body = (await pending.json()) as { error: string; code: string };
+    expect(body.code).toBe('telemetry_consent_recovery_pending');
+    expect(body.error).toBe(
+      'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
+    );
+    expect(JSON.stringify(body)).not.toContain('SECRET-DETAIL');
+  } finally {
+    vi.restoreAllMocks();
+    await finish(h);
+  }
+});

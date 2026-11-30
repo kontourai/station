@@ -1337,7 +1337,8 @@ export function createConfigRoutes(
         return c.json(
           {
             success: false,
-            error: error.message,
+            error:
+              'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
             code: 'telemetry_consent_recovery_pending',
           },
           500,
@@ -1345,8 +1346,18 @@ export function createConfigRoutes(
       }
       if (error instanceof TelemetryConsentRefusedError) {
         logRefusal('telemetry_consent_refused');
+        logger.warn('A usage-sharing choice was refused.', {
+          code: error.code,
+          error,
+        });
         return c.json(
-          { success: false, error: error.message, code: error.code },
+          {
+            success: false,
+            error:
+              TELEMETRY_CONSENT_REFUSALS[error.code] ??
+              'This usage-sharing choice could not be saved.',
+            code: error.code,
+          },
           409,
         );
       }
@@ -1539,6 +1550,29 @@ export function createConfigRoutes(
  * one notice per built-in destination, each naming the revision it was shown
  * for. Anything else is refused whole.
  */
+/**
+ * What a refused usage-sharing choice says to the client: a fixed sentence per
+ * stable code, never the underlying error's text (which is logged instead).
+ */
+const TELEMETRY_CONSENT_REFUSALS: Record<string, string> = {
+  telemetry_publisher_invalid: 'That destination is not known.',
+  telemetry_unconfigured: 'This Station has no Kontour destination.',
+  telemetry_detailed_unavailable:
+    'Detailed sharing is not available for Kontour.',
+  telemetry_destination_changed:
+    'The destination changed. Review what is included and try again.',
+  telemetry_disclosure_changed:
+    'What is included changed. Review it and try again.',
+  telemetry_dnt: 'Detailed sharing is confirmed after Do Not Track is off.',
+  telemetry_notice_changed:
+    'What is included changed. Review it and try again.',
+  telemetry_notice_DNT: 'Do Not Track is on, so no notice is recorded.',
+  telemetry_consent_busy:
+    'Another usage-sharing change is in progress. Try again.',
+  telemetry_consent_interrupted:
+    'This choice was interrupted before it was saved. Try again.',
+};
+
 function parseTelemetryConsent(
   value: unknown,
 ): TelemetryConsentRequest | undefined {
