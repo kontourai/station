@@ -26,6 +26,7 @@ import {
   updateModelPickerPreferences,
 } from '../../settings/modelPickerPreferences';
 import { AccountPreferencesSection } from '../../views/settings/AccountPreferencesSection';
+import { resetAboutYouWritesForTests } from '../../views/settings/about-you-writes';
 import { SettingsPageRow } from '../../views/settings/SettingsPageRow';
 import { settingsRow } from '../../views/settings/settings-catalog';
 import { AccountPreferencesProvider } from '../AccountPreferencesProvider';
@@ -41,13 +42,46 @@ const fixture = vi.hoisted(() => ({
   refused: false,
   get: vi.fn<(...args: unknown[]) => Promise<AccountPreferencesView>>(),
   patch: vi.fn<(...args: unknown[]) => Promise<AccountPreferencesView>>(),
-  scope: { isCurrent: () => true, apiBase: 'https://station.test' },
+  // The shape the real scope has: About you reads Station's config through it.
+  scope: {
+    isCurrent: () => true,
+    apiBase: 'https://station.test',
+    authorityKey: 'session-a',
+  },
+  /** What `GET /config/app` answers: the Station-wide read About you makes. */
+  configRead: 'ok' as 'ok' | 'refused',
 }));
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk/client')>()),
   getAccountPreferences: (...args: unknown[]) => fixture.get(...args),
   patchAccountPreferences: (...args: unknown[]) => fixture.patch(...args),
 }));
+// About you sits in this section and reads Station's own config (`GET
+// /config/app`), a different request from the account preferences read. It
+// answers on its own here, so an account-preferences failure is the only alert
+// unless a test sets `configRead` to refused.
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const actual = await original<typeof import('@kontourai/station-sdk')>();
+  return {
+    ...actual,
+    getJson: (url: string, ...rest: unknown[]) =>
+      url.endsWith('/config/app')
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify(
+                fixture.configRead === 'ok'
+                  ? { success: true, data: {} }
+                  : { success: false, error: 'unavailable' },
+              ),
+              { status: fixture.configRead === 'ok' ? 200 : 503 },
+            ),
+          )
+        : (actual.getJson as (...args: unknown[]) => Promise<Response>)(
+            url,
+            ...rest,
+          ),
+  };
+});
 vi.mock('../ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://station.test' }),
   useHostRequestAuthorityScope: () => fixture.scope,
@@ -127,6 +161,9 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ schemaVersion: 1, values: { theme: 'dark' } });
   fixture.patch.mockReset();
+  fixture.configRead = 'ok';
+  // About you keeps one owner per Station and session: start each test clean.
+  resetAboutYouWritesForTests();
 });
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -212,6 +249,43 @@ test('an initial preference read failure explains loading and retries without wr
     expect(localStorage.getItem('station-device-settings-v1')).toBe(
       deviceRecord,
     );
+  } finally {
+    view.unmount();
+  }
+});
+
+test('About you and the account preferences read fail on their own: two alerts, each with its own Retry', async () => {
+  // Two stores: the account's preferences, and Station's own config (About
+  // you, scope Station). One failing says nothing about the other, so each
+  // alert names its own failure and retrying one leaves the other alone.
+  fixture.get.mockRejectedValueOnce(new Error('Preferences unavailable'));
+  fixture.configRead = 'refused';
+  const view = render(tree(client()));
+  try {
+    const alerts = await screen.findAllByRole('alert');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    const account = screen
+      .getAllByRole('alert')
+      .find((alert) => alert.textContent?.includes('account preferences'));
+    const aboutYou = screen
+      .getAllByRole('alert')
+      .find((alert) => alert.textContent?.includes('your answers'));
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(account).toBeTruthy();
+    expect(aboutYou).toBeTruthy();
+    expect(account).not.toBe(aboutYou);
+
+    // Retrying About you reads Station's config again and leaves the account
+    // preferences failure where it was.
+    fixture.configRead = 'ok';
+    fireEvent.click(
+      within(aboutYou as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    expect(screen.getByRole('alert').textContent).toContain(
+      'account preferences',
+    );
+    expect(fixture.get).toHaveBeenCalledTimes(1);
   } finally {
     view.unmount();
   }
