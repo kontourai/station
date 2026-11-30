@@ -118,6 +118,10 @@ import {
   runCliCommand,
 } from '../auth/cli-auth.js';
 import {
+  defaultCodexGlobalConfigDir,
+  detectCodexAuthState,
+} from '../auth/codex-auth.js';
+import {
   effectiveModelMetadata,
   reportedModelMetadata,
 } from '../llm/effective-model-metadata.js';
@@ -1236,14 +1240,27 @@ export class CodexAdapter implements ProviderAdapterShape {
     );
     if (managed) return managed;
     // An engine that is not added and turned on is only looked for on the
-    // path: Codex keeps its sign-in in its own store, which only
-    // `codex login status` reads, so the sign-in row says it is not checked.
+    // path, and its sign-in is read from the credential file in the home the
+    // connection would use, as the Accounts read does. `codex login status`
+    // is the only thing that could answer beyond that file, and it runs the
+    // program, so where the file cannot be read the row reads "could not be
+    // verified".
     if (options?.detectOnly)
       return buildCliRuntimePrerequisites({
         command: CODEX_CLI_COMMAND,
         displayName: 'Codex',
         versionArgs: ['--version'],
         detectOnly: true,
+        detectAuthStateFromFiles: async (): Promise<CliAuthState> => {
+          const launch = await this.resolveConnectionLaunch();
+          // A proxy-routed connection authenticates with the route's key.
+          if (launch.route) return 'authenticated';
+          const home = defaultCodexGlobalConfigDir({
+            ...process.env,
+            ...launch.env,
+          });
+          return detectCodexAuthState(home);
+        },
         ...(this.options.findBinary
           ? { findBinary: this.options.findBinary }
           : {}),

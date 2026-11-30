@@ -1056,6 +1056,11 @@ export async function getAllPrerequisites(options?: {
    * prerequisites.
    */
   detectOnly?: (provider: unknown) => boolean;
+  /**
+   * For a provider that runs several saved connections (ACP): whether one is
+   * added and turned on. Handed to every provider's `getPrerequisites`.
+   */
+  connectionMayStart?: (connectionId: string) => boolean;
 }): Promise<
   Array<
     import('@kontourai/station-contracts/tool').Prerequisite & {
@@ -1081,6 +1086,7 @@ export async function getAllPrerequisites(options?: {
     provider?: {
       getPrerequisites?: (options?: {
         detectOnly?: boolean;
+        mayStartConnection?: (connectionId: string) => boolean;
       }) => Promise<import('@kontourai/station-contracts/tool').Prerequisite[]>;
     };
     source: string;
@@ -1089,8 +1095,15 @@ export async function getAllPrerequisites(options?: {
     try {
       const items = await raceWithSignal(
         entry.provider.getPrerequisites(
-          options?.detectOnly?.(entry.provider)
-            ? { detectOnly: true }
+          options?.detectOnly?.(entry.provider) || options?.connectionMayStart
+            ? {
+                ...(options.detectOnly?.(entry.provider)
+                  ? { detectOnly: true }
+                  : {}),
+                ...(options.connectionMayStart
+                  ? { mayStartConnection: options.connectionMayStart }
+                  : {}),
+              }
             : undefined,
         ),
         options?.signal,

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
@@ -11,6 +11,15 @@ import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
 import { MuseAdapter } from '../../../providers/adapters/muse-adapter.js';
 import type { CliCommandResult } from '../../../providers/auth/cli-auth.js';
 import { createConnectionInspector } from '../connection-inspector.js';
+
+// Which engines Station signs in is a table of reviewed launches; this file
+// needs one connection that counts, whatever the table holds.
+vi.mock('../../acp/acp-engine-descriptors.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../acp/acp-engine-descriptors.js')
+  >()),
+  stationOwnsEngineSignIn: () => true,
+}));
 
 /**
  * Listing engines detects them without starting them: an engine connection
@@ -133,6 +142,51 @@ describe('ConnectionInspector detects an engine without starting it', () => {
     }).inspect({ kind: 'runtime-capability-inventory' });
   }
 
+  describe('Codex sign-in read from its credential file while it is off', () => {
+    const codexRow = async (state: { enabled: boolean }) => {
+      started.length = 0;
+      const { adapter } = cases[1]!.build();
+      const outcome = await inspect(adapter, { ...state, added: true });
+      return outcome.connections[0]?.prerequisites.find(
+        (row) => row.id === 'codex-auth',
+      );
+    };
+
+    test('a credential file with a token reads as signed in, and nothing is run', async () => {
+      writeFileSync(
+        join(configDir, 'auth.json'),
+        JSON.stringify({ tokens: { access_token: 'fixture-token' } }),
+      );
+      expect(await codexRow({ enabled: false })).toMatchObject({
+        status: 'installed',
+      });
+      expect(started).toEqual([]);
+    });
+
+    test('a credential file with no token reads as signed out', async () => {
+      writeFileSync(join(configDir, 'auth.json'), JSON.stringify({}));
+      expect(await codexRow({ enabled: false })).toMatchObject({
+        status: 'missing',
+      });
+      expect(started).toEqual([]);
+    });
+
+    test('no credential file reads as signed out, as the Accounts read does', async () => {
+      expect(await codexRow({ enabled: false })).toMatchObject({
+        status: 'missing',
+      });
+      expect(started).toEqual([]);
+    });
+
+    test('a credential file that cannot be read gives no answer', async () => {
+      writeFileSync(join(configDir, 'auth.json'), '{ not json');
+      expect(await codexRow({ enabled: false })).toMatchObject({
+        status: 'error',
+      });
+      expect(started).toEqual([]);
+    });
+  });
+
   describe.each(cases)('$name', ({ build }) => {
     beforeEach(() => {
       started.length = 0;
@@ -172,5 +226,62 @@ describe('ConnectionInspector detects an engine without starting it', () => {
       if (catalog) expect(catalog).toHaveBeenCalledTimes(1);
       expect(outcome.connections[0]?.enabled).toBe(true);
     });
+  });
+});
+
+describe('ConnectionInspector sign-in prerequisites of a saved command engine', () => {
+  // An engine Station signs in itself: the inspector asks the ACP adapter
+  // for its sign-in rows before it projects the connection.
+  const kiro = {
+    id: 'kiro',
+    name: 'Kiro',
+    command: 'kiro-cli',
+    args: ['acp'],
+    enabled: true,
+  };
+
+  function inspectKiro(state: { registered: boolean }) {
+    const getPrerequisites = vi.fn(async () => []);
+    const acp = {
+      provider: 'acp',
+      metadata: {
+        displayName: 'ACP',
+        description: 'test',
+        capabilities: [],
+        engineId: 'acp',
+      },
+      getPrerequisites,
+    } as never;
+    setProviderAdapterRegistrationProvenance(acp, 'builtin');
+    const subject = createConnectionInspector({
+      adapters: () => [acp],
+      appConfig: () => ({}) as AppConfig,
+      acpConnections: () => [kiro] as never,
+      acpStatus: () => ({ connections: [] }),
+      publicConnection: () =>
+        state.registered
+          ? { id: engineConnectionId('kiro'), engineId: 'kiro' as never }
+          : undefined,
+      engineAdded: () => state.registered,
+      now: () => Date.parse('2026-11-30T00:00:00.000Z'),
+    });
+    return {
+      getPrerequisites,
+      run: () => subject.inspect({ kind: 'runtime-capability-inventory' }),
+    };
+  }
+
+  test('a connection saved but never registered is not run for its sign-in rows', async () => {
+    const { getPrerequisites, run } = inspectKiro({ registered: false });
+    await run();
+    expect(getPrerequisites).not.toHaveBeenCalled();
+  });
+
+  test('a registered, turned-on connection is still asked', async () => {
+    const { getPrerequisites, run } = inspectKiro({ registered: true });
+    await run();
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.objectContaining({ connectionId: 'kiro' }),
+    );
   });
 });

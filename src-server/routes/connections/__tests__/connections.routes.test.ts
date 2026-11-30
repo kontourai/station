@@ -325,6 +325,38 @@ describe('Connection Routes', () => {
     });
   });
 
+  test('PUT reads the saved connection without inspecting any engine, so turning one off starts nothing', async () => {
+    const service = createMockConnectionService();
+    const app = createConnectionRoutes(service as any, {
+      applyConfigurationMutation: async <T>(
+        operation: (beginMutation: () => void) => Promise<T>,
+      ): Promise<T> => operation(() => undefined),
+    });
+    const response = await app.request('/codex', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: false,
+        config: {},
+        capabilities: ['agent-runtime'],
+      }),
+    });
+    expect(response.status).toBe(200);
+    // The row as it is now is read only for its saved settings: inspecting it
+    // would run the engine this save is turning off.
+    expect(service.getConnection).toHaveBeenCalledWith(
+      'codex',
+      expect.objectContaining({
+        includePrerequisites: false,
+        includeModelCatalog: false,
+        includeCommands: false,
+      }),
+    );
+  });
+
   test('PUT and DELETE keep every connection kind inside configuration mutations', async () => {
     const service = createMockConnectionService();
     const mutationObserved = vi.fn();

@@ -176,6 +176,30 @@ export async function findACPConnection(
   );
 }
 
+/**
+ * Whether an engine command's program may be started to read its state: the
+ * connection is registered (a config saved after a failed first add is
+ * retryable but not an added engine), its own switch is on, and so is the ACP
+ * switch. A loader with no registry or app config carries no evidence and
+ * keeps the legacy reading, as {@link installedACPConnections} does.
+ */
+export async function acpConnectionMayStart(
+  configLoader: {
+    getProjectHomeDir?: unknown;
+    loadAppConfig?: unknown;
+  },
+  config: ACPConnectionConfig,
+): Promise<boolean> {
+  if (config.enabled === false) return false;
+  const registeredIds = await registeredRuntimeConnectionIds(configLoader);
+  if (!isRegisteredRuntimeConnection(config.id, registeredIds)) return false;
+  if (typeof configLoader.loadAppConfig !== 'function') return true;
+  const appConfig = (await configLoader.loadAppConfig()) as {
+    agentConnections?: Record<string, { enabled?: boolean } | undefined>;
+  };
+  return appConfig.agentConnections?.acp?.enabled !== false;
+}
+
 async function installedACPConnections(configLoader: {
   loadACPConfig: () => Promise<{ connections: ACPConnectionConfig[] }>;
 }): Promise<ACPConnectionConfig[]> {

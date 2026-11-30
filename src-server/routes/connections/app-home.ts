@@ -205,6 +205,21 @@ function sameEnv(
   );
 }
 
+/**
+ * A sign-in state read from the engine's own files, which starts nothing. Where
+ * the credential can live outside those files (the macOS Keychain), an absent
+ * file does not show signed out, so it reads as unknown.
+ */
+async function authStateFromFiles(
+  engine: AppHomeEngine,
+  dir: string,
+): Promise<CliAuthState> {
+  const state = await engine.detectAuthState(dir);
+  return state === 'unauthenticated' && engine.keychainAuthPossible
+    ? 'unknown'
+    : state;
+}
+
 function unsupportedConnectionResponse(id: string) {
   return {
     success: false as const,
@@ -248,6 +263,13 @@ function importFailureMessage(reason: string | undefined): string {
  */
 const APP_HOME_ENABLED_CLEAR_REFUSAL =
   'Turn off "Run sessions in a Station-managed app home" for this connection before clearing its app home.';
+
+/** Inspection options that read a connection without running any engine. */
+const NO_ENGINE_CHECKS = {
+  includePrerequisites: false,
+  includeModelCatalog: false,
+  includeCommands: false,
+} as const;
 
 type CredentialRecoveryConnectionService = Pick<
   ConnectionService,
@@ -318,7 +340,9 @@ export function createAppHomeRoutes(deps?: {
   > => {
     const service = deps?.connectionService;
     if (!service) return undefined;
-    const connection = await service.getConnection(id);
+    // Its kind, capabilities and switch are all this read needs, so it is not
+    // inspected (inspection can start the engine).
+    const connection = await service.getConnection(id, NO_ENGINE_CHECKS);
     if (
       connection?.kind !== 'agent' ||
       !connection.capabilities.includes('agent-runtime')
@@ -423,7 +447,7 @@ export function createAppHomeRoutes(deps?: {
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       // Listing the accounts of an engine that is turned off reads files only:
       // asking how it signs in, or whether an account is signed in, runs the
-      // engine's program.
+      // engine's program, so its sign-in states come from the engine's files.
       const mayStart = base.connection.enabled;
       const capabilities = mayStart
         ? await readLoginCapabilities(base.engine.provider)
@@ -453,18 +477,19 @@ export function createAppHomeRoutes(deps?: {
         })),
       ]) {
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-        const state = !mayStart
-          ? 'unknown'
-          : item.ref === null || existsSync(item.dir)
-            ? (
-                await readAccountAuth(
-                  base.engine.provider,
-                  item.dir,
-                  undefined,
-                  'env' in item ? item.env : undefined,
-                )
-              ).state
-            : 'unauthenticated';
+        const state =
+          item.ref !== null && !existsSync(item.dir)
+            ? 'unauthenticated'
+            : mayStart
+              ? (
+                  await readAccountAuth(
+                    base.engine.provider,
+                    item.dir,
+                    undefined,
+                    'env' in item ? item.env : undefined,
+                  )
+                ).state
+              : await authStateFromFiles(base.engine, item.dir);
         accounts.push({
           ref: item.ref,
           label: item.label,
@@ -695,7 +720,8 @@ export function createAppHomeRoutes(deps?: {
       if (!current()) return refused();
       const engine = context.engine;
       // A turned-off engine is not run to list its profiles (see the
-      // accounts read above): its sign-in options and states read as unknown.
+      // accounts read above): its sign-in states come from its files, and it
+      // lists no sign-in options.
       const mayStart = context.connection.enabled;
       const capabilities = mayStart
         ? await readLoginCapabilities(engine.provider)
@@ -712,11 +738,11 @@ export function createAppHomeRoutes(deps?: {
           profile.ref,
         );
         // No target store exists yet: POST creates it before starting login.
-        const authState = !mayStart
-          ? 'unknown'
-          : existsSync(dir)
+        const authState = !existsSync(dir)
+          ? 'unauthenticated'
+          : mayStart
             ? (await verifyEnrolment(engine.provider, dir)).state
-            : 'unauthenticated';
+            : await authStateFromFiles(engine, dir);
         profiles.push({
           ref: profile.ref,
           ...(profile.label ? { label: profile.label } : {}),
@@ -1116,10 +1142,28 @@ export function createAppHomeRoutes(deps?: {
         ref,
       );
       const command = enrolmentCommand(engine.provider, dir);
-      const [verification, capabilities] = await Promise.all([
-        verifyEnrolment(engine.provider, dir),
-        readLoginCapabilities(engine.provider),
-      ]);
+      // A turned-off engine is not run for a mounted profile: its state comes
+      // from its files and it offers no sign-in mechanism.
+      const mayStart =
+        (await deps?.connectionService?.getConnection(id, NO_ENGINE_CHECKS))
+          ?.enabled === true;
+      const [verification, capabilities] = mayStart
+        ? await Promise.all([
+            verifyEnrolment(engine.provider, dir),
+            readLoginCapabilities(engine.provider),
+          ])
+        : [
+            { state: await authStateFromFiles(engine, dir) } as Awaited<
+              ReturnType<typeof verifyEnrolment>
+            >,
+            {
+              engine: engine.provider,
+              evidence: [],
+              observedAt: new Date().toISOString(),
+              unavailableReason:
+                'This engine is turned off, so Station did not ask it how it signs in.',
+            } as EngineLoginCapabilities,
+          ];
       const deviceCode = deviceCodeLogins().status(dir);
       return c.json({
         success: true,

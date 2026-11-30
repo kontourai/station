@@ -228,6 +228,7 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
+  includePrerequisites?: boolean;
 }
 
 interface ModelCatalogCacheEntry {
@@ -1973,8 +1974,16 @@ export class ConnectionService {
     });
   }
 
-  async getConnection(id: string): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections();
+  /**
+   * One connection by id. Pass inspection options to read it without the
+   * checks that can start an engine (a caller that needs only its saved
+   * settings, or its identity, does not start the program to get them).
+   */
+  async getConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<ConnectionConfig | null> {
+    const connections = await this.listConnections(options);
     return connections.find((connection) => connection.id === id) ?? null;
   }
 
@@ -2021,6 +2030,13 @@ export class ConnectionService {
           this.listModelConnections(),
           {
             registryAuthoritative: false,
+            // Only the connection's identity and type are read here. Its
+            // readiness is read after the save, as the connection will then
+            // be: inspecting the row as it is now would start the engine of
+            // a connection this save is turning off.
+            includePrerequisites: false,
+            includeModelCatalog: false,
+            includeCommands: false,
           },
         )
       ).find((candidate) => {

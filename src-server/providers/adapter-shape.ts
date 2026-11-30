@@ -750,6 +750,12 @@ export interface ProviderAdapterShape {
      * check, which may run the engine's program.
      */
     detectOnly?: boolean;
+    /**
+     * For an adapter that runs several saved connections (ACP): whether one
+     * is added and turned on. A connection it says no for is detected only,
+     * as with `detectOnly`. Absent: the adapter's own per-connection switch.
+     */
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]>;
   /**
    * #3290: a pre-effect check the orchestrator runs before it claims the

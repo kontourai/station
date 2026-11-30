@@ -922,6 +922,75 @@ describe('ConnectionService', () => {
     });
   });
 
+  test('saving a connection turned off starts its engine for nothing, before or after the save', async () => {
+    const prerequisiteCalls: Array<Record<string, unknown> | undefined> = [];
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites: vi.fn(async (options?: Record<string, unknown>) => {
+        prerequisiteCalls.push(options);
+        return [];
+      }),
+      listModelCatalog,
+      getCommands,
+    };
+    let config: any = { agentConnections: { codex: { enabled: true } } };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () => [adapter] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () => config,
+      vi.fn(async (updates: any) => (config = { ...config, ...updates })),
+      undefined,
+      undefined,
+      [],
+      undefined,
+      { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+    );
+
+    const saved = await service.saveConnection({
+      id: 'codex',
+      kind: 'agent',
+      type: 'codex',
+      name: 'Codex',
+      enabled: false,
+      capabilities: ['agent-runtime'],
+      config: {},
+    } as any);
+
+    expect(saved.enabled).toBe(false);
+    // The engine was on when the save began: reading its row as it was would
+    // have run it. Every read, before and after, only detected it.
+    expect(prerequisiteCalls.length).toBeGreaterThan(0);
+    expect(
+      prerequisiteCalls.every((options) => options?.detectOnly === true),
+    ).toBe(true);
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+  });
+
   test('does not ask a turned-off engine for its quota, which would start its program', async () => {
     const readQuotaSnapshot = vi.fn(async (_input: unknown) => ({
       kind: 'unavailable' as const,

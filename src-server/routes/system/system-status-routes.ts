@@ -307,6 +307,11 @@ async function resolveRuntimeConnectionState(
 ): Promise<{
   isEnabled: (engineId: EngineId) => boolean;
   connectionIdFor: (engineId: EngineId) => EngineConnectionId | undefined;
+  /**
+   * Whether one saved connection (by its public id) is registered and turned
+   * on. Absent when the live list is unavailable and no answer is known.
+   */
+  connectionMayStart?: (connectionId: string) => boolean;
 }> {
   if (typeof deps.listEngineConnectionStates !== 'function') {
     return {
@@ -328,9 +333,22 @@ async function resolveRuntimeConnectionState(
     return {
       isEnabled: (engineId) => !disabled.has(engineId),
       connectionIdFor: (engineId) => connectionIds.get(engineId),
+      // A saved connection is listed only when it is registered, so one that
+      // is missing here (a config saved after a failed first add) is not
+      // started; a listed one carries its effective switch.
+      connectionMayStart: (connectionId) =>
+        connections.some(
+          (connection) =>
+            String(connection.engineConnectionId) === connectionId &&
+            connection.enabled,
+        ),
     };
   } catch {
-    return { isEnabled: () => false, connectionIdFor: () => undefined };
+    return {
+      isEnabled: () => false,
+      connectionIdFor: () => undefined,
+      connectionMayStart: () => false,
+    };
   }
 }
 
@@ -848,6 +866,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
       ).catch(() => ({
         isEnabled: () => false,
         connectionIdFor: () => undefined,
+        connectionMayStart: () => false,
       }));
       const adapters = getProviderAdapters();
       const engineAdapters = new Set<unknown>(adapters);
@@ -888,6 +907,9 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
           signal: controller.signal,
           // The same rule as the engine readiness above: an engine adapter
           // that is not added and turned on is detected, never started.
+          ...(runtimeConnectionState.connectionMayStart
+            ? { connectionMayStart: runtimeConnectionState.connectionMayStart }
+            : {}),
           detectOnly: (provider) => {
             if (!engineAdapters.has(provider)) return false;
             const adapter = provider as ProviderAdapterShape;

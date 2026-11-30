@@ -2018,6 +2018,40 @@ describe('System Routes', () => {
         expect(detectOnly?.(adapter)).toBe(true);
       });
 
+      test('a saved command engine is asked to start only when it is registered and on', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const listed = (id: string, enabled: boolean) => ({
+          engineId: engineId('acp'),
+          engineConnectionId: engineConnectionId(id),
+          enabled,
+        });
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(false);
+        vi.mocked(getProviderAdapters).mockReturnValue([adapter]);
+        vi.mocked(getAllPrerequisites).mockClear();
+        const app = createSystemRoutes(
+          {
+            ...createMockDeps(),
+            listEngineConnectionStates: async () => [
+              listed('cursor-on', true),
+              listed('cursor-off', false),
+            ],
+          } as any,
+          mockLogger,
+        );
+        await waitForStatusDiscovery(app);
+        const mayStart = vi
+          .mocked(getAllPrerequisites)
+          .mock.calls.at(-1)?.[0]?.connectionMayStart;
+        expect(mayStart?.('cursor-on')).toBe(true);
+        expect(mayStart?.('cursor-off')).toBe(false);
+        // Saved after a failed first add: in no list, so never started.
+        expect(mayStart?.('never-registered')).toBe(false);
+      });
+
       test('an engine that is added and turned on is checked in full', async () => {
         const adapter = fakeExternalEngineAdapter({
           provider: 'claude',

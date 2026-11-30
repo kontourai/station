@@ -920,9 +920,15 @@ no version or sign-in command, no model list, no quota read. Station starts an
 engine's program only for an engine that is added and turned on, and only when
 the work needs it (a model list, a chat turn, a sign-in). An engine that is
 turned off, or that you have not added, shows what Station could read without
-starting it: found or not found, and sign-in "not checked" where only the
-engine itself could say. Its model list reads "Station lists this engine's
-models once it is added and turned on."
+starting it: found or not found, and its sign-in from the engine's own
+credential files where it has them (Claude Code, Codex and Muse Code; a
+command engine Station signs in shows its Station sign-in or the last status
+it recorded). Where the files give no answer, such as a Codex credential file
+that cannot be read, the sign-in reads "could not be verified" until the engine
+is turned on. Its Accounts and saved sign-in profiles read the same files and
+offer no sign-in until then. Its model list reads "Station lists this engine's
+models once it is added and turned on." Turning an engine off starts nothing
+either: Station reads the connection as it will be after the save.
 
 | Engine | Command Station looks for | How Station runs it |
 | --- | --- | --- |

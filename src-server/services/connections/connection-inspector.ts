@@ -262,7 +262,13 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             (config) =>
               (acpSettings.enabled ?? true) &&
               config.enabled !== false &&
-              stationOwnsEngineSignIn(config),
+              stationOwnsEngineSignIn(config) &&
+              // Only a connection the person added is run for its sign-in
+              // rows: a config saved after a failed first add, or listed by
+              // the catalogue alone, is detected, not started.
+              this.dependencies.publicConnection(engineId(config.id)) !==
+                undefined &&
+              this.dependencies.engineAdded?.(engineId(config.id)) !== false,
           )
         : [];
     const gatePartial = new Set<string>();

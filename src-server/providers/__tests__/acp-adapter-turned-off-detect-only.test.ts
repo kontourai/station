@@ -55,6 +55,23 @@ describe('AcpAdapter prerequisites for a turned-off command engine', () => {
     });
   });
 
+  test('a turned-on connection the caller says is not added starts nothing', async () => {
+    const rows = await adapterFor(connection(true)).getPrerequisites({
+      mayStartConnection: (id) => id !== 'fixture-engine',
+    });
+    expect(started).toEqual([]);
+    expect(rows.find((row) => row.id.endsWith('-cli'))).toMatchObject({
+      status: 'installed',
+    });
+  });
+
+  test('a connection the caller says is added and on is still asked for its version', async () => {
+    await adapterFor(connection(true)).getPrerequisites({
+      mayStartConnection: () => true,
+    });
+    expect(started.some((line) => line.endsWith('--version'))).toBe(true);
+  });
+
   test('a turned-on engine is still asked for its version', async () => {
     await adapterFor(connection(true)).getPrerequisites();
     expect(started.some((line) => line.endsWith('--version'))).toBe(true);
