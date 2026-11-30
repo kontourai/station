@@ -425,12 +425,17 @@ function SheetBody({
               </p>
             )}
             {ownFolder && (
-              <p className="engine-sign-in-sheet__waiting-text">
-                {engineName} keeps this connection’s sign-in in a folder of its
-                own, so Station can’t sign it in from here. Sign in to{' '}
-                {engineName} the way this connection was set up on {hostName}.
-                This closes by itself once {engineName} says you’re signed in.
-              </p>
+              <>
+                <p className="engine-sign-in-sheet__waiting-text">
+                  {engineName} keeps this connection’s sign-in in a folder of
+                  its own, so Station can’t sign it in from here.
+                </p>
+                <p className="engine-sign-in-sheet__waiting-text">
+                  Sign in to {engineName} the way this connection was set up on{' '}
+                  {hostName}. This closes by itself once {engineName} says
+                  you’re signed in.
+                </p>
+              </>
             )}
             {byHand &&
               (commandReaches ? (

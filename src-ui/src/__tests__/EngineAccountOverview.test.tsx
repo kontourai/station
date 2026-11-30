@@ -620,7 +620,12 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
   // Named by the engine, with the way forward; the host is named only when known.
   expect(
     await screen.findByText(
-      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to Codex the way this connection was set up, then choose Refresh.',
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Sign in to Codex the way this connection was set up, then choose Refresh.',
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/keeps its sign-in/)).toBeNull();

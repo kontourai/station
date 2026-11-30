@@ -1063,7 +1063,12 @@ describe('Cancelling and binding', () => {
 
     expect(
       within(sheet).getByText(
-        'Claude Code keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to Claude Code the way this connection was set up on Studio Mac. This closes by itself once Claude Code says you’re signed in.',
+        'Claude Code keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByText(
+        'Sign in to Claude Code the way this connection was set up on Studio Mac. This closes by itself once Claude Code says you’re signed in.',
       ),
     ).toBeTruthy();
     expect(within(sheet).queryByText('claude auth login')).toBeNull();

@@ -619,13 +619,14 @@ function AccountLogin({
         <small>Check account status before signing in.</small>
       )}
       {account.login === 'unavailable' &&
-        account.authState !== 'authenticated' && (
-          <small>
-            {account.terminalSignIn === false
-              ? `${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here. Sign in to ${engineName} the way this connection was set up${hostName ? ` on ${hostName}` : ''}, then choose Refresh.`
-              : 'Update the engine to enable sign-in.'}
-          </small>
-        )}
+        account.authState !== 'authenticated' &&
+        (account.terminalSignIn === false
+          ? [
+              `${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.`,
+              `Sign in to ${engineName} the way this connection was set up${hostName ? ` on ${hostName}` : ''}, then choose Refresh.`,
+            ]
+          : ['Update the engine to enable sign-in.']
+        ).map((line) => <small key={line}>{line}</small>)}
     </div>
   );
 }
