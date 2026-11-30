@@ -9,7 +9,7 @@
 
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const scope = {
@@ -46,7 +46,7 @@ const ACCOUNTS = {
   ],
 };
 
-function mount(answer: () => Response) {
+function mount(answer: () => Response | Promise<Response>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -98,13 +98,26 @@ function mount(answer: () => Response) {
 }
 
 test('a cached positive is read again before the command shows, and a failing read hides it', async () => {
+  let answer: (response: Response) => void = () => undefined;
   const { reads } = mount(
     () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  );
+
+  // While the read is on its way the row's cached answer is not enough.
+  await waitFor(() => expect(reads).toHaveBeenCalled());
+  expect(screen.queryByText('claude auth login')).toBeNull();
+  expect(screen.queryByText(/Prefer your own terminal/)).toBeNull();
+  await act(async () => {
+    answer(
       new Response(JSON.stringify({ success: false }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
       }),
-  );
+    );
+  });
 
   // The cached answer says the command reaches the account; the sheet reads
   // again and the read fails: no command, and the reason is shown.
