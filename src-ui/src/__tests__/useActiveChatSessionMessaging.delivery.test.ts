@@ -846,12 +846,11 @@ describe('useSendMessage: durable before the request', () => {
       });
 
       expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+      const firstRequest = sendExecutionMessageMock.mock.calls[0]?.[1] as {
+        clientTurnId: string;
+      };
       expect(sendExecutionMessageMock.mock.calls[1]?.[1]).toMatchObject({
-        clientTurnId: (
-          sendExecutionMessageMock.mock.calls[0]?.[1] as {
-            clientTurnId: string;
-          }
-        ).clientTurnId,
+        clientTurnId: firstRequest.clientTurnId,
         target: {
           expectedCredential: shown,
           expectedEngine: { kind: 'connection', connectionId: 'codex' },
