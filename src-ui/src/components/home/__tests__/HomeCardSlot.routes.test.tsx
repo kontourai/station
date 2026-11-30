@@ -1114,7 +1114,11 @@ function NoticeProbe({
   remember: boolean;
   onProbe: (targets: unknown) => void;
 }) {
-  const notice = useTelemetryNotice(true, { remember });
+  // Settings calls the hook with no options at all.
+  const notice = useTelemetryNotice(
+    true,
+    remember ? { remember: true } : undefined,
+  );
   return (
     <section ref={notice.element}>
       <button type="button" onClick={() => onProbe(notice.shownTargets())}>
