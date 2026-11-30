@@ -90,6 +90,19 @@ async function mockScheduleRunsApi(
       body: JSON.stringify({ success: true, data: [job] }),
     }),
   );
+  // The automation page's next runs: the schedule preview's answer for its
+  // rule (a GET, as the page reads it).
+  await page.route('**/scheduler/jobs/preview-schedule**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            data: ['2026-04-26T15:00:00.000Z', '2026-04-27T15:00:00.000Z'],
+          }),
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
   // The Next 7 days strip's week forecasts: nothing due in these weeks.
   await page.route('**/scheduler/jobs?*', (route) =>
     route.fulfill({
