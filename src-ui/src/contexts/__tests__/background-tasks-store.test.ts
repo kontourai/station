@@ -1823,6 +1823,139 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         });
       });
 
+      // Re-check 8, finding 1: global sequences restart in a replacement event
+      // store. The event stream names its epoch; a card compares sequences only
+      // within the epoch they were recorded in.
+      test('a replacement store’s lower sequences apply after the stream epoch changes', () => {
+        const SRC = 'http://epoch.test';
+        const store = new BackgroundTasksStore();
+        store.setStreamEpoch(SRC, 'epoch-1');
+        const feed = (method: string, seq: number, fields = {}) => {
+          const frame = event(method, {
+            threadId: THREAD,
+            createdAt: END,
+            ...fields,
+          });
+          recordEventPosition(frame, seq);
+          store.ingest(frame, SRC);
+        };
+        feed('session.started', 8, {
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        });
+        feed('turn.started', 9, { turnId: 'b', prompt: 'go' });
+        feed('turn.completed', 10, { turnId: 'b', finishReason: 'stop' });
+        expect(label(store.getSnapshot(SRC).entries[THREAD]!)).toBe(
+          'Run finished',
+        );
+        // Same epoch: an older summary is rejected.
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), SRC);
+        expect(label(store.getSnapshot(SRC).entries[THREAD]!)).toBe(
+          'Run finished',
+        );
+        // A replacement store: its numbering restarted, and the same Session's
+        // authoritative summary sits at 6.
+        store.setStreamEpoch(SRC, 'epoch-2');
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), SRC);
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          turnId: 'a',
+          cutOff: true,
+          sequence: 6,
+          sequenceEpoch: 'epoch-2',
+        });
+        // A live start above the new store's 6 but below the old store's 10
+        // applies too, rather than being rejected against the old number.
+        feed('turn.started', 7, { turnId: 'c', prompt: 'again' });
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'c',
+        });
+      });
+
+      test('a sequence recorded in another epoch counts as absent', () => {
+        const SRC = 'http://epoch-absent.test';
+        const store = new BackgroundTasksStore();
+        store.setStreamEpoch(SRC, 'epoch-1');
+        const frame = event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        });
+        recordEventPosition(frame, 500);
+        store.ingest(frame, SRC);
+        const started = event('turn.started', {
+          threadId: THREAD,
+          turnId: 'b',
+        });
+        recordEventPosition(started, 501);
+        store.ingest(started, SRC);
+        expect(store.getSnapshot(SRC).entries[THREAD]?.sequence).toBe(501);
+        store.setStreamEpoch(SRC, 'epoch-2');
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+        });
+        expect(store.getSnapshot(SRC).entries[THREAD]).not.toHaveProperty(
+          'sequence',
+        );
+      });
+
+      // Re-check 8, finding 2: the parent chat closed; the stale terminal fact
+      // must not delete the running card or its binding.
+      test('an older terminal summary does not delete a running card or its binding after its chat closed', () => {
+        const open = liveAt(startedAt100(), 'turn.started', 120, {
+          turnId: 'b',
+          prompt: 'next',
+        });
+        const closed = {
+          ...open,
+          openChatThreads: {} as Record<string, true>,
+        };
+        const stale = reconcileBackgroundTasksSnapshot(
+          closed,
+          sequenced('completed', true, 'a', 110),
+        );
+        expect(stale.entries[THREAD]).toBe(closed.entries[THREAD]);
+        expect(stale.delegateParents[THREAD]).toBe('chat-1');
+        // A current terminal fact still cleans up the closed chat's card.
+        const current = reconcileBackgroundTasksSnapshot(
+          closed,
+          sequenced('completed', false, 'b', 130),
+        );
+        expect(current.entries[THREAD]).toBeUndefined();
+      });
+
+      // Re-check 8, finding 3: a start that arrived without a frame id leaves
+      // the card running with no sequence; a confirming summary teaches it.
+      test('a confirming running summary teaches an identified card its sequence, and a repeat without one keeps it', () => {
+        let state = live(opened(), 'turn.started', {
+          turnId: 'b',
+          prompt: 'go',
+        });
+        expect(state.entries[THREAD]?.sequence).toBeUndefined();
+        state = reconcileBackgroundTasksSnapshot(state, runningAt('b', 8));
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+          sequence: 8,
+        });
+        // The same identity again, with no sequence, keeps the recorded one.
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('b', undefined),
+        );
+        expect(state.entries[THREAD]?.sequence).toBe(8);
+        // So an older turn's terminal summary cannot replace the running card.
+        const stale = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 'a', 6),
+        );
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        // A higher sequence for the same running turn advances it.
+        state = reconcileBackgroundTasksSnapshot(state, runningAt('b', 12));
+        expect(state.entries[THREAD]?.sequence).toBe(12);
+      });
+
       const SEQ = { lower: 50, higher: 200, absent: undefined } as const;
       const FACTS_SEQ = {
         'completed whole': ['completed', false, 'Run finished'],

@@ -1656,8 +1656,13 @@ function latestTurnTerminalEvent(
 /**
  * The identity of the terminal fact the summary's end time and cut-off come
  * from ({@link latestTurnTerminalEvent}), and of the turn running now (the
- * lifecycle's own anchor, while a turn is open). Both are what a client needs
- * to order this summary against a card by identity instead of by timestamp.
+ * lifecycle's own anchor, while a turn is open), with the host's global
+ * sequence of each when the caller supplied it. Identity says whether a client's
+ * card names the same turn as this summary; only the sequence says which of
+ * the two is later, and only within one stream epoch (a replacement event store
+ * restarts the numbering). The sequence fields are absent where the caller
+ * holds payloads only, and when the terminal fact is a process-level error that
+ * names no turn.
  */
 function turnIdentityFields(
   events: CanonicalRuntimeEvent[],

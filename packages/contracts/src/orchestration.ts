@@ -437,6 +437,8 @@ export function summaryActiveIdentity(
  * both carry the host's global sequence, and the fact's is lower. A fact or a
  * record with no sequence (an older host, a summary built without one) is
  * never older: the client then orders by identity, and by time without that.
+ * Both numbers must come from one stream epoch: a replacement event store
+ * restarts the numbering, so a client drops what it recorded in another epoch.
  */
 export function isOlderHostSequence(
   incoming: number | undefined,

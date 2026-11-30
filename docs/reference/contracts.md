@@ -968,7 +968,11 @@ present only where the host built the summary from persisted rows.
 What each one establishes differs. Turn and invocation ids say whether two facts
 name the same turn: they cannot say which is later. The global sequence says
 which is later (it is monotonic across every Session, and a host clock that
-steps backward cannot invert it). A client therefore orders by sequence when
+steps backward cannot invert it), but only within one stream epoch: a replacement
+event store restarts the numbering, and the event stream names its epoch on a
+snapshot and on a caught-up marker. A client compares sequences only within the
+epoch it recorded them in, and treats one from another epoch as absent. It
+therefore orders by sequence when
 both the fact and what it already holds carry one: a lower sequence changes
 nothing, and a higher one applies by identity (a different turn replaces, the
 same turn corrects). With identity but no sequence it takes a different turn to

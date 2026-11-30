@@ -131,6 +131,12 @@ export interface BackgroundTaskEntry {
    * lower sequence never changes the card. Absent where the host sent none.
    */
   sequence?: number;
+  /**
+   * The stream epoch `sequence` was recorded in. Global sequences compare only
+   * within one epoch (a replacement event store restarts them), so a sequence
+   * from another epoch counts as absent.
+   */
+  sequenceEpoch?: string;
   state: BackgroundTaskState;
   /**
    * Only on a `completed` delegate: its latest reply stopped at the engine's
@@ -153,6 +159,11 @@ export interface BackgroundTaskEntry {
 
 export interface BackgroundTasksState {
   entries: Record<string, BackgroundTaskEntry>;
+  /**
+   * The stream epoch this partition is reading, as the event stream last named
+   * it. Host sequences recorded on cards belong to it.
+   */
+  streamEpoch?: string;
   /** delegate threadId (taskId) -> parent chat threadId. */
   delegateParents: Record<string, string>;
   /** Some raw tool cards were dropped; counts describe only retained rows. */
@@ -632,13 +643,14 @@ function foldDelegateTurnStarted(
   const sequence = eventStreamPosition(event);
   if (existing) {
     // A start the host ordered before what the card already took is older.
-    if (isOlderHostSequence(sequence, existing.sequence)) return state;
+    if (isOlderHostSequence(sequence, recordedSequence(existing, state)))
+      return state;
     if (
       existing.state === 'running' &&
       existing.title === title &&
       existing.turnId === identity.turnId &&
       existing.invocationId === identity.invocationId &&
-      existing.sequence === sequence
+      recordedSequence(existing, state) === sequence
     )
       return state;
     const reopened = existing.state !== 'running';
@@ -652,7 +664,7 @@ function foldDelegateTurnStarted(
           ...(reopened ? withCutOff(existing, false) : existing),
           title,
           ...identity,
-          sequence,
+          ...sequenceFields(state, sequence),
           ...(reopened
             ? {
                 state: 'running' as const,
@@ -681,7 +693,11 @@ function foldDelegateTurnStarted(
     ...state,
     entries: {
       ...state.entries,
-      [entry.id]: { ...entry, ...identity, sequence },
+      [entry.id]: {
+        ...entry,
+        ...identity,
+        ...sequenceFields(state, sequence),
+      },
     },
   };
 }
@@ -701,6 +717,24 @@ function nextCardTurnIdentity(
   if (existing?.invocationId && !isProviderTriggeredTurn(event))
     return { turnId: existing.turnId, invocationId: existing.invocationId };
   return { turnId: event.turnId, invocationId: undefined };
+}
+
+/** The host sequence a card recorded, if it was recorded in the epoch being read. */
+function recordedSequence(
+  card: BackgroundTaskEntry,
+  state: BackgroundTasksState,
+): number | undefined {
+  return card.sequenceEpoch === state.streamEpoch ? card.sequence : undefined;
+}
+
+/** A host sequence as card fields, stamped with the epoch being read. */
+function sequenceFields(
+  state: BackgroundTasksState,
+  sequence: number | undefined,
+): { sequence: number | undefined; sequenceEpoch: string | undefined } {
+  return sequence === undefined
+    ? { sequence: undefined, sequenceEpoch: undefined }
+    : { sequence, sequenceEpoch: state.streamEpoch };
 }
 
 /**
@@ -770,7 +804,8 @@ function closeDelegate(
     return state;
   }
   if (identity && !isCardsTerminalEvent(existing, identity)) return state;
-  if (isOlderHostSequence(sequence, existing.sequence)) return state;
+  if (isOlderHostSequence(sequence, recordedSequence(existing, state)))
+    return state;
   const endedAt = parseTime(atIso, Date.now());
   const terminalAt = parseEpochMs(atIso);
   const entries = {
@@ -780,7 +815,7 @@ function closeDelegate(
       state: outcome,
       endedAt,
       terminalAt,
-      sequence,
+      ...sequenceFields(state, sequence),
     },
   };
   return pruneFinished(state, entries, existing.chatThreadId);
@@ -960,16 +995,18 @@ function reconcileDelegateTerminal(
   existing: BackgroundTaskEntry,
   child: ChildWorkItem,
   fallbackEndedAt: number,
-  identity?: TurnIdentity,
-  sequence?: number,
+  identity: TurnIdentity | undefined,
+  sequence: number | undefined,
+  state0: BackgroundTasksState,
 ): BackgroundTaskEntry | undefined {
   const cutOff = childWorkCutOff(child);
   const state = CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)];
   const dated = parseEpochMs(child.endedAt);
   // The host's own order comes first: a fact ordered before what the card
   // already took is a summary of an earlier moment, and never changes it.
-  if (isOlderHostSequence(sequence, existing.sequence)) return undefined;
-  const ordered = sequence !== undefined && existing.sequence !== undefined;
+  const recordedSeq = recordedSequence(existing, state0);
+  if (isOlderHostSequence(sequence, recordedSeq)) return undefined;
+  const ordered = sequence !== undefined && recordedSeq !== undefined;
   // A card that accepts the host's fact knows the turn that ended and where
   // the host ordered it.
   const known = (card: BackgroundTaskEntry): BackgroundTaskEntry => ({
@@ -977,7 +1014,9 @@ function reconcileDelegateTerminal(
     ...(identity
       ? { turnId: identity.turnId, invocationId: identity.invocationId }
       : {}),
-    ...(sequence !== undefined ? { sequence } : {}),
+    ...(sequence !== undefined
+      ? { sequence, sequenceEpoch: state0.streamEpoch }
+      : {}),
   });
   if (
     existing.state === 'running' ||
@@ -1024,7 +1063,7 @@ function reconcileDelegateTerminal(
       (replaced.cutOff === true) === (existing.cutOff === true)
     )
       // The same fact again: it only moves the card's recorded host order.
-      return sequence !== undefined && sequence !== existing.sequence
+      return sequence !== undefined && sequence !== recordedSeq
         ? replaced
         : undefined;
     return replaced;
@@ -1072,6 +1111,20 @@ export function reconcileBackgroundTasksSnapshot(
     const parentTaskId = child?.parent?.taskId;
     if (!child || !parentTaskId) continue;
     const taskId = snapshotSessionDelegateThreadId(session);
+    // A summary of an earlier moment never touches what the card took since:
+    // checked before any cleanup or binding change, so a stale terminal fact
+    // cannot delete a running card or its binding after its chat closed.
+    const held = next.entries[session.threadId];
+    if (
+      held &&
+      isOlderHostSequence(
+        child.status === 'running'
+          ? session.activeTurnSequence
+          : session.lastTurnTerminalSequence,
+        recordedSequence(held, next),
+      )
+    )
+      continue;
     if (
       next.openChatThreads !== undefined &&
       !next.openChatThreads[parentTaskId] &&
@@ -1125,7 +1178,9 @@ export function reconcileBackgroundTasksSnapshot(
             ...entry,
             turnId: identity.turnId,
             invocationId: identity.invocationId,
-            ...(sequence !== undefined ? { sequence } : {}),
+            ...(sequence !== undefined
+              ? { sequence, sequenceEpoch: next.streamEpoch }
+              : {}),
           }
         : entry;
       const settled =
@@ -1144,14 +1199,6 @@ export function reconcileBackgroundTasksSnapshot(
       continue;
     }
 
-    // A summary of an earlier moment never reopens a card, nor teaches a
-    // running one a turn the host has since moved past.
-    if (
-      isActive &&
-      isOlderHostSequence(session.activeTurnSequence, existing.sequence)
-    )
-      continue;
-
     if (isActive && existing.state !== 'running') {
       next = {
         ...next,
@@ -1165,7 +1212,7 @@ export function reconcileBackgroundTasksSnapshot(
             // The host's running turn, not the turn the card last finished:
             // that one's completion is not what this card waits on now.
             ...activeIdentityFields(session),
-            sequence: session.activeTurnSequence,
+            ...sequenceFields(next, session.activeTurnSequence),
             ...(child.startedAt
               ? {
                   startedAt: parseTime(
@@ -1186,11 +1233,15 @@ export function reconcileBackgroundTasksSnapshot(
     if (isActive && existing.state === 'running') {
       // A card that already runs learns which turn the host says is running.
       const active = summaryActiveIdentity(session);
-      if (
-        active &&
-        (active.turnId !== existing.turnId ||
-          active.invocationId !== existing.invocationId)
-      )
+      const sameIdentity =
+        active !== undefined &&
+        active.turnId === existing.turnId &&
+        active.invocationId === existing.invocationId;
+      const known = recordedSequence(existing, next);
+      const advances =
+        session.activeTurnSequence !== undefined &&
+        (known === undefined || session.activeTurnSequence > known);
+      if (active && (!sameIdentity || advances))
         next = {
           ...next,
           entries: {
@@ -1198,7 +1249,11 @@ export function reconcileBackgroundTasksSnapshot(
             [existing.id]: {
               ...existing,
               ...activeIdentityFields(session),
-              sequence: session.activeTurnSequence,
+              // The same turn named again with no sequence keeps what the
+              // card recorded; a different turn's sequence is not its own.
+              ...(sameIdentity && session.activeTurnSequence === undefined
+                ? {}
+                : sequenceFields(next, session.activeTurnSequence)),
             },
           },
         };
@@ -1212,6 +1267,7 @@ export function reconcileBackgroundTasksSnapshot(
         parseTime(session.lastEventAt, Date.now()),
         summaryTerminalIdentity(session),
         session.lastTurnTerminalSequence,
+        next,
       );
       if (settled)
         next = pruneFinished(
@@ -1517,6 +1573,29 @@ export class BackgroundTasksStore {
     const previous = this.stateFor(apiBase);
     const next = ingestBackgroundTaskEvent(previous, event);
     if (next !== previous) this.commit(apiBase, next);
+  }
+  /**
+   * The event stream names the epoch it is reading. A change means a
+   * replacement event store: its global sequences restart, so what cards
+   * recorded in the old epoch no longer orders anything (and counts as
+   * absent). The first epoch seen only labels the sequences recorded since.
+   */
+  setStreamEpoch(source: StationStateSource, epoch: string | undefined) {
+    if (typeof source === 'object' && !source.isCurrent()) return;
+    const apiBase = stationPartitionKey(source);
+    const previous = this.stateFor(apiBase);
+    if (previous.streamEpoch === epoch) return;
+    this.partitionOwners.set(
+      apiBase,
+      stationStateKey(typeof source === 'object' ? source.binding : undefined),
+    );
+    const entries = Object.fromEntries(
+      Object.entries(previous.entries).map(([id, card]) => {
+        const { sequence: _s, sequenceEpoch: _e, ...rest } = card;
+        return [id, rest];
+      }),
+    );
+    this.commit(apiBase, { ...previous, entries, streamEpoch: epoch });
   }
   reconcileSnapshot(
     payload: OrchestrationSnapshotPayload,

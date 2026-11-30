@@ -6953,6 +6953,11 @@ export class OrchestrationService {
     options?: { eventMethods: readonly string[]; includeLatestEvent?: boolean },
   ): Promise<OrchestrationSessionDetail> {
     // Legacy detail callers keep full replay; fact readers name their methods.
+    // The full-detail branch already reads persisted rows: its summary names
+    // their host sequences too.
+    const fullRows = options
+      ? undefined
+      : (this.options.eventStore?.listEvents(threadId) ?? []);
     const events = options
       ? (this.options.eventStore?.listEventPayloads(
           threadId,
@@ -6960,9 +6965,7 @@ export class OrchestrationService {
           options.includeLatestEvent,
           true,
         ) ?? [])
-      : (this.options.eventStore?.listEvents(threadId) ?? []).map(
-          (event) => event.payload,
-        );
+      : (fullRows ?? []).map((event) => event.payload);
     const summaryRows = options
       ? (this.options.eventStore?.listSessionProjectionEvents(threadId, {
           hydrateAttachments: false,
@@ -6996,8 +6999,8 @@ export class OrchestrationService {
         persisted,
         loaded,
         events: summaryEvents,
-        ...(summaryRows
-          ? { eventSequences: eventSequencesOf(summaryRows) }
+        ...(summaryRows || fullRows
+          ? { eventSequences: eventSequencesOf(summaryRows ?? fullRows ?? []) }
           : {}),
         eventCount: this.options.eventStore?.countEventsByThread(threadId) ?? 0,
         ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
