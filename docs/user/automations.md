@@ -42,8 +42,8 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
 - **Runs** has a strip of the last 16 finished runs and a log of the newest
   five, with **Show more** for the rest: when, how it ended, how long it took,
   and for a run that did not work, the reason on one line. A skipped run says
-  "Skipped: it was more than 6 hours late." Station records the lateness, not
-  why, so the page does not say Station was off. **Open in chat** opens the
+  "It was more than 6 hours late." under "Skipped". Station records the
+  lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
   A link to one run opens its page with that run selected.

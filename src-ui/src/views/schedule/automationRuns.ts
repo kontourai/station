@@ -160,7 +160,7 @@ export function runsSummary(rows: readonly AutomationRun[]): string {
  */
 export function skippedReason(): string {
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
-  return `it was more than ${hours} hours late.`;
+  return `It was more than ${hours} hours late.`;
 }
 
 /**

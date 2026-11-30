@@ -2,45 +2,23 @@
    Cards are PageSections; this draws what is inside them and the two-column
    frame (the page's own column, then Who runs it). */
 
-/* The list's dot and word, in a pill beside the title. */
+/* The status beside the title: the list's own dot and word (the dot is
+   drawn by `automations-row__status-dot`, one definition for both), in a
+   pill frame. */
 .automation-pill {
-  display: inline-flex;
   margin-inline-start: var(--k-space-3);
   vertical-align: middle;
-  align-items: center;
-  gap: var(--k-space-2);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line);
-  border-radius: 999px;
+  border-radius: var(--k-radius-pill);
   background: var(--k-panel);
   font-size: var(--k-text-sm);
   font-weight: 600;
 }
 
-.automation-pill__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--k-positive);
-}
-
 .automation-pill--active {
   border-color: var(--k-positive);
   color: var(--k-positive);
-}
-
-.automation-pill--running .automation-pill__dot {
-  background: var(--k-active);
-}
-
-.automation-pill--paused .automation-pill__dot {
-  border: 1.5px solid var(--k-text-muted);
-  background: transparent;
-}
-
-.automation-pill--done .automation-pill__dot,
-.automation-pill--missed .automation-pill__dot {
-  background: var(--k-text-muted);
 }
 
 /* The page's column and Who runs it sit side by side while there is room and
@@ -80,7 +58,8 @@ p.automation-page__muted {
 
 .automation-page__next {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--k-space-2);
   margin: var(--k-space-3) 0 0;
   padding: 0;
@@ -161,7 +140,6 @@ p.automation-page__muted {
 .automation-page__run-glyph {
   display: inline-flex;
   flex: 0 0 1.5rem;
-  align-self: center;
 }
 
 .automation-page__run-when {
@@ -191,22 +169,24 @@ p.automation-page__muted {
   display: block;
 }
 
-.automation-page__run-length {
-  flex: 0 0 4rem;
-  color: var(--k-text-muted);
-  text-align: right;
+/* The length and the link are one group: they sit beside the outcome while
+   there is room and drop together, right-aligned, when there is not. */
+.automation-page__run-end {
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-space-3);
+  margin-inline-start: auto;
 }
 
-.automation-page__run-link {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
-  text-align: right;
+.automation-page__run-length {
+  color: var(--k-text-muted);
 }
 
 /* ── Who runs it ── */
 
 .automation-page__facts {
   display: grid;
+  align-items: baseline;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--k-space-2) var(--k-space-4);
   margin: 0;
@@ -271,8 +251,11 @@ p.automation-page__muted {
 
 /* ── Log extras ── */
 
+/* Flush with the run rows' edge, as the delete link is with its hint (the
+   link variant's own inline padding is pulled back). */
 .automation-page__more {
   margin-top: var(--k-space-2);
+  margin-inline-start: calc(-1 * var(--k-space-2));
 }
 
 .automation-page__run-reason {

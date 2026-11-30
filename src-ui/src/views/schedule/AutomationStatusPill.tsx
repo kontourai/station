@@ -1,4 +1,5 @@
 import type { AutomationStatus } from './automationRow';
+import './automations-list.css';
 
 /**
  * The status beside the page's title: the same dot and word the list draws
@@ -8,9 +9,9 @@ import type { AutomationStatus } from './automationRow';
 export function AutomationStatusPill({ status }: { status: AutomationStatus }) {
   return (
     <span
-      className={`automation-pill automation-pill--${status.toLowerCase()}`}
+      className={`automation-pill automations-row__status automations-row__status--${status.toLowerCase()}`}
     >
-      <span className="automation-pill__dot" aria-hidden="true" />
+      <span className="automations-row__status-dot" aria-hidden="true" />
       {status}
     </span>
   );

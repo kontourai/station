@@ -39,6 +39,14 @@ function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
   if (outcome === 'worked') return <CheckGlyph />;
   if (outcome === 'failed') return <CloseGlyph />;
   if (outcome === 'running') return <TimeGlyph />;
+  // A routine skip is not an alarm: it is the strip's own muted cell.
+  if (outcome === 'skipped')
+    return (
+      <span
+        className="automations-strip__cell automations-strip__cell--skipped"
+        aria-hidden="true"
+      />
+    );
   return <WarningGlyph />;
 }
 
@@ -87,7 +95,7 @@ function RunRow({
         <strong>{OUTCOME_WORDS[row.outcome]}</strong>
         {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">: {skippedReason()}</span>
+          <span className="automation-page__muted">{skippedReason()}</span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">
@@ -95,14 +103,13 @@ function RunRow({
           </span>
         )}
       </span>
-      <span className="automation-page__run-length">
-        {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
-      </span>
-      <span className="automation-page__run-link">
+      <span className="automation-page__run-end">
+        <span className="automation-page__run-length">
+          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
+        </span>
         {destination ? (
           <Button
             variant="link"
-            size="sm"
             aria-label={`${when}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}, ${destination.label.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -202,7 +209,6 @@ export function AutomationRunsSection({
             {rows.length > LOG_PREVIEW_ROWS && !expanded && (
               <Button
                 variant="link"
-                size="sm"
                 className="automation-page__more"
                 onClick={() => setShowAll(true)}
               >

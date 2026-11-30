@@ -185,11 +185,7 @@ export function WhoRunsIt({
           {resultsChat && (
             <>
               {' '}
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => onOpenChat(resultsChat)}
-              >
+              <Button variant="link" onClick={() => onOpenChat(resultsChat)}>
                 Open
               </Button>
             </>

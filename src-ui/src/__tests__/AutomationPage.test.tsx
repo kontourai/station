@@ -7,6 +7,8 @@
  * the delete confirmation that offers Pause instead.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   fireEvent,
@@ -103,6 +105,7 @@ vi.mock('../hooks/useScheduler', () => ({
 }));
 
 import { AutomationPage } from '../views/schedule/AutomationPage';
+import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
 
 const NOW = Date.parse('2026-11-21T12:00:00.000Z');
 
@@ -283,10 +286,29 @@ describe('Runs', () => {
     expect(within(items[1]!).getByText('Failed')).toBeTruthy();
     expect(within(items[1]!).getByText('Codex isn’t signed in')).toBeTruthy();
     // Station records the lateness, not its cause: it does not say it was off.
-    expect(items[2]!.textContent).toContain(
-      'Skipped: it was more than 6 hours late.',
-    );
+    expect(items[2]!.textContent).toContain('It was more than 6 hours late.');
     expect(items[2]!.textContent).not.toMatch(/was off/i);
+    // The reason is its own muted line, with no colon after the outcome, and
+    // a routine skip wears the strip's muted cell, not the warning mark.
+    expect(
+      within(items[2]!).getByText('It was more than 6 hours late.').className,
+    ).toContain('automation-page__muted');
+    expect(
+      items[2]!.querySelector('.automation-page__run-what')!.textContent,
+    ).toBe('SkippedIt was more than 6 hours late.');
+    expect(
+      items[2]!.querySelector('.automations-strip__cell--skipped'),
+    ).toBeTruthy();
+    expect(items[2]!.querySelector('svg')).toBeNull();
+    expect(items[3]!.querySelector('svg')).toBeTruthy();
+    // The length and the link are one group, so they never part.
+    for (const item of items) {
+      const end = item.querySelector('.automation-page__run-end')!;
+      expect(end.querySelector('.automation-page__run-length')).toBeTruthy();
+    }
+    expect(
+      items[0]!.querySelector('.automation-page__run-end button'),
+    ).toBeTruthy();
     // Not known to have failed: says so instead of calling it failed.
     expect(within(items[3]!).getByText('Outcome unknown')).toBeTruthy();
     expect(within(items[3]!).queryByText('Failed')).toBeNull();
@@ -707,6 +729,76 @@ describe('the log and the strip', () => {
     }
   });
 
+  describe('a file-output link whose newest attempt arrives in the fresh read', () => {
+    const outputOf = (id: string) => ({
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: id,
+      kind: 'output',
+    });
+    const start = day(5);
+    const attempts = () => [
+      attempt(
+        'f1',
+        1,
+        start,
+        {
+          status: 'failed',
+          failureMessage: 'first try',
+          outputRef: outputOf('f1-1'),
+        },
+        { runTarget: undefined },
+      ),
+      attempt(
+        'f1',
+        2,
+        start,
+        { status: 'completed', outputRef: outputOf('f1-2') },
+        { runTarget: undefined },
+      ),
+    ];
+    const activeRun = () => document.activeElement?.getAttribute('data-run-id');
+
+    test('focus moves from the cached attempt to the newest one when it arrives', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      // The fresh read lands with the retry that superseded it.
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-2'),
+      );
+    });
+
+    test('focus the person has already moved elsewhere is left alone', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      const elsewhere = screen.getByRole('button', { name: 'Run now' });
+      elsewhere.focus();
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector(
+            '[data-run-id="schedule:built-in:digest:f1-2"]',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+
   test('does not say there are no runs until a fresh read has answered', () => {
     state.runs = [];
     state.fetched = false;
@@ -1119,5 +1211,37 @@ describe('the header actions', () => {
       screen.queryByRole('button', { name: /^(Pause|Resume)$/ }),
     ).toBeNull();
     expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+});
+
+describe('the page’s own stylesheet draws one status dot and no phone layout', () => {
+  const pageCss = readFileSync(
+    join(import.meta.dirname, '..', 'views', 'schedule', 'automation-page.css'),
+    'utf8',
+  );
+
+  test('the status pill wears the list’s dot, so a status looks the same on both pages', () => {
+    for (const status of ['Active', 'Paused', 'Missed'] as const) {
+      const view = render(<AutomationStatusPill status={status} />);
+      const pill = view.container.querySelector(
+        '.automation-pill',
+      ) as HTMLElement;
+      expect(pill.className).toContain(
+        `automations-row__status--${status.toLowerCase()}`,
+      );
+      expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
+      view.unmount();
+    }
+    // The page keeps only the pill's frame: no second copy of the dot.
+    expect(pageCss).not.toMatch(/automation-pill__dot/);
+    expect(pageCss).not.toMatch(/border-radius:\s*999px/);
+  });
+
+  test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
+    const rule = /\.automation-page__next\s*\{([^}]*)\}/.exec(pageCss)![1]!;
+    expect(rule).toMatch(/grid-auto-flow:\s*column/);
+    expect(rule).toMatch(/grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(rule).not.toMatch(/auto-fit|auto-fill|repeat\(/);
+    expect(pageCss).not.toMatch(/@media|@container/);
   });
 });

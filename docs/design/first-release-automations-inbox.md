@@ -69,12 +69,12 @@ On a phone: "Next up" shows three rows, with no sideways scroll.
 
 ### `automations-inbox-03` Automation page
 
-On a phone: The same page in one column.
+On a phone: The same page in one column. Amended while building: a run keeps its "Open in chat" link on a phone and wraps by its own width, with its length and link together under the outcome; the whole row as one link with a trailing chevron waits for a shared link-row primitive, because a page does not carry its own phone breakpoint.
 
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_
 3. **"Weekdays at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. Amended while building: the page uses the list's schedule sentence, so the same rule reads the same everywhere. _(copy; slice 5.14)_
-4. **The next five runs.** They come from the existing schedule preview. _(layout; slice 5.14)_
+4. **The next five runs.** They come from the existing schedule preview. Amended while building: a phone shows the first three in one row, as the phone render draws. _(layout; slice 5.14)_
 5. **"What it does" shows the prompt verbatim.** _(layout; slice 5.14)_
 6. **A run strip (16 runs) and a legend.** They come from the job's run log. _(layout; slice 5.14)_
 7. **Each run links to its chat or task.** Today no run links to the chat it ran in. "Open in chat" opens the chat the run was sent to; a dedicated target is one chat for every run, so landing on that run's own turn is follow-up chat work. Amended while building: transcript messages do not carry the run's client turn id and the chat reader anchors only agent-to-agent requests, so a run opens its chat, not its turn. _(new screen state; slice 5.14)_
