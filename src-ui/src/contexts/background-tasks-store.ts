@@ -760,7 +760,17 @@ function snapshotDelegateChildWork(
   session: OrchestrationSnapshotPayload['sessions'][number],
 ): ChildWorkItem | undefined {
   const asChild = session.childWork?.asChild;
-  if (asChild?.producer === 'station-delegate') return asChild;
+  if (asChild?.producer === 'station-delegate') {
+    // A host from before the nested flag reports a cut-off reply only as the
+    // summary's own `lastTurnCutOff`; its `asChild` carries none. That summary
+    // fact is the effective one, so an older host's completed delegate is read
+    // the same as a current host's.
+    return asChild.status === 'completed' &&
+      asChild.cutOff !== true &&
+      session.lastTurnCutOff === 'max-tokens'
+      ? { ...asChild, cutOff: true }
+      : asChild;
+  }
   const delegation = session.delegation;
   if (!delegation) return undefined;
   return {
@@ -902,6 +912,34 @@ export function reconcileBackgroundTasksSnapshot(
         },
       };
       next = pruneFinished(next, entries, existing.chatThreadId);
+      continue;
+    }
+
+    // A card already closed as completed that the snapshot says ended later,
+    // stopped or failed: the replacement stream's snapshot is authoritative
+    // and the events in between were missed. Take the newer terminal outcome
+    // and its recorded time; the earlier reply's cut-off no longer applies. An
+    // unresolved, undated or older child changes nothing.
+    const newerEnd = parseEpochMs(child.endedAt);
+    if (
+      !isActive &&
+      existing.state === 'completed' &&
+      (child.status === 'cancelled' || child.status === 'failed') &&
+      newerEnd !== undefined &&
+      newerEnd > (existing.endedAt ?? 0)
+    ) {
+      next = pruneFinished(
+        next,
+        {
+          ...next.entries,
+          [existing.id]: {
+            ...withCutOff(existing, false),
+            state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
+            endedAt: newerEnd,
+          },
+        },
+        existing.chatThreadId,
+      );
       continue;
     }
 

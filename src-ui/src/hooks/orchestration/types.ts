@@ -89,5 +89,7 @@ export type OrchestrationSnapshotPayload = {
     currentSessionId?: string;
     /** #2456: see `OrchestrationSessionSummary.childWork`. Absent from older servers. */
     childWork?: SessionChildWork;
+    /** See `OrchestrationSessionSummary.lastTurnCutOff`. Absent from older servers and when the latest reply was not cut off. */
+    lastTurnCutOff?: 'max-tokens';
   }>;
 };

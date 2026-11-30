@@ -1012,13 +1012,185 @@ describe('reconcileBackgroundTasksSnapshot', () => {
       expect(reopened.entries[THREAD]).not.toHaveProperty('cutOff');
     });
 
-    test('a stop or failure never reads as cut off', () => {
-      const state = ingestBackgroundTaskEvent(
-        opened(),
-        event('turn.aborted', { threadId: THREAD, turnId: 't1' }),
+    test.each([
+      ['a stop (turn.aborted)', 'turn.aborted', 'stopped'],
+      ['a failure (runtime.error)', 'runtime.error', 'failed'],
+    ])(
+      '%s after a cut-off reply never reads as cut off',
+      (_name, method, state) => {
+        const cut = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        expect(cut.entries[THREAD]).toMatchObject({ cutOff: true });
+        // A cut-off card the engine then fails or is stopped on: it reopens as a
+        // new turn first, as the live order goes.
+        const reopened = ingestBackgroundTaskEvent(
+          cut,
+          event('turn.started', {
+            threadId: THREAD,
+            turnId: 't2',
+            prompt: 'go',
+          }),
+        );
+        const ended = ingestBackgroundTaskEvent(
+          reopened,
+          event(method, { threadId: THREAD, turnId: 't2' }),
+        );
+        expect(ended.entries[THREAD]).toMatchObject({ state });
+        expect(ended.entries[THREAD]).not.toHaveProperty('cutOff');
+        // And closed straight from a cut-off card, with no reopen seen.
+        const direct = ingestBackgroundTaskEvent(
+          opened(),
+          event(method, { threadId: THREAD, turnId: 't1' }),
+        );
+        expect(direct.entries[THREAD]).toMatchObject({ state });
+        expect(direct.entries[THREAD]).not.toHaveProperty('cutOff');
+      },
+    );
+
+    // A host from before the nested flag reports the cut-off only as the
+    // summary's own `lastTurnCutOff`; its `asChild` carries none.
+    describe('a host from before the nested cut-off flag', () => {
+      const olderSummary = (lastTurnCutOff: boolean) => {
+        const [row] = summary(false).sessions;
+        return payload([
+          {
+            ...row!,
+            ...(lastTurnCutOff
+              ? { lastTurnCutOff: 'max-tokens' as const }
+              : {}),
+          },
+        ]);
+      };
+
+      test('its summary keeps a live cut-off, seeds one, and settles a running card with it', () => {
+        const live = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        const kept = reconcileBackgroundTasksSnapshot(live, olderSummary(true));
+        expect(kept.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+        const seeded = reconcileBackgroundTasksSnapshot(
+          createEmptyBackgroundTasksState(),
+          olderSummary(true),
+        );
+        expect(seeded.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+        const settled = reconcileBackgroundTasksSnapshot(
+          opened(),
+          olderSummary(true),
+        );
+        expect(settled.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+      });
+
+      test('its ordinary completed summary still clears a prior flag', () => {
+        const live = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        const cleared = reconcileBackgroundTasksSnapshot(
+          live,
+          olderSummary(false),
+        );
+        expect(cleared.entries[THREAD]).toMatchObject({ state: 'completed' });
+        expect(cleared.entries[THREAD]).not.toHaveProperty('cutOff');
+      });
+    });
+
+    // A stop or failure that happened while the stream was down: the
+    // replacement snapshot is the first thing that says so.
+    describe('a later terminal outcome missed during a disconnect', () => {
+      const endedSummary = (
+        status: 'cancelled' | 'failed' | 'unresolved',
+        endedAt: string | undefined,
+      ) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'ready',
+            hasActiveTurn: false,
+            lastEventAt: '2026-07-29T00:09:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            childWork: {
+              asChild: {
+                producer: 'station-delegate' as const,
+                reporterThreadId: THREAD,
+                childId: THREAD,
+                status,
+                ...(endedAt ? { endedAt } : {}),
+                parent: { taskId: 'chat-1' },
+                controls: { stop: 'delegate-interrupt' as const },
+              },
+            },
+          },
+        ]);
+      const cutOffCard = () =>
+        ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+            createdAt: '2026-07-29T00:05:00.000Z',
+          }),
+        );
+
+      test.each([
+        ['cancelled', 'stopped'],
+        ['failed', 'failed'],
+      ] as const)(
+        'a newer %s snapshot replaces the completed cut-off card, at its recorded time',
+        (status, state) => {
+          const next = reconcileBackgroundTasksSnapshot(
+            cutOffCard(),
+            endedSummary(status, '2026-07-29T00:08:00.000Z'),
+          );
+          expect(next.entries[THREAD]).toMatchObject({
+            state,
+            endedAt: Date.parse('2026-07-29T00:08:00.000Z'),
+          });
+          expect(next.entries[THREAD]).not.toHaveProperty('cutOff');
+        },
       );
-      expect(state.entries[THREAD]).toMatchObject({ state: 'stopped' });
-      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+
+      test('an older, undated or unresolved snapshot leaves the card as it was', () => {
+        for (const summaryPayload of [
+          endedSummary('cancelled', '2026-07-29T00:01:00.000Z'),
+          endedSummary('cancelled', undefined),
+          endedSummary('unresolved', '2026-07-29T00:08:00.000Z'),
+        ]) {
+          const next = reconcileBackgroundTasksSnapshot(
+            cutOffCard(),
+            summaryPayload,
+          );
+          expect(next.entries[THREAD]).toMatchObject({
+            state: 'completed',
+            cutOff: true,
+          });
+        }
+      });
     });
   });
 
