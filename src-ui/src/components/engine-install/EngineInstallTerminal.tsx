@@ -12,6 +12,7 @@ import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ErrorState, SkeletonBlock } from '../state';
 import { describeInstallFailure } from './engine-install-failure';
+import './EngineInstallTerminal.css';
 
 export function EngineInstallTerminal({
   id,
@@ -235,7 +236,7 @@ function InstallFailureNotice({
   const words = describeInstallFailure({ failure, engineName, hostName });
   const nodeDownload = words.nodeDownload;
   return (
-    <>
+    <div className="engine-install-failure">
       <ErrorState
         variant="compact"
         title={words.title}
@@ -279,6 +280,6 @@ function InstallFailureNotice({
         What the installer printed
         {failure.exitCode === null ? '' : ` · exit code ${failure.exitCode}`}
       </p>
-    </>
+    </div>
   );
 }

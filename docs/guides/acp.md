@@ -20,6 +20,15 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    installer command. A terminal shows its progress on the Station computer;
    **Stop installation** ends that attempt. Successful completion re-checks
    detection; an exit alone does not claim that the CLI is installed.
+   When an installer ends badly, Station reads the end of what it printed and
+   says why above the terminal: a missing `npm` or Node.js, another program
+   the installer could not find, no network, no permission to write where it
+   installs, or, for output it does not recognise, "the installer stopped
+   (exit N)". The next steps are **Try again**, **Get Node.js** (for a missing
+   `npm` or Node.js) and **Choose another engine**, and the terminal keeps the
+   raw output. The cause comes from the install-terminal read's `failure`
+   field (`EngineInstallFailure`); a host that does not send it keeps the plain
+   "Installation ended" line.
 2. Choose **Connect**. If sign-in is required, open the sign-in panel and use
    its offered method. Grok and Kiro CLI offer a device-code terminal login
    only after the installed CLI's help advertises the reviewed flag.

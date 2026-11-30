@@ -1,0 +1,11 @@
+/* The reason an installer stopped, with the line that introduces its output. */
+.engine-install-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin-block: var(--k-space-2);
+}
+
+.engine-install-failure > .editor-help {
+  margin: 0;
+}
