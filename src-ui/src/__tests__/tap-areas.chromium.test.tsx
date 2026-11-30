@@ -2,9 +2,8 @@
  * @vitest-environment jsdom
  *
  * The tap-area measurement must itself be able to fail. These controls put
- * known defects in front of it in a real engine: a one-pixel overlap at a
- * corner, and an inert element laid over a button's interior. A clean pair, and
- * a pair of rounded buttons whose corners show the page behind, must pass.
+ * known layouts in front of it in a real engine: clean ones that must pass, and
+ * defects that must fail, each with the message that names it.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -26,72 +25,164 @@ if (chromiumRequired() && !chromiumAvailable)
 
 const BASE = `<style>
   html, body { margin: 0; }
-  button { position: absolute; box-sizing: border-box; width: 44px; height: 44px;
+  button.box { position: absolute; box-sizing: border-box; width: 44px; height: 44px;
     margin: 0; padding: 0; border: 0; background: #ccc; }
+  p { margin: 0; font: 13px/1.5 sans-serif; }
+  p a { position: relative; display: inline-flex; align-items: center; min-block-size: 44px;
+    min-inline-size: 44px; color: #06c; }
 </style>`;
+const cell = 'position:absolute;background:#f00;';
 
-async function problemsFor(markup: string) {
+async function problemsFor(markup: string, selector = '.box, p a') {
   const browser = await chromium.launch();
   try {
     const page = await (
       await browser.newContext({ viewport: { width: 390, height: 600 } })
     ).newPage();
     await page.setContent(`${BASE}${markup}`);
-    return tapAreaProblems(await measureTapAreas(page, 'button'));
+    return tapAreaProblems(await measureTapAreas(page, selector)).join('\n');
   } finally {
     await browser.close();
   }
 }
+const button = (style: string, id = '') =>
+  `<button class="box" ${id ? `id="${id}"` : ''} style="${style}">B</button>`;
 
 describe.skipIf(!chromiumAvailable)(
-  'the tap-area measurement, against known layouts',
+  'the tap-area measurement, against known layouts (the outer sub-pixel band excepted)',
   () => {
-    test('two separate 44px buttons pass', async () => {
-      expect(
-        await problemsFor(
-          '<button style="left:40px;top:40px">One</button><button style="left:40px;top:92px">Two</button>',
-        ),
-      ).toEqual([]);
+    describe('clean layouts pass', () => {
+      test('two separate 44px buttons', async () => {
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px') + button('left:40px;top:92px'),
+          ),
+        ).toBe('');
+      });
+
+      test('a rounded button: its painted shape is the region, the corner cut-outs are not', async () => {
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px;border-radius:22px') +
+              button('left:40px;top:92px;border-radius:12px / 6px'),
+          ),
+        ).toBe('');
+      });
+
+      test('fractional edges that Chromium rounds outward or inward', async () => {
+        // Edges at 40.25 and 84.55 (rounded out), and a height ending at 84.4
+        // (rounded in): hit up to the rounded edge, so the band is not tested.
+        expect(
+          await problemsFor(button('left:40.25px;top:40.4px;width:44.3px')),
+        ).toBe('');
+      });
+
+      test('a button whose content is its own descendants', async () => {
+        expect(
+          await problemsFor(
+            '<button class="box" style="left:40px;top:40px"><span style="display:block;width:100%;height:100%"><b style="display:block;width:100%;height:100%">x</b></span></button>',
+          ),
+        ).toBe('');
+      });
+
+      test('an inline link in a wrapped paragraph, once it is positioned', async () => {
+        expect(
+          await problemsFor(
+            '<p><a href="#">Apps</a> finds screens built for one job and manages the ones you added to Station.</p>',
+          ),
+        ).toBe('');
+      });
     });
 
-    test('rounded corners that show the page behind are allowed', async () => {
-      expect(
-        await problemsFor(
-          '<button style="left:40px;top:40px;border-radius:22px">One</button><button style="left:40px;top:92px;border-radius:12px">Two</button>',
-        ),
-      ).toEqual([]);
-    });
+    describe('defects fail', () => {
+      test('a one-pixel overlap at a corner', async () => {
+        const problems = await problemsFor(
+          button('left:40px;top:40px') + button('left:83px;top:83px'),
+        );
+        expect(problems).toContain('areas overlap');
+        expect(problems).toContain('has another action in front');
+      });
 
-    test('a one-pixel overlap at a corner fails', async () => {
-      const problems = await problemsFor(
-        '<button style="left:40px;top:40px">One</button><button style="left:83px;top:83px">Two</button>',
-      );
-      expect(problems.join('\n')).toContain('areas overlap: One / Two');
-      expect(problems.join('\n')).toContain('go to another action');
-    });
+      test('an inert element over a button interior', async () => {
+        expect(
+          await problemsFor(
+            `${button('left:40px;top:40px')}<div style="${cell}left:47px;top:47px;width:8px;height:8px"></div>`,
+          ),
+        ).toContain('hit something that is not the action');
+      });
 
-    test('an inert element over a button interior fails', async () => {
-      const problems = await problemsFor(
-        '<button style="left:40px;top:40px">One</button><div style="position:absolute;left:47px;top:47px;width:8px;height:8px;background:#f00"></div>',
-      );
-      expect(problems.join('\n')).toContain('hit something inert');
-    });
+      test('a one-pixel inert hairline through a button', async () => {
+        expect(
+          await problemsFor(
+            `${button('left:40px;top:40px')}<div style="${cell}left:62px;top:40px;width:1px;height:44px"></div>`,
+          ),
+        ).toContain('hit something that is not the action');
+      });
 
-    test('a one-pixel inert hairline through a button fails', async () => {
-      // Sampling every few pixels would step over it.
-      const problems = await problemsFor(
-        '<button style="left:40px;top:40px">One</button><div style="position:absolute;left:62px;top:40px;width:1px;height:44px;background:#f00"></div>',
-      );
-      expect(problems.join('\n')).toContain('hit something inert');
-    });
+      test('a clipped fractional edge: clip-path inset(0 .5px 0 0) at a fractional left', async () => {
+        // Right edge 84.25 rounds inward to 84; the clip removes 83.75 onward,
+        // wider than the sub-pixel band, so a point just inside 84 misses.
+        expect(
+          await problemsFor(
+            button('left:40.25px;top:40px;clip-path:inset(0 .5px 0 0)'),
+          ),
+        ).toContain('hit something that is not the action');
+      });
 
-    test('a rounded corner with another action underneath fails', async () => {
-      // The top button's corner shows the page behind it, but a second button
-      // sits there: a tap in that corner reaches the second one.
-      const problems = await problemsFor(
-        '<button style="left:40px;top:40px">Under</button><button style="left:40px;top:40px;border-radius:22px;background:#999;z-index:1;pointer-events:none">Over</button>',
-      );
-      expect(problems.length).toBeGreaterThan(0);
+      test('a clipped whole-pixel edge on an inline link', async () => {
+        expect(
+          await problemsFor(
+            '<p><a href="#" style="clip-path:inset(0 1px 0 0)">Apps</a> finds screens.</p>',
+          ),
+        ).toContain('hit something that is not the action');
+      });
+
+      test('an unselected button at the corner of a selected rounded button', async () => {
+        // Only #sel owes a measurement; the small button is still an action in
+        // front of it, whatever the selector says.
+        const problems = await problemsFor(
+          `${button('left:40px;top:40px;border-radius:6px', 'sel')}<button style="position:absolute;left:40px;top:40px;width:5px;height:5px;padding:0;border:0;z-index:1">x</button>`,
+          '#sel',
+        );
+        expect(problems).toContain('has another action in front: x');
+      });
+
+      test('a rounded action with an inert cover, and another action underneath', async () => {
+        // The cover sits inside the rounded button's painted shape. The tap
+        // reaches neither the button nor the one below it, and the message
+        // names the action underneath.
+        const problems = await problemsFor(
+          `${button('left:40px;top:40px', 'under')}${button('left:40px;top:40px;border-radius:22px;z-index:1', 'over')}<div style="${cell}left:58px;top:58px;width:6px;height:6px;z-index:2"></div>`,
+          '#over',
+        );
+        expect(problems).toContain('has another action underneath: B');
+      });
+
+      test('an elliptical corner: the radius is resolved on both axes', async () => {
+        // border-radius 22px / 1px leaves (40.5, 42.5) painted; a circle of
+        // radius 22 would have cut it out.
+        expect(
+          await problemsFor(
+            `${button('left:40px;top:40px;border-radius:22px / 1px')}<div style="${cell}left:40px;top:42px;width:1px;height:1px"></div>`,
+          ),
+        ).toContain('hit something that is not the action');
+      });
+
+      test('a parent pseudo-element over an inline link', async () => {
+        const problems = await problemsFor(
+          '<style>.wrap{position:relative}.wrap::after{content:"";position:absolute;left:0;top:0;width:44px;height:44px;}</style><p class="wrap"><a href="#">Apps</a> finds screens built for one job.</p>',
+        );
+        expect(problems).toContain('hit something that is not the action');
+      });
+
+      test('an unpositioned inline link in a wrapped paragraph loses its last pixel row and column', async () => {
+        // The browser behaviour the landing\'s `position: relative` on its
+        // foot-note links removes.
+        const problems = await problemsFor(
+          '<style>p a { position: static; }</style><p><a href="#">Apps</a> finds screens built for one job and manages the ones you added to Station.</p>',
+        );
+        expect(problems).toContain('hit something that is not the action');
+      });
     });
   },
 );

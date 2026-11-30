@@ -2,32 +2,40 @@
  * Real hit testing of tap areas, for a browser-backed check of a page's links
  * and buttons.
  *
- * Each action gets a defined region: its painted box joined with its `::after`
- * box (the extra reach a touch target may add). Every CSS pixel of that region,
- * edges included, is hit tested at the pixel's centre, with half-open bounds, so
- * a one-pixel overlap between two actions cannot fall between samples. A point
- * must hit the action itself, with one exception: inside the rounded corner of
- * its painted box (computed from its border radius) a point may hit nothing, but
- * only if no other action is underneath it. A point that hits any other action,
- * or something inert inside the region, is a defect.
+ * What it claims, and nothing more:
  *
- * `measureTapAreas` runs in the page; `tapAreaProblems` reads the result.
+ * - The selector names the actions that owe a measurement. Ownership is not
+ *   limited by it: any native link or button, or element with an interactive
+ *   role, in the hit stack counts as an action whether or not it was selected.
+ * - An action's region is its painted box joined with its `::after` box (the
+ *   reach a touch target may add). A rounded box is its painted shape: the
+ *   corner cut-outs, computed per axis with CSS radius scaling, are not part of
+ *   the region. Nothing else is excused.
+ * - Every pixel centre inside a box is tested, and so is a point just inside
+ *   every edge and corner. The one thing not tested is the outer sub-pixel
+ *   band: Chromium rounds a box's edges to device pixels for hit testing, so
+ *   an edge that rounds inward (right edge 116.375, hit-tested to 116) leaves a
+ *   dead band of under half a pixel. A clip of that size or less at an edge is
+ *   not seen; a larger one is.
+ * - Every tested point must hit the action itself or one of its own
+ *   descendants. Any other hit, an inert element, a parent's pseudo-element or
+ *   another action, is a defect.
+ * - Regions of two measured actions must not share area (half-open bounds,
+ *   exact, not sampled).
  */
 import type { Page } from '@playwright/test';
 
 export interface TapAreaMeasure {
   name: string;
-  /** The region's size in CSS pixels. */
+  /** The region's size in CSS pixels (painted box joined with its ::after). */
   width: number;
   height: number;
-  /** Pixels of the region that hit a different action, with where they went. */
-  stolen: number;
-  stolenAt: string[];
-  /** Pixels of the region that hit something inert, outside a rounded corner. */
-  inert: number;
-  inertAt: string[];
-  /** Pixels of the painted box that hit a different action. */
-  ownBoxStolen: number;
+  /** Points that hit another action, and where they went. */
+  otherAction: number;
+  otherActionAt: string[];
+  /** Points that hit something that is not an action, nor this one. */
+  notTheAction: number;
+  notTheActionAt: string[];
   /** The region in page coordinates, half-open: [left, right) x [top, bottom). */
   region: { left: number; right: number; top: number; bottom: number };
 }
@@ -43,175 +51,235 @@ export async function measureTapAreas(
   selector: string,
 ): Promise<TapAreaReport> {
   return page.evaluate((actionSelector) => {
-    const actions = [...document.querySelectorAll<HTMLElement>(actionSelector)];
-    const isAction = (node: Element | null) =>
-      node
-        ? actions.find((action) => action === node.closest('a, button'))
-        : undefined;
-    const px = (value: string) => Number.parseFloat(value) || 0;
+    const INTERACTIVE =
+      'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"]';
+    const dpr = window.devicePixelRatio || 1;
+    const rounded = (value: number) => Math.round(value * dpr) / dpr;
+    /**
+     * The part of a box Chromium hit-tests: the exact box intersected with the
+     * same box rounded to device pixels. Measured: a button whose right edge is
+     * 116.375 stops hitting at 116, while one whose right edge is 116.77 keeps
+     * hitting out to 117. So per edge the outer sub-pixel band, the distance to
+     * the rounded position when that lies inside the box (under 0.5 CSS px), is
+     * the one thing not tested, and a clip of that size or less is not seen.
+     */
+    const tested = (box: Box): Box => ({
+      left: Math.max(box.left, rounded(box.left)),
+      right: Math.min(box.right, rounded(box.right)),
+      top: Math.max(box.top, rounded(box.top)),
+      bottom: Math.min(box.bottom, rounded(box.bottom)),
+    });
+    const EDGE = 0.05;
+    const px = (value: string, basis: number) =>
+      value.endsWith('%')
+        ? (Number.parseFloat(value) / 100) * basis
+        : Number.parseFloat(value) || 0;
 
-    /** Is this point in the rounded-away corner of the element's painted box? */
-    const inRoundedCorner = (
-      style: CSSStyleDeclaration,
-      box: DOMRect,
-      x: number,
-      y: number,
-    ) => {
+    interface Box {
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }
+    type Radii = Array<{ rx: number; ry: number }>;
+
+    /** The four corner radii of a box, per axis, with CSS scaling applied. */
+    const radiiOf = (style: CSSStyleDeclaration, box: Box): Radii => {
+      const width = box.right - box.left;
+      const height = box.bottom - box.top;
+      const corner = (value: string) => {
+        const [x, y = x] = value.split(' ');
+        return { rx: px(x, width), ry: px(y, height) };
+      };
+      const [tl, tr, br, bl] = [
+        corner(style.borderTopLeftRadius),
+        corner(style.borderTopRightRadius),
+        corner(style.borderBottomRightRadius),
+        corner(style.borderBottomLeftRadius),
+      ];
+      const ratio = (length: number, sum: number) =>
+        sum > 0 ? length / sum : Number.POSITIVE_INFINITY;
+      const f = Math.min(
+        1,
+        ratio(width, tl.rx + tr.rx),
+        ratio(width, bl.rx + br.rx),
+        ratio(height, tl.ry + bl.ry),
+        ratio(height, tr.ry + br.ry),
+      );
+      return [tl, tr, br, bl].map(({ rx, ry }) => ({ rx: rx * f, ry: ry * f }));
+    };
+
+    /** Is the point inside the painted (rounded) shape of the box? */
+    const inShape = (x: number, y: number, box: Box, radii: Radii) => {
+      const [tl, tr, br, bl] = radii;
       const corners = [
         {
-          r: style.borderTopLeftRadius,
-          cx: box.left,
-          cy: box.top,
-          sx: 1,
-          sy: 1,
+          r: tl,
+          cx: box.left + tl.rx,
+          cy: box.top + tl.ry,
+          inX: x < box.left + tl.rx,
+          inY: y < box.top + tl.ry,
         },
         {
-          r: style.borderTopRightRadius,
-          cx: box.right,
-          cy: box.top,
-          sx: -1,
-          sy: 1,
+          r: tr,
+          cx: box.right - tr.rx,
+          cy: box.top + tr.ry,
+          inX: x > box.right - tr.rx,
+          inY: y < box.top + tr.ry,
         },
         {
-          r: style.borderBottomLeftRadius,
-          cx: box.left,
-          cy: box.bottom,
-          sx: 1,
-          sy: -1,
+          r: br,
+          cx: box.right - br.rx,
+          cy: box.bottom - br.ry,
+          inX: x > box.right - br.rx,
+          inY: y > box.bottom - br.ry,
         },
         {
-          r: style.borderBottomRightRadius,
-          cx: box.right,
-          cy: box.bottom,
-          sx: -1,
-          sy: -1,
+          r: bl,
+          cx: box.left + bl.rx,
+          cy: box.bottom - bl.ry,
+          inX: x < box.left + bl.rx,
+          inY: y > box.bottom - bl.ry,
         },
       ];
-      return corners.some(({ r, cx, cy, sx, sy }) => {
-        const radius = Math.min(px(r), box.width / 2, box.height / 2);
-        if (radius <= 0) return false;
-        // The corner square runs from the corner inward by the radius; the
-        // painted shape is inside the circle centred one radius in.
-        const dx = (x - cx) * sx;
-        const dy = (y - cy) * sy;
-        if (dx < 0 || dy < 0 || dx > radius || dy > radius) return false;
-        return Math.hypot(radius - dx, radius - dy) > radius;
+      return corners.every(({ r, cx, cy, inX, inY }) => {
+        if (!inX || !inY || r.rx <= 0 || r.ry <= 0) return true;
+        return ((x - cx) / r.rx) ** 2 + ((y - cy) / r.ry) ** 2 <= 1;
       });
     };
 
+    const actions = [...document.querySelectorAll<HTMLElement>(actionSelector)];
+
     const measured = actions.map((element) => {
       element.scrollIntoView({ block: 'center' });
-      const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
+      const painted: Array<{ box: Box; radii: Radii }> = [
+        ...element.getClientRects(),
+      ].map((rect) => {
+        const box = tested({
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+        });
+        return { box, radii: radiiOf(style, box) };
+      });
+      const reach: Box[] = [];
       const after = getComputedStyle(element, '::after');
-      // The ::after box, positioned against the element's padding box.
-      const hasAfter =
-        after.content !== 'none' && after.position === 'absolute';
-      const afterBox = hasAfter
-        ? {
-            left: box.left + element.clientLeft + px(after.left),
-            top: box.top + element.clientTop + px(after.top),
-            width: px(after.width),
-            height: px(after.height),
-          }
-        : null;
-      const inAfter = (x: number, y: number) =>
-        afterBox !== null &&
-        x >= afterBox.left &&
-        x < afterBox.left + afterBox.width &&
-        y >= afterBox.top &&
-        y < afterBox.top + afterBox.height;
-      const region = {
-        left: Math.min(box.left, afterBox ? afterBox.left : box.left),
-        right: Math.max(
-          box.right,
-          afterBox ? afterBox.left + afterBox.width : box.right,
-        ),
-        top: Math.min(box.top, afterBox ? afterBox.top : box.top),
-        bottom: Math.max(
-          box.bottom,
-          afterBox ? afterBox.top + afterBox.height : box.bottom,
-        ),
+      if (after.content !== 'none' && after.position === 'absolute') {
+        const host = element.getBoundingClientRect();
+        const left =
+          host.left + element.clientLeft + Number.parseFloat(after.left);
+        const top = host.top + element.clientTop + Number.parseFloat(after.top);
+        reach.push(
+          tested({
+            left,
+            right: left + Number.parseFloat(after.width),
+            top,
+            bottom: top + Number.parseFloat(after.height),
+          }),
+        );
+      }
+
+      // Every pixel centre inside a box, plus a point just inside each of its
+      // edges at every pixel centre along it, and just inside each corner.
+      const pointsOf = (box: Box) => {
+        const xs: number[] = [];
+        const ys: number[] = [];
+        // A pixel is tested at its centre only if that centre is in the box.
+        for (let x = Math.ceil(box.left - 0.5); x + 0.5 < box.right; x += 1)
+          xs.push(x + 0.5);
+        for (let y = Math.ceil(box.top - 0.5); y + 0.5 < box.bottom; y += 1)
+          ys.push(y + 0.5);
+        const points: Array<[number, number]> = [];
+        for (const x of xs) for (const y of ys) points.push([x, y]);
+        const insideX = [box.left + EDGE, box.right - EDGE];
+        const insideY = [box.top + EDGE, box.bottom - EDGE];
+        for (const x of insideX) for (const y of ys) points.push([x, y]);
+        for (const y of insideY) for (const x of xs) points.push([x, y]);
+        for (const x of insideX) for (const y of insideY) points.push([x, y]);
+        return points;
       };
-      let stolen = 0;
-      let inert = 0;
-      let ownBoxStolen = 0;
-      const stolenAt: string[] = [];
-      const inertAt: string[] = [];
-      // Every whole CSS pixel whose centre lies in the region, hit at that
-      // centre: half-open bounds, so a pixel shared by two regions is tested
-      // for both and a pixel on a region's first edge is included. (A pixel
-      // only partly covered by a fractional edge is hit-tested against the
-      // browser's snapped box, so it is not counted for either side.)
-      // Taps on an inline link's last pixel row or last pixel column land on
-      // its paragraph in Chromium, with the link underneath: a measured browser
-      // behaviour of inline-level boxes, allowed for exactly those two lines
-      // and nothing else.
-      const inline =
-        style.display.startsWith('inline') &&
-        element.parentElement !== null &&
-        getComputedStyle(element.parentElement).display === 'block';
-      for (
-        let ix = Math.ceil(region.left - 0.5);
-        ix < Math.ceil(region.right - 0.5);
-        ix += 1
-      )
-        for (
-          let iy = Math.ceil(region.top - 0.5);
-          iy < Math.ceil(region.bottom - 0.5);
-          iy += 1
-        ) {
-          const x = ix + 0.5;
-          const y = iy + 0.5;
-          const hit = document.elementFromPoint(x, y);
-          const owner = hit ? hit.closest('a, button') : null;
-          const inBox =
-            x >= box.left && x < box.right && y >= box.top && y < box.bottom;
-          if (owner === element) continue;
-          const other = isAction(hit);
-          if (other) {
-            stolen += 1;
-            if (inBox) ownBoxStolen += 1;
-            if (stolenAt.length < 3)
-              stolenAt.push(`${x},${y} goes to ${other.textContent?.trim()}`);
-            continue;
-          }
-          // Hits nothing that is an action. Only a rounded corner of the
-          // painted box may, and only with no other action underneath.
-          const underneath = document.elementsFromPoint(x, y).some((node) => {
-            const action = isAction(node);
-            return action !== undefined && action !== element;
-          });
-          if (underneath) {
-            stolen += 1;
-            if (inBox) ownBoxStolen += 1;
-            if (stolenAt.length < 3)
-              stolenAt.push(`${x},${y} has another action underneath`);
-            continue;
-          }
-          const roundedAway =
-            inBox && !inAfter(x, y) && inRoundedCorner(style, box, x, y);
-          const inlineLastRow =
-            inline &&
-            inBox &&
-            (y >= box.bottom - 1 || x >= box.right - 1) &&
-            Boolean(hit?.contains(element));
-          if (roundedAway || inlineLastRow) continue;
-          inert += 1;
-          if (inertAt.length < 3)
-            inertAt.push(
-              `${x},${y} hits ${hit ? `${hit.tagName.toLowerCase()}.${hit.className}` : `nothing (viewport ${window.innerWidth}x${window.innerHeight}, client ${document.documentElement.clientWidth}, box ${box.left}..${box.right})`}`,
+
+      let otherAction = 0;
+      let notTheAction = 0;
+      const otherActionAt: string[] = [];
+      const notTheActionAt: string[] = [];
+      const seen = new Set<string>();
+      const check = (x: number, y: number) => {
+        const key = `${x},${y}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const stack = document.elementsFromPoint(x, y);
+        // The tap lands on the action, or on one of its own descendants.
+        if (stack.length > 0 && element.contains(stack[0])) return;
+        // Anything else is a defect. Say whether a real action is in the way,
+        // selected or not, in front of the action or underneath what covers it.
+        const own = stack.findIndex((node) => element.contains(node));
+        const other = stack.find(
+          (node) =>
+            !element.contains(node) &&
+            !node.contains(element) &&
+            node.matches(INTERACTIVE),
+        );
+        if (other) {
+          const where =
+            own >= 0 && stack.indexOf(other) > own ? 'underneath' : 'in front';
+          otherAction += 1;
+          if (otherActionAt.length < 3)
+            otherActionAt.push(
+              `${x},${y} has another action ${where}: ${other.textContent?.trim()}`,
             );
+          return;
         }
+        notTheAction += 1;
+        if (notTheActionAt.length < 3) {
+          const top = stack[0];
+          notTheActionAt.push(
+            `${x},${y} hits ${top ? `${top.tagName.toLowerCase()}.${top.className}` : 'nothing'}, not the action`,
+          );
+        }
+      };
+
+      for (const { box, radii } of painted)
+        for (const [x, y] of pointsOf(box))
+          if (inShape(x, y, box, radii)) check(x, y);
+      for (const box of reach) for (const [x, y] of pointsOf(box)) check(x, y);
+
+      const exact = [...element.getClientRects()].map((r) => ({
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+      }));
+      if (reach.length > 0) {
+        const host = element.getBoundingClientRect();
+        const left =
+          host.left + element.clientLeft + Number.parseFloat(after.left);
+        const top = host.top + element.clientTop + Number.parseFloat(after.top);
+        exact.push({
+          left,
+          right: left + Number.parseFloat(after.width),
+          top,
+          bottom: top + Number.parseFloat(after.height),
+        });
+      }
+      // Size and overlap are measured on the exact boxes; only the hit points
+      // follow Chromium's snapped ones.
+      const region = {
+        left: Math.min(...exact.map((b) => b.left)),
+        right: Math.max(...exact.map((b) => b.right)),
+        top: Math.min(...exact.map((b) => b.top)),
+        bottom: Math.max(...exact.map((b) => b.bottom)),
+      };
       return {
         name: (element.textContent ?? '').trim(),
         width: region.right - region.left,
         height: region.bottom - region.top,
-        stolen,
-        stolenAt,
-        inert,
-        inertAt,
-        ownBoxStolen,
+        otherAction,
+        otherActionAt,
+        notTheAction,
+        notTheActionAt,
         region: {
           left: region.left + window.scrollX,
           right: region.right + window.scrollX,
@@ -253,17 +321,13 @@ export function tapAreaProblems(report: TapAreaReport, minimum = 44): string[] {
       problems.push(
         `${target.name}: tappable width ${target.width} < ${minimum}`,
       );
-    if (target.stolen > 0)
+    if (target.otherAction > 0)
       problems.push(
-        `${target.name}: ${target.stolen} px go to another action (${target.stolenAt.join('; ')})`,
+        `${target.name}: ${target.otherAction} points have another action in the way (${target.otherActionAt.join('; ')})`,
       );
-    if (target.inert > 0)
+    if (target.notTheAction > 0)
       problems.push(
-        `${target.name}: ${target.inert} px hit something inert (${target.inertAt.join('; ')})`,
-      );
-    if (target.ownBoxStolen > 0)
-      problems.push(
-        `${target.name}: ${target.ownBoxStolen} px of its own words go to another action`,
+        `${target.name}: ${target.notTheAction} points hit something that is not the action (${target.notTheActionAt.join('; ')})`,
       );
   }
   for (const pair of report.overlaps) problems.push(`areas overlap: ${pair}`);
