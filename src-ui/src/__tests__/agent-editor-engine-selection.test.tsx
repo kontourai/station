@@ -78,7 +78,7 @@ describe('the engine picker: peer engine rows, with Station spelled as its own c
     expect(markup).toContain('Station');
     expect(markup).toContain('Codex');
     expect(markup).toContain('More about Engine capabilities');
-    expect(markup).not.toContain('Use a model connection');
+    expect(markup).not.toContain('Use a provider');
     expect(markup).not.toContain('Use an installed agent CLI');
     // The Station choice describes Station's own engine, never a
     // managed-runtime id presented as "Station".

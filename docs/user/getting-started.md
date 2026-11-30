@@ -462,15 +462,15 @@ to verify the first install. It requires a published manifest for the requested
 channel. See the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
 for this separate path and its upgrade and service limits.
 
-## Choose A Model Connection Or Engine
+## Choose A Provider Or Engine
 
-Two kinds of connection can power an agent. A **Model connection** is a local
+Two kinds of connection can power an agent. A **Provider** is a local
 or hosted model service that Station's own engine runs inference on. An
 **Engine** is an installed agent CLI, or a custom engine you connected, that
 runs its own agent loop.
 
 1. Open **Customize**.
-2. Under **Providers** choose a detected service or **Add model connection**;
+2. Under **Providers** choose a detected service or **Add provider**;
    under **Engines** choose a detected engine or **Add engine**. On first
    run, Home lists the engines Station found, and a found engine that is not
    connected shows **Add**. Nothing is connected until you choose it; **Add**
@@ -503,9 +503,9 @@ Choose the simplest path for what you want to do:
 
 | You want to… | Start with… |
 | --- | --- |
-| Keep inference on this machine | A local Model connection and a Station agent |
+| Keep inference on this machine | A local provider and a Station agent |
 | Use an existing agent engine | A supported Engine and its External agent |
-| Use a hosted model through Station | A hosted Model connection and a Station agent |
+| Use a hosted model through Station | A hosted provider and a Station agent |
 
 ## Start Your First Chat
 
@@ -783,7 +783,7 @@ Closing preparation prevents a late response from starting work. The request sta
 in the Home field while that Home view remains mounted and through the temporary
 setup-return flow; changing Stations or authorization ends that flow.
 
-When creating an agent, choose **Use a model connection** for Station's engine
+When creating an agent, choose **Use a provider** for Station's engine
 or **Use a connected engine** for Claude Code, Codex, or another connected
 engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
@@ -1084,7 +1084,7 @@ durable request flow.
 
 When no Agent can respond, the chat dock's new chat shows a setup card above your message.
 It lists each Agent with its status and repair, and offers engine setup, a
-model connection and **Check again**. Each Agent's **Details** holds its
+provider and **Check again**. Each Agent's **Details** holds its
 reason and any installation steps,
 commands, and links supplied by that engine’s integration. Commands are shown
 for you to run; opening a guide does not install software. Install engines on
@@ -1110,7 +1110,7 @@ flow. Connection changes you already saved remain saved.
 ### Keep a scheduled-job draft through setup
 
 If Add Job needs an agent, use its setup action. Station prefers repairing an
-existing eligible agent's model connection or configuration; it offers agent
+existing eligible agent's provider or configuration; it offers agent
 creation when none exists. The dialog keeps its name, instructions, schedule,
 provider and other fields while the setup page is open. Browser Back or the
 return action restores that draft; verified readiness returns automatically.
@@ -1667,7 +1667,7 @@ configured Projects.
 An automation that runs in a chat can use any agent, including agents that use an engine
 such as Claude Code or Codex, when your Station supports it (see
 [Automations](https://github.com/kontourai/station/blob/main/docs/user/automations.md)). The older output-file run needs an agent with
-a model connection (Station's engine); if none is ready, the form offers **Set
+a provider (Station's engine); if none is ready, the form offers **Set
 up a scheduled-job agent** to open agent creation; choose **Use a model
 connection** there.
 

@@ -170,13 +170,13 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'defaults',
     descriptor: { kind: 'string' },
     label: 'Default model',
-    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the model connection names one.',
+    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.',
     // Was "Default Bedrock model ID for new agents", which named one engine
     // family and one moment. `ProviderService.resolveProviderAndModel` reads
     // this as the LAST step of a chain every managed turn walks, whatever the
     // engine, and `resolveDefaultManagedModelHint` reads it again.
     description:
-      'The last step of the model chain: the agent, then the project, then the model connection’s own default, then this. Every managed turn that gets this far uses it.',
+      'The last step of the model chain: the agent, then the project, then the provider’s own default, then this. Every managed turn that gets this far uses it.',
     required: true,
   }),
   defineSetting({
@@ -803,9 +803,9 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'defaultLLMProvider',
     scope: 'station',
     descriptor: { kind: 'string' },
-    label: 'Default model connection',
-    help: 'Model options resolve through this model connection when nothing closer names one.',
-    description: 'Default model connection used to resolve LLM model options.',
+    label: 'Default provider',
+    help: 'Model options resolve through this provider when nothing closer names one.',
+    description: 'Default provider used to resolve LLM model options.',
   }),
   defineSetting({
     key: 'defaultEmbeddingProvider',
@@ -876,10 +876,10 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Fleet contribution',
-    help: 'Your inference fleet may use the local model connections named here, and nothing else.',
+    help: 'Your inference fleet may use the local providers named here, and nothing else.',
     // station#1398.
     description:
-      'Which local model connections this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
+      'Which local providers this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
     // No `defaultValue`: absent is not a synthesizable value here, it is the
     // off state itself. `isFleetContributionEnabled` (fleet-contribution.ts)
     // is the single fail-closed read, and it treats absent, `enabled`
@@ -890,11 +890,11 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Contribution',
-    help: 'Each shared space may use only the repos, agents, and model connections named for it here.',
+    help: 'Each shared space may use only the repos, agents, and providers named for it here.',
     // station#1500. Persisted as a map keyed by scope key; the "fleet" key is
     // NOT read here — fleet contribution is its own setting above.
     description:
-      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and model connections it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
+      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and providers it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
     // No `defaultValue`, for the same reason `fleetContribution` has none:
     // absent is not a synthesizable value, it is the off state itself.
     // `isContributionEnabled` (contribution.ts) is the single fail-closed read.

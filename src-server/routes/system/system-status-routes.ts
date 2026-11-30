@@ -709,8 +709,8 @@ function buildSystemRecommendation(input: {
     return {
       code: 'configured-chat-ready',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'A chat-capable model connection is already configured',
+      actionLabel: 'Review providers',
+      title: 'A chat-capable provider is already configured',
       detail: `Station can already route chat through ${enabledLlmProvider.type}. Review connections if you want to change the default.`,
     };
   }
@@ -742,28 +742,28 @@ function buildSystemRecommendation(input: {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'Choose which model connection Station uses',
+        actionLabel: 'Choose a default provider',
+        title: 'Choose which provider Station uses',
         detail:
-          'More than one model connection is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
+          'More than one provider is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
       };
     }
     if (input.binding?.kind === 'invalid') {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'The default model connection is unavailable',
+        actionLabel: 'Choose a default provider',
+        title: 'The default provider is unavailable',
         detail:
-          'The model connection Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
+          'The provider Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
       };
     }
     return {
       code: 'configured-no-chat',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'No model connection is ready for chat',
-      detail: 'Enable or repair a model connection in Customize → Providers.',
+      actionLabel: 'Review providers',
+      title: 'No provider is ready for chat',
+      detail: 'Enable or repair a provider in Customize → Providers.',
     };
   }
   if (detectedProvider) {
@@ -785,7 +785,7 @@ function buildSystemRecommendation(input: {
     type: 'connections',
     actionLabel: 'Open Customize',
     title: 'Choose what powers Station',
-    detail: 'Add a model connection or engine for chat, agents, or both.',
+    detail: 'Add a provider or engine for chat, agents, or both.',
   };
 }
 
@@ -1047,8 +1047,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },
@@ -1103,8 +1103,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },

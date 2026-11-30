@@ -468,7 +468,7 @@ describe('AgentEditorForm', () => {
   // and it was reachable because the banner's condition asked about STATION's
   // readiness on every agent's form. §3.3 is now the only place a model
   // connection is named at all, and it renders for one engine.
-  test('a CLI-engine agent’s page never mentions a model connection', () => {
+  test('a CLI-engine agent’s page never mentions a provider', () => {
     agentConnections = [
       {
         id: 'claude',
@@ -503,12 +503,12 @@ describe('AgentEditorForm', () => {
     const assertions = Array.from(
       container.querySelectorAll('.agent-editor__capability-banner'),
     ).map((node) => node.textContent ?? '');
-    expect(assertions.join(' ')).not.toMatch(/model connection/i);
+    expect(assertions.join(' ')).not.toMatch(/provider/i);
   });
 
   // The positive control for the pin above: the notice is not deleted, it is
   // scoped. An engine that genuinely needs a model connection still says so.
-  test('a Station-engine agent with no ready model connection says so', () => {
+  test('a Station-engine agent with no ready provider says so', () => {
     agentConnections = [];
     render(
       <AgentEditorForm
@@ -526,8 +526,6 @@ describe('AgentEditorForm', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: 'Model' })).toBeTruthy();
-    expect(
-      screen.getByText(/Station needs a ready model connection/i),
-    ).toBeTruthy();
+    expect(screen.getByText(/Station needs a ready provider/i)).toBeTruthy();
   });
 });

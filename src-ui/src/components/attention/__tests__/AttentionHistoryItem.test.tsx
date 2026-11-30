@@ -497,7 +497,7 @@ describe.each(AMBIGUITY_CASES)(
       renderRow(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -507,9 +507,7 @@ describe.each(AMBIGUITY_CASES)(
       outside.querySelector('[data-testid="attention-raw"]')?.remove();
       expect(outside.textContent).not.toContain(message);
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();
     });

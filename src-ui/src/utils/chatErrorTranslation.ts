@@ -689,14 +689,14 @@ export function translateChatError(
       body: classifiedReason[0],
       hint:
         classifiedReason[1] === 'rejected the credentials'
-          ? "Check the model connection's credentials, then send your message again."
+          ? "Check the provider's credentials, then send your message again."
           : 'Your message was kept. Send it again to retry.',
       callerHints:
         classifiedReason[1] === 'rejected the credentials'
           ? {
               noNewChat: true,
-              noSend: "The model connection's credentials need checking.",
-              neither: "The model connection's credentials need checking.",
+              noSend: "The provider's credentials need checking.",
+              neither: "The provider's credentials need checking.",
             }
           : { noNewChat: true, noSend: null, neither: null },
     };
@@ -821,7 +821,7 @@ export function translateChatError(
   if (ABORTED_PATTERN.test(text)) {
     return {
       title: 'Response stopped before it finished',
-      body: 'The connection to this Station ended mid-response. Your model connection is fine.',
+      body: 'The connection to this Station ended mid-response. Your provider is fine.',
       hint: 'Your message was kept. Send it again to retry.',
     };
   }
@@ -829,15 +829,15 @@ export function translateChatError(
   if (STALLED_PATTERN.test(text)) {
     return {
       title: 'Station stopped responding',
-      body: 'No response arrived for a while, likely a dropped connection or Station restart. Your model connection is fine.',
+      body: 'No response arrived for a while, likely a dropped connection or Station restart. Your provider is fine.',
       hint: 'Your message was kept. Retry to reconnect and resend it.',
     };
   }
 
   if (status === 401 || CREDENTIALS_PATTERN.test(text)) {
     return {
-      title: 'Model connection credentials were rejected',
-      body: 'The credentials for this Model connection are invalid or have expired.',
+      title: 'Provider credentials were rejected',
+      body: 'The credentials for this Provider are invalid or have expired.',
       hint: 'Open Customize › Providers, update the access key, secret, or token for this connection, then retry.',
     };
   }
@@ -846,7 +846,7 @@ export function translateChatError(
     return {
       title: 'Model is not enabled for this account/region',
       body: "This model isn't enabled for your AWS account in the selected region yet.",
-      hint: 'In the AWS Bedrock console for this region, request or verify model access and retry, or choose a different model connection.',
+      hint: 'In the AWS Bedrock console for this region, request or verify model access and retry, or choose a different provider.',
     };
   }
 

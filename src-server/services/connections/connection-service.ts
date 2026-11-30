@@ -1588,15 +1588,14 @@ export class ConnectionService {
               config: {
                 ...runtime.config,
                 readinessReason: hasReadyModel
-                  ? 'Station’s engine has an available model connection.'
-                  : 'Station’s engine requires an available model connection.',
+                  ? 'Station’s engine has an available provider.'
+                  : 'Station’s engine requires an available provider.',
               },
               prerequisites: [
                 {
                   id: 'station-model-connection',
-                  name: 'Model connection',
-                  description:
-                    'Station requires at least one ready model connection.',
+                  name: 'Provider',
+                  description: 'Station requires at least one ready provider.',
                   status: hasReadyModel
                     ? ('installed' as const)
                     : ('missing' as const),

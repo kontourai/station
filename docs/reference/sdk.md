@@ -1587,9 +1587,9 @@ Agent detail views use the branded engine namespace. Model detail views can use
 
 The writable payload stays on the existing editable fields (`name`, `enabled`, `config`). The read-only `runtimeCatalog` projection should not be treated as user-editable input.
 
-#### Model connection mutations
+#### Provider mutations
 
-`useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the Model connection surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
+`useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the provider surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
 
 ---
 

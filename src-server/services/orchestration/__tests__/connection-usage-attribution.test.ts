@@ -181,7 +181,7 @@ describe('usage attribution to connections', () => {
     ).receipts;
   };
 
-  test('receipts carry the recorded engine and model connection; legacy sessions stay unattributed', () => {
+  test('receipts carry the recorded engine and provider; legacy sessions stay unattributed', () => {
     startAttributedSession(store, 'attributed', {
       connectionId: 'bedrock-work',
       modelConnectionId: 'model-conn-1',
@@ -209,7 +209,7 @@ describe('usage attribution to connections', () => {
     expect(legacy).not.toHaveProperty('modelConnectionId');
   });
 
-  test('the launch plan in effect at each usage event names its model connection', () => {
+  test('the launch plan in effect at each usage event names its provider', () => {
     startAttributedSession(store, 'switching', {
       connectionId: 'bedrock-work',
       modelConnectionId: 'model-conn-a',

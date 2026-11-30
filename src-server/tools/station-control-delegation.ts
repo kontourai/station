@@ -3367,16 +3367,14 @@ export async function discoverDelegationOptions(
       target,
       `${target.apiBase}/api/connections/models`,
       target.requestOptions,
-      'Model connections are unavailable on the selected Station',
+      'Providers are unavailable on the selected Station',
     );
     if (
       !inventory.success ||
       !Array.isArray(inventory.data) ||
       (inventory.failures?.length ?? 0) > 0
     )
-      throw new Error(
-        'Model connections are unavailable on the selected Station',
-      );
+      throw new Error('Providers are unavailable on the selected Station');
     stationModels = safeModels(
       inventory.data
         .filter(

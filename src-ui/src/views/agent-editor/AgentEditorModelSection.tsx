@@ -99,7 +99,7 @@ export function AgentEditorModelSection({
     <>
       <div className="editor-field">
         <label className="editor-label" htmlFor="ae-model-connection">
-          Model connection
+          Provider
         </label>
         <select
           id="ae-model-connection"
@@ -133,7 +133,7 @@ export function AgentEditorModelSection({
           ))}
         </select>
         <span className="editor-hint" id="ae-model-connection-hint">
-          The model connection Station&apos;s engine uses for this agent.
+          The provider Station&apos;s engine uses for this agent.
         </span>
       </div>
 
@@ -170,8 +170,8 @@ export function AgentEditorModelSection({
                 // `addLabel` for the models section (connection-sections.ts)
                 // — the canonical copy for this action, not a second wording
                 // this file invented.
-                'Add model connection'
-              : 'Open model connections'}
+                'Add provider'
+              : 'Open providers'}
           </button>
         </div>
       )}
@@ -182,7 +182,7 @@ export function AgentEditorModelSection({
         value={form.modelId}
         options={modelOptions}
         placeholder="Model id"
-        hint="Leave blank to use the model connection's own default."
+        hint="Leave blank to use the provider's own default."
         hintPlacement="tooltip"
         onChange={(modelId) => setForm((current) => ({ ...current, modelId }))}
       />

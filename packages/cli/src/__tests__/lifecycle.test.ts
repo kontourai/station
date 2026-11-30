@@ -5388,7 +5388,7 @@ describe('collectDoctorReport', () => {
     // schema, which requires these fields (connectionSchema in
     // src-server/routes/schemas/schema-definitions/runtime.ts).
     const saveOllama = report.fixCommands.find(
-      (fix) => fix.label === 'Save detected Ollama as a model connection',
+      (fix) => fix.label === 'Save detected Ollama as a provider',
     );
     const payload = JSON.parse(
       /--data '(.*)'$/.exec(saveOllama?.command ?? '')?.[1] ?? 'null',
@@ -5404,7 +5404,7 @@ describe('collectDoctorReport', () => {
     expect(report.fixCommands).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Save detected Ollama as a model connection',
+          label: 'Save detected Ollama as a provider',
           command: expect.stringContaining('station connections create'),
         }),
         expect.objectContaining({
@@ -5479,7 +5479,7 @@ describe('collectDoctorReport', () => {
     expect(report.checks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Configured chat model connections',
+          label: 'Configured chat providers',
           status: 'pass',
         }),
       ]),
@@ -5528,7 +5528,7 @@ describe('collectDoctorReport', () => {
         expect.objectContaining({
           label: 'Start a local Ollama runtime',
           command: 'ollama serve',
-          reason: expect.stringContaining('No chat-capable model connection'),
+          reason: expect.stringContaining('No chat-capable provider'),
         }),
         expect.objectContaining({
           label: 'Review connected runtimes',

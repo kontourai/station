@@ -1483,7 +1483,7 @@ function OpenFlowConsoleLink({ href }: { href: string }) {
 function OpenModelConnectionsLink({ href }: { href: string }) {
   return (
     <a className="attention-open-link" href={href}>
-      Open model connections
+      Open providers
     </a>
   );
 }

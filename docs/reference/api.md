@@ -2057,7 +2057,7 @@ Station-engine map key; use public identities returned by `/api/agents`.
 Its name reads **Station Assistant** (#4388); a home created earlier stores
 `Station`, which `/api/agents` reports as the new name without rewriting it.
 The built-in Agent can be bound to an external engine, or run on Station's own
-engine with a resolvable Model connection and model. A model-less Station still
+engine with a resolvable provider and model. A model-less Station still
 starts its configuration and connection surfaces; that does not prove the
 Station-engine Agent is launchable.
 
@@ -3515,7 +3515,7 @@ owns the protocol, saved authority and failure limits.
 
 The [connection routes](../../src-server/routes/connections/connections.ts)
 call [ConnectionService](../../src-server/services/connections/connection-service.ts).
-Model connections configure inference providers. Agent App connections identify
+Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
 
@@ -3556,11 +3556,11 @@ extend the earlier `command-not-granted` response contract. See the
 [SDK hooks](sdk.md#guided-engine-setup-queries) for the person-driven sequence,
 authority-scoped clients and older-host behavior.
 
-### List Model Connections
+### List providers
 
 `GET /api/connections/models` returns `{success: true, data, failures}`. A row
 that fails discovery is represented in `failures`; an empty `data` array alone
-does not establish that no Model connections exist. Provider-reported
+does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
 
 <a id="list-runtime-connections"></a>
@@ -3582,7 +3582,7 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
-OpenAI-compatible Model connection; its current address/key are resolved at
+OpenAI-compatible provider; its current address/key are resolved at
 launch. `config.modelRoute` is a secret-free discovery projection, not an
 editable credential. Selecting a missing/disabled proxy refuses launch.
 
@@ -3640,7 +3640,7 @@ Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
 `configurationActivation`, as with Agent writes. The returned definition is
 redacted. Invalid saves return a structured 400 response. An
-OpenAI-compatible (`openai-compat`) Model connection without a non-blank
+OpenAI-compatible (`openai-compat`) provider without a non-blank
 `config.baseUrl` is refused on both POST and PUT with 400 and
 `code: "connection_address_required"`, and nothing is stored. One exception:
 a PUT with `enabled: false` is accepted without an address, so a connection
@@ -3648,12 +3648,12 @@ saved before the rule can be turned off; turning it on, a create (even with
 `enabled: false`), and a `/api/providers` PUT that omits `enabled` still need
 the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
-names an existing Model connection returns 409 and changes nothing; replacing
+names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
 
 ### Delete or Reset a Connection
 
-`DELETE /api/connections/:id` deletes a Model connection. For an Agent App it
+`DELETE /api/connections/:id` deletes a provider. For an Agent App it
 removes saved overrides and unregisters the engine connection from the Agent
 registry. This does not uninstall the engine executable. A pending runtime
 reconciliation can return 202 with `configurationActivation`.
@@ -6804,7 +6804,7 @@ a public Agent App connection. Do not derive one from the other. See the
 performs `ListFoundationModels` with an AWS SDK Bedrock client. Its optional
 body region wins over app-config region, then `us-east-1`. This legacy probe
 uses the SDK's default credential resolution; it does not reproduce every
-selected Model connection's auth mode.
+selected provider's auth mode.
 
 The response is plain `{verified: true, region}` or `{verified: false, error}`.
 A caught verification failure still returns 200. Successful listing proves that

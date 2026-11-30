@@ -125,7 +125,7 @@ describe('Station authority failure translation', () => {
         });
         expect(result.body).toContain('Receiver');
         expect(JSON.stringify(result)).not.toMatch(
-          /insufficient_scope|could not confirm|Model connection/,
+          /insufficient_scope|could not confirm|Provider/,
         );
       }
     },

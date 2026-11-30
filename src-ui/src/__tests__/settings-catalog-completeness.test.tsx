@@ -3611,7 +3611,7 @@ describe('settings catalog completeness', () => {
       });
     }
 
-    test('choosing a project model edits only that project and preserves its model connection', async () => {
+    test('choosing a project model edits only that project and preserves its provider', async () => {
       exerciseModelSelection = true;
       configSnapshot.config = {
         ...INITIAL_CONFIG,

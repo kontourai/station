@@ -173,8 +173,7 @@ export function buildSetupBannerContent(
       if (!engine) {
         return {
           title: 'Choose what powers Station',
-          description:
-            'Add a model connection or engine for chat, agents, or both.',
+          description: 'Add a provider or engine for chat, agents, or both.',
           actionLabel: 'Open Providers',
           badges: [],
           actionTarget: 'providers',
@@ -227,9 +226,9 @@ export function buildSetupBannerContent(
     }
     case 'configured-no-chat':
       return {
-        title: 'No model connection is ready for chat',
+        title: 'No provider is ready for chat',
         description:
-          'Enable or repair a model connection in Providers before starting a chat.',
+          'Enable or repair a provider in Providers before starting a chat.',
         actionLabel: 'Manage connections',
         badges: dedupeBadges(
           configured.map((provider) =>
@@ -251,8 +250,7 @@ export function buildSetupBannerContent(
     default:
       return {
         title: 'Choose what powers Station',
-        description:
-          'Add a model connection or engine for chat, agents, or both.',
+        description: 'Add a provider or engine for chat, agents, or both.',
         actionLabel: 'Open Providers',
         badges: dedupeBadges(
           enabledProviders.map(

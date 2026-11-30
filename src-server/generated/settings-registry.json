@@ -474,7 +474,7 @@
     {
       "id": "default-model",
       "label": "Default model",
-      "help": "The Station-level fallback uses this model when neither the agent, the project, nor the model connection names one.",
+      "help": "The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.",
       "scope": "defaults",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=default-model",

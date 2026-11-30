@@ -29,7 +29,7 @@ export function ModelPickerPreferencesRow() {
       control={
         <div className="settings__row-controls">
           <Button onClick={() => navigate('/customize/providers')}>
-            Open model connections
+            Open providers
           </Button>
           <Button
             disabled={
