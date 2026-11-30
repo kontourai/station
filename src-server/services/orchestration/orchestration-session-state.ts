@@ -156,25 +156,22 @@ function hasOpenTurn(events: CanonicalRuntimeEvent[]): boolean {
 }
 
 /**
- * Whether the latest turn boundary in `events` is a completion at the
- * engine's output limit, with no turn open after it: the Session's last
- * reply is incomplete although its turn completed.
+ * Whether the Session's latest turn ended with a completion at the engine's
+ * output limit, with no turn open after it: the Session's last reply is
+ * incomplete although its turn completed. Read from the same turn-scoped
+ * terminal fact as the turn's end time ({@link latestTurnTerminalEvent}), so
+ * the two can never describe different turns: a delayed completion of an
+ * earlier turn is neither this turn's end nor its finish reason.
  */
 function latestTurnCutOff(
   events: CanonicalRuntimeEvent[],
 ): 'max-tokens' | undefined {
   if (hasOpenTurn(events)) return undefined;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index]!;
-    if (event.method === 'turn.completed')
-      return event.finishReason === 'max-tokens' ? 'max-tokens' : undefined;
-    if (
-      event.method === 'turn.aborted' ||
-      (event.method === 'turn.started' && event.inputKind !== 'steer')
-    )
-      return undefined;
-  }
-  return undefined;
+  const terminal = latestTurnTerminalEvent(events);
+  return terminal?.method === 'turn.completed' &&
+    terminal.finishReason === 'max-tokens'
+    ? 'max-tokens'
+    : undefined;
 }
 
 /**
@@ -1599,17 +1596,16 @@ function stringMeta(
 }
 
 /**
- * #2459: when the session's latest turn actually ended — the time of that
- * turn's own terminal fact. Undefined when none was observed. A terminal fact
- * that names a different turn (a delayed completion of an earlier turn,
- * arriving after a reopened delegate's next `turn.started`) is not this
- * turn's end. Deliberately not `lastEventAt`: after a Station restart the
- * last event is the restart's, and a finished delegate would read as having
- * run until then.
+ * The terminal fact of the session's latest turn: its own `turn.completed`,
+ * `turn.aborted` or a non-deferred `runtime.error`. Undefined when none was
+ * observed. A terminal fact that names a different turn (a delayed completion
+ * of an earlier turn, arriving after a reopened delegate's next
+ * `turn.started`) is not this turn's. The turn's end time and its cut-off both
+ * read this one fact.
  */
-function extractTerminalTurnAt(
+function latestTurnTerminalEvent(
   events: CanonicalRuntimeEvent[],
-): string | undefined {
+): CanonicalRuntimeEvent | undefined {
   let latestStart = -1;
   for (let index = events.length - 1; index >= 0; index -= 1) {
     if (events[index]?.method === 'turn.started') {
@@ -1633,9 +1629,21 @@ function extractTerminalTurnAt(
       event.method === 'turn.aborted' ||
       (event.method === 'runtime.error' && !isDeferredRetriableTurnError(event))
     )
-      return event.createdAt;
+      return event;
   }
   return undefined;
+}
+
+/**
+ * #2459: when the session's latest turn actually ended — the time of that
+ * turn's own terminal fact ({@link latestTurnTerminalEvent}). Deliberately not
+ * `lastEventAt`: after a Station restart the last event is the restart's, and
+ * a finished delegate would read as having run until then.
+ */
+function extractTerminalTurnAt(
+  events: CanonicalRuntimeEvent[],
+): string | undefined {
+  return latestTurnTerminalEvent(events)?.createdAt;
 }
 
 /**
