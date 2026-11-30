@@ -617,6 +617,70 @@ describe('an explicit account selector and a pre-start cancel are scoped to the 
 });
 
 describe('a namespace write and a sign-in start share one critical section', () => {
+  test('a write admitted before a start commits first, and the start then meets what was written instead of spawning in the old namespace', async () => {
+    let commit: () => void = () => undefined;
+    const committing = new Promise<void>((resolve) => {
+      commit = resolve;
+    });
+    const config: Record<string, unknown> = {};
+    const { app, spawnLogin, service } = codexRoutes(config);
+    const committed: Array<Record<string, unknown>> = [];
+    const connectionRoutes = createConnectionRoutes(
+      {
+        getConnection: service.getConnection,
+        saveConnection: vi.fn(
+          async (next: { config: Record<string, unknown> }) => {
+            // The write has been admitted; its commit is still on its way.
+            await committing;
+            committed.push(next.config);
+            Object.assign(config, next.config);
+            return { ...next, id: 'codex' };
+          },
+        ),
+      } as never,
+      {
+        applyConfigurationMutation: async (operation) =>
+          operation(() => undefined),
+        maySignIn: () => true,
+      },
+    );
+    const shown = await shownNamespace(app, 'codex');
+
+    const writing = connectionRoutes.request('/codex', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: true,
+        config: { useAppHome: true },
+        capabilities: ['agent-runtime'],
+      }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // The start arrives while that write is mid-commit.
+    const starting = post(app, '/agent/codex/account-login', {
+      attemptId: ATTEMPT,
+      namespace: shown,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // It waits its turn: nothing has spawned.
+    expect(spawnLogin).not.toHaveBeenCalled();
+
+    commit();
+    expect((await writing).status).toBe(200);
+    expect(committed).toEqual([{ useAppHome: true }]);
+    // Then it reads the namespace that was written, and the person's shown
+    // namespace no longer matches: refused, nothing spawned.
+    const refused = await starting;
+    expect(refused.status).toBe(409);
+    expect(await readJson(refused)).toMatchObject({
+      code: 'sign_in_namespace_changed',
+    });
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
   test('a write admitted before a start cannot commit during the start’s capability probe, and is refused once the login is live', async () => {
     let release: () => void = () => undefined;
     const holdProbe = new Promise<void>((resolve) => {
