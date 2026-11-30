@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { selectSessionInventoryLiveNow } from '../../components/chat-dock/sessionInventoryLiveProjection';
+import { recordEventPosition } from '../../hooks/orchestration/streamPosition';
 import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
@@ -1695,6 +1696,217 @@ describe('reconcileBackgroundTasksSnapshot', () => {
         );
         expect(label(after.entries[THREAD]!)).toBe('Cut off');
         expect(after.entries[THREAD]?.turnId).toBe('t1');
+      });
+    });
+
+    // Identity says "same" or "different", never "earlier" or "later". The
+    // host's own order does: a card records the global sequence of the fact it
+    // last took (the live frame id, or a summary's sequence), and a fact with
+    // a lower one never changes it.
+    describe('a summary that carries the host sequence', () => {
+      const liveAt = (
+        state: ReturnType<typeof opened>,
+        method: string,
+        sequence: number,
+        fields: Record<string, unknown> = {},
+        createdAt = END,
+      ) => {
+        const frame = event(method, {
+          threadId: THREAD,
+          turnId: 't1',
+          createdAt,
+          ...fields,
+        });
+        recordEventPosition(frame, sequence);
+        return ingestBackgroundTaskEvent(state, frame);
+      };
+      const sequenced = (
+        status: 'completed' | 'cancelled' | 'failed',
+        cutOff: boolean,
+        turnId: string,
+        sequence: number | undefined,
+        endedAt = '2026-07-29T00:01:00.000Z',
+      ) => {
+        const base = summaryFor(status, cutOff, endedAt);
+        return payload([
+          {
+            ...base.sessions[0]!,
+            lastTurnTerminalTurnId: turnId,
+            ...(sequence !== undefined
+              ? { lastTurnTerminalSequence: sequence }
+              : {}),
+          },
+        ]);
+      };
+      const runningAt = (turnId: string, sequence: number | undefined) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            activeTurnId: turnId,
+            ...(sequence !== undefined ? { activeTurnSequence: sequence } : {}),
+          },
+        ]);
+      // Turn t1 starts at sequence 100 and the card settles at 110.
+      const startedAt100 = () =>
+        liveAt(opened(), 'turn.started', 100, { prompt: 'go' });
+      const settledAt110 = (method: string, fields = {}) =>
+        liveAt(startedAt100(), method, 110, fields);
+      const SEQ_PRIORS: Record<string, () => ReturnType<typeof opened>> = {
+        completed: () =>
+          settledAt110('turn.completed', { finishReason: 'stop' }),
+        'completed cut off': () =>
+          settledAt110('turn.completed', { finishReason: 'max-tokens' }),
+        failed: () => settledAt110('runtime.error', { message: 'boom' }),
+        stopped: () => settledAt110('turn.aborted'),
+      };
+
+      // Re-check 7, counterexample 1: turn B finished whole; an older summary
+      // (taken when A had finished at the output limit) arrives afterwards.
+      // Identity alone sees "different turn" and would restore the Cut off.
+      test('an older summary of the previous turn’s Cut off does not restore it after a later turn finished', () => {
+        let state = liveAt(opened(), 'turn.started', 10, {
+          turnId: 'a',
+          prompt: 'go',
+        });
+        state = liveAt(state, 'turn.completed', 11, {
+          turnId: 'a',
+          finishReason: 'max-tokens',
+        });
+        state = liveAt(state, 'turn.started', 20, {
+          turnId: 'b',
+          prompt: 'again',
+        });
+        state = liveAt(state, 'turn.completed', 21, {
+          turnId: 'b',
+          finishReason: 'stop',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+        const after = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 'a', 11),
+        );
+        expect(after.entries[THREAD]).toBe(state.entries[THREAD]);
+        expect(label(after.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      // Re-check 7, counterexample 2: an older running snapshot (taken during
+      // turn B) arrives after B finished. It must not reopen the card.
+      test('an older running summary does not reopen a card after the turn it names finished', () => {
+        let state = liveAt(opened(), 'turn.started', 20, {
+          turnId: 'b',
+          prompt: 'go',
+        });
+        state = liveAt(state, 'turn.completed', 21, {
+          turnId: 'b',
+          finishReason: 'max-tokens',
+        });
+        const after = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('b', 20),
+        );
+        expect(after.entries[THREAD]).toBe(state.entries[THREAD]);
+        expect(label(after.entries[THREAD]!)).toBe('Cut off');
+        // A newer running summary (a later turn started) does reopen it.
+        const reopened = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('c', 30),
+        );
+        expect(reopened.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'c',
+          sequence: 30,
+        });
+      });
+
+      const SEQ = { lower: 50, higher: 200, absent: undefined } as const;
+      const FACTS_SEQ = {
+        'completed whole': ['completed', false, 'Run finished'],
+        'completed cut off': ['completed', true, 'Cut off'],
+        stopped: ['cancelled', false, 'Stopped'],
+        failed: ['failed', false, 'Failed'],
+      } as const;
+      const seqCases = Object.keys(SEQ_PRIORS).flatMap((prior) =>
+        Object.keys(FACTS_SEQ).flatMap((fact) =>
+          (['t1', 't2'] as const).flatMap((turn) =>
+            (['lower', 'higher', 'absent'] as const).map(
+              (order) => [prior, fact, turn, order] as const,
+            ),
+          ),
+        ),
+      );
+      // Prior card (turn t1, settled at 110) x summary fact x which turn it
+      // names x where the host ordered it. A lower sequence never changes the
+      // card; a higher one applies by identity (a different turn replaces, the
+      // same turn corrects); no sequence keeps identity's own rule.
+      test.each(seqCases)(
+        '%s card + %s summary for %s, sequence %s',
+        (prior, fact, turn, order) => {
+          const [status, cutOff, factLabel] =
+            FACTS_SEQ[fact as keyof typeof FACTS_SEQ];
+          const before = SEQ_PRIORS[prior]!();
+          const priorLabel = label(before.entries[THREAD]!);
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            sequenced(status, cutOff, turn, SEQ[order]),
+          );
+          if (order === 'lower') {
+            expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+            expect(label(after.entries[THREAD]!)).toBe(priorLabel);
+          } else {
+            expect(label(after.entries[THREAD]!)).toBe(factLabel);
+            expect(after.entries[THREAD]?.turnId).toBe(turn);
+            if (order === 'higher')
+              expect(after.entries[THREAD]?.sequence).toBe(SEQ.higher);
+          }
+        },
+      );
+
+      test.each([
+        ['lower', 50, false],
+        ['higher', 200, true],
+        ['absent', undefined, true],
+      ] as const)(
+        'a running summary with %s active sequence on a card settled at 110: reopens = %s',
+        (_order, active, reopens) => {
+          const before = SEQ_PRIORS['completed cut off']!();
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            runningAt('t2', active),
+          );
+          if (reopens) {
+            expect(after.entries[THREAD]).toMatchObject({
+              state: 'running',
+              turnId: 't2',
+            });
+            expect(after.entries[THREAD]).not.toHaveProperty('cutOff');
+            expect(after.entries[THREAD]?.sequence).toBe(active);
+          } else {
+            expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+          }
+        },
+      );
+
+      test('a card reopened by a summary records the active turn’s sequence, so an older terminal summary is rejected after it', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          SEQ_PRIORS['completed cut off']!(),
+          runningAt('t2', 200),
+        );
+        expect(state.entries[THREAD]?.sequence).toBe(200);
+        const stale = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 't1', 110),
+        );
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', false, 't2', 210),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
       });
     });
 

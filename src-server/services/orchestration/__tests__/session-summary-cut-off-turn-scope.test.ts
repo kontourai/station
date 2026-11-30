@@ -3,7 +3,10 @@ import { sessionLadderWord } from '@kontourai/station-contracts/session-attentio
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
-import { buildOrchestrationSessionSummary } from '../orchestration-session-state.js';
+import {
+  buildOrchestrationSessionSummary,
+  eventSequencesOf,
+} from '../orchestration-session-state.js';
 
 /**
  * A session summary's cut-off flag and its end time describe the same turn.
@@ -18,6 +21,7 @@ describe('the summary reads its cut-off and its end time from one terminal fact'
   let store: EventStore;
 
   beforeEach(() => {
+    sequence = 0;
     store = new EventStore(
       join(makeTempDir('cut-off-turn-scope-'), 'e.sqlite'),
     );
@@ -55,8 +59,17 @@ describe('the summary reads its cut-off and its end time from one terminal fact'
       events: store
         .listSessionProjectionEvents(THREAD)
         .map((event) => event.payload),
+      eventSequences: eventSequencesOf(
+        store.listSessionProjectionEvents(THREAD),
+      ),
       answerability: { answerable: false } as never,
     });
+
+  /** The store's own global sequence for the event this test appended as `eventId`. */
+  const sequenceOf = (eventId: string): number | undefined =>
+    store
+      .listSessionProjectionEvents(THREAD)
+      .find((event) => event.payload.eventId === eventId)?.globalSequence;
 
   const seed = (
     currentFinish: 'max-tokens' | 'stop',
@@ -291,5 +304,109 @@ describe('the summary reads its cut-off and its end time from one terminal fact'
       'activeInvocationId',
     ])
       expect(result).not.toHaveProperty(key);
+  });
+  // Re-check 7: turn identity says "same" or "different", never "earlier" or
+  // "later". The summary also carries the host's own order for its terminal
+  // fact and its running turn, so a client holding a newer fact can tell an
+  // older summary from the current one even when every timestamp disagrees.
+  test("the summary's terminal sequence is the store's global sequence of the same event that gives its end time, and a later turn's is higher whatever its clock", () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    append(5, {
+      method: 'turn.started',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      prompt: 'first',
+    });
+    append(6, {
+      method: 'turn.completed',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      finishReason: 'max-tokens',
+    });
+    const older = summary();
+    expect(older.lastTurnTerminalSequence).toBe(sequenceOf('evt-3'));
+    expect(older.lastTurnCutOff).toBe('max-tokens');
+    // The clock steps backward: B starts and ends stamped before A's end.
+    append(2, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      prompt: 'second',
+    });
+    append(3, {
+      method: 'turn.completed',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      finishReason: 'stop',
+    });
+    const newer = summary();
+    expect(newer.lastTurnTerminalSequence).toBe(sequenceOf('evt-5'));
+    expect(newer.lastTurnTerminalSequence).toBeGreaterThan(
+      older.lastTurnTerminalSequence!,
+    );
+    expect(newer).not.toHaveProperty('lastTurnCutOff');
+  });
+
+  test('the running turn is ordered by the sequence of its own start, and no sequence is named once it ends', () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    append(1, {
+      method: 'turn.started',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      prompt: 'first',
+    });
+    append(2, {
+      method: 'turn.completed',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      finishReason: 'max-tokens',
+    });
+    append(3, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      prompt: 'second',
+    });
+    // A steer joins the running turn: it does not move the turn's start.
+    append(4, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      inputKind: 'steer',
+      prompt: 'steer',
+    });
+    const running = summary();
+    expect(running.activeTurnId).toBe('turn-b');
+    expect(running.activeTurnSequence).toBe(sequenceOf('evt-4'));
+    expect(running).not.toHaveProperty('lastTurnTerminalSequence');
+    append(5, {
+      method: 'turn.completed',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      finishReason: 'stop',
+    });
+    const done = summary();
+    expect(done).not.toHaveProperty('activeTurnSequence');
+    expect(done.lastTurnTerminalSequence).toBe(sequenceOf('evt-6'));
+  });
+
+  test('a summary built from payloads alone names no sequence', () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    append(1, { method: 'turn.started', turnId: 'turn-a', prompt: 'go' });
+    append(2, { method: 'turn.completed', turnId: 'turn-a' });
+    const bare = buildOrchestrationSessionSummary({
+      persisted: {
+        provider: 'claude',
+        threadId: THREAD,
+        status: 'ready',
+        createdAt: '2026-11-10T10:00:00.000Z',
+        updatedAt: '2026-11-10T10:00:09.000Z',
+      } as never,
+      events: store
+        .listSessionProjectionEvents(THREAD)
+        .map((event) => event.payload),
+      answerability: { answerable: false } as never,
+    });
+    expect(bare.lastTurnTerminalTurnId).toBe('turn-a');
+    expect(bare).not.toHaveProperty('lastTurnTerminalSequence');
   });
 });

@@ -1018,11 +1018,16 @@ function reconcileDelegateTerminal(
       endedAt: dated ?? existing.endedAt,
       terminalAt: dated ?? existing.terminalAt,
     });
-    return sameTurn &&
+    if (
+      sameTurn &&
       replaced.state === existing.state &&
       (replaced.cutOff === true) === (existing.cutOff === true)
-      ? undefined
-      : replaced;
+    )
+      // The same fact again: it only moves the card's recorded host order.
+      return sequence !== undefined && sequence !== existing.sequence
+        ? replaced
+        : undefined;
+    return replaced;
   }
   const flagCorrection = (): BackgroundTaskEntry | undefined =>
     existing.state === 'completed' &&

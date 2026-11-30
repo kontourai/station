@@ -953,16 +953,30 @@ carries only `completed`, `interrupted` or `failed` (Codex) and `completed`,
 `failed` or `cancelled` (Muse Code), and a context overflow arrives as a
 failed turn, so their cut-off replies still read "Done".
 
-The summary also names the turns its outcome and its liveness describe, so a
-client orders by identity and never by timestamp (a host clock can step
-backward). `lastTurnTerminalTurnId` and `lastTurnTerminalInvocationId` are the
-turn and invocation of the latest turn's own terminal fact, the one fact
-`lastTurnCutOff` and the delegate child's `endedAt` come from; a process-level
-error that names no turn is not it. `activeTurnId` and `activeInvocationId` name
-the running turn by the lifecycle's anchor, and are present only while a turn is
-open. All four are optional and absent on older hosts, whose clients fall back to
-time; `summaryTerminalIdentity`, `summaryActiveIdentity` and `sameTurnIdentity`
-in `@kontourai/station-contracts/orchestration` read them.
+The summary also names the turns its outcome and its liveness describe, and
+where the host ordered them. `lastTurnTerminalTurnId` and
+`lastTurnTerminalInvocationId` are the turn and invocation of the latest turn's
+own terminal fact, the one fact `lastTurnCutOff` and the delegate child's
+`endedAt` come from; a process-level error that names no turn is not it, though
+a turn with no terminal fact of its own can still end on one, and then no
+terminal identity is named. `activeTurnId` and `activeInvocationId` name the
+running turn by the lifecycle's anchor, present only while a turn is open.
+`lastTurnTerminalSequence` and `activeTurnSequence` are the event store's global
+sequence of the terminal event and of the running turn's start event. They are
+present only where the host built the summary from persisted rows.
+
+What each one establishes differs. Turn and invocation ids say whether two facts
+name the same turn: they cannot say which is later. The global sequence says
+which is later (it is monotonic across every Session, and a host clock that
+steps backward cannot invert it). A client therefore orders by sequence when
+both the fact and what it already holds carry one: a lower sequence changes
+nothing, and a higher one applies by identity (a different turn replaces, the
+same turn corrects). With identity but no sequence it takes a different turn to
+be later, which an older summary can contradict. With neither, it falls back to
+time. All fields are optional and absent on older hosts, and a current host can
+omit them too, so a client needs the fallbacks.
+`summaryTerminalIdentity`, `summaryActiveIdentity`, `sameTurnIdentity` and
+`isOlderHostSequence` in `@kontourai/station-contracts/orchestration` read them.
 
 `ConnectionRecoveryProjection.outcomeReason` says why a usage-limit stop did
 not resume on its own: `auto-resume-off`, `superseded`, `request-pending`,
