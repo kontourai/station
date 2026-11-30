@@ -1501,7 +1501,7 @@ describe('a sharing tier saved while the usage-telemetry service is not built ye
       homeDir,
       appConfig: landed,
       version: '1.2.3',
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      logger: { debug() {}, warn() {} },
       env: { STATION_STDOUT_HANDSHAKE: '1' },
       configStore: loader,
       fetch: vi.fn(),
