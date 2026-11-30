@@ -277,7 +277,7 @@ describe('Providers: subscriptions', () => {
     renderPage();
 
     expect(screen.queryByText('Claude subscription')).toBeNull();
-    expect(screen.getByText('No subscription is signed in')).toBeTruthy();
+    expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
   });
 
   test('says which engine uses it, or that nothing does', () => {
@@ -459,8 +459,8 @@ describe('Providers: keys and local models', () => {
 describe('Providers: states', () => {
   test('nothing yet: each group says so and offers the way in', () => {
     renderPage();
-    expect(screen.getByText('No subscription is signed in')).toBeTruthy();
-    expect(screen.getByText('No keys or local models yet')).toBeTruthy();
+    expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
+    expect(screen.getByText('Nothing added yet')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Add a provider' }).getAttribute('href'),
     ).toBe('/customize/providers/new');
@@ -476,7 +476,7 @@ describe('Providers: states', () => {
     expect(
       screen.getByRole('status', { name: 'Loading keys and local models' }),
     ).toBeTruthy();
-    expect(screen.queryByText('No keys or local models yet')).toBeNull();
+    expect(screen.queryByText('Nothing added yet')).toBeNull();
   });
 
   test('a failed read says so with a retry, and is not read as empty', () => {
@@ -486,7 +486,7 @@ describe('Providers: states', () => {
     state.enginesError = true;
     renderPage();
 
-    expect(screen.queryByText('No keys or local models yet')).toBeNull();
+    expect(screen.queryByText('Nothing added yet')).toBeNull();
     const retries = screen.getAllByRole('button', { name: 'Retry' });
     expect(retries).toHaveLength(2);
     for (const retry of retries) fireEvent.click(retry);

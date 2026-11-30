@@ -319,7 +319,7 @@ export function ProvidersPage({
         ) : subscriptions.length === 0 ? (
           <Empty
             variant="compact"
-            label="No subscription is signed in"
+            label="Nothing signed in yet"
             description="Sign in to Claude Code or Codex and it appears here."
             action={
               <InlineLink to="/customize/engines">Open Engines</InlineLink>
@@ -356,7 +356,7 @@ export function ProvidersPage({
         ) : modelList.length === 0 ? (
           <Empty
             variant="compact"
-            label="No keys or local models yet"
+            label="Nothing added yet"
             description="Add a provider to give Station's own engine a model."
             action={
               <InlineLink to="/customize/providers/new">
@@ -376,7 +376,7 @@ export function ProvidersPage({
           ))
         )}
       </PageSection>
-      <p className="providers-page__footer">
+      <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.
       </p>
