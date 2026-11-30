@@ -13,7 +13,6 @@ import {
  * which exists once there are runs) still knows it.
  */
 export function useLinkArrival(link: string | null | undefined): number {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new link is a new arrival
   return useMemo(() => pressesAtArrival(link), [link]);
 }
 
