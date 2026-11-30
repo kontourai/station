@@ -87,8 +87,6 @@ export class TelemetryPublisherService {
   private readonly requests = new Map<AbortController, Publisher>();
   private stopped = false;
   private readonly shownNotices = new Set<Publisher>();
-  /** While above zero a choice is being applied: nothing is sent. */
-  private held = 0;
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
   }
@@ -302,30 +300,11 @@ export class TelemetryPublisherService {
     }
   }
   /**
-   * Stops every daily send until the returned release runs. A usage-sharing
-   * choice holds delivery while its receipts and its preference are applied,
-   * so nothing leaves on a half-applied choice.
+   * Re-reads which notices are recorded, after a choice's records were put
+   * back, so what this service believes is what is on disk.
    */
-  holdSending(): () => void {
-    this.held++;
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.held--;
-    };
-  }
-  /** The notice receipts as persisted now, to put back if a choice fails. */
-  snapshotNotices(): TelemetryDailyState['notices'] {
-    return structuredClone(this.local.notices());
-  }
-  /** Puts the notice receipts back exactly as `snapshotNotices` read them. */
-  async restoreNotices(notices: TelemetryDailyState['notices']): Promise<void> {
-    await this.local.daily((state) => {
-      if (!state) throw new Error('Telemetry daily state is unavailable');
-      state.notices = structuredClone(notices);
-      return state;
-    });
+  async resyncNotices(): Promise<void> {
+    const notices = this.local.notices();
     this.shownNotices.clear();
     for (const publisher of PUBLISHERS)
       if (
@@ -335,7 +314,11 @@ export class TelemetryPublisherService {
         this.shownNotices.add(publisher);
   }
   async flushDaily(): Promise<void> {
-    if (this.stopped || this.held > 0) return;
+    // A usage-sharing choice that has not finished is not consent: nothing is
+    // admitted while its journal stands. Re-checked below, at the moment a day
+    // is reserved and again at transport, because a choice can begin while
+    // this run is already in flight.
+    if (this.stopped || this.local.pendingConsent()) return;
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const facts = await this.options.facts?.();
@@ -367,6 +350,9 @@ export class TelemetryPublisherService {
           state.reported[publisher] === snapshot.day
         )
           continue;
+        // A choice that began after this run did leaves its receipts staged:
+        // reserve nothing on them.
+        if (this.local.pendingConsent()) continue;
         // Reserve before I/O: concurrent processes cannot duplicate an attempt.
         state.attempted[publisher] = today;
         state.reported[publisher] = snapshot.day;
@@ -559,6 +545,11 @@ export class TelemetryPublisherService {
     const epoch = this.epochs[publisher];
     // A tier-lowered reason may follow a user's own "off"; Do Not Track
     // and a managed policy's `limits.telemetry: false` (#4521) forbid it too.
+    // The last look before transport, for a daily count: a choice that began
+    // since the day was reserved has not committed, so its receipts are not
+    // consent yet.
+    const unfinishedChoice =
+      !('action' in payload) && this.local.pendingConsent();
     let reason: TelemetryOutboxEntry['reason'] =
       resolution.tier === 'off' &&
       (!('action' in payload) || telemetrySendingForbidden(resolution))
@@ -567,7 +558,7 @@ export class TelemetryPublisherService {
           : 'off'
         : !endpoint
           ? 'unconfigured'
-          : !notice
+          : !notice || unfinishedChoice
             ? 'notice'
             : 'transport';
     let outcome: TelemetryOutboxEntry['outcome'] = 'dropped';

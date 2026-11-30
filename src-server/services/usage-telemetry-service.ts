@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile, rm } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
@@ -52,6 +59,10 @@ import { persistedRandomIdentifierHash } from './persisted-random-identifier.js'
 import { PluginTelemetryService } from './plugin-telemetry-service.js';
 import type { PluginTelemetryCatalogOptions } from './plugins/plugin-telemetry-admission.js';
 import type { TelemetrySecretResolver } from './secrets/secret-binding-administration.js';
+import type {
+  PendingConsentJournal,
+  PendingConsentRecord,
+} from './telemetry-local-state.js';
 import { TelemetryPublisherService } from './telemetry-publisher-service.js';
 import {
   abortableTelemetryOperation,
@@ -149,8 +160,23 @@ export class TelemetryConsentRefusedError extends Error {
  * send.
  */
 export interface TelemetryConsentOperation {
-  commit(): void;
+  /** Completes the choice. Fails if it can no longer stand (it was undone). */
+  commit(): Promise<void>;
+  /** Undoes the choice's records. Fails if they could not be put back. */
   rollback(): Promise<void>;
+}
+
+/**
+ * A choice's records could not be put back. Nothing is admitted for delivery
+ * while its journal stands, and the next start undoes it.
+ */
+export class TelemetryConsentRecoveryPendingError extends Error {
+  constructor() {
+    super(
+      'Station could not undo this choice. Nothing is sent until it is undone on the next start.',
+    );
+    this.name = 'TelemetryConsentRecoveryPendingError';
+  }
 }
 
 export class UsageTelemetryService {
@@ -299,28 +325,23 @@ export class UsageTelemetryService {
         ? 'usage-telemetry-disclosure-kontour.json'
         : 'usage-telemetry-disclosure.json',
     );
+    // A choice an earlier run left unfinished is undone before anything is
+    // admitted: its journal keeps every send closed until then.
+    void this.recoverPendingConsent();
   }
-  /** While above zero a usage-sharing choice is being applied: nothing is sent. */
-  private deliveryHeld = 0;
+  /**
+   * The choice this instance is applying now. Recovery leaves it alone; any
+   * other unfinished journal belongs to an earlier run and is undone.
+   */
+  private liveConsentId: string | undefined;
   private consentTail: Promise<void> = Promise.resolve();
-  /** Stops every send, for this destination and Kontour's, until the release runs. */
-  holdDelivery(): () => void {
-    this.deliveryHeld++;
-    const releasePublishers =
-      this.publisher === 'operator' ? this.publishers.holdSending() : undefined;
-    const releaseAuthor = this.author?.holdDelivery();
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.deliveryHeld--;
-      releasePublishers?.();
-      releaseAuthor?.();
-    };
+  /** An unfinished choice stands: nothing is admitted for delivery. */
+  private consentPending(): boolean {
+    return this.publishers.local.pendingConsent();
   }
   get active(): boolean {
     return (
-      this.deliveryHeld === 0 &&
+      !this.consentPending() &&
       this.enabled &&
       this.endpoint !== undefined &&
       this.hasCurrentDisclosureReceipt
@@ -382,7 +403,31 @@ export class UsageTelemetryService {
       await this.pluginPublishers?.tierLowered(publisher, reason);
     else await this.publishers.tierLowered(publisher, reason);
   }
+  /**
+   * Runs one receipt write after any choice being applied has finished, so a
+   * write made by Privacy & sharing or Advanced can never fall inside a
+   * choice's records (or be undone with them).
+   */
+  private async afterConsent<T>(write: () => Promise<T>): Promise<T> {
+    const previous = this.consentTail;
+    let unlock!: () => void;
+    this.consentTail = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    await previous;
+    try {
+      return await write();
+    } finally {
+      unlock();
+    }
+  }
   async recordLiteNotice(
+    publisher: TelemetryPublisherId,
+    revision: string,
+  ): Promise<void> {
+    return this.afterConsent(() => this.writeLiteNotice(publisher, revision));
+  }
+  private async writeLiteNotice(
     publisher: TelemetryPublisherId,
     revision: string,
   ): Promise<void> {
@@ -422,37 +467,127 @@ export class UsageTelemetryService {
     }
     return this.hasCurrentDisclosureReceipt;
   }
-  /** The Detailed receipt file as persisted now, or null when there is none. */
-  async snapshotReceipt(): Promise<string | null> {
+  private receiptPath(publisher: 'kontour' | 'operator'): string {
+    return join(
+      this.options.homeDir,
+      'config',
+      publisher === 'kontour'
+        ? 'usage-telemetry-disclosure-kontour.json'
+        : 'usage-telemetry-disclosure.json',
+    );
+  }
+  /**
+   * A receipt file's bytes exactly as they stand (base64), or null when there
+   * is none. A read that fails for any other reason fails the choice: a file
+   * that cannot be read cannot be put back.
+   */
+  private async readReceiptBytes(
+    publisher: 'kontour' | 'operator',
+  ): Promise<string | null> {
     try {
-      return await readFile(this.disclosurePath, 'utf8');
+      return (await readFile(this.receiptPath(publisher))).toString('base64');
     } catch (error: any) {
       if (error?.code === 'ENOENT') return null;
       throw error;
     }
   }
-  /** Puts the Detailed receipt file back as `snapshotReceipt` read it. */
-  async restoreReceipt(raw: string | null): Promise<void> {
-    if (raw === null) await rm(this.disclosurePath, { force: true });
-    else {
-      await publishJsonFileWithOwnedLock(this.disclosurePath, JSON.parse(raw), {
-        indent: null,
-        trailingNewline: true,
-      });
-      await chmod(this.disclosurePath, 0o600);
+  private async writeReceiptBytes(
+    publisher: 'kontour' | 'operator',
+    bytes: string | null,
+  ): Promise<void> {
+    const path = this.receiptPath(publisher);
+    if (bytes === null) {
+      await rm(path, { force: true });
+      return;
     }
+    const temporary = `${path}.${process.pid}.${randomUUID()}.restore`;
+    try {
+      await writeFile(temporary, Buffer.from(bytes, 'base64'), { mode: 0o600 });
+      await rename(temporary, path);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+    await chmod(path, 0o600);
+  }
+  /**
+   * Puts back what a journal's choice staged: only the records it wrote and
+   * that still hold what it wrote. A receipt or notice another part of Station
+   * recorded since is its own and stays. Throws if anything could not be put
+   * back; the caller then leaves the journal in place.
+   */
+  private async undoJournal(journal: PendingConsentJournal): Promise<void> {
+    for (const record of journal.records) {
+      if (record.kind !== 'receipt') continue;
+      const current = await this.readReceiptBytes(record.publisher);
+      if (record.staged !== undefined && current !== record.staged) continue;
+      await this.writeReceiptBytes(record.publisher, record.before);
+    }
+    const notices = journal.records.filter(
+      (record): record is Extract<PendingConsentRecord, { kind: 'notice' }> =>
+        record.kind === 'notice',
+    );
+    if (notices.length > 0)
+      await this.publishers.local.daily((state) => {
+        if (!state) throw new Error('Telemetry daily state is unavailable');
+        for (const record of notices) {
+          const current = state.notices[record.publisher] ?? null;
+          if (
+            record.staged !== undefined &&
+            JSON.stringify(current) !== JSON.stringify(record.staged)
+          )
+            continue;
+          if (record.before === null) delete state.notices[record.publisher];
+          else state.notices[record.publisher] = record.before;
+        }
+        return state;
+      });
+    await this.publishers.resyncNotices();
     await this.loadDisclosureReceipt();
+    // Observations counted while a staged receipt stood are not sent.
+    this.dropBuffered();
+    this.author?.dropBuffered();
+  }
+  /**
+   * Undoes an unfinished choice left by an earlier run (a restart in the
+   * middle of a save), from its own journal, before anything is admitted. One
+   * this instance is applying is left to it.
+   */
+  recoverPendingConsent(): Promise<void> {
+    if (this.publisher !== 'operator' || !this.consentPending())
+      return Promise.resolve();
+    this.recovering ??= this.undoUnfinishedConsent().finally(() => {
+      this.recovering = undefined;
+    });
+    return this.recovering;
+  }
+  private recovering: Promise<void> | undefined;
+  private async undoUnfinishedConsent(): Promise<void> {
+    try {
+      const journal = await this.publishers.local.readConsentJournal();
+      if (!journal || journal.id === this.liveConsentId) return;
+      await this.undoJournal(journal);
+      await this.publishers.local.clearConsentJournal();
+    } catch (error) {
+      // The journal stays, so nothing is admitted until a later run undoes it.
+      this.warn(
+        'An unfinished usage-sharing choice could not be undone.',
+        error,
+      );
+    }
   }
   /**
    * Applies a choice's receipts so its preference can land with them, or not
-   * at all. Delivery is held from here until `commit` or `rollback`, the
-   * receipts are checked against what this host would show now, and any
-   * failure (a refusal, a write that fails, or the caller's `rollback` after
-   * its preference was refused) restores every receipt exactly as it was.
+   * at all. A journal naming exactly what will be staged, and the raw bytes it
+   * replaces, is written first; while it stands nothing is admitted for
+   * delivery (this run's or any later run's). `commit` completes the choice
+   * once the preference is durable; `rollback`, or the next start, puts the
+   * records back from the journal. Every exit releases the queue; a failed
+   * restore keeps the journal, and with it admission, closed.
    */
   async beginConsent(
     request: TelemetryConsentRequest,
   ): Promise<TelemetryConsentOperation> {
+    await this.recoverPendingConsent();
     // One choice at a time: a second waits for the first to land or roll back.
     const previous = this.consentTail;
     let unlock!: () => void;
@@ -460,36 +595,50 @@ export class UsageTelemetryService {
       unlock = resolve;
     });
     await previous;
-    const release = this.holdDelivery();
-    const before = {
-      operator: await this.snapshotReceipt().catch(() => null),
-      author: (await this.author?.snapshotReceipt().catch(() => null)) ?? null,
-      notices: this.publishers.snapshotNotices(),
-    };
+    const id = randomUUID();
+    this.liveConsentId = id;
+    let journal: PendingConsentJournal | undefined;
     let finished = false;
+    const release = () => {
+      this.liveConsentId = undefined;
+      unlock();
+    };
     const finish = async (restore: boolean) => {
       if (finished) return;
-      finished = true;
       try {
-        if (restore) {
-          await this.restoreReceipt(before.operator);
-          if (this.author) await this.author.restoreReceipt(before.author);
-          if (
-            JSON.stringify(this.publishers.snapshotNotices()) !==
-            JSON.stringify(before.notices)
-          )
-            await this.publishers.restoreNotices(before.notices);
-          // Observations counted while a receipt briefly stood are not sent.
-          this.dropBuffered();
-          this.author?.dropBuffered();
+        if (restore && journal) {
+          await this.undoJournal(journal);
+          await this.publishers.local.clearConsentJournal();
+        } else if (!restore && journal) {
+          const standing = await this.publishers.local
+            .readConsentJournal()
+            .catch(() => undefined);
+          if (standing?.id !== id)
+            throw new TelemetryConsentRefusedError(
+              'telemetry_consent_interrupted',
+              'This choice was interrupted before it was saved. Try again.',
+            );
+          await this.publishers.local.clearConsentJournal();
         }
-      } finally {
+        finished = true;
         release();
-        unlock();
+      } catch (error) {
+        if (restore) {
+          // Giving up on the restore still releases the queue: the journal that
+          // is left standing keeps admission closed, and the next run undoes it.
+          finished = true;
+          release();
+          throw new TelemetryConsentRecoveryPendingError();
+        }
+        // A commit that could not complete leaves the choice open, so the
+        // caller can still undo it.
+        throw error;
       }
     };
     try {
       const status = await this.telemetryStatus();
+      // Everything is checked against what this host would show now before
+      // anything is written.
       for (const receipt of request.acknowledgements) {
         const state = status.publishers[receipt.publisher];
         if (!state)
@@ -528,14 +677,6 @@ export class UsageTelemetryService {
             'telemetry_dnt',
             'Detailed sharing is confirmed after Do Not Track is off.',
           );
-        if (receipt.publisher === 'operator')
-          await this.acknowledgeDisclosure(receipt.inventoryRevision);
-        else
-          await this.acknowledgeDisclosure(
-            receipt.inventoryRevision,
-            'kontour',
-            disclosure.destination,
-          );
       }
       for (const notice of request.notices) {
         const state = status.publishers[notice.publisher];
@@ -554,14 +695,67 @@ export class UsageTelemetryService {
             'telemetry_notice_DNT',
             'Do Not Track is on, so no notice is recorded.',
           );
-        await this.recordLiteNotice(notice.publisher, notice.inventoryRevision);
       }
+      // What each record replaces, read raw. A read that fails fails the
+      // choice here, before anything is staged.
+      const standing = this.publishers.local.notices();
+      const records: PendingConsentRecord[] = [];
+      for (const receipt of request.acknowledgements)
+        records.push({
+          kind: 'receipt',
+          publisher: receipt.publisher,
+          before: await this.readReceiptBytes(receipt.publisher),
+        });
+      for (const notice of request.notices)
+        records.push({
+          kind: 'notice',
+          publisher: notice.publisher,
+          before: standing[notice.publisher] ?? null,
+        });
+      journal = {
+        version: 1,
+        id,
+        startedAt: new Date().toISOString(),
+        records,
+      };
+      // From here nothing is admitted until the choice finishes.
+      await this.publishers.local.writeConsentJournal(journal);
+      for (const receipt of request.acknowledgements) {
+        // The choice already holds the queue, so it writes through the
+        // unqueued writers; every other writer waits its turn behind it.
+        if (receipt.publisher === 'operator')
+          await this.writeDisclosureReceipt(
+            receipt.inventoryRevision,
+            'operator',
+          );
+        else
+          await this.writeDisclosureReceipt(
+            receipt.inventoryRevision,
+            'kontour',
+            receipt.destination,
+          );
+      }
+      for (const notice of request.notices)
+        await this.writeLiteNotice(notice.publisher, notice.inventoryRevision);
+      // Now that the records exist, note what the choice wrote, so a rollback
+      // touches only these and never a later write by anyone else.
+      const written = this.publishers.local.notices();
+      for (const record of records) {
+        if (record.kind === 'receipt')
+          record.staged = await this.readReceiptBytes(record.publisher);
+        else record.staged = written[record.publisher] ?? null;
+      }
+      await this.publishers.local.writeConsentJournal(journal);
     } catch (error) {
-      await finish(true);
+      // Before the journal existed there is nothing to put back.
+      await finish(true).catch(() => {
+        /* the journal stays; the error below is what the caller sees */
+      });
+      if (!journal) release();
       throw error;
     }
     return {
-      commit: () => void finish(false),
+      commit: () => finish(false),
       rollback: () => finish(true),
     };
   }
@@ -575,6 +769,15 @@ export class UsageTelemetryService {
   async acknowledgeDisclosure(
     inventoryRevision: string,
     publisher: TelemetryPublisherId = 'operator',
+    destination?: string,
+  ): Promise<void> {
+    return this.afterConsent(() =>
+      this.writeDisclosureReceipt(inventoryRevision, publisher, destination),
+    );
+  }
+  private async writeDisclosureReceipt(
+    inventoryRevision: string,
+    publisher: TelemetryPublisherId,
     destination?: string,
   ): Promise<void> {
     if (publisher !== 'kontour' && publisher !== 'operator') {
@@ -662,13 +865,18 @@ export class UsageTelemetryService {
       liteInventoryRevision: string;
       liteInventory: typeof STATION_DAILY_FIELDS;
       fullInventoryRevision: string;
+      /** This host takes a choice and its receipts in one request. */
+      bundledConsent: true;
     }
   > {
+    await this.recoverPendingConsent();
     await this.loadDisclosureReceipt();
     const resolved = this.resolvedConfiguration();
     const pluginStatuses = await this.pluginPublishers?.status();
     return {
       ...resolved,
+      /** This host takes a choice and its receipts in one request (`telemetryConsent`). */
+      bundledConsent: true as const,
       publishers: {
         ...resolved.publishers,
         ...Object.fromEntries(
@@ -1186,6 +1394,7 @@ export class UsageTelemetryService {
     return resume;
   }
   async stationStarted(): Promise<void> {
+    await this.recoverPendingConsent();
     await this.pluginPublishers?.notice(
       (this.options.env ?? process.env).STATION_STDOUT_HANDSHAKE !== '1',
     );
@@ -1460,7 +1669,14 @@ export class UsageTelemetryService {
           this.distinctIdHash(),
           controller.signal,
         );
-        if (epoch !== this.deliveryEpoch || controller.signal.aborted) return;
+        // The last look before transport: a choice that began since is not
+        // yet consent, so nothing leaves on it.
+        if (
+          epoch !== this.deliveryEpoch ||
+          controller.signal.aborted ||
+          this.consentPending()
+        )
+          return;
         wireId = distinctId;
         credential.assertCurrent();
         const response = await abortableTelemetryOperation(
@@ -1568,12 +1784,9 @@ export class UsageTelemetryService {
     return this.flushing;
   }
   async flushDaily(): Promise<void> {
-    if (
-      this.publisher !== 'operator' ||
-      !this.acceptingTracks ||
-      this.deliveryHeld > 0
-    )
-      return;
+    if (this.publisher !== 'operator' || !this.acceptingTracks) return;
+    await this.recoverPendingConsent();
+    if (this.consentPending()) return;
     if (this.dailyFlushing) return this.dailyFlushing;
     this.dailyFlushing = Promise.all([
       this.publishers.flushDaily(),
@@ -1586,7 +1799,9 @@ export class UsageTelemetryService {
     return this.dailyFlushing;
   }
   async flush(): Promise<void> {
-    if (!this.acceptingTracks || this.deliveryHeld > 0) return this.flushing;
+    if (!this.acceptingTracks) return this.flushing;
+    await this.recoverPendingConsent();
+    if (this.consentPending()) return this.flushing;
     const run = Promise.all([
       this.pluginPublishers?.flushFull(),
       this.flushDropped(),

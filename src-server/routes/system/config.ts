@@ -92,6 +92,7 @@ import {
 import { defaultTerminalShell } from '../../services/terminal/terminal-shells.js';
 import {
   type TelemetryConsentOperation,
+  TelemetryConsentRecoveryPendingError,
   TelemetryConsentRefusedError,
   type TelemetryConsentRequest,
 } from '../../services/usage-telemetry-service.js';
@@ -623,6 +624,22 @@ export function createConfigRoutes(
             },
             400,
           );
+        // This request confirms a usage-sharing choice and nothing else: no
+        // other setting rides on it, so what commits is exactly the choice and
+        // its receipts.
+        if (
+          Object.keys(body as object).some(
+            (key) => key !== 'telemetryTier' && key !== 'telemetryConsent',
+          )
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'A usage-sharing choice with its receipts cannot change other settings in the same request.',
+            },
+            400,
+          );
         if (
           requestMayBeAnAgent(c.req.raw) ||
           requestFromPluginPane(c.req.raw) ||
@@ -1069,6 +1086,10 @@ export function createConfigRoutes(
         priorConfig.builtinAgentEngineConnectionId;
       const contributionRequested = Object.hasOwn(accepted, 'contribution');
       const lowerings: TelemetryPublisherId[] = [];
+      // The choice's receipts, staged with a journal, once the request is
+      // accepted; see the call below.
+      let consent: TelemetryConsentOperation | undefined;
+      let consentCommitted = false;
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
@@ -1218,15 +1239,48 @@ export function createConfigRoutes(
           }
           return accepted;
         });
+        // The preference is durable. A choice that carries receipts completes
+        // here, so the answer to the person is decided by this commit and
+        // nothing after it: what follows is runtime effect, not the choice.
+        if (consent) {
+          try {
+            await consent.commit();
+          } catch (error) {
+            // The preference is durable but the choice cannot complete: put
+            // the preference back too, so "nothing was changed" stays true.
+            await configLoader
+              .mutateAppConfig(async () => ({
+                telemetryTier: priorConfig.telemetryTier,
+              }))
+              .catch((restoreError: unknown) =>
+                logger.error(
+                  'The preference of an unfinished usage-sharing choice could not be restored.',
+                  { error: restoreError },
+                ),
+              );
+            throw error;
+          }
+          consentCommitted = true;
+          try {
+            onAppConfigPersisted?.(updated);
+          } catch (error) {
+            logger.warn(
+              'A runtime effect of a committed usage-sharing choice failed.',
+              { error },
+            );
+          }
+          return updated;
+        }
         // Telemetry withdrawal must not wait for unrelated Agent activation.
         onAppConfigPersisted?.(updated);
         if (!telemetryChoiceOnly)
           await lanDiscoveryFor(configLoader).configure(updated);
         return updated;
       };
-      // The receipts go in first, with delivery held, so the preference's own
-      // checks see them; any refusal or failure below puts them back.
-      const consent = consentRequest
+      // The receipts go in first, under a journal that keeps every send
+      // closed, so the preference's own checks see them; any refusal or
+      // failure before the commit puts them back from the journal.
+      consent = consentRequest
         ? await beginTelemetryConsent?.(consentRequest)
         : undefined;
       const mutation = await captureConfigurationMutation(
@@ -1235,10 +1289,9 @@ export function createConfigRoutes(
           : applyConfigurationMutation,
         update,
       ).catch(async (error: unknown) => {
-        await consent?.rollback();
+        if (consent && !consentCommitted) await consent.rollback();
         throw error;
       });
-      consent?.commit();
       const updated = mutation.value;
       // #4518: the response reports the values in effect, as GET does.
       const publicUpdated = projectPublicAppConfig(
@@ -1281,6 +1334,17 @@ export function createConfigRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
+      if (error instanceof TelemetryConsentRecoveryPendingError) {
+        logger.error('A usage-sharing choice could not be undone.', { error });
+        return c.json(
+          {
+            success: false,
+            error: error.message,
+            code: 'telemetry_consent_recovery_pending',
+          },
+          500,
+        );
+      }
       if (error instanceof TelemetryConsentRefusedError) {
         logRefusal('telemetry_consent_refused');
         return c.json(
