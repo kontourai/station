@@ -881,7 +881,17 @@ class NavigationStore {
   navigate(
     pathname: string,
     params?: Record<string, string | null>,
-    options?: { preserveChatProjectDefault?: boolean },
+    options?: {
+      preserveChatProjectDefault?: boolean;
+      /**
+       * Replace the current history entry instead of adding one. For a
+       * navigation that only resolves where the entry should have pointed (a
+       * link's redirect to its canonical page): a push would leave the
+       * intermediate URL behind, and Back would land on it and be redirected
+       * forward again.
+       */
+      replace?: boolean;
+    },
   ) {
     const target = parseNavigationTarget(pathname, window.location.href);
     if (
@@ -979,7 +989,9 @@ class NavigationStore {
     }
 
     url.hash = currentHash;
-    const nextIndex = this.historyIndex + 1;
+    const nextIndex = options?.replace
+      ? this.historyIndex
+      : this.historyIndex + 1;
     const nextHistoryState = {
       ...(window.history.state ?? {}),
       [NAVIGATION_INDEX_KEY]: nextIndex,
@@ -992,14 +1004,17 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    window.history.pushState(nextHistoryState, '', url.toString());
+    if (options?.replace)
+      window.history.replaceState(nextHistoryState, '', url.toString());
+    else window.history.pushState(nextHistoryState, '', url.toString());
     // The moment a link's URL is committed, before any route renders it: a
     // press after this is the person using the arriving page.
     noteLocationCommitted();
     this.historyIndex = nextIndex;
-    // A push discards every forward entry the browser held.
-    for (const index of [...this.entryLocations.keys()])
-      if (index > nextIndex) this.entryLocations.delete(index);
+    // A push discards every forward entry the browser held; a replace keeps them.
+    if (!options?.replace)
+      for (const index of [...this.entryLocations.keys()])
+        if (index > nextIndex) this.entryLocations.delete(index);
     const next = this.parseUrl();
     const previousProject = this.state.selectedProject;
     this.commitState(next, true);

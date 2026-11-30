@@ -578,6 +578,10 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
         `/automations/station-starter-check?run=${encodeURIComponent(first.runId)}`,
+        undefined,
+        // Replaces the qualified URL's entry, so one Back leaves the page
+        // the link was followed from instead of redirecting forward again.
+        { replace: true },
       ),
     );
   });

@@ -303,6 +303,25 @@ test.describe('Schedule run history', () => {
     ).toBeVisible();
   });
 
+  test('a qualified run link opens the automation page and one Back returns to where it was followed from', async ({
+    page,
+  }) => {
+    await mockScheduleRunsApi(page);
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    // The shape a starter-work receipt links to: the list's URL with a
+    // qualified run id, which names the automation's page.
+    await page.goto(`/automations?run=${encodeURIComponent(runId)}`);
+    await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
+    await expect(page.getByRole('table')).toBeVisible();
+    // The redirect replaced the qualified entry: Back leaves, and stays left
+    // (a pushed entry would be redirected forward again).
+    await page.goBack();
+    await expect(page).toHaveURL(/\/automations$/);
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await expect(page).toHaveURL(/\/automations$/);
+  });
+
   test('focuses the run named by the log id a scheduler toast carries', async ({
     page,
   }) => {

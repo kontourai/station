@@ -121,6 +121,7 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
 }));
 
+import { navigationStore } from '../contexts/navigation-store';
 import { noteLocationCommitted } from '../lib/page-presses';
 import { AutomationPage } from '../views/schedule/AutomationPage';
 import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
@@ -922,6 +923,26 @@ describe('the log and the strip', () => {
         expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
       },
     );
+
+    // The tests above hand the router's arrival to the hook themselves; this
+    // one enters through the real navigation store, so it fails if production
+    // navigation stops recording the arrival.
+    test('a press after the real store committed the link, before the page rendered, is the person using it', async () => {
+      state.runs = [];
+      state.fetched = false;
+      navigationStore.navigate('/automations/digest?run=m1-1');
+      fireEvent.keyDown(document.body, { key: 'Shift' });
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-run-id="schedule:built-in:digest:m1"]'),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+    });
 
     test('a press just before the link was committed still lets the run take focus', async () => {
       state.runs = [];

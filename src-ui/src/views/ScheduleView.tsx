@@ -197,10 +197,15 @@ export function ScheduleView() {
       )
     : undefined;
   // A link to one run lands on its automation's page, which lists that run.
+  // The redirect replaces this entry: the qualified URL is only a way of
+  // naming the page, so Back must return to where the link was followed from,
+  // not to a URL that redirects forward again.
   useEffect(() => {
     if (!runTarget || !matchedDeepLinkedJob) return;
     navigate(
       `/automations/${encodeURIComponent(matchedDeepLinkedJob.name)}?run=${encodeURIComponent(runTarget)}`,
+      undefined,
+      { replace: true },
     );
   }, [matchedDeepLinkedJob, navigate, runTarget]);
 
