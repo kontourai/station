@@ -747,9 +747,12 @@ metadata is unchanged.
 **Persistence and dispatch.** [Shortcut preferences](../../src-ui/src/settings/shortcutPreferences.ts)
 use the [device store](../../src-ui/src/lib/device-settings-store.ts), separately
 for ordinary overrides and command skills. [Settings import/export](../../src-ui/src/views/settings/utils.ts)
-carries those values. Dispatch checks disabled state, the registered `when`
-expression and modal/input ownership before matching a chord; priority wins,
-then registry order. Browser or OS interception remains outside that matcher.
+carries those values. Dispatch skips disabled registrations and matches the
+normalized key and modifiers before evaluating the registered `when` expression
+and live modal/input ownership. Unmatched typing does not scan the document for
+shortcut eligibility; matching candidates still read current ownership on every
+press. Priority wins, then registry order. Browser or OS interception remains
+outside that matcher.
 Plugins register through the SDK's `useShortcut`, which the
 [SDK shortcut binding](../../src-ui/src/core/sdkShortcutsHost.ts) files under
 `plugin.<owner>.<id>` (owner: the verified installed-plugin name,
