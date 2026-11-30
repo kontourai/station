@@ -7,9 +7,9 @@ import {
   USER_PROFILE_ROLES,
 } from '@kontourai/station-contracts/user-profile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useId, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import './AboutYouSettings.css';
@@ -19,6 +19,7 @@ import {
   EMPTY_ABOUT_YOU_SNAPSHOT,
   isEmptyProfile,
 } from './about-you-writes';
+import { SettingsPageRow } from './SettingsPageRow';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsRow } from './settings-catalog';
 
@@ -82,111 +83,133 @@ export function AboutYouSettings() {
     );
 
   return (
-    <fieldset
-      className="about-you"
-      id={row.id}
-      data-catalog-id={row['data-catalog-id']}
-      disabled={!loaded}
+    <SettingsPageRow
+      {...row}
+      description="Optional. Applies to every chat on Station’s own engine on this Station."
+      status={
+        <>
+          <SettingsScopeBadge scope="station" />
+          <span role="status">
+            {status === 'saving'
+              ? 'Saving…'
+              : status === 'saved'
+                ? 'Saved'
+                : ''}
+          </span>
+        </>
+      }
+      statusPlacement="label"
     >
-      <legend className="about-you__title">
-        {row.title}
-        <SettingsScopeBadge scope="station" />
-      </legend>
-      <p className="about-you__lede">
-        Optional. Applies to every chat on Station’s own engine on this Station.
-      </p>
-      <div
-        className="about-you__group"
-        role="radiogroup"
-        aria-label="What do you do?"
-      >
-        <p className="about-you__legend">What do you do?</p>
-        <div className="about-you__options">
-          {USER_PROFILE_ROLES.map((value) => (
-            <label className="about-you__option" key={value}>
-              <input
-                type="radio"
-                name="about-you-role"
-                value={value}
-                checked={role === value}
-                onChange={() => choose({ ...shown, role: value })}
-              />
-              <span>{USER_PROFILE_ROLE_LABELS[value]}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-      <div
-        className="about-you__group"
-        role="radiogroup"
-        aria-label="How much technical detail do you want back?"
-      >
-        <p className="about-you__legend">
-          How much technical detail do you want back?
-        </p>
-        <div className="about-you__options">
-          {USER_PROFILE_COMFORT_LEVELS.map((value) => (
-            <label className="about-you__option" key={value}>
-              <input
-                type="radio"
-                name="about-you-comfort"
-                value={value}
-                checked={comfort === value}
-                onChange={() => choose({ ...shown, comfort: value })}
-              />
-              <span>{USER_PROFILE_COMFORT_LABELS[value]}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-      {preview ? (
-        <div className="about-you__preview">
-          <p className="about-you__preview-label">
-            Exactly what Station will add:
-          </p>
-          <pre
-            className="about-you__preview-block"
-            data-testid="about-you-preview"
-          >
-            {preview}
-          </pre>
-        </div>
-      ) : (
-        <p
-          className="about-you__preview-empty"
-          data-testid="about-you-preview-empty"
-        >
-          Nothing selected, so Station adds nothing to your chats.
-        </p>
-      )}
-      <p className="about-you__reach">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
-      <div className="about-you__status" role="status">
-        {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
-      </div>
       {loadError ? (
         <ErrorState
           variant="compact"
           title={loadError}
-          action={
-            <Button variant="link" onClick={() => void owner?.refresh()}>
-              Try again
-            </Button>
-          }
+          action={<Button onClick={() => void owner?.refresh()}>Retry</Button>}
         />
-      ) : null}
-      {error ? (
-        <p role="alert" className="about-you__error">
-          {error}{' '}
-          {isEmptyProfile(stored)
-            ? 'Nothing was saved.'
-            : 'Your saved answers are unchanged.'}
-        </p>
-      ) : null}
-      {role || comfort ? (
-        <Button variant="link" onClick={() => choose({})}>
-          Clear answers
-        </Button>
-      ) : null}
-    </fieldset>
+      ) : !loaded ? (
+        <SkeletonBlock count={2} label="Reading your answers" />
+      ) : (
+        <div className="about-you">
+          <Question
+            label="What do you do?"
+            name="about-you-role"
+            options={USER_PROFILE_ROLES.map((value) => ({
+              value,
+              label: USER_PROFILE_ROLE_LABELS[value],
+            }))}
+            chosen={role}
+            onChoose={(value) => choose({ ...shown, role: value })}
+          />
+          <Question
+            label="How much technical detail do you want back?"
+            name="about-you-comfort"
+            options={USER_PROFILE_COMFORT_LEVELS.map((value) => ({
+              value,
+              label: USER_PROFILE_COMFORT_LABELS[value],
+            }))}
+            chosen={comfort}
+            onChoose={(value) => choose({ ...shown, comfort: value })}
+          />
+          {preview ? (
+            <div>
+              <p className="about-you__preview-label">
+                Exactly what Station will add:
+              </p>
+              <pre
+                className="about-you__preview-block"
+                data-testid="about-you-preview"
+              >
+                {preview}
+              </pre>
+            </div>
+          ) : (
+            <p
+              className="about-you__note"
+              data-testid="about-you-preview-empty"
+            >
+              Nothing selected, so Station adds nothing to your chats.
+            </p>
+          )}
+          <p className="about-you__note">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
+          {error ? (
+            <p role="alert" className="about-you__error">
+              {error}{' '}
+              {isEmptyProfile(stored)
+                ? 'Nothing was saved.'
+                : 'Your saved answers are unchanged.'}
+            </p>
+          ) : null}
+          {role || comfort ? (
+            <div className="about-you__clear">
+              <Button variant="link" onClick={() => choose({})}>
+                Clear answers
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </SettingsPageRow>
+  );
+}
+
+/** One question: a radio group named by its visible words. */
+function Question<Value extends string>({
+  label,
+  name,
+  options,
+  chosen,
+  onChoose,
+}: {
+  label: string;
+  name: string;
+  options: { value: Value; label: string }[];
+  chosen: Value | undefined;
+  onChoose: (value: Value) => void;
+}) {
+  const labelId = useId();
+  return (
+    <div>
+      <p id={labelId} className="about-you__question">
+        {label}
+      </p>
+      <div
+        className="about-you__options"
+        role="radiogroup"
+        aria-labelledby={labelId}
+      >
+        {options.map((option) => (
+          <label className="about-you__option" key={option.value}>
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={chosen === option.value}
+              onChange={() => onChoose(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }

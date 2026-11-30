@@ -166,15 +166,22 @@ export function selectFirstChatTarget({
  * chat-ready Agent the catalog lists first. It still does when the Assistant
  * cannot start a chat (no engine yet, or the server marks it unavailable), so
  * the menu keeps working on a Station that has not set the Assistant up.
+ *
+ * A surface that names the Agent new chats start on passes it as
+ * `preferredAgentSlug`: when the Assistant cannot start, that Agent is the
+ * target if it can start a chat, so the draft opens on the Agent the page just
+ * named. Without one, or when it cannot start, the first Agent that can is used.
  */
 export function selectHelpPromptTarget({
   agents,
   agentConnections,
   selectedProjectSlug,
+  preferredAgentSlug,
 }: {
   agents: AgentData[];
   agentConnections: ConnectionConfig[];
   selectedProjectSlug?: string;
+  preferredAgentSlug?: string;
 }): AgentData | undefined {
   const station = agents.find((agent) => agent.slug === STATION_AGENT_ID);
   if (
@@ -186,9 +193,15 @@ export function selectHelpPromptTarget({
     }).length > 0
   )
     return station;
-  return selectFirstChatTarget({
-    agents,
-    agentConnections,
-    selectedProjectSlug,
-  });
+  const preferred = preferredAgentSlug
+    ? selectChatReadyAgents({
+        agents: agents.filter((agent) => agent.slug === preferredAgentSlug),
+        agentConnections,
+        selectedProjectSlug,
+      })[0]
+    : undefined;
+  return (
+    preferred ??
+    selectFirstChatTarget({ agents, agentConnections, selectedProjectSlug })
+  );
 }

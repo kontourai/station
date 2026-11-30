@@ -51,6 +51,71 @@ describe('PageCallout', () => {
   });
 });
 
+describe('PageCallout icon, fill and positive tone', () => {
+  test('an icon sits in a row with the text, and the action stays outside that row', () => {
+    render(
+      <PageCallout
+        calloutId="with-icon"
+        ariaLabel="With icon"
+        title="Ready"
+        icon={<svg data-testid="glyph" />}
+        action={<button type="button">Go</button>}
+      >
+        All clear.
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('With icon');
+    const main = callout.querySelector('.page-callout__main');
+    expect(main?.firstElementChild?.className).toBe('page-callout__icon');
+    expect(main?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(main?.querySelector('[data-testid="glyph"]')).toBeTruthy();
+    expect(main?.querySelector('.page-callout__text')?.textContent).toBe(
+      'ReadyAll clear.',
+    );
+    // Only the action can wrap below: it is a sibling of the icon-and-text row.
+    const action = callout.querySelector('.page-callout__action');
+    expect(action?.parentElement).toBe(callout);
+    expect(main?.parentElement).toBe(callout);
+    expect(main?.contains(action ?? null)).toBe(false);
+  });
+
+  test('without an icon the structure every other caller has is unchanged', () => {
+    render(
+      <PageCallout calloutId="plain" ariaLabel="Plain">
+        Body
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('Plain');
+    expect(callout.querySelector('.page-callout__main')).toBeNull();
+    expect(callout.firstElementChild?.className).toBe('page-callout__text');
+  });
+
+  test('filled and positive are modifiers on the callout', () => {
+    render(
+      <PageCallout calloutId="ok" ariaLabel="Ok" tone="positive" filled>
+        Fine
+      </PageCallout>,
+    );
+    const { className } = screen.getByLabelText('Ok');
+    expect(className).toContain('page-callout--positive');
+    expect(className).toContain('page-callout--filled');
+  });
+
+  test('a page that owns the outline can make the title an h2', () => {
+    render(
+      <PageCallout
+        calloutId="outline"
+        ariaLabel="Outline"
+        title="Heading"
+        titleAs="h2"
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Heading' }),
+    ).toBeTruthy();
+  });
+});
+
 describe('the callout tone scale uses root tokens', () => {
   // A structural rule, proved structurally: the only observable difference
   // between "both files resolve one custom property" and "both files happen

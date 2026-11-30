@@ -6,7 +6,13 @@ import type {
   AgentConnectionView,
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
@@ -34,6 +40,9 @@ const sdk = vi.hoisted(() => ({
   // The shared chooser's write: what was recorded, and whether Station refuses it.
   record: vi.fn(),
   recordFails: false,
+  // Hold the write's success until a test releases it.
+  holdRecord: false,
+  releaseRecord: null as (() => void) | null,
 }));
 
 vi.mock('@kontourai/station-sdk', async () => {
@@ -57,7 +66,8 @@ vi.mock('@kontourai/station-sdk', async () => {
           // What the route does: the stored default is now the chosen one.
           sdk.config = { ...(sdk.config as object), newChatDefault: value };
           setFailed(false);
-          options?.onSuccess?.();
+          if (sdk.holdRecord) sdk.releaseRecord = () => options?.onSuccess?.();
+          else options?.onSuccess?.();
         },
       };
     },
@@ -215,6 +225,8 @@ beforeEach(() => {
   sdk.agentsLoaded = true;
   sdk.record.mockReset();
   sdk.recordFails = false;
+  sdk.holdRecord = false;
+  sdk.releaseRecord = null;
   sdk.add.mockReset();
   sdk.refetch.mockReset();
 });
@@ -386,6 +398,56 @@ describe('Home — what Station found', () => {
     expect(screen.getByRole('button', { name: 'Add a project' })).toBeTruthy();
   });
 
+  test('the Signed in, Off and Sign-in not checked rows each end in a shared status pill, with no hand-built pill left', () => {
+    sdk.connections = [
+      CLAUDE_SIGNED_IN,
+      OPENCODE_UNCHECKED,
+      engine({
+        id: 'codex',
+        name: 'Codex',
+        enabled: false,
+        status: 'disabled' as never,
+        prerequisites: [prerequisite('codex-cli', 'installed')],
+      }),
+    ];
+    const { container } = render(<Harness />);
+    const pills = Array.from(container.querySelectorAll('.status-pill')).map(
+      (pill) => [pill.className, pill.textContent],
+    );
+    expect(pills).toEqual([
+      ['status-pill status-pill--positive', 'Signed in'],
+      ['status-pill status-pill--neutral', 'Off'],
+      ['status-pill status-pill--neutral', 'Sign-in not checked'],
+    ]);
+    // The hand-built pill classes are gone.
+    expect(container.querySelector('.home-found__pill')).toBeNull();
+  });
+
+  test('a refused Add says so in the shared error state under the list', () => {
+    sdk.connections = [CLAUDE_SIGNED_IN];
+    sdk.detected = [
+      {
+        engineId: 'kiro',
+        name: 'Kiro CLI',
+        detected: true,
+        ready: false,
+        source: null,
+        reason: 'not_connected',
+        registryEntryId: 'kiro',
+      } satisfies ExternalEngineReadinessProjection,
+    ];
+    sdk.add.mockImplementation(
+      (_id: string, options: { onError: (error: unknown) => void }) =>
+        options.onError(new Error('refused')),
+    );
+    const { container } = render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Kiro CLI could not be added.');
+    expect(alert.querySelector('.empty')).toBeTruthy();
+    expect(container.querySelector('p[role="alert"]')).toBeNull();
+  });
+
   test('two plain links go on: Add a project and Connect something else', () => {
     const onAddProject = vi.fn();
     const onConnectElse = vi.fn();
@@ -545,24 +607,124 @@ describe('Home — Change default', () => {
     );
   });
 
-  test('a failed refresh hides the cached rows, so the tag has no row and the default is named instead', () => {
+  test("a default Station picked first says why, in Customize's words", () => {
     twoReadyEngines();
-    sdk.connectionsError = true;
-    sdk.connectionsErrorKeepsRows = true;
+    sdk.agents = [...sdk.agents, STATION_AGENT];
+    sdk.config = {
+      newChatDefault: { agent: 'station', reason: 'first-signed-in' },
+    };
     render(<Harness />);
-    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.getByTestId('home-found-default').textContent).toBe(
-      'New chats start on Claude Code.',
+      'New chats start on Station Assistant because it was signed in first.',
     );
   });
 
-  test('while the rows load, the default is named and no tag is claimed', () => {
+  test('opening the chooser puts focus in its Select, and Cancel returns it to Change default', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    const change = screen.getByRole('button', { name: 'Change default' });
+    fireEvent.click(change);
+    expect(document.activeElement).toBe(
+      screen.getByLabelText('New chats start on'),
+    );
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('a successful pick returns focus to Change default', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    const change = screen.getByRole('button', { name: 'Change default' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+  });
+
+  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', () => {
+    twoReadyEngines();
+    sdk.holdRecord = true;
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    expect(sdk.releaseRecord).toBeTruthy();
+    const other = screen.getByRole('button', { name: 'Add a project' });
+    other.focus();
+    act(() => sdk.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(other);
+  });
+
+  test('a save from a chooser that was dismissed never closes the one reopened since', () => {
+    twoReadyEngines();
+    sdk.holdRecord = true;
+    render(<Harness />);
+    const change = screen.getByRole('button', { name: 'Change default' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex-agent' },
+    });
+    const first = sdk.releaseRecord;
+    // The trigger closes the chooser while its write is out, and opens a new one.
+    fireEvent.click(change);
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    fireEvent.click(change);
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+    act(() => first?.());
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+  });
+
+  test('Cancel is the same height class as the Select, not a small button', () => {
+    twoReadyEngines();
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
+    expect(
+      screen.getByRole('button', { name: 'Cancel' }).className,
+    ).not.toContain('button--sm');
+  });
+
+  test('a failed engines read says no default sentence, with or without cached rows', () => {
+    // Station does not know whether the default can start, so it claims
+    // nothing: not "which can't start right now", and not a plain default.
+    twoReadyEngines();
+    sdk.connectionsError = true;
+    sdk.connectionsErrorKeepsRows = true;
+    const { unmount } = render(<Harness />);
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+    unmount();
+
+    // With no rows cached at all the connection list is empty, so the
+    // default cannot start: the sentence must still not say so.
+    sdk.connectionsErrorKeepsRows = false;
+    render(<Harness />);
+    expect(screen.getByText('Station could not look for engines')).toBeTruthy();
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+    expect(document.body.textContent).not.toContain("can't start right now");
+  });
+
+  test('while the rows load, no default sentence shows, so it never appears and then moves to the tag', () => {
     twoReadyEngines();
     sdk.connectionsLoading = true;
     render(<Harness />);
-    expect(screen.getByTestId('home-found-default').textContent).toBe(
-      'New chats start on Claude Code.',
-    );
+    expect(screen.queryByTestId('home-found-default')).toBeNull();
+  });
+
+  test('while the rows load, the skeleton has the shape of the list rows', () => {
+    twoReadyEngines();
+    sdk.connectionsLoading = true;
+    const { container } = render(<Harness />);
+    const list = container.querySelector('.home-found__list');
+    expect(list?.querySelectorAll('.skeleton-list__item')).toHaveLength(2);
+    expect(container.querySelector('.skeleton-block')).toBeNull();
   });
 
   test("a default that cannot start says so in Customize's words", () => {

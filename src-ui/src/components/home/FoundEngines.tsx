@@ -6,7 +6,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -19,10 +19,12 @@ import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
   NewChatDefaultChooser,
+  NewChatDefaultWords,
   useNewChatDefaultChoices,
-  useNewChatDefaultName,
+  useNewChatDefaultSentence,
 } from '../NewChatDefaultChooser';
-import { ErrorState, SkeletonBlock } from '../state';
+import { StatusPill } from '../StatusPill';
+import { ErrorState, SkeletonList } from '../state';
 import {
   buildFoundEngines,
   type FoundEngine,
@@ -128,13 +130,12 @@ function FoundEngineRow({
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
-          <span className="home-found__pill home-found__pill--ok">
-            Signed in
-          </span>
+          <StatusPill tone="positive">Signed in</StatusPill>
         )}
         {row.step === 'sign-in-not-checked' && (
-          <span className="home-found__pill">Sign-in not checked</span>
+          <StatusPill tone="neutral">Sign-in not checked</StatusPill>
         )}
+        {row.step === 'off' && <StatusPill tone="neutral">Off</StatusPill>}
         {row.step === 'sign-in-needed' && row.signInSheet && (
           <Button
             size="sm"
@@ -181,7 +182,8 @@ export function FoundEngines({
   const [addError, setAddError] = useState<string | null>(null);
   const choice = useNewChatDefaultChoices();
   const [changingDefault, setChangingDefault] = useState(false);
-  const defaultName = useNewChatDefaultName(choice.current);
+  const sentence = useNewChatDefaultSentence();
+  const changeDefault = useRef<HTMLButtonElement>(null);
   const defaultConnectionId = agents.find(
     (agent) => agent.slug === config?.newChatDefault?.agent,
   )?.execution?.agentConnectionId;
@@ -196,11 +198,11 @@ export function FoundEngines({
   const defaultHasRow =
     listShown &&
     rows.some((row) => row.step !== 'add' && row.id === defaultConnectionId);
+  // The sentence waits for the list to settle: while it loads, the row is not
+  // there to carry the tag yet, and when it fails Station does not know
+  // whether the default can start, so it says nothing it cannot back.
   const sayDefault =
-    Boolean(choice.stored) &&
-    choice.agentsLoaded &&
-    !defaultHasRow &&
-    Boolean(defaultName);
+    !found.loading && !found.error && !defaultHasRow && sentence !== null;
   // The plain ways on, in order. "Change default" is offered by the same rule
   // as Customize's "Change": a default is stored and something can be chosen.
   const links = [
@@ -223,7 +225,9 @@ export function FoundEngines({
       data-testid="home-found-engines"
     >
       {found.loading ? (
-        <SkeletonBlock count={2} label="Looking for coding engines" />
+        <div className="home-found__list">
+          <SkeletonList count={2} label="Looking for coding engines" />
+        </div>
       ) : found.error ? (
         <ErrorState
           variant="compact"
@@ -258,7 +262,7 @@ export function FoundEngines({
           ))}
         </ul>
       ) : null}
-      {addError && <p role="alert">{addError}</p>}
+      {addError && <ErrorState variant="compact" title={addError} />}
       <nav className="home-found__links" aria-label="Next steps">
         {links.map((link, index) => (
           <Fragment key={link.label}>
@@ -271,7 +275,7 @@ export function FoundEngines({
               variant="link"
               onClick={link.onSelect}
               {...('expanded' in link
-                ? { 'aria-expanded': link.expanded }
+                ? { 'aria-expanded': link.expanded, ref: changeDefault }
                 : {})}
             >
               {link.label}
@@ -281,15 +285,15 @@ export function FoundEngines({
       </nav>
       {sayDefault && (
         <p className="home-found__default" data-testid="home-found-default">
-          New chats start on <strong>{defaultName}</strong>
-          {choice.canStart || found.loading
-            ? '.'
-            : ", which can't start right now."}
+          <NewChatDefaultWords segments={sentence} />
         </p>
       )}
       {changingDefault && choice.canChange && (
         <div className="home-found__chooser">
-          <NewChatDefaultChooser onClose={() => setChangingDefault(false)} />
+          <NewChatDefaultChooser
+            onClose={() => setChangingDefault(false)}
+            restoreFocusTo={changeDefault}
+          />
         </div>
       )}
       {signingIn && (

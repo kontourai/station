@@ -35,7 +35,9 @@ type FoundEngineStep =
   | 'sign-in-not-checked'
   /** Detected, not connected: a suggestion until the person adds it. */
   | 'add'
-  /** Found, with a state the row can only describe (off, failing, …). */
+  /** Found, and turned off: the row says so and how to turn it on. */
+  | 'off'
+  /** Found, with a state the row can only describe (failing, …). */
   | 'other';
 
 export interface FoundEngine {
@@ -127,7 +129,7 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
     };
   return {
     ...base,
-    step: 'other',
+    step: health.verdict === 'off' ? 'off' : 'other',
     ...(health.reason ? { detail: health.reason } : {}),
   };
 }
@@ -210,9 +212,12 @@ export function foundEnginesLede(
   ).length;
   const runnable =
     signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  // One engine is "it"; two or more are "them", so the words follow the count.
+  const only = rows.length === 1;
   // Nothing can run and Station can add something that does: that is the
   // next step, ahead of how many are waiting for a sign-in.
-  if (runnable === 0 && addable > 0) return `${found}. Add one to start.`;
+  if (runnable === 0 && addable > 0)
+    return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
@@ -225,9 +230,8 @@ export function foundEnginesLede(
     }signed in. You can start right away.`;
   if (runnable > 0) return `${found}. You can start right away.`;
   // Only what a person can do is promised: Add exists only for a row that has it.
-  return addable > 0
-    ? `${found}. Add one to start.`
-    : `${found}. None of them can run chats yet.`;
+  if (addable > 0) return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+  return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
 }
 
 /**

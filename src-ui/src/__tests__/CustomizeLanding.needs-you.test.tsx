@@ -16,6 +16,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { chromium } from '@playwright/test';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -29,6 +30,10 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../tests/helpers/tap-areas';
 
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
@@ -47,6 +52,9 @@ const state = vi.hoisted(() => ({
   config: undefined as Record<string, unknown> | undefined,
   quiet: false,
   record: vi.fn(),
+  /** Hold the write's success until a test releases it. */
+  holdRecord: false,
+  releaseRecord: null as (() => void) | null,
   refetchEngines: vi.fn(),
   refetchModels: vi.fn(),
   refetchAcp: vi.fn(),
@@ -115,8 +123,13 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useGlobalKnowledgeStatusQuery: () => ({ data: state.knowledge }),
-  useRecordNewChatDefaultMutation: () => ({
-    mutate: state.record,
+  useRecordNewChatDefaultMutation: (options?: { onSuccess?: () => void }) => ({
+    mutate: (value: unknown) => {
+      state.record(value);
+      // What the route does: the write is accepted and the chooser closes.
+      if (state.holdRecord) state.releaseRecord = () => options?.onSuccess?.();
+      else options?.onSuccess?.();
+    },
     isPending: false,
     isError: false,
   }),
@@ -315,6 +328,8 @@ beforeEach(() => {
   state.config = undefined;
   state.quiet = false;
   state.record.mockReset();
+  state.holdRecord = false;
+  state.releaseRecord = null;
   state.refetchEngines.mockReset();
   state.refetchModels.mockReset();
   state.refetchAcp.mockReset();
@@ -342,6 +357,32 @@ describe('a fresh Station', () => {
     expect(container.querySelector('.customize-item__dot')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start a chat' }));
     expect(newChatIntent).toHaveBeenCalled();
+  });
+
+  test('the ready banner is the shared filled positive callout, its check beside the text and its title still an h2', () => {
+    const { container } = render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', {
+      name: 'Ready to go. Nothing needs you.',
+    });
+    expect(banner.className).toContain('page-callout--positive');
+    expect(banner.className).toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: 'Ready to go. Nothing needs you.',
+      }),
+    ).toBeTruthy();
+    // The glyph shares a row with the text, so a phone never wraps it alone.
+    const main = banner.querySelector('.page-callout__main');
+    expect(main?.querySelector('.page-callout__icon svg')).toBeTruthy();
+    expect(main?.querySelector('.page-callout__text')).toBeTruthy();
+    // The button is the callout's action, outside that row.
+    expect(
+      banner
+        .querySelector('.page-callout__action')
+        ?.contains(screen.getByRole('button', { name: 'Start a chat' })),
+    ).toBe(true);
+    expect(container.querySelector('[class*="customize-banner"]')).toBeNull();
   });
 
   test('gives each card what is there and its one next step', () => {
@@ -409,6 +450,31 @@ describe('recorded readiness failures', () => {
         },
       },
     ];
+  });
+
+  test('the problems banner is the shared filled warning callout with its icon beside the text, and each card carries the shared pill', () => {
+    const { container } = render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', { name: '3 things need you' });
+    expect(banner.className).toContain('page-callout--warning');
+    expect(banner.className).toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: '3 things need you',
+      }),
+    ).toBeTruthy();
+    expect(
+      banner.querySelector('.page-callout__main > .page-callout__icon svg'),
+    ).toBeTruthy();
+    const pills = Array.from(
+      container.querySelectorAll('.customize-card__title .status-pill'),
+    );
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) {
+      expect(pill.className).toContain('status-pill--caution');
+      expect(pill.textContent).toMatch(/^\d+ needs you$/);
+    }
+    expect(container.querySelector('.customize-card__badge')).toBeNull();
   });
 
   test('the banner names every problem, and each card its own with a fix', () => {
@@ -496,7 +562,7 @@ describe('before every read has answered', () => {
     expect(state.refetchEngines).toHaveBeenCalled();
   });
 
-  test('a bare machine says nothing can start a chat, as a neutral notice with no mark', () => {
+  test('a bare machine says nothing can start a chat, as an unfilled info callout with no mark', () => {
     state.engines = [];
     state.agents = [];
     const { container } = render(<CustomizeLanding />);
@@ -509,18 +575,30 @@ describe('before every read has answered', () => {
         "Sign in to an engine, or add a provider so Station's own engine can run.",
       ),
     ).toBeTruthy();
-    expect(banner.className).toContain('customize-banner--neutral');
+    expect(banner.className).toContain('page-callout--info');
+    expect(banner.className).not.toContain('page-callout--filled');
+    expect(
+      within(banner).getByRole('heading', {
+        level: 2,
+        name: 'Nothing can start a chat yet.',
+      }),
+    ).toBeTruthy();
     expect(markedCards()).toEqual([]);
     expect(container.querySelector('.customize-item__dot')).toBeNull();
     fireEvent.click(
       within(banner).getByRole('button', { name: 'Open Engines' }),
     );
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
-    expect(
-      within(banner)
-        .getByRole('link', { name: 'Add a provider' })
-        .getAttribute('href'),
-    ).toBe('/customize/providers/new');
+    // A real link: it has an href (new tab, copy link) and opens in place on a
+    // plain click, and not on a modified one.
+    const addProvider = within(banner).getByRole('link', {
+      name: 'Add a provider',
+    });
+    expect(addProvider.getAttribute('href')).toBe('/customize/providers/new');
+    fireEvent.click(addProvider, { ctrlKey: true });
+    expect(navigate).not.toHaveBeenCalledWith('/customize/providers/new');
+    fireEvent.click(addProvider);
+    expect(navigate).toHaveBeenCalledWith('/customize/providers/new');
   });
 
   test('says nothing about starting a chat while the reads are still settling', () => {
@@ -598,6 +676,90 @@ describe('New chats start on …', () => {
       agent: 'codex',
       reason: 'chosen',
     });
+  });
+
+  test('a save that finishes after focus moved elsewhere closes the chooser and leaves focus alone', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    expect(state.releaseRecord).toBeTruthy();
+    // The person moves on while the write is out.
+    const start = screen.getByRole('button', { name: 'Start a chat' });
+    start.focus();
+    expect(document.activeElement).toBe(start);
+    act(() => state.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(start);
+  });
+
+  test('a save that finishes while the chooser still has focus gives it back to Change', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    act(() => state.releaseRecord?.());
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+  });
+
+  test('a save from a chooser that was dismissed never closes the one reopened since', () => {
+    state.holdRecord = true;
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    const first = state.releaseRecord;
+    // The trigger closes the chooser while its write is out, and opens a new one.
+    fireEvent.click(change);
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    fireEvent.click(change);
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+    act(() => first?.());
+    expect(screen.getByLabelText('New chats start on')).toBeTruthy();
+  });
+
+  test('a save that finishes after the chooser was already dismissed does nothing', () => {
+    state.holdRecord = true;
+    const { unmount } = render(<CustomizeLanding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    const late = state.releaseRecord;
+    unmount();
+    expect(() => act(() => late?.())).not.toThrow();
+  });
+
+  test('Change stays in place while choosing, moves focus into the Select, and gives it back on Cancel and after a pick', () => {
+    render(<CustomizeLanding />);
+    const change = screen.getByRole('button', { name: 'Change' });
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(change);
+    // Still the same button, now expanded; focus is inside the chooser.
+    expect(screen.getByRole('button', { name: 'Change' })).toBe(change);
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(
+      screen.getByLabelText('New chats start on'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
+
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText('New chats start on'), {
+      target: { value: 'codex' },
+    });
+    expect(screen.queryByLabelText('New chats start on')).toBeNull();
+    expect(document.activeElement).toBe(change);
   });
 });
 
@@ -1010,12 +1172,25 @@ const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 if (chromiumRequired() && !chromiumAvailable)
   throw new Error('Chromium is required for this run and is not installed');
 
+/**
+ * The landing's own actions: its cards, callouts, banner and foot notes. The Ask
+ * Station button belongs to the page frame's header, whose stylesheet this
+ * fixture does not load, and Change has its own check below.
+ */
+const LANDING_ACTIONS = [
+  '.customize-card a',
+  '.customize-card button',
+  '.customize-landing__status a',
+  '.customize-landing__status button:not(.customize-default__change)',
+  '.customize-landing__notes a',
+].join(', ');
+
 // jsdom evaluates no media query and computes no layout: put the rendered
 // landing into Chromium with the cascade-resolved stylesheets and measure.
 describe.skipIf(!chromiumAvailable)(
   'the card actions on a phone, in a real engine',
   () => {
-    test('every link and button is at least 44px tall and wide, and Change is hit at 44px', async () => {
+    test('the landing card, callout, banner and foot-note actions are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen), and Change is hit at 44px', async () => {
       freshStation();
       state.tools = [
         {
@@ -1036,7 +1211,11 @@ describe.skipIf(!chromiumAvailable)(
         },
         engineAgent('codex', 'Codex'),
       ];
-      const css = ['../index.css', '../views/customize/customize.css']
+      const css = [
+        '../index.css',
+        '../components/PageCallout.css',
+        '../views/customize/customize.css',
+      ]
         .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
         .join('\n');
       assertNoImportsSurvive(css);
@@ -1049,20 +1228,12 @@ describe.skipIf(!chromiumAvailable)(
           hasTouch: true,
         });
         const page = await context.newPage();
-        await page.setContent(`<style>${css}</style>${markup}`);
+        // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
+        await page.setContent(
+          `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
+        );
+        const taps = await measureTapAreas(page, LANDING_ACTIONS);
         const measured = await page.evaluate(() => {
-          const targets = [
-            ...document.querySelectorAll(
-              '.customize-landing a, .customize-landing button:not(.customize-default__change)',
-            ),
-          ].map((element) => {
-            const box = element.getBoundingClientRect();
-            return {
-              name: (element.textContent ?? '').trim(),
-              height: box.height,
-              width: box.width,
-            };
-          });
           // Narrow the sentence to exactly the width of its words, so that
           // Change has to go to a new line unless it is tied to the last word.
           const line = document.querySelector<HTMLElement>(
@@ -1100,24 +1271,56 @@ describe.skipIf(!chromiumAvailable)(
           const wordRects = [...words.getClientRects()];
           const lastWords = wordRects[wordRects.length - 1];
           return {
-            targets,
             changeHeight: reach + below + 1,
             sameLine: lastWords
               ? Math.abs(lastWords.top - box.top) < box.height
               : false,
           };
         });
-        expect(measured.targets.length).toBeGreaterThan(8);
-        for (const target of measured.targets) {
-          expect(target.height, `${target.name} height`).toBeGreaterThanOrEqual(
-            44,
-          );
-          expect(target.width, `${target.name} width`).toBeGreaterThanOrEqual(
-            44,
-          );
-        }
+        expect(taps.targets.length).toBeGreaterThan(8);
+        // Every pixel centre, and a point just inside every edge and corner, of
+        // each action's region reaches that action or its own descendants; no
+        // two regions' bounding rectangles share area. Not checked: points in
+        // a rounded corner's cut-out, and an edge strip of up to 0.55px (the
+        // rounding band plus the probe inset; see tests/helpers/tap-areas.ts).
+        expect(tapAreaProblems(taps)).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
+      } finally {
+        await browser.close();
+      }
+    }, 120_000);
+
+    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen)', async () => {
+      freshStation();
+      state.engines = [];
+      state.agents = [];
+      const css = [
+        '../index.css',
+        '../components/PageCallout.css',
+        '../views/customize/customize.css',
+      ]
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n');
+      assertNoImportsSurvive(css);
+      const { container } = render(<CustomizeLanding />);
+      const markup = container.innerHTML;
+      const browser = await chromium.launch();
+      try {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+        });
+        const page = await context.newPage();
+        // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
+        await page.setContent(
+          `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
+        );
+        const taps = await measureTapAreas(page, LANDING_ACTIONS);
+        const names = taps.targets.map((target) => target.name);
+        expect(names).toContain('Add a provider');
+        expect(names).toContain('Open Engines');
+        expect(tapAreaProblems(taps)).toEqual([]);
       } finally {
         await browser.close();
       }

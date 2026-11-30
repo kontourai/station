@@ -184,26 +184,13 @@
   text-decoration: none;
 }
 
-.customize-card__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
-  padding: 0 var(--k-space-2);
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-caution-soft);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-}
-
 .customize-card__summary {
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
-/* Each action is its own flex item, so a 44px touch area on a phone does not
-   stretch a line of text. */
+/* Each action is its own flex item, spaced by the gap alone. */
 .customize-card__next {
   display: flex;
   flex-wrap: wrap;
@@ -240,17 +227,46 @@
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
+.customize-callout__link,
 .customize-default__change {
+  position: relative;
   color: var(--k-action);
 }
 
+/* Each action owns its 44px of height as a real box, so the areas of two
+   actions one above the other cannot overlap. Its width stays the words'. */
 .customize-card__next a,
 .customize-card__problem a,
-.customize-card__fix {
+.customize-card__fix,
+.customize-callout__link {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
-  min-inline-size: var(--touch-target-min, 0px);
+}
+
+/* The callout sits outside the cards' small text, so its link takes the small
+   size itself: it would otherwise inherit the page's 16px and out-size the
+   callout's title and its button. */
+.customize-callout__link {
+  font-size: var(--k-text-sm);
+}
+
+/* The width of the touch area reaches past the words by half the gap to the
+   next action, so two neighbours' areas meet inside the gap and never overlap.
+   Change sits on a line of text, so it takes its height the same way. */
+.customize-card__next a::after,
+.customize-card__problem a::after,
+.customize-card__fix::after,
+.customize-callout__link::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--k-space-2) * -1);
+}
+.customize-default__change::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--touch-target-min, 0px) - 1lh) / -2)) -0.5rem;
 }
 
 .customize-card__fix {
@@ -274,81 +290,10 @@
 
 .customize-card a:focus-visible,
 .customize-card__fix:focus-visible,
-.customize-banner a:focus-visible,
+.customize-callout__link:focus-visible,
 .customize-default__change:focus-visible {
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-focus-ring-offset);
-}
-
-.customize-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-space-3);
-  padding: var(--k-space-4);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-}
-
-.customize-banner--attention {
-  border-color: var(--k-caution);
-  background: var(--k-caution-soft);
-}
-
-.customize-banner--attention > svg {
-  flex: none;
-  color: var(--k-caution);
-}
-
-.customize-banner--ready {
-  flex-wrap: wrap;
-  align-items: center;
-  border-color: var(--k-positive);
-  background: var(--k-positive-soft);
-}
-
-.customize-banner--neutral {
-  align-items: center;
-  flex-wrap: wrap;
-  background: var(--k-panel);
-}
-
-.customize-banner__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-3);
-}
-
-.customize-banner__buttons a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--touch-target-min, 0px);
-  min-inline-size: var(--touch-target-min, 0px);
-  color: var(--k-action);
-  font-size: var(--k-text-sm);
-}
-
-.customize-banner--ready > svg {
-  flex: none;
-  color: var(--k-positive);
-}
-
-.customize-banner__body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.customize-banner__title {
-  margin: 0;
-  color: var(--k-text);
-  font-size: var(--k-text-md);
-  font-weight: 600;
-}
-
-.customize-banner__text {
-  margin: 0;
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
 }
 
 .customize-default {
@@ -372,7 +317,6 @@
 }
 
 .customize-default__change {
-  position: relative;
   padding: 0;
   border: 0;
   background: none;
@@ -380,11 +324,11 @@
   cursor: pointer;
 }
 
-/* The touch area reaches 44px on a phone without changing the line's height. */
-.customize-default__change::after {
-  content: "";
-  position: absolute;
-  inset: min(0px, calc((var(--touch-target-min, 0px) - 1lh) / -2)) -0.5rem;
+/* The two notes at the foot read as one block. */
+.customize-landing__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
 }
 
 .customize-landing__note {
@@ -394,6 +338,10 @@
 }
 
 .customize-landing__note a {
+  /* Positioned, so a sentence that wraps beneath it cannot take its last pixel
+     row and column: an in-flow inline link in a wrapped paragraph loses them
+     to the paragraph (measured in Chromium). */
+  position: relative;
   display: inline-flex;
   align-items: center;
   /* A way in on a phone, so it gets the touch floor there, in both

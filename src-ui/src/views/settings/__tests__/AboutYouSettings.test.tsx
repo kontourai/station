@@ -125,10 +125,53 @@ describe('Settings › About you', () => {
     ).toBeTruthy();
   });
 
+  test('is the settings row its neighbours are: title, scope badge and Saved in the heading, one description, no fieldset', async () => {
+    mount();
+    await ready();
+    const row = document.querySelector(
+      '.page-row[data-catalog-id="about-you"]',
+    );
+    expect(row).toBeTruthy();
+    expect(document.querySelector('fieldset, legend')).toBeNull();
+    expect(row?.querySelector('.page-row__label')?.textContent).toBe(
+      'About you',
+    );
+    const heading = row?.querySelector('.page-row__heading');
+    expect(heading?.textContent).toContain('Station');
+    // Saving and Saved sit beside the scope badge, not on a line of their own.
+    fireEvent.click(radio('Researcher'));
+    await screen.findByText('Saved');
+    expect(heading?.contains(screen.getByText('Saved'))).toBe(true);
+    expect(row?.querySelectorAll('.page-row__description')).toHaveLength(1);
+    // The hand-built classes are gone.
+    for (const gone of [
+      'about-you__title',
+      'about-you__lede',
+      'about-you__status',
+    ])
+      expect(document.querySelector(`.${gone}`)).toBeNull();
+  });
+
+  test('each question is a radio group named by its visible words', async () => {
+    mount();
+    await ready();
+    for (const question of [
+      'What do you do?',
+      'How much technical detail do you want back?',
+    ]) {
+      const group = screen.getByRole('radiogroup', { name: question });
+      const labelledBy = group.getAttribute('aria-labelledby');
+      expect(group.hasAttribute('aria-label')).toBe(false);
+      expect(document.getElementById(labelledBy ?? '')?.textContent).toBe(
+        question,
+      );
+    }
+  });
+
   test('without a Station and session in view, nothing is read or chosen', () => {
     world.active = undefined;
     mount();
-    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    expect(screen.queryByRole('radio')).toBeNull();
     expect(S.requests).toHaveLength(0);
   });
 });

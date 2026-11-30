@@ -13,6 +13,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: engineConnections() }),
 }));
 
+// About you, which this section also renders, has its own suites and needs a
+// Station, a session and a query client. This file is about the approval rows.
+vi.mock('../AboutYouSettings', () => ({ AboutYouSettings: () => null }));
+
 vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({
     status: 'account',

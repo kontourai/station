@@ -51,19 +51,6 @@
   display: flex;
   align-items: center;
 }
-.home-found__pill {
-  padding: 0 var(--k-space-2);
-  border-radius: 999px;
-  background: var(--k-panel-muted, var(--k-line));
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-}
-.home-found__pill--ok {
-  background: var(--k-positive-soft);
-  /* Pulled toward the text colour so the pair holds 4.5:1 in both themes. */
-  color: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
-}
 .home-found__detail code {
   font-family: var(--k-font-mono, monospace);
 }
@@ -95,16 +82,16 @@
   }
 }
 
-/* "Change default" opens the shared chooser in place, directly under the links. */
+/* "Change default" opens the shared chooser in place, directly under the links.
+   The gap between sections is `.home-found`'s, not a margin here. */
 .home-found__chooser {
   display: flex;
   justify-content: center;
-  margin-top: var(--k-space-3);
 }
 
 /* Said under the links when the default has no found-engine row to carry the tag. */
 .home-found__default {
-  margin: var(--k-space-2) 0 0;
+  margin: 0;
   text-align: center;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);

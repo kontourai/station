@@ -310,8 +310,9 @@ describe('foundEnginesLede', () => {
       connections: [],
       detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
     });
+    // One engine is "it", not "one" of several.
     expect(foundEnginesLede(onlyAdd, 'Studio Mac')).toBe(
-      'Station found one coding engine on Studio Mac. Add one to start.',
+      'Station found one coding engine on Studio Mac. Add it to start.',
     );
   });
 
@@ -328,8 +329,27 @@ describe('foundEnginesLede', () => {
       ],
       detected: [],
     });
+    expect(off.map((row) => row.step)).toEqual(['off']);
     expect(foundEnginesLede(off, 'Studio Mac')).toBe(
-      'Station found one coding engine on Studio Mac. None of them can run chats yet.',
+      "Station found one coding engine on Studio Mac. It can't run chats yet.",
+    );
+  });
+
+  test('with two or more engines and nothing able to run, the lede keeps "None of them"', () => {
+    const offPair = buildFoundEngines({
+      connections: ['codex', 'claude'].map((id) =>
+        connection({
+          id,
+          name: id,
+          enabled: false,
+          status: 'disabled' as never,
+          prerequisites: [prerequisite(`${id}-cli`, 'installed')],
+        }),
+      ),
+      detected: [],
+    });
+    expect(foundEnginesLede(offPair, 'Studio Mac')).toBe(
+      'Station found two coding engines on Studio Mac. None of them can run chats yet.',
     );
   });
 
