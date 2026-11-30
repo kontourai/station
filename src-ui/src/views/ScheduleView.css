@@ -474,15 +474,6 @@
     min-height: 44px;
   }
 
-  /* Long lines wrap on mobile; the sheet geometry itself is the shared
-     dialog's (`.responsive-surface-panel`), not this surface's. */
-  .schedule__output-modal-body {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* Run-history sub-table can scroll horizontally rather than overflow */
-
   /* Agent picker is a primary form control — meet the 44px tap target */
   .agent-picker__trigger {
     min-height: 44px;

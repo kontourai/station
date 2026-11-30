@@ -37,7 +37,8 @@ by themselves produce a complete visual dialog.
 
 The `Dialog` body is a keyboard stop only while its content overflows it, so a
 short confirmation tabs through its own controls and a long body can still be
-scrolled from the keyboard.
+scrolled from the keyboard. It follows the content as it changes, including a
+child that grows by its own state while the capped box keeps its size.
 
 `ResponsiveDialogSurface` currently owns:
 

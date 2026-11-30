@@ -129,8 +129,11 @@ export function JobDetail({
   const fetchOutput = useFetchRunOutputRef();
   const [viewIdx, setViewIdx] = useState<number | null>(null);
   const [outputContent, setOutputContent] = useState<string | null>(null);
-  const lastAutoFocused = useRef<string | null>(null);
-  const previousAutoOpenRun = useRef(autoOpenRun);
+  const autoFocused = useRef<{
+    link: string;
+    runId: string;
+    row: HTMLTableRowElement;
+  } | null>(null);
   const focusedRunRef = useRef<HTMLTableRowElement>(null);
 
   const scheduleRuns = useMemo(
@@ -204,17 +207,28 @@ export function JobDetail({
       .runId;
   }, [autoOpenRun, reversedRuns]);
 
+  // Focus lands on the named run once. The read that brings the newest
+  // attempt can arrive after the first render (a cached older attempt is
+  // shown first), so when the target moves to another attempt of the same
+  // link, focus follows it, unless the person has already moved on to
+  // another control.
   useEffect(() => {
-    if (previousAutoOpenRun.current === autoOpenRun) return;
-    previousAutoOpenRun.current = autoOpenRun;
-    lastAutoFocused.current = null;
-  }, [autoOpenRun]);
-
-  useEffect(() => {
-    if (!autoOpenRun || !targetRunId || lastAutoFocused.current === autoOpenRun)
-      return;
-    lastAutoFocused.current = autoOpenRun;
-    focusedRunRef.current?.focus();
+    const row = focusedRunRef.current;
+    if (!autoOpenRun || !targetRunId || !row) return;
+    const done = autoFocused.current;
+    if (done?.link === autoOpenRun) {
+      if (done.runId === targetRunId) return;
+      const active = document.activeElement;
+      const lostItself =
+        (!active || active === document.body) &&
+        (!done.row.isConnected || !done.row.hasAttribute('tabindex'));
+      if (!lostItself && !(active && done.row.contains(active))) {
+        autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
+        return;
+      }
+    }
+    autoFocused.current = { link: autoOpenRun, runId: targetRunId, row };
+    row.focus();
   }, [autoOpenRun, targetRunId]);
 
   const handleDownload = () => {

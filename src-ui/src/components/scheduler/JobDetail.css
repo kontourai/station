@@ -34,7 +34,8 @@
 
 /* The run-output overlay and panel are gone with the hand-rolled dialog they
    framed (see JobDetail.tsx); only the <pre> body's own type treatment is
-   still this surface's own. */
+   still this surface's own. A long unbroken line wraps at any width, so the
+   output never depends on another stylesheet to fit its panel. */
 .schedule__output-modal-body {
   margin: 0;
   padding: var(--k-space-4);
@@ -44,6 +45,7 @@
   font-family: var(--k-font-mono);
   color: var(--k-text);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--k-panel);
   border-radius: 0;
 }

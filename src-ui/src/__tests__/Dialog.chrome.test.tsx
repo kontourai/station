@@ -4,7 +4,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { Dialog } from '../components/Dialog';
 
@@ -64,6 +65,48 @@ describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
         </Dialog>,
       );
       expect(body().getAttribute('tabindex')).toBe('0');
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  test('a child that grows or shrinks by its own state moves the stop with it (Dialog is not re-rendered)', async () => {
+    const sizes = { scrollHeight: 100, clientHeight: 400 };
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => sizes.scrollHeight);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => sizes.clientHeight);
+    function Result() {
+      const [long, setLong] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setLong((value) => !value)}>
+            toggle
+          </button>
+          {long && <p>a long result arrives</p>}
+        </>
+      );
+    }
+    try {
+      render(
+        <Dialog title="Output" closeLabel="Close output" onClose={vi.fn()}>
+          <Result />
+        </Dialog>,
+      );
+      const body = () =>
+        document.querySelector('.station-dialog__body') as HTMLElement;
+      expect(body().hasAttribute('tabindex')).toBe(false);
+      // The child updates by itself: the extent grows, the box stays capped.
+      sizes.scrollHeight = 900;
+      fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+      await waitFor(() => expect(body().getAttribute('tabindex')).toBe('0'));
+      // …and gives the stop back when the content shrinks again.
+      sizes.scrollHeight = 100;
+      fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+      await waitFor(() => expect(body().hasAttribute('tabindex')).toBe(false));
     } finally {
       scroll.mockRestore();
       client.mockRestore();
