@@ -483,6 +483,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         name: 'Project: No project',
       }),
     ).toBeVisible();
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeFocused();
     await newChat.press('Escape');
     await expect(newChat).toHaveCount(0);
 
@@ -495,7 +498,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // Chat's region commands are rows of its More menu (`RegionMenu`).
     const maximize = { click: () => chooseChatRegionRow(page, 'Maximize') };
     const restore = { click: () => chooseChatRegionRow(page, 'Restore size') };
-    await maximize.click();
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await dock.getByRole('button', { name: /^More dock actions/ }).click();
+    const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeVisible();
+    await expect(moreMenu).toBeVisible();
+    await expect(moreMenu.getByRole('menuitem').first()).toBeFocused();
+    await moreMenu
+      .getByRole('menuitem', { name: 'Maximize', exact: true })
+      .click();
+    await expect(moreMenu).toBeHidden();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
     await restore.click();
@@ -503,20 +518,29 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await maximize.click();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     await restore.click();
+    await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
 
     await page.goto('/projects/station');
-    // #1552 D1: "Ask Station for help" is a row of the account menu (the
-    // sidebar footer's account control), not a toolbar button. It opens the
-    // header's help menu, whose prompt list is unchanged.
     await page.getByRole('button', { name: /^Profile and settings:/ }).click();
     await page.getByRole('menuitem', { name: 'Ask Station for help' }).click();
-    await page.getByRole('button', { name: 'What can you do?' }).click();
+    const prompt =
+      'Use list_active_work and read_conversation to summarize work visible to this conversation. Report whether its scope includes project "station"; do not imply a Station-wide inventory.';
+    await page
+      .getByRole('button', { name: 'What is happening in this project?' })
+      .click();
 
     await expect
       .poll(() => commands.map((command) => command.type))
       .toEqual(['sendExecutionMessage']);
+    expect(commands[0]?.input).toMatchObject({
+      message: prompt,
+      target: {
+        agent: 'codex-agent',
+        workspace: { kind: 'project', projectSlug: 'station' },
+      },
+    });
     await expect(page.locator('.chat-messages .message.user')).toContainText(
-      'What can you help me with? List your capabilities.',
+      prompt,
     );
     expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
     expect(new URL(page.url()).searchParams.get('chat')).toBeTruthy();
