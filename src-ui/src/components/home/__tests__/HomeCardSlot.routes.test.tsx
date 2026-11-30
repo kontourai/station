@@ -1134,32 +1134,35 @@ test.each([
     false,
     'Settings checks at the moment of Save, so a scroll past them is not enough',
   ],
-] as const)('choices seen and then scrolled past: %s', async (remember) => {
-  const host = await hostFixture();
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    onscreen,
-  );
-  const results: unknown[] = [];
-  const view = render(
-    <QueryClientProvider client={host.client}>
-      <NoticeProbe remember={remember} onProbe={(t) => results.push(t)} />
-    </QueryClientProvider>,
-  );
-  try {
-    // Wait until the choices are known and on screen: they can be recorded.
-    await waitFor(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'probe' }));
-      expect(results.at(-1)).toBeDefined();
-    });
+] as const)(
+  'choices seen and then scrolled past: %s',
+  async (remember: boolean, _why: string) => {
+    const host = await hostFixture();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      offscreen,
+      onscreen,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'probe' }));
-    expect(results.at(-1) !== undefined).toBe(remember);
-  } finally {
-    view.unmount();
-    host.client.clear();
-    host.loader.dispose();
-    await host.service.shutdown();
-  }
-});
+    const results: unknown[] = [];
+    const view = render(
+      <QueryClientProvider client={host.client}>
+        <NoticeProbe remember={remember} onProbe={(t) => results.push(t)} />
+      </QueryClientProvider>,
+    );
+    try {
+      // Wait until the choices are known and on screen: they can be recorded.
+      await waitFor(() => {
+        fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+        expect(results.at(-1)).toBeDefined();
+      });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        offscreen,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+      expect(results.at(-1) !== undefined).toBe(remember);
+    } finally {
+      view.unmount();
+      host.client.clear();
+      host.loader.dispose();
+      await host.service.shutdown();
+    }
+  },
+);
