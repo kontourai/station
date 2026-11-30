@@ -1013,6 +1013,46 @@ text keeps at least 22rem; actions that do not fit beside it wrap to their
 own line below (flex wrap, no at-rule), which qualifies the 2026-10-14
 “actions beside each row” wording above.
 
+**One Agents list amendment (2026-11-28).** The Agents pane is the only list
+of a chat's agent work. The composer's status pill, when it names running
+agents, opens it, as the Chat menu's Background tasks row does: beside the
+chat where a side dock region exists, otherwise in a phone sheet
+(`components/status/ChatAgentsSheet.tsx`) that hosts the same pane. The
+`BackgroundTasksSheet` and the pill's own agent list are retired; the pill's
+popover remains for a host that passes no opener. Hosted as a chat's sheet,
+the pane reads that chat's Station (`station` prop): a peer chat lists the
+peer's work, and child-task controls outside the peer conversation protocol
+are disabled there, as `TaskRow`'s already were. Engine subagents come from
+`withReportedChildWork` (`workspace-panes/agents/reportedChildWork.ts`): the
+window's live registry completed by each session's reported
+`childWork.children`, the same merge the pill reads, so a chat opened after
+its subagents started lists them. The scope is the shared `<Tabs fill>`
+strip, and under This chat the chat's title says which chat it means.
+
+**Open-on-tap amendment (2026-11-29).** Every Agents row whose work has a
+chat opens it on a tap: an engine subagent with a transcript, and a Station
+delegate whether running or settled, as a `ChildWorkRow` or as This chat's
+delegated-task `TaskRow` (whose separate Open chat action is retired).
+Other rows (commands, monitors and tool calls) expand onto their details.
+One opener, `workspace-panes/agents/useOpenChildWork.ts`, opens the child
+over its parent in place when the pane is that chat's sheet, and otherwise
+through Chat with the parent beneath it, using the background-tasks store's
+delegate-to-parent binding. A delegate whose parent is unknown opens as a
+chat of its own. On a peer, or a Station that is no longer current, a
+`TaskRow` expands again and explains where to open it. A background command
+or monitor shows a terminal mark and names its kind on its meta line, never
+its engine's mark: it is not an agent.
+`ChildWorkRow` is one line of anatomy: the main button opens the child (its
+session, or its transcript in the dock) or, for work with nothing to open,
+toggles its details; then identity, a two-line title, model and kind, the
+running activity or finished preview, a status-and-time column and a chevron,
+with the composer's round stop beside it (`ConversationStopControl`
+`iconLabel`). This replaces the 2026-11-16 rule that actions wrap below the
+text and its shared status pill for child rows; `TaskRow` keeps both. While a
+child covers the chat, the dock header hides the parent's activity chip and
+the child's own "Subagent of …" row, since the header's breadcrumb (or the
+phone header's second line) is the way back.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is

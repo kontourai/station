@@ -394,9 +394,9 @@ const loadDelegationLauncher = () =>
  * of the entry chunk; only the small trigger button + the store it reads a
  * running count from ship eagerly.
  */
-const loadBackgroundTasksSheet = () =>
-  import('./BackgroundTasksSheet').then((module) => ({
-    default: module.BackgroundTasksSheet,
+const loadAgentsSheet = () =>
+  import('../status/ChatAgentsSheet').then((module) => ({
+    default: module.ChatAgentsSheet,
   }));
 
 /**
@@ -1153,6 +1153,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const {
     importedSessionId,
     readerSurfaceIntent,
+    readerIntentPending,
     consumeChildIntent,
     setImportedSessionId,
     onOpenInboxSession,
@@ -1205,9 +1206,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
   const readerCovered =
     mobileInboxShown || showNewChatModal || isChildReaderOpen;
-  useEffect(() => {
-    if (isMobile) setMobileInboxOpen(!activeChat);
-  }, [activeChat, isMobile, setMobileInboxOpen]);
+  useLayoutEffect(() => {
+    if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
+  }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
   const closeMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!activeChat && activeSessionId && !importedSessionId)
@@ -1307,6 +1308,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
     activeSessionId,
     conversationConnection ?? apiBase,
+    activeOrchestrationSession,
   );
   const backgroundTasksLimited = useChatBackgroundTasksLimited(
     activeSessionId,
@@ -3394,8 +3396,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // #5592: an open chat pane with no chat in it shows the New chat draft,
   // ready to type, instead of an empty "No chat open" card. Nothing is
   // created until the draft is sent. Only when nothing is on its way in: a
-  // chat the URL names, one opening, a child reader, the phone inbox, or a
-  // recovery prompt each keep the pane.
+  // chat the URL names, a session it names (opening the draft clears the
+  // reader that session is about to take), one opening, a child reader, the
+  // phone inbox, or a recovery prompt each keep the pane.
   // Agents exist to start one with; with none the card says so instead.
   const hasAgents = agentsLoaded && agents.length > 0;
   // The desktop dock only: a phone shows the Chats list or a full-height
@@ -3411,6 +3414,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !activeSession &&
     openingChat === null &&
     !workingParentPending &&
+    !readerIntentPending &&
     !isChildReaderOpen &&
     !isHistoryOpen &&
     hasAgents;
@@ -3652,6 +3656,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // would let a second entry point close a sheet it never opened. The pane
   // branch is the same either way — revealing a tab that is already there is
   // a reveal.
+  const closeBackgroundTasks = useCallback(
+    () => setIsBackgroundTasksOpen(false),
+    [setIsBackgroundTasksOpen],
+  );
   const showBackgroundTasks = useCallback(() => {
     if (backgroundTasksOpensPane) {
       showSurface('workspace-agents');
@@ -5554,33 +5562,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             </ChatPaneFileDropBoundary>
 
             {isBackgroundTasksOpen && activeSessionId && (
+              // The Agents pane itself, in the shared phone sheet.
               <LazyBoundary
-                load={loadBackgroundTasksSheet}
+                load={loadAgentsSheet}
                 componentProps={{
-                  chatThreadId: activeSessionId,
-                  apiBase: conversationConnection?.targetApiBase ?? apiBase,
-                  station: conversationConnection,
-                  anchorRef: backgroundTasksTriggerRef,
+                  station: conversationConnection ?? undefined,
                   returnFocusTarget: backgroundTasksTriggerRef.current,
-                  onOpenTranscript: (threadId, title) => {
-                    setIsBackgroundTasksOpen(false);
-                    childChatController.current?.open({
-                      title: title ?? 'Delegate',
-                      threadId,
-                      connection: {
-                        apiBase:
-                          conversationConnection?.targetApiBase ?? apiBase,
-                        requestScope: conversationConnection
-                          ? {
-                              ...conversationConnection.requestScope,
-                              isCurrent: conversationConnection.isCurrent,
-                            }
-                          : requestAuthority,
-                        station: conversationConnection ?? undefined,
-                      },
-                    });
-                  },
-                  onClose: () => setIsBackgroundTasksOpen(false),
+                  onClose: closeBackgroundTasks,
                 }}
                 pending={null}
               />

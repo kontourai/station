@@ -38,6 +38,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { toolRequestNeedsPerson } from '@kontourai/station-shared/tool-request-preview';
+import { codexInitialize } from '../../provider-handshakes.js';
 import type {
   PreToolPolicyDecision,
   StagedPreToolPolicyEvaluator,
@@ -256,7 +257,7 @@ interface CodexAdapterOptions {
    * byte-identical global env (Ambiguity C).
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -1308,16 +1309,21 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async readQuotaSnapshot(options: {
     connectionId: string;
-    credentialProfileRef?: string;
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult> {
     // Resolve the credential namespace before consulting cache: the same
     // connection can legitimately address a profile or global Codex account.
-    const appHomeEnv = (
-      await this.resolveAppHomeEnv(options.credentialProfileRef)
-    )?.env;
+    const account = await this.resolveAppHomeEnv(options.credentialProfileRef);
+    if (
+      options.credentialProfileRef !== undefined &&
+      account?.profileRef !== options.credentialProfileRef
+    ) {
+      return { kind: 'unavailable', reason: 'not-reported' };
+    }
+    const appHomeEnv = account?.env;
     const { accountScope, cacheKey } = quotaCacheIdentity({
       connectionId: options.connectionId,
-      credentialProfileRef: options.credentialProfileRef,
+      credentialProfileRef: account?.profileRef ?? undefined,
       accountScope: appHomeEnv ? 'profile' : 'global',
     });
     const cacheTtlMs = this.options.quotaCacheTtlMs ?? CODEX_QUOTA_CACHE_TTL_MS;
@@ -1408,13 +1414,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           this.options.quotaTimeoutMs ?? CODEX_QUOTA_TIMEOUT_MS,
         ),
       );
-      await Promise.race([
-        send('initialize', {
-          clientInfo: { name: 'station', title: 'Station', version: '0.1.0' },
-          capabilities: { experimentalApi: false },
-        }),
-        timeout,
-      ]);
+      await Promise.race([send('initialize', codexInitialize()), timeout]);
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -1791,16 +1791,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     };
 
     try {
-      await sendRequest('initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: false,
-        },
-      });
+      await sendRequest('initialize', codexInitialize());
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -2064,14 +2055,12 @@ export class CodexAdapter implements ProviderAdapterShape {
     transport.registerSession(record);
     transport.handleProcess(record);
     try {
-      await this.boundedProviderRequest(transport, record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: { experimentalApi: false },
-      });
+      await this.boundedProviderRequest(
+        transport,
+        record,
+        'initialize',
+        codexInitialize(),
+      );
       transport.sendNotification(record, 'initialized');
       return await operation({ transport, record, sourceHome });
     } finally {
@@ -2423,7 +2412,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     const spawnArgs = [
       ...connectionLaunch.args,
       ...(toolServers.configArgs ?? []),
-      ...codexConfinementConfigArgs(input.confinement),
+      ...codexConfinementConfigArgs(
+        input.confinement,
+        input.confinementPlan?.delegatedCodexGit,
+      ),
     ];
     // Only a session start gets the per-session TMPDIR; quota, model and
     // maintenance probes keep the shared engine-spawn directory.
@@ -2586,16 +2578,11 @@ export class CodexAdapter implements ProviderAdapterShape {
         input.metadata,
         toolServers.report?.undelivered ?? [],
       );
-      await this.transport.sendRequest(record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: !!boundTools,
-        },
-      });
+      await this.transport.sendRequest(
+        record,
+        'initialize',
+        codexInitialize(!!boundTools),
+      );
       this.transport.sendNotification(record, 'initialized');
       const authoredSelection = await this.authoredMcpConfig(
         record,
@@ -2847,6 +2834,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         permittedRoots: [
           ...(sessionTmpDir ? [sessionTmpDir] : []),
           engineSpawnTmpDirPath(),
+          ...(plan?.delegatedCodexGit?.writableDirectories ?? []),
         ],
         // #3800: Station relies on its profile wherever it sent no mode.
         ...(sandboxRequest && !sandboxWire
@@ -3461,7 +3449,7 @@ export class CodexAdapter implements ProviderAdapterShape {
    * claim or commit a candidate that was never applied.
    */
   private async resolveAppHomeEnv(
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ): Promise<ResolvedAppHome | undefined> {
     try {
       return await this.options.getAppHomeEnv?.(credentialProfileRef);
@@ -4381,6 +4369,13 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async listSessions(): Promise<ProviderSession[]> {
     return this.transport.listSessions().map((record) => record.session);
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return (
+      this.transport.getSession(threadId)?.threadSandbox?.policy?.type ===
+      'readOnly'
+    );
   }
 
   async hasSession(threadId: string): Promise<boolean> {

@@ -1,0 +1,7 @@
+{
+  "revision": "5c41fdaa109372182ad6865cfe441f53b53faf24",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Prerequisites now name Android SDK Command-line Tools and Java: Android Studio's bundled Java is used automatically, otherwise Java location or JAVA_HOME; matches findJavaRuntime order and the new readiness reasons.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/toolchain/__tests__/device-tool-runtime.process.test.ts","src-server/services/devices/toolchain/device-hub-supervisor.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

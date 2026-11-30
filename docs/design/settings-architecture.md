@@ -98,7 +98,7 @@ and compact switch sit beneath them.
 ## Experimental project tools
 
 Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
-Trust, Sheet gestures, Station routes, and Inbox row actions preview switches.
+Trust, Swipe actions, Station routes, and Inbox row actions preview switches.
 All six default off on each device; enabling
 Developer tools alone enables none of them. Disabling it withdraws previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
@@ -583,6 +583,11 @@ Registry-derived surfaces and checks intended to detect drift:
 - registry-completeness tests: every `AppConfig` field is either registered or
   explicitly listed as `internal` (e.g. `mcpUiFrameOrigin`), every device
   setting is either registered or explicitly grandfathered — CI fails on drift.
+
+`providerAllowanceReceipts` is a composite Station setting. The operator
+accepts the provider allowance notice per account on the engine account page,
+which saves that choice through `PUT /config/app`. The generic Settings editor
+does not expose this setting.
 
 Write path: **all writers go through the live route** — UI, and `station config
 set` when a Station is reachable (falling back to direct file write only with an

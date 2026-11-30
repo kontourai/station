@@ -1,6 +1,7 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { runtimeEventLoopLag } from '../../../telemetry/metrics.js';
+import { beginSyncWork, endSyncWork } from '../../../utils/sync-work-timing.js';
 import {
   EVENT_LOOP_STALL_REPORT_DELAY_MS,
   EVENT_LOOP_STALL_WARN_MS,
@@ -310,6 +311,7 @@ describe('runtime-health', () => {
       majorPageFaults: 41_250,
       rssMb: 1_210,
       heapUsedMb: 845,
+      topContributors: [],
       gcCount: 2,
       gcTotalMs: 66_005,
       gcMaxMs: 66_000,
@@ -324,6 +326,62 @@ describe('runtime-health', () => {
       'Event loop stalled',
       expect.objectContaining({ gcCount: 1, gcTotalMs: 7, cpuUserMs: 0 }),
     );
+  });
+
+  test('attributes a synthetic slow subsystem to its stall window', () => {
+    let tick: (() => void) | undefined;
+    const reports: Array<() => void> = [];
+    const logger = { debug: vi.fn(), warn: vi.fn() };
+    const histogram = {
+      enable: vi.fn(),
+      reset: vi.fn(),
+      max: 0,
+      percentile: () => 0,
+    };
+    startRuntimeEventLoopLagMonitoring({
+      timers: [],
+      logger,
+      delayHistogram: histogram,
+      scheduleInterval: (callback) => {
+        tick = callback;
+        return {} as NodeJS.Timeout;
+      },
+      scheduleReport: (report) => reports.push(report),
+      observeGc: () => {},
+      sampleResources: () => idleResources,
+      recordLag: () => {},
+    });
+
+    const quiet = beginSyncWork();
+    endSyncWork('synthetic.quiet', quiet);
+    tick?.();
+    expect(reports).toHaveLength(0);
+
+    const slow = beginSyncWork();
+    try {
+      while (performance.now() - slow < 20) {
+        // Simulate main-thread work. The histogram supplies the stall signal.
+      }
+    } finally {
+      endSyncWork('synthetic.slow', slow);
+    }
+    histogram.max = EVENT_LOOP_STALL_WARN_MS * 1e6;
+    tick?.();
+    const nextWindow = beginSyncWork();
+    endSyncWork('synthetic.next-window', nextWindow);
+    expect(reports).toHaveLength(1);
+    reports[0]();
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      'Event loop stalled',
+      expect.objectContaining({
+        topContributors: [
+          { subsystem: 'synthetic.slow', totalMs: expect.any(Number) },
+        ],
+      }),
+    );
+    expect(
+      logger.warn.mock.calls[0][1].topContributors[0].totalMs,
+    ).toBeGreaterThanOrEqual(20);
   });
 
   // Reaches the real process counters and the real `gc` performance entries,

@@ -286,6 +286,8 @@ export function useChatDockOverlays({
   return {
     importedSessionId,
     readerSurfaceIntent,
+    /** A session the URL or a caller named for Chat, not yet taken in. */
+    readerIntentPending: Boolean(incoming?.session),
     consumeChildIntent,
     setImportedSessionId,
     onOpenInboxSession,

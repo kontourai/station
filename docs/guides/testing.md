@@ -237,6 +237,8 @@ The syntax checker has deliberate limits: it recognizes the listed AST shapes, n
 
 ### Profiling
 
+UI-only captures accept `--trace=off`, `--trace=on`, or `--trace=retain-on-failure`; the default remains `retain-on-failure`. For example, use `npm run test:journeys:profile -- --ui-only --group=long-transcript-stream --samples=3 --trace=off` to measure without Playwright action snapshots. Ordinary E2E diagnostics are unchanged. Receipts record the effective Playwright trace mode and version, rather than echoing a requested environment setting. Summaries reject mixed trace modes for a journey; historical receipts without the mode remain `unknown`, not implicitly `off`. Compare matched workloads and instrumentation modes. A reduction caused by disabling profiler snapshots measures observer overhead, not an application improvement.
+
 Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-dirty` is an explicit diagnostic escape hatch; it cannot produce a clean-revision observation. The command uses the canonical isolated E2E lifecycle and writes a fresh `.kontourai/journey-profiles/<run>/` directory. Never reuse a summary from another revision or hardware/build mode as current evidence.
 
 The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, multiline reply typing and clearing over a 400-turn transcript, and desktop files/task-context/editor navigation beside usable chat. Home navigation and subsequent composer typing have separate profiles; the navigation phase is unchanged. Reply typing retains the existing frame-by-frame transcript-bottom and composer-seam assertions, 4x CPU throttle, video, and layout tracing. Do not compare that workload directly with unthrottled Home typing. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
@@ -3262,6 +3264,16 @@ Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
+
+`tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
+at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
+`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+cases require actual local Arial. A host without that font skips them; those
+skips establish no font qualification. Windows qualification requires all six
+cases to execute without skips. Closed-sheet Home geometry, draft/focus,
+mobile touch targets and model-picker opening/closing are checked before and
+after the real DM Sans font loads; this does not establish model persistence,
+physical-phone behavior, field CLS or input-to-paint latency.
 
 ### Lane-scoping greps must cover routes AND labels
 

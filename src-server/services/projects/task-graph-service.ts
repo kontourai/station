@@ -2296,6 +2296,20 @@ export class TaskGraphService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  taskBoundConversationIds(): ReadonlySet<string> {
+    const { tasks, workChats, links, dispatches } = this.readStore();
+    const ids = new Set(dispatches.map(({ sessionId }) => sessionId));
+    for (const task of tasks) if (task.sessionId) ids.add(task.sessionId);
+    for (const chat of workChats) if (chat.linked) ids.add(chat.conversationId);
+    for (const link of links) {
+      if (link.sourceType === 'task' && link.targetType === 'session')
+        ids.add(link.targetId);
+      if (link.targetType === 'task' && link.sourceType === 'session')
+        ids.add(link.sourceId);
+    }
+    return ids;
+  }
+
   /** Cache derived roots only after the owner has read and validated current bytes. */
   listWorkspaceRoots(): readonly string[] {
     const data = this.readStore();

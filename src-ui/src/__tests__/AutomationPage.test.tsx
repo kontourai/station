@@ -82,7 +82,11 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunsQuery: () => ({
     data: state.runs,
     isLoading: false,
+    isPending: false,
     isError: false,
+    error: null,
+    errorUpdatedAt: 0,
+    fetchStatus: 'idle',
     isFetchedAfterMount: state.fetched,
     refetch: vi.fn(),
   }),

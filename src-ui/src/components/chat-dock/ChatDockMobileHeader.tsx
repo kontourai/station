@@ -324,7 +324,13 @@ export function ChatDockMobileHeader({
             )}
           </span>
           {!inboxActive && agentIdentity && ' '}
+          {childTrail && currentChild && (
+            <span className="chat-dock__mobile-child-origin">
+              Subagent of {sessionTitle}
+            </span>
+          )}
           {!collapsedInbox &&
+            !(childTrail && currentChild) &&
             !inboxActive &&
             (agentIdentity || stationName) && (
               <span className="chat-dock__mobile-eyebrow">

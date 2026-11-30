@@ -294,11 +294,17 @@ export async function profileJourney(
         page,
         sourceRevision,
       );
+      const configuredTrace = info.project.use.trace;
       const profile = {
         version: 1,
         id,
         outcome: passed && observed ? 'passed' : 'failed',
         sourceRevision,
+        traceMode:
+          typeof configuredTrace === 'object'
+            ? configuredTrace.mode
+            : (configuredTrace ?? 'off'),
+        playwrightVersion: info.config.version,
         dirty: Boolean(
           execFileSync('git', ['status', '--porcelain'], {
             cwd: root,

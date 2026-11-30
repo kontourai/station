@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { installE2EMockedStationConnection } from './helpers/current-station-contract';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { STATUS_READY } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const runId = 'schedule:built-in:daily-report:log-1';
@@ -16,8 +19,26 @@ async function mockScheduleRunsApi(
 ) {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
-    await route.fallback();
+    await rejectUnexpectedFixtureRequest(route);
   });
+  await page.route('**/scheduler/**', rejectUnexpectedFixtureRequest);
+  await installE2EMockedStationConnection(page);
+  await page.route('**/api/system/status', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'application/json',
+          body: STATUS_READY,
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/scheduler/events', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'text/event-stream',
+          body: ': no scheduler events in this history fixture\n\n',
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
   const job = {
     name: 'daily-report',
     provider: 'built-in',
@@ -145,38 +166,84 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/automations');
 
-    await expect(
-      page.getByRole('heading', { name: 'Automations', exact: true, level: 1 }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
-    const row = page.getByTestId('job-row-daily-report');
-    // The list's own facts: the rule as a sentence, the next run, the run
-    // strip and the state word.
-    await expect(row).toContainText(/Every day at 9:00 AM/);
-    await expect(row).toContainText(/Next: /);
-    await expect(
-      row.getByRole('img', { name: 'One run: 1 worked' }),
-    ).toBeVisible();
-    await expect(row.locator('.automations-row__status')).toHaveText('Active');
+      await expect(
+        page.getByRole('heading', {
+          name: 'Automations',
+          exact: true,
+          level: 1,
+        }),
+      ).toBeVisible({
+        timeout: 15_000,
+      });
+      const row = page.getByTestId('job-row-daily-report');
+      // The list's own facts: the rule as a sentence, the next run, the run
+      // strip and the state word.
+      await expect(row).toContainText(/Every day at 9:00 AM/);
+      await expect(row).toContainText(/Next: /);
+      await expect(
+        row.getByRole('img', { name: 'One run: 1 worked' }),
+      ).toBeVisible();
+      await expect(row.locator('.automations-row__status')).toHaveText(
+        'Active',
+      );
 
-    // The name is a link to the automation's own page; Enter follows it.
-    const name = row.getByRole('link', { name: 'daily-report', exact: true });
-    await name.focus();
-    await name.press('Enter');
-    await expect(page).toHaveURL(/\/automations\/daily-report$/);
-    await expect(page.getByText('Generate the daily report')).toBeVisible();
-    const runs = page.getByRole('table');
-    await expect(runs).toBeVisible();
-    await runs.getByRole('button', { name: 'Output' }).click();
-    await expect(
-      page.getByRole('dialog', { name: 'daily-report — Run Output' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Daily report output from opaque run ref'),
-    ).toBeVisible();
+      // The name is a link to the automation's own page. It is reached by
+      // Tab, is at least 44px each way, and its centre hits the link itself.
+      const name = row.getByRole('link', { name: 'daily-report', exact: true });
+      for (
+        let step = 0;
+        step < 40 &&
+        !(await name.evaluate(
+          (link) => link === link.ownerDocument.activeElement,
+        ));
+        step += 1
+      ) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(name).toBeFocused();
+      const box = await name.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) throw new Error('Automation name link has no box');
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(
+        await name.evaluate((link) => {
+          const bounds = link.getBoundingClientRect();
+          const hit = link.ownerDocument.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return hit === link || (hit !== null && link.contains(hit));
+        }),
+      ).toBe(true);
+      // Enter follows it to the automation's page…
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/automations\/daily-report$/);
+      await expect(page.getByText('Generate the daily report')).toBeVisible();
+      // …and so does a pointer click at its centre, from the list again.
+      await page.goBack();
+      await expect(name).toBeVisible();
+      const again = await name.boundingBox();
+      if (!again) throw new Error('Automation name link has no box');
+      await page.mouse.click(
+        again.x + again.width / 2,
+        again.y + again.height / 2,
+      );
+      await expect(page).toHaveURL(/\/automations\/daily-report$/);
+      const runs = page.getByRole('table');
+      await expect(runs).toBeVisible();
+      await runs.getByRole('button', { name: 'Output' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'daily-report — Run Output' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Daily report output from opaque run ref'),
+      ).toBeVisible();
+    }
   });
 
   test('deep-links to the exact run and opens its output', async ({ page }) => {

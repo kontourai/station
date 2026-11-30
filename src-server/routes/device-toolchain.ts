@@ -174,6 +174,13 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
   const denied = { success: false, code: 'access-denied' } as const;
   const invalid = { success: false, code: 'invalid-request' } as const;
   const consentRequired = { success: false, code: 'consent-required' } as const;
+  // Installing a device tool is the operator's decision. Station's own agent
+  // callers resolve as the operator, so they are refused by caller class
+  // (the same predicate the plugin lifecycle routes use).
+  const personRequired = {
+    success: false,
+    code: 'person-approval-required',
+  } as const;
 
   const isOperator = (request: Request) =>
     deps.access.authorizeOperator(request);
@@ -332,6 +339,8 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, ['enabled', 'consent']);
     if (!body || typeof body.enabled !== 'boolean') return c.json(invalid, 400);
+    if (body.enabled && isNonPersonCaller(c.req.raw))
+      return c.json(personRequired, 403);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (!body.enabled) {
       await deps.service.disableHub();
@@ -409,6 +418,7 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     const body = await readJsonObject(c.req.raw, ['tool']);
     const tool = TOOLS.find((candidate) => candidate === body?.tool);
     if (!tool) return c.json(invalid, 400);
+    if (isNonPersonCaller(c.req.raw)) return c.json(personRequired, 403);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     try {
       deps.service.update(tool);

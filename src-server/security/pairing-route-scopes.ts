@@ -4583,6 +4583,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // tier, never weaker — locality changes redaction, not who may hit
     // the route.
     { method: 'GET', path: '/api/diagnostics/logs' },
+    { method: 'GET', path: '/api/diagnostics/storage' },
     // #4470: prepares an in-app troubleshooting conversation. It writes one
     // owner-only run under this Station's own cache and returns bounded,
     // redacted facts about this Station; it reads no other Station and
@@ -5772,6 +5773,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/config/app' },
     { method: 'GET', path: '/config/app/log-level' },
     { method: 'PUT', path: '/config/app/log-level' },
+    // The leaf also requires a current operator principal.
+    { method: 'GET', path: '/config/delegation-grants' },
+    { method: 'POST', path: '/config/delegation-grants' },
+    { method: 'DELETE', path: '/config/delegation-grants/:id' },
+    { method: 'GET', path: '/config/delegation-grants/sessions/:id' },
     { method: 'POST', path: '/config/first-run' },
     { method: 'POST', path: '/config/new-chat-default' },
     { method: 'GET', path: '/events' },

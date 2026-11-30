@@ -17,6 +17,7 @@ import {
   validateChatAttachment,
   validatePersistedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const STAGE_TTL_MS = 10 * 60 * 1000;
 const STAGE_ID_PREFIX = 'stage_';
@@ -101,7 +102,14 @@ export class AttachmentStagingService {
     // pending bytes never survive a process restart; retained records do not
     // rely on a later prepare/reconcile call to release capacity.
     this.cleanup();
-    this.#sweepTimer = setInterval(() => this.cleanup(), sweepIntervalMs);
+    this.#sweepTimer = setInterval(() => {
+      const startedAt = beginSyncWork();
+      try {
+        this.cleanup();
+      } finally {
+        endSyncWork('timer.attachment-stage-cleanup', startedAt);
+      }
+    }, sweepIntervalMs);
     this.#sweepTimer.unref?.();
   }
 

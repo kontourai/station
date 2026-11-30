@@ -66,6 +66,14 @@ import {
 // import cycle exists.
 import type { SessionReadScope } from './orchestration-service.js';
 
+// Binding reads name the one event they fold (#5739). An unnamed read replays
+// the whole Session and rediscovers every Session first; the attention list
+// runs these for each Session that is not at rest on every poll.
+const FLOW_BINDING_EVENTS = { eventMethods: ['flow.run-attached'] } as const;
+const WORKFLOW_BINDING_EVENTS = {
+  eventMethods: ['workflow.state-changed'],
+} as const;
+
 /**
  * Pull a shell command line out of a tool call's arguments. Connected runtimes
  * name the argument differently (`command`/`cmd`/`script`); returns null when
@@ -121,6 +129,7 @@ export interface FlowPolicySidecarDeps {
   readSession: (
     threadId: string,
     authority: SessionReadScope,
+    options?: { eventMethods: readonly string[] },
   ) => Promise<OrchestrationSessionDetail | null>;
   /** C7 stays on the service (`listAgentRuns` shares its helper). */
   runtimeKindFor: (provider: EngineId) => string;
@@ -265,7 +274,11 @@ export class FlowPolicySidecar {
   > {
     const flowRunService = this.deps.flowRunService();
     if (!flowRunService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
+    const detail = await this.deps.readSession(
+      threadId,
+      authority,
+      FLOW_BINDING_EVENTS,
+    );
     if (!detail) return null;
     const binding = resolveSessionFlowBinding(detail.events);
     if (!binding) return null;
@@ -294,7 +307,11 @@ export class FlowPolicySidecar {
   ): Promise<SessionBuilderRunView | null> {
     const sidecarService = this.deps.workflowSidecarService();
     if (!sidecarService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
+    const detail = await this.deps.readSession(
+      threadId,
+      authority,
+      WORKFLOW_BINDING_EVENTS,
+    );
     if (!detail) return null;
     const binding = resolveSessionWorkflowBinding(detail.events);
     // The binding's own cwd wins when Station recorded one: it is the
@@ -352,6 +369,7 @@ export class FlowPolicySidecar {
     const detail = await this.deps.readSession(
       threadId,
       INTERNAL_SESSION_READ_SCOPE,
+      FLOW_BINDING_EVENTS,
     );
     if (!detail) {
       throw new FlowRunNotFoundError(`Session not found: ${threadId}`);
@@ -608,7 +626,11 @@ export class FlowPolicySidecar {
   > {
     const sidecarService = this.deps.workflowSidecarService();
     if (!sidecarService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
+    const detail = await this.deps.readSession(
+      threadId,
+      authority,
+      WORKFLOW_BINDING_EVENTS,
+    );
     if (!detail) return null;
     const binding = resolveSessionWorkflowBinding(detail.events);
     if (!binding) return null;

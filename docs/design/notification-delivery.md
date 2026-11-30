@@ -52,8 +52,8 @@ stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
 Tap a notification to open its destination. **Mark done** clears a session
-failure from Needs attention. On phones with the **Sheet gestures** preview,
-drag the shared handle to resize the panel and swipe a row to reveal the
+failure from Needs attention. On phones, drag the shared handle to resize the
+panel; with the **Swipe actions** preview, swipe a row to reveal the
 available management actions. The row menu offers the same snooze choices and
 dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
 dismissals offer **Undo** before Station saves them.

@@ -14,14 +14,16 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
   useEngineActivityQuery,
+  useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { openExternalLink } from '../platform/openExternalLink';
 import { formatDuration } from '../utils/relativeTime';
@@ -79,6 +81,7 @@ export function EngineAccountOverview({
       engine={engine}
       scope={scope}
       canManage={canManage}
+      canChangeProviderAllowance={grant.kind === 'operator'}
       canLogin={canLogin}
       canReadActivity={canReadActivity}
     />
@@ -90,6 +93,7 @@ function AccountPage({
   engine,
   scope,
   canManage,
+  canChangeProviderAllowance,
   canLogin,
   canReadActivity,
 }: {
@@ -97,6 +101,7 @@ function AccountPage({
   engine: EngineAccountEngine;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   canManage: boolean;
+  canChangeProviderAllowance: boolean;
   canLogin: boolean;
   canReadActivity: boolean;
 }) {
@@ -137,6 +142,9 @@ function AccountPage({
     activityScope === 'account' ? ref : undefined,
   );
   const create = useCreateEngineAccountMutation(connectionId, scope);
+  const providerAllowanceMutation = useProviderAllowanceMutation(scope);
+  const allowance = account?.providerAllowance;
+  const allowanceNoticeId = useId();
   const refresh = () => {
     void accounts.refetch();
     if (canManage) void usage.refetch();
@@ -270,6 +278,46 @@ function AccountPage({
         aria-label="Account usage limits"
       >
         <h3>Allowance</h3>
+        {allowance && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-checked={allowance.enabled}
+                checked={allowance.enabled}
+                disabled={
+                  !canChangeProviderAllowance ||
+                  providerAllowanceMutation.isPending
+                }
+                aria-describedby={allowanceNoticeId}
+                onChange={(event) => {
+                  providerAllowanceMutation.mutate(
+                    {
+                      accountKey: allowance.accountKey,
+                      noticeRevision: event.target.checked
+                        ? allowance.noticeRevision
+                        : null,
+                    },
+                    {
+                      onSuccess: () => {
+                        void accounts.refetch();
+                        void usage.refetch();
+                      },
+                    },
+                  );
+                }}
+              />
+              Show allowance from {allowance.provider}
+            </label>
+            <p id={allowanceNoticeId}>{allowance.notice}</p>
+            {providerAllowanceMutation.isError && (
+              <p role="alert">
+                Provider allowance permission could not be saved.
+              </p>
+            )}
+          </>
+        )}
         {!canManage ? (
           <p>Limit access requires credential-management permission.</p>
         ) : usage.isLoading ? (
@@ -339,7 +387,7 @@ function AccountPage({
           </>
         ) : (
           <p>
-            Limits unavailable
+            Limits unknown
             {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
           </p>
         )}
@@ -450,6 +498,20 @@ function AccountLogin({
         void query.refetch();
       },
     });
+  const loginReconcile = useBackgroundStatusReconciliation({
+    active: allowed && (query.isError || Boolean(failure)),
+    resetKey: `${connectionId}:${account.ref ?? 'default'}:${query.isError ? 'err' : failure}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [3_000, 6_000],
+    check: async () => {
+      const result = await query.refetch();
+      if (!result.isError) {
+        setFailure('');
+        return 'settled';
+      }
+      return 'pending';
+    },
+  });
   if (!allowed && account.ref === null && account.authState === 'authenticated')
     return null;
   if (!allowed)
@@ -463,8 +525,13 @@ function AccountLogin({
   if (query.isError)
     return (
       <div role="alert">
-        Sign-in status unavailable.{' '}
-        <Button onClick={() => void query.refetch()}>Check status</Button>
+        Sign-in status unavailable.
+        {loginReconcile.exhausted ? (
+          <>
+            {' '}
+            <Button onClick={() => void query.refetch()}>Check status</Button>
+          </>
+        ) : null}
       </div>
     );
   if (active)
@@ -472,15 +539,20 @@ function AccountLogin({
       <div className="engine-account-overview__login" aria-live="polite">
         {failure && (
           <p role="alert">
-            {failure}{' '}
-            <Button
-              onClick={() => {
-                setFailure('');
-                void query.refetch();
-              }}
-            >
-              Check status
-            </Button>
+            {failure}
+            {loginReconcile.exhausted ? (
+              <>
+                {' '}
+                <Button
+                  onClick={() => {
+                    setFailure('');
+                    void query.refetch();
+                  }}
+                >
+                  Check status
+                </Button>
+              </>
+            ) : null}
           </p>
         )}
         <ResponsiveSurfaceActions className="engine-account-overview__login-actions">
@@ -565,15 +637,20 @@ function AccountLogin({
     <div>
       {failure && (
         <p role="alert">
-          {failure}{' '}
-          <Button
-            onClick={() => {
-              setFailure('');
-              void query.refetch();
-            }}
-          >
-            Check status
-          </Button>
+          {failure}
+          {loginReconcile.exhausted ? (
+            <>
+              {' '}
+              <Button
+                onClick={() => {
+                  setFailure('');
+                  void query.refetch();
+                }}
+              >
+                Check status
+              </Button>
+            </>
+          ) : null}
         </p>
       )}
       {login?.phase === 'failed' && <p role="alert">{login.reason}</p>}

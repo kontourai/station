@@ -9,7 +9,13 @@ import {
 } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  describeReadFailure,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
 import { runMoment } from './AutomationFacts';
 import {
@@ -157,16 +163,31 @@ export function AutomationRunsSection({
   // A file-output or monitor automation has no chat to open: its log is the
   // run table, which also shows each run's output.
   const plainLog = !(job.target || job.projectId) || Boolean(job.monitor);
-  const waiting = rows.length === 0 && !query.isFetchedAfterMount;
+  // A read that failed stays a failure while it is retried (the card does not
+  // flicker to a skeleton), and neither it nor a read still on the wire is
+  // ever said as "hasn't run yet": only a read that answered empty is.
+  const retained = useRetainedReadFailure(query);
+  const failure =
+    retained ??
+    (query.error
+      ? { error: query.error, retrying: query.fetchStatus !== 'idle' }
+      : null);
+  const waiting =
+    rows.length === 0 && (query.isPending || !query.isFetchedAfterMount);
 
   let body: React.ReactNode;
-  if (query.isError && rows.length === 0)
+  if (failure && rows.length === 0)
     body = (
       <ErrorState
         variant="compact"
-        title="Station couldn't read this automation's runs"
+        title="Run history unavailable"
+        description={describeReadFailure(failure.error)}
         action={
-          <Button size="sm" onClick={() => void query.refetch()}>
+          <Button
+            size="sm"
+            pending={failure.retrying}
+            onClick={() => void query.refetch()}
+          >
             Retry
           </Button>
         }

@@ -28,14 +28,27 @@ describe('connectionIndicatorState', () => {
   });
 
   it.each([
-    'unreachable',
-    'timeout',
     'undetermined',
     'unsupported-capability-version',
     'origin-not-allowed',
   ] as const)('leaves an ordinary %s failure as a plain error', (reason) => {
     expect(connectionIndicatorState({ status: 'error', reason })).toBe('error');
   });
+
+  it.each(['timeout', 'unreachable'] as const)(
+    'shows reconnecting until %s is sustained',
+    (reason) => {
+      expect(
+        connectionIndicatorState({ status: 'error', reason, failureStreak: 1 }),
+      ).toBe('connecting');
+      expect(
+        connectionIndicatorState({ status: 'error', reason, failureStreak: 2 }),
+      ).toBe('connecting');
+      expect(
+        connectionIndicatorState({ status: 'error', reason, failureStreak: 3 }),
+      ).toBe('error');
+    },
+  );
 
   // station#4512 — the host answered but its identity changed underneath the
   // connection. No amount of retrying fixes this, so it gets its own state

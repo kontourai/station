@@ -874,6 +874,7 @@ export const ACPStatus = {
   AVAILABLE: 'available',
   UNAVAILABLE: 'unavailable',
   PROBING: 'probing',
+  SLOW: 'slow',
 } as const;
 
 export type ACPStatusValue = (typeof ACPStatus)[keyof typeof ACPStatus];

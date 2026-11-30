@@ -394,7 +394,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // The conversation routes read as the session's owner.
   list_conversations: {
     ...SELF_READ,
-    routes: [get('/agents/:slug/conversations')],
+    routes: [
+      get('/agents/:slug/conversations'),
+      get('/api/conversations/work-state'),
+    ],
   },
   get_conversation_messages: {
     ...SELF_READ,
@@ -789,6 +792,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   },
   // #4470: pure troubleshooting helpers. They answer from the tool (the
   // bundled playbook; a redacted, bounded issue-form link) and call nothing.
+  storage_report: {
+    ...OPERATOR_READ,
+    routes: [get('/api/diagnostics/storage')],
+  },
   get_troubleshoot_playbook: { ...READ, routes: [] },
   draft_troubleshoot_report: { ...READ, routes: [] },
   list_engine_setup: { ...SELF_READ, routes: [get('/acp/setup')] },
@@ -1474,7 +1481,7 @@ const REFUSAL_MESSAGES: Record<StationControlRefusalCode, string> = {
   station_control_route_unmapped:
     'No station-control tool reaches this Station route, so Station refuses it for internal callers.',
   station_control_posture_not_allowed:
-    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode, else the Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
+    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode; a new delegated task starts at your own chat's approval level, and any other new Session at its Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
   // The copy when the reason is not known (the spawn-side recheck, whose
   // refusal crosses the dispatch as a code only).
   station_control_network_restricted:
@@ -2229,6 +2236,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'read_logs',
     'read_monitoring_events',
     'get_troubleshoot_playbook',
+    'storage_report',
     'draft_troubleshoot_report',
     'navigate_to',
     'list_projects',

@@ -166,6 +166,7 @@ function isPortableDraftShortcut(event: {
 interface ChatInputAreaProps {
   activity?: React.ReactNode;
   activityRef?: React.Ref<HTMLDivElement>;
+  layoutReservationRef?: React.RefObject<(() => void) | null>;
   /**
    * The context-window meter for the chat on screen, shown beside the model
    * picker it measures. It moved here from the dock header, which is for the
@@ -644,6 +645,7 @@ export function ChatInputArea({
   childReply,
   activity,
   activityRef,
+  layoutReservationRef,
   contextMeter,
   sessionId,
   activeConversationId,
@@ -883,6 +885,15 @@ export function ChatInputArea({
     submission && submission.sessionId === sessionId
       ? submission.mode
       : undefined;
+  const activeSubmission = pendingFollowUp ? submission : null;
+  const [slowSubmission, setSlowSubmission] = useState<typeof submission>(null);
+  useEffect(() => {
+    if (!activeSubmission) return;
+    const timer = setTimeout(() => setSlowSubmission(activeSubmission), 15_000);
+    return () => clearTimeout(timer);
+  }, [activeSubmission]);
+  const submissionIsSlow =
+    activeSubmission !== null && activeSubmission === slowSubmission;
   // Send while a file is still uploading: the send waits for the upload and
   // goes by itself once every file is staged, never without its files. An
   // upload that fails (or is stopped or removed) drops the wait; its chip
@@ -1307,6 +1318,17 @@ export function ChatInputArea({
     // A burst of observer callbacks (and the keystroke) measures once a frame.
     let frame = 0;
     let disposed = false;
+    const placeNow = () => {
+      if (body?.classList.contains('chat-dock__body'))
+        placeStatusRow(body, root);
+    };
+    const flushReserve = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      placeNow();
+      reserve();
+    };
+    if (layoutReservationRef) layoutReservationRef.current = flushReserve;
     const scheduleReserve = () => {
       if (frame || disposed) return;
       frame = requestAnimationFrame(() => {
@@ -1320,6 +1342,8 @@ export function ChatInputArea({
       if (frame) cancelAnimationFrame(frame);
       if (scheduleReserveRef.current === scheduleReserve)
         scheduleReserveRef.current = null;
+      if (layoutReservationRef?.current === flushReserve)
+        layoutReservationRef.current = null;
       // The attribute restyles the transcript and banner through
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
@@ -1337,10 +1361,6 @@ export function ChatInputArea({
     // A card that appears, or grows from nothing, above the composer takes
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
-    const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
-        placeStatusRow(body, root);
-    };
     const observer = new ResizeObserver(() => {
       placeNow();
       scheduleReserve();
@@ -1389,7 +1409,7 @@ export function ChatInputArea({
       mutations.disconnect();
       cleanup();
     };
-  }, [dockHeight, textareaRef]);
+  }, [dockHeight, layoutReservationRef, textareaRef]);
 
   // Per keystroke (and per row that changes what the composer needs): the
   // textarea's own auto-height, then one coalesced reservation.
@@ -1635,9 +1655,15 @@ export function ChatInputArea({
                 {attachmentNotice}
               </div>
             )}
-          {(pendingFollowUp === 'queue' || pendingFollowUp === 'steer') && (
+          {(submissionIsSlow ||
+            pendingFollowUp === 'queue' ||
+            pendingFollowUp === 'steer') && (
             <div className="chat-input__attachment-notice" role="status">
-              {pendingFollowUp === 'steer' ? 'Sending steer…' : 'Queueing…'}
+              {submissionIsSlow
+                ? 'Still submitting…'
+                : pendingFollowUp === 'steer'
+                  ? 'Sending steer…'
+                  : 'Queueing…'}
             </div>
           )}
           {sendFailureNotice && (

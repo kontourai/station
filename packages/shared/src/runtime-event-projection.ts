@@ -22,6 +22,7 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
+import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
   type ConversationMessage,
@@ -1841,7 +1842,10 @@ function createRuntimeMessageProjection(
         // A late one names no turns it hid; its marker is all there is.
         const late = sessionRewoundLateMarker(ev);
         if (late) holdOrPushMarker(ev, late);
-        if (ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE)
+        if (
+          ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE ||
+          ev.code === PARALLEL_WRITER_WARNING_CODE
+        )
           holdOrPushMarker(ev, {
             betweenTurns: ev.message,
             duringTurn: ev.message,

@@ -24,10 +24,7 @@ import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
 import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
-import {
-  useResponsiveSheetGesture,
-  useSheetGesturesPreview,
-} from './useResponsiveSheetGesture';
+import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -79,7 +76,7 @@ export interface ResponsiveDialogSurfaceProps {
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
-   * The shared phone-sheet drag handle (Sheet gestures device preview). On by
+   * The shared phone-sheet drag handle. On by
    * default; `false` for a consumer that owns its own grab gesture, so the
    * sheet never carries two.
    */
@@ -272,19 +269,13 @@ export function ResponsiveDialogSurface({
 
   onCloseRef.current = onClose;
 
-  // Drag the sheet up to expand it, down to close it (Sheet gestures device
-  // preview). Only a dismissible, ordinary dialog on a phone: an alertdialog
-  // asks for a decision a stray swipe must not make for the user. A consumer
-  // with its own grab gesture opts out.
-  const sheetGestures = useSheetGesturesPreview();
+  // Drag the sheet up to expand it, down to close it. Only a dismissible,
+  // ordinary dialog on a phone: an alertdialog asks for a decision a stray
+  // swipe must not make for the user. A consumer with its own grab gesture
+  // opts out.
   const sheetHandle = useResponsiveSheetGesture({
     enabled:
-      sheetGesture &&
-      sheetGestures &&
-      isMobile &&
-      open &&
-      dismissible &&
-      role === 'dialog',
+      sheetGesture && isMobile && open && dismissible && role === 'dialog',
     overlayRef,
     panelRef,
     onDismiss: () => onCloseRef.current(),

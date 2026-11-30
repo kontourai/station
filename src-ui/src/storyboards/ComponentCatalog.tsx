@@ -7,6 +7,7 @@ import '../index.css';
 import '../tailwind.css';
 import './component-catalog.css';
 import { ActionRowStory, SettingsControlStory } from './ControlsStories';
+import { EditNameStory } from './DialogStory';
 
 const sources = Object.keys(
   import.meta.glob(
@@ -56,6 +57,14 @@ const stories = [
       '../components/Toggle.tsx',
       '../components/IconButton.tsx',
       '../components/ProvenanceBadge.tsx',
+    ],
+  },
+  {
+    id: 'dialogs',
+    title: 'Dialogs',
+    files: [
+      '../components/Dialog.tsx',
+      '../components/ResponsiveDialogSurface.tsx',
     ],
   },
   {
@@ -172,6 +181,10 @@ function Catalog() {
         <section id="settings-controls">
           <h2>Settings controls</h2>
           <SettingsControlStory />
+        </section>
+        <section id="dialogs">
+          <h2>Dialogs</h2>
+          <EditNameStory />
         </section>
         <section id="states">
           <h2>Empty, error and loading states</h2>

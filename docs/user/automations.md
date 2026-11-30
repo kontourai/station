@@ -168,6 +168,15 @@ continuation create a card. Nothing is created unless you confirm it, so
 read each card before confirming. The fix is tracked in
 [#4882](https://github.com/kontourai/station/issues/4882).
 
+## Run history
+
+An automation's name in the list is a link to its page, where the **Runs**
+card holds its history. With the keyboard, focus the name and press Enter. While
+Station reads the history, the card shows a loading indicator. If the read
+fails, it says **Run history unavailable**; choose **Retry**. This retries the
+history read in place; it does not run the automation again. **Hasn’t run yet**
+means the read succeeded but found no runs.
+
 ## Failures, missed runs and turning off
 
 - A run that fails is listed as failed and notifies you. The notice is generic;

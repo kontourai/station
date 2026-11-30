@@ -256,12 +256,24 @@ export function queryTranscriptMessage(
   };
 }
 
+const SESSION_OWNER_VALUE = "json_extract(payload, '$.metadata.userId')";
+const SESSION_OWNER_FROM_SQL = `FROM orchestration_events
+         WHERE thread_id = ?1
+           AND json_valid(payload)
+           AND ${SESSION_OWNER_VALUE} IS NOT NULL
+           AND json_type(payload, '$.metadata.userId') = 'text'
+           AND method IN ('session.started', 'session.configured')
+         ORDER BY created_at DESC, sequence DESC
+         LIMIT 1`;
+
+export const SESSION_OWNER_SQL = `SELECT ${SESSION_OWNER_VALUE} ${SESSION_OWNER_FROM_SQL}`;
+
 export function querySessionOwner(
   db: TranscriptQueryDatabase,
   threadId: string,
   bounded = false,
 ): string | undefined {
-  const owner = "json_extract(payload, '$.metadata.userId')";
+  const owner = SESSION_OWNER_VALUE;
   const selected = bounded
     ? `CASE WHEN length(CAST(${owner} AS BLOB)) <= 256 THEN ${owner} END`
     : owner;
@@ -270,15 +282,7 @@ export function querySessionOwner(
     : '';
   const row = db
     .prepare(
-      `SELECT ${selected} AS user_id${overflow}
-         FROM orchestration_events
-         WHERE thread_id = ?
-           AND json_valid(payload)
-           AND json_extract(payload, '$.metadata.userId') IS NOT NULL
-           AND json_type(payload, '$.metadata.userId') = 'text'
-           AND method IN ('session.started', 'session.configured')
-         ORDER BY created_at DESC, sequence DESC
-         LIMIT 1`,
+      `SELECT ${selected} AS user_id${overflow} ${SESSION_OWNER_FROM_SQL}`,
     )
     .get(threadId) as { user_id?: unknown; oversized?: number } | undefined;
   if (bounded && row?.oversized)
