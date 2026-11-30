@@ -57,7 +57,10 @@ import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
 } from '../orchestration/conversation-acknowledgement-store.js';
-import { collectOpenRequests } from '../orchestration/open-requests.js';
+import {
+  collectOpenRequests,
+  OPEN_REQUEST_EVENT_METHODS,
+} from '../orchestration/open-requests.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import {
   attentionRequestReference,
@@ -88,8 +91,12 @@ import type { ProposedChangeService } from './proposed-change-service.js';
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
 
-/** Bound the cost of readSessionFlowRun (it replays session events) across reads. */
+/** Bound the cost of readSessionFlowRun (it reads session events) across reads. */
 const FLOW_RUN_CACHE_TTL_MS = 5_000;
+
+const OPEN_REQUEST_EVENTS = {
+  eventMethods: OPEN_REQUEST_EVENT_METHODS,
+} as const;
 
 /** See `AttentionProjectionService.gateReviewCache` (#2064 review LOW-4). */
 const GATE_REVIEW_CACHE_TTL_MS = 5_000;
@@ -157,7 +164,7 @@ export class AttentionProjectionService {
 
   /**
    * Bound the cost of resolving the thread's currently-open `request.opened`
-   * events (archive#1185) — `readSession` replays session events, same
+   * events (archive#1185) — `readSession` reads session events, same
    * rationale as `flowRunCache` above. Caches every still-open request on
    * the thread (keyed by `requestId`), not just the latest one, because both
    * `projectLifecycle` (wants the latest) and `projectApproval` (wants one
@@ -649,7 +656,7 @@ export class AttentionProjectionService {
 
   /**
    * Flow gate outcomes, scanned only for Flow-bound sessions that have not
-   * stopped (readSessionFlowRun replays session events, so the scan is
+   * stopped (readSessionFlowRun reads session events, so the scan is
    * bounded and its bindings are cached for FLOW_RUN_CACHE_TTL_MS across
    * reads). "Stopped" is the contract-derived
    * `isSessionLifecycleStateStopped` — completed/failed/canceled, the states
@@ -760,9 +767,12 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
   ): Promise<Map<string, RequestOpenedEvent>> {
     try {
+      // #5739: only the methods `collectOpenRequests` folds. A full read
+      // replays the whole Session for every listed Session on every poll.
       const detail = await this.orchestrationService.readSession(
         threadId,
         authority,
+        OPEN_REQUEST_EVENTS,
       );
       // Every open request regardless of `requestType`: this projection
       // presents both `needs_input` and `review_pending` items, so it wants

@@ -4339,8 +4339,8 @@ export class OrchestrationService {
         this.projectAndPublishEvent(event);
       },
       // The SERVICE forwarder: keeps the T9 latch in the composed path.
-      readSession: (threadId, authority) =>
-        this.readSession(threadId, authority),
+      readSession: (threadId, authority, options) =>
+        this.readSession(threadId, authority, options),
       runtimeKindFor: (provider) => this.runtimeKindFor(provider),
       engineExecutionForAdapter: (adapter) =>
         engineExecutionForAdapter(adapter),
