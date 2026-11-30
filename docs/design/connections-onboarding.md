@@ -598,7 +598,10 @@ and Station checks again on its own. With installed engines and none signed in,
 **Start** reads **Sign in and start**: it opens that sheet, keeps the message in the
 field, and sends it on that engine once it can run. The hint under the field says
 Station will record that engine as the default for new chats, only when none is
-stored. **Use** on an engine whose sign-in Station cannot check starts with it
+stored. The held message is sent only to the connection, Station and account it
+was asked for; otherwise it stays in the field with the reason. The default is
+recorded for the engine signed in to, not for whichever verified engine comes first.
+**Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
 
 **A row never claims more than Station verified.** **Signed in** appears only

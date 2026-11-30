@@ -814,7 +814,16 @@ With engines installed but none signed in, **Start** reads **Sign in and start**
 It opens that engine's sign-in, keeps your message in the field while you sign
 in, and sends it on that engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
-already has one. **Use** on an engine whose sign-in Station cannot check starts
+already has one. The message is sent only to what you asked for: if, once you are
+signed in, that engine is on a different connection or Station, or chats on it run
+on a saved account rather than the one you signed in, the message stays in the
+field and Station says why. Closing the sheet, however it closes, stops the
+sign-in it started. For Claude Code the sheet also asks for the code Claude's
+sign-in page shows after you approve: paste it in the masked field and choose
+**Finish sign-in**. The code goes only to Claude's own sign-in on that computer
+and is never kept with your message. A connection that keeps its sign-in in a
+folder of its own is not signed in from here, and the sheet says so instead of
+offering a command that would sign in another account. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
