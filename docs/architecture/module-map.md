@@ -3041,9 +3041,17 @@ the Adapter for `getPrerequisites({ detectOnly: true })`: the program is found o
 the path and the sign-in is read from files, and no `--version`, sign-in status
 command, SDK query or model-catalogue read runs. The catalogue then says its
 models were not listed, instead of claiming none exist. The system status route
-applies the same rule to the engine readiness and prerequisite reads, the
-account and sign-in-profile reads and the quota read refuse to start a turned-off
-engine, and boot warms Claude Code's probe only when it is added and turned on.
+applies the same rule to the engine readiness and prerequisite reads, passing
+each saved command engine's registration and effective switch
+(`mayStartConnection`) so one saved after a failed first add is not run. The
+inspector checks registry identity before it asks a Station-signed-in command
+engine for its sign-in rows. The account, sign-in-profile, saved-profile and ACP
+sign-in-panel reads and the quota read refuse to start a turned-off or
+unregistered engine and answer from its credential files, the Station vault or
+what was last recorded (a turned-off Codex reads `auth.json`). The connection
+save path reads the connection without inspection, so turning one off starts
+nothing before or after the save. Boot warms Claude Code's probe only when it
+is added and turned on.
 Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
 `detectOnly`.
 Public connection identity is mapped at the composition Seam from the Adapter's
