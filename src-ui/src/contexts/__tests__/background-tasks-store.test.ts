@@ -1499,6 +1499,205 @@ describe('reconcileBackgroundTasksSnapshot', () => {
       });
     });
 
+    // The summary now names the terminal fact's turn and the running turn
+    // (`lastTurnTerminalTurnId`, `activeTurnId`). With identity present it
+    // orders, never a timestamp; without it (an older host) time is the
+    // fallback, as the table above covers.
+    describe('a summary that carries turn identity', () => {
+      const identified = (
+        status: 'completed' | 'cancelled' | 'failed',
+        cutOff: boolean,
+        endedAt: string | undefined,
+        turnId: string,
+        invocationId?: string,
+      ) => {
+        const base = summaryFor(status, cutOff, endedAt);
+        return payload([
+          {
+            ...base.sessions[0]!,
+            lastTurnTerminalTurnId: turnId,
+            ...(invocationId
+              ? { lastTurnTerminalInvocationId: invocationId }
+              : {}),
+          },
+        ]);
+      };
+      const runningWith = (turnId: string, invocationId?: string) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            activeTurnId: turnId,
+            ...(invocationId ? { activeInvocationId: invocationId } : {}),
+          },
+        ]);
+      const cutOffA = () =>
+        live(
+          live(opened(), 'turn.started', {
+            turnId: 'a',
+            invocationId: 'inv-a',
+            prompt: 'go',
+          }),
+          'turn.completed',
+          {
+            turnId: 'a',
+            invocationId: 'inv-a',
+            finishReason: 'max-tokens',
+          },
+          '2026-07-29T00:10:00.000Z',
+        );
+
+      // Re-check 6, counterexample 1: a host clock that stepped backward
+      // stamps B's whole reply no later than A's cut-off. Identity says B is
+      // the later turn.
+      test.each([
+        ['earlier', '2026-07-29T00:08:00.000Z'],
+        ['equal', '2026-07-29T00:10:00.000Z'],
+      ])(
+        'a later turn’s whole reply at an %s end time replaces the previous turn’s Cut off',
+        (_name, endedAt) => {
+          const before = cutOffA();
+          expect(label(before.entries[THREAD]!)).toBe('Cut off');
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            identified('completed', false, endedAt, 'b', 'inv-b'),
+          );
+          expect(label(after.entries[THREAD]!)).toBe('Run finished');
+          expect(after.entries[THREAD]).toMatchObject({
+            turnId: 'b',
+            invocationId: 'inv-b',
+            endedAt: Date.parse(endedAt),
+          });
+        },
+      );
+
+      // Re-check 6, counterexample 2: the snapshot is taken while B runs. The
+      // card reopens waiting on B, so B's live completion settles it.
+      test('a snapshot taken during the next turn reopens the card waiting on that turn, so its live completion settles it', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          cutOffA(),
+          runningWith('b', 'inv-b'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+          invocationId: 'inv-b',
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        // A's delayed completion is still not the card's.
+        const stale = live(state, 'turn.completed', {
+          turnId: 'a',
+          invocationId: 'inv-a',
+          finishReason: 'stop',
+        });
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = live(
+          state,
+          'turn.completed',
+          { turnId: 'b', invocationId: 'inv-b', finishReason: 'max-tokens' },
+          '2026-07-29T00:12:00.000Z',
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Cut off');
+      });
+
+      test('a snapshot without an active identity (an older host) reopens the card with none, so a live completion still settles it', () => {
+        const [row] = runningWith('b').sessions;
+        const { activeTurnId: _named, ...older } = row!;
+        let state = reconcileBackgroundTasksSnapshot(
+          cutOffA(),
+          payload([older]),
+        );
+        expect(state.entries[THREAD]).toMatchObject({ state: 'running' });
+        expect(state.entries[THREAD]?.turnId).toBeUndefined();
+        state = live(
+          state,
+          'turn.completed',
+          { turnId: 'b', finishReason: 'stop' },
+          '2026-07-29T00:12:00.000Z',
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      test('a running card learns the turn the host says is running', () => {
+        const waitingOnA = live(opened(), 'turn.started', {
+          turnId: 'a',
+          prompt: 'go',
+        });
+        const state = reconcileBackgroundTasksSnapshot(
+          waitingOnA,
+          runningWith('b'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+        });
+      });
+
+      test('a same-turn whole summary corrects the card’s cut-off, and a same-turn cut-off summary sets it', () => {
+        const cut = cutOffA();
+        const whole = reconcileBackgroundTasksSnapshot(
+          cut,
+          identified('completed', false, undefined, 'a', 'inv-a'),
+        );
+        expect(label(whole.entries[THREAD]!)).toBe('Run finished');
+        const wholeCard = live(
+          live(opened(), 'turn.started', { turnId: 'a', prompt: 'go' }),
+          'turn.completed',
+          { turnId: 'a', finishReason: 'stop' },
+        );
+        const set = reconcileBackgroundTasksSnapshot(
+          wholeCard,
+          identified('completed', true, undefined, 'a'),
+        );
+        expect(label(set.entries[THREAD]!)).toBe('Cut off');
+      });
+
+      // Prior card state x incoming fact x identity. The card waits on t1;
+      // `t1` is the same turn, `t2` a later one. Time plays no part: the
+      // fact is dated EARLIER than the card's end in every row.
+      const PRIORS_ID = ['completed', 'completed cut off', 'failed', 'stopped'];
+      const FACTS_ID = {
+        'completed whole': ['completed', false, 'Run finished'],
+        'completed cut off': ['completed', true, 'Cut off'],
+        stopped: ['cancelled', false, 'Stopped'],
+        failed: ['failed', false, 'Failed'],
+      } as const;
+      const idCases = PRIORS_ID.flatMap((prior) =>
+        Object.keys(FACTS_ID).flatMap((fact) =>
+          (['t1', 't2'] as const).map((turn) => [prior, fact, turn] as const),
+        ),
+      );
+      test.each(idCases)(
+        '%s card + %s summary for %s, dated before the card’s end',
+        (prior, fact, turn) => {
+          const [status, cutOff, factLabel] =
+            FACTS_ID[fact as keyof typeof FACTS_ID];
+          const before = PRIORS[prior]!();
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            identified(status, cutOff, '2026-07-29T00:01:00.000Z', turn),
+          );
+          // The host's account of the same turn corrects the card; a different
+          // (later) turn replaces it. Either way the fact's label wins.
+          expect(label(after.entries[THREAD]!)).toBe(factLabel);
+          expect(after.entries[THREAD]?.turnId).toBe(turn);
+        },
+      );
+
+      test('a running prior card + a summary naming the terminal turn settles with that identity', () => {
+        const after = reconcileBackgroundTasksSnapshot(
+          PRIORS.running!(),
+          identified('completed', true, '2026-07-29T00:01:00.000Z', 't1'),
+        );
+        expect(label(after.entries[THREAD]!)).toBe('Cut off');
+        expect(after.entries[THREAD]?.turnId).toBe('t1');
+      });
+    });
+
     describe('the re-check 3 probe sequences', () => {
       test('a cut-off completion after a failure seen on an earlier reconnect replaces the failed card', () => {
         let state = live(

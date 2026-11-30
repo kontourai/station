@@ -190,4 +190,106 @@ describe('the summary reads its cut-off and its end time from one terminal fact'
       '2026-11-10T10:00:04.000Z',
     );
   });
+
+  // Re-check 6, counterexample 1 (server half): a host clock that steps
+  // backward. Turn B's whole reply is stamped EARLIER than turn A's output-limit
+  // completion; the summary must say B is the terminal fact, by identity, so a
+  // client does not have to compare the two clocks.
+  test('a later turn recorded with an earlier clock is still the terminal fact, and the summary names it', () => {
+    append(0, {
+      method: 'session.started',
+      sessionId: THREAD,
+      metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+    });
+    append(5, {
+      method: 'turn.started',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      prompt: 'first',
+    });
+    append(6, {
+      method: 'turn.completed',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      finishReason: 'max-tokens',
+    });
+    // The clock steps backward: B starts and ends before A's recorded end.
+    append(2, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      prompt: 'second',
+    });
+    append(3, {
+      method: 'turn.completed',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      finishReason: 'stop',
+    });
+    const result = summary();
+    expect(result).not.toHaveProperty('lastTurnCutOff');
+    expect(result).toMatchObject({
+      lastTurnTerminalTurnId: 'turn-b',
+      lastTurnTerminalInvocationId: 'inv-b',
+    });
+    expect(result).not.toHaveProperty('activeTurnId');
+    expect(result.childWork?.asChild).toMatchObject({
+      status: 'completed',
+      endedAt: '2026-11-10T10:00:03.000Z',
+    });
+  });
+
+  test('the terminal identity and the cut-off come from the one terminal fact, and the running turn is named only while it runs', () => {
+    append(0, {
+      method: 'session.started',
+      sessionId: THREAD,
+      metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+    });
+    append(1, {
+      method: 'turn.started',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      prompt: 'first',
+    });
+    append(2, {
+      method: 'turn.completed',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      finishReason: 'max-tokens',
+    });
+    let result = summary();
+    expect(result).toMatchObject({
+      lastTurnCutOff: 'max-tokens',
+      lastTurnTerminalTurnId: 'turn-a',
+      lastTurnTerminalInvocationId: 'inv-a',
+    });
+    expect(result).not.toHaveProperty('activeTurnId');
+    // The next turn starts: it is the running turn, and no turn is terminal
+    // for it yet.
+    append(3, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      prompt: 'second',
+    });
+    result = summary();
+    expect(result).toMatchObject({
+      activeTurnId: 'turn-b',
+      activeInvocationId: 'inv-b',
+    });
+    expect(result).not.toHaveProperty('lastTurnTerminalTurnId');
+    expect(result).not.toHaveProperty('lastTurnCutOff');
+  });
+
+  test('a host session with no turn reports no identity', () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    const result = summary();
+    for (const key of [
+      'lastTurnTerminalTurnId',
+      'lastTurnTerminalInvocationId',
+      'activeTurnId',
+      'activeInvocationId',
+    ])
+      expect(result).not.toHaveProperty(key);
+  });
 });

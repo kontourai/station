@@ -953,6 +953,17 @@ carries only `completed`, `interrupted` or `failed` (Codex) and `completed`,
 `failed` or `cancelled` (Muse Code), and a context overflow arrives as a
 failed turn, so their cut-off replies still read "Done".
 
+The summary also names the turns its outcome and its liveness describe, so a
+client orders by identity and never by timestamp (a host clock can step
+backward). `lastTurnTerminalTurnId` and `lastTurnTerminalInvocationId` are the
+turn and invocation of the latest turn's own terminal fact, the one fact
+`lastTurnCutOff` and the delegate child's `endedAt` come from; a process-level
+error that names no turn is not it. `activeTurnId` and `activeInvocationId` name
+the running turn by the lifecycle's anchor, and are present only while a turn is
+open. All four are optional and absent on older hosts, whose clients fall back to
+time; `summaryTerminalIdentity`, `summaryActiveIdentity` and `sameTurnIdentity`
+in `@kontourai/station-contracts/orchestration` read them.
+
 `ConnectionRecoveryProjection.outcomeReason` says why a usage-limit stop did
 not resume on its own: `auto-resume-off`, `superseded`, `request-pending`,
 `session-ended`, or `user-canceled` (the user chose Cancel auto-resume). Its
