@@ -132,5 +132,5 @@
 }
 .usage-telemetry-disclosure__choices--cards small {
   font-size: var(--k-text-sm);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }

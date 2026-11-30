@@ -107,6 +107,9 @@ const { createUsageTelemetryDisclosureRoutes } = await import(
 const { createConfigRoutes } = await import(
   serverModule('routes/system/config.js')
 );
+const { TelemetryLocalState } = await import(
+  serverModule('services/telemetry-local-state.js')
+);
 const { UsageTelemetryService } = await import(
   serverModule('services/usage-telemetry-service.js')
 );
@@ -167,6 +170,7 @@ async function hostFixture(
   const service = new UsageTelemetryService({
     homeDir: home,
     appConfig: bridge.config,
+    configStore: loader,
     version: '1.2.3',
     logger,
     // A desktop start waits for the app's notice instead of printing its own.
@@ -866,6 +870,42 @@ test('where no destination has an address the card says nothing is sent, with no
   }
 });
 
+test.each([
+  [
+    'no destination counts',
+    { noOperatorEndpoint: true },
+    'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.',
+  ],
+  [
+    'Do Not Track is on',
+    { doNotTrack: true },
+    'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.',
+  ],
+])(
+  'with %s and saved choices that differ, the card says why nothing is selected',
+  async (_state, options, line) => {
+    const host = await hostFixture({
+      ...options,
+      choices: { operator: 'lite', kontour: 'off' },
+    });
+    const { view } = mount(host);
+    try {
+      const card = await screen.findByTestId('usage-sharing-card');
+      expect(lede(card)).toBe(line);
+      for (const tier of ['off', 'lite', 'full'] as const)
+        expect(
+          screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
+        ).toHaveProperty('checked', false);
+      const save = screen.getByRole('button', { name: 'Save choice' });
+      expect(save).toHaveProperty('disabled', true);
+      fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.off }));
+      expect(save).toHaveProperty('disabled', false);
+    } finally {
+      await finish(host, view);
+    }
+  },
+);
+
 const offscreen = {
   top: 5000,
   bottom: 5200,
@@ -1166,3 +1206,65 @@ test.each([
     }
   },
 );
+
+const NOT_UNDONE =
+  'Your sharing choice could not be saved or fully undone, so Station sends nothing until it is undone. Try again, or restart Station.';
+
+test('a choice whose rollback failed says nothing is sent until it is undone, keeps the card and the pick, and a retry lands', async () => {
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save choice' }),
+      ).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.lite }));
+    // The preference cannot be written, and then neither can the receipts be
+    // put back.
+    const storage = vi.spyOn(TelemetryLocalState.prototype, 'daily');
+    vi.spyOn(host.loader, 'mutateAppConfig').mockImplementationOnce(
+      async () => {
+        storage.mockRejectedValue(new Error('daily state unavailable'));
+        throw new Error('disk full');
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await screen.findByText(NOT_UNDONE);
+    expect(screen.queryByText(/nothing was changed/)).toBeNull();
+    // The card is still open, the pick is still picked and Save is still on.
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
+    ).toHaveProperty('checked', true);
+    expect(screen.getByRole('button', { name: 'Save choice' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    await deliver(host);
+    expect(host.sent, 'a count left while the choice stood un-undone').toEqual(
+      [],
+    );
+
+    // Saving again while the undo still fails is refused the same way.
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await waitFor(() =>
+      expect(screen.getAllByText(NOT_UNDONE).length).toBeGreaterThan(0),
+    );
+    expect(screen.getByTestId('usage-sharing-card')).toBeTruthy();
+
+    // Once the undo can run, the retry saves the choice.
+    storage.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('usage-sharing-card')).toBeNull(),
+    );
+    expect(
+      Object.keys((await host.service.telemetryStatus()).liteNotices).sort(),
+    ).toEqual(['kontour', 'operator']);
+  } finally {
+    vi.restoreAllMocks();
+    await finish(host, view);
+  }
+});

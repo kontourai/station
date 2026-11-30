@@ -67,16 +67,64 @@ A usage-sharing-only save applies through the Station settings store without
 waiting for Agent configuration or nearby discovery.
 A failed choice
 save records no notice. On Home's card the choice and its receipts are one
-request, and only a host whose status reports `bundledConsent` is sent it. The
-host writes a journal naming exactly the records it will stage and the raw bytes
-they replace, stages them, writes the preference, and completes the journal. While
-the journal stands nothing is admitted for delivery: a flush already running
-cannot reserve a day or send, and a service that finds the journal after a restart
-undoes it before admitting anything. If the preference is refused or cannot be
-written the records are put back from the journal (only the ones this choice
-wrote, so another writer's receipt survives) and nothing is sent. If they cannot
-be put back the journal stays, delivery stays closed, and the next start finishes
-the job. The request carries nothing but the choice and its receipts. In Privacy & sharing and
+request, and only a host whose status reports `bundledConsent` is sent it.
+
+How a choice is applied, and what holds sending while it is:
+
+- **One lock.** Every change to consent under a Station home (a choice, the
+  undo of an unfinished one, a separate receipt write from Privacy & sharing or
+  Advanced, and the notice a terminal or headless start records) runs under one
+  exclusive lock file, `config/telemetry-consent.lock`. It names its owner and
+  process. A lock whose process is gone is broken by renaming it away; it is
+  never broken by age, and a lock held by a live process is waited for, then the
+  choice is refused (409 `telemetry_consent_busy`). Two Station processes on one
+  home therefore cannot interleave.
+- **One journal, written first.** Under the lock, before anything is written, the
+  host creates `config/telemetry-consent-pending.json` exclusively. It holds the
+  choice's id, the tier in `app.json` before and after (noted from the
+  preference write's own input, before it lands) and, for every record the choice
+  writes, the raw bytes it replaces (or that there were none) and the exact bytes
+  it will write. A journal that already stands is undone first, or the new choice
+  is refused with 500 `telemetry_consent_recovery_pending`; it is never written
+  over.
+- **Delivery is held while it stands.** Nothing is admitted for the daily count
+  or for Detailed product usage while the journal exists: a flush already running
+  cannot reserve a day or send, and a service that finds the journal after a
+  restart undoes it before admitting anything.
+- **Both stores are undone from it.** If the preference is refused or cannot be
+  written, or the choice cannot complete, the host puts back the tier (where it
+  still holds what the choice wrote) and every record that still holds what the
+  choice wrote, then removes the journal. A receipt or tier someone else changed
+  since is theirs and stays. If either cannot be put back the journal stays,
+  delivery stays closed, nothing new is accepted, and the next choice or start
+  tries again; the response is 500 `telemetry_consent_recovery_pending` on every
+  path where something is left un-undone.
+- **Only a clear absence is clear.** A journal that cannot be read, or does not
+  validate (the schema, every record, every field), is not trusted and not
+  removed: delivery stays closed. Only a read that finds the file absent counts as
+  no journal.
+- **What it holds.** The journal holds the sends that rest on the receipts and
+  tier a Home choice changes: the daily anonymous count and Full product usage
+  for Kontour and the additional destination. Built-in feedback and plugin
+  telemetry do not rest on those receipts and are governed by their own consent;
+  the journal does not gate them.
+
+If a journal can never be read (say a damaged file), Station keeps sending
+nothing for the daily count and Detailed usage, and the usage-sharing card
+answers a new choice with "Your sharing choice could not be saved or fully
+undone, so Station sends nothing until it is undone. Try again, or restart
+Station." To reset by hand: stop Station; open `config/telemetry-consent-pending.json`;
+put each `tier.prior` value back under `telemetryTier` in `config/app.json`;
+delete the journal, `config/telemetry-consent.lock` if it is there, and the
+Detailed receipts (`config/usage-telemetry-disclosure.json` and
+`config/usage-telemetry-disclosure-kontour.json`) the journal names; and set
+`notices` in `config/telemetry-daily.json` back to what each `before` says (or
+remove the entry). That restores the choice you had before and clears the
+provisional receipts; Station then asks for a choice again and sends nothing
+until you save one. A lock file that cannot be read is also left alone: delete it
+the same way once no Station process is running.
+
+The request carries nothing but the choice and its receipts. In Privacy & sharing and
 Advanced the receipts are written separately: a failed notice write leaves the
 saved preference intact and reports that separate failure, and a destination
 whose notice was recorded before the failure can send anonymous counts. Viewing Privacy & sharing
@@ -375,7 +423,7 @@ the reason. DNT suppresses the signal and does not record a feedback window.
 Settings offers the fixed reasons and Skip when lowering a publisher's choice;
 the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
 with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; if that undo fails, no usage is sent until a later choice or the next start completes it; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action

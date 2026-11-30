@@ -59,6 +59,19 @@ interface CardDestination {
 }
 
 /**
+ * The host could not put an earlier sharing choice back, so it sends nothing
+ * until that is done (`telemetry_consent_recovery_pending`).
+ */
+class SharingRecoveryPendingError extends Error {
+  constructor() {
+    super(
+      'Your sharing choice could not be saved or fully undone, so Station sends nothing until it is undone. Try again, or restart Station.',
+    );
+    this.name = 'SharingRecoveryPendingError';
+  }
+}
+
+/**
  * The card's first line, from what is true now. A destination is read only
  * when Station may send to it (not under Do Not Track, not turned off by a
  * managed policy), it has an address now and the status lists it. One that
@@ -75,10 +88,17 @@ function usageSharingCardLede(state: {
 }): string {
   const tail =
     ' Choose once; you can change it in Settings → Privacy & sharing.';
+  // With nothing in force the radio falls back to the two saved choices, and
+  // an undefined choice here means those differ.
+  const differ = state.choice === undefined;
   if (state.dnt)
-    return 'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.';
+    return differ
+      ? 'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.'
+      : 'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.';
   if (state.destinations.length === 0)
-    return 'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.';
+    return differ
+      ? 'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.'
+      : 'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.';
   const noNotice = !state.destinations.some(
     (destination) => destination.hasNotice,
   );
@@ -259,8 +279,16 @@ export function UsageSharingPrompt({
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify(body),
             });
-        if (!response.ok)
-          throw new Error('Your sharing choice could not be saved. Try again.');
+        if (!response.ok) {
+          // A rollback that could not finish is told apart by the response's
+          // code, never by its wording.
+          const failure = (await response.json().catch(() => undefined)) as
+            | { code?: unknown }
+            | undefined;
+          throw failure?.code === 'telemetry_consent_recovery_pending'
+            ? new SharingRecoveryPendingError()
+            : new Error('Your sharing choice could not be saved. Try again.');
+        }
         const result = await response.json();
         if (
           !result.success ||
@@ -444,9 +472,11 @@ export function UsageSharingPrompt({
           {notPresented
             ? 'These choices were not on screen, so nothing was saved. Scroll to them and try again.'
             : save.isError
-              ? card && bundled
-                ? 'Your sharing choice could not be saved, and nothing was changed. Try again.'
-                : 'Your sharing choice could not be saved. Try again.'
+              ? save.error instanceof SharingRecoveryPendingError
+                ? save.error.message
+                : card && bundled
+                  ? 'Your sharing choice could not be saved, and nothing was changed. Try again.'
+                  : 'Your sharing choice could not be saved. Try again.'
               : save.data?.noticeSaved === false
                 ? 'Your sharing choice was saved, but the notice could not be saved. Anonymous counts stay paused. Try Save choice again.'
                 : 'The notice could not be saved. Anonymous counts stay paused until it is saved.'}

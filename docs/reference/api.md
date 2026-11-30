@@ -3399,8 +3399,13 @@ the preference, and puts every receipt back if a receipt is refused (409 with a
 be written, so the choice and its receipts land together or not at all. It
 requires the operator in person or a credential holding `access:manage` (as raising
 a tier does) and refuses agent and plugin-pane principals, and it carries no other
-setting. While the choice is being applied a journal keeps delivery closed, and a
-host that restarts mid-choice undoes it. `GET /api/usage-telemetry/status` reports
+setting. While the choice is being applied, under one per-home lock, a journal that records the tier and every receipt before and after keeps the daily count and Full
+product usage closed, and a host that restarts mid-choice undoes both the
+receipts and the tier from it. A choice that arrives while an earlier one stands
+un-undone, or finds a journal it cannot read, is refused with 500
+`telemetry_consent_recovery_pending`; a lock a live process holds is refused with
+409 `telemetry_consent_busy`. Built-in feedback and plugin telemetry are not
+held by the journal. `GET /api/usage-telemetry/status` reports
 `bundledConsent: true` on a host that takes it. The
 `operator` entry of `GET /api/usage-telemetry/status` reports
 `endpointConfigured` for the address in effect now.
