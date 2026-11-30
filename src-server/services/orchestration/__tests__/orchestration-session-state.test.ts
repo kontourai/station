@@ -1508,6 +1508,8 @@ describe('orchestration-session-state', () => {
       eventCount: 3,
       lastEventAt: '2026-04-11T00:00:05.000Z',
       lastEventMethod: 'turn.completed',
+      // The turn the terminal fact (and so the end time) belongs to.
+      lastTurnTerminalTurnId: 'turn-1',
       hasActiveTurn: false,
       // #2310: the thread's own turn settles "not a Draft" without the
       // lineage read this caller does not supply.
