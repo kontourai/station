@@ -1,26 +1,12 @@
-/* Settings › About you: two optional questions and a preview of what they add. */
+/* Settings › About you: two optional questions and a preview of what they add.
+   The row, its title, scope badge and description are SettingsPageRow's. */
 
 .about-you {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
 }
-.about-you__title {
-  padding: 0;
-  font-weight: 600;
-}
-.about-you__lede {
-  margin: 0 0 var(--k-space-3);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-.about-you__group {
-  margin: 0 0 var(--k-space-4);
-  padding: 0;
-  border: 0;
-}
-.about-you__legend {
+.about-you__question {
   margin: 0 0 var(--k-space-2);
   font-weight: 600;
 }
@@ -33,17 +19,19 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
-  min-height: 44px;
+  min-height: var(--touch-target-min, 44px);
   padding: 0 var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-sm);
   cursor: pointer;
 }
-.about-you__option:focus-within {
-  border-color: var(--k-accent);
+/* The choice shows on the option, not only in the radio dot. */
+.about-you__option:has(input:checked) {
+  border-color: var(--k-action);
+  background: var(--k-panel-raised);
 }
-.about-you__preview {
-  margin-bottom: var(--k-space-3);
+.about-you__option:focus-within {
+  border-color: var(--k-focus);
 }
 .about-you__preview-label {
   margin: 0 0 var(--k-space-1);
@@ -61,23 +49,21 @@
   white-space: pre-wrap;
   overflow-x: auto;
 }
-.about-you__preview-empty,
-.about-you__reach {
-  margin: 0 0 var(--k-space-3);
+.about-you__note {
+  margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+/* The link button carries its own inline padding; pulling it back lines the
+   words up with the text column above. */
+.about-you__clear {
+  margin-inline-start: calc(var(--k-space-2) * -1);
+}
 .about-you__error {
-  margin: 0 0 var(--k-space-3);
+  margin: 0;
   padding: var(--k-space-2);
   border: var(--k-border-thin) solid var(--k-negative);
   border-radius: var(--k-radius-sm);
   color: var(--k-negative);
-  font-size: var(--k-text-sm);
-}
-.about-you__status {
-  min-height: var(--k-space-4);
-  margin: 0 0 var(--k-space-2);
-  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

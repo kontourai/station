@@ -231,9 +231,10 @@ describe('About you › what stays on disk', () => {
   test('answers saved before this opened are shown, not blank, once the config arrives', async () => {
     await loader.updateAppConfig({ userProfile: { role: 'researcher' } });
     mount();
-    // Nothing can be chosen until the stored answers are known, so a choice
-    // can never be written on top of an answer the screen has not seen.
-    expect(radio('Engineer').matches(':disabled')).toBe(true);
+    // Nothing can be chosen until the stored answers are known (the questions
+    // are not drawn yet), so a choice can never be written on top of an answer
+    // the screen has not seen.
+    expect(screen.queryByRole('radio')).toBeNull();
     await waitFor(() => expect(radio('Researcher').checked).toBe(true));
     expect(radio('Engineer').matches(':disabled')).toBe(false);
   });
@@ -349,7 +350,7 @@ describe('About you › one Station and one session at a time', () => {
 
     world.active = undefined; // signed out
     view.rerender();
-    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    expect(screen.queryByRole('radio')).toBeNull();
     puts[0].release();
     await waitFor(() => expect(finished).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -376,8 +377,7 @@ describe('About you › one Station and one session at a time', () => {
     S.holdReads = true;
     world.active = authorityFor(S, 'session-2');
     view.rerender();
-    expect(radio('Researcher').matches(':disabled')).toBe(true);
-    expect(radio('Researcher').checked).toBe(false);
+    expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByText('Saved')).toBeNull();
     await waitFor(() => expect(S.reads).toHaveLength(1));
     S.reads[0].release();
@@ -432,10 +432,26 @@ describe('About you › one Station and one session at a time', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Station could not read your answers',
     );
-    expect(radio('Researcher').matches(':disabled')).toBe(true);
+    // Station does not know what is stored, so the questions are not drawn,
+    // and nothing claims "Nothing selected".
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByTestId('about-you-preview-empty')).toBeNull();
     S.refuseReads = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    // The section's own Retry is a plain, enabled Button, outside any
+    // disabled container, and it asks the Station again.
+    const retry = screen.getByRole('button', {
+      name: 'Retry',
+    }) as HTMLButtonElement;
+    expect(retry.matches(':disabled')).toBe(false);
+    const readsBefore = S.requests.filter(
+      (request) => request.method === 'GET',
+    ).length;
+    fireEvent.click(retry);
     await ready();
+    expect(
+      S.requests.filter((request) => request.method === 'GET').length,
+    ).toBeGreaterThan(readsBefore);
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });
