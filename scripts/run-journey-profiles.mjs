@@ -33,6 +33,18 @@ export const JOURNEYS = [
     ],
   },
   {
+    spec: 'tests/task-first-home.spec.ts',
+    grep: 'profiles Home with mixed-age session history',
+    ids: [
+      'home-history-mixed-age',
+      'home-history-mobile-mixed-age',
+      'home-composer-typing-mixed-age',
+      'home-composer-typing-mobile-mixed-age',
+      'home-refresh-mixed-age',
+      'home-refresh-mobile-mixed-age',
+    ],
+  },
+  {
     spec: 'tests/transcript-load-stability.spec.ts',
     grep: 'the composer measuring itself never opens a gap under the newest message',
     ids: ['reply-composer'],
