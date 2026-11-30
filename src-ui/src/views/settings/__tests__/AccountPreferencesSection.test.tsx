@@ -13,6 +13,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: engineConnections() }),
 }));
 
+// About you, which this section also renders, reads Station's config for the
+// Station and session in view. This file is about the approval rows, so no
+// Station is in view: About you stays inert and reads nothing.
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => undefined,
+}));
+
 vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({
     status: 'account',
