@@ -10,7 +10,7 @@
   vertical-align: middle;
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-pill);
+  border-radius: var(--k-radius-pill, 999px);
   background: var(--k-panel);
   font-size: var(--k-text-sm);
   font-weight: 600;
