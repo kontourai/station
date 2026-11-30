@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { scrubBootInternalSecrets } from '../../../utils/child-process-environment.js';
 import {
   buildCliRuntimePrerequisites,
@@ -308,5 +308,74 @@ describe('buildCliRuntimePrerequisites', () => {
 
     await expect(pending).rejects.toThrow('probe cancelled');
     expect(observedSignals).toEqual([controller.signal, controller.signal]);
+  });
+});
+
+describe('buildCliRuntimePrerequisites detecting only', () => {
+  const found = (command: string) => `/test/bin/${command}`;
+  const base = {
+    command: 'tool',
+    displayName: 'Tool',
+    versionArgs: ['--version'],
+    authArgs: ['login', 'status'],
+    installStep: 'Install it.',
+    authStep: 'Log in.',
+  };
+
+  test('a program found on the path reads as installed and nothing is run', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const detectAuthState = vi.fn(async () => 'authenticated' as const);
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      // May start the program, so a detect-only read must not call it.
+      detectAuthState,
+      detectOnly: true,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(detectAuthState).not.toHaveBeenCalled();
+    expect(rows[0]).toMatchObject({ id: 'tool-cli', status: 'installed' });
+    // Without a file-only answer the sign-in row says it could not be verified.
+    expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'error' });
+  });
+
+  test('the sign-in row comes from the file-only reader when the adapter has one', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      detectOnly: true,
+      detectAuthStateFromFiles: async () => 'authenticated',
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'installed' });
+  });
+
+  test('a program that is not found still reads as missing, and nothing is run', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: () => null,
+      runCommand: run,
+      detectOnly: true,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      ['tool-cli', 'missing'],
+      ['tool-auth', 'missing'],
+    ]);
+  });
+
+  test('without detectOnly the same inputs run the program, as before', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      detectAuthStateFromFiles: async () => 'unauthenticated',
+    });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

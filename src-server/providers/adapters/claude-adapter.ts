@@ -4471,6 +4471,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` (boot priming and system status reach here).
@@ -4480,6 +4481,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       'Claude',
     );
     if (managed) return managed;
+    if (options?.detectOnly) return this.detectPrerequisites(options.signal);
     // #1551: resolve ONCE and hand that single answer to both the
     // install-status derivation (`findBinary`) and the description below, so
     // the executable this reports is the one the spawn path resolves — not a
@@ -4556,6 +4558,42 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       CLAUDE_CLI_COMMAND,
       await this.connectionProxyRouteLabel(),
     );
+  }
+
+  /**
+   * Whether `claude` is found and whether its sign-in files say signed in,
+   * without starting any Claude Code program: no `--version` (so no choice
+   * between the installed copy and the bundled one is made), no `auth status`,
+   * no SDK query. For an engine that is not added and turned on.
+   */
+  private async detectPrerequisites(
+    signal: AbortSignal | undefined,
+  ): Promise<Prerequisite[]> {
+    const pinned = managedEngineBinaryPath('claude');
+    const found =
+      (await (this.options.findBinary ?? findCliBinaryAsync)(
+        pinned ?? CLAUDE_CLI_COMMAND,
+      )) ?? null;
+    return buildCliRuntimePrerequisites({
+      command: CLAUDE_CLI_COMMAND,
+      displayName: 'Claude',
+      versionArgs: CLAUDE_VERSION_ARGS,
+      findBinary: () => found,
+      detectOnly: true,
+      // Credentials in the environment or in the config folder, read as files.
+      // No probe is given, so `claude auth status` is never asked.
+      detectAuthStateFromFiles: async () =>
+        detectClaudeAuthState({
+          ...process.env,
+          ...claudeConnectionEnvForSpawn(
+            await this.resolveConnectionEnv(),
+            true,
+          ),
+        }),
+      installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
+      authStep: 'Run `claude auth login` before starting Station.',
+      signal,
+    });
   }
 
   /**

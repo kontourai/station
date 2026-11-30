@@ -4018,6 +4018,7 @@ export class AcpAdapter implements ProviderAdapterShape {
   async getPrerequisites(options?: {
     signal?: AbortSignal;
     connectionId?: string;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     const connections = await this.connections();
     if (connections.length === 0) {
@@ -4052,6 +4053,11 @@ export class AcpAdapter implements ProviderAdapterShape {
           command: config.command,
           displayName: config.name,
           versionArgs: ['--version'],
+          // A connection turned off, like a caller that asked to detect only,
+          // is looked for on the path and nothing is run for it.
+          ...(options?.detectOnly || config.enabled === false
+            ? { detectOnly: true as const }
+            : {}),
           ...(managed
             ? { findBinary: () => managed.runtime, runtime: 'managed' as const }
             : {}),

@@ -383,6 +383,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     if (!this.previewEnabled()) {
       return [
@@ -405,6 +406,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       command: 'copilot',
       displayName: COPILOT_SDK_DISPLAY_NAME,
       versionArgs: ['--version'],
+      // Not added and turned on: found on the path, `--version` not run.
+      ...(options?.detectOnly ? { detectOnly: true as const } : {}),
       ...(this.options.findBinary
         ? { findBinary: this.options.findBinary }
         : {}),

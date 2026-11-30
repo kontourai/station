@@ -421,12 +421,20 @@ export function createAppHomeRoutes(deps?: {
       const base = await accountTarget(param(c, 'id'), undefined);
       if (!base) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      const capabilities = await readLoginCapabilities(base.engine.provider);
-      const login = loginMechanisms(capabilities).includes('browser-code')
-        ? 'browser-code'
-        : loginMechanisms(capabilities).includes('device-code')
-          ? 'device-code'
-          : 'unavailable';
+      // Listing the accounts of an engine that is turned off reads files only:
+      // asking how it signs in, or whether an account is signed in, runs the
+      // engine's program.
+      const mayStart = base.connection.enabled;
+      const capabilities = mayStart
+        ? await readLoginCapabilities(base.engine.provider)
+        : undefined;
+      const login =
+        capabilities && loginMechanisms(capabilities).includes('browser-code')
+          ? 'browser-code'
+          : capabilities &&
+              loginMechanisms(capabilities).includes('device-code')
+            ? 'device-code'
+            : 'unavailable';
       const accounts: EngineAccounts['accounts'] = [];
       for (const item of [
         {
@@ -445,8 +453,9 @@ export function createAppHomeRoutes(deps?: {
         })),
       ]) {
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-        const state =
-          item.ref === null || existsSync(item.dir)
+        const state = !mayStart
+          ? 'unknown'
+          : item.ref === null || existsSync(item.dir)
             ? (
                 await readAccountAuth(
                   base.engine.provider,
@@ -685,12 +694,16 @@ export function createAppHomeRoutes(deps?: {
       if (!context?.engine) return c.json(credentialRecoveryUnavailable(), 404);
       if (!current()) return refused();
       const engine = context.engine;
-      const capabilities = await readLoginCapabilities(engine.provider);
-      const mechanisms: Array<'device-code'> = loginMechanisms(
-        capabilities,
-      ).includes('device-code')
-        ? ['device-code']
-        : [];
+      // A turned-off engine is not run to list its profiles (see the
+      // accounts read above): its sign-in options and states read as unknown.
+      const mayStart = context.connection.enabled;
+      const capabilities = mayStart
+        ? await readLoginCapabilities(engine.provider)
+        : undefined;
+      const mechanisms: Array<'device-code'> =
+        capabilities && loginMechanisms(capabilities).includes('device-code')
+          ? ['device-code']
+          : [];
       const profiles: EngineLoginProfiles['profiles'] = [];
       for (const profile of context.recovery.profiles) {
         if (!current()) return refused();
@@ -699,9 +712,11 @@ export function createAppHomeRoutes(deps?: {
           profile.ref,
         );
         // No target store exists yet: POST creates it before starting login.
-        const authState = existsSync(dir)
-          ? (await verifyEnrolment(engine.provider, dir)).state
-          : 'unauthenticated';
+        const authState = !mayStart
+          ? 'unknown'
+          : existsSync(dir)
+            ? (await verifyEnrolment(engine.provider, dir)).state
+            : 'unauthenticated';
         profiles.push({
           ref: profile.ref,
           ...(profile.label ? { label: profile.label } : {}),

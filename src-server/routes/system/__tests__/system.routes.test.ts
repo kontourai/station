@@ -5,7 +5,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { HEALTH_PROBE_TIMEOUT_MS } from '@kontourai/station-contracts/http';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
@@ -43,7 +43,7 @@ const { buildCliRuntimePrerequisites } = await import(
 const { checkBedrockCredentials } = await import(
   '../../../providers/llm/bedrock.js'
 );
-const { getProviderAdapters } = await import(
+const { getAllPrerequisites, getProviderAdapters } = await import(
   '../../../providers/registries/registry.js'
 );
 const { onboardingRecommendations, systemOps } = await import(
@@ -1944,6 +1944,94 @@ describe('System Routes', () => {
         vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
         vi.mocked(getProviderAdapters).mockReturnValue([]);
       }
+    });
+
+    // Listing an engine is not a reason to start it: an engine adapter that is
+    // not added and turned on is asked to detect only, whatever is read next.
+    describe('detects an engine that is not added and turned on without starting it', () => {
+      const connectionStates = (
+        enabled: boolean,
+        registered: string[] = ['claude'],
+      ) => ({
+        listEngineConnectionStates: async () =>
+          registered.map((id) => ({
+            engineId: engineId(id),
+            engineConnectionId: engineConnectionId(id),
+            enabled,
+          })),
+      });
+
+      async function discover(
+        adapter: ReturnType<typeof fakeExternalEngineAdapter>,
+        deps: Record<string, unknown>,
+      ) {
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(false);
+        vi.mocked(getProviderAdapters).mockReturnValue([adapter]);
+        vi.mocked(getAllPrerequisites).mockClear();
+        const app = createSystemRoutes(
+          { ...createMockDeps(), ...deps } as any,
+          mockLogger,
+        );
+        await waitForStatusDiscovery(app);
+        const detectOnly = vi
+          .mocked(getAllPrerequisites)
+          .mock.calls.at(-1)?.[0]?.detectOnly;
+        return { detectOnly };
+      }
+
+      const installed = [
+        { id: 'claude-cli', status: 'installed' as const },
+        { id: 'claude-auth', status: 'installed' as const },
+      ];
+
+      afterEach(() => {
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
+        vi.mocked(getProviderAdapters).mockReturnValue([]);
+      });
+
+      test('a turned-off engine is asked to detect only, in both reads', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(adapter, connectionStates(false));
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(true);
+      });
+
+      test('an engine that was never added is asked to detect only, in both reads', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(
+          adapter,
+          connectionStates(true, []),
+        );
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(true);
+      });
+
+      test('an engine that is added and turned on is checked in full', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(adapter, connectionStates(true));
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.not.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(false);
+        // A provider that is not an engine adapter is never asked to detect only.
+        expect(detectOnly?.({ provider: 'bedrock' })).toBe(false);
+      });
     });
 
     test('does not assert detection for a disabled engine whose CLI is absent', async () => {

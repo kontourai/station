@@ -922,6 +922,133 @@ describe('ConnectionService', () => {
     });
   });
 
+  test('does not ask a turned-off engine for its quota, which would start its program', async () => {
+    const readQuotaSnapshot = vi.fn(async (_input: unknown) => ({
+      kind: 'unavailable' as const,
+      reason: 'timeout' as const,
+    }));
+    const getPrerequisites = vi.fn(async () => []);
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () =>
+          [
+            {
+              provider: 'codex' as const,
+              metadata: {
+                displayName: 'Codex',
+                description: 'runtime',
+                capabilities: ['agent-runtime'] as const,
+                builtin: true,
+                engineId: 'codex',
+              },
+              getPrerequisites,
+              readQuotaSnapshot,
+            },
+          ] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+
+    await expect(
+      serviceWith(false).readQuotaSnapshot('codex'),
+    ).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'not-reported',
+      detail: 'This engine is turned off, so Station did not ask it.',
+    });
+    expect(readQuotaSnapshot).not.toHaveBeenCalled();
+
+    await expect(serviceWith(true).readQuotaSnapshot('codex')).resolves.toEqual(
+      { kind: 'unavailable', reason: 'timeout' },
+    );
+    expect(readQuotaSnapshot).toHaveBeenCalledOnce();
+  });
+
+  test('the engine catalogue detects an engine the registry does not hold without starting it', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+      getCommands,
+    };
+    const catalogueFor = async (added: boolean) => {
+      const registry: AgentRegistry = {
+        version: 2,
+        revision: 0,
+        engineConnections: added ? [{ id: engineConnectionId('codex') }] : [],
+        defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+      };
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: {} }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+      return service.listRuntimeConnectionCatalog();
+    };
+
+    // Not added: found, never started, and no models asked of it.
+    const [notAdded] = await catalogueFor(false);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+    expect(notAdded?.runtimeCatalog?.source).toBe('none');
+
+    // Added and on: the full check and its catalogue, as before.
+    getPrerequisites.mockClear();
+    const [added] = await catalogueFor(true);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.not.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).toHaveBeenCalledOnce();
+    expect(added?.runtimeCatalog?.source).toBe('live');
+  });
+
   test('resolves engine identities per Adapter without a live inspection (#3355)', async () => {
     const getPrerequisites = vi.fn(async () => []);
     // A plugin Adapter whose metadata accessor throws: it loses only its own

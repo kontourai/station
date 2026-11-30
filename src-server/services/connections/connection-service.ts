@@ -1536,6 +1536,18 @@ export class ConnectionService {
       this.agentRegistry && options.registryAuthoritative !== false
         ? await raceWithSignal(this.agentRegistry.load(), options.signal)
         : undefined;
+    // The catalogue lists engines that are not registered too, so it reads the
+    // registry only to tell which of them the person has added. A registry
+    // that cannot be read leaves every engine not added: an engine is never
+    // started on a guess.
+    const addedRegistry =
+      registry ??
+      (this.agentRegistry
+        ? await raceWithSignal(
+            this.agentRegistry.load().catch(() => null),
+            options.signal,
+          )
+        : undefined);
     const inspector = createConnectionInspector({
       adapters: () => adapters,
       appConfig: () => appConfig,
@@ -1543,6 +1555,17 @@ export class ConnectionService {
       acpStatus: () => this.getACPStatus(),
       publicConnection: (engineIdentity) =>
         publicEngineConnection(adapters, registry, engineIdentity),
+      ...(addedRegistry === undefined
+        ? {}
+        : {
+            engineAdded: (engineIdentity) =>
+              addedRegistry !== null &&
+              publicEngineConnection(
+                adapters,
+                addedRegistry,
+                engineIdentity,
+              ) !== undefined,
+          }),
       onInspectionFailure: options.abortOnFailure,
       ...(options.boundAdapterObservations
         ? {
@@ -3592,6 +3615,14 @@ export class ConnectionService {
     const engineIdentity = String(registryConnection?.id ?? id);
     const connection = await this.getConnection(publicConnectionId);
     if (!connection) throw new Error(`Connection '${id}' not found`);
+    // The read starts the engine's program, so a turned-off engine is not
+    // asked: it reports nothing, which is not an allowance of zero.
+    if (!connection.enabled)
+      return {
+        kind: 'unavailable',
+        reason: 'not-reported',
+        detail: 'This engine is turned off, so Station did not ask it.',
+      };
     const adapter = this.getProviderAdapters().find(
       (candidate) => engineIdForAdapter(candidate) === engineIdentity,
     );

@@ -400,9 +400,17 @@ export async function resolveExternalEngineReadiness(
         // Must match `engineIdForAdapter`, which is the key used for the
         // engine's enabled setting.
         try {
+          // An engine that is not added and turned on is only looked for on
+          // the path and in its sign-in files: listing it never starts it.
+          const mayStart =
+            isRuntimeEnabled(engineId) &&
+            publicEngineConnectionId !== undefined;
           const prerequisites =
             (await raceWithSignal(
-              adapter.getPrerequisites({ signal }),
+              adapter.getPrerequisites({
+                signal,
+                ...(mayStart ? {} : { detectOnly: true }),
+              }),
               signal,
             )) ?? [];
           const adapterReadiness = resolveRuntimeAdapterReadiness({
@@ -841,6 +849,8 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         isEnabled: () => false,
         connectionIdFor: () => undefined,
       }));
+      const adapters = getProviderAdapters();
+      const engineAdapters = new Set<unknown>(adapters);
       const unconnectedACPRegistryEntries = await raceWithSignal(
         deps.listUnconnectedACPRegistryEntries?.() ?? Promise.resolve([]),
         controller.signal,
@@ -863,7 +873,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
           deps.checkOllamaAvailability?.() ?? Promise.resolve(false),
         ),
         resolveExternalEngineReadiness(
-          undefined,
+          adapters,
           controller.signal,
           runtimeConnectionState.isEnabled,
           (adapter) =>
@@ -874,7 +884,26 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
               : connectionIdForAdapter(adapter),
           unconnectedACPRegistryEntries,
         ),
-        getAllPrerequisites({ signal: controller.signal }),
+        getAllPrerequisites({
+          signal: controller.signal,
+          // The same rule as the engine readiness above: an engine adapter
+          // that is not added and turned on is detected, never started.
+          detectOnly: (provider) => {
+            if (!engineAdapters.has(provider)) return false;
+            const adapter = provider as ProviderAdapterShape;
+            // Saved ACP connections are each added by definition; the adapter
+            // reads each one's own switch.
+            if (adapter.provider === 'acp') return false;
+            const id = engineIdForAdapter(adapter);
+            const connectionId =
+              typeof deps.listEngineConnectionStates === 'function'
+                ? runtimeConnectionState.connectionIdFor(id)
+                : connectionIdForAdapter(adapter);
+            return !(
+              connectionId !== undefined && runtimeConnectionState.isEnabled(id)
+            );
+          },
+        }),
         discoverDeveloperServices(),
       ]);
       snapshot = {

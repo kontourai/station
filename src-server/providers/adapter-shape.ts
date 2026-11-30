@@ -742,6 +742,14 @@ export interface ProviderAdapterShape {
      * that own a single connection (Bedrock, Ollama, etc.).
      */
     connectionId?: string;
+    /**
+     * Detect without starting: read the path, files and what the engine's own
+     * files say, and run no program of the engine (no `--version`, no sign-in
+     * status command, no handshake). For an engine that is not added and
+     * turned on, which must never be started to be listed. Absent: the full
+     * check, which may run the engine's program.
+     */
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]>;
   /**
    * #3290: a pre-effect check the orchestrator runs before it claims the
