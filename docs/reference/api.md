@@ -3390,6 +3390,29 @@ enum reason; `skip` and malformed payloads return 400. Feedback requires a recor
 lowering within 10 minutes, no prior reason for that change, and the shared inline
 and standalone budget of one reason per publisher per UTC day; unavailable feedback
 returns 409.
+`PUT /config/app` may also include request-only `telemetryConsent` with a
+`telemetryTier` choice: `{ "acknowledgements": [{ "publisher", "destination"?,
+"inventoryRevision" }], "notices": [{ "publisher", "inventoryRevision" }] }`, at
+most two of each. The host applies the receipts with delivery held, then writes
+the preference, and puts every receipt back if a receipt is refused (409 with a
+`code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
+be written, so the choice and its receipts land together or not at all. It
+requires the operator in person or a credential holding `access:manage` (as raising
+a tier does) and refuses agent and plugin-pane principals, and it carries no other
+setting. While the choice is being applied, under one per-home lock, a journal that records the tier and every receipt before and after keeps the daily count and Full
+product usage closed, and a host that restarts mid-choice undoes both the
+receipts and the tier from it. A choice that arrives while an earlier one stands
+un-undone, or finds a journal it cannot read, is refused with 500
+`telemetry_consent_recovery_pending`; a lock a live process holds is refused with
+409 `telemetry_consent_busy`. Plugin telemetry started by Station's daily and Full flush waits while a
+journal stands; built-in and plugin feedback are not held. Every other write
+that can change a usage-sharing tier takes the same lock, and while an
+unfinished choice cannot be undone it is refused the same way if it changes a
+tier. Any other failure of a choice that carries `telemetryConsent` answers 400
+`telemetry_consent_failed` with a fixed sentence. `GET /api/usage-telemetry/status` reports
+`bundledConsent: true` on a host that takes it. The
+`operator` entry of `GET /api/usage-telemetry/status` reports
+`endpointConfigured` for the address in effect now.
 `POST /api/usage-telemetry/lite-notices` records publisher and the
 shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may

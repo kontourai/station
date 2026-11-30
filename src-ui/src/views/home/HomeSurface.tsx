@@ -6,6 +6,7 @@ import {
   HomeActionSection,
   HomeContinueCard,
 } from '../../components/home/HomeActionSection';
+import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
@@ -186,6 +187,12 @@ export function HomeSurface({
     </section>
   );
 
+  // The one card under the composer. On a first visit it follows the found
+  // engines and their links; with work on the page it follows the composer.
+  const card = (
+    <HomeCardSlot fresh={model.firstSession} onNavigate={onNavigate} />
+  );
+
   return (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
@@ -214,6 +221,7 @@ export function HomeSurface({
       </div>
       {hasWork ? (
         <>
+          {card}
           {continueCard}
           {recentWork}
           {actions}
@@ -223,6 +231,7 @@ export function HomeSurface({
       ) : (
         <>
           {actions}
+          {card}
           <HomeCoordinatorCard />
           {(!model.firstSession || hasRemoteWorkNotice) && recentWork}
         </>

@@ -32,6 +32,7 @@ import {
   weeklyAllowanceLeft,
 } from './found-engines';
 import './FoundEngines.css';
+import './HomeSlotNarrow.css';
 
 /** What Station found, read once for the lede and the list beside it. */
 export function useFoundEngines(enabled = true) {

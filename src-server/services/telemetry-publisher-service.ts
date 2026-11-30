@@ -186,6 +186,12 @@ export class TelemetryPublisherService {
     await this.update((ping) => {
       if (facts) Object.assign(ping, facts);
     });
+    // A headless start records its own printed notice. That is a consent
+    // write like any other: it runs under the per-home lock, never inside a
+    // choice that is being applied.
+    await this.local.withConsentLock(() => this.writeStartupNotice(headless));
+  }
+  private async writeStartupNotice(headless: boolean): Promise<void> {
     await this.local.daily((state) => {
       if (!state) throw new Error('Telemetry daily state is unavailable');
       const outstanding = PUBLISHERS.filter(
@@ -217,6 +223,7 @@ export class TelemetryPublisherService {
   async recordNotice(
     publisher: Publisher,
     inventoryRevision: string,
+    shownAt = new Date().toISOString(),
   ): Promise<void> {
     if (inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION)
       throw new Error('Telemetry notice changed');
@@ -226,7 +233,7 @@ export class TelemetryPublisherService {
       state.notices[publisher] = {
         publisher,
         inventoryRevision,
-        shownAt: new Date().toISOString(),
+        shownAt,
       };
       return state;
     });
@@ -299,8 +306,26 @@ export class TelemetryPublisherService {
       });
     }
   }
+  /**
+   * Re-reads which notices are recorded, after a choice's records were put
+   * back, so what this service believes is what is on disk.
+   */
+  async resyncNotices(): Promise<void> {
+    const notices = this.local.notices();
+    this.shownNotices.clear();
+    for (const publisher of PUBLISHERS)
+      if (
+        notices[publisher]?.inventoryRevision ===
+        LITE_TELEMETRY_INVENTORY_REVISION
+      )
+        this.shownNotices.add(publisher);
+  }
   async flushDaily(): Promise<void> {
-    if (this.stopped) return;
+    // A usage-sharing choice that has not finished is not consent: nothing is
+    // admitted while its journal stands. Re-checked below, at the moment a day
+    // is reserved and again at transport, because a choice can begin while
+    // this run is already in flight.
+    if (this.stopped || this.local.pendingConsent()) return;
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const facts = await this.options.facts?.();
@@ -332,6 +357,9 @@ export class TelemetryPublisherService {
           state.reported[publisher] === snapshot.day
         )
           continue;
+        // A choice that began after this run did leaves its receipts staged:
+        // reserve nothing on them.
+        if (this.local.pendingConsent()) continue;
         // Reserve before I/O: concurrent processes cannot duplicate an attempt.
         state.attempted[publisher] = today;
         state.reported[publisher] = snapshot.day;
@@ -524,6 +552,14 @@ export class TelemetryPublisherService {
     const epoch = this.epochs[publisher];
     // A tier-lowered reason may follow a user's own "off"; Do Not Track
     // and a managed policy's `limits.telemetry: false` (#4521) forbid it too.
+    // The last look before transport, for a daily count: a choice that began
+    // since the day was reserved has not committed, so its receipts are not
+    // consent yet. This holds the sends that rest on the receipts and tier a
+    // Home choice changes (the daily count, and Full product usage in the
+    // service). Feedback and plugin telemetry do not rest on those receipts;
+    // each is governed by its own consent, so the journal does not gate them.
+    const unfinishedChoice =
+      !('action' in payload) && this.local.pendingConsent();
     let reason: TelemetryOutboxEntry['reason'] =
       resolution.tier === 'off' &&
       (!('action' in payload) || telemetrySendingForbidden(resolution))
@@ -532,7 +568,7 @@ export class TelemetryPublisherService {
           : 'off'
         : !endpoint
           ? 'unconfigured'
-          : !notice
+          : !notice || unfinishedChoice
             ? 'notice'
             : 'transport';
     let outcome: TelemetryOutboxEntry['outcome'] = 'dropped';

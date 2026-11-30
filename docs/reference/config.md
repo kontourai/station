@@ -247,6 +247,8 @@ connection and account. They do not assert current provider availability.
 tier actually decreases, before applying its new choice (including Off). DNT
 suppresses feedback; feedback failure does not block lowering. This metadata is
 not persisted as a setting. See [Usage telemetry](usage-telemetry.md#local-ledger-and-feedback).
+It also accepts request-only `telemetryConsent` (the receipts a choice records),
+applied with the choice or not at all; see the [API reference](api.md).
 
 Application config changes normally arrive through the native file watcher.
 A five-second safety poll always checks the full `app.json` signature, including

@@ -5,9 +5,7 @@ import {
 import type { WorkspaceHomeRoleStatus } from '@kontourai/station-contracts/workspace-home-role';
 import { lazy, Suspense } from 'react';
 import { Button } from '../components/Button';
-import { PageCalloutStack } from '../components/PageCallout';
 import { SkeletonList } from '../components/state';
-import { UsageTelemetryDisclosure } from '../components/UsageTelemetryDisclosure';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
@@ -125,9 +123,6 @@ export function HomeView({
     // not a stronger signal than one — it is an ambiguous landmark list and a
     // skip target that means two different things.
     <section className="home-view" aria-label="Home">
-      {/* Home's page callouts, in one stack so they share one rhythm and one
-          identity check (#1582 C4). */}
-
       {status?.state === 'lapsed' ? (
         <HomeRoleLapsedNotice status={status} onRevoke={revoke} />
       ) : null}
@@ -172,9 +167,6 @@ export function HomeView({
           }
         />
       </WorkspacePaneFrame>
-      <PageCalloutStack>
-        <UsageTelemetryDisclosure firstRun offerOnHome />
-      </PageCalloutStack>
     </section>
   );
 }

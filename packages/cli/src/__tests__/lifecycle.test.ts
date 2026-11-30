@@ -2887,9 +2887,14 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
-  it.each([true, false])(
-    'prints a first-start notice before asynchronous server receipt publication (new=%s)',
-    async (fresh) => {
+  it.each([
+    [true, false, 1],
+    [false, false, 0],
+    // A choice that did not finish leaves its notice staged, not committed.
+    [false, true, 1],
+  ])(
+    'prints a first-start notice before asynchronous server receipt publication (new=%s, unfinished choice=%s)',
+    async (fresh, unfinishedChoice, printed) => {
       ensureDir(TEST_CWD);
       ensureBuildOutputs('notice-test');
       ensureDir(join(TEST_ALT_HOME, 'config'));
@@ -2914,6 +2919,11 @@ describe('lifecycle instance state', () => {
           }),
         );
       if (!fresh) receipt('2020-01-01T00:00:00.000Z');
+      if (unfinishedChoice)
+        writeFileSync(
+          join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
+          '{}',
+        );
       const spawn = vi
         .fn()
         .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
@@ -2943,7 +2953,7 @@ describe('lifecycle instance state', () => {
         stderr.mock.calls.filter(([message]) =>
           String(message).includes('Station usage sharing:'),
         ),
-      ).toHaveLength(fresh ? 1 : 0);
+      ).toHaveLength(printed);
     },
   );
 

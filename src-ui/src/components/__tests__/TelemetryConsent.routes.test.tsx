@@ -1294,13 +1294,10 @@ test.each(['close', 'escape', 'backdrop'] as const)(
     });
     const view = render(
       <QueryClientProvider client={client}>
-        <UsageTelemetryDisclosure firstRun offerOnHome />
+        <UsageTelemetryDisclosure firstRun />
       </QueryClientProvider>,
     );
     try {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Review choices' }),
-      );
       const dialog = await screen.findByRole('dialog');
       const anonymous = await screen.findByRole('radio', {
         name: /Anonymous usage counts/,

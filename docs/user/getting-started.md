@@ -789,9 +789,17 @@ engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
-You can start from Home while setup and usage sharing are still undecided.
-Use **Review choices** to open usage sharing, or find it in **Settings →
-Privacy & sharing**. **Not now** returns you to Home. Recent work shows this
+You can start from Home while usage sharing is still undecided. On a new
+Station, one card under the message field asks about it, with your current
+setting selected and **See exactly what is sent**. **Save choice** keeps what you
+picked. Closing the card with × decides nothing and records nothing. If Station
+has not shown its usage notice yet, it sends no anonymous usage counts until
+you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
+you already confirmed is not held back by that notice. A Station started from a
+terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
+to import your Codex prompts as skills when Station finds a Codex prompts folder
+on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
+with **Discover apps**. Each card shows once. Recent work shows this
 Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 

@@ -1922,6 +1922,58 @@ async function assertSharingRowRhythm(surface: Locator) {
     await expect(label.locator('small')).toBeVisible();
 }
 
+/**
+ * Home's card lays its three choices out by viewport: side by side on a wide
+ * screen (one row, equal heights), and one per row on a phone (full width,
+ * each as tall as its own text, so the short Don't share box is shorter than
+ * the Anonymous one). Either way each is at least 44px and shows its
+ * description.
+ */
+async function assertSharingCardChoices(
+  card: Locator,
+  layout: 'row' | 'stack',
+) {
+  const labels = card.locator('.usage-telemetry-disclosure__choices > label');
+  await expect(labels).toHaveCount(3);
+  const boxes = await labels.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { top, left, width, height, bottom } = node.getBoundingClientRect();
+      return { top, left, width, height, bottom };
+    }),
+  );
+  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+  if (layout === 'row') {
+    for (const box of boxes) {
+      expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
+    }
+    expect(boxes[1].left).toBeGreaterThan(boxes[0].left);
+    expect(boxes[2].left).toBeGreaterThan(boxes[1].left);
+  } else {
+    for (let index = 1; index < boxes.length; index += 1) {
+      expect(boxes[index].top).toBeGreaterThanOrEqual(
+        boxes[index - 1].bottom - 1,
+      );
+      expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(
+        1,
+      );
+      expect(Math.abs(boxes[index].width - boxes[0].width)).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // Content-fit: the one-line Don't share box is shorter than Anonymous.
+    expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
+    // Equal gaps between the stacked boxes.
+    expect(
+      Math.abs(
+        boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
+      ),
+    ).toBeLessThanOrEqual(1);
+  }
+  for (const label of await labels.all())
+    await expect(label.locator('small')).toBeVisible();
+}
+
 function telemetryConsentScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (
@@ -2000,6 +2052,8 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : choices.kontour,
               reason: dnt ? 'DNT' : 'user',
               userChoice: choices.kontour,
+              // Kontour has a Lite-only destination in this scenario, as an official build does.
+              endpointConfigured: true,
               fullAvailable: false,
               source: 'config',
             },
@@ -2007,6 +2061,8 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : 'lite',
               reason: dnt ? 'DNT' : 'user',
               userChoice: 'lite',
+              // The additional destination has an address only where the scenario shows one.
+              endpointConfigured: endpoint,
               fullAvailable: true,
               source: 'config',
             },
@@ -2104,30 +2160,36 @@ function telemetryConsentScreens(): Screen[] {
             localStorage.removeItem(
               'station.usage-telemetry-disclosure.snoozed',
             );
+            // Home's card is closed per browser; each screen starts with none closed.
+            for (const key of Object.keys(localStorage))
+              if (key.includes('station.home-cards.dismissed'))
+                localStorage.removeItem(key);
           });
         },
         afterGoto: async (page) => {
           if (dialogVisible) {
-            await page
-              .getByRole('button', { name: 'Review choices', exact: true })
-              .click();
-            const dialog = page.getByRole('dialog', {
-              name: 'Usage sharing',
-            });
-            await expect(dialog).toBeVisible();
+            // Home's usage-sharing card, in the slot under the composer.
+            const card = page.getByTestId('usage-sharing-card');
+            await expect(card).toBeVisible();
+            await card.scrollIntoViewIfNeeded();
+            if (viewport === MOBILE) {
+              // The shared touch floor, in both dimensions, for the card's own controls.
+              const dismissBox = await card
+                .getByRole('button', {
+                  name: 'Dismiss usage sharing',
+                  exact: true,
+                })
+                .boundingBox();
+              expect(dismissBox?.width).toBeGreaterThanOrEqual(44);
+              expect(dismissBox?.height).toBeGreaterThanOrEqual(44);
+            }
             if (mode !== 'dialog-mixed') {
               await expect(
-                dialog.getByRole('radio', {
+                card.getByRole('radio', {
                   name: 'Anonymous usage counts',
                   exact: true,
                 }),
               ).toBeChecked();
-              await expect(
-                dialog.getByRole('radio', {
-                  name: 'Anonymous usage counts',
-                  exact: true,
-                }),
-              ).toBeFocused();
             }
             for (const name of [
               "Don't share",
@@ -2135,23 +2197,23 @@ function telemetryConsentScreens(): Screen[] {
               'Detailed usage to help improve Station',
             ])
               await expect(
-                dialog.getByRole('radio', { name, exact: true }),
+                card.getByRole('radio', { name, exact: true }),
               ).toBeVisible();
             if (dnt)
               await expect(
-                dialog.getByRole('region', { name: 'Do Not Track' }),
+                card.getByText(/Do Not Track is on, so nothing is shared/),
               ).toBeVisible();
             if (endpoint)
               await expect(
-                dialog.getByText('Also shared with: counts.example.test'),
+                card.getByText('Also shared with: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
-              await dialog
+              await card
                 .getByRole('radio', {
                   name: 'Detailed usage to help improve Station',
                 })
                 .check();
-              const included = dialog.getByRole('region', {
+              const included = card.getByRole('region', {
                 name: "What's included",
               });
               await expect(
@@ -2177,37 +2239,36 @@ function telemetryConsentScreens(): Screen[] {
               await page.evaluate(() =>
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
-            await assertSharingRowRhythm(dialog);
+            await assertSharingCardChoices(
+              card,
+              viewport === MOBILE ? 'stack' : 'row',
+            );
             if (mode === 'dialog-mixed') {
-              await expect(
-                dialog.getByText(/current choices differ/),
-              ).toBeVisible();
-              for (const radio of await dialog.getByRole('radio').all())
-                await expect(radio).not.toBeChecked();
-              const first = dialog.getByRole('radio', {
-                name: "Don't share",
-                exact: true,
-              });
-              await expect(first).toBeFocused();
-              await first.press('Enter');
-              for (const radio of await dialog.getByRole('radio').all())
+              await expect(card.getByText(/choices differ/)).toBeVisible();
+              for (const radio of await card.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
               await expect(
-                dialog.getByRole('button', {
+                card.getByRole('button', {
                   name: 'Save choice',
                   exact: true,
                 }),
               ).toBeDisabled();
-              await expect(
-                dialog.getByRole('button', { name: 'Not now', exact: true }),
-              ).toBeInViewport();
+              const dismiss = card.getByRole('button', {
+                name: 'Dismiss usage sharing',
+                exact: true,
+              });
+              await dismiss.scrollIntoViewIfNeeded();
+              await expect(dismiss).toBeInViewport();
               return;
             }
-            for (const name of ['Not now', 'Save choice']) {
-              const button = dialog.getByRole('button', {
+            for (const name of ['Dismiss usage sharing', 'Save choice']) {
+              const button = card.getByRole('button', {
                 name,
                 exact: true,
               });
+              // Scroll each control itself: the card can be taller than the
+              // viewport, so its box being on screen says nothing about them.
+              await button.scrollIntoViewIfNeeded();
               await expect(button).toBeInViewport();
               await button.click({ trial: true });
             }

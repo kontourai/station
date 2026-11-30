@@ -1053,6 +1053,7 @@ import {
 import { createStarterSessionOwner } from '../../services/starter-work/starter-session-owner.js';
 import { StarterWorkModule } from '../../services/starter-work/starter-work-module.js';
 import { publicIngressOriginResolver } from '../../services/tailscale/public-ingress-origin.js';
+import { TelemetryLocalState } from '../../services/telemetry-local-state.js';
 import {
   admittedTelemetryProducer,
   TelemetryProducerStore,
@@ -1075,7 +1076,10 @@ import {
   TerminalSessions,
 } from '../../services/terminal/terminal-sessions.js';
 import { TerminalTickets } from '../../services/terminal/terminal-tickets.js';
-import type { UsageTelemetryService } from '../../services/usage-telemetry-service.js';
+import {
+  TelemetryConsentRecoveryPendingError,
+  type UsageTelemetryService,
+} from '../../services/usage-telemetry-service.js';
 import { InboundWebhookConfigurationStore } from '../../services/webhooks/inbound-webhook-store.js';
 import { FlowAgentsWorkItemProvider } from '../../services/work-item-providers/flow-agents-work-item-provider.js';
 import {
@@ -12974,6 +12978,25 @@ export function configureRuntimeRoutes(
           ),
         ).problem(directory),
       () => context.consentChannel.publication !== undefined,
+      async (request) => {
+        const telemetry = context.getUsageTelemetry?.();
+        if (!telemetry) throw new Error('Usage telemetry is not ready.');
+        return telemetry.beginConsent(request);
+      },
+      // A tier write that is not a Home choice takes the same per-home lock.
+      (work) => {
+        const telemetry = context.getUsageTelemetry?.();
+        if (telemetry) return telemetry.withChoiceWriteLock(work);
+        // HTTP listens before the service is built, and startup recovery runs
+        // after that. A journal that stands now would be undone over a tier
+        // saved in between, so a tier change is refused while it does.
+        const pending = new TelemetryLocalState(
+          context.configLoader.getProjectHomeDir(),
+        ).pendingConsent();
+        return work(
+          pending ? new TelemetryConsentRecoveryPendingError() : undefined,
+        );
+      },
     ),
   );
   context.app.route(

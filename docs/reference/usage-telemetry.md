@@ -2,17 +2,23 @@
 
 Station product telemetry is server-side only and sends no prompts, paths, repository names, hostnames, branches, account identities, or other free text. It does not read third-party vendor configuration or credential homes.
 
-Home offers an optional **Review choices** action when usage sharing needs
-review. Opening it shows the combined choice. Detailed is unavailable in the
-combined choice when Kontour's build-provided receiver accepts Lite only.
-A fresh install preselects Anonymous usage counts. Reopened prompts use the
-existing saved choices, including a Detailed preference awaiting renewed
-confirmation. If the two destinations differ, no option is selected and Save
-is disabled until an option is chosen; Not now keeps the separate choices.
-Initial keyboard focus goes to the selected radio, or the first radio when
-none is selected. If startup is still covering the app, that focus is applied
-after the launch dialog closes. Background section navigation yields to the
-open sharing dialog. Settings → Privacy & sharing uses the same labels:
+Home shows a **Usage sharing** card under the message field, ahead of the other
+cards, with the combined choice. Detailed is unavailable in the combined choice
+when Kontour's build-provided receiver accepts Lite only. The card selects the
+setting in force: a fresh install shows Anonymous usage counts, and a saved
+Detailed preference awaiting renewed confirmation shows Detailed. If the two
+destinations differ, no option is selected and **Save choice** is disabled until
+an option is chosen. **See exactly what is sent** opens what Anonymous usage
+counts include. **Save choice** saves the choice, then records the notice. The
+× closes the card and decides nothing: it records no notice and writes no
+choice, so where no notice has been recorded, anonymous counts stay paused until
+a choice is saved there or in Settings → Privacy & sharing, and the card says so.
+A start from a terminal records its printed notice, which already allows counts.
+All the browser keeps is that the card was closed. The card is shown once
+on a new Station's Home, even when the notice was already printed to the log (the
+card is still shown), and on any other Home only while a notice for
+the current wording is outstanding. Settings → Privacy & sharing uses the same
+labels:
 
 | Display label | Config/API/CLI value | Meaning |
 | --- | --- | --- |
@@ -48,29 +54,130 @@ are excluded from first run. Their separate controls, existing built-in choices,
 connection details and local history live in the collapsed **Advanced** section.
 Advanced retains independent choices and the same three option labels. Importing a `full` setting does not acknowledge unseen details. Settings requires an explicit Detailed choice bound to the displayed revision before it creates that acknowledgement; a changed revision requires choosing Detailed again.
 
-**Not now**, close, Escape and backdrop dismissal preserve the existing setting
-(the new-install default is `lite`). Merely displaying the dialog, even past
+Closing the card preserves the existing setting (the new-install default is
+`lite`) and records nothing. Merely displaying the card, even past
 its ten-second send interval, records nothing and does not enable daily counts.
-A notice is recorded only after an interaction with the visibly presented
-surface: Save choice, Not now, close, Escape or backdrop dismissal. Save first
-persists the chosen preference, then records the displayed notice revision;
-saving Don't share therefore cannot temporarily enable a count. Closing during
-a pending Save does not record early; that save owns the notice after persistence.
-Dismissal closes immediately. A visible-notice write can complete afterward.
+A notice is recorded only by Save choice on the visibly presented card. On the card the host
+stages the receipts first, under a journal (`config/telemetry-consent-pending.json`)
+that keeps every send closed, then writes the chosen preference, then completes
+the choice; saving Don't share therefore cannot temporarily enable a count.
+Closing during a pending Save does not record early; that save owns the notice.
+Closing never writes a notice.
 A usage-sharing-only save applies through the Station settings store without
 waiting for Agent configuration or nearby discovery.
 A failed choice
-save records no notice. A failed notice write leaves the saved preference intact,
-reports that separate failure and keeps counts paused. Viewing Privacy & sharing
+save records no notice. On Home's card the choice and its receipts are one
+request, and only a host whose status reports `bundledConsent` is sent it.
+
+How a choice is applied, and what holds sending while it is:
+
+- **One lock.** Every change to consent under a Station home (a choice, the
+  undo of an unfinished one, a separate receipt write from Privacy & sharing or
+  Advanced, and the notice a terminal or headless start records) runs under one
+  exclusive lock file, `config/telemetry-consent.lock`. It names its owner and
+  process. A lock whose process is gone is broken by renaming it away, and so is
+  one that names this very process but an owner this process does not hold (a
+  run that died and whose process id was reused, as after a container restart).
+  It is never broken by age, and a lock held by a live other process is waited
+  for, then the choice is refused (409 `telemetry_consent_busy`). Two Station
+  processes on one home therefore cannot interleave. Every preference write that
+  can change a usage-sharing tier (Settings, Advanced, an older client) takes the
+  same lock, after an unfinished choice has been undone under it; while that
+  cannot be undone, such a write that changes a tier is refused with 500
+  `telemetry_consent_recovery_pending`, so a tier saved meanwhile is never put
+  back by that undo later. The same refusal applies while Station is still starting and the
+  service is not built yet, if a journal stands.
+- **One journal, written first.** Under the lock, before anything is written, the
+  host creates `config/telemetry-consent-pending.json` exclusively. It holds the
+  choice's id, the tier in `app.json` before and after (noted from the
+  preference write's own input, before it lands) and, for every record the choice
+  writes, the raw bytes it replaces (or that there were none) and the exact bytes
+  it will write. A journal that already stands is undone first, or the new choice
+  is refused with 500 `telemetry_consent_recovery_pending`; it is never written
+  over.
+- **Delivery is held while it stands.** Nothing is admitted for the daily count
+  or for Detailed product usage while the journal exists: a flush already running
+  cannot reserve a day or send, and a service that finds the journal after a
+  restart undoes it before admitting anything.
+- **Both stores are undone from it.** If the preference is refused or cannot be
+  written, or the choice cannot complete, the host puts back the tier (where it
+  still holds what the choice wrote) and every record that still holds what the
+  choice wrote, then removes the journal. A receipt or tier someone else changed
+  since is theirs and stays. If either cannot be put back the journal stays,
+  delivery stays closed, nothing new is accepted, and the next choice or start
+  tries again; the response is 500 `telemetry_consent_recovery_pending` on every
+  path where something is left un-undone.
+- **Only a clear absence is clear.** A journal that cannot be read, or does not
+  validate (the schema, every record, every field), is not trusted and not
+  removed: delivery stays closed. Only a read that finds the file absent counts as
+  no journal.
+- **What it holds.** The journal holds the sends that rest on the receipts and
+  tier a Home choice changes: the daily anonymous count and Full product usage
+  for Kontour and the additional destination. Plugin telemetry that Station's own
+  daily and Full flush starts waits while a journal stands (those flushes return
+  first), but plugin telemetry rests on its own consent, not on these receipts.
+  Built-in feedback, including a tier-lowering reason, and plugin feedback are
+  not held: each is governed by its own consent.
+
+**Resetting by hand.** Two things can leave Station unable to finish a choice
+without help. A journal that cannot be read or does not validate keeps the daily
+count and Detailed usage closed, and the usage-sharing card answers a new choice
+with "Your sharing choice could not be saved or fully undone, so Station sends
+nothing until it is undone. Try again, or restart Station." A lock that never
+clears answers every choice with 409 `telemetry_consent_busy`, even after a
+restart (the lock file is unreadable or empty, or a live process that is not
+Station holds that process id). If neither a retry nor a restart helps, stop
+Station and do the following. It restores what the journal's undo would have.
+
+1. **Locks.** Delete `config/telemetry-consent.lock` if it is there. For a busy
+   state that never clears, that is all you need.
+2. **Read the journal.** Open `config/telemetry-consent-pending.json`. Its
+   `before` and `intended` values for a Detailed receipt are base64 of the whole
+   file; `tier` and notice values are plain JSON. If the journal is not valid at
+   all, there is nothing to read: skip steps 3 to 5, delete the journal, start
+   Station and save a choice in Privacy & sharing. Until you do, the files as
+   they stand apply: a receipt, notice or tier the interrupted choice staged
+   stays in force, which can already allow sending (for example Detailed with
+   its staged confirmation). Station is stopped during these steps, and while a
+   journal stands Station refuses every new choice and every tier change, so the
+   choice cannot be made before the journal is deleted.
+3. **Detailed receipts**, for each `receipt` record
+   (`config/usage-telemetry-disclosure.json` for `operator`,
+   `config/usage-telemetry-disclosure-kontour.json` for `kontour`). Only if the
+   file's current bytes equal the base64 `intended` decoded: put the decoded
+   `before` bytes back, or delete the file if `before` is `null`. Do not delete a
+   receipt that held a confirmation before the choice. Otherwise leave it (it
+   was changed since, and is the person's).
+4. **Notices**, for each `notice` record in `notices` of
+   `config/telemetry-daily.json`. Only if the entry for that publisher equals
+   `intended`: put `before` back, or remove the entry if `before` is `null`.
+5. **Preference.** If `tier` is `null` the choice never reached the preference:
+   leave `config/app.json` alone. Otherwise, per key in `telemetryTier` of
+   `config/app.json`, only where it still equals the key's value in
+   `tier.intended` and differs from `tier.prior`: set it to `tier.prior`'s value,
+   or remove the key if `tier.prior` has none (if `tier.prior` is `null`, leave
+   `telemetryTier` empty).
+6. **Delete the journal**, then start Station.
+
+Station then sends whatever the restored choice allows. If the restored choice
+was anonymous counts with a current notice, counts resume on the next day's
+send; if it had no current notice, or was Don't share, nothing is sent until a
+choice is saved on Home or in Privacy & sharing.
+
+The request carries nothing but the choice and its receipts. In Privacy & sharing and
+Advanced the receipts are written separately: a failed notice write leaves the
+saved preference intact and reports that separate failure, and a destination
+whose notice was recorded before the failure can send anonymous counts. Viewing Privacy & sharing
 also records nothing; its Save action records a notice only when the combined
-sharing question itself is visible. Advanced saves still persist preferences
+sharing question itself is visible at the moment of Save (Home's card alone
+remembers that its choices were on screen). Advanced saves still persist preferences
 when that question is offscreen, but record no built-in notice. A visible plugin
 row cannot supply that evidence. Hidden or covered questions cannot supply it either.
 DNT still refuses notice writes. CLI/headless starts are unchanged: printing
-the notice counts as showing it. Under a managed policy with `limits.telemetry:
+the notice counts as showing it. A foreground or background `station start` prints the notice again while an unfinished choice's journal stands, because a notice that choice staged is not a recorded one; the server's own standard error goes to the instance log, never to that terminal. Under a managed policy with `limits.telemetry:
 false`, neither `station start` nor a headless server prints the notice or
 records it as shown. A status fetch alone never records presentation. A current
-notice prevents another prompt on remount; a changed notice revision prompts
+notice means the card is not shown on a Home with work; a changed notice revision shows it
 again. Off remains available in Settings. Resetting Station settings preserves
 sharing choices.
 
@@ -103,8 +210,9 @@ POST), `lower` (a tier write that keeps or lowers every destination) and `raise`
 destination with no saved choice, the tier a write is compared against, which
 is its default with Do Not Track ignored (DNT makes the effective tier Off
 without changing the choice). The usage-sharing prompt does not
-open for a caller that cannot complete it: outside DNT every way it resolves
-records the notice, and under DNT a kept or lowered choice needs `lower`. A
+open for a caller that cannot complete it: outside DNT only Save choice
+records the notice (closing the card records nothing), and under DNT a kept or
+lowered choice needs `lower`. A
 QR-paired device therefore is not prompted. The prompt, Settings and Advanced
 controls disable each choice the server would refuse and say that more sharing
 is chosen on the host computer. A device that cannot acknowledge is told that
@@ -154,9 +262,10 @@ leaving it unset preserves the empty constant. A build address under
 `/v1/lite/` only receives Lite daily counts and fixed-choice feedback.
 The existing Full acknowledgement covers operator only. Author Full requires a
 separate receipt bound to Kontour, the current inventory and the displayed
-build destination. The shared dialog and Settings save each required acknowledgement before
-changing either built-in preference to Full. A refusal prevents the preference
-write; an acknowledgement for one destination never authorizes the other.
+build destination. Settings saves each required acknowledgement before changing either built-in
+preference to Full; Home's card stages them with the choice under its journal and
+completes them only once the preference is written. A refusal prevents the
+preference write; an acknowledgement for one destination never authorizes the other.
 
 Every non-desktop server, including `station start`, `service run`, Docker and
 web servers with a UI port, prints one combined anonymous-usage notice for the
@@ -242,7 +351,8 @@ acknowledgements were reset because the earlier lede overstated anonymity; the
 accurate pseudonymous disclosure must be acknowledged again before Full resumes.
 Under DNT, the disclosure offers Off, Lite, and Full saves without writing an
 acknowledgement. Full saved this way remains pending; after DNT is removed the
-dialog appears again and sends nothing until Full is allowed. The acknowledgement
+card appears again on Home and sends only what a notice allows (anonymous
+counts) until Full is allowed. The acknowledgement
 API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).
@@ -353,7 +463,7 @@ the reason. DNT suppresses the signal and does not record a feedback window.
 Settings offers the fixed reasons and Skip when lowering a publisher's choice;
 the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
 with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the current combined sharing dialog, Full acknowledgements precede the choice save; that dialog does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; if that undo fails, no usage is sent until a later choice or the next start completes it; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action

@@ -4132,6 +4132,7 @@ export class StationRuntime {
           : undefined,
         homeDir: this.configLoader.getProjectHomeDir(),
         appConfig: snapshot.config,
+        configStore: this.configLoader,
         version: packageJson.version,
         buildProvenance: this.buildProvenanceSnapshot ?? null,
         logger: this.logger,

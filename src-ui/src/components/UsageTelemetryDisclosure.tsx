@@ -38,7 +38,6 @@ import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import { describeStationFailure } from '../utils/stationFailure';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { PageCallout } from './PageCallout';
 import { ResponsiveSurfaceActions } from './ResponsiveDialogSurface';
 import { SkeletonBlock } from './state';
 import { TelemetryFeedbackPrompt } from './TelemetryFeedbackPrompt';
@@ -338,6 +337,13 @@ export interface UsageTelemetryDisclosureState {
   settled: boolean;
   /** There is an unacknowledged inventory this page has not dismissed. */
   outstanding: boolean;
+  /**
+   * The choice can be offered to this caller and completed by it: a host that
+   * reports per-destination tiers, a caller allowed to record a notice, and no
+   * managed policy or missing destination that leaves nothing to decide. It
+   * says nothing about whether the choice was already seen.
+   */
+  askable: boolean;
   dismissalRevision?: string;
 }
 
@@ -491,12 +497,13 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
           (state) => state?.tier === 'off',
         )
       : query.data.telemetryEnabled === false);
-  // Never prompt a caller for a decision it cannot complete. Outside DNT,
-  // every way the prompt resolves (Save choice, Not now) records the shown
-  // notice, which needs `recordNotice`; under DNT a kept or lowered choice
-  // resolves it locally, which needs `lower`. A QR-paired phone has neither
-  // outside DNT, so neither the standalone dialog nor the first-run step
-  // mounts for it, and no snooze is written. Settings still shows the choice.
+  // Never prompt a caller for a decision it cannot complete: `actionable`
+  // says whether this caller can finish a choice. Only Save choice records the
+  // shown notice, which needs `recordNotice`; closing the Home card records
+  // nothing. Under DNT a kept or lowered choice resolves it locally, which
+  // needs `lower`. A QR-paired phone has neither outside DNT, so no card or
+  // dialog is offered to it, and no snooze is written. Settings still shows
+  // the choice.
   const capabilities = query.data?.capabilities;
   const actionable =
     !capabilities ||
@@ -534,6 +541,13 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       !query.isLoading &&
       (!query.data?.publishers || !status.isLoading) &&
       (!authorCanReceiveFull || !author.isLoading),
+    askable:
+      !query.isLoading &&
+      !!query.data?.events &&
+      !!query.data.publishers &&
+      actionable &&
+      !managedOff &&
+      !inactiveWithoutEndpoint,
     // `events` is read with Object.entries below: a host that answers with an
     // unexpected shape (older build, error envelope) must degrade to showing
     // nothing, not throw through the app shell and blank the window.
@@ -1393,30 +1407,15 @@ export function UsageTelemetryDisclosureStep({
  */
 export function UsageTelemetryDisclosure({
   firstRun = false,
-  offerOnHome = false,
 }: {
   firstRun?: boolean;
-  offerOnHome?: boolean;
 }) {
   const keepRef = useRef<HTMLButtonElement>(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
   const { data, isError, settled, outstanding, dismissalRevision } =
     useUsageTelemetryDisclosureState();
   const decision = useUsageTelemetryDecision(data);
   if (!settled || !data?.events || (!firstRun && isError)) return null;
   if (firstRun && !outstanding) return null;
-  if (offerOnHome && !reviewOpen)
-    return (
-      <PageCallout
-        calloutId="review-usage-sharing"
-        ariaLabel="Usage sharing"
-        title="Usage sharing"
-        action={
-          <Button onClick={() => setReviewOpen(true)}>Review choices</Button>
-        }
-      />
-    );
-
   if (data.publishers)
     return firstRun ? (
       <UsageSharingPrompt

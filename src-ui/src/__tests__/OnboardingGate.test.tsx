@@ -125,10 +125,7 @@ vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
     >();
   return {
     ...actual,
-    UsageTelemetryDisclosure: (props: {
-      firstRun?: boolean;
-      offerOnHome?: boolean;
-    }) =>
+    UsageTelemetryDisclosure: (props: { firstRun?: boolean }) =>
       realTelemetryDisclosure ? (
         <actual.UsageTelemetryDisclosure {...props} />
       ) : null,
@@ -663,7 +660,7 @@ describe('OnboardingGate', () => {
           <RecoveryQueryBoundary>
             <OnboardingGate>
               <div>App</div>
-              <UsageTelemetryDisclosure firstRun offerOnHome />
+              <UsageTelemetryDisclosure firstRun />
             </OnboardingGate>
             <PendingReads />
           </RecoveryQueryBoundary>,
@@ -673,9 +670,6 @@ describe('OnboardingGate', () => {
         reads.mock.calls.filter(([url]) => String(url).includes('/disclosure'))
           .length;
       let view = mount();
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Review choices' }),
-      );
       fireEvent.click(await screen.findByRole('radio', { name: label }));
       fireEvent.click(
         screen.getByRole('button', {
@@ -716,25 +710,15 @@ describe('OnboardingGate', () => {
           screen.getByLabelText('Pending disclosure reads').textContent,
         ).toBe('0'),
       );
-      if (tier === 'full') {
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(
-          screen.getByRole('button', { name: 'Review choices' }),
-        ).toBeTruthy();
-      } else {
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(
-          screen.queryByRole('button', { name: 'Review choices' }),
-        ).toBeNull();
-      }
+      // A Detailed choice saved under Do Not Track still needs its
+      // acknowledgement once tracking is allowed, so only it is asked again.
+      if (tier === 'full') expect(screen.getByRole('dialog')).toBeTruthy();
+      else expect(screen.queryByRole('dialog')).toBeNull();
       expect(writes).toHaveBeenCalledTimes(1);
       view.unmount();
       dnt = true;
       inventoryRevision = 'next-dnt-gate-revision';
       view = mount();
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Review choices' }),
-      );
       expect(await screen.findByRole('radio', { name: label })).toBeTruthy();
       view.unmount();
     },

@@ -44,7 +44,7 @@ On a phone: The drawer shows the same empty Apps section above Discover.
 
 1. **APPS starts empty with one hint line and Discover. Nothing is pre-added.** _(layout; slice 1.5)_
 2. **The found-engine rows, exactly as first run draws them, naming the machine (Studio Mac).** This is the next state of the first-run Home, after usage sharing is answered. _(layout; slice 1.7)_
-3. **The apps tip, in the slot the usage-sharing card used: what an app is, Discover apps, and dismiss.** Only one card sits under the composer at a time: first usage sharing, then this tip. The Codex prompt import offer, when there is one, comes between them (`first-run-08` change 4). _(layout, copy; slice 1.8)_
+3. **The apps tip, in the slot the usage-sharing card used: what an app is, Discover apps, and dismiss.** Only one card sits under the composer at a time: first usage sharing, then this tip. The Codex prompt import offer, when there is one, comes between them (`first-run-08` change 4). The tip reads "Apps give Station a screen for one job. Each app adds a screen of its own to Station. They use your projects, chats and agents." It names no apps. Amended while building: the render's examples are invented and a fresh Station has no apps. _(layout, copy; slice 1.8)_
 
 ### `apps-02` Sidebar with apps and row menu
 
