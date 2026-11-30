@@ -3404,8 +3404,12 @@ product usage closed, and a host that restarts mid-choice undoes both the
 receipts and the tier from it. A choice that arrives while an earlier one stands
 un-undone, or finds a journal it cannot read, is refused with 500
 `telemetry_consent_recovery_pending`; a lock a live process holds is refused with
-409 `telemetry_consent_busy`. Built-in feedback and plugin telemetry are not
-held by the journal. `GET /api/usage-telemetry/status` reports
+409 `telemetry_consent_busy`. Plugin telemetry started by Station's daily and Full flush waits while a
+journal stands; built-in and plugin feedback are not held. Every other write
+that can change a usage-sharing tier takes the same lock, and while an
+unfinished choice cannot be undone it is refused the same way if it changes a
+tier. Any other failure of a choice that carries `telemetryConsent` answers 400
+`telemetry_consent_failed` with a fixed sentence. `GET /api/usage-telemetry/status` reports
 `bundledConsent: true` on a host that takes it. The
 `operator` entry of `GET /api/usage-telemetry/status` reports
 `endpointConfigured` for the address in effect now.

@@ -75,10 +75,17 @@ How a choice is applied, and what holds sending while it is:
   undo of an unfinished one, a separate receipt write from Privacy & sharing or
   Advanced, and the notice a terminal or headless start records) runs under one
   exclusive lock file, `config/telemetry-consent.lock`. It names its owner and
-  process. A lock whose process is gone is broken by renaming it away; it is
-  never broken by age, and a lock held by a live process is waited for, then the
-  choice is refused (409 `telemetry_consent_busy`). Two Station processes on one
-  home therefore cannot interleave.
+  process. A lock whose process is gone is broken by renaming it away, and so is
+  one that names this very process but an owner this process does not hold (a
+  run that died and whose process id was reused, as after a container restart).
+  It is never broken by age, and a lock held by a live other process is waited
+  for, then the choice is refused (409 `telemetry_consent_busy`). Two Station
+  processes on one home therefore cannot interleave. Every preference write that
+  can change a usage-sharing tier (Settings, Advanced, an older client) takes the
+  same lock, after an unfinished choice has been undone under it; while that
+  cannot be undone, such a write that changes a tier is refused with 500
+  `telemetry_consent_recovery_pending`, so a tier saved meanwhile is never put
+  back by that undo later.
 - **One journal, written first.** Under the lock, before anything is written, the
   host creates `config/telemetry-consent-pending.json` exclusively. It holds the
   choice's id, the tier in `app.json` before and after (noted from the
@@ -105,24 +112,52 @@ How a choice is applied, and what holds sending while it is:
   no journal.
 - **What it holds.** The journal holds the sends that rest on the receipts and
   tier a Home choice changes: the daily anonymous count and Full product usage
-  for Kontour and the additional destination. Built-in feedback and plugin
-  telemetry do not rest on those receipts and are governed by their own consent;
-  the journal does not gate them.
+  for Kontour and the additional destination. Plugin telemetry that Station's own
+  daily and Full flush starts waits while a journal stands (those flushes return
+  first), but plugin telemetry rests on its own consent, not on these receipts.
+  Built-in feedback, including a tier-lowering reason, and plugin feedback are
+  not held: each is governed by its own consent.
 
-If a journal can never be read (say a damaged file), Station keeps sending
-nothing for the daily count and Detailed usage, and the usage-sharing card
-answers a new choice with "Your sharing choice could not be saved or fully
-undone, so Station sends nothing until it is undone. Try again, or restart
-Station." To reset by hand: stop Station; open `config/telemetry-consent-pending.json`;
-put each `tier.prior` value back under `telemetryTier` in `config/app.json`;
-delete the journal, `config/telemetry-consent.lock` if it is there, and the
-Detailed receipts (`config/usage-telemetry-disclosure.json` and
-`config/usage-telemetry-disclosure-kontour.json`) the journal names; and set
-`notices` in `config/telemetry-daily.json` back to what each `before` says (or
-remove the entry). That restores the choice you had before and clears the
-provisional receipts; Station then asks for a choice again and sends nothing
-until you save one. A lock file that cannot be read is also left alone: delete it
-the same way once no Station process is running.
+**Resetting by hand.** Two things can leave Station unable to finish a choice
+without help. A journal that cannot be read or does not validate keeps the daily
+count and Detailed usage closed, and the usage-sharing card answers a new choice
+with "Your sharing choice could not be saved or fully undone, so Station sends
+nothing until it is undone. Try again, or restart Station." A lock that never
+clears answers every choice with 409 `telemetry_consent_busy`, even after a
+restart (the lock file is unreadable or empty, or a live process that is not
+Station holds that process id). If neither a retry nor a restart helps, stop
+Station and do the following. It restores what the journal's undo would have.
+
+1. **Locks.** Delete `config/telemetry-consent.lock` if it is there. For a busy
+   state that never clears, that is all you need.
+2. **Read the journal.** Open `config/telemetry-consent-pending.json`. Its
+   `before` and `intended` values for a Detailed receipt are base64 of the whole
+   file; `tier` and notice values are plain JSON. If the journal is not valid at
+   all, there is nothing to read: skip steps 3 to 5 and either keep the files as
+   they are or use Station's own settings to choose again, then delete the
+   journal.
+3. **Detailed receipts**, for each `receipt` record
+   (`config/usage-telemetry-disclosure.json` for `operator`,
+   `config/usage-telemetry-disclosure-kontour.json` for `kontour`). Only if the
+   file's current bytes equal the base64 `intended` decoded: put the decoded
+   `before` bytes back, or delete the file if `before` is `null`. Do not delete a
+   receipt that held a confirmation before the choice. Otherwise leave it (it
+   was changed since, and is the person's).
+4. **Notices**, for each `notice` record in `notices` of
+   `config/telemetry-daily.json`. Only if the entry for that publisher equals
+   `intended`: put `before` back, or remove the entry if `before` is `null`.
+5. **Preference.** If `tier` is `null` the choice never reached the preference:
+   leave `config/app.json` alone. Otherwise, per key in `telemetryTier` of
+   `config/app.json`, only where it still equals the key's value in
+   `tier.intended` and differs from `tier.prior`: set it to `tier.prior`'s value,
+   or remove the key if `tier.prior` has none (and remove `telemetryTier` if
+   `tier.prior` is `null` and nothing is left).
+6. **Delete the journal**, then start Station.
+
+Station then sends whatever the restored choice allows. If the restored choice
+was anonymous counts with a current notice, counts resume on the next day's
+send; if it had no current notice, or was Don't share, nothing is sent until a
+choice is saved on Home or in Privacy & sharing.
 
 The request carries nothing but the choice and its receipts. In Privacy & sharing and
 Advanced the receipts are written separately: a failed notice write leaves the
@@ -134,7 +169,7 @@ remembers that its choices were on screen). Advanced saves still persist prefere
 when that question is offscreen, but record no built-in notice. A visible plugin
 row cannot supply that evidence. Hidden or covered questions cannot supply it either.
 DNT still refuses notice writes. CLI/headless starts are unchanged: printing
-the notice counts as showing it. Under a managed policy with `limits.telemetry:
+the notice counts as showing it. A foreground or background `station start` prints the notice again while an unfinished choice's journal stands, because a notice that choice staged is not a recorded one; the server's own standard error goes to the instance log, never to that terminal. Under a managed policy with `limits.telemetry:
 false`, neither `station start` nor a headless server prints the notice or
 records it as shown. A status fetch alone never records presentation. A current
 notice means the card is not shown on a Home with work; a changed notice revision shows it
