@@ -4206,7 +4206,7 @@ function projectRepositorySourceScreens(): Screen[] {
                   ).toBeVisible();
                   await expect(
                     section.getByRole('button', {
-                      name: 'Git URL',
+                      name: 'URL',
                       exact: true,
                     }),
                   ).toBeVisible();
@@ -5597,11 +5597,11 @@ async function createGalleryProjectFromChat(
     await save.getByRole('button', { name: 'Review new Project' }).click();
 
     const form = page.getByRole('dialog', { name: 'New Project' });
-    const name = form.getByRole('textbox', { name: 'Project name' });
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
     await expect(name).toHaveValue(title);
     await name.fill('Quarterly research');
     await expect(
-      form.getByRole('radio', { name: /^Blank workspace/ }),
+      form.getByRole('radio', { name: /^Start empty/ }),
     ).toBeChecked();
     await form.getByText('More options', { exact: true }).click();
     await form.getByRole('textbox', { name: /^Description/ }).clear();
@@ -5612,7 +5612,7 @@ async function createGalleryProjectFromChat(
           response.request().method() === 'POST' &&
           new URL(response.url()).pathname === '/api/projects',
       ),
-      form.getByRole('button', { name: 'Create', exact: true }).click(),
+      form.getByRole('button', { name: 'Create project', exact: true }).click(),
     ]);
     expect(created.ok()).toBe(true);
     const { slug } = (await created.json()).data as { slug: string };
