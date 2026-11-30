@@ -244,6 +244,13 @@
   min-block-size: var(--touch-target-min, 0px);
 }
 
+/* The callout sits outside the cards' small text, so its link takes the small
+   size itself: it would otherwise inherit the page's 16px and out-size the
+   callout's title and its button. */
+.customize-callout__link {
+  font-size: var(--k-text-sm);
+}
+
 /* The width of the touch area reaches past the words by half the gap to the
    next action, so two neighbours' areas meet inside the gap and never overlap.
    Change sits on a line of text, so it takes its height the same way. */
