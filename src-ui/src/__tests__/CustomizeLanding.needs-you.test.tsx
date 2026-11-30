@@ -1190,7 +1190,7 @@ const LANDING_ACTIONS = [
 describe.skipIf(!chromiumAvailable)(
   'the card actions on a phone, in a real engine',
   () => {
-    test('the landing card, callout, banner and foot-note actions are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band, and Change is hit at 44px', async () => {
+    test('the landing card, callout, banner and foot-note actions are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen), and Change is hit at 44px', async () => {
       freshStation();
       state.tools = [
         {
@@ -1280,8 +1280,9 @@ describe.skipIf(!chromiumAvailable)(
         expect(taps.targets.length).toBeGreaterThan(8);
         // Every pixel centre, and a point just inside every edge and corner, of
         // each action's region reaches that action or its own descendants; no
-        // two regions share area. Only the outer sub-pixel band, where Chromium
-        // rounds an edge inward, is not tested.
+        // two regions' bounding rectangles share area. Not checked: points in
+        // a rounded corner's cut-out, and an edge strip of up to 0.55px (the
+        // rounding band plus the probe inset; see tests/helpers/tap-areas.ts).
         expect(tapAreaProblems(taps)).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
@@ -1290,7 +1291,7 @@ describe.skipIf(!chromiumAvailable)(
       }
     }, 120_000);
 
-    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band', async () => {
+    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen)', async () => {
       freshStation();
       state.engines = [];
       state.agents = [];

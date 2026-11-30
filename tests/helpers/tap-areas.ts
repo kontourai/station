@@ -2,26 +2,46 @@
  * Real hit testing of tap areas, for a browser-backed check of a page's links
  * and buttons.
  *
- * What it claims, and nothing more:
+ * ## What it checks
  *
- * - The selector names the actions that owe a measurement. Ownership is not
- *   limited by it: any native link or button, or element with an interactive
- *   role, in the hit stack counts as an action whether or not it was selected.
- * - An action's region is its painted box joined with its `::after` box (the
- *   reach a touch target may add). A rounded box is its painted shape: the
- *   corner cut-outs, computed per axis with CSS radius scaling, are not part of
- *   the region. Nothing else is excused.
- * - Every pixel centre inside a box is tested, and so is a point just inside
- *   every edge and corner. The one thing not tested is the outer sub-pixel
- *   band: Chromium rounds a box's edges to device pixels for hit testing, so
- *   an edge that rounds inward (right edge 116.375, hit-tested to 116) leaves a
- *   dead band of under half a pixel. A clip of that size or less at an edge is
- *   not seen; a larger one is.
- * - Every tested point must hit the action itself or one of its own
- *   descendants. Any other hit, an inert element, a parent's pseudo-element or
- *   another action, is a defect.
- * - Regions of two measured actions must not share area (half-open bounds,
- *   exact, not sampled).
+ * - **Who owes a measurement.** The selector names the actions that owe one.
+ *   Ownership is not limited by it: any `a[href]`, button, input, select,
+ *   textarea, summary, or element with an interactive role in the hit stack is
+ *   another action, whether or not it was selected.
+ * - **The region.** An action's region is its painted box joined with its
+ *   `::after` box (the reach a touch target may add).
+ * - **The points.** Every pixel centre inside a region, and a point 0.05px
+ *   inside each of its edges (at every pixel centre along the edge) and each of
+ *   its corners.
+ * - **The rule.** Every tested point must hit the action itself or one of its
+ *   own descendants. Another action, an inert element, or a parent's
+ *   pseudo-element at a tested point is a defect.
+ * - **Size.** The region's exact bounding box must be at least the minimum
+ *   (44px) in both directions.
+ * - **Overlap.** Two measured actions' regions must not share area, judged on
+ *   their exact bounding rectangles with half-open bounds.
+ *
+ * ## What it does not check (each pinned by a control)
+ *
+ * - **Rounded cut-outs.** A rounded box is tested over its painted shape only,
+ *   with radii resolved per axis and CSS scaling applied. Points in the corner
+ *   cut-outs are not checked for ownership, so an obstruction there, even
+ *   another action, is not reported.
+ * - **The outer edge band.** Chromium rounds a box's edges to device pixels
+ *   for hit testing, so the tested box is the exact box intersected with the
+ *   rounded one (an edge that rounds inward, such as a right edge at 116.375
+ *   hit-tested only to 116, is pulled in by up to 0.5px), and the probe sits
+ *   0.05px inside that. A dead strip at an edge of up to 0.55px (0.5 + 0.05)
+ *   is therefore not seen; a wider one is.
+ * - **Overlap is by bounding rectangle.** That is stricter than the painted
+ *   shapes: two rounded buttons whose corners are cut away from each other, so
+ *   that no paint overlaps, are still reported as overlapping.
+ *
+ * ## Supported forms
+ *
+ * Device pixel ratio 1 only, and `border-radius` as simple px or % values (one
+ * or two per corner). Anything else (another ratio, `calc()` or other radius
+ * forms) throws an "unsupported" error instead of measuring wrongly.
  */
 import type { Page } from '@playwright/test';
 
@@ -53,8 +73,11 @@ export async function measureTapAreas(
   return page.evaluate((actionSelector) => {
     const INTERACTIVE =
       'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"]';
-    const dpr = window.devicePixelRatio || 1;
-    const rounded = (value: number) => Math.round(value * dpr) / dpr;
+    if (window.devicePixelRatio !== 1)
+      throw new Error(
+        `tap-areas: unsupported device pixel ratio ${window.devicePixelRatio} (only 1 is measured)`,
+      );
+    const rounded = (value: number) => Math.round(value);
     /**
      * The part of a box Chromium hit-tests: the exact box intersected with the
      * same box rounded to device pixels. Measured: a button whose right edge is
@@ -70,10 +93,16 @@ export async function measureTapAreas(
       bottom: Math.min(box.bottom, rounded(box.bottom)),
     });
     const EDGE = 0.05;
-    const px = (value: string, basis: number) =>
-      value.endsWith('%')
+    const SIMPLE_RADIUS = /^\d*\.?\d+(px|%)$/;
+    const px = (value: string, basis: number) => {
+      if (!SIMPLE_RADIUS.test(value))
+        throw new Error(
+          `tap-areas: unsupported radius ${JSON.stringify(value)} (only px and % values are measured)`,
+        );
+      return value.endsWith('%')
         ? (Number.parseFloat(value) / 100) * basis
-        : Number.parseFloat(value) || 0;
+        : Number.parseFloat(value);
+    };
 
     interface Box {
       left: number;
@@ -88,6 +117,10 @@ export async function measureTapAreas(
       const width = box.right - box.left;
       const height = box.bottom - box.top;
       const corner = (value: string) => {
+        if (value.includes('('))
+          throw new Error(
+            `tap-areas: unsupported radius ${JSON.stringify(value)} (only px and % values are measured)`,
+          );
         const [x, y = x] = value.split(' ');
         return { rx: px(x, width), ry: px(y, height) };
       };

@@ -33,23 +33,33 @@ const BASE = `<style>
 </style>`;
 const cell = 'position:absolute;background:#f00;';
 
-async function problemsFor(markup: string, selector = '.box, p a') {
+async function measure(
+  markup: string,
+  selector = '.box, p a',
+  deviceScaleFactor = 1,
+) {
   const browser = await chromium.launch();
   try {
     const page = await (
-      await browser.newContext({ viewport: { width: 390, height: 600 } })
+      await browser.newContext({
+        viewport: { width: 390, height: 600 },
+        deviceScaleFactor,
+      })
     ).newPage();
     await page.setContent(`${BASE}${markup}`);
-    return tapAreaProblems(await measureTapAreas(page, selector)).join('\n');
+    return await measureTapAreas(page, selector);
   } finally {
     await browser.close();
   }
+}
+async function problemsFor(markup: string, selector = '.box, p a') {
+  return tapAreaProblems(await measure(markup, selector)).join('\n');
 }
 const button = (style: string, id = '') =>
   `<button class="box" ${id ? `id="${id}"` : ''} style="${style}">B</button>`;
 
 describe.skipIf(!chromiumAvailable)(
-  'the tap-area measurement, against known layouts (the outer sub-pixel band excepted)',
+  'the tap-area measurement, against known layouts (rounded cut-outs and an edge band of at most 0.55px excepted)',
   () => {
     describe('clean layouts pass', () => {
       test('two separate 44px buttons', async () => {
@@ -210,6 +220,84 @@ describe.skipIf(!chromiumAvailable)(
           '<style>p a { position: static; }</style><p><a href="#">Apps</a> finds screens built for one job and manages the ones you added to Station.</p>',
         );
         expect(problems).toContain('hit something that is not the action');
+      });
+    });
+
+    // Each of these is a stated limit of the helper, not a pass of the thing it
+    // names. They pin the limit, so widening or narrowing it is a visible change.
+    describe('documented limits', () => {
+      test('limit: an obstruction in a rounded cut-out is not checked, even another action', async () => {
+        // A circular button over a square one, a 4x4 inert cover wholly in the
+        // circle's cut-out, only #over measured: reported clean by design.
+        const problems = await problemsFor(
+          `${button('left:40px;top:40px', 'under')}${button('left:40px;top:40px;border-radius:22px;z-index:1', 'over')}<div style="${cell}left:40px;top:40px;width:4px;height:4px;z-index:2"></div>`,
+          '#over',
+        );
+        expect(problems).toBe('');
+      });
+
+      test('limit: a clip of .03px at a whole-pixel edge is inside the probe inset and is not seen', async () => {
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px;clip-path:inset(0 .03px 0 0)'),
+          ),
+        ).toBe('');
+      });
+
+      test('limit: the widest unseen strip, .5px at a right edge of 84.49 that rounds inward (the 0.55px bound)', async () => {
+        expect(
+          await problemsFor(
+            button('left:40.49px;top:40px;clip-path:inset(0 .5px 0 0)'),
+          ),
+        ).toBe('');
+      });
+
+      test('beyond the bound is seen: .6px at the same right edge, and 1px at a whole-pixel edge', async () => {
+        expect(
+          await problemsFor(
+            button('left:40.49px;top:40px;clip-path:inset(0 .6px 0 0)'),
+          ),
+        ).toContain('hit something that is not the action');
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px;clip-path:inset(0 1px 0 0)'),
+          ),
+        ).toContain('hit something that is not the action');
+      });
+
+      test('limit: overlap is by bounding rectangle, so rounded buttons with no painted overlap still report one', async () => {
+        // Two 44px circles at (40,40) and (83,83): centres 60.8px apart, radii
+        // summing to 44px, so nothing is painted twice. Their rectangles
+        // overlap, and that is all that is reported.
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px;border-radius:50%') +
+              button('left:83px;top:83px;border-radius:50%'),
+          ),
+        ).toBe('areas overlap: B / B');
+      });
+    });
+
+    describe('unsupported forms throw instead of measuring wrongly', () => {
+      test('a calc() radius', async () => {
+        await expect(
+          measure(button('left:40px;top:40px;border-radius:calc(50% - 1px)')),
+        ).rejects.toThrow('unsupported radius');
+      });
+
+      test('a device pixel ratio other than 1', async () => {
+        await expect(
+          measure(button('left:40px;top:40px'), '.box', 2),
+        ).rejects.toThrow('unsupported device pixel ratio');
+      });
+
+      test('simple px, % and two-value radii are supported', async () => {
+        expect(
+          await problemsFor(
+            button('left:40px;top:40px;border-radius:50%') +
+              button('left:40px;top:92px;border-radius:10px 4px / 3px 8px'),
+          ),
+        ).toBe('');
       });
     });
   },
