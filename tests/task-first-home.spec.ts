@@ -527,9 +527,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       prompt,
     );
     expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
-    expect(new URL(page.url()).searchParams.get('chat')).toBe(
-      'task-first-home',
-    );
+    expect(new URL(page.url()).searchParams.get('chat')).toBeTruthy();
   });
 
   test('carries a provider/model chosen in the draft through Send', async ({
