@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e7fd270dfd7d23ae9bb223bd399c632508df5",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Home continuity-rail and fixture/provider evidence boundaries against the provider-choice fixture repair at 2e2e7fd27. The existing tests use the visible dock, preserve duplicate-model provider-choice and focus assertions, model preference persistence, and keep native execution identity consistent across receipt/open/history/event fixtures. The matrix remains accurate: mocked browser passes do not establish live model-provider or physical/native qualification, and no surface-wide full coverage is claimed. E2E types/fixture policy pass; final frozen-browser and mutation proofs remain separate. No prose change needed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}
