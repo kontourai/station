@@ -883,6 +883,145 @@ describe('reconcileBackgroundTasksSnapshot', () => {
     });
   });
 
+  // The live order the UI sees: the delegate's own terminal event reaches the
+  // store first and closes its card, and the summary arrives after. The card
+  // must read the cut-off from the terminal event (or the summary), and a
+  // later whole reply must not inherit it.
+  describe('a delegate card across its live terminal event, summary and reopen', () => {
+    const THREAD = 'task:live-delegate';
+    const opened = () =>
+      ingestBackgroundTaskEvent(
+        createEmptyBackgroundTasksState(),
+        event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        }),
+      );
+    const summary = (cutOff: boolean) =>
+      payload([
+        {
+          provider: 'claude',
+          threadId: THREAD,
+          status: 'ready',
+          hasActiveTurn: false,
+          lastEventAt: '2026-07-29T00:05:00.000Z',
+          delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          childWork: {
+            asChild: {
+              producer: 'station-delegate' as const,
+              reporterThreadId: THREAD,
+              childId: THREAD,
+              status: 'completed' as const,
+              ...(cutOff ? { cutOff: true as const } : {}),
+              parent: { taskId: 'chat-1' },
+              controls: { stop: 'delegate-interrupt' as const },
+            },
+          },
+        },
+      ]);
+
+    test('the terminal event that stopped at the output limit closes the card as cut off, and the summary keeps it', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({
+        state: 'completed',
+        cutOff: true,
+      });
+      state = reconcileBackgroundTasksSnapshot(state, summary(true));
+      expect(state.entries[THREAD]).toMatchObject({
+        state: 'completed',
+        cutOff: true,
+      });
+    });
+
+    test('a terminal event with an ordinary finish leaves the card whole, and an authoritative summary corrects it either way', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'stop',
+        }),
+      );
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      // The summary says the reply was cut off after all: it wins.
+      state = reconcileBackgroundTasksSnapshot(state, summary(true));
+      expect(state.entries[THREAD]).toMatchObject({ cutOff: true });
+      // And the reverse: a later summary that says whole clears it.
+      state = reconcileBackgroundTasksSnapshot(state, summary(false));
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+    });
+
+    test('a later turn that finishes whole does not inherit the earlier cut-off, by event or by snapshot reopen', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      state = ingestBackgroundTaskEvent(
+        state,
+        event('turn.started', { threadId: THREAD, turnId: 't2', prompt: 'go' }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({ state: 'running' });
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      state = ingestBackgroundTaskEvent(
+        state,
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't2',
+          finishReason: 'stop',
+        }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({ state: 'completed' });
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+
+      // The snapshot reopen path: a settled cut-off card the summary says is
+      // running again.
+      let reopened = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      reopened = reconcileBackgroundTasksSnapshot(
+        reopened,
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          },
+        ]),
+      );
+      expect(reopened.entries[THREAD]).toMatchObject({ state: 'running' });
+      expect(reopened.entries[THREAD]).not.toHaveProperty('cutOff');
+    });
+
+    test('a stop or failure never reads as cut off', () => {
+      const state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.aborted', { threadId: THREAD, turnId: 't1' }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({ state: 'stopped' });
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+    });
+  });
+
   test('a session with no delegation context is ignored (identical reference)', () => {
     const initial = createEmptyBackgroundTasksState();
     const state = reconcileBackgroundTasksSnapshot(

@@ -599,7 +599,9 @@ function foldDelegateTurnStarted(
       entries: {
         ...state.entries,
         [existing.id]: {
-          ...existing,
+          // A new turn is under way: the earlier reply's cut-off does not
+          // describe it.
+          ...(reopened ? withCutOff(existing, false) : existing),
           title,
           ...(reopened
             ? {
@@ -627,11 +629,21 @@ function foldDelegateTurnStarted(
   return { ...state, entries: { ...state.entries, [entry.id]: entry } };
 }
 
+/** `entry` with its cut-off fact set or cleared: a card never keeps an earlier reply's. */
+function withCutOff(
+  entry: BackgroundTaskEntry,
+  cutOff: boolean,
+): BackgroundTaskEntry {
+  const { cutOff: _earlier, ...rest } = entry;
+  return cutOff ? { ...rest, cutOff: true } : rest;
+}
+
 function closeDelegate(
   state: BackgroundTasksState,
   threadId: string,
   atIso: string | undefined,
   outcome: BackgroundTaskState,
+  cutOff = false,
 ): BackgroundTasksState {
   const existing = state.entries[threadId];
   const parent = state.delegateParents[threadId];
@@ -654,7 +666,11 @@ function closeDelegate(
   const endedAt = parseTime(atIso, Date.now());
   const entries = {
     ...state.entries,
-    [threadId]: { ...existing, state: outcome, endedAt },
+    [threadId]: {
+      ...withCutOff(existing, cutOff && outcome === 'completed'),
+      state: outcome,
+      endedAt,
+    },
   };
   return pruneFinished(state, entries, existing.chatThreadId);
 }
@@ -704,6 +720,10 @@ export function ingestBackgroundTaskEvent(
         event.threadId,
         event.createdAt,
         DELEGATE_TERMINAL_OUTCOME[event.method],
+        // The terminal event itself says the reply stopped at the output
+        // limit; the session summary that follows only confirms it.
+        event.method === 'turn.completed' &&
+          event.finishReason === 'max-tokens',
       );
     }
     case 'runtime.error':
@@ -834,7 +854,7 @@ export function reconcileBackgroundTasksSnapshot(
         entries: {
           ...next.entries,
           [existing.id]: {
-            ...existing,
+            ...withCutOff(existing, false),
             state: 'running',
             endedAt: undefined,
             ...(child.startedAt
@@ -866,7 +886,7 @@ export function reconcileBackgroundTasksSnapshot(
       const entries = {
         ...next.entries,
         [existing.id]: {
-          ...existing,
+          ...withCutOff(existing, childWorkCutOff(child)),
           // station#2530 review 2 round 2: `child.status` is already the
           // honest fact for BOTH server vintages — `snapshotDelegateChildWork`
           // synthesizes 'unresolved' for an older server's bare `delegation`
@@ -879,11 +899,27 @@ export function reconcileBackgroundTasksSnapshot(
           // vintages agree on 'unresolved' when nothing settled it.
           state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
           endedAt,
-          ...(childWorkCutOff(child) ? { cutOff: true as const } : {}),
         },
       };
-      if (!childWorkCutOff(child)) delete entries[existing.id]?.cutOff;
       next = pruneFinished(next, entries, existing.chatThreadId);
+      continue;
+    }
+
+    // A card the live terminal event already closed as completed: the
+    // summary's own word is the authoritative one for its cut-off fact.
+    if (
+      !isActive &&
+      existing.state === 'completed' &&
+      child.status === 'completed' &&
+      (existing.cutOff === true) !== childWorkCutOff(child)
+    ) {
+      next = {
+        ...next,
+        entries: {
+          ...next.entries,
+          [existing.id]: withCutOff(existing, childWorkCutOff(child)),
+        },
+      };
     }
   }
   for (const session of payload.sessions) {
