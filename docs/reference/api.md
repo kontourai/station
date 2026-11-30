@@ -3390,6 +3390,16 @@ enum reason; `skip` and malformed payloads return 400. Feedback requires a recor
 lowering within 10 minutes, no prior reason for that change, and the shared inline
 and standalone budget of one reason per publisher per UTC day; unavailable feedback
 returns 409.
+`PUT /config/app` may also include request-only `telemetryConsent` with a
+`telemetryTier` choice: `{ "acknowledgements": [{ "publisher", "destination"?,
+"inventoryRevision" }], "notices": [{ "publisher", "inventoryRevision" }] }`, at
+most two of each. The host applies the receipts with delivery held, then writes
+the preference, and puts every receipt back if a receipt is refused (409 with a
+`code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
+be written, so the choice and its receipts land together or not at all. It
+requires `access:manage` and refuses agent and plugin-pane principals. The
+`operator` entry of `GET /api/usage-telemetry/status` reports
+`endpointConfigured` for the address in effect now.
 `POST /api/usage-telemetry/lite-notices` records publisher and the
 shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
