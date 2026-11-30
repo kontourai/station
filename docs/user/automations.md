@@ -46,7 +46,10 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
-  A link to one run opens its page with that run selected.
+  A link to one run opens its page with that run selected; if the history does
+  not list that run, the card says "That run is no longer available." above the
+  history. Focus goes to the run only if you have not already moved it, so a
+  slow read never takes it back.
 - **Who runs it** names the agent, its engine and model, where results go, and
   that it "Asks first, like any chat". An engine that is signed out reads
   **Not signed in** (from Station's sign-in record for it) and one that was
@@ -173,8 +176,8 @@ read each card before confirming. The fix is tracked in
 An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
-fails, it says **Run history unavailable**; choose **Retry**. This retries the
-history read in place; it does not run the automation again. **Hasn’t run yet**
+fails, it says **Run history unavailable**, above any runs it already has;
+choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
 means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off
