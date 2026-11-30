@@ -15,6 +15,7 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   EXECUTION_RESOLUTION_RECEIPT_SCHEMA_VERSION,
   environmentId,
@@ -113,6 +114,20 @@ export interface ExecutionTargetResolverDependencies {
     access: EnvironmentAccess,
     slug: string,
   ) => Promise<ResolvedProjectView | undefined>;
+  /**
+   * The credential selection this Station would give a session on this engine
+   * connection with no Agent pin: the saved account that is active (`null` for
+   * the default account) and, for the default account, the opaque name of the
+   * credential namespace it runs in. Only the current Station answers; a
+   * composition that does not wire it cannot honour an `expectedCredential`
+   * and refuses one rather than run on an unverified selection.
+   */
+  readCredentialSelection?: (
+    access: EnvironmentAccess,
+    connectionId: EngineConnectionId,
+  ) => Promise<
+    { activeProfileRef: string | null; namespace?: string } | undefined
+  >;
   /**
    * #484 phase A: the receiver-side owner of the `project-portable` intent.
    * Receives the portable Project id + resource id EXACTLY as the caller
@@ -394,6 +409,21 @@ export class ExecutionEngineChangedError extends Error {
       `Agent '${agentSlug}' now runs on ${name(actual)}, not ${name(expected)} as this request expected. Re-read the Agent and choose again.`,
     );
     this.name = 'ExecutionEngineChangedError';
+  }
+}
+
+/**
+ * The caller's `expectedCredential` precondition did not hold, or could not be
+ * checked. Nothing was started; the message names no account and no path.
+ */
+export class ExecutionCredentialChangedError extends Error {
+  readonly code = EXECUTION_CREDENTIAL_CHANGED_CODE;
+
+  constructor(agentSlug: string, reason: string) {
+    super(
+      `Agent '${agentSlug}' would not run on the account you signed in (${reason}). Nothing was sent. Check the account and send again.`,
+    );
+    this.name = 'ExecutionCredentialChangedError';
   }
 }
 
@@ -764,6 +794,46 @@ export async function resolveExecutionTarget(
       expectedEngine,
       resolvedBinding,
     );
+  }
+  // A precondition only, like the engine above: the credential selection this
+  // Station would give the session must be the one the caller was shown. It is
+  // judged where the selection is made (the Agent's own pin, then the
+  // connection's active account and its namespace), so a change after the
+  // caller's last look, or a selection that cannot be read, refuses here.
+  const expectedCredential = target.expectedCredential;
+  if (expectedCredential) {
+    const refuse = (reason: string): never => {
+      throw new ExecutionCredentialChangedError(resolvedAgentId, reason);
+    };
+    if (!boundConnectionId || access.kind !== 'current')
+      refuse('it cannot be checked on this engine');
+    const pinned =
+      executionAgent.execution?.credentialProfileRef ??
+      agent.execution?.credentialProfileRef;
+    if (pinned && pinned !== expectedCredential.profileRef)
+      refuse('the Agent selects a saved account');
+    let selection: Awaited<
+      ReturnType<NonNullable<typeof deps.readCredentialSelection>>
+    >;
+    try {
+      selection = await deps.readCredentialSelection?.(
+        access,
+        engineConnectionId(String(boundConnectionId)),
+      );
+    } catch {
+      selection = undefined;
+    }
+    if (!selection) refuse('the selection could not be read');
+    else {
+      if (selection.activeProfileRef !== expectedCredential.profileRef)
+        refuse('another account is now the one sessions run on');
+      if (
+        expectedCredential.profileRef === null &&
+        expectedCredential.namespace !== undefined &&
+        selection.namespace !== expectedCredential.namespace
+      )
+        refuse('the engine keeps its sign-in somewhere else');
+    }
   }
   let engine: ResolvedExecutionEngine;
   let provider: EngineId;

@@ -43,6 +43,7 @@ import {
   credentialProfileAppHomeDir,
   credentialProfileStorageId,
   ensureCredentialProfileAppHome,
+  normalizeCredentialProfileRegistry,
 } from '../../providers/app-home/credential-profile-registry.js';
 import { detectClaudeAuthState } from '../../providers/auth/claude-auth.js';
 import { type CliAuthState } from '../../providers/auth/cli-auth.js';
@@ -73,6 +74,7 @@ import {
   type ConnectionEnvEngine,
   connectionSpawnEnv,
 } from '../../services/connections/connection-env.js';
+import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import {
   credentialNamespaceKey,
@@ -209,6 +211,113 @@ const APP_HOME_ENGINES: Record<string, AppHomeEngine> = {
     keychainAuthPossible: false,
   },
 };
+
+type DefaultAccountTarget =
+  | {
+      ok: true;
+      engine: EnrolmentEngine;
+      dir: string;
+      homeEnv: Record<string, string>;
+      /** The engine's bare command signs in the account the status check reads. */
+      terminalSignIn: boolean;
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Where an engine's default account keeps its credential, from the connection's
+ * saved settings and nothing else: the engine's own default home, or Station's
+ * app home when the connection uses it. A connection whose sessions run under a
+ * config home of its own has no such place (its sign-in is the engine's own
+ * command on the host), and neither does an engine Station does not sign in.
+ * One definition for the login routes, the accounts read and the runtime's
+ * check of what a first send was bound to.
+ */
+export function defaultAccountTarget(
+  id: string,
+  config: Record<string, unknown> | undefined,
+): DefaultAccountTarget {
+  const engine = APP_HOME_ENGINES[id];
+  if (!engine) return { ok: false, reason: 'Unknown engine connection.' };
+  if (engine.provider === 'muse')
+    return {
+      ok: false,
+      reason: 'Station signs in Claude Code and Codex from here.',
+    };
+  const overlay = engine.connectionEnvEngine
+    ? connectionSpawnEnv(config, engine.connectionEnvEngine)
+    : undefined;
+  const homeKey = engine.homeKey.toUpperCase();
+  if (overlay && Object.keys(overlay).some((k) => k.toUpperCase() === homeKey))
+    return {
+      ok: false,
+      reason:
+        'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
+    };
+  if (appHomeActive(config)) {
+    const dir = appHomeProfileDir(id);
+    return {
+      ok: true,
+      engine: engine.provider,
+      dir,
+      homeEnv: engine.homeEnv(dir),
+      terminalSignIn: false,
+    };
+  }
+  return {
+    ok: true,
+    engine: engine.provider,
+    dir: engine.defaultHome(),
+    homeEnv: {},
+    terminalSignIn: true,
+  };
+}
+
+/**
+ * An opaque name for a credential namespace: it changes when the namespace
+ * does and carries no path, so it may be shown to a paired device and held by
+ * a client as what it expects.
+ */
+export function credentialNamespaceName(
+  engine: EnrolmentEngine,
+  dir: string,
+  homeEnv?: Record<string, string>,
+): string {
+  return createHash('sha256')
+    .update(credentialNamespaceKey(engine, dir, homeEnv))
+    .digest('hex')
+    .slice(0, 32);
+}
+
+/**
+ * The credential selection a session on this engine connection is given when
+ * the Agent pins nothing: the active saved account, else the default account
+ * and the namespace it runs in. From the connection's saved settings, the same
+ * ones the session's environment is built from.
+ */
+export function selectCredentialFromSettings(
+  connectionId: string,
+  settings:
+    | { credentialRecovery?: unknown; config?: Record<string, unknown> }
+    | undefined,
+): { activeProfileRef: string | null; namespace?: string } {
+  const activeProfileRef =
+    normalizeCredentialProfileRegistry(settings?.credentialRecovery)
+      .activeProfileRef ?? null;
+  if (activeProfileRef) return { activeProfileRef };
+  const target = defaultAccountTarget(connectionId, settings?.config);
+  return {
+    activeProfileRef: null,
+    ...(target.ok
+      ? {
+          namespace: credentialNamespaceName(
+            target.engine,
+            target.dir,
+            target.homeEnv,
+          ),
+        }
+      : {}),
+  };
+}
 
 function sameEnv(
   left: Record<string, string>,
@@ -440,6 +549,7 @@ export function createAppHomeRoutes(deps?: {
   };
   app.get('/agent/:id/accounts', async (c) => {
     if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+    const withSignIn = c.req.query('fields') === 'sign-in';
     try {
       const base = await accountTarget(param(c, 'id'), undefined);
       if (!base) return c.json(credentialRecoveryUnavailable(), 404);
@@ -507,17 +617,26 @@ export function createAppHomeRoutes(deps?: {
           label: item.label,
           authState: state,
           login: at && !at.ok ? 'unavailable' : login,
-          ...(at?.ok ? { terminalSignIn: at.terminalSignIn } : {}),
-          ...(at && !at.ok ? { terminalSignIn: false } : {}),
-          // Each account says what this caller may do with it: the default
-          // account and a saved profile are admitted by different checks.
-          signInAllowed: mayLogin(c, item.ref !== null),
-          ...(at?.ok
+          // The sign-in fields are for a client that asked for them
+          // (`?fields=sign-in`): an older client's strict parser would refuse
+          // an account entry that carries a field it does not know.
+          ...(withSignIn
             ? {
-                namespace: createHash('sha256')
-                  .update(credentialNamespaceKey(at.engine, at.dir, at.homeEnv))
-                  .digest('hex')
-                  .slice(0, 32),
+                ...(at?.ok ? { terminalSignIn: at.terminalSignIn } : {}),
+                ...(at && !at.ok ? { terminalSignIn: false } : {}),
+                // Each account says what this caller may do with it: the
+                // default account and a saved profile are admitted by
+                // different checks.
+                signInAllowed: mayLogin(c, item.ref !== null),
+                ...(at?.ok
+                  ? {
+                      namespace: credentialNamespaceName(
+                        at.engine,
+                        at.dir,
+                        at.homeEnv,
+                      ),
+                    }
+                  : {}),
               }
             : {}),
         });
@@ -531,7 +650,7 @@ export function createAppHomeRoutes(deps?: {
           activeProfileRef: base.recovery.application.activeProfileRef ?? null,
           // The same predicate the login routes admit with, so a screen never
           // offers what the route would refuse.
-          allowed: { signIn: mayLogin(c, false) },
+          ...(withSignIn ? { allowed: { signIn: mayLogin(c, false) } } : {}),
         } satisfies EngineAccounts,
       });
     } catch {
@@ -628,42 +747,7 @@ export function createAppHomeRoutes(deps?: {
     const engine = target.engine.provider;
     if (target.ref !== undefined)
       return { ok: true, engine, dir: target.dir, terminalSignIn: false };
-    if (engine === 'muse')
-      return {
-        ok: false,
-        reason: 'Station signs in Claude Code and Codex from here.',
-      };
-    const config = target.connection.config;
-    const overlay = target.engine.connectionEnvEngine
-      ? connectionSpawnEnv(config, target.engine.connectionEnvEngine)
-      : undefined;
-    const homeKey = target.engine.homeKey.toUpperCase();
-    if (
-      overlay &&
-      Object.keys(overlay).some((k) => k.toUpperCase() === homeKey)
-    )
-      return {
-        ok: false,
-        reason:
-          'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
-      };
-    if (appHomeActive(config)) {
-      const dir = appHomeProfileDir(id);
-      return {
-        ok: true,
-        engine,
-        dir,
-        homeEnv: target.engine.homeEnv(dir),
-        terminalSignIn: false,
-      };
-    }
-    return {
-      ok: true,
-      engine,
-      dir: target.engine.defaultHome(),
-      homeEnv: {},
-      terminalSignIn: true,
-    };
+    return defaultAccountTarget(id, target.connection.config);
   };
   const attempts = () => deps?.loginAttempts ?? loginAttempts();
   const mayLogin = (c: Context, savedProfile: boolean) =>
@@ -699,26 +783,40 @@ export function createAppHomeRoutes(deps?: {
       !mayLogin(c, c.req.query('profileRef') !== undefined)
     )
       return { response: accountRefusal(c) };
-    const pinned = attempts().pinFor(attemptId);
-    if (pinned && pinned.connectionId !== id)
-      return {
-        response: c.json({
-          success: true,
-          data: { login: null, attempt: 'none' },
-        }),
-      };
-    if (pinned) {
+    const selector = c.req.query('profileRef');
+    /** An id this server pinned is that attempt's, for its own account only. */
+    const pinnedResolution = (pinned: LoginPin) => {
+      // Another connection's id, or an account the request names that is not
+      // the pinned one, is nobody's attempt here: nothing is shown or done.
+      if (
+        pinned.connectionId !== id ||
+        (selector === undefined
+          ? pinned.accountRef !== null
+          : selector !== pinned.accountRef)
+      )
+        return {
+          response: c.json({
+            success: true,
+            data: { login: null, attempt: 'none' },
+          }),
+        };
       if (!mayLogin(c, pinned.accountRef !== null))
         return { response: accountRefusal(c) };
       return { at: pinnedTarget(pinned), pin: pinned };
-    }
-    const target = await accountTarget(id, c.req.query('profileRef'));
+    };
+    const pinned = attempts().pinFor(attemptId);
+    if (pinned) return pinnedResolution(pinned);
+    const target = await accountTarget(id, selector);
     if (!target)
       return { response: c.json(credentialRecoveryUnavailable(), 404) };
     if (!currentAccountRequest(c.req.raw))
       return { response: accountRefusal(c) };
     if (!mayLogin(c, target.ref !== undefined))
       return { response: accountRefusal(c) };
+    // A start for this id may have pinned it while the target was being
+    // resolved: the pin, not the target just read, is the attempt's.
+    const pinnedMeanwhile = attempts().pinFor(attemptId);
+    if (pinnedMeanwhile) return pinnedResolution(pinnedMeanwhile);
     const at = loginTarget(id, target);
     if (!at.ok)
       return { response: c.json({ success: true, data: { login: null } }) };
@@ -804,11 +902,16 @@ export function createAppHomeRoutes(deps?: {
     // Who and what this is is decided first, then the id is remembered: a
     // start still on its way finds its id cancelled and never spawns, whether
     // or not a login is registered yet, and a caller who may not cancel records
-    // nothing.
+    // nothing. The record is scoped to the namespace this caller was authorized
+    // for, so it never cancels the same id somewhere else.
     const resolved = await resolveLogin(c, attemptId);
     if ('response' in resolved) return resolved.response;
     const { at } = resolved;
-    if (attemptId) attempts().cancel(attemptId);
+    if (attemptId)
+      attempts().cancel(
+        attemptId,
+        credentialNamespaceKey(at.engine, at.dir, at.homeEnv),
+      );
     const login =
       at.engine === 'claude'
         ? browserCodeLoginManager().cancel(at.dir, at.homeEnv, attemptId)
@@ -832,7 +935,9 @@ export function createAppHomeRoutes(deps?: {
         !body ||
         typeof body !== 'object' ||
         Array.isArray(body) ||
-        Object.keys(body).some((key) => key !== 'code' && key !== 'attemptId')
+        Object.keys(body).some(
+          (key) => key !== 'code' && key !== 'attemptId' && key !== 'namespace',
+        )
       )
         return c.json(
           { success: false, error: 'Invalid sign-in request.' },
@@ -853,6 +958,23 @@ export function createAppHomeRoutes(deps?: {
           400,
         );
       const code = 'code' in body ? body.code : undefined;
+      // The namespace the person was shown when they asked to sign in. A start
+      // for the default account must carry it (below it is compared with the
+      // namespace as it is when the start runs).
+      const openingNamespace =
+        'namespace' in body && typeof body.namespace === 'string'
+          ? body.namespace
+          : undefined;
+      if (
+        'namespace' in body &&
+        (typeof body.namespace !== 'string' ||
+          body.namespace.length < 8 ||
+          body.namespace.length > 64)
+      )
+        return c.json(
+          { success: false, error: 'Invalid sign-in request.' },
+          400,
+        );
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       if (code !== undefined) {
         // A code goes to the login of the attempt that is waiting for it: the
@@ -915,66 +1037,131 @@ export function createAppHomeRoutes(deps?: {
         }
         return c.json({ success: true, data: { login } });
       }
-      const at = loginTarget(id, target);
-      if (!at.ok)
-        return c.json(
-          {
-            success: false,
-            error: at.reason,
-            data: { outcome: 'unsupported' },
-          },
-          409,
-        );
-      if (attempts().isCancelled(attemptId))
-        return c.json(
-          {
-            success: false,
-            error: 'This sign-in was cancelled.',
-            data: { outcome: 'cancelled' },
-          },
-          409,
-        );
-      // The target is fixed here, for this attempt: engine, account and the
-      // credential namespace. A second request naming the same id for another
-      // target is refused, and every later step uses this pin.
-      const wanted: LoginPin = {
-        connectionId: id,
-        accountRef: target.ref ?? null,
-        engine: at.engine,
-        dir: at.dir,
-        ...(at.homeEnv ? { homeEnv: at.homeEnv } : {}),
-      };
-      const pin = attemptId ? attempts().pin(attemptId, wanted) : wanted;
-      if (
-        pin.connectionId !== wanted.connectionId ||
-        pin.accountRef !== wanted.accountRef ||
-        pin.engine !== wanted.engine ||
-        pin.dir !== wanted.dir ||
-        JSON.stringify(pin.homeEnv ?? {}) !==
-          JSON.stringify(wanted.homeEnv ?? {})
-      )
-        return c.json(
-          {
-            success: false,
-            error: 'This sign-in was started for another account.',
-          },
-          409,
-        );
-      if (target.ref)
-        await ensureCredentialProfileAppHome(
-          target.engine.credentialProfileEngineId,
-          target.ref,
-        );
-      else if (pin.homeEnv && Object.keys(pin.homeEnv).length > 0)
-        await mkdir(pin.dir, { recursive: true, mode: 0o700 });
-      if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      // Current means the person is still allowed to do this and has not
-      // cancelled this attempt: checked again by the manager after every step
-      // that awaits, so a cancel that lands mid-start stops it before a spawn.
-      const stillWanted = () =>
-        currentAccountRequest(c.req.raw) && !attempts().isCancelled(attemptId);
-      if (pin.engine === 'claude') {
-        const login = await browserCodeLoginManager().start(
+      // One critical section per connection with the writes of the settings that
+      // choose the namespace: the target is read again inside it, so a write that
+      // began first has committed and is what this start compares against, and a
+      // write that comes next waits for this start (then finds it live or
+      // pending and is refused).
+      return await withConnectionNamespaceLock(id, async () => {
+        const target = await accountTarget(id, c.req.query('profileRef'));
+        if (!target) return c.json(credentialRecoveryUnavailable(), 404);
+        if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+        const at = loginTarget(id, target);
+        if (!at.ok)
+          return c.json(
+            {
+              success: false,
+              error: at.reason,
+              data: { outcome: 'unsupported' },
+            },
+            409,
+          );
+        const nsKey = credentialNamespaceKey(at.engine, at.dir, at.homeEnv);
+        if (attempts().isCancelled(attemptId, nsKey))
+          return c.json(
+            {
+              success: false,
+              error: 'This sign-in was cancelled.',
+              data: { outcome: 'cancelled' },
+            },
+            409,
+          );
+        // What the person was shown must be what this start would use. The
+        // default account's start names the namespace it was shown; one that
+        // differs (the connection was switched meanwhile) is refused before an
+        // id is reserved or anything is spawned, and the sheet says why.
+        if (target.ref === undefined) {
+          if (openingNamespace === undefined)
+            return c.json(
+              {
+                success: false,
+                error: 'A sign-in request names the namespace it was shown.',
+              },
+              400,
+            );
+          if (
+            openingNamespace !==
+            credentialNamespaceName(at.engine, at.dir, at.homeEnv)
+          )
+            return c.json(
+              {
+                success: false,
+                error:
+                  'Where this engine keeps its sign-in changed since you opened this. Open the sign-in again.',
+                code: 'sign_in_namespace_changed',
+                data: { outcome: 'namespace-changed' },
+              },
+              409,
+            );
+        }
+        // The target is fixed here, for this attempt: engine, account and the
+        // credential namespace. A second request naming the same id for another
+        // target is refused, and every later step uses this pin.
+        const wanted: LoginPin = {
+          connectionId: id,
+          accountRef: target.ref ?? null,
+          engine: at.engine,
+          dir: at.dir,
+          ...(at.homeEnv ? { homeEnv: at.homeEnv } : {}),
+        };
+        const pin = attemptId ? attempts().pin(attemptId, wanted) : wanted;
+        if (
+          pin.connectionId !== wanted.connectionId ||
+          pin.accountRef !== wanted.accountRef ||
+          pin.engine !== wanted.engine ||
+          pin.dir !== wanted.dir ||
+          JSON.stringify(pin.homeEnv ?? {}) !==
+            JSON.stringify(wanted.homeEnv ?? {})
+        )
+          return c.json(
+            {
+              success: false,
+              error: 'This sign-in was started for another account.',
+            },
+            409,
+          );
+        if (target.ref)
+          await ensureCredentialProfileAppHome(
+            target.engine.credentialProfileEngineId,
+            target.ref,
+          );
+        else if (pin.homeEnv && Object.keys(pin.homeEnv).length > 0)
+          await mkdir(pin.dir, { recursive: true, mode: 0o700 });
+        if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+        // Current means the person is still allowed to do this and has not
+        // cancelled this attempt: checked again by the manager after every step
+        // that awaits, so a cancel that lands mid-start stops it before a spawn.
+        const stillWanted = () =>
+          currentAccountRequest(c.req.raw) &&
+          !attempts().isCancelled(attemptId, nsKey);
+        if (pin.engine === 'claude') {
+          const login = await browserCodeLoginManager().start(
+            pin.dir,
+            stillWanted,
+            pin.homeEnv,
+            attemptId,
+            pin,
+          );
+          if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+          const owned = attemptId
+            ? browserCodeLoginManager().findByAttempt(
+                attemptId,
+                pin.dir,
+                pin.homeEnv,
+              ) !== undefined
+            : undefined;
+          return c.json({
+            success: true,
+            data: {
+              login,
+              ...(owned === undefined
+                ? {}
+                : { attempt: owned ? 'yours' : 'other' }),
+            },
+          });
+        }
+        const result = await deviceCodeLogins().start(
+          pin.engine,
           pin.dir,
           stillWanted,
           pin.homeEnv,
@@ -982,62 +1169,37 @@ export function createAppHomeRoutes(deps?: {
           pin,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-        const owned = attemptId
-          ? browserCodeLoginManager().findByAttempt(
-              attemptId,
-              pin.dir,
-              pin.homeEnv,
-            ) !== undefined
-          : undefined;
-        return c.json({
-          success: true,
-          data: {
-            login,
-            ...(owned === undefined
-              ? {}
-              : { attempt: owned ? 'yours' : 'other' }),
+        if (result.kind === 'started' || result.kind === 'existing') {
+          const owned = attemptId
+            ? deviceCodeLogins().findByAttempt(
+                attemptId,
+                pin.engine,
+                pin.dir,
+                pin.homeEnv,
+              ) !== undefined
+            : undefined;
+          return c.json({
+            success: true,
+            data: {
+              login: loginProjection(result.record),
+              ...(owned === undefined
+                ? {}
+                : { attempt: owned ? 'yours' : 'other' }),
+            },
+          });
+        }
+        return c.json(
+          {
+            success: false,
+            error:
+              'reason' in result
+                ? result.reason
+                : 'Sign-in did not start. Check its status before trying again.',
+            data: { outcome: result.kind },
           },
-        });
-      }
-      const result = await deviceCodeLogins().start(
-        pin.engine,
-        pin.dir,
-        stillWanted,
-        pin.homeEnv,
-        attemptId,
-        pin,
-      );
-      if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      if (result.kind === 'started' || result.kind === 'existing') {
-        const owned = attemptId
-          ? deviceCodeLogins().findByAttempt(
-              attemptId,
-              pin.engine,
-              pin.dir,
-              pin.homeEnv,
-            ) !== undefined
-          : undefined;
-        return c.json({
-          success: true,
-          data: {
-            login: loginProjection(result.record),
-            ...(owned === undefined
-              ? {}
-              : { attempt: owned ? 'yours' : 'other' }),
-          },
-        });
-      }
-      return c.json(
-        {
-          success: false,
-          error:
-            'reason' in result
-              ? result.reason
-              : 'Sign-in did not start. Check its status before trying again.',
-          data: { outcome: result.kind },
-        },
-        409,
-      );
+          409,
+        );
+      });
     } catch (error) {
       if (attemptId && attempts().isCancelled(attemptId))
         return c.json(

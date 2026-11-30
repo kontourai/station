@@ -1278,6 +1278,18 @@ interface OrchestrationServiceOptions {
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
   /**
+   * The credential selection a session on this engine connection would get
+   * with no Agent pin (the active saved account, else the default account and
+   * its opaque namespace), read from the same saved settings the session's
+   * environment is built from. Read by a start that carries an
+   * `expectedCredential`; `undefined` when it cannot be read.
+   */
+  readCredentialSelection?: (
+    connectionId: string,
+  ) => Promise<
+    { activeProfileRef: string | null; namespace?: string } | undefined
+  >;
+  /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
    * construction, so an operator's edit applies to the next chat instead of
@@ -16400,6 +16412,18 @@ export class OrchestrationService {
    */
   acpApprovalControlOf(connectionId: string): AcpApprovalControl | undefined {
     return this.options.acpApprovalControl?.(connectionId);
+  }
+
+  /** See {@link OrchestrationServiceOptions.readCredentialSelection}. */
+  readCredentialSelection(
+    connectionId: string,
+  ): Promise<
+    { activeProfileRef: string | null; namespace?: string } | undefined
+  > {
+    return (
+      this.options.readCredentialSelection?.(connectionId) ??
+      Promise.resolve(undefined)
+    );
   }
 
   private acpApprovalControlOfThread(

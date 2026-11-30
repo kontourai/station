@@ -112,8 +112,9 @@ export class BrowserCodeLoginManager {
    * alone.
    */
   cancel(dir: string, homeEnv?: Record<string, string>, attemptId?: string) {
-    if (attemptId) this.attempts.cancel(attemptId);
     const key = this.keyFor(dir, homeEnv);
+    // Recorded for this namespace only: the id is never cancelled elsewhere.
+    if (attemptId) this.attempts.cancel(attemptId, key);
     // By id it is that attempt's login, and only when it is in the namespace the
     // caller is authorized for: an id never reaches a login elsewhere.
     const session = attemptId
@@ -245,7 +246,8 @@ export class BrowserCodeLoginManager {
     pin?: LoginPin,
   ) {
     const key = this.keyFor(dir, homeEnv);
-    if (this.attempts.isCancelled(attemptId)) return this.cancelledRecord();
+    if (this.attempts.isCancelled(attemptId, key))
+      return this.cancelledRecord();
     for (const [name, session] of this.sessions) {
       if (
         !this.live(session) &&
@@ -293,7 +295,8 @@ export class BrowserCodeLoginManager {
       const env = await this.deps.env();
       // A cancel by id that arrived while the engine was being asked: nothing
       // is spawned for an attempt nobody is waiting for.
-      if (this.attempts.isCancelled(attemptId)) return this.cancelledRecord();
+      if (this.attempts.isCancelled(attemptId, key))
+        return this.cancelledRecord();
       if (!current() || this.pending.get(key) !== pending || this.closed)
         throw new LoginRefusedError('Sign-in access changed.');
       const now = new Date();

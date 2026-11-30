@@ -39,6 +39,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import {
   type EnvironmentRef,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   type ExecutionModelRequest,
   type ExecutionTarget,
@@ -848,6 +849,15 @@ const executionTargetSchema = z.object({
         })
         .strict(),
     ])
+    .optional(),
+  // A precondition like `expectedEngine`: the credential selection the caller
+  // was shown. The resolver can only refuse on it.
+  expectedCredential: z
+    .object({
+      profileRef: z.string().min(1).max(256).nullable(),
+      namespace: z.string().min(8).max(64).optional(),
+    })
+    .strict()
     .optional(),
 });
 
@@ -3807,6 +3817,7 @@ export function createOrchestrationRoutes(
             : // The caller's view of the Agent is stale: a conflict with the
               // current binding, not malformed input.
               errorCode(error) === EXECUTION_ENGINE_CHANGED_CODE ||
+                errorCode(error) === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                 // An earlier handoff awaits its target Session: a conflict
                 // with the conversation's state, as the handoff routes
                 // answer it, not malformed input.
@@ -5419,7 +5430,10 @@ export function createOrchestrationRoutes(
       // The caller's stated engine no longer holds: a conflict with the
       // current binding, carrying its code so a delegating caller can tell it
       // from malformed input. Nothing was started.
-      if (wrappedCode === EXECUTION_ENGINE_CHANGED_CODE)
+      if (
+        wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
+        wrappedCode === EXECUTION_CREDENTIAL_CHANGED_CODE
+      )
         return c.json(
           { success: false, error: errorMessage(error), code: wrappedCode },
           409,

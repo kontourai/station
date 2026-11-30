@@ -140,19 +140,47 @@ function codexRoutes(
   return { app, spawned, spawnLogin, verify, attempts };
 }
 
-// The default account's requests name their attempt; a saved profile's need not.
-const post = (
+/**
+ * The namespace the person was shown for the default account, as the accounts
+ * read says it now: a sign-in start carries it back (the way the sheet does).
+ */
+async function shownNamespace(
+  app: ReturnType<typeof createAppHomeRoutes>,
+  id: string,
+): Promise<string | undefined> {
+  const read = await readJson<{
+    data: { accounts: Array<{ ref: string | null; namespace?: string }> };
+  }>(await app.request(`/agent/${id}/accounts?fields=sign-in`));
+  return read.data.accounts.find((account) => account.ref === null)?.namespace;
+}
+
+// The default account's requests name their attempt and the namespace they
+// were shown; a saved profile's need not.
+const post = async (
   app: ReturnType<typeof createAppHomeRoutes>,
   url: string,
   body: Record<string, unknown> = url.includes('profileRef=')
     ? {}
     : { attemptId: ATTEMPT },
-) =>
-  app.request(url, {
+) => {
+  let payload = body;
+  const id = url.match(/\/agent\/([^/]+)\//)?.[1];
+  if (
+    id &&
+    !url.includes('profileRef=') &&
+    'attemptId' in payload &&
+    !('code' in payload) &&
+    !('namespace' in payload)
+  ) {
+    const namespace = await shownNamespace(app, id);
+    if (namespace) payload = { ...payload, namespace };
+  }
+  return app.request(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
   });
+};
 
 import { verifyEnrolment } from '../../../services/connections/credential-enrolment.js';
 
@@ -193,7 +221,7 @@ describe('the default account’s status check is Station’s own, not the conne
       );
     const { app } = codexRoutes(EDITED, { accountAuth });
 
-    const res = await app.request('/agent/codex/accounts');
+    const res = await app.request('/agent/codex/accounts?fields=sign-in');
 
     expect(res.status).toBe(200);
     expect(seen).toHaveLength(1);
@@ -212,7 +240,7 @@ describe('the default account’s status check is Station’s own, not the conne
 
     const body = await readJson<{
       data: { accounts: Array<Record<string, unknown>> };
-    }>(await app.request('/agent/codex/accounts'));
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
 
     expect(accountAuth).not.toHaveBeenCalled();
     expect(body.data.accounts[0]).toMatchObject({
@@ -402,7 +430,7 @@ describe('what each account says this caller may do', () => {
         allowed: { signIn: boolean };
         accounts: Array<{ ref: string | null; signInAllowed?: boolean }>;
       };
-    }>(await app.request('/agent/codex/accounts'));
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
     expect(body.data.allowed).toEqual({ signIn: true });
     expect(body.data.accounts.find((a) => a.ref === null)?.signInAllowed).toBe(
       true,
@@ -423,7 +451,7 @@ describe('who may sign in, and what the accounts read says', () => {
 
     const accounts = await readJson<{
       data: { allowed?: { signIn: boolean } };
-    }>(await app.request('/agent/codex/accounts'));
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
     expect(accounts.data.allowed).toEqual({ signIn: true });
     expect((await post(app, '/agent/codex/account-login')).status).toBe(200);
 
@@ -448,7 +476,7 @@ describe('who may sign in, and what the accounts read says', () => {
 
     const accounts = await readJson<{
       data: { allowed?: { signIn: boolean } };
-    }>(await app.request('/agent/codex/accounts'));
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
     expect(accounts.data.allowed).toEqual({ signIn: false });
     expect((await post(app, '/agent/codex/account-login')).status).toBe(403);
     expect(spawnLogin).not.toHaveBeenCalled();
@@ -458,7 +486,7 @@ describe('who may sign in, and what the accounts read says', () => {
 describe('the default account signs in through the account-login routes', () => {
   test('offers the default account the login its CLI advertises, and says the engine’s own command signs it in', async () => {
     const { app } = codexRoutes({});
-    const res = await app.request('/agent/codex/accounts');
+    const res = await app.request('/agent/codex/accounts?fields=sign-in');
     expect(res.status).toBe(200);
     const body = await readJson<{
       data: { accounts: Array<Record<string, unknown>> };
@@ -599,7 +627,7 @@ describe('the default account signs in through the account-login routes', () => 
 
     const accounts = await readJson<{
       data: { accounts: Array<Record<string, unknown>> };
-    }>(await app.request('/agent/codex/accounts'));
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
     expect(accounts.data.accounts[0]).toMatchObject({
       ref: null,
       login: 'unavailable',
@@ -618,7 +646,7 @@ describe('the default account signs in through the account-login routes', () => 
     const { app, spawnLogin } = codexRoutes({});
     const accounts = await readJson<{
       data: { accounts: Array<Record<string, unknown>> };
-    }>(await app.request('/agent/muse/accounts'));
+    }>(await app.request('/agent/muse/accounts?fields=sign-in'));
     expect(accounts.data.accounts[0]).toMatchObject({
       ref: null,
       login: 'unavailable',

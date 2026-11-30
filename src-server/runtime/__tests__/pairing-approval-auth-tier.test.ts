@@ -14,7 +14,11 @@ import { agentConnectionFixture } from '../../../tests/helpers/connection-fixtur
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../__test-utils__/owner-standing.js';
 import { credentialProfileAppHomeDir } from '../../providers/app-home/credential-profile-registry.js';
 import { createPersonalTokenRoutes } from '../../routes/access/personal-token-routes.js';
-import { createAppHomeRoutes } from '../../routes/connections/app-home.js';
+import {
+  createAppHomeRoutes,
+  credentialNamespaceName,
+  defaultAccountTarget,
+} from '../../routes/connections/app-home.js';
 import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import {
   pairingScopeSatisfiesHttpRoute,
@@ -1337,6 +1341,13 @@ test('cancelled invitations cannot grant access and unsolicited requests cannot 
   });
 });
 
+/** The namespace the person was shown for the default Codex account. */
+const SHOWN_NAMESPACE = (() => {
+  const target = defaultAccountTarget('codex', {});
+  if (!target.ok) throw new Error('codex has a default account target');
+  return credentialNamespaceName(target.engine, target.dir, target.homeEnv);
+})();
+
 describe('delegated engine sign-in HTTP admission', () => {
   test('the person at the host reaches the default account login; a device without engine:login and an agent do not', async () => {
     const hostCredentials = new Set<string>();
@@ -1392,7 +1403,7 @@ describe('delegated engine sign-in HTTP admission', () => {
     expect(read.status).toBe(200);
     expect(await read.json()).toEqual({ success: true, data: { login: null } });
     const accounts = await harness.request(
-      '/api/connections/agent/codex/accounts',
+      '/api/connections/agent/codex/accounts?fields=sign-in',
       cookieInit(credential, 'GET'),
       '203.0.113.42',
     );
@@ -1598,7 +1609,10 @@ describe('delegated engine sign-in HTTP admission', () => {
           Authorization: `Bearer ${credential}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ attemptId: 'attempt-admission-1' }),
+        body: JSON.stringify({
+          attemptId: 'attempt-admission-1',
+          namespace: SHOWN_NAMESPACE,
+        }),
       },
       '203.0.113.42',
     );

@@ -2714,6 +2714,10 @@ function executionResolverDependencies(
       readTargetAgent(access, id),
     getConnection: async (access: EnvironmentAccess, id: string) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id: string) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: (access: EnvironmentAccess, slug: string) =>
       readExecutionProject(access, slug, orchestrationService),
     getStationDefaultWorkspaceIsolation: async (access: EnvironmentAccess) =>
@@ -7164,6 +7168,10 @@ export async function executeExecutionTargetMessage(
     },
     getConnection: async (access: EnvironmentAccess, id) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: async (access: EnvironmentAccess, slug: string) => {
       if (capturedProject) {
         if (capturedProject.slug !== slug)

@@ -9,6 +9,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
 import { loginTargetSettings } from '../../services/connections/connection-env.js';
+import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
 import {
   ConnectionAlreadyExistsError,
   type ConnectionService,
@@ -120,6 +121,53 @@ export function createConnectionRoutes(
     config: ConnectionConfig,
     options?: { createOnly?: boolean },
   ) => mutate(() => connectionService.saveConnection(config, options));
+
+  /**
+   * The one guard for every write that can change an existing engine
+   * connection's settings (PUT, and POST that names an existing registration).
+   * An edit that changes which credential namespace a sign-in lands in (the
+   * app-home switch, a config home, or the same selector saved as a variable)
+   * chooses where a later host sign-in writes, so it needs sign-in authority;
+   * it also waits for a sign-in that is running or still starting, which was
+   * started against the namespace it was pinned to. Run inside the
+   * connection's critical section, so a start cannot begin between this check
+   * and the commit it guards.
+   */
+  const namespaceWriteRefusal = (
+    c: Context,
+    id: string,
+    existing: ConnectionConfig | null | undefined,
+    next: ConnectionConfig,
+  ) => {
+    if (
+      !existing ||
+      existing.kind !== 'agent' ||
+      loginTargetSettings(existing.config) === loginTargetSettings(next.config)
+    )
+      return undefined;
+    if (!(options.maySignIn ?? maySignInEngines)(c))
+      return c.json(
+        {
+          success: false,
+          error:
+            'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+        },
+        403,
+      );
+    if (
+      browserCodeLoginManager().hasLive(id) ||
+      deviceCodeLoginManager().hasLive(id)
+    )
+      return c.json(
+        {
+          success: false,
+          error:
+            'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
+        },
+        409,
+      );
+    return undefined;
+  };
 
   const saveErrorPayload = (error: unknown) => ({
     success: false as const,
@@ -251,13 +299,25 @@ export function createConnectionRoutes(
   app.post('/', validateWrite, async (c) => {
     try {
       const body = getBody(c) as ConnectionConfig;
-      const mutation = await saveConnection(
-        restoreConnectionSecrets({
-          ...body,
-          id: body.id || randomUUID(),
-        }),
-        { createOnly: true },
-      );
+      const id = body.id || randomUUID();
+      const outcome = await withConnectionNamespaceLock(id, async () => {
+        // An engine connection is adapter-owned: this route can only update an
+        // existing registration of one, and when it does it is the same write
+        // as PUT and meets the same guard.
+        const existing = body.id
+          ? await connectionService.getConnection(id)
+          : undefined;
+        const refused = namespaceWriteRefusal(c, id, existing, body);
+        if (refused) return { refused };
+        return {
+          mutation: await saveConnection(
+            restoreConnectionSecrets({ ...body, id }),
+            { createOnly: true },
+          ),
+        };
+      });
+      if ('refused' in outcome) return outcome.refused;
+      const { mutation } = outcome;
       return c.json(
         {
           success: true,
@@ -280,45 +340,18 @@ export function createConnectionRoutes(
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
-      const existing = await connectionService.getConnection(id);
-      // An edit that changes which credential namespace a sign-in lands in (the
-      // app-home switch, a config home, or the same selector saved as a
-      // variable) chooses where a later host sign-in writes. The Connections
-      // screen offers these only to the operator or a device that may manage
-      // access, so nothing else is lost by asking for sign-in authority here:
-      // the person who could sign the engine in is the one who may choose where.
-      // It also waits for a sign-in that is running or still starting, which
-      // was started against the namespace it was pinned to.
-      if (
-        existing &&
-        loginTargetSettings(existing.config) !==
-          loginTargetSettings(body.config)
-      ) {
-        if (!(options.maySignIn ?? maySignInEngines)(c))
-          return c.json(
-            {
-              success: false,
-              error:
-                'Changing where an engine keeps its sign-in needs permission to sign engines in.',
-            },
-            403,
-          );
-        if (
-          browserCodeLoginManager().hasLive(id) ||
-          deviceCodeLoginManager().hasLive(id)
-        )
-          return c.json(
-            {
-              success: false,
-              error:
-                'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
-            },
-            409,
-          );
-      }
-      const mutation = await saveConnection(
-        restoreConnectionSecrets({ ...body, id }, existing),
-      );
+      const outcome = await withConnectionNamespaceLock(id, async () => {
+        const existing = await connectionService.getConnection(id);
+        const refused = namespaceWriteRefusal(c, id, existing, body);
+        if (refused) return { refused };
+        return {
+          mutation: await saveConnection(
+            restoreConnectionSecrets({ ...body, id }, existing),
+          ),
+        };
+      });
+      if ('refused' in outcome) return outcome.refused;
+      const { mutation } = outcome;
       return c.json(
         {
           success: true,

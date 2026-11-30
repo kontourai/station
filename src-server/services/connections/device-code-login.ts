@@ -435,7 +435,12 @@ export class DeviceCodeLoginManager {
     pin?: LoginPin,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
-    if (this.#attempts.isCancelled(attemptId)) {
+    if (
+      this.#attempts.isCancelled(
+        attemptId,
+        credentialNamespaceKey(engine, profileDir, homeEnv),
+      )
+    ) {
       return {
         kind: 'cancelled',
         record: this.#cancelledStartRecord(engine),
@@ -662,7 +667,13 @@ export class DeviceCodeLoginManager {
     // By id: remembered first, so a start that has not registered anything yet
     // still finds itself cancelled, and found by the id, so it is the attempt
     // the sheet made that is stopped, not a newer one on the same account.
-    if (attemptId) this.#attempts.cancel(attemptId);
+    if (attemptId)
+      this.#attempts.cancel(
+        attemptId,
+        engine
+          ? credentialNamespaceKey(engine, profileDir, homeEnv)
+          : undefined,
+      );
     let cancelled: DeviceCodeLoginRecord | undefined;
     for (const pending of this.#pending) {
       if (pending.cancelled) continue;
@@ -711,7 +722,7 @@ export class DeviceCodeLoginManager {
   ): DeviceCodeStartResult | undefined {
     const record = pending.cancelled;
     if (record) return { kind: 'cancelled', record };
-    if (this.#attempts.isCancelled(pending.attemptId))
+    if (this.#attempts.isCancelled(pending.attemptId, pending.key))
       return {
         kind: 'cancelled',
         record: this.#cancelledStartRecord(pending.engine),
