@@ -45,6 +45,10 @@ import {
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
+import {
+  layerEnvironment,
+  scrubBootInternalSecrets,
+} from '../../utils/child-process-environment.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -132,8 +136,22 @@ export function enrolmentChildEnv(
   engine: EnrolmentEngine,
   base: NodeJS.ProcessEnv,
   homeEnv: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  const env = { ...base, ...enrolmentLauncherEnv(engine), ...homeEnv };
+  // The shared child-environment scrub, after every overlay: Station's own boot
+  // secrets and supervisor markers never reach an engine's status or login
+  // process, whichever environment the caller built.
+  const env = scrubBootInternalSecrets(
+    layerEnvironment(
+      base,
+      {
+        ...enrolmentLauncherEnv(engine),
+        ...homeEnv,
+      },
+      platform,
+    ),
+    platform,
+  );
   return engine === 'muse' ? withoutAmbientMuseApiKey(env) : env;
 }
 
