@@ -108,16 +108,18 @@ describe('settings catalog search', () => {
       isMobile: false,
       isDesktop: false,
     });
-    for (const id of [
+    const hiddenIds = [
       'experimental-flow',
       'experimental-readiness',
       'experimental-trust',
       'experimental-station-routes',
+      'experimental-station-updates',
       'experimental-sheet-gestures',
       'experimental-inbox-row-actions',
       'surface-trust',
       'station-routes',
-    ]) {
+    ];
+    for (const id of hiddenIds) {
       expect(desktop.map((command) => command.id)).not.toContain(
         `settings:${id}`,
       );
@@ -125,7 +127,7 @@ describe('settings catalog search', () => {
         id,
       );
     }
-    expect(desktop).toHaveLength(SETTINGS_CATALOG.length - 8);
+    expect(desktop).toHaveLength(SETTINGS_CATALOG.length - hiddenIds.length);
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );
