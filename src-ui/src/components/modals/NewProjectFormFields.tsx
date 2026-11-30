@@ -27,6 +27,9 @@ interface DirectoryFieldProps {
   status?: ReactNode;
 }
 
+/** The id of the one message under the folder input, whatever it says. */
+const DIRECTORY_MESSAGE_ID = 'new-project-directory-message';
+
 export function NewProjectDirectoryField({
   directory,
   stationName = 'the connected Station',
@@ -37,6 +40,19 @@ export function NewProjectDirectoryField({
   status,
 }: DirectoryFieldProps) {
   const described = error ?? notice;
+  // Whichever one message is showing (an error or a notice, which win, else
+  // what the server found) describes the input.
+  const message = described ? (
+    <p
+      className="new-project-modal__field-error"
+      id={DIRECTORY_MESSAGE_ID}
+      role="alert"
+    >
+      {described}
+    </p>
+  ) : status ? (
+    <div id={DIRECTORY_MESSAGE_ID}>{status}</div>
+  ) : null;
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-directory">
@@ -56,18 +72,9 @@ export function NewProjectDirectoryField({
         browseLabel="Browse…"
         gitTags
         aria-invalid={error ? true : undefined}
-        aria-describedby={described ? 'new-project-directory-error' : undefined}
+        aria-describedby={message ? DIRECTORY_MESSAGE_ID : undefined}
       />
-      {described && (
-        <p
-          className="new-project-modal__field-error"
-          id="new-project-directory-error"
-          role="alert"
-        >
-          {described}
-        </p>
-      )}
-      {!described && status}
+      {message}
     </div>
   );
 }

@@ -32,10 +32,38 @@ export function foldEnvName(
 }
 
 /**
+ * `env` with one spelling of each name. An environment that spells a name more
+ * than once (`Git_X` and `GIT_X` on Windows) is ambiguous: a child resolves it
+ * its own way and `readEnv` could answer another. Here the LAST spelling in the
+ * object's own order wins and the earlier ones are dropped; a last value of
+ * `undefined` removes the name. Names are exact off Windows, so nothing changes
+ * there.
+ */
+function normalizeEnv(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  const spelled = new Map<string, string>();
+  for (const [key, value] of Object.entries(env)) {
+    const folded = foldEnvName(key, platform);
+    const earlier = spelled.get(folded);
+    if (earlier !== undefined) {
+      delete out[earlier];
+      spelled.delete(folded);
+    }
+    if (value === undefined) continue;
+    out[key] = value;
+    spelled.set(folded, key);
+  }
+  return out;
+}
+
+/**
  * A copy of `base` without any spelling of the listed `names`, and without
  * any name a `patterns` entry matches. Patterns are written for the
  * upper-case spelling (`/^GIT_CONFIG_KEY_\d+$/`) and tested against the
- * folded name.
+ * folded name. `base` is normalized first (see {@link normalizeEnv}).
  */
 export function omitEnv(
   base: NodeJS.ProcessEnv,
@@ -45,7 +73,7 @@ export function omitEnv(
 ): NodeJS.ProcessEnv {
   const dropped = new Set(names.map((name) => foldEnvName(name, platform)));
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(base)) {
+  for (const [key, value] of Object.entries(normalizeEnv(base, platform))) {
     const folded = foldEnvName(key, platform);
     if (dropped.has(folded) || patterns.some((p) => p.test(folded))) continue;
     env[key] = value;
@@ -54,12 +82,17 @@ export function omitEnv(
 }
 
 /**
- * `base` with `overrides` on top. Every spelling of an overridden name in
- * `base` is dropped first, so the child sees exactly one spelling and it is
- * the explicit one. An override whose value is `undefined` removes the name.
- * A layer that spells one name twice (`Git_X` and `GIT_X` on Windows) is
- * resolved the same way every time: the LAST spelling in the layer's own order
- * wins and the earlier ones are dropped, which is what {@link readEnv} reports.
+ * `base` with `overrides` on top. Every layer is normalized first (see
+ * {@link normalizeEnv}): a layer that spells one name twice keeps its LAST
+ * spelling, in the layer's own order. Every spelling of an overridden name in
+ * `base` is then dropped, so the child sees exactly one spelling of every
+ * name, and for an overridden name it is the explicit one. An override whose
+ * value is `undefined` removes the name.
+ *
+ * {@link readEnv} agrees with a child for the NORMALIZED result this returns.
+ * An object that was never normalized may spell a name twice, and a child
+ * resolves that its own way; do not read such an object and expect the
+ * child's answer.
  */
 export function overlayEnv(
   base: NodeJS.ProcessEnv,
@@ -67,25 +100,14 @@ export function overlayEnv(
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
   const env = omitEnv(base, Object.keys(overrides), [], platform);
-  const spelled = new Map<string, string>();
-  for (const [key, value] of Object.entries(overrides)) {
-    const folded = foldEnvName(key, platform);
-    const earlier = spelled.get(folded);
-    if (earlier !== undefined) {
-      delete env[earlier];
-      spelled.delete(folded);
-    }
-    if (value === undefined) continue;
-    env[key] = value;
-    spelled.set(folded, key);
-  }
-  return env;
+  return Object.assign(env, normalizeEnv(overrides, platform));
 }
 
 /**
  * The value `env` holds for `name`, under the platform's name comparison. When
  * an environment spells the name more than once the last spelling wins, the
- * rule {@link overlayEnv} applies, so the answer is the child's.
+ * rule {@link normalizeEnv} applies. That is a child's answer only for an
+ * environment {@link overlayEnv} or {@link omitEnv} produced.
  */
 export function readEnv(
   env: NodeJS.ProcessEnv,

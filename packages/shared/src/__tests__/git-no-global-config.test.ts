@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, test } from 'vitest';
 import {
   foldEnvName,
@@ -90,6 +91,55 @@ describe('environment names follow the host', () => {
     // POSIX names are exact, so there is nothing to resolve.
     expect(overlayEnv({}, layer, 'linux')).toEqual(layer);
   });
+
+  test('a base that spells a name twice is normalized even when no override names it', () => {
+    const base = {
+      REVIEW_FIXTURE: 'second',
+      review_fixture: 'first',
+      Path: 'p',
+    };
+    const win = overlayEnv(base, { UNRELATED: 'x' }, 'win32');
+    expect(win).toEqual({ review_fixture: 'first', Path: 'p', UNRELATED: 'x' });
+    expect(readEnv(win, 'REVIEW_FIXTURE', 'win32')).toBe('first');
+    // omitEnv gives the same one-spelling result.
+    expect(omitEnv(base, ['NOTHING'], [], 'win32')).toEqual({
+      review_fixture: 'first',
+      Path: 'p',
+    });
+    // Off Windows the two are different variables, so both stay.
+    expect(overlayEnv(base, { UNRELATED: 'x' }, 'linux')).toEqual({
+      ...base,
+      UNRELATED: 'x',
+    });
+  });
+
+  test.skipIf(process.platform !== 'win32')(
+    'on Windows a real child receives the one value readEnv reports',
+    () => {
+      const base = { ...process.env };
+      // Spelled twice in an order whose last entry differs from the first.
+      base.REVIEW_FIXTURE = 'second';
+      base.review_fixture = 'first';
+      const child = (env: NodeJS.ProcessEnv) =>
+        spawnSync(
+          process.execPath,
+          ['-e', 'process.stdout.write(String(process.env.REVIEW_FIXTURE))'],
+          { env, encoding: 'utf8', windowsHide: true },
+        ).stdout;
+
+      // Control: handed raw, the object and the child disagree, which is the
+      // ambiguity normalizing removes.
+      expect(child(base)).not.toBe(readEnv(base, 'REVIEW_FIXTURE'));
+
+      const normalized = overlayEnv(base, { UNRELATED: 'x' });
+      const spellings = Object.keys(normalized).filter(
+        (key) => key.toUpperCase() === 'REVIEW_FIXTURE',
+      );
+      expect(spellings).toHaveLength(1);
+      expect(child(normalized)).toBe('first');
+      expect(readEnv(normalized, 'REVIEW_FIXTURE')).toBe('first');
+    },
+  );
 
   test('readEnv on an environment that already holds two spellings reports the last', () => {
     const env = { git_config_count: '1', GIT_CONFIG_COUNT: '2' };

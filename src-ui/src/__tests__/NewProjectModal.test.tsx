@@ -1451,7 +1451,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Folder not found');
-    expect(alert.id).toBe('new-project-directory-error');
+    expect(alert.id).toBe('new-project-directory-message');
     expect(createProjectMock).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
@@ -1873,6 +1873,52 @@ describe('NewProjectModal: one question, three sources', () => {
         screen.getByText('Git repository', { exact: false }).textContent,
       ).toBe(line),
     );
+  });
+
+  test('the real folder input is described by whichever one message is showing', async () => {
+    // The default double for the field drops aria-describedby, so this mounts
+    // the real one and reads the attribute where assistive technology does.
+    savedCreationFixture.realPath = true;
+    reposQueryState.data = {
+      workspace: '/code/site',
+      workspaceIsRepo: true,
+      repos: [],
+      workspaceStatus: { branch: 'main', uncommittedChanges: 3 },
+    } as never;
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    const input = screen.getByPlaceholderText('~/code/my-project');
+    fireEvent.change(input, { target: { value: '/code/site' } });
+
+    // What the server found describes it.
+    const status = await screen.findByRole('status');
+    const describedBy = input.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(
+      document.getElementById(describedBy as string)?.contains(status),
+    ).toBe(true);
+    expect(
+      document.getElementById(describedBy as string)?.textContent,
+    ).toContain('Git repository');
+
+    // A refusal takes the slot and the description: only one message shows.
+    reposQueryState.data = {
+      workspace: '/code/nope',
+      workspaceIsRepo: false,
+      repos: [],
+      answered: false,
+      folderMissing: true,
+    };
+    view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
+    fireEvent.change(input, { target: { value: '/code/nope' } });
+    fireEvent.blur(input);
+    const alert = await screen.findByRole('alert');
+    expect(input.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(alert.textContent).toBe(
+      "That folder doesn't exist on Kontour Station",
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
   test('a folder that is not a repository says so, and says when it holds some', async () => {
