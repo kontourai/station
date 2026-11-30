@@ -77,6 +77,15 @@ describe.skipIf(!chromiumAvailable)(
       expect(problems.join('\n')).toContain('hit something inert');
     });
 
+    test('a one-pixel inert hairline through a button fails', async () => {
+      // Sampling every few pixels would step over it.
+      const problems = await problemsFor(
+        '<button style="left:40px;top:40px">One</button><div style="position:absolute;left:61px;top:40px;width:1px;height:44px;background:#f00"></div>',
+      );
+      expect(problems.join('
+')).toContain('hit something inert');
+    });
+
     test('a rounded corner with another action underneath fails', async () => {
       // The top button's corner shows the page behind it, but a second button
       // sits there: a tap in that corner reaches the second one.
