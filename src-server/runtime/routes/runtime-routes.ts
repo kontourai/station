@@ -12979,6 +12979,11 @@ export function configureRuntimeRoutes(
         if (!telemetry) throw new Error('Usage telemetry is not ready.');
         return telemetry.beginConsent(request);
       },
+      // A tier write that is not a Home choice takes the same per-home lock.
+      (work) => {
+        const telemetry = context.getUsageTelemetry?.();
+        return telemetry ? telemetry.withChoiceWriteLock(work) : work();
+      },
     ),
   );
   context.app.route(

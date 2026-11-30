@@ -195,9 +195,13 @@ export interface TelemetryConsentOperation {
  * taken, and the next start (or choice) tries the undo again.
  */
 export class TelemetryConsentRecoveryPendingError extends Error {
-  constructor() {
+  /**
+   * `this`: the undo of the choice this request began failed. `earlier`: a
+   * choice that stood before this request could not be undone (or read).
+   */
+  constructor(readonly scope: 'this' | 'earlier' = 'earlier') {
     super(
-      'Station could not undo an earlier usage-sharing choice. Nothing is sent until it is undone.',
+      'Station could not undo a usage-sharing choice. Nothing is sent until it is undone.',
     );
     this.name = 'TelemetryConsentRecoveryPendingError';
   }
@@ -541,7 +545,9 @@ export class UsageTelemetryService {
       (record): record is Extract<PendingConsentRecord, { kind: 'notice' }> =>
         record.kind === 'notice',
     );
-    if (notices.length > 0)
+    // With no daily state file at all the choice never got as far as writing a
+    // notice, so there is nothing of it to put back.
+    if (notices.length > 0 && !this.publishers.local.dailyStateIsAbsent())
       await this.publishers.local.daily((state) => {
         if (!state) throw new Error('Telemetry daily state is unavailable');
         for (const record of notices) {
@@ -598,6 +604,41 @@ export class UsageTelemetryService {
           };
     });
     this.reconfigure(updated);
+  }
+  /**
+   * Runs a preference write that is not a Home choice (Settings, Advanced, an
+   * older client) under the per-home consent lock, after any unfinished choice
+   * has been undone under that same lock. If that cannot be done, `work` is
+   * handed the `TelemetryConsentRecoveryPendingError` and must refuse a write
+   * that changes a usage-sharing tier with it (a write that leaves every tier
+   * as it is may go on): a tier saved while a journal stands could otherwise
+   * be put back by the journal's undo later.
+   */
+  async withChoiceWriteLock<T>(
+    work: (
+      recoveryPending?: TelemetryConsentRecoveryPendingError,
+    ) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.publishers.local.withConsentLock(async () => {
+        let pending: TelemetryConsentRecoveryPendingError | undefined;
+        try {
+          await this.recoverHeld();
+        } catch (error) {
+          if (!(error instanceof TelemetryConsentRecoveryPendingError))
+            throw error;
+          pending = error;
+        }
+        return work(pending);
+      });
+    } catch (error) {
+      if (error instanceof TelemetryConsentBusyError)
+        throw new TelemetryConsentRefusedError(
+          'telemetry_consent_busy',
+          error.message,
+        );
+      throw error;
+    }
   }
   /**
    * Undoes an unfinished choice that stands, from its own journal, while the
@@ -723,7 +764,7 @@ export class UsageTelemetryService {
         } catch (error) {
           this.warn('A usage-sharing choice could not be undone.', error);
           await done();
-          throw new TelemetryConsentRecoveryPendingError();
+          throw new TelemetryConsentRecoveryPendingError('this');
         }
         await done();
         return;

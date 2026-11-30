@@ -350,6 +350,14 @@ export function createConfigRoutes(
   beginTelemetryConsent?: (
     request: TelemetryConsentRequest,
   ) => Promise<TelemetryConsentOperation>,
+  // Runs any other write that may change a usage-sharing tier under the same
+  // per-home lock, after an unfinished choice is undone; `work` gets the
+  // failure when that could not be done. Absent, the write runs as it is.
+  withTelemetryChoiceLock?: <T>(
+    work: (
+      recoveryPending?: TelemetryConsentRecoveryPendingError,
+    ) => Promise<T>,
+  ) => Promise<T>,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -528,6 +536,7 @@ export function createConfigRoutes(
 
   // Update app config
   app.put('/app', validate(appConfigUpdateSchema), async (c) => {
+    let carriesConsent = false;
     let telemetryChanges:
       | Partial<
           Record<
@@ -660,6 +669,7 @@ export function createConfigRoutes(
           );
         }
         consentRequest = parsed;
+        carriesConsent = true;
       }
 
       for (const field of [
@@ -1091,6 +1101,9 @@ export function createConfigRoutes(
       // accepted; see the call below.
       let consent: TelemetryConsentOperation | undefined;
       let consentCommitted = false;
+      // Set when an unfinished choice stands that could not be undone, for a
+      // tier write that is not itself a Home choice (see below).
+      let recoveryPending: TelemetryConsentRecoveryPendingError | undefined;
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
@@ -1137,6 +1150,16 @@ export function createConfigRoutes(
             // never take effect, so it is refused rather than stored.
             if (raisesTelemetry && !telemetryAllowedByManagedPolicy())
               throw new Error(MANAGED_TELEMETRY_OFF);
+            // An unfinished choice that could not be undone is still the
+            // authority over these tiers: a write that changes one is refused,
+            // not saved to be put back later.
+            if (
+              recoveryPending &&
+              Object.values(telemetryChanges).some(
+                (change) => change && change.before !== change.after,
+              )
+            )
+              throw recoveryPending;
             if (
               requestMayBeAnAgent(c.req.raw) ||
               (raisesTelemetry && !mayRaiseTelemetry)
@@ -1281,11 +1304,21 @@ export function createConfigRoutes(
       consent = consentRequest
         ? await beginTelemetryConsent?.(consentRequest)
         : undefined;
-      const mutation = await captureConfigurationMutation(
-        telemetryChoiceOnly || publicationChoiceOnly
-          ? undefined
-          : applyConfigurationMutation,
-        update,
+      const applyMutation = () =>
+        captureConfigurationMutation(
+          telemetryChoiceOnly || publicationChoiceOnly
+            ? undefined
+            : applyConfigurationMutation,
+          update,
+        );
+      const mutation = await (writesTelemetryChoice &&
+      !consent &&
+      withTelemetryChoiceLock
+        ? withTelemetryChoiceLock((pending) => {
+            recoveryPending = pending;
+            return applyMutation();
+          })
+        : applyMutation()
       ).catch(async (error: unknown) => {
         if (consent && !consentCommitted) await consent.rollback();
         throw error;
@@ -1338,7 +1371,9 @@ export function createConfigRoutes(
           {
             success: false,
             error:
-              'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
+              error.scope === 'this'
+                ? 'Station could not undo this usage-sharing choice, so it sends nothing until that is undone.'
+                : 'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
             code: 'telemetry_consent_recovery_pending',
           },
           500,
@@ -1448,6 +1483,18 @@ export function createConfigRoutes(
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);
       logger.error('Failed to update app config', { error });
+      // A choice that carries receipts answers a failure of its own with a
+      // fixed sentence and a stable code, never the underlying message.
+      if (carriesConsent)
+        return c.json(
+          {
+            success: false,
+            error:
+              'This usage-sharing choice could not be saved, and nothing was changed. Try again.',
+            code: 'telemetry_consent_failed',
+          },
+          400,
+        );
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
   });
@@ -1546,11 +1593,6 @@ export function createConfigRoutes(
 }
 
 /**
- * The receipts a usage-sharing choice carries: at most one acknowledgement and
- * one notice per built-in destination, each naming the revision it was shown
- * for. Anything else is refused whole.
- */
-/**
  * What a refused usage-sharing choice says to the client: a fixed sentence per
  * stable code, never the underlying error's text (which is logged instead).
  */
@@ -1573,6 +1615,11 @@ const TELEMETRY_CONSENT_REFUSALS: Record<string, string> = {
     'This choice was interrupted before it was saved. Try again.',
 };
 
+/**
+ * The receipts a usage-sharing choice carries: at most one acknowledgement and
+ * one notice per built-in destination, each naming the revision it was shown
+ * for. Anything else is refused whole.
+ */
 function parseTelemetryConsent(
   value: unknown,
 ): TelemetryConsentRequest | undefined {

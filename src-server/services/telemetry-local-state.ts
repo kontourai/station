@@ -201,6 +201,19 @@ function parseConsentJournal(raw: string): PendingConsentJournal {
   };
 }
 
+/**
+ * Lock owners this process holds right now. A lock that names this process but
+ * an owner not in here was left by an earlier run whose process id has been
+ * reused (a restarted container, a recycled Windows pid): its writer is gone.
+ */
+const heldLockOwners = new Set<string>();
+
+function lockIsStale(holder: { owner: string; pid: number }): boolean {
+  return holder.pid === process.pid
+    ? !heldLockOwners.has(holder.owner)
+    : !processIsAlive(holder.pid);
+}
+
 function processIsAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -262,6 +275,9 @@ export class TelemetryLocalState {
     const body = `${JSON.stringify({ owner, pid: process.pid })}\n`;
     const give = performance.now() + consentLockTiming.waitMs;
     for (;;) {
+      // Named as ours before the file exists, so another lock in this process
+      // never reads a lock we have just created as a leftover.
+      heldLockOwners.add(owner);
       try {
         const file = await open(this.consentLockPath, 'wx', 0o600);
         try {
@@ -272,16 +288,23 @@ export class TelemetryLocalState {
         }
         break;
       } catch (error: any) {
+        heldLockOwners.delete(owner);
         if (error?.code !== 'EEXIST') throw error;
       }
       const holder = await this.readLockHolder();
-      if (holder && !processIsAlive(holder.pid)) {
+      if (holder && lockIsStale(holder)) {
         const graveyard = `${this.consentLockPath}.broken.${randomUUID()}`;
         try {
           await rename(this.consentLockPath, graveyard);
         } catch (error: any) {
           if (error?.code === 'ENOENT') continue;
-          throw error;
+          // Held open for a moment by something else (Windows): try again.
+          if (error?.code !== 'EPERM' && error?.code !== 'EBUSY') throw error;
+          if (performance.now() >= give) throw new TelemetryConsentBusyError();
+          await new Promise<void>((resolve) =>
+            setTimeout(resolve, consentLockTiming.pollMs),
+          );
+          continue;
         }
         // The file renamed away must be the one judged dead; if another
         // process replaced it first, give that one back.
@@ -305,8 +328,19 @@ export class TelemetryLocalState {
         if (released) return;
         released = true;
         this.heldLocks -= 1;
-        if ((await this.readLockHolder())?.owner === owner)
-          await rm(this.consentLockPath, { force: true });
+        // A file that cannot be removed now (a scanner holding it, on Windows)
+        // must not turn a finished choice into a failure: once the owner is no
+        // longer held it names this process and a stranger, so the next
+        // caller breaks it. The owner stays held until the file is gone, so
+        // no waiter reads a lock that is being removed as a leftover.
+        try {
+          if ((await this.readLockHolder())?.owner === owner)
+            await rm(this.consentLockPath, { force: true });
+        } catch {
+          /* left for the next caller to break */
+        } finally {
+          heldLockOwners.delete(owner);
+        }
       },
     };
   }
@@ -383,6 +417,15 @@ export class TelemetryLocalState {
         label: 'Telemetry daily state',
       })?.notices ?? {}
     );
+  }
+  /** The daily state file is confirmed absent (not merely unreadable). */
+  dailyStateIsAbsent(): boolean {
+    try {
+      statSync(this.dailyPath);
+      return false;
+    } catch (error: any) {
+      return error?.code === 'ENOENT';
+    }
   }
   daily(update: (state: TelemetryDailyState | null) => TelemetryDailyState) {
     return mutateJsonFile<TelemetryDailyState | null>(

@@ -5414,15 +5414,27 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     'kontour',
     'operator',
   ];
+  // A usage-sharing choice that did not finish leaves its notice staged, not
+  // committed: while its journal stands (anything but a clear absence) no
+  // recorded notice counts as shown, so the notice is printed. The server's
+  // own stderr goes to the instance log, never to this terminal.
+  let choiceUnfinished = false;
+  try {
+    statSync(join(projectHome, 'config', 'telemetry-consent-pending.json'));
+    choiceUnfinished = true;
+  } catch (error) {
+    choiceUnfinished = (error as NodeJS.ErrnoException)?.code !== 'ENOENT';
+  }
   try {
     const state = JSON.parse(
       readFileSync(join(projectHome, 'config', 'telemetry-daily.json'), 'utf8'),
     );
-    telemetryNoticesToShow = telemetryNoticesToShow.filter(
-      (publisher) =>
-        state.notices?.[publisher]?.inventoryRevision !==
-        LITE_TELEMETRY_INVENTORY_REVISION,
-    );
+    if (!choiceUnfinished)
+      telemetryNoticesToShow = telemetryNoticesToShow.filter(
+        (publisher) =>
+          state.notices?.[publisher]?.inventoryRevision !==
+          LITE_TELEMETRY_INVENTORY_REVISION,
+      );
   } catch {
     // The server records the log receipt asynchronously after HTTP readiness.
   }

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono } from 'hono';
@@ -100,6 +100,7 @@ async function host(
         undefined,
         undefined,
         (request) => service.beginConsent(request),
+        (work) => service.withChoiceWriteLock(work),
       ),
     ),
   );
@@ -1201,9 +1202,10 @@ test('the separate receipt writers wait for a choice that is being applied', asy
   }
 });
 
-test('a lock whose process is gone is broken; one a live process holds is not, and the choice is refused', async () => {
+test('a lock whose process is gone is broken, and a lock a live other process holds is waited for, then the choice is refused', async () => {
   const h = await host({ operator: 'off', kontour: 'off' });
   const timing = { ...consentLockTiming };
+  let other: ReturnType<typeof spawn> | undefined;
   try {
     const revision = await lite(h);
     // The process that held the lock ended without releasing it.
@@ -1214,8 +1216,13 @@ test('a lock whose process is gone is broken; one a live process holds is not, a
     expect((await h.put(liteChoice(revision))).status).toBe(200);
     expect(existsSync(lockFile(h)), 'the lock outlived its choice').toBe(false);
 
-    // A live process holds it: never broken by time, and the choice is refused.
-    const live = `${JSON.stringify({ owner: 'live', pid: process.pid })}\n`;
+    // A different process that is alive holds it: never broken, the choice is
+    // refused after the wait.
+    other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    const live = `${JSON.stringify({ owner: 'live', pid: other.pid })}\n`;
     writeFileSync(lockFile(h), live);
     consentLockTiming.waitMs = 200;
     const refused = await h.put({
@@ -1228,8 +1235,223 @@ test('a lock whose process is gone is broken; one a live process holds is not, a
     });
     expect(readFileSync(lockFile(h), 'utf8')).toBe(live);
     expect(await tiers(h)).toEqual({ operator: 'lite', kontour: 'lite' });
+
+    // It ends; its lock is now a dead process's and is broken.
+    other.kill();
+    await new Promise((resolve) => other?.once('exit', resolve));
+    consentLockTiming.waitMs = 5000;
+    expect((await h.put(liteChoice(revision))).status).toBe(200);
   } finally {
+    other?.kill();
     Object.assign(consentLockTiming, timing);
+    await finish(h);
+  }
+});
+
+test('a lock that names this process but an owner it does not hold is a dead run whose pid was reused, and is broken', async () => {
+  const h = await host({ operator: 'off', kontour: 'off' });
+  try {
+    writeFileSync(
+      lockFile(h),
+      `${JSON.stringify({ owner: 'a-run-that-died', pid: process.pid })}\n`,
+    );
+    const answer = await h.put(liteChoice(await lite(h)));
+    expect(answer.status, 'a reused pid wedged the lock').toBe(200);
+    expect(existsSync(lockFile(h))).toBe(false);
+  } finally {
+    await finish(h);
+  }
+});
+
+test('R1: a restart that gets the dead run pid undoes its journal, and delivery and new choices resume', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  let fresh: UsageTelemetryService | undefined;
+  try {
+    await h.service.stationStarted();
+    await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [{ publisher: 'operator', inventoryRevision: await lite(h) }],
+    });
+    // The run dies holding the lock; the restarted process has the same pid
+    // but is not the owner the lock names.
+    const held = JSON.parse(readFileSync(lockFile(h), 'utf8'));
+    expect(held.pid).toBe(process.pid);
+    writeFileSync(
+      lockFile(h),
+      `${JSON.stringify({ ...held, owner: 'the-dead-run' })}\n`,
+    );
+    fresh = freshOn(h);
+    await fresh.flushDaily();
+    expect(existsSync(pendingFile(h)), 'the dead run journal stands').toBe(
+      false,
+    );
+    expect(existsSync(lockFile(h))).toBe(false);
+    expect((await h.put(liteChoice(await lite(h)))).status).toBe(200);
+  } finally {
+    await fresh?.shutdown();
+    await finish(h);
+  }
+});
+
+test('R2: a tier saved in Settings while a choice stands un-undone is not put back by recovery, and no count goes out', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  try {
+    await h.service.stationStarted();
+    await h.service.recordLiteNotice('operator', await lite(h));
+    // Home: Don't share. The preference lands, completion fails, and the
+    // put-back fails too.
+    const begin = h.service.beginConsent.bind(h.service);
+    vi.spyOn(h.service, 'beginConsent').mockImplementationOnce(
+      async (...args) => {
+        const operation = await begin(...args);
+        return {
+          ...operation,
+          commit: () =>
+            Promise.reject(new Error('journal could not be cleared')),
+        };
+      },
+    );
+    const mutate = h.loader.mutateAppConfig.bind(h.loader);
+    let writes = 0;
+    const spy = vi
+      .spyOn(h.loader, 'mutateAppConfig')
+      .mockImplementation(async (fn) => {
+        writes += 1;
+        if (writes > 1) throw new Error('config write failed');
+        return mutate(fn);
+      });
+    const home = await h.put({
+      telemetryTier: { operator: 'off', kontour: 'off' },
+      telemetryConsent: { acknowledgements: [], notices: [] },
+    });
+    expect(home.status).toBe(500);
+    expect(existsSync(pendingFile(h))).toBe(true);
+    spy.mockRestore();
+
+    // Settings: Anonymous, then Don't share. The unfinished choice is undone
+    // first, under the lock, and then each write lands.
+    expect((await h.put({ telemetryTier: { operator: 'lite' } })).status).toBe(
+      200,
+    );
+    expect((await h.put({ telemetryTier: { operator: 'off' } })).status).toBe(
+      200,
+    );
+    expect(existsSync(pendingFile(h))).toBe(false);
+    await h.service.flushDaily();
+    expect(
+      (await tiers(h))?.operator,
+      'recovery undid the saved Don’t share',
+    ).toBe('off');
+    vi.setSystemTime(DAY_AFTER);
+    await h.service.flushDaily();
+    expect(h.sent, 'a count went out after Don’t share was saved').toEqual([]);
+  } finally {
+    vi.restoreAllMocks();
+    await finish(h);
+  }
+});
+
+test('R2: while the unfinished choice cannot be undone a tier change from Settings is refused, and one that changes no tier is not', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  try {
+    await h.service.stationStarted();
+    const revision = await lite(h);
+    const storage = vi.spyOn(TelemetryLocalState.prototype, 'daily');
+    vi.spyOn(h.loader, 'mutateAppConfig').mockImplementationOnce(async () => {
+      storage.mockRejectedValue(new Error('daily state unavailable'));
+      throw new Error('first preference write failed');
+    });
+    expect((await h.put(liteChoice(revision))).status).toBe(500);
+    const original = readFileSync(pendingFile(h), 'utf8');
+
+    const change = await h.put({ telemetryTier: { operator: 'off' } });
+    expect(change.status).toBe(500);
+    expect(await change.json()).toMatchObject({
+      code: 'telemetry_consent_recovery_pending',
+    });
+    expect((await tiers(h))?.operator).toBe('lite');
+    expect(readFileSync(pendingFile(h), 'utf8')).toBe(original);
+
+    // A write that leaves every tier as it is still goes through.
+    const same = await h.put({
+      telemetryTier: { operator: 'lite', kontour: 'off' },
+      defaultModel: 'a-model',
+    });
+    expect(same.status).toBe(200);
+    expect(readFileSync(pendingFile(h), 'utf8')).toBe(original);
+  } finally {
+    vi.restoreAllMocks();
+    await finish(h);
+  }
+});
+
+test('a tier write from Settings waits for a choice that is being applied', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  try {
+    await h.service.stationStarted();
+    const operation = await h.service.beginConsent({
+      acknowledgements: [],
+      notices: [{ publisher: 'operator', inventoryRevision: await lite(h) }],
+    });
+    let landed = false;
+    const write = Promise.resolve(
+      h.put({ telemetryTier: { operator: 'off' } }),
+    ).then((response: Response) => {
+      landed = true;
+      return response;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(landed, 'a tier was written inside a choice').toBe(false);
+    expect((await tiers(h))?.operator).toBe('lite');
+    await operation.rollback();
+    expect((await write).status).toBe(200);
+    expect((await tiers(h))?.operator).toBe('off');
+  } finally {
+    await finish(h);
+  }
+});
+
+test('R3: a choice that fails before staging a notice on a home with no daily state fails without recovery pending', async () => {
+  const h = await host({ operator: 'lite', kontour: 'off' });
+  try {
+    const revision = await lite(h);
+    expect(existsSync(dailyFile(h))).toBe(false);
+    vi.spyOn(
+      TelemetryPublisherService.prototype,
+      'recordNotice',
+    ).mockRejectedValueOnce(new Error('disk full'));
+    const first = await h.put(liteChoice(revision));
+    expect(first.status).not.toBe(500);
+    expect(await first.json()).toMatchObject({
+      code: 'telemetry_consent_failed',
+    });
+    expect(existsSync(pendingFile(h))).toBe(false);
+    vi.restoreAllMocks();
+    expect((await h.put(liteChoice(revision))).status).toBe(200);
+  } finally {
+    vi.restoreAllMocks();
+    await finish(h);
+  }
+});
+
+test('any other failure of a choice answers a fixed sentence and a stable code, not the underlying message', async () => {
+  const h = await host({ operator: 'off', kontour: 'off' });
+  try {
+    vi.spyOn(h.loader, 'mutateAppConfig').mockRejectedValueOnce(
+      new Error('SECRET-DETAIL /private/path'),
+    );
+    const failed = await h.put(liteChoice(await lite(h)));
+    expect(failed.status).toBe(400);
+    const body = await failed.json();
+    expect(body).toEqual({
+      success: false,
+      error:
+        'This usage-sharing choice could not be saved, and nothing was changed. Try again.',
+      code: 'telemetry_consent_failed',
+    });
+    expect(JSON.stringify(body)).not.toContain('SECRET-DETAIL');
+  } finally {
+    vi.restoreAllMocks();
     await finish(h);
   }
 });
@@ -1276,6 +1498,7 @@ test('the answers to a refused or un-undone choice are fixed sentences with a co
       code: 'telemetry_notice_changed',
     });
 
+    await h.service.stationStarted();
     const daily = TelemetryLocalState.prototype.daily;
     vi.spyOn(TelemetryLocalState.prototype, 'daily').mockImplementation(
       function (this: TelemetryLocalState, update) {
@@ -1289,7 +1512,7 @@ test('the answers to a refused or un-undone choice are fixed sentences with a co
     const body = (await pending.json()) as { error: string; code: string };
     expect(body.code).toBe('telemetry_consent_recovery_pending');
     expect(body.error).toBe(
-      'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
+      'Station could not undo this usage-sharing choice, so it sends nothing until that is undone.',
     );
     expect(JSON.stringify(body)).not.toContain('SECRET-DETAIL');
   } finally {
