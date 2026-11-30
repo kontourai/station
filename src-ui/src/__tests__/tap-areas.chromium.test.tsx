@@ -82,8 +82,7 @@ describe.skipIf(!chromiumAvailable)(
       const problems = await problemsFor(
         '<button style="left:40px;top:40px">One</button><div style="position:absolute;left:61px;top:40px;width:1px;height:44px;background:#f00"></div>',
       );
-      expect(problems.join('
-')).toContain('hit something inert');
+      expect(problems.join('\n')).toContain('hit something inert');
     });
 
     test('a rounded corner with another action underneath fails', async () => {
