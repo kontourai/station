@@ -118,7 +118,13 @@
 
     "src-ui/src/components/connections/useStationRoutes.ts",
 
-    "src-server/routes/external-session-history.ts"
+    "src-server/routes/external-session-history.ts",
+
+    "src-ui/src/components/updates/UpdatesPanel.tsx",
+
+    "src-ui/src/components/updates/SavedStationUpdates.tsx",
+
+    "src-ui/src/hooks/useStationProbes.ts"
   ],
 
   "checks": [
