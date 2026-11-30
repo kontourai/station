@@ -30,6 +30,10 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../tests/helpers/tap-areas';
 
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
@@ -1169,106 +1173,17 @@ if (chromiumRequired() && !chromiumAvailable)
   throw new Error('Chromium is required for this run and is not installed');
 
 /**
- * What a tap reaches on the rendered landing, found by real hit testing, not
- * the painted boxes: every action's tappable width and height, how many points
- * inside that area go to something else, and which pairs of actions' areas
- * overlap.
+ * The landing's own actions: its cards, callouts, banner and foot notes. The Ask
+ * Station button belongs to the page frame's header, whose stylesheet this
+ * fixture does not load, and Change has its own check below.
  */
-async function tapAreas(page: import('@playwright/test').Page) {
-  return page.evaluate(() => {
-    // What a tap reaches, not what is painted: scan outward from the
-    // middle of each action with real hit testing until the point
-    // belongs to something else, then check every point inside that
-    // area really goes to this action.
-    const owner = (x: number, y: number) =>
-      document.elementFromPoint(x, y)?.closest('a, button') ?? null;
-    const elements = [
-      ...document.querySelectorAll<HTMLElement>(
-        '.customize-landing a, .customize-landing button:not(.customize-default__change)',
-      ),
-    ];
-    const targets = elements.map((element) => {
-      element.scrollIntoView({ block: 'center' });
-      const box = element.getBoundingClientRect();
-      const x = box.left + box.width / 2;
-      const y = box.top + box.height / 2;
-      const reach = (dx: number, dy: number) => {
-        let steps = 0;
-        while (
-          steps < 80 &&
-          owner(x + dx * (steps + 1), y + dy * (steps + 1)) === element
-        )
-          steps += 1;
-        return steps;
-      };
-      const left = reach(-1, 0);
-      const right = reach(1, 0);
-      const up = reach(0, -1);
-      const down = reach(0, 1);
-      const area = {
-        left: x - left,
-        right: x + right,
-        top: y - up,
-        bottom: y + down,
-      };
-      // Every sampled point of the area must belong to this action.
-      let stolen = 0;
-      const where: string[] = [];
-      for (let px = area.left + 1; px <= area.right - 1; px += 3)
-        for (let py = area.top + 1; py <= area.bottom - 1; py += 3)
-          // A rounded corner belongs to the page behind: only a point that
-          // goes to a different action is a stolen tap.
-          if (owner(px, py) && owner(px, py) !== element) {
-            stolen += 1;
-            if (where.length < 3)
-              where.push(
-                `${Math.round(px)},${Math.round(py)} goes to ${owner(px, py)?.textContent}`,
-              );
-          }
-      // The action's own painted box is the one place a tap must always reach
-      // it: a neighbour's tap area laid over the words would take it.
-      let ownBoxStolen = 0;
-      for (let px = box.left + 1; px < box.right - 1; px += 2)
-        for (let py = box.top + 1; py < box.bottom - 1; py += 2) {
-          const hit = owner(px, py);
-          if (hit && hit !== element) ownBoxStolen += 1;
-        }
-      return {
-        name: (element.textContent ?? '').trim(),
-        ownBoxStolen,
-        width: right + left + 1,
-        height: up + down + 1,
-        stolen,
-        where,
-        area,
-        page: window.scrollY,
-      };
-    });
-    // Two actions' areas, in page coordinates, must not overlap.
-    const overlaps: string[] = [];
-    const pageArea = (t: (typeof targets)[number]) => ({
-      ...t.area,
-      top: t.area.top + t.page,
-      bottom: t.area.bottom + t.page,
-    });
-    targets.forEach((first, i) => {
-      targets.slice(i + 1).forEach((second) => {
-        const one = pageArea(first);
-        const two = pageArea(second);
-        if (
-          one.left < two.right &&
-          two.left < one.right &&
-          one.top < two.bottom &&
-          two.top < one.bottom
-        )
-          overlaps.push(`${first.name} / ${second.name}`);
-      });
-    });
-    window.scrollTo(0, 0);
-
-    return { targets, overlaps };
-  });
-}
+const LANDING_ACTIONS = [
+  '.customize-card a',
+  '.customize-card button',
+  '.customize-landing__status a',
+  '.customize-landing__status button:not(.customize-default__change)',
+  '.customize-landing__notes a',
+].join(', ');
 
 // jsdom evaluates no media query and computes no layout: put the rendered
 // landing into Chromium with the cascade-resolved stylesheets and measure.
@@ -1313,8 +1228,11 @@ describe.skipIf(!chromiumAvailable)(
           hasTouch: true,
         });
         const page = await context.newPage();
-        await page.setContent(`<style>${css}</style>${markup}`);
-        const taps = await tapAreas(page);
+        // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
+        await page.setContent(
+          `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
+        );
+        const taps = await measureTapAreas(page, LANDING_ACTIONS);
         const measured = await page.evaluate(() => {
           // Narrow the sentence to exactly the width of its words, so that
           // Change has to go to a new line unless it is tied to the last word.
@@ -1360,29 +1278,9 @@ describe.skipIf(!chromiumAvailable)(
           };
         });
         expect(taps.targets.length).toBeGreaterThan(8);
-        for (const target of taps.targets) {
-          // The tappable area, found by hit testing, not the painted box.
-          expect(
-            target.height,
-            `${target.name} tappable height`,
-          ).toBeGreaterThanOrEqual(44);
-          expect(
-            target.width,
-            `${target.name} tappable width`,
-          ).toBeGreaterThanOrEqual(44);
-          // Every point inside it belongs to this action.
-          expect(
-            target.stolen,
-            `${target.name} points that go elsewhere: ${target.where.join('; ')}`,
-          ).toBe(0);
-          // A neighbour's area never covers this action's own words.
-          expect(
-            target.ownBoxStolen,
-            `${target.name} words covered by another action`,
-          ).toBe(0);
-        }
-        // No two actions share a tap: no overlapping areas anywhere.
-        expect(taps.overlaps).toEqual([]);
+        // Every CSS pixel of each action's 44px region goes to that action, no
+        // two regions share a pixel, and nothing inert sits inside one.
+        expect(tapAreaProblems(taps)).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
       } finally {
@@ -1411,24 +1309,15 @@ describe.skipIf(!chromiumAvailable)(
           hasTouch: true,
         });
         const page = await context.newPage();
-        await page.setContent(`<style>${css}</style>${markup}`);
-        const taps = await tapAreas(page);
+        // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
+        await page.setContent(
+          `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
+        );
+        const taps = await measureTapAreas(page, LANDING_ACTIONS);
         const names = taps.targets.map((target) => target.name);
         expect(names).toContain('Add a provider');
         expect(names).toContain('Open Engines');
-        for (const target of taps.targets) {
-          expect(
-            target.height,
-            `${target.name} tappable height`,
-          ).toBeGreaterThanOrEqual(44);
-          expect(
-            target.width,
-            `${target.name} tappable width`,
-          ).toBeGreaterThanOrEqual(44);
-          expect(target.stolen, `${target.name} stolen`).toBe(0);
-          expect(target.ownBoxStolen, `${target.name} words covered`).toBe(0);
-        }
-        expect(taps.overlaps).toEqual([]);
+        expect(tapAreaProblems(taps)).toEqual([]);
       } finally {
         await browser.close();
       }
