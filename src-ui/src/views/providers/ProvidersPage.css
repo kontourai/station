@@ -72,3 +72,7 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+
+.providers-page__link {
+  color: var(--k-action);
+}

@@ -322,7 +322,12 @@ export function ProvidersPage({
             label="Nothing signed in yet"
             description="Sign in to Claude Code or Codex and it appears here."
             action={
-              <InlineLink to="/customize/engines">Open Engines</InlineLink>
+              <InlineLink
+                to="/customize/engines"
+                className="providers-page__link"
+              >
+                Open Engines
+              </InlineLink>
             }
           />
         ) : (
@@ -359,7 +364,10 @@ export function ProvidersPage({
             label="Nothing added yet"
             description="Add a provider to give Station's own engine a model."
             action={
-              <InlineLink to="/customize/providers/new">
+              <InlineLink
+                to="/customize/providers/new"
+                className="providers-page__link"
+              >
                 Add a provider
               </InlineLink>
             }
