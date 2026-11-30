@@ -1190,7 +1190,7 @@ const LANDING_ACTIONS = [
 describe.skipIf(!chromiumAvailable)(
   'the card actions on a phone, in a real engine',
   () => {
-    test('the landing's card, callout, banner and foot-note actions are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band, and Change is hit at 44px', async () => {
+    test('the landing card, callout, banner and foot-note actions are each tappable at 44px with every pixel reaching them, except the outer sub-pixel band, and Change is hit at 44px', async () => {
       freshStation();
       state.tools = [
         {
