@@ -8,6 +8,7 @@ import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import { expect, type Page } from '@playwright/test';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { test } from './helpers/fixture-audit';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import {
   LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
   waitForLocalUiAccessReadiness,
@@ -356,7 +357,11 @@ test.describe('Schedule Page', () => {
     await waitForLocalUiAccessReadiness(page);
 
     const list = page.getByRole('list', { name: 'All automations' });
-    await expect(list.getByRole('listitem').first()).toBeVisible();
+    // The shell is up, but the Automations view is a lazy chunk: its first
+    // appearance gets the shared lazy-chunk allowance. Later checks keep theirs.
+    await expect(list.getByRole('listitem').first()).toBeVisible({
+      timeout: LAZY_CHUNK_ALLOWANCE_MS,
+    });
     await expect(list.locator('.automations-row__name')).toHaveText([
       'Mike report',
       'Zulu report',
