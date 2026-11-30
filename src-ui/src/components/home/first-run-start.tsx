@@ -194,6 +194,8 @@ export function FirstRunStartProvider({
           title={`Sign in to ${row.name}`}
           closeLabel={`Close sign in to ${row.name}`}
           onClose={closeSignIn}
+          // The same phone sheet as the engine's default-account sign-in beside it.
+          overlayClassName="engine-sign-in-sheet__overlay"
           footer={
             <>
               {messageKept && (
