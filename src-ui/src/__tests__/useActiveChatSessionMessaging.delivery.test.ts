@@ -725,6 +725,217 @@ describe('useSendMessage: durable before the request', () => {
     ]);
   });
 
+  describe('a first send that was shown an engine and an account', () => {
+    const shown = { profileRef: null, namespace: 'n'.repeat(32) };
+    const catalog = (connectionId: string) => ({
+      agents: [
+        { slug: 'codex', execution: { agentConnectionId: connectionId } },
+      ],
+    });
+
+    /** The queue's replay transport, as `useOutboundQueueFlush` composes it. */
+    async function replay(
+      send: ReturnType<typeof useSendMessage>,
+    ): Promise<unknown[]> {
+      const outcomes: unknown[] = [];
+      await outboundDispatch.flush(async (turn, claim) => {
+        let outcome: unknown;
+        try {
+          outcome = await send(
+            turn.sessionId,
+            turn.agentSlug,
+            turn.conversationId,
+            turn.content,
+            turn.attachments,
+            turn.ambientContext,
+            turn.clientTurnId,
+            {
+              skipInMemoryQueueOnBusy: true,
+              dispatch: claim,
+              executionSnapshot: {
+                projectSlug: turn.projectSlug,
+                executionAgentId: turn.executionAgentId,
+                executionOnCurrentStation: turn.executionOnCurrentStation,
+                expectedDefinitionFingerprint:
+                  turn.expectedDefinitionFingerprint,
+                expectedEngine: turn.expectedEngine,
+                expectedCredential: turn.expectedCredential,
+                requestedModel: turn.requestedModel,
+                requestedProviderOptions: turn.requestedProviderOptions,
+                model: turn.model,
+                providerOptions: turn.providerOptions,
+              },
+            },
+          );
+        } catch (error) {
+          // A definitive refusal reaches the queue as a thrown one.
+          outcomes.push({
+            kind: 'threw',
+            code: (error as { code?: unknown }).code,
+          });
+          throw error;
+        }
+        const result =
+          outcome && typeof outcome === 'object' && 'kind' in outcome
+            ? outcome
+            : { kind: 'not-invoked' as const };
+        outcomes.push(result);
+        return result as never;
+      });
+      return outcomes;
+    }
+
+    it('keeps what it was shown in its durable row', async () => {
+      getQueryDataMock.mockReturnValue(catalog('codex'));
+      activeChatsStore.updateChat(chat, {
+        projectSlug: undefined,
+        expectedCredential: shown,
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, 'held until signed in');
+      });
+
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1]).toMatchObject({
+        target: {
+          expectedCredential: shown,
+          expectedEngine: { kind: 'connection', connectionId: 'codex' },
+        },
+      });
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          status: 'invoking',
+          expectedCredential: shown,
+          expectedEngine: { kind: 'connection', connectionId: 'codex' },
+        }),
+      ]);
+    });
+
+    it('is replayed after Station never received it with the same engine and account, even once the chat and the catalog have moved on', async () => {
+      getQueryDataMock.mockReturnValue(catalog('codex'));
+      activeChatsStore.updateChat(chat, {
+        projectSlug: undefined,
+        expectedCredential: shown,
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, 'held until signed in');
+      });
+      await outboundDispatch.reconcile(
+        async (turn) => ({
+          outcome: 'not-received',
+          conversationId: turn.conversationId!,
+          clientTurnId: turn.clientTurnId,
+        }),
+        { station: hostStation },
+      );
+      // Meanwhile the chat forgot its expectation and the Agent's catalog now
+      // shows another engine: neither may rewrite what the first send was shown.
+      activeChatsStore.updateChat(chat, { expectedCredential: undefined });
+      getQueryDataMock.mockReturnValue(catalog('claude'));
+      sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+
+      await act(async () => {
+        await replay(result.current);
+      });
+
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+      expect(sendExecutionMessageMock.mock.calls[1]?.[1]).toMatchObject({
+        clientTurnId: (
+          sendExecutionMessageMock.mock.calls[0]?.[1] as {
+            clientTurnId: string;
+          }
+        ).clientTurnId,
+        target: {
+          expectedCredential: shown,
+          expectedEngine: { kind: 'connection', connectionId: 'codex' },
+        },
+      });
+    });
+
+    it('is refused on replay after the account changed: the draft is kept, the row stays, and nothing starts', async () => {
+      getQueryDataMock.mockReturnValue(catalog('codex'));
+      activeChatsStore.updateChat(chat, {
+        projectSlug: undefined,
+        expectedCredential: shown,
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, 'held until signed in');
+      });
+      await outboundDispatch.reconcile(
+        async (turn) => ({
+          outcome: 'not-received',
+          conversationId: turn.conversationId!,
+          clientTurnId: turn.clientTurnId,
+        }),
+        { station: hostStation },
+      );
+      // The account changed since: Station answers the replay as it would any
+      // first send that was shown another account.
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          409,
+          'Not the account you signed in.',
+          'execution_credential_changed',
+        ),
+      );
+
+      let outcomes: unknown[] = [];
+      await act(async () => {
+        outcomes = await replay(result.current);
+      });
+
+      // The replay stated the account it was shown, so the server could refuse.
+      expect(sendExecutionMessageMock.mock.calls[1]?.[1]).toMatchObject({
+        target: { expectedCredential: shown },
+      });
+      expect(outcomes).toEqual([
+        { kind: 'threw', code: 'execution_credential_changed' },
+      ]);
+      // Nothing was started, and the message is still the person's: the row
+      // holds it, and no turn or session exists for it.
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          content: 'held until signed in',
+          expectedCredential: shown,
+        }),
+      ]);
+      expect(activeChatsStore.getSnapshot()[chat]?.currentSessionId).toBe(
+        undefined,
+      );
+    });
+
+    it('is never merged under another row, which would drop what it was shown', async () => {
+      const a = await outboundDispatch.enqueue({
+        clientTurnId: 'earlier',
+        sessionId: chat,
+        agentSlug: 'codex',
+        content: 'earlier text',
+      });
+      await outboundDispatch.enqueue({
+        clientTurnId: 'bound',
+        sessionId: chat,
+        agentSlug: 'codex',
+        content: 'bound text',
+        expectedCredential: shown,
+      });
+      await expect(outboundDispatch.merge('earlier', 'bound')).rejects.toThrow(
+        /cannot be merged/,
+      );
+      void a;
+    });
+  });
+
   it.each([
     ['attachment', 'network_changed'],
     ['storage-failure', 'network_changed'],

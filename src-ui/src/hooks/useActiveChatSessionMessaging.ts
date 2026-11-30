@@ -1,6 +1,8 @@
 import {
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
+  type ExpectedCredentialSelection,
+  type ResolvedExecutionEngine,
 } from '@kontourai/station-contracts/execution-target';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
@@ -441,6 +443,9 @@ export function useSendMessage(
           executionAgentId?: string;
           executionOnCurrentStation?: boolean;
           expectedDefinitionFingerprint?: string;
+          /** What the replayed first send was shown, from its outbox row. */
+          expectedEngine?: ResolvedExecutionEngine;
+          expectedCredential?: ExpectedCredentialSelection;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -985,6 +990,35 @@ export function useSendMessage(
         conversationId ??
         sessionId;
 
+      // What this chat's first send was shown, stated only for a chat's first
+      // send: a conversation already bound to an engine continues there. A
+      // replay states what its own row recorded, unchanged, never what the
+      // snapshot shows now: the row is the first send's own record, and the
+      // server refuses it if the engine or account has moved on since.
+      const isFirstSend =
+        currentState?.conversationId === undefined &&
+        conversationId === undefined &&
+        !options?.dispatch;
+      const firstSendEngine = options?.dispatch
+        ? options.executionSnapshot?.expectedEngine
+        : isFirstSend
+          ? observedEngine(
+              queryClient.getQueryData<ObservedAgentCatalog>(
+                connection
+                  ? ['agents', apiBase, connection.requestScope.authorityKey]
+                  : ['agents'],
+              ),
+              (options?.executionSnapshot
+                ? options.executionSnapshot.executionAgentId
+                : currentState?.executionAgentId) ?? agentSlug,
+            )
+          : undefined;
+      const firstSendCredential = options?.dispatch
+        ? options.executionSnapshot?.expectedCredential
+        : isFirstSend
+          ? currentState?.expectedCredential
+          : undefined;
+
       const abortController = new AbortController();
       // Set once the request is about to go out. A failure before that
       // reached nothing, whatever it was.
@@ -1041,6 +1075,10 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
+            ...(firstSendCredential
+              ? { expectedCredential: firstSendCredential }
+              : {}),
             conversationId: sentConversationId,
             projectSlug: currentState?.projectSlug,
             content,
@@ -1227,38 +1265,12 @@ export function useSendMessage(
           expectedDefinitionFingerprint: options?.executionSnapshot
             ? options.executionSnapshot.expectedDefinitionFingerprint
             : currentState?.expectedDefinitionFingerprint,
-          // What the composer's snapshot showed this Agent running on, stated
-          // only for a chat's first send: a conversation already bound to an
-          // engine continues there, and a replayed (offline/queued) send may be
-          // arbitrarily older than the snapshot it would be judged against.
-          expectedEngine:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? observedEngine(
-                  queryClient.getQueryData<ObservedAgentCatalog>(
-                    connection
-                      ? [
-                          'agents',
-                          apiBase,
-                          connection.requestScope.authorityKey,
-                        ]
-                      : ['agents'],
-                  ),
-                  (options?.executionSnapshot
-                    ? options.executionSnapshot.executionAgentId
-                    : currentState?.executionAgentId) ?? agentSlug,
-                )
-              : undefined,
-          // What the person signed in to, stated only for a chat's first send,
-          // like the engine above: the server refuses a first send whose
-          // credential selection is not this one.
-          expectedCredential:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? currentState?.expectedCredential
-              : undefined,
+          // What the composer's snapshot showed this Agent running on, and what
+          // the person signed in to: stated for a chat's first send (above), and
+          // for its replay exactly as its outbox row recorded them. The server
+          // refuses a send whose engine or account is not this one.
+          expectedEngine: firstSendEngine,
+          expectedCredential: firstSendCredential,
           projectSlug: options?.executionSnapshot
             ? options.executionSnapshot.projectSlug
             : currentState?.projectSlug,
@@ -1777,6 +1789,12 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(firstSendEngine
+                    ? { expectedEngine: firstSendEngine }
+                    : {}),
+                  ...(firstSendCredential
+                    ? { expectedCredential: firstSendCredential }
+                    : {}),
                   conversationId: sentConversationId,
                   projectSlug: currentState?.projectSlug,
                   content,
