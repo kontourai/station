@@ -85,6 +85,7 @@ import {
   LogLevelEditService,
 } from '../../services/config/log-level-edit-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
   TERMINAL_RETENTION_KEYS,
   terminalRetentionProblem,
@@ -1237,29 +1238,26 @@ export function createConfigRoutes(
               );
             }
           }
+          // The tier this write replaces and the tier it writes, from this
+          // write's own input and under the same serialization, go into the
+          // choice's journal before the write lands: a restart, or a failed
+          // completion, then puts exactly that back.
+          if (consent)
+            await consent.recordTier(
+              (current.telemetryTier as PendingConsentTiers) ?? null,
+              (mergeAppConfigUpdate(current, accepted)
+                .telemetryTier as PendingConsentTiers) ?? null,
+            );
           return accepted;
         });
         // The preference is durable. A choice that carries receipts completes
         // here, so the answer to the person is decided by this commit and
         // nothing after it: what follows is runtime effect, not the choice.
+        // A commit that cannot complete throws; the rollback below puts both
+        // the receipts and this preference back from the journal, or reports
+        // that it could not.
         if (consent) {
-          try {
-            await consent.commit();
-          } catch (error) {
-            // The preference is durable but the choice cannot complete: put
-            // the preference back too, so "nothing was changed" stays true.
-            await configLoader
-              .mutateAppConfig(async () => ({
-                telemetryTier: priorConfig.telemetryTier,
-              }))
-              .catch((restoreError: unknown) =>
-                logger.error(
-                  'The preference of an unfinished usage-sharing choice could not be restored.',
-                  { error: restoreError },
-                ),
-              );
-            throw error;
-          }
+          await consent.commit();
           consentCommitted = true;
           try {
             onAppConfigPersisted?.(updated);

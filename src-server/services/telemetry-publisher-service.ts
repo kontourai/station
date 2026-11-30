@@ -186,6 +186,12 @@ export class TelemetryPublisherService {
     await this.update((ping) => {
       if (facts) Object.assign(ping, facts);
     });
+    // A headless start records its own printed notice. That is a consent
+    // write like any other: it runs under the per-home lock, never inside a
+    // choice that is being applied.
+    await this.local.withConsentLock(() => this.writeStartupNotice(headless));
+  }
+  private async writeStartupNotice(headless: boolean): Promise<void> {
     await this.local.daily((state) => {
       if (!state) throw new Error('Telemetry daily state is unavailable');
       const outstanding = PUBLISHERS.filter(
@@ -217,6 +223,7 @@ export class TelemetryPublisherService {
   async recordNotice(
     publisher: Publisher,
     inventoryRevision: string,
+    shownAt = new Date().toISOString(),
   ): Promise<void> {
     if (inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION)
       throw new Error('Telemetry notice changed');
@@ -226,7 +233,7 @@ export class TelemetryPublisherService {
       state.notices[publisher] = {
         publisher,
         inventoryRevision,
-        shownAt: new Date().toISOString(),
+        shownAt,
       };
       return state;
     });
@@ -547,7 +554,10 @@ export class TelemetryPublisherService {
     // and a managed policy's `limits.telemetry: false` (#4521) forbid it too.
     // The last look before transport, for a daily count: a choice that began
     // since the day was reserved has not committed, so its receipts are not
-    // consent yet.
+    // consent yet. This holds the sends that rest on the receipts and tier a
+    // Home choice changes (the daily count, and Full product usage in the
+    // service). Feedback and plugin telemetry do not rest on those receipts;
+    // each is governed by its own consent, so the journal does not gate them.
     const unfinishedChoice =
       !('action' in payload) && this.local.pendingConsent();
     let reason: TelemetryOutboxEntry['reason'] =

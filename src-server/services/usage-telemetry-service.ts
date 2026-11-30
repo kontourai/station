@@ -8,6 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
 import {
@@ -37,6 +38,7 @@ import {
   parseProductTelemetryProbeReceipt,
 } from '@kontourai/station-shared/product-telemetry';
 import { redactDeep } from '@kontourai/station-shared/redaction';
+import type { ConfigLoader } from '../domain/config-loader.js';
 import {
   type ResolvedTelemetryConfiguration,
   resolveProductTelemetryEnabled,
@@ -59,9 +61,12 @@ import { persistedRandomIdentifierHash } from './persisted-random-identifier.js'
 import { PluginTelemetryService } from './plugin-telemetry-service.js';
 import type { PluginTelemetryCatalogOptions } from './plugins/plugin-telemetry-admission.js';
 import type { TelemetrySecretResolver } from './secrets/secret-binding-administration.js';
-import type {
-  PendingConsentJournal,
-  PendingConsentRecord,
+import {
+  type ConsentLock,
+  type PendingConsentJournal,
+  type PendingConsentRecord,
+  type PendingConsentTiers,
+  TelemetryConsentBusyError,
 } from './telemetry-local-state.js';
 import { TelemetryPublisherService } from './telemetry-publisher-service.js';
 import {
@@ -115,6 +120,11 @@ interface UsageTelemetryServiceOptions {
   dailyFacts?: ConstructorParameters<
     typeof TelemetryPublisherService
   >[0]['facts'];
+  /**
+   * Where the usage-sharing preference lives. A choice that carries a tier
+   * records it in its journal, and undoes it from there.
+   */
+  configStore?: Pick<ConfigLoader, 'loadAppConfig' | 'mutateAppConfig'>;
 }
 /**
  * Where the effective `telemetryEnabled` came from. The precedence is
@@ -160,20 +170,34 @@ export class TelemetryConsentRefusedError extends Error {
  * send.
  */
 export interface TelemetryConsentOperation {
+  /**
+   * Notes the tier the preference write actually replaced and wrote, taken
+   * from that write's own input, before it lands. Fails if the choice no longer
+   * holds the per-home lock.
+   */
+  recordTier(
+    prior: PendingConsentTiers,
+    intended: PendingConsentTiers,
+  ): Promise<void>;
   /** Completes the choice. Fails if it can no longer stand (it was undone). */
   commit(): Promise<void>;
-  /** Undoes the choice's records. Fails if they could not be put back. */
+  /**
+   * Undoes the choice: its records and, while it still stands, its preference.
+   * Fails with `TelemetryConsentRecoveryPendingError` if either could not be
+   * put back; the journal then stays.
+   */
   rollback(): Promise<void>;
 }
 
 /**
- * A choice's records could not be put back. Nothing is admitted for delivery
- * while its journal stands, and the next start undoes it.
+ * An unfinished choice could not be undone, or its journal cannot be read.
+ * Nothing is admitted for delivery while its journal stands, no new choice is
+ * taken, and the next start (or choice) tries the undo again.
  */
 export class TelemetryConsentRecoveryPendingError extends Error {
   constructor() {
     super(
-      'Station could not undo this choice. Nothing is sent until it is undone on the next start.',
+      'Station could not undo an earlier usage-sharing choice. Nothing is sent until it is undone.',
     );
     this.name = 'TelemetryConsentRecoveryPendingError';
   }
@@ -330,11 +354,10 @@ export class UsageTelemetryService {
     void this.recoverPendingConsent();
   }
   /**
-   * The choice this instance is applying now. Recovery leaves it alone; any
-   * other unfinished journal belongs to an earlier run and is undone.
+   * A choice this object is applying holds the per-home lock right now.
+   * Recovery (which needs that lock) leaves it to that choice.
    */
-  private liveConsentId: string | undefined;
-  private consentTail: Promise<void> = Promise.resolve();
+  private applyingChoice = false;
   /** An unfinished choice stands: nothing is admitted for delivery. */
   private consentPending(): boolean {
     return this.publishers.local.pendingConsent();
@@ -404,22 +427,12 @@ export class UsageTelemetryService {
     else await this.publishers.tierLowered(publisher, reason);
   }
   /**
-   * Runs one receipt write after any choice being applied has finished, so a
-   * write made by Privacy & sharing or Advanced can never fall inside a
-   * choice's records (or be undone with them).
+   * Runs one receipt write under the per-home consent lock, so a write made by
+   * Privacy & sharing or Advanced can never fall inside a choice's records (or
+   * be undone with them), in this process or another.
    */
-  private async afterConsent<T>(write: () => Promise<T>): Promise<T> {
-    const previous = this.consentTail;
-    let unlock!: () => void;
-    this.consentTail = new Promise<void>((resolve) => {
-      unlock = resolve;
-    });
-    await previous;
-    try {
-      return await write();
-    } finally {
-      unlock();
-    }
+  private afterConsent<T>(write: () => Promise<T>): Promise<T> {
+    return this.publishers.local.withConsentLock(write);
   }
   async recordLiteNotice(
     publisher: TelemetryPublisherId,
@@ -430,11 +443,12 @@ export class UsageTelemetryService {
   private async writeLiteNotice(
     publisher: TelemetryPublisherId,
     revision: string,
+    shownAt?: string,
   ): Promise<void> {
     if (publisher !== 'kontour' && publisher !== 'operator') {
       if (!this.pluginPublishers) throw new Error('Publisher unavailable');
       await this.pluginPublishers.recordNotice(publisher, revision);
-    } else await this.publishers.recordNotice(publisher, revision);
+    } else await this.publishers.recordNotice(publisher, revision, shownAt);
     this.ensureTimer();
   }
   async loadDisclosureReceipt(): Promise<boolean> {
@@ -510,8 +524,9 @@ export class UsageTelemetryService {
     await chmod(path, 0o600);
   }
   /**
-   * Puts back what a journal's choice staged: only the records it wrote and
-   * that still hold what it wrote. A receipt or notice another part of Station
+   * Puts back what a journal's choice wrote, in both stores: every record that
+   * still holds what the choice wrote, and the tier in the config where it
+   * still holds what the choice wrote. Anything another part of Station
    * recorded since is its own and stays. Throws if anything could not be put
    * back; the caller then leaves the journal in place.
    */
@@ -519,7 +534,7 @@ export class UsageTelemetryService {
     for (const record of journal.records) {
       if (record.kind !== 'receipt') continue;
       const current = await this.readReceiptBytes(record.publisher);
-      if (record.staged !== undefined && current !== record.staged) continue;
+      if (current !== record.intended) continue;
       await this.writeReceiptBytes(record.publisher, record.before);
     }
     const notices = journal.records.filter(
@@ -530,10 +545,11 @@ export class UsageTelemetryService {
       await this.publishers.local.daily((state) => {
         if (!state) throw new Error('Telemetry daily state is unavailable');
         for (const record of notices) {
-          const current = state.notices[record.publisher] ?? null;
           if (
-            record.staged !== undefined &&
-            JSON.stringify(current) !== JSON.stringify(record.staged)
+            !isDeepStrictEqual(
+              state.notices[record.publisher] ?? null,
+              record.intended,
+            )
           )
             continue;
           if (record.before === null) delete state.notices[record.publisher];
@@ -541,6 +557,7 @@ export class UsageTelemetryService {
         }
         return state;
       });
+    if (journal.tier) await this.restoreTier(journal.tier);
     await this.publishers.resyncNotices();
     await this.loadDisclosureReceipt();
     // Observations counted while a staged receipt stood are not sent.
@@ -548,94 +565,179 @@ export class UsageTelemetryService {
     this.author?.dropBuffered();
   }
   /**
-   * Undoes an unfinished choice left by an earlier run (a restart in the
-   * middle of a save), from its own journal, before anything is admitted. One
-   * this instance is applying is left to it.
+   * Puts the preference back where the choice changed it and it still holds
+   * the choice's value: a destination someone changed since keeps its value.
    */
-  recoverPendingConsent(): Promise<void> {
-    if (this.publisher !== 'operator' || !this.consentPending())
-      return Promise.resolve();
-    this.recovering ??= this.undoUnfinishedConsent().finally(() => {
-      this.recovering = undefined;
+  private async restoreTier(
+    tier: NonNullable<PendingConsentJournal['tier']>,
+  ): Promise<void> {
+    const prior: Record<string, string | undefined> = tier.prior ?? {};
+    const intended: Record<string, string | undefined> = tier.intended ?? {};
+    const changed = [
+      ...new Set([...Object.keys(prior), ...Object.keys(intended)]),
+    ].filter((key) => prior[key] !== intended[key]);
+    if (changed.length === 0) return;
+    const store = this.options.configStore;
+    if (!store) throw new Error('The preference cannot be put back here.');
+    const standing = (current: Readonly<AppConfig>) =>
+      changed.filter(
+        (key) =>
+          (current.telemetryTier as Record<string, string | undefined>)?.[
+            key
+          ] === intended[key],
+      );
+    if (standing(await store.loadAppConfig()).length === 0) return;
+    const updated = await store.mutateAppConfig((current) => {
+      const back = standing(current);
+      return back.length === 0
+        ? {}
+        : {
+            telemetryTier: Object.fromEntries(
+              back.map((key) => [key, prior[key]]),
+            ) as AppConfig['telemetryTier'],
+          };
     });
-    return this.recovering;
+    this.reconfigure(updated);
   }
-  private recovering: Promise<void> | undefined;
-  private async undoUnfinishedConsent(): Promise<void> {
+  /**
+   * Undoes an unfinished choice that stands, from its own journal, while the
+   * per-home lock is held. Only a confirmed absence of the journal means there
+   * is nothing to undo: a journal that cannot be read, or fails to validate,
+   * or whose undo fails, leaves it in place, so nothing is admitted.
+   */
+  private async recoverHeld(): Promise<void> {
     try {
       const journal = await this.publishers.local.readConsentJournal();
-      if (!journal || journal.id === this.liveConsentId) return;
+      if (!journal) return;
       await this.undoJournal(journal);
-      await this.publishers.local.clearConsentJournal();
+      await this.publishers.local.removeConsentJournal(journal.id);
     } catch (error) {
-      // The journal stays, so nothing is admitted until a later run undoes it.
       this.warn(
         'An unfinished usage-sharing choice could not be undone.',
         error,
       );
+      throw new TelemetryConsentRecoveryPendingError();
     }
   }
   /**
-   * Applies a choice's receipts so its preference can land with them, or not
-   * at all. A journal naming exactly what will be staged, and the raw bytes it
-   * replaces, is written first; while it stands nothing is admitted for
-   * delivery (this run's or any later run's). `commit` completes the choice
-   * once the preference is durable; `rollback`, or the next start, puts the
-   * records back from the journal. Every exit releases the queue; a failed
-   * restore keeps the journal, and with it admission, closed.
+   * Undoes an unfinished choice left by an earlier run (a restart in the
+   * middle of a save), from its own journal, before anything is admitted. It
+   * takes the per-home lock, so a choice another process is applying is waited
+   * for, never undone from under it; one this object is applying is left to it.
+   */
+  recoverPendingConsent(): Promise<void> {
+    if (
+      this.publisher !== 'operator' ||
+      this.applyingChoice ||
+      this.publishers.local.holdsConsentLock() ||
+      !this.consentPending()
+    )
+      return Promise.resolve();
+    this.recovering ??= this.publishers.local
+      .withConsentLock(() => this.recoverHeld())
+      .catch((error: unknown) => {
+        // The journal stays, so nothing is admitted until a later try.
+        if (!(error instanceof TelemetryConsentRecoveryPendingError))
+          this.warn(
+            'An unfinished usage-sharing choice is still waiting.',
+            error,
+          );
+      })
+      .finally(() => {
+        this.recovering = undefined;
+      });
+    return this.recovering;
+  }
+  private recovering: Promise<void> | undefined;
+  /**
+   * The bytes a Detailed receipt file will hold: the same compact JSON line
+   * the shared publisher writes, with a time chosen up front so the journal
+   * can name them before they exist.
+   */
+  private receiptDocument(
+    publisher: 'kontour' | 'operator',
+    at: string,
+    destination: string | undefined,
+  ): string {
+    const document = {
+      acknowledgedAt: at,
+      inventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
+      ...(publisher === 'kontour' ? { publisher: 'kontour', destination } : {}),
+    };
+    return Buffer.from(`${JSON.stringify(document)}\n`).toString('base64');
+  }
+  /**
+   * Applies a choice's receipts and its preference together, or not at all.
+   * Under the per-home lock (so no other choice, recovery or receipt writer,
+   * in this process or another, runs meanwhile), an unfinished earlier choice
+   * is undone first or this one is refused. One journal is then created
+   * (exclusively) holding the prior and intended tier and, for every record,
+   * the raw bytes it replaces and the bytes it will write, before anything is
+   * written. While it stands nothing is admitted for delivery, in this run or
+   * any later one. `commit` completes the choice once the preference is
+   * durable; `rollback`, or the next start, puts both stores back from the
+   * journal. A failed undo leaves the journal, and so admission, closed.
    */
   async beginConsent(
     request: TelemetryConsentRequest,
   ): Promise<TelemetryConsentOperation> {
-    await this.recoverPendingConsent();
-    // One choice at a time: a second waits for the first to land or roll back.
-    const previous = this.consentTail;
-    let unlock!: () => void;
-    this.consentTail = new Promise<void>((resolve) => {
-      unlock = resolve;
-    });
-    await previous;
+    const local = this.publishers.local;
+    let lock: ConsentLock;
+    try {
+      lock = await local.acquireConsentLock();
+    } catch (error) {
+      if (error instanceof TelemetryConsentBusyError)
+        throw new TelemetryConsentRefusedError(
+          'telemetry_consent_busy',
+          error.message,
+        );
+      throw error;
+    }
+    this.applyingChoice = true;
     const id = randomUUID();
-    this.liveConsentId = id;
     let journal: PendingConsentJournal | undefined;
     let finished = false;
-    const release = () => {
-      this.liveConsentId = undefined;
-      unlock();
+    const done = async () => {
+      finished = true;
+      this.applyingChoice = false;
+      await lock.release();
     };
+    const interrupted = () =>
+      new TelemetryConsentRefusedError(
+        'telemetry_consent_interrupted',
+        'This choice was interrupted before it was saved. Try again.',
+      );
     const finish = async (restore: boolean) => {
       if (finished) return;
-      try {
-        if (restore && journal) {
-          await this.undoJournal(journal);
-          await this.publishers.local.clearConsentJournal();
-        } else if (!restore && journal) {
-          const standing = await this.publishers.local
-            .readConsentJournal()
-            .catch(() => undefined);
-          if (standing?.id !== id)
-            throw new TelemetryConsentRefusedError(
-              'telemetry_consent_interrupted',
-              'This choice was interrupted before it was saved. Try again.',
-            );
-          await this.publishers.local.clearConsentJournal();
-        }
-        finished = true;
-        release();
-      } catch (error) {
-        if (restore) {
-          // Giving up on the restore still releases the queue: the journal that
-          // is left standing keeps admission closed, and the next run undoes it.
-          finished = true;
-          release();
+      if (restore) {
+        try {
+          // A lock another process broke as stale means that process owns the
+          // recovery: this choice puts nothing back.
+          if (journal && (await lock.stillHeld())) {
+            const standing = await local.readConsentJournal();
+            if (standing?.id === id) {
+              await this.undoJournal(standing);
+              await local.removeConsentJournal(id);
+            }
+          }
+        } catch (error) {
+          this.warn('A usage-sharing choice could not be undone.', error);
+          await done();
           throw new TelemetryConsentRecoveryPendingError();
         }
-        // A commit that could not complete leaves the choice open, so the
-        // caller can still undo it.
-        throw error;
+        await done();
+        return;
       }
+      const standing = await local.readConsentJournal().catch(() => undefined);
+      if (!(await lock.stillHeld()) || standing?.id !== id) throw interrupted();
+      // A commit that could not complete leaves the choice open, so the
+      // caller can still undo it.
+      await local.removeConsentJournal(id);
+      await done();
     };
     try {
+      // An earlier choice that cannot be undone refuses this one.
+      await this.recoverHeld();
       const status = await this.telemetryStatus();
       // Everything is checked against what this host would show now before
       // anything is written.
@@ -667,7 +769,10 @@ export class UsageTelemetryService {
             'telemetry_destination_changed',
             'The destination changed. Review what is included and try again.',
           );
-        if (receipt.inventoryRevision !== disclosure.inventoryRevision)
+        if (
+          receipt.inventoryRevision !== disclosure.inventoryRevision ||
+          receipt.inventoryRevision !== FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION
+        )
           throw new TelemetryConsentRefusedError(
             'telemetry_disclosure_changed',
             'What is included changed. Review it and try again.',
@@ -696,65 +801,74 @@ export class UsageTelemetryService {
             'Do Not Track is on, so no notice is recorded.',
           );
       }
-      // What each record replaces, read raw. A read that fails fails the
-      // choice here, before anything is staged.
-      const standing = this.publishers.local.notices();
+      // What each record replaces, read raw, and exactly what it will write.
+      // A read that fails fails the choice here, before anything is written.
+      const at = new Date().toISOString();
+      const standing = local.notices();
       const records: PendingConsentRecord[] = [];
       for (const receipt of request.acknowledgements)
         records.push({
           kind: 'receipt',
           publisher: receipt.publisher,
           before: await this.readReceiptBytes(receipt.publisher),
+          intended: this.receiptDocument(
+            receipt.publisher,
+            at,
+            receipt.destination,
+          ),
         });
       for (const notice of request.notices)
         records.push({
           kind: 'notice',
           publisher: notice.publisher,
           before: standing[notice.publisher] ?? null,
+          intended: {
+            publisher: notice.publisher,
+            inventoryRevision: notice.inventoryRevision,
+            shownAt: at,
+          },
         });
-      journal = {
-        version: 1,
-        id,
-        startedAt: new Date().toISOString(),
-        records,
-      };
+      journal = { version: 1, id, startedAt: at, tier: null, records };
       // From here nothing is admitted until the choice finishes.
-      await this.publishers.local.writeConsentJournal(journal);
-      for (const receipt of request.acknowledgements) {
-        // The choice already holds the queue, so it writes through the
-        // unqueued writers; every other writer waits its turn behind it.
-        if (receipt.publisher === 'operator')
-          await this.writeDisclosureReceipt(
-            receipt.inventoryRevision,
-            'operator',
-          );
-        else
-          await this.writeDisclosureReceipt(
-            receipt.inventoryRevision,
-            'kontour',
-            receipt.destination,
-          );
+      try {
+        await local.createConsentJournal(journal);
+      } catch (error: any) {
+        // A journal that appeared under the lock is not ours to replace.
+        if (error?.code === 'EEXIST')
+          throw new TelemetryConsentRecoveryPendingError();
+        throw error;
       }
-      for (const notice of request.notices)
-        await this.writeLiteNotice(notice.publisher, notice.inventoryRevision);
-      // Now that the records exist, note what the choice wrote, so a rollback
-      // touches only these and never a later write by anyone else.
-      const written = this.publishers.local.notices();
+      const configDir = join(this.options.homeDir, 'config');
       for (const record of records) {
-        if (record.kind === 'receipt')
-          record.staged = await this.readReceiptBytes(record.publisher);
-        else record.staged = written[record.publisher] ?? null;
+        if (record.kind !== 'receipt') continue;
+        await mkdir(configDir, { recursive: true, mode: 0o700 });
+        await chmod(configDir, 0o700);
+        await this.writeReceiptBytes(record.publisher, record.intended);
+        // A changed inventory stops emission: otherwise new fields could leave
+        // before disclosure.
+        await this.loadDisclosureReceipt();
       }
-      await this.publishers.local.writeConsentJournal(journal);
+      for (const record of records)
+        if (record.kind === 'notice')
+          await this.writeLiteNotice(
+            record.publisher,
+            record.intended.inventoryRevision,
+            record.intended.shownAt,
+          );
     } catch (error) {
-      // Before the journal existed there is nothing to put back.
-      await finish(true).catch(() => {
-        /* the journal stays; the error below is what the caller sees */
-      });
-      if (!journal) release();
+      // Before the journal existed there is nothing to put back. After, an
+      // undo that fails is what the caller learns (recovery pending), not the
+      // error that led to it.
+      if (journal) await finish(true);
+      else await done();
       throw error;
     }
     return {
+      recordTier: async (prior, intended) => {
+        if (!journal || !(await lock.stillHeld())) throw interrupted();
+        journal = { ...journal, tier: { prior, intended } };
+        await local.replaceConsentJournal(journal);
+      },
       commit: () => finish(false),
       rollback: () => finish(true),
     };
@@ -798,7 +912,8 @@ export class UsageTelemetryService {
     if (this.publisher === 'operator' && publisher === 'kontour') {
       if (!this.author)
         throw new Error('Author telemetry destination is unconfigured.');
-      return this.author.acknowledgeDisclosure(
+      // The caller already holds the per-home lock for both destinations.
+      return this.author.writeDisclosureReceipt(
         inventoryRevision,
         publisher,
         destination,
