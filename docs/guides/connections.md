@@ -973,9 +973,9 @@ after you install it, re-reading your login shell's `PATH` so a directory the
 installer added there is searched too. A paired device needs permission to
 operate Station for that re-read; without it, the card says so and shows what
 Station last found. The standard install hint offers a copyable command. With
-**Guided engine setup** enabled on a personal Station, a supported installer can
-run in a reviewed terminal after the person confirms the exact command. On a paired
-device the card says the install belongs on the computer Station runs on.
+a supported installer can run in a reviewed terminal after the person confirms
+the exact command. Only the Station operator can start, watch or stop an installer, from the Station computer or from one of the operator’s own paired devices. Station checks the credential each request carries, not who is at the keyboard, so a program holding the operator’s credential can do the same. Agents, Station Control and automations can read setup and open this page, but never start an installer. Anyone else sees the command to copy and the
+computer it belongs on.
 
 Some built-in engines carry launch settings that Station sets when it starts
 them, such as `GOOSE_DISABLE_KEYRING=1` for Goose (its keychain lookup can hang

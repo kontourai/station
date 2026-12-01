@@ -24,8 +24,7 @@ example does not grant one implicitly.
 
 ## Help a person set up an engine
 
-With **Guided engine setup** enabled on a personal Station, Station Control's
-Integrations family includes `list_engine_setup` and `open_engine_setup`.
+On a personal Station, Station Control's Integrations family includes `list_engine_setup` and `open_engine_setup`.
 These are discovery and UI handoff tools. The owner's Agent can inspect the
 bounded setup projection; other principals are refused. Installation and
 credential operations retain their person-only boundaries.

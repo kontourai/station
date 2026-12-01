@@ -252,7 +252,7 @@ On a phone: A real bottom sheet over a dimmed composer, titled "Model", with a c
 | "N of M features, K safety notes" | layout | Derived from the existing capability list. |
 | Add engine | layout | Install runs through the existing install terminal. A copy-the-command fallback exists. |
 | Knowledge status page | layout | "From N projects" needs a backend check. |
-| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview must graduate for the setup-list tool. |
+| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview graduated in slice 1.10b, so the setup-list tool is available. |
 | Secure key dialog from chat | new screen state | Reuses the add flow. |
 | Stable default for new chats | server work | New saved data. |
 | Model catalogue, picker and canonical lists | server work | Maps a provider type and raw id to a canonical model, at read time. Receipts stay raw. An Unrecognised fallback exists. By-model totals apply only to Station's own engine. Usage on outside engines, including through a proxy, is grouped by engine and provider. |

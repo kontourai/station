@@ -68,9 +68,6 @@ for (const width of [390, 1440]) {
       await page.route('**/api/agents', (route) =>
         route.fulfill(json(connected ? [agent] : [])),
       );
-      await page.route('**/api/feature-previews', (route) =>
-        route.fulfill(json([{ id: 'guided-engine-setup', enabled: true }])),
-      );
       await page.route('**/acp/registry', (route) =>
         route.fulfill(
           json([
@@ -296,9 +293,6 @@ for (const width of [1440, 390]) {
       status: 'exited',
       exitCode: 127,
     };
-    await page.route('**/api/feature-previews', (route) =>
-      route.fulfill(json([{ id: 'guided-engine-setup', enabled: true }])),
-    );
     await page.route('**/api/connections/agents', (route) =>
       route.fulfill(json([])),
     );

@@ -147,7 +147,7 @@ On a phone: As the previous screen.
 | Continue after restart (merged with Continue unattended work) | Turn on by default | On by default, with no toggle. |
 | Chat images from the host | Turn on by default | Already on. Becomes an ordinary feature. |
 | Crash-durable Station Agent | Turn on by default | On by default, with no toggle. |
-| Guided engine setup | Turn on by default | Needed for setup from chat. |
+| Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
 | Attention snooze | Turn on by default | On by default, with no toggle. |
 | Task review | Hide for the first release | Owned by Projects. Stays off and is not listed for users: it depends on a second preview, and its code-review panel has no tests. |

@@ -1492,6 +1492,24 @@ built-in descriptor with that binding's delegation arguments; every other
 credential callback is still refused (ADR 0013, narrowed by the
 [engine credential provider decision](../decisions/engine-credential-provider.md)).
 
+An engine installer (Claude Code, Codex and the built-in recipes) is a
+reviewed command run on the host as the account Station runs as. Only the
+Station operator can start, watch or stop one, from the host's own browser or
+from one of the operator's own paired devices; an agent, an internal caller, an
+automation or another device is refused with `operator_only`. Station checks
+the credential each request carries, not who is at the keyboard, so a program
+that holds the operator's credential can do the same. The terminal it runs in
+lives under the reserved `.engine-install` scope, where `operate` is denied at
+the session service, so a client can read what the installer prints but not
+type into it. The Claude Code and Codex installers start with a replacement
+environment (an allow-list per operating system, an empty npm user and global
+config, the public registry and only the person's npm `prefix` carried over),
+so Station's keys and the tokens in the operator's shell never reach them. The
+installers still run with that account's access to its own files, and their
+downloads are the vendor's: Station shows the exact command and checks nothing
+about what the vendor serves. Only one npm install runs at a time, for the whole
+attempt. A managed machine's engine policy decides which installers may run.
+
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
 and repository code leave the host, and confinement and approval do not apply
