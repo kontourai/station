@@ -576,8 +576,8 @@ describes admission, context and retry behavior.
 
 The React-free `/client` entry exports
 `readConversation(apiBase, conversationId, query?, options?)` for compact,
-paginated conversation history. `query` accepts `cursor`, `aroundMessageId` and
-`limit`. Its `ConversationReadPage` contract preserves message Session/model
+paginated conversation history. `query` accepts `cursor`, `aroundMessageId`,
+`from` (`'start'` or `'end'`, the newest page first) and `limit`. Its `ConversationReadPage` contract preserves message Session/model
 attribution and optional versioned continuity provenance. Provider handoffs
 remain one Conversation with linked execution Sessions; explicit fork ancestry
 is separate. Missing or unavailable provenance means unknown. Parent references

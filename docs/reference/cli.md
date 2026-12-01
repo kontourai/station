@@ -1370,7 +1370,7 @@ targeted Station, so use `--station=<name>` to read another one.
 ```
 station sessions wait <session-id> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<seconds>] [--json]
 station sessions digest <session-id> [--turn-limit=<n>] [--cursor=<cursor>] [--json]
-station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>] [--limit=<n>] [--json]
+station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>|--from=start|end] [--limit=<n>] [--json]
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
@@ -1432,7 +1432,8 @@ has the outcome, exit code, last state and turn fields, and a safe
 **`digest`** is the Session's recorded summary, newest turn first, with no
 model summarizing it. It shows each turn's request, how it ended, tool use,
 files and pull requests. **`transcript`** is the paged transcript read,
-starting at a search hit with `--around`. **`search`** finds your
+starting at a search hit with `--around`, or at the newest messages with
+`--from=end` (alone, not with `--around` or `--cursor`). **`search`** finds your
 conversation transcripts by phrase. A partial result lists its
 `incompleteSources` and prints a `--continuation` for the next page.
 

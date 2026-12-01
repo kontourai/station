@@ -256,7 +256,9 @@ space, as dispatch does.
 as the inbox. It applies to the returned inventory page of Station-owned
 conversations. Check `hasMore` even on an empty filtered page and pass
 `nextCursor` when available. Personal history can indicate more results
-without offering a cursor. Device-local snoozes and filters do not affect
+without offering a cursor; that page carries a `notice` saying the listing is
+incomplete and pointing to `list_project_activity`, which pages every Session
+in the Project. Device-local snoozes and filters do not affect
 this result. Filtering requires the **Open and Settled inbox** preview.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
@@ -483,6 +485,15 @@ in the conversation (stale, or another conversation's) is refused with
 beside `cursor` is `conversation_read_anchor_with_cursor`. The anchor is decided
 after admission, so it never widens what may be read and tells a caller nothing
 about a conversation it may not read.
+
+#### Reading from the newest message
+
+To see where a conversation stands now, for example when sweeping open
+conversations to decide which are finished, pass `from: 'end'` to
+`read_conversation`. The first page ends at the newest message, `nextCursor`
+is `null`, and `prevCursor` walks older under the same limits. `from: 'end'`
+beside `cursor` or `aroundMessageId` is `conversation_read_from_conflict`,
+because each already says where the page starts.
 
 #### Forking a conversation
 

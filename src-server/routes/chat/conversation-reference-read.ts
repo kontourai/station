@@ -109,7 +109,9 @@ export type ConversationReadRefusalCode =
   | 'conversation_read_cursor_invalid'
   | 'conversation_read_anchor_invalid'
   | 'conversation_read_anchor_with_cursor'
-  | 'conversation_read_anchor_not_found';
+  | 'conversation_read_anchor_not_found'
+  | 'conversation_read_from_invalid'
+  | 'conversation_read_from_conflict';
 
 const REFUSALS: Record<
   ConversationReadRefusalCode,
@@ -152,6 +154,16 @@ const REFUSALS: Record<
     status: 404,
     explanation:
       'No message with this id is in this conversation (the id is stale, or belongs to another conversation). Nothing was read: omit aroundMessageId to start from the first message, or search again for a current hit.',
+  },
+  conversation_read_from_invalid: {
+    status: 400,
+    explanation:
+      "from must be 'start' (the oldest page, the default) or 'end' (the newest page).",
+  },
+  conversation_read_from_conflict: {
+    status: 400,
+    explanation:
+      "Pass from: 'end' alone, not with cursor or aroundMessageId: each already says where the page starts.",
   },
 };
 
@@ -792,6 +804,12 @@ export function createConversationReferenceReadRoutes(
       return refuse(c, 'conversation_read_anchor_invalid');
     if (anchorValue !== undefined && cursorValue !== undefined)
       return refuse(c, 'conversation_read_anchor_with_cursor');
+    const fromValue = c.req.query('from');
+    if (fromValue !== undefined && fromValue !== 'start' && fromValue !== 'end')
+      return refuse(c, 'conversation_read_from_invalid');
+    const fromEnd = fromValue === 'end';
+    if (fromEnd && (anchorValue !== undefined || cursorValue !== undefined))
+      return refuse(c, 'conversation_read_from_conflict');
     let cursor: ReadCursor | undefined;
     if (cursorValue !== undefined) {
       cursor = decodeCursor(cursorValue);
@@ -844,19 +862,16 @@ export function createConversationReferenceReadRoutes(
             ? { nextOffset: around.nextOffset }
             : {}),
         };
-      } else if (cursor?.direction === 'back') {
-        const before = readConversationPageBefore(
-          messages,
-          cursor.offset,
-          limit,
-        );
+      } else if (fromEnd || cursor?.direction === 'back') {
+        // `from=end` is the page that ends at the last message: a sweep reads
+        // where a conversation stands without paging through its history.
+        const end = fromEnd ? messages.length : cursor!.offset;
+        const before = readConversationPageBefore(messages, end, limit);
         // What this page's end was cut at is where the forward read resumes.
         page = {
           messages: before.messages,
           startOffset: before.startOffset,
-          ...(cursor.offset < messages.length
-            ? { nextOffset: cursor.offset }
-            : {}),
+          ...(end < messages.length ? { nextOffset: end } : {}),
         };
       } else {
         const offset = cursor?.offset ?? 0;

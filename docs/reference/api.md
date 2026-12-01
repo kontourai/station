@@ -7059,7 +7059,7 @@ continuation starts the reserved Session and sends the new message with fresh
 engine context. The open result carries neither a current Session nor an
 execution binding.
 
-`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=` returns one
+`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=&from=` returns one
 page of a conversation's transcript: `{conversationId, access, notice,
 messageCount, messages, prevCursor, nextCursor}`. `limit` is 1 to 50 (default
 20); anything else is refused with `conversation_read_limit_out_of_range`, and a
@@ -7069,7 +7069,11 @@ ends); a cursor is checked only after the read is admitted. `aroundMessageId` (a
 `search_sessions` hit's `messageId`, at most 512 characters, not together with
 `cursor`) returns the page that contains that message: a message that is not in
 the conversation answers `conversation_read_anchor_not_found` (404), and nothing
-is read. User messages carry the stable id a search hit names
+is read. `from=end` (alone: beside `cursor` or `aroundMessageId` it answers
+`conversation_read_from_conflict`) returns the page that ends at the newest
+message, so a caller can see where a conversation stands without paging from
+the start; its `prevCursor` walks older. `from=start` is the default, and any
+other value answers `conversation_read_from_invalid`. User messages carry the stable id a search hit names
 (`<turn start event id>:user`). A station-control caller that is not a bound
 operator is further limited to its own conversation, its scope, or a
 conversation a person referenced in its conversation, and reads as the

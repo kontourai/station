@@ -760,7 +760,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station sessions inspect <agent> <sessionId> <eventId> [--json]',
       'station sessions wait <sessionId> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<s>] [--json]',
       'station sessions digest <sessionId> [--turn-limit=<n>] [--cursor=<c>] [--json]',
-      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>] [--limit=<n>] [--json]',
+      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>|--from=start|end] [--limit=<n>] [--json]',
       'station sessions search <query...> [--continuation=<c>] [--json]',
     ],
     actions: [
