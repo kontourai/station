@@ -612,7 +612,9 @@ active, same namespace; a read that cannot say is a refusal) as an early, friend
 check, and the runtime enforces it: the first send carries the account and
 namespace that were signed in to, and the runtime refuses it when its own selection
 is another (it checks again where the engine's environment is built, and a replay of
-the held message from the outbox states the same account again); otherwise the
+the held message from the outbox states the same account again, and a connection switched to
+a proxy key or an explicit credential since the sheet was shown is refused, because it no
+longer runs on the account that was signed in); otherwise the
 message stays in the field with the reason. The sheet keeps the Station it opened
 on and closes if the page moves to another. The default is recorded only for a
 start the dock has accepted (it reports that as the draft closes as started), and

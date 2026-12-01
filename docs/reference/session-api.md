@@ -861,7 +861,9 @@ resolved, and again where the engine's adapter selects its credential and builds
 launch environment, against the very settings the spawn is built from, so a change
 made between the two refuses the start before a process is created. The Agent's own
 saved account wins over the connection's active one, as it does when a session
-starts. The fields are strict (nothing beside `profileRef` and
+starts. A default-account expectation also holds only while the launch still
+authenticates with the engine's CLI login: a Connect through proxy key or an explicit
+credential selected after the sign-in was shown refuses the start with the same code. The fields are strict (nothing beside `profileRef` and
 `namespace`), so it carries no path and no secret. A Station that predates the field
 ignores it, so a caller that needs the guarantee must know its receiver's version;
 one that cannot check it refuses rather than run on an unverified selection. The

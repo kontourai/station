@@ -1468,7 +1468,8 @@ steerable by a connection edit: the program is the one Station resolves for the
 engine, its environment is Station's own scrubbed one (Station's boot secrets
 are removed after every overlay) plus the credential namespace Station derives,
 and a connection that keeps a config home of its own, or moves the credential store
-with `CLAUDE_SECURESTORAGE_CONFIG_DIR`, is refused. A login is
+with `CLAUDE_SECURESTORAGE_CONFIG_DIR`, or whose launch authenticates with a Connect
+through proxy key or an explicit credential instead of the engine's CLI login, is refused. A login is
 identified by its engine and canonical credential namespace, and by an attempt
 id the sheet makes, so a cancel is effective before the start has registered
 anything and never reaches another engine or attempt. The attempt is pinned, when
@@ -1499,7 +1500,10 @@ cannot be read. The check is made again, from the same settings snapshot, where 
 adapter builds the spawn environment (the app-home and the connection launch
 reads), so no change between the early check and the launch can run a held message
 on another account. A replay of the held message from the device's outbox states
-the same account again. Claude's login runs as an
+the same account again. The same settings snapshot also says what will authenticate
+the launch: a held first send is refused if the connection was switched to a proxy
+key or an explicit credential after the sign-in was shown, since the account that
+received the sign-in would not be the one the message runs on. Claude's login runs as an
 owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root

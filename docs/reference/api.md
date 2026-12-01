@@ -7809,7 +7809,12 @@ saved environment overlay is never an input, and a connection that keeps a
 config home of its own, or that moves the credential store with
 `CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
 `outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
-`terminalSignIn: false`, with no namespace. A default
+`terminalSignIn: false`, with no namespace; so is a connection whose launch
+authenticates with something other than the engine's CLI login: a saved **Connect
+through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
+`OPENAI_API_KEY` or `CODEX_API_KEY` for Codex; an empty value is a mask, not a
+credential). The default account's own login state is still read there. A default
 account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
