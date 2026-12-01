@@ -10,9 +10,14 @@ export type BoundStartVerdict = 'verified' | 'refused';
 export type FirstSendAdmission = 'accepted' | 'not-invoked' | 'indeterminate';
 
 /**
- * Make the first send and report its verdict, once. `verified` only for a send
- * Station admitted; a refusal before the start, an answer that never came, a
- * send that was never made and one that threw all report `refused`.
+ * Make the first send and report its verdict, once.
+ *
+ * `verified` only for a send Station admitted: the send answered `true`.
+ * "Accepted" on the admission callback also covers a message whose answer never
+ * came and that was kept in the outbox for Station's delivery lookup, which is
+ * custody and not admission, so the callback alone never verifies. A refusal
+ * before the start, an unanswered send, a send never made and one that threw all
+ * report `refused`.
  */
 export async function sendBoundFirstMessage(
   send: (onAdmission: (status: FirstSendAdmission) => void) => Promise<unknown>,
@@ -24,13 +29,16 @@ export async function sendBoundFirstMessage(
     reported = true;
     report(verdict);
   };
+  let status: FirstSendAdmission | undefined;
   try {
-    await send((status) =>
-      settle(status === 'accepted' ? 'verified' : 'refused'),
-    );
+    const result = await send((next) => {
+      status = next;
+      // A refusal or an unknown outcome is final as soon as it is reported.
+      if (next !== 'accepted') settle('refused');
+    });
+    settle(status === 'accepted' && result === true ? 'verified' : 'refused');
   } catch {
     // The send's own error is shown by the chat; here it only means no start.
-  } finally {
     settle('refused');
   }
 }

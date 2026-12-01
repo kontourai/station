@@ -610,6 +610,8 @@ export function useChatInput({
         requireSteer?: boolean;
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
+        /** Called once the send has settled: whether Station admitted it. */
+        onSent?: (admitted: boolean) => void;
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
@@ -766,6 +768,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          options?.onSent?.(sent === true);
           return;
         }
         pendingDraftRef.current = null;
@@ -773,6 +776,9 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       }
+      // Whether Station admitted the send: one kept in the outbox for its
+      // delivery lookup, or refused, was not.
+      options?.onSent?.(sent === true);
     },
     [
       sessionId,

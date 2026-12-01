@@ -753,6 +753,7 @@ function RealOverlayDock() {
               // Station's answer arrives after the chat opened.
               await new Promise<void>((resolve) => setTimeout(resolve, 20));
               admit(realDock.admission);
+              return realDock.admission === 'accepted';
             },
             (verdict) => taken?.(verdict),
           );

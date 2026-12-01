@@ -2020,18 +2020,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     if (bound) bound.sent = true;
     const send = (onAdmission: (status: FirstSendAdmission) => void) =>
-      chatInput.handleSend(
+      new Promise<boolean>((resolve) => {
+        void chatInput
+          .handleSend(pendingGoalSend.prompt, pendingGoalSend.attachments, {
+            ambientContext: pendingGoalSend.ambientContext,
+            // Only a send Station admitted records the default: a refusal before
+            // the start, a message kept for a lookup, or an answer that never
+            // came, does not.
+            ...(bound ? { onAdmission, onSent: resolve } : {}),
+          })
+          // A send that never reached the server (nothing to send, an
+          // attachment that did not upload) was not admitted.
+          .finally(() => resolve(false));
+      });
+    if (bound) void sendBoundFirstMessage(send, bound.report);
+    else
+      void chatInput.handleSend(
         pendingGoalSend.prompt,
         pendingGoalSend.attachments,
-        {
-          ambientContext: pendingGoalSend.ambientContext,
-          // Only a send Station admitted records the default: a refusal before
-          // the start, or an answer that never came, does not.
-          ...(bound ? { onAdmission } : {}),
-        },
+        { ambientContext: pendingGoalSend.ambientContext },
       );
-    if (bound) void sendBoundFirstMessage(send, bound.report);
-    else void send(() => undefined);
   }, [
     activeSessionId,
     activeSessionForHook?.id,
