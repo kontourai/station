@@ -211,6 +211,38 @@ describe('a credential expectation is judged against the settings the environmen
     ).toThrow(/could not be read/);
   });
 
+  test.each(['proxy', 'override'] as const)(
+    'a default-account expectation is refused when the launch authenticates with a %s, with or without a namespace',
+    (launch) => {
+      for (const expected of [
+        { profileRef: null },
+        { profileRef: null, namespace: 'ns-the-sheet-showed' },
+      ])
+        expect(() =>
+          assertCredentialExpectation(expected, {
+            activeProfileRef: null,
+            namespace: 'ns-the-sheet-showed',
+            launch,
+          }),
+        ).toThrow(/something other than the account you signed in/);
+      // The Agent's own saved account is the credential then, as at start.
+      expect(() =>
+        assertCredentialExpectation(
+          { profileRef: 'work' },
+          { activeProfileRef: null, launch },
+          'work',
+        ),
+      ).not.toThrow();
+      // Without a proxy or override, the same selection holds.
+      expect(() =>
+        assertCredentialExpectation(
+          { profileRef: null, namespace: 'ns-the-sheet-showed' },
+          { activeProfileRef: null, namespace: 'ns-the-sheet-showed' },
+        ),
+      ).not.toThrow();
+    },
+  );
+
   test('the refusal is a definitive pre-launch one that names no account and no path', () => {
     let failure: unknown;
     try {

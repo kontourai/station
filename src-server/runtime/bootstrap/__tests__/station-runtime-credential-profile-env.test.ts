@@ -356,4 +356,52 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
       hoisted.muse?.getAppHomeEnv?.(undefined, { profileRef: null }),
     ).rejects.toMatchObject({ code: 'execution_credential_changed' });
   });
+
+  it('a launch that authenticates with a proxy key or an explicit credential refuses a first send that was shown the default account, and ordinary starts are unchanged', {
+    timeout: 120_000,
+  }, async () => {
+    const homeDir = makeTempDir('station-runtime-launch-credential-');
+    ensureStationHomeSchemaSync(homeDir);
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: 'model-a',
+        agentConnections: {
+          // Connect through a saved proxy, selected after the sheet was shown.
+          claude: { config: { proxyConnectionId: 'proxy' } },
+          // An explicit credential that replaces the CLI login.
+          codex: { config: { env: { OPENAI_API_KEY: 'sk-explicit' } } },
+        },
+      }),
+    );
+    const { StationRuntime } = await import('../station-runtime.js');
+    const { selectCredentialFromSettings } = await import(
+      '../../../routes/connections/app-home.js'
+    );
+    expect(() => new StationRuntime({ projectHomeDir: homeDir })).toThrow(
+      'runtime construction stopped at the Discord gateway',
+    );
+
+    for (const [engine, options] of [
+      ['claude', hoisted.claude],
+      ['codex', hoisted.codex],
+    ] as const) {
+      // What the sheet showed, before the connection was switched.
+      const held = {
+        profileRef: null,
+        namespace: selectCredentialFromSettings(engine, {}).namespace,
+      };
+      await expect(
+        options?.getAppHomeEnv?.(undefined, held),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      await expect(
+        options?.getConnectionLaunch?.({ expectedCredential: held }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      // An ordinary start (no expectation) is exactly what it was.
+      await expect(options?.getAppHomeEnv?.(undefined)).resolves.toEqual({
+        profileRef: null,
+      });
+    }
+  });
 });

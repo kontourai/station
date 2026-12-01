@@ -615,6 +615,23 @@ describe('resolveExecutionTarget', () => {
       },
     );
 
+    test.each(['proxy', 'override'] as const)(
+      'refuses before anything starts when the launch now authenticates with a %s instead of the account that was signed in, even for an expectation that named no namespace',
+      async (launch) => {
+        const failure = await resolveWith(
+          { activeProfileRef: null, launch },
+          { expected: { profileRef: null } },
+        ).catch((error: unknown) => error);
+        expect(failure).toMatchObject({
+          name: 'ExecutionCredentialChangedError',
+          code: 'execution_credential_changed',
+        });
+        expect((failure as Error).message).toMatch(
+          /authenticates with something other than the account you signed in/,
+        );
+      },
+    );
+
     test('a composition that cannot read the selection refuses an expectation it cannot honour', async () => {
       await expect(
         resolveWith(undefined, { wired: false }),
