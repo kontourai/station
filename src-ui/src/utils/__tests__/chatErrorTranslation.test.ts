@@ -762,6 +762,57 @@ describe('engine changed (execution_engine_changed)', () => {
   });
 });
 
+describe('credential refusal (execution_credential_changed)', () => {
+  // The literals the server forwards: one plain sentence per reason, which
+  // already says nothing was sent.
+  const sentences = [
+    'The connection now goes through a saved proxy and would use its key, not the account you signed in to. Nothing was sent.',
+    'The connection’s custom settings now give the engine a key of its own, not the account you signed in to. Nothing was sent.',
+    'The Agent now selects a saved account, not the one you signed in to. Nothing was sent.',
+    'Another account is now the one chats use, not the one you signed in to. Nothing was sent.',
+    'The engine now keeps its sign-in somewhere else, not where you signed in. Nothing was sent.',
+    'Station couldn’t check which account this would run on. Nothing was sent.',
+  ];
+
+  it.each(sentences)(
+    'shows the server sentence as it is, with "Nothing was sent." once and no repeated action: %s',
+    (message) => {
+      const translated = translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message,
+      });
+      expect(translated.title).toBe('This would run on a different account');
+      expect(translated.body).toBe(message);
+      expect(translated.body.match(/Nothing was sent/g)).toHaveLength(1);
+      expect(translated.body).not.toMatch(/Agent '/);
+      expect(translated.hint).toBe(
+        'Check which account is in use under Customize › Engines, then send again.',
+      );
+      expect(translated.retryable).toBe(false);
+    },
+  );
+
+  it('adds "Nothing was sent." once to a sentence that does not say it, and has a fallback with none', () => {
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message: 'The account moved.',
+      }).body,
+    ).toBe('The account moved. Nothing was sent.');
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message: '',
+      }).body,
+    ).toBe(
+      'The account this chat would use is not the one you signed in to. Nothing was sent.',
+    );
+  });
+});
+
 describe('model refusal (model_not_advertised)', () => {
   const refusal = {
     status: 400,

@@ -443,6 +443,11 @@ function AccountLogin({
   hostName: string | undefined;
   onCompleted: () => void;
 }) {
+  // Why Station does not sign this account in from here, when it says; an older
+  // Station sends only `terminalSignIn: false`, which meant own-folder.
+  const whyUnavailable =
+    account.signInUnavailable ??
+    (account.terminalSignIn === false ? 'own-folder' : undefined);
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
   // The default account is acted on only as one named attempt, exactly as
@@ -669,7 +674,7 @@ function AccountLogin({
       {login?.phase === 'failed' && owner === 'yours' && (
         <p role="alert">{login.reason}</p>
       )}
-      {account.authState === 'unauthenticated' && (
+      {account.authState === 'unauthenticated' && !whyUnavailable && (
         <Button
           disabled={
             !!failure ||
@@ -688,12 +693,22 @@ function AccountLogin({
       )}
       {account.login === 'unavailable' &&
         account.authState !== 'authenticated' &&
-        (account.terminalSignIn === false
+        (whyUnavailable === 'own-folder'
           ? [
               `${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.`,
               `Sign in to ${engineName} the way this connection was set up${hostName ? ` on ${hostName}` : ''}, then choose Refresh.`,
             ]
-          : ['Update the engine to enable sign-in.']
+          : whyUnavailable === 'connect-through'
+            ? [
+                `This connection takes ${engineName} through a saved proxy, so its chats use the proxy’s key, not a ${engineName} sign-in.`,
+                `Choose Your account under Connect through to sign in here instead.`,
+              ]
+            : whyUnavailable === 'connection-key'
+              ? [
+                  `This connection’s custom settings give ${engineName} a key of its own, so its chats don’t use a ${engineName} sign-in.`,
+                  `To sign in here instead, choose Your account under Connect through. That replaces the custom settings.`,
+                ]
+              : ['Update the engine to enable sign-in.']
         ).map((line) => <small key={line}>{line}</small>)}
     </div>
   );

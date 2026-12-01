@@ -550,7 +550,11 @@ export function translateChatError(
   if (code === EXECUTION_CREDENTIAL_CHANGED_CODE) {
     return {
       title: 'This would run on a different account',
-      body: `${text || 'The account this chat would use is not the one you signed in to.'} Nothing was sent.`,
+      // The server's sentence already says nothing was sent ("Nothing was
+      // sent." or "not sent"): shown once.
+      body: /(nothing was (sent|started)|not (sent|started))/i.test(text)
+        ? text
+        : `${text || 'The account this chat would use is not the one you signed in to.'} Nothing was sent.`,
       hint: 'Check which account is in use under Customize › Engines, then send again.',
       retryable: false,
     };

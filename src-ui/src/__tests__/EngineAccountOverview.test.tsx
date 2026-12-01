@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const scope = {
@@ -522,6 +528,7 @@ test.each([
 async function renderSignedOutDefault(options: {
   engineLogin: boolean;
   terminalSignIn?: boolean;
+  signInUnavailable?: 'own-folder' | 'connect-through' | 'connection-key';
   login?: 'device-code' | 'unavailable';
   /** What the accounts read says this caller may do; absent = an older server. */
   allowed?: boolean;
@@ -572,6 +579,9 @@ async function renderSignedOutDefault(options: {
                 ...(options.terminalSignIn === undefined
                   ? {}
                   : { terminalSignIn: options.terminalSignIn }),
+                ...(options.signInUnavailable
+                  ? { signInUnavailable: options.signInUnavailable }
+                  : {}),
               },
             ],
           },
@@ -633,6 +643,72 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
   expect(
     screen.queryByText('Check account status before signing in.'),
   ).toBeNull();
+});
+
+test.each([
+  [
+    'own-folder',
+    [
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+      'Sign in to Codex the way this connection was set up, then choose Refresh.',
+    ],
+  ],
+  [
+    'connect-through',
+    [
+      'This connection takes Codex through a saved proxy, so its chats use the proxy’s key, not a Codex sign-in.',
+      'Choose Your account under Connect through to sign in here instead.',
+    ],
+  ],
+  [
+    'connection-key',
+    [
+      'This connection’s custom settings give Codex a key of its own, so its chats don’t use a Codex sign-in.',
+      'To sign in here instead, choose Your account under Connect through. That replaces the custom settings.',
+    ],
+  ],
+] as const)(
+  'a signed-out default account whose sign-in is unavailable because of %s says exactly why, and shows no Sign in that can never work',
+  async (reason, lines) => {
+    await renderSignedOutDefault({
+      engineLogin: true,
+      login: 'unavailable',
+      terminalSignIn: false,
+      signInUnavailable: reason,
+    });
+
+    for (const line of lines)
+      expect(await screen.findByText(line)).toBeTruthy();
+    // Neither promise is true for these chats: no dead button, no Refresh.
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    if (reason !== 'own-folder')
+      expect(screen.queryByText(/choose Refresh/)).toBeNull();
+    if (reason === 'own-folder')
+      expect(screen.queryByText(/folder of its own/)).not.toBeNull();
+    else expect(screen.queryByText(/folder of its own/)).toBeNull();
+  },
+);
+
+test('an older Station that sends only terminalSignIn: false keeps the own-folder sentence, and an engine that needs updating keeps its disabled Sign in', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+  });
+  expect(
+    await screen.findByText(
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+    ),
+  ).toBeTruthy();
+  cleanup();
+  await renderSignedOutDefault({ engineLogin: true, login: 'unavailable' });
+  expect(
+    await screen.findByText('Update the engine to enable sign-in.'),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
 });
 
 test('the accounts read decides who may sign in: the person at the host with no grant sees Sign in, an older server falls back to the grant', async () => {

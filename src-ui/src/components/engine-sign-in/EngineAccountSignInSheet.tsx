@@ -375,9 +375,15 @@ function SheetBody({
   // the server has said so. Until it has (loading, an error, an older server)
   // no command is shown.
   const commandReaches = account?.terminalSignIn === true;
+  // Why Station does not sign this account in from here, when it says: an
+  // older Station sends only `terminalSignIn: false`, which meant own-folder.
+  const unavailableReason = account
+    ? (account.signInUnavailable ??
+      (account.terminalSignIn === false ? 'own-folder' : undefined))
+    : undefined;
   const ownFolder =
     !!account &&
-    account.terminalSignIn === false &&
+    unavailableReason !== undefined &&
     !signedIn &&
     !waiting &&
     allowed !== false;
@@ -495,7 +501,7 @@ function SheetBody({
                 Sign-in access is disabled for this device.
               </p>
             )}
-            {ownFolder && (
+            {ownFolder && unavailableReason === 'own-folder' && (
               <>
                 <p className="engine-sign-in-sheet__waiting-text">
                   {engineName} keeps this connection’s sign-in in a folder of
@@ -505,6 +511,18 @@ function SheetBody({
                   Sign in to {engineName} the way this connection was set up on{' '}
                   {hostName}. This closes by itself once {engineName} says
                   you’re signed in.
+                </p>
+              </>
+            )}
+            {ownFolder && unavailableReason !== 'own-folder' && (
+              <>
+                <p className="engine-sign-in-sheet__waiting-text">
+                  {unavailableReason === 'connect-through'
+                    ? `This connection takes ${engineName} through a saved proxy, so its chats use the proxy’s key, not a ${engineName} sign-in.`
+                    : `This connection’s custom settings give ${engineName} a key of its own, so its chats don’t use a ${engineName} sign-in.`}
+                </p>
+                <p className="engine-sign-in-sheet__waiting-text">
+                  {`To use your ${engineName} account instead, choose Your account under Connect through in Customize › Engines.`}
                 </p>
               </>
             )}

@@ -98,6 +98,11 @@ const engine = vi.hoisted(() => {
     startNamespaces: [] as Array<string | undefined>,
     /** The terminal answer the accounts read gives; undefined = not said. */
     terminalSaid: true as undefined | boolean,
+    signInUnavailable: undefined as
+      | undefined
+      | 'own-folder'
+      | 'connect-through'
+      | 'connection-key',
     /** The read made just before the send fails. */
     verifyThrows: false,
     /** The read made just before the send is still on its way. */
@@ -308,6 +313,9 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => {
         ...(engine.state.terminalSaid === undefined
           ? {}
           : { terminalSignIn: engine.state.terminalSaid }),
+        ...(engine.state.signInUnavailable
+          ? { signInUnavailable: engine.state.signInUnavailable }
+          : {}),
       },
     ],
   });
@@ -653,6 +661,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   telemetry: { track: vi.fn() },
 }));
 
+const { sendBoundFirstMessage } = await import(
+  '../../chat-dock/boundFirstSend'
+);
 const { useChatDockOverlays } = await import(
   '../../chat-dock/useChatDockOverlays'
 );
@@ -691,7 +702,12 @@ const dockDecides = {
  * stand-in: it takes the intent through the real admission, opens the draft, and
  * closes it as started the way the dock's `onSelect` does once it has accepted.
  */
-const realDock = { on: false, outcome: 'started' as 'started' | 'dismissed' };
+const realDock = {
+  on: false,
+  outcome: 'started' as 'started' | 'dismissed',
+  // What Station says about the chat's first send.
+  admission: 'accepted' as 'accepted' | 'not-invoked',
+};
 const dock = (event: Event) => {
   if (realDock.on) return;
   event.preventDefault();
@@ -726,9 +742,21 @@ function RealOverlayDock() {
       latest.current.setShowNewChatModal(true, intent);
       // The dock accepted the start and closes its draft: as started, or (the
       // refusal case) dismissed.
-      queueMicrotask(() =>
-        latest.current.setShowNewChatModal(false, undefined, realDock.outcome),
-      );
+      // The dock takes the verdict when it starts the chat, closes its draft,
+      // and reports the start only when the first send is answered.
+      const taken = latest.current.takeNewChatBoundStart();
+      queueMicrotask(() => {
+        latest.current.setShowNewChatModal(false, undefined, realDock.outcome);
+        if (realDock.outcome === 'started')
+          void sendBoundFirstMessage(
+            async (admit) => {
+              // Station's answer arrives after the chat opened.
+              await new Promise<void>((resolve) => setTimeout(resolve, 20));
+              admit(realDock.admission);
+            },
+            (verdict) => taken?.(verdict),
+          );
+      });
     };
     window.addEventListener('station:open-new-chat', take);
     return () => window.removeEventListener('station:open-new-chat', take);
@@ -799,6 +827,7 @@ beforeEach(() => {
     namespaceRefusals: 0,
     startNamespaces: [],
     terminalSaid: true,
+    signInUnavailable: undefined,
     verifyThrows: false,
     holdVerify: null,
     verifyReads: 0,
@@ -817,6 +846,7 @@ beforeEach(() => {
   dockDecides.recordedAtDecision = [];
   realDock.on = false;
   realDock.outcome = 'started';
+  realDock.admission = 'accepted';
   window.addEventListener('station:open-new-chat', dock);
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -1196,6 +1226,69 @@ describe('Cancelling and binding', () => {
   });
 });
 
+describe('the sheet says why Station cannot sign this connection in', () => {
+  test.each([
+    [
+      'connect-through',
+      [
+        'This connection takes Claude Code through a saved proxy, so its chats use the proxy’s key, not a Claude Code sign-in.',
+        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+      ],
+    ],
+    [
+      'connection-key',
+      [
+        'This connection’s custom settings give Claude Code a key of its own, so its chats don’t use a Claude Code sign-in.',
+        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+      ],
+    ],
+  ] as const)(
+    '%s: the two lines, no promise that the sheet closes by itself, no terminal command',
+    async (reason, lines) => {
+      engine.state.mechanism = 'unavailable';
+      engine.state.terminalSaid = false;
+      engine.state.signInUnavailable = reason;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Sign in and start' }),
+      );
+      const sheet = await screen.findByRole('dialog', {
+        name: /Sign in to Claude Code/,
+      });
+
+      for (const line of lines)
+        expect(await within(sheet).findByText(line)).toBeTruthy();
+      expect(within(sheet).queryByText(/closes by itself/)).toBeNull();
+      expect(within(sheet).queryByText(/folder of its own/)).toBeNull();
+      expect(within(sheet).queryByText('claude auth login')).toBeNull();
+      expect(
+        within(sheet).queryByRole('button', { name: 'Sign in' }),
+      ).toBeNull();
+      expect(within(sheet).getByText('Your message is kept.')).toBeTruthy();
+    },
+  );
+
+  test('an older Station that sends only terminalSignIn: false keeps the own-folder lines', async () => {
+    engine.state.mechanism = 'unavailable';
+    engine.state.terminalSaid = false;
+    engine.state.signInUnavailable = undefined;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    expect(
+      await within(sheet).findByText(
+        'Claude Code keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('Every step is bound to the attempt and what was asked for', () => {
   const openSheet = async () => {
     renderHome();
@@ -1534,6 +1627,20 @@ describe('Every step is bound to the attempt and what was asked for', () => {
         reason: 'first-signed-in',
       }),
     );
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+
+  test('a held start whose first send Station refused leaves no default recorded, now or by the ordinary rule', async () => {
+    realDock.on = true;
+    realDock.admission = 'not-invoked';
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+    // Time for the first send's answer, and for the ordinary first-signed-in
+    // observer to act if it were let to.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
     expect(newChatDefaultReservedForTests()).toBe(false);
   });
 
