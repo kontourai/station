@@ -1,0 +1,7 @@
+{
+  "revision": "c9c40743456194326e22ac8c9f45ce0d6295993d",
+
+  "notes": [
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Read the opening Agent and engine paragraph and the ownership table. The only change is the noun (Station's engine uses providers); the engine, Agent and transport distinctions and the owner links are unchanged.","inputs":["docs/contexts/agent-runtime/CONTEXT.md"]}
+  ]
+}
