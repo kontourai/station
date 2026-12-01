@@ -95,6 +95,7 @@ import {
   type ResolvedAppHome,
 } from '../app-home/app-home-profiles.js';
 import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import { resolveAppHomeEnvForStart } from '../app-home/credential-profile-env.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
   buildCliRuntimePrerequisites,
@@ -1616,29 +1617,17 @@ export class MuseAdapter implements ProviderAdapterShape {
     credentialProfileRef?: string,
     expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    // A start shown an account it cannot be checked against is refused.
-    if (expectedCredential && !this.options.getAppHomeEnv)
-      throw new CredentialSelectionChangedError('unreadable');
-    try {
-      // The expectation is passed only when there is one: an ordinary start
-      // calls the resolver exactly as it always has.
-      return await (expectedCredential
-        ? this.options.getAppHomeEnv?.(credentialProfileRef, expectedCredential)
-        : this.options.getAppHomeEnv?.(credentialProfileRef));
-    } catch (error) {
-      if (error instanceof CredentialSelectionChangedError) throw error;
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      this.options.logger?.warn?.(
-        'Muse app-home profile lookup failed; continuing with the global Muse config.',
-        { reason: errorMessage(error) },
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        this.options.logger?.warn?.(
+          'Muse app-home profile lookup failed; continuing with the global Muse config.',
+          { reason: errorMessage(error) },
+        );
+      },
+    );
   }
 
   /**

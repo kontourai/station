@@ -453,3 +453,40 @@ export interface ConnectionLaunchGuard {
   credentialProfileRef?: string;
   expectedCredential: CredentialExpectation;
 }
+
+/**
+ * An adapter's app-home environment for a fresh session start: the resolver's
+ * answer, with the one failure rule the Claude, Codex and Muse adapters share.
+ *
+ * A start that was shown an account (`expected`) and has nothing to check it
+ * against is refused, and one the resolver refuses stays that refusal. Once a
+ * profile is selected (named here, or the connection's active one, which the
+ * resolver itself refuses on) a failure refuses the start, because running on
+ * the global account would bill an account nobody selected. A failure with no
+ * profile named degrades to the global config through `degrade`, which is
+ * where an adapter says so in its own words. An ordinary start calls the
+ * resolver exactly as it always has.
+ */
+export async function resolveAppHomeEnvForStart(
+  getAppHomeEnv: AppHomeEnvResolver | undefined,
+  credentialProfileRef: string | undefined,
+  expected: CredentialExpectation | undefined,
+  degrade: (error: unknown) => void,
+): Promise<ResolvedAppHome | undefined> {
+  if (expected && !getAppHomeEnv)
+    throw new CredentialSelectionChangedError('unreadable');
+  try {
+    return await (expected
+      ? getAppHomeEnv?.(credentialProfileRef, expected)
+      : getAppHomeEnv?.(credentialProfileRef));
+  } catch (error) {
+    if (error instanceof CredentialSelectionChangedError) throw error;
+    if (
+      credentialProfileRef ||
+      error instanceof CredentialProfileEnvironmentError
+    )
+      throw new CredentialProfileEnvironmentError();
+    degrade(error);
+    return undefined;
+  }
+}
