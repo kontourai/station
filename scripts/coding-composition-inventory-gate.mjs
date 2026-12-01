@@ -124,6 +124,10 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingLayout.css': 'presentation',
+    // The terminal's own flex chain, imported by `TerminalPanel` so every
+    // place that mounts one (the Coding pane, an engine's install or sign-in
+    // terminal) sizes its grid. Presentation only.
+    'src-ui/src/components/coding-layout/TerminalPanel.css': 'presentation',
     // The Coding layout's navigation stack (#928 coding stack): the Chat page
     // and the chromeless pane host's drill-ins under one breadcrumb and icon
     // rail. Part of the built-in host, like `ProjectLayoutRenderer.tsx`: it
