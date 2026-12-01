@@ -698,6 +698,119 @@ describe('#2344: the toast reports what happened to its answer', () => {
     expect(showToolApproval).toHaveBeenCalledTimes(1);
   });
 
+  /** The last plain toast's action of that label (the toast is gone once clicked). */
+  function toastAction(label: string) {
+    const action = (
+      showToast.mock.calls.at(-1)?.[3] as
+        | { label: string; onClick: () => unknown }[]
+        | undefined
+    )?.find((candidate) => candidate.label === label);
+    if (!action) throw new Error(`no ${label} toast action`);
+    return action;
+  }
+
+  test('an unconfirmed decision offers Check status, never fresh decisions that would replay it', async () => {
+    // A send that may have landed, and an inspection that cannot say.
+    vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
+      new TypeError('fetch failed'),
+    );
+    vi.mocked(inspectAttentionRequest).mockRejectedValue(new Error('offline'));
+    handleRequestOpenedEvent(
+      'http://localhost:1',
+      requestOpened({ toolName: 'Bash', toolInput: { command: 'ls' } }),
+    );
+
+    await click('Allow once');
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Delivery of your decision on Bash is not confirmed/,
+        ),
+        'thread-1',
+        15000,
+        [expect.objectContaining({ label: 'Check status' })],
+        undefined,
+        'error',
+      ),
+    );
+    // No Allow/Deny again: clicking one would return the same locked,
+    // uncertain answer and raise this toast again, forever.
+    expect(showToolApproval).toHaveBeenCalledTimes(1);
+
+    // Still unknown: the same notice comes back, and nothing is resent.
+    const check = toastAction('Check status');
+    showToast.mockClear();
+    check.onClick();
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.stringMatching(/is not confirmed/),
+        'thread-1',
+        15000,
+        [expect.objectContaining({ label: 'Check status' })],
+        undefined,
+        'error',
+      ),
+    );
+    expect(resolveOrchestrationRequest).toHaveBeenCalledTimes(1);
+    expect(showToolApproval).toHaveBeenCalledTimes(1);
+
+    // Station now says the exact request is open and answerable: only then
+    // is the request offered again, and a decision can be sent.
+    vi.mocked(inspectAttentionRequest).mockResolvedValue({
+      state: 'open',
+      canRespond: true,
+    } as never);
+    toastAction('Check status').onClick();
+    await vi.waitFor(() => expect(showToolApproval).toHaveBeenCalledTimes(2));
+    expect(inspectAttentionRequest).toHaveBeenLastCalledWith(
+      'http://localhost:1',
+      { threadId: 'thread-1', requestId: 'req-1', requestEventId: 'evt-1' },
+      { timeoutMs: 5_000 },
+    );
+    vi.mocked(resolveOrchestrationRequest)
+      .mockReset()
+      .mockResolvedValue(undefined);
+    await click('Allow once');
+    expect(resolveOrchestrationRequest).toHaveBeenCalledTimes(1);
+  });
+
+  test('Check status on an unconfirmed decision that landed says the request is closed', async () => {
+    vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
+      new TypeError('fetch failed'),
+    );
+    vi.mocked(inspectAttentionRequest).mockRejectedValue(new Error('offline'));
+    handleRequestOpenedEvent(
+      'http://localhost:1',
+      requestOpened({ toolName: 'Bash', toolInput: { command: 'ls' } }),
+    );
+    await click('Deny');
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.stringMatching(/is not confirmed/),
+        'thread-1',
+        15000,
+        expect.any(Array),
+        undefined,
+        'error',
+      ),
+    );
+
+    vi.mocked(inspectAttentionRequest).mockResolvedValue({
+      state: 'resolved',
+    } as never);
+    toastAction('Check status').onClick();
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenLastCalledWith(
+        'Bash: this request is no longer open.',
+        'thread-1',
+        5000,
+      ),
+    );
+    expect(showToolApproval).toHaveBeenCalledTimes(1);
+    expect(resolveOrchestrationRequest).toHaveBeenCalledTimes(1);
+  });
+
   test('an answer to a request no longer open says so, and is not an error', async () => {
     vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
       new Error('This request was already resolved.'),

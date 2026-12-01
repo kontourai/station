@@ -470,15 +470,18 @@ async function answerFromToast(
     }
   } catch (error) {
     const reason = describeStationFailure(error).body;
-    const unconfirmed =
-      error instanceof Error &&
-      'code' in error &&
-      error.code === 'approval_delivery_unconfirmed';
     setAnswered(event.threadId, event.requestId, false, station);
+    if (isDeliveryUnconfirmed(error)) {
+      // The decision may have landed. answerRequest keeps it locked so it is
+      // never sent twice, so fresh Allow/Deny buttons here would only replay
+      // the same uncertainty, each click re-raising this toast. Offer what the
+      // inline card offers instead: check the request, and decide again only
+      // once Station says it is still open and answerable.
+      showUnconfirmedAnswerToast(apiBase, event, view, reason, station);
+      return;
+    }
     toastStore.show(
-      unconfirmed
-        ? `Delivery of your decision on ${view.toolName} is not confirmed: ${reason}`
-        : `Your decision on ${view.toolName} was not delivered: ${reason}`,
+      `Your decision on ${view.toolName} was not delivered: ${reason}`,
       event.threadId,
       9000,
       undefined,
@@ -491,6 +494,88 @@ async function answerFromToast(
     if (chat?.pendingApprovals?.includes(event.requestId)) {
       showApprovalToast(apiBase, event, view, station);
     }
+  }
+}
+
+function isDeliveryUnconfirmed(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'approval_delivery_unconfirmed'
+  );
+}
+
+/** The uncertain-delivery notice: its one action checks the request. */
+function showUnconfirmedAnswerToast(
+  apiBase: string,
+  event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
+  view: ApprovalToastView,
+  reason: string,
+  station?: StationStateScope,
+) {
+  toastStore.show(
+    `Delivery of your decision on ${view.toolName} is not confirmed: ${reason}`,
+    event.threadId,
+    15000,
+    [
+      {
+        label: 'Check status',
+        variant: 'primary',
+        onClick: () =>
+          void checkUnconfirmedAnswer(apiBase, event, view, station),
+      },
+    ],
+    undefined,
+    'error',
+  );
+}
+
+/**
+ * Reads the request's current state (read-only; it sends nothing). Resolved:
+ * the decision, or another, landed. Open and answerable: inspection releases
+ * the lock on the uncertain decision, so the request is offered again. Still
+ * unknown: the same notice, with Check status again.
+ */
+async function checkUnconfirmedAnswer(
+  apiBase: string,
+  event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
+  view: ApprovalToastView,
+  station?: StationStateScope,
+) {
+  try {
+    const { inspectApprovalAnswer } = await import('./answerRequest');
+    if (station && !station.isCurrent()) return;
+    const state = await inspectApprovalAnswer(
+      station?.targetApiBase ?? apiBase,
+      {
+        ...(station ? { requestScope: station.requestScope } : {}),
+        threadId: event.threadId,
+        requestId: event.requestId,
+        requestEventId: event.eventId,
+      },
+    );
+    if (state === 'already-settled') {
+      toastStore.show(
+        `${view.toolName}: this request is no longer open.`,
+        event.threadId,
+        5000,
+      );
+      return;
+    }
+    const chat = activeChatsStore
+      .forStation(station)
+      .getChatForExecutionSession(event.threadId);
+    if (chat?.pendingApprovals?.includes(event.requestId))
+      showApprovalToast(apiBase, event, view, station);
+  } catch (error) {
+    if (station && !station.isCurrent()) return;
+    showUnconfirmedAnswerToast(
+      apiBase,
+      event,
+      view,
+      describeStationFailure(error).body,
+      station,
+    );
   }
 }
 
