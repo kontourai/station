@@ -443,11 +443,10 @@ function AccountLogin({
   hostName: string | undefined;
   onCompleted: () => void;
 }) {
-  // Why Station does not sign this account in from here, when it says; an older
-  // Station sends only `terminalSignIn: false`, which meant own-folder.
-  const whyUnavailable =
-    account.signInUnavailable ??
-    (account.terminalSignIn === false ? 'own-folder' : undefined);
+  // Why Station does not sign this account in from here, when it says. A
+  // connection on Station's app home also reads `terminalSignIn: false` and is
+  // signed in from here, so that field alone says nothing about why.
+  const whyUnavailable = account.signInUnavailable;
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
   // The default account is acted on only as one named attempt, exactly as

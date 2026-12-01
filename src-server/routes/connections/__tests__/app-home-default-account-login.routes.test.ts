@@ -1153,6 +1153,23 @@ describe('the default account signs in through the account-login routes', () => 
     },
   );
 
+  test('codex: Station’s app home reads terminalSignIn: false and is signed in from here, so it reports no reason and offers the login', async () => {
+    const { app } = codexRoutes({ useAppHome: true });
+    const accounts = await readJson<{
+      data: { accounts: Array<Record<string, unknown>> };
+    }>(await app.request(`/agent/codex/accounts?fields=sign-in`));
+
+    // The bare command misses the account (no terminal sign-in), but Station
+    // signs it in: a login is offered, a namespace is named, and no reason.
+    expect(accounts.data.accounts[0]).toMatchObject({
+      ref: null,
+      terminalSignIn: false,
+      namespace: expect.any(String),
+    });
+    expect(accounts.data.accounts[0]?.login).not.toBe('unavailable');
+    expect(accounts.data.accounts[0]).not.toHaveProperty('signInUnavailable');
+  });
+
   test.each(['OPENAI_API_KEY', 'CODEX_API_KEY'])(
     'codex: only %s set reports no reason and keeps sign-in available',
     async (name) => {

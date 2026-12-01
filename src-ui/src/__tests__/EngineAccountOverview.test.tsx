@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const scope = {
@@ -529,7 +523,7 @@ async function renderSignedOutDefault(options: {
   engineLogin: boolean;
   terminalSignIn?: boolean;
   signInUnavailable?: 'own-folder' | 'connect-through' | 'connection-key';
-  login?: 'device-code' | 'unavailable';
+  login?: 'device-code' | 'browser-code' | 'unavailable';
   /** What the accounts read says this caller may do; absent = an older server. */
   allowed?: boolean;
 }) {
@@ -625,6 +619,7 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
     engineLogin: true,
     login: 'unavailable',
     terminalSignIn: false,
+    signInUnavailable: 'own-folder',
   });
 
   // Named by the engine, with the way forward; the host is named only when known.
@@ -689,19 +684,30 @@ test.each([
   },
 );
 
-test('an older Station that sends only terminalSignIn: false keeps the own-folder sentence, and an engine that needs updating keeps its disabled Sign in', async () => {
+test('Station’s app home reads terminalSignIn: false and is signed in from here: a signed-out default account shows an enabled Sign in and no "folder of its own" line', async () => {
+  // The accounts read for a connection on Station's app home: the engine's bare
+  // command misses the account, but Station signs it in, so there is no reason.
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'browser-code',
+    terminalSignIn: false,
+  });
+
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
+  expect(screen.queryByText(/choose Refresh/)).toBeNull();
+});
+
+test('Station’s app home on an engine too old to sign in keeps its disabled Sign in and says to update the engine', async () => {
   await renderSignedOutDefault({
     engineLogin: true,
     login: 'unavailable',
     terminalSignIn: false,
   });
-  expect(
-    await screen.findByText(
-      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
-    ),
-  ).toBeTruthy();
-  cleanup();
-  await renderSignedOutDefault({ engineLogin: true, login: 'unavailable' });
+
   expect(
     await screen.findByText('Update the engine to enable sign-in.'),
   ).toBeTruthy();
@@ -709,6 +715,7 @@ test('an older Station that sends only terminalSignIn: false keeps the own-folde
     (screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
 });
 
 test('the accounts read decides who may sign in: the person at the host with no grant sees Sign in, an older server falls back to the grant', async () => {

@@ -1210,6 +1210,7 @@ describe('Cancelling and binding', () => {
   test('a connection with a sign-in folder of its own gets no terminal command, since it would sign in another account', async () => {
     engine.state.mechanism = 'unavailable';
     engine.state.terminalSaid = false;
+    engine.state.signInUnavailable = 'own-folder';
     const sheet = await openSheet();
 
     expect(
@@ -1270,10 +1271,11 @@ describe('the sheet says why Station cannot sign this connection in', () => {
     },
   );
 
-  test('an older Station that sends only terminalSignIn: false keeps the own-folder lines', async () => {
-    engine.state.mechanism = 'unavailable';
+  test('Station’s app home (terminalSignIn: false, signed in from here): a failed attempt shows the failure and Try again, never the own-folder lines', async () => {
+    // The bare command misses the account, but Station signs it in: no reason.
     engine.state.terminalSaid = false;
     engine.state.signInUnavailable = undefined;
+    engine.state.failNext = true;
     renderHome();
     fireEvent.change(message(), { target: { value: DRAFT } });
     fireEvent.click(
@@ -1282,11 +1284,18 @@ describe('the sheet says why Station cannot sign this connection in', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
+
     expect(
       await within(sheet).findByText(
-        'Claude Code keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+        'Claude Code stopped before it said you’re signed in.',
       ),
     ).toBeTruthy();
+    expect(within(sheet).getByText('The sign-in did not finish')).toBeTruthy();
+    expect(
+      within(sheet).getByRole('button', { name: 'Try again' }),
+    ).toBeTruthy();
+    expect(within(sheet).queryByText(/folder of its own/)).toBeNull();
+    expect(within(sheet).queryByText(/closes by itself/)).toBeNull();
   });
 });
 

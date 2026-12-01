@@ -7809,12 +7809,13 @@ saved environment overlay is never an input, and a connection that keeps a
 config home of its own, or that moves the credential store with
 `CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
 `outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
-`terminalSignIn: false`, `signInUnavailable: own-folder` and no namespace; so is a
-connection whose launch
+`terminalSignIn: false`, `signInUnavailable: own-folder` and no namespace; a connection whose launch
 authenticates with something other than the engine's CLI login: a saved **Connect
 through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
 `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
-`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential).
+`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential)
+is marked the same way but with `signInUnavailable: connect-through` (a saved proxy) or
+`connection-key` (an explicit credential).
 `OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
 Station launches ignores both and still requires the stored login, so they leave
 the default account sign-in available. The default account's own login state is still read there. A default
@@ -7827,8 +7828,7 @@ for the default account, and on each account `signInAllowed`, that account's own
 answer (the default account and a saved profile are admitted by different
 checks), `terminalSignIn`, on the default account that Station does not sign in from
 here `signInUnavailable` (`own-folder`, `connect-through` or `connection-key`: why,
-from the same derivation as the refused start's reason; absent from an older Station,
-where `terminalSignIn: false` means `own-folder`), and on the default account `namespace`, an opaque name
+from the same derivation as the refused start's reason), and on the default account `namespace`, an opaque name
 for the credential namespace it signs in under, which changes when the connection
 is switched to another. Without the query the response is exactly the account
 shape that existed before these fields, so a client that parses it strictly is not

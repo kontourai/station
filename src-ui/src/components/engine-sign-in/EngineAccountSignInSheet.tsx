@@ -375,12 +375,10 @@ function SheetBody({
   // the server has said so. Until it has (loading, an error, an older server)
   // no command is shown.
   const commandReaches = account?.terminalSignIn === true;
-  // Why Station does not sign this account in from here, when it says: an
-  // older Station sends only `terminalSignIn: false`, which meant own-folder.
-  const unavailableReason = account
-    ? (account.signInUnavailable ??
-      (account.terminalSignIn === false ? 'own-folder' : undefined))
-    : undefined;
+  // Why Station does not sign this account in from here, when it says. A
+  // connection on Station's app home also reads `terminalSignIn: false` and is
+  // signed in from here, so that field alone says nothing about why.
+  const unavailableReason = account?.signInUnavailable;
   const ownFolder =
     !!account &&
     unavailableReason !== undefined &&

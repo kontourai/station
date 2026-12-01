@@ -25,7 +25,7 @@ export interface EngineAccount {
    * `own-folder`: sessions run under a config home or credential store of their own.
    * `connect-through`: a saved proxy's key authenticates the launch.
    * `connection-key`: an explicit credential in the connection's settings does.
-   * Absent from an older Station, where `terminalSignIn: false` means own-folder.
+   * Absent where Station signs the account in from here, and for Muse or an unknown engine.
    */
   signInUnavailable?: EngineAccountSignInUnavailable;
   /**
