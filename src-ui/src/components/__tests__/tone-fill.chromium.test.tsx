@@ -32,6 +32,7 @@ const MARKUP = `
   <section class="page-callout page-callout--info" id="plain"><div class="page-callout__text"><p class="page-callout__title">Info</p><div class="page-callout__body">Body sentence.</div></div></section>
   <span class="status-pill status-pill--neutral" id="neutral"><span class="status-pill__dot"></span>Off</span>
   <span class="status-pill status-pill--positive" id="positive"><span class="status-pill__dot"></span>Signed in</span>
+  <span class="status-pill status-pill--caution" id="caution"><span class="status-pill__dot"></span>Needs you</span>
   <span class="status-pill status-pill--negative" id="negative"><span class="status-pill__dot"></span>Check failed</span>
 </div>`;
 
@@ -120,6 +121,20 @@ describe.skipIf(!chromiumAvailable)(
               positiveFill: fill('#positive'),
               neutralText: text('#neutral'),
               negativeFill: fill('#negative'),
+              negativeBackground: getComputedStyle(
+                document.querySelector('#negative') as Element,
+              ).backgroundColor,
+              cautionBackground: getComputedStyle(
+                document.querySelector('#caution') as Element,
+              ).backgroundColor,
+              negativeDot: getComputedStyle(
+                document.querySelector(
+                  '#negative .status-pill__dot',
+                ) as Element,
+              ).backgroundColor,
+              cautionDot: getComputedStyle(
+                document.querySelector('#caution .status-pill__dot') as Element,
+              ).backgroundColor,
               negativeText: text('#negative'),
             };
           });
@@ -137,7 +152,10 @@ describe.skipIf(!chromiumAvailable)(
             'neutral pill text',
           ).toBeGreaterThanOrEqual(4.5);
           expect(result.positiveFill).toBeGreaterThan(1.15);
-          // Red has stopped working: a visible fill, and ink that holds 4.5:1.
+          // Red has stopped working, and is not amber: its own fill and dot.
+          expect(result.negativeBackground).not.toBe(result.cautionBackground);
+          expect(result.negativeDot).not.toBe(result.cautionDot);
+          // A visible fill, and ink that holds 4.5:1.
           expect(result.negativeFill, 'negative pill fill').toBeGreaterThan(
             1.15,
           );
