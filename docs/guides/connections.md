@@ -873,14 +873,20 @@ newer profile fields may still require an updated reader.
   provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
   Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
   its engine's page, where the account is chosen. Only an engine whose sign-in Station verified
-  is listed.
+  is listed. An engine set to connect through a saved provider's key shares its sign-in check
+  with that key, so it is listed only when Station reads its own accounts and finds one signed
+  in; a person who cannot read accounts does not see it, and it is not counted. A refresh that
+  fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
+  the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
+  and a long account label is cut with an ellipsis.
 - **Keys and local models** are providers Station keeps, with one key or one address each:
   "1 key", "localhost · 1 key" or "This computer · no key needed". Station never shows
   accounts under a key. Ollama carries a **Local** tag, and a provider an engine is set to
   connect through carries a **Proxy** tag. Each row also says which models it offers and what
   uses it (Station, an engine connected through it, or Knowledge's search). A provider that
   needs attention shows the fix as its action, for example **Update key** when the provider
-  refused the saved key (the Customize landing card says the same), and a failed or unreachable
+  refused the saved key it uses (the Customize landing card says the same, and Bedrock on AWS
+  credentials has no key to update), and a failed or unreachable
   provider's status reads in red. A row with no fix shows a chevron on a computer; a phone taps the
   whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
   cannot manage sign-ins is told they can't see the accounts.
