@@ -71,7 +71,7 @@ export interface InstallerEnvironmentInput {
 }
 
 /** Empty npm config files, made fresh at every launch. */
-export function ensureEmptyNpmConfig(directory: string): {
+function ensureEmptyNpmConfig(directory: string): {
   userconfig: string;
   globalconfig: string;
 } {
