@@ -533,7 +533,11 @@ describe('resolveExecutionTarget', () => {
       }));
     const resolveWith = (
       selection:
-        | { activeProfileRef: string | null; namespace?: string }
+        | {
+            activeProfileRef: string | null;
+            namespace?: string;
+            launch?: 'proxy' | 'override';
+          }
         | undefined
         | 'throws',
       options: {
