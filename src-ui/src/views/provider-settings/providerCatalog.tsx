@@ -263,6 +263,11 @@ interface ProviderCatalogInputBase {
    * this Station has never observed).
    */
   readinessEvidence?: ConnectionReadinessEvidence;
+  /**
+   * A model connection Station holds a key for. A refused key is replaced, so
+   * its fix reads "Update key"; a keyless connection has no key to update.
+   */
+  holdsKey?: boolean;
 }
 
 /**
@@ -581,7 +586,7 @@ export function resolveProviderPresentation(
           detail:
             evidence.summary ||
             'The last connection test was refused by the service.',
-          actionLabel: 'Fix and test again',
+          actionLabel: input.holdsKey ? 'Update key' : 'Fix and test again',
         };
       }
       /*
@@ -721,6 +726,7 @@ export function modelCatalogInput(
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }
       : {}),
+    ...(connection.config.apiKeyConfigured === true ? { holdsKey: true } : {}),
     setup: null,
     href: '',
   };

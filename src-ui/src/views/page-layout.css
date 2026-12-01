@@ -229,6 +229,61 @@
   font-size: 0.75rem;
 }
 
+/* A row's facts line: short facts that share a line and stack on a phone. */
+.page-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-4);
+  margin-block-end: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+.page-row__fact-label {
+  color: var(--k-text-muted);
+}
+
+/* A row with an icon, a tag or a link keeps them on the title's line. */
+.page-row__label--rich {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+/* A linked row: the title's link is stretched over the whole row, the aside
+   sits above it, and the focus ring outlines the row, not only the words. */
+.page-row--linked {
+  position: relative;
+}
+.page-row .page-row__link {
+  color: inherit;
+  text-decoration: none;
+}
+.page-row .page-row__link:hover {
+  text-decoration: underline;
+}
+.page-row__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--k-radius-sm);
+}
+.page-row .page-row__link:focus-visible {
+  outline: none;
+}
+.page-row .page-row__link:focus-visible::after {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+.page-row--linked .page-row__aside {
+  position: relative;
+  z-index: 1;
+}
+.page-row__chevron {
+  display: inline-flex;
+  color: var(--k-text-muted);
+}
+
 @media (max-width: 640px) {
   .page-section__header,
   .page-row {
@@ -240,6 +295,15 @@
   .page-row__aside,
   .page-row__control {
     width: 100%;
+  }
+
+  .page-row__facts {
+    flex-direction: column;
+  }
+
+  /* A phone taps the whole row and draws no chevron. */
+  .page-row__chevron {
+    display: none;
   }
 
   .page-section__actions > button,

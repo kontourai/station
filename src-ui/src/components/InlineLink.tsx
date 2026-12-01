@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
+import './InlineLink.css';
 
 /**
  * A link to another page in the app: a real anchor that opens in place, and
@@ -25,7 +26,12 @@ export function InlineLink({
     navigate(to);
   };
   return (
-    <a href={to} className={className} aria-label={label} onClick={onClick}>
+    <a
+      href={to}
+      className={className ? `inline-link ${className}` : 'inline-link'}
+      aria-label={label}
+      onClick={onClick}
+    >
       {children}
     </a>
   );

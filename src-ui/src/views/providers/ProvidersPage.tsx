@@ -10,8 +10,6 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { Badge } from '@kontourai/ui/react';
-import type { ReactNode } from 'react';
 import { getPathForView } from '../../app-shell/routing';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
@@ -19,8 +17,8 @@ import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageCallout } from '../../components/PageCallout';
+import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { PageSection } from '../../components/PageSection';
 import { StatusPill } from '../../components/StatusPill';
 import {
   Empty,
@@ -28,21 +26,24 @@ import {
   Skeleton,
   SkeletonList,
 } from '../../components/state';
+import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import {
-  type ConnectionHealth,
   deriveConnectionHealth,
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
+import {
+  modelCatalogInput,
+  resolveProviderPresentation,
+} from '../provider-settings/providerCatalog';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
   enginesRoutedThrough,
   keyFacts,
   modelsText,
-  providerFixLabel,
   providerTag,
   resetWords,
   type SubscriptionProvider,
@@ -60,15 +61,6 @@ export interface DetectedProvider {
 }
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-
-/** The row's whole surface opens its page; its own action sits above that. */
-function RowLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <InlineLink to={to} className="provider-row__link">
-      {children}
-    </InlineLink>
-  );
-}
 
 /**
  * One account's allowance. A read Station cannot make shows why, in words,
@@ -131,26 +123,22 @@ function SubscriptionRow({
   const known = accounts.data?.accounts ?? [];
   return (
     <PageRow
-      className="provider-row"
-      title={
-        <>
-          <AgentIcon
-            agent={{ name: provider.through, slug: provider.engine }}
-            size={24}
-          />
-          <RowLink to={`/customize/engines/${encodeURIComponent(provider.id)}`}>
-            {provider.name}
-          </RowLink>
-        </>
+      to={`/customize/engines/${encodeURIComponent(provider.id)}`}
+      icon={
+        <AgentIcon
+          agent={{ name: provider.through, slug: provider.engine }}
+          size={24}
+        />
       }
-      description={`Signed in through ${provider.through}${switching ? ' · switches accounts when one runs out' : ''}`}
+      title={provider.name}
+      description={`Signed in through ${provider.through}${switching ? ' · Station switches accounts when one runs out' : ''}`}
       status={<StatusPill tone="positive">Signed in</StatusPill>}
     >
       {accounts.isLoading ? (
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
       ) : accounts.isError ? (
-        <p className="provider-row__meta">
-          Not visible to Station. Accounts are read with permission to manage
+        <p className="page-row__facts">
+          You can't see these accounts. That needs permission to manage
           sign-ins.
         </p>
       ) : (
@@ -165,9 +153,9 @@ function SubscriptionRow({
           ))}
         </ul>
       )}
-      <p className="provider-row__meta">
+      <p className="page-row__facts">
         <span>
-          <span className="provider-row__meta-label">Used by · </span>
+          <span className="page-row__fact-label">Used by · </span>
           {provider.usedBy}
         </span>
       </p>
@@ -175,11 +163,20 @@ function SubscriptionRow({
   );
 }
 
+/** The resolver's tone for the row's pill: red has stopped working. */
 function pillTone(
-  health: ConnectionHealth,
-): 'positive' | 'caution' | 'neutral' {
-  if (health.verdict === 'ready') return 'positive';
-  return health.needsAttention ? 'caution' : 'neutral';
+  provider: ProviderConnection,
+): 'positive' | 'caution' | 'negative' | 'neutral' {
+  switch (resolveProviderPresentation(modelCatalogInput(provider)).tone) {
+    case 'ready':
+      return 'positive';
+    case 'warn':
+      return 'caution';
+    case 'error':
+      return 'negative';
+    default:
+      return 'neutral';
+  }
 }
 
 function KeyProviderRow({
@@ -206,24 +203,22 @@ function KeyProviderRow({
     name: provider.name,
     route,
   });
-  const fix = problem ? providerFixLabel(provider, problem.fix, health) : null;
+  const fix = problem?.fix.label ?? null;
   return (
     <PageRow
-      className="provider-row"
-      title={
-        <>
-          <BrandIcon
-            name={provider.name}
-            id={provider.type}
-            identiconSeed={`provider:${provider.id}`}
-            size={24}
-          />
-          <RowLink to={route}>{provider.name}</RowLink>
-          {tag && <Badge value={tag} tone="neutral" />}
-        </>
+      to={route}
+      icon={
+        <BrandIcon
+          name={provider.name}
+          id={provider.type}
+          identiconSeed={`provider:${provider.id}`}
+          size={24}
+        />
       }
+      title={provider.name}
+      tag={tag && <Tag>{tag}</Tag>}
       description={keyFacts(provider)}
-      status={<StatusPill tone={pillTone(health)}>{health.label}</StatusPill>}
+      status={<StatusPill tone={pillTone(provider)}>{health.label}</StatusPill>}
       control={
         fix ? (
           <Button
@@ -237,10 +232,10 @@ function KeyProviderRow({
         ) : undefined
       }
     >
-      <p className="provider-row__meta">
+      <p className="page-row__facts">
         <span>{modelsText(provider, health)}</span>
         <span>
-          <span className="provider-row__meta-label">Used by · </span>
+          <span className="page-row__fact-label">Used by · </span>
           {usedByWords(routed, searchesWithIt)}
         </span>
       </p>
@@ -271,11 +266,11 @@ export function ProvidersPage({
   const knowledge = useGlobalKnowledgeStatusQuery();
   const modelList = (models.data ?? []) as ProviderConnection[];
   const engineList = engines.data ?? [];
-  const subscriptions = subscriptionProviders(engineList);
+  const subscriptions = subscriptionProviders(engineList, modelList);
   const searchModelId = knowledge.data?.embedding?.id;
 
   return (
-    <div className="providers-page content-stack">
+    <div className="providers-page">
       {detected.map((found) => (
         <PageCallout
           key={found.type}
@@ -299,8 +294,8 @@ export function ProvidersPage({
           }
         />
       ))}
-      <PageSection
-        title="Subscriptions"
+      <PageGroup
+        label="Subscriptions"
         description="You signed in to these through an engine. The engine owns the sign-in; Station reads what's left."
       >
         {engines.isLoading ? (
@@ -320,29 +315,32 @@ export function ProvidersPage({
           <Empty
             variant="compact"
             label="Nothing signed in yet"
-            description="Sign in to Claude Code or Codex and it appears here."
+            description="When you sign in to an engine such as Claude Code or Codex, its subscription shows here."
             action={
               <InlineLink
                 to="/customize/engines"
-                className="providers-page__link"
+                className="providers-page__action"
               >
                 Open Engines
               </InlineLink>
             }
           />
         ) : (
-          scope &&
-          subscriptions.map((provider) => (
-            <SubscriptionRow
-              key={provider.id}
-              provider={provider}
-              scope={scope}
-            />
-          ))
+          scope && (
+            <PageGroupList>
+              {subscriptions.map((provider) => (
+                <SubscriptionRow
+                  key={provider.id}
+                  provider={provider}
+                  scope={scope}
+                />
+              ))}
+            </PageGroupList>
+          )
         )}
-      </PageSection>
-      <PageSection
-        title="Keys and local models"
+      </PageGroup>
+      <PageGroup
+        label="Keys and local models"
         description="Station keeps these. Each one is a key or an address you added."
       >
         {models.isLoading ? (
@@ -362,28 +360,22 @@ export function ProvidersPage({
           <Empty
             variant="compact"
             label="Nothing added yet"
-            description="Add a provider to give Station's own engine a model."
-            action={
-              <InlineLink
-                to="/customize/providers/new"
-                className="providers-page__link"
-              >
-                Add a provider
-              </InlineLink>
-            }
+            description="Keys and local models you add show here."
           />
         ) : (
-          modelList.map((provider) => (
-            <KeyProviderRow
-              key={provider.id}
-              provider={provider}
-              engines={engineList}
-              searchesWithIt={searchModelId === provider.id}
-              onOpen={onOpenProvider}
-            />
-          ))
+          <PageGroupList>
+            {modelList.map((provider) => (
+              <KeyProviderRow
+                key={provider.id}
+                provider={provider}
+                engines={engineList}
+                searchesWithIt={searchModelId === provider.id}
+                onOpen={onOpenProvider}
+              />
+            ))}
+          </PageGroupList>
         )}
-      </PageSection>
+      </PageGroup>
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.

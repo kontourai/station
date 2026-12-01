@@ -161,7 +161,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     render(<ProviderSettingsView onNavigate={onNavigate} />);
 
     const button = screen.getByRole('button', {
-      name: /Add detected Ollama/,
+      name: /Add Ollama/,
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
   });
@@ -666,7 +666,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     render(<ProviderSettingsView onNavigate={onNavigate} />);
 
     const button = screen.getByRole('button', {
-      name: /Add detected Ollama/,
+      name: /Add Ollama/,
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
   });
@@ -675,7 +675,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     saveMutationState = { isPending: true };
     render(<ProviderSettingsView onNavigate={onNavigate} />);
 
-    const button = screen.getByRole('button', { name: /Add detected Ollama/ });
+    const button = screen.getByRole('button', { name: /Add Ollama/ });
     fireEvent.click(button);
 
     expect(onNavigate).not.toHaveBeenCalled();
@@ -684,7 +684,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
   test('an ambiguous Ollama catalog becomes an inline model selector', async () => {
     const view = render(<ProviderSettingsView onNavigate={onNavigate} />);
     fireEvent.click(
-      screen.getByRole('button', { name: /Add detected Ollama/ }),
+      screen.getByRole('button', { name: /Add Ollama/ }),
     );
     // Quick setup composes the draft and moves the route to `new`, which the
     // app shell does for real; mirror it here, then read the id from what the

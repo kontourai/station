@@ -8,6 +8,7 @@ describe('StatusPill', () => {
   test.each([
     ['positive', 'Signed in'],
     ['caution', '2 need you'],
+    ['negative', 'Check failed'],
     ['neutral', 'Off'],
   ] as const)(
     'renders the %s tone with its words and a decorative dot',

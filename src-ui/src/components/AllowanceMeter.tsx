@@ -7,11 +7,14 @@ import './AllowanceMeter.css';
 export function AllowanceMeter({
   left,
   label,
+  leftText,
 }: {
   /** Percent left, 0 to 100. */
   left: number;
   /** Names what the bar measures, for a screen reader: "Weekly limit". */
   label: string;
+  /** The words beside the bar, when they are not "<left>% left" rounded. */
+  leftText?: string;
 }) {
   return (
     <meter
@@ -19,7 +22,7 @@ export function AllowanceMeter({
       min={0}
       max={100}
       value={left}
-      aria-label={`${label}: ${left}% left`}
+      aria-label={`${label}: ${leftText ?? `${left}% left`}`}
     />
   );
 }

@@ -144,21 +144,6 @@ export function usedByWords(
   ].join(' · ');
 }
 
-/**
- * The fix the row offers as its one primary action, in the words of the page
- * it opens. A key the provider refused is replaced, so that reads "Update
- * key"; every other failure keeps the resolver's own label.
- */
-export function providerFixLabel(
-  provider: ProviderConnection,
-  fix: { label: string },
-  health: Pick<ConnectionHealth, 'label'>,
-): string {
-  return health.label === 'Check failed' && holdsKey(provider)
-    ? 'Update key'
-    : fix.label;
-}
-
 export interface SubscriptionProvider {
   /** The engine connection that owns the sign-in. */
   id: string;
@@ -186,16 +171,22 @@ function accountEngine(type: string): EngineAccountEngine | undefined {
 /**
  * The engines Station verified a sign-in for, and only those with accounts to
  * read: Claude Code, Codex and Muse Code. A sign-in Station could not check is
- * not listed here, so a row never claims "signed in" on a guess.
+ * not listed here, so a row never claims "signed in" on a guess. `models` names
+ * the proxy an engine connects through, when Station knows it.
  */
 export function subscriptionProviders(
   engines: readonly AgentConnectionView[],
+  models: readonly Pick<ProviderConnection, 'id' | 'name'>[] = [],
 ): SubscriptionProvider[] {
   return engines.flatMap((engine) => {
     const kind = accountEngine(engine.type);
     if (!kind || engine.setup?.state === 'available') return [];
     if (!engineSignInVerified(engine)) return [];
-    const proxied = typeof engine.config.proxyConnectionId === 'string';
+    const proxyId = engine.config.proxyConnectionId;
+    const proxy =
+      typeof proxyId === 'string'
+        ? models.find((model) => model.id === proxyId)
+        : undefined;
     return [
       {
         id: engine.id,
@@ -203,9 +194,9 @@ export function subscriptionProviders(
         name: SUBSCRIPTION_NAMES[kind],
         through: engine.name,
         usedBy: !engine.enabled
-          ? `Nothing while ${engine.name} is off`
-          : proxied
-            ? `Nothing, ${engine.name} connects through a proxy`
+          ? `None while ${engine.name} is off`
+          : typeof proxyId === 'string'
+            ? `None. ${engine.name} connects through ${proxy?.name ?? 'a proxy'}.`
             : engine.name,
       },
     ];

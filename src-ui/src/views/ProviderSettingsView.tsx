@@ -460,7 +460,7 @@ export function ProviderSettingsView({
       ? {
           type: 'ollama',
           name: 'Local Ollama',
-          label: 'Add detected Ollama',
+          label: 'Add Ollama',
           detail: 'A local Ollama server is reachable right now.',
         }
       : null,
@@ -468,7 +468,7 @@ export function ProviderSettingsView({
       ? {
           type: 'bedrock',
           name: 'Amazon Bedrock',
-          label: 'Add detected Bedrock',
+          label: 'Add Bedrock',
           detail: 'AWS credentials are available for Bedrock.',
         }
       : null,

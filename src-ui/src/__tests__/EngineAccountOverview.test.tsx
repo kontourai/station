@@ -332,6 +332,11 @@ test.each([
     );
     if (management) {
       await screen.findByText('26.8% left');
+      // The allowance is the shared meter, named like the Providers page's.
+      const meter = document.querySelector(
+        '.engine-account-overview .allowance-meter',
+      );
+      expect(meter?.getAttribute('aria-label')).toMatch(/: 26.8% left$/);
       expect(screen.getByText('viewer@example.test')).toBeTruthy();
       fireEvent.click(screen.getByText('Account & credits'));
       expect(screen.getByText('12.5')).toBeTruthy();

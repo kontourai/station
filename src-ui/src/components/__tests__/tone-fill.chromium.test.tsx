@@ -32,6 +32,7 @@ const MARKUP = `
   <section class="page-callout page-callout--info" id="plain"><div class="page-callout__text"><p class="page-callout__title">Info</p><div class="page-callout__body">Body sentence.</div></div></section>
   <span class="status-pill status-pill--neutral" id="neutral"><span class="status-pill__dot"></span>Off</span>
   <span class="status-pill status-pill--positive" id="positive"><span class="status-pill__dot"></span>Signed in</span>
+  <span class="status-pill status-pill--negative" id="negative"><span class="status-pill__dot"></span>Check failed</span>
 </div>`;
 
 describe.skipIf(!chromiumAvailable)(
@@ -118,6 +119,8 @@ describe.skipIf(!chromiumAvailable)(
               neutralFill: fill('#neutral'),
               positiveFill: fill('#positive'),
               neutralText: text('#neutral'),
+              negativeFill: fill('#negative'),
+              negativeText: text('#negative'),
             };
           });
           expect(result.warnBody, 'warning fill body').toBeGreaterThanOrEqual(
@@ -134,6 +137,14 @@ describe.skipIf(!chromiumAvailable)(
             'neutral pill text',
           ).toBeGreaterThanOrEqual(4.5);
           expect(result.positiveFill).toBeGreaterThan(1.15);
+          // Red has stopped working: a visible fill, and ink that holds 4.5:1.
+          expect(result.negativeFill, 'negative pill fill').toBeGreaterThan(
+            1.15,
+          );
+          expect(
+            result.negativeText,
+            'negative pill text',
+          ).toBeGreaterThanOrEqual(4.5);
           // The rule belongs to the filled callout only: an unfilled one keeps
           // its muted body.
           expect(result.plainColor).not.toBe(result.warnColor);

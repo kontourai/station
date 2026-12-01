@@ -1,0 +1,12 @@
+/* The look of a link to another page: the action colour, underlined, with the
+   app's focus ring. A placement that needs its own geometry (a touch area, a
+   size) adds a class; a placement that wants no link look (a row's title) says
+   so in its own rule. */
+.inline-link {
+  color: var(--k-action);
+  text-decoration: underline;
+}
+.inline-link:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}

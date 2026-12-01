@@ -303,6 +303,30 @@ function freshStation() {
   };
 }
 
+describe('the fix on a refused provider', () => {
+  test('reads Update key when Station holds the key, and Fix and test again when it holds none', () => {
+    const withKey = {
+      ...refusedProvider(),
+      id: 'zai-key',
+      name: 'Z.AI key',
+      config: { apiKeyConfigured: true },
+    };
+    state.models = [withKey, refusedProvider()];
+    render(
+      <>
+        <QuietFooter />
+        <CustomizeLanding />
+      </>,
+    );
+    expect(
+      screen.getByRole('link', { name: /^Update key, Z.AI key/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Fix and test again, Z.AI failed/ }),
+    ).toBeTruthy();
+  });
+});
+
 /** The Customize items whose card carries the "needs you" mark. */
 function markedCards(): string[] {
   return screen

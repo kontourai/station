@@ -16,6 +16,7 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
+import { PageGroup } from '../../components/PageGroup';
 import { useQuietSidebarPreview } from '../../components/project-sidebar/quietSidebarPreview';
 import { StatusPill } from '../../components/StatusPill';
 import { ErrorState } from '../../components/state';
@@ -424,20 +425,12 @@ export function CustomizeLanding() {
         <NewChatDefaultLine />
       </div>
       {groups.map((group) => (
-        <section
+        <PageGroup
           key={group.id}
-          className="customize-landing__group"
-          aria-labelledby={`customize-landing-${group.id}`}
+          id={`customize-landing-${group.id}`}
+          label={group.label}
+          description={group.description}
         >
-          <h2
-            id={`customize-landing-${group.id}`}
-            className="customize-landing__heading"
-          >
-            {group.label}
-            <span className="customize-landing__description">
-              {group.description}
-            </span>
-          </h2>
           <ul className="customize-landing__cards">
             {group.items.map((item) => (
               <CustomizeCard
@@ -447,7 +440,7 @@ export function CustomizeLanding() {
               />
             ))}
           </ul>
-        </section>
+        </PageGroup>
       ))}
       <div className="customize-landing__notes">
         <p className="customize-landing__note">

@@ -105,22 +105,6 @@
   gap: var(--k-space-2);
 }
 
-.customize-landing__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--k-space-1) var(--k-space-3);
-  margin: 0 0 var(--k-space-2);
-  color: var(--k-text);
-  font-size: var(--k-text-md);
-  font-weight: 600;
-}
-
-.customize-landing__description {
-  color: var(--k-text-muted);
-  font-weight: 400;
-}
-
 .customize-landing__cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -230,6 +214,11 @@
 .customize-callout__link,
 .customize-default__change {
   position: relative;
+}
+
+/* The buttons are not links, so they take the link colour themselves. */
+.customize-card__fix,
+.customize-default__change {
   color: var(--k-action);
 }
 
@@ -348,7 +337,6 @@
      directions: a one-word link is narrower than the floor by itself. */
   min-block-size: var(--touch-target-min, 0px);
   min-inline-size: var(--touch-target-min, 0px);
-  color: var(--k-action);
 }
 
 /* A card's Pin sits in its top-right corner (`navigation-08` change 5). */

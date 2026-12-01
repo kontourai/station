@@ -175,7 +175,9 @@ function renderPage(
 
 const group = (name: string) =>
   within(
-    screen.getByRole('heading', { name }).closest('section') as HTMLElement,
+    screen
+      .getByRole('heading', { name: new RegExp(`^${name}`) })
+      .closest('section') as HTMLElement,
   );
 
 beforeEach(() => {
@@ -295,7 +297,7 @@ describe('Providers: subscriptions', () => {
 
     const subscriptions = group('Subscriptions');
     expect(subscriptions.getByText('Claude Code')).toBeTruthy();
-    expect(subscriptions.getByText('Nothing while Codex is off')).toBeTruthy();
+    expect(subscriptions.getByText('None while Codex is off')).toBeTruthy();
   });
 
   test('a subscription opens its engine page', () => {
@@ -322,7 +324,7 @@ describe('Providers: switching between accounts', () => {
     renderPage();
     expect(footer().textContent).toContain('if you turn that on');
     expect(
-      screen.queryByText(/switches accounts when one runs out/),
+      screen.queryByText(/Station switches accounts when one runs out/),
     ).toBeNull();
   });
 
@@ -330,7 +332,7 @@ describe('Providers: switching between accounts', () => {
     state.recovery.claude = { policy: { automatic: false } };
     renderPage();
     expect(
-      screen.queryByText(/switches accounts when one runs out/),
+      screen.queryByText(/Station switches accounts when one runs out/),
     ).toBeNull();
   });
 
@@ -350,7 +352,7 @@ describe('Providers: switching between accounts', () => {
       .closest('.page-row') as HTMLElement;
     expect(within(claude).queryByText(/switches accounts/)).toBeNull();
     expect(
-      within(codex).getByText(/switches accounts when one runs out/),
+      within(codex).getByText(/Station switches accounts when one runs out/),
     ).toBeTruthy();
   });
 });
@@ -456,14 +458,130 @@ describe('Providers: keys and local models', () => {
   });
 });
 
+describe('Providers: the words a row uses', () => {
+  const keyless = {
+    config: { baseUrl: 'https://api.z.ai/v1' },
+    status: 'error',
+    readinessEvidence: refused,
+  };
+
+  test('a refused key reads Update key on the row; a keyless provider keeps Fix and test again', () => {
+    state.models = [
+      keyProvider({ status: 'error', readinessEvidence: refused }),
+      keyProvider({ id: 'bare', name: 'Bare', ...keyless }),
+    ];
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Update key, Z.AI Coding Plan' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Fix and test again, Bare' }),
+    ).toBeTruthy();
+  });
+
+  test('a failed check is red, a retry in progress is amber, ready is green', () => {
+    const retrying = {
+      ...refused,
+      check: {
+        status: 'unreachable',
+        retrying: true,
+        checkedAt: refused.observedAt,
+      },
+    };
+    state.models = [
+      keyProvider({ status: 'error', readinessEvidence: refused }),
+      keyProvider({
+        id: 'retry',
+        name: 'Retrying',
+        readinessEvidence: retrying,
+      }),
+      keyProvider({ id: 'ok', name: 'Fine' }),
+    ];
+    renderPage();
+    const pill = (name: string) =>
+      (
+        screen.getByRole('link', { name }).closest('.page-row') as HTMLElement
+      ).querySelector('.status-pill')?.className;
+    expect(pill('Z.AI Coding Plan')).toContain('status-pill--negative');
+    expect(pill('Retrying')).toContain('status-pill--caution');
+    expect(pill('Fine')).toContain('status-pill--positive');
+  });
+
+  test('a chevron shows on a row without a fix, and never beside a fix button', () => {
+    state.models = [
+      keyProvider({ status: 'error', readinessEvidence: refused }),
+      keyProvider({ id: 'ok', name: 'Fine' }),
+    ];
+    renderPage();
+    const row = (name: string) =>
+      screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
+    expect(row('Fine').querySelector('.page-row__chevron')).not.toBeNull();
+    expect(
+      row('Fine')
+        .querySelector('.page-row__chevron')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(
+      row('Z.AI Coding Plan').querySelector('.page-row__chevron'),
+    ).toBeNull();
+  });
+
+  test('says which proxy an engine connects through, or that it is a proxy when Station cannot name it', () => {
+    state.engines = [
+      engine('claude', 'Claude Code', {
+        config: { proxyConnectionId: 'cliproxy' },
+      }),
+      engine('codex', 'Codex', { config: { proxyConnectionId: 'gone' } }),
+    ];
+    state.accounts.claude = [
+      { ref: null, label: 'Default', authState: 'authenticated' },
+    ];
+    state.accounts.codex = [
+      { ref: null, label: 'Default', authState: 'authenticated' },
+    ];
+    state.models = [keyProvider({ id: 'cliproxy', name: 'CLIProxy' })];
+    renderPage();
+    expect(
+      screen.getByText('None. Claude Code connects through CLIProxy.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('None. Codex connects through a proxy.'),
+    ).toBeTruthy();
+  });
+
+  test('a viewer without permission is told so, not that Station cannot see the accounts', () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    renderPage();
+    expect(
+      screen.getByText(
+        "You can't see these accounts. That needs permission to manage sign-ins.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test('group headings sit outside the panel that holds the rows', () => {
+    state.models = [keyProvider()];
+    renderPage();
+    const heading = screen.getByRole('heading', {
+      name: /^Keys and local models/,
+    });
+    const list = heading.parentElement?.querySelector('.page-group__list');
+    expect(list).not.toBeNull();
+    expect(list?.contains(heading)).toBe(false);
+  });
+});
+
 describe('Providers: states', () => {
   test('nothing yet: each group says so and offers the way in', () => {
     renderPage();
     expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
     expect(screen.getByText('Nothing added yet')).toBeTruthy();
+    // The way in is the page header's Add provider; the empty group does not
+    // draw it a second time.
+    expect(screen.queryByRole('link', { name: 'Add a provider' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Add a provider' }).getAttribute('href'),
-    ).toBe('/customize/providers/new');
+      screen.getByRole('link', { name: 'Open Engines' }).getAttribute('href'),
+    ).toBe('/customize/engines');
   });
 
   test('loading shows rows in place, not an empty message', () => {
@@ -499,20 +617,18 @@ describe('Providers: states', () => {
       {
         type: 'ollama',
         name: 'Local Ollama',
-        label: 'Add detected Ollama',
+        label: 'Add Ollama',
         detail: 'A local Ollama server is reachable right now.',
       },
     ];
     const { unmount } = renderPage({ detected });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Add detected Ollama' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add Ollama' }));
     expect(addDetected).toHaveBeenCalledWith(detected[0]);
     unmount();
 
     addDetected.mockReset();
     renderPage({ detected, addDisabled: true });
-    const button = screen.getByRole('button', { name: 'Add detected Ollama' });
+    const button = screen.getByRole('button', { name: 'Add Ollama' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(addDetected).not.toHaveBeenCalled();

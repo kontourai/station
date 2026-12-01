@@ -25,6 +25,7 @@ import {
 } from '../NewChatDefaultChooser';
 import { StatusPill } from '../StatusPill';
 import { ErrorState, SkeletonList } from '../state';
+import { Tag } from '../Tag';
 import {
   buildFoundEngines,
   type FoundEngine,
@@ -114,9 +115,7 @@ function FoundEngineRow({
       <div className="home-found__main">
         <div className="home-found__title">
           <strong>{row.name}</strong>
-          {isDefault && (
-            <span className="home-found__tag">Default for new chats</span>
-          )}
+          {isDefault && <Tag>Default for new chats</Tag>}
         </div>
         {row.step === 'signed-in' && row.allowanceEngine && scope ? (
           <AllowanceLeft row={row} scope={scope} />

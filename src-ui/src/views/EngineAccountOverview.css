@@ -87,11 +87,6 @@
   gap: 0.5rem;
   font-size: var(--k-text-md);
 }
-.engine-account-overview meter {
-  width: 100%;
-  height: 12px;
-  accent-color: var(--k-action);
-}
 .engine-account-overview__metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -203,16 +198,6 @@
   align-items: baseline;
 }
 
-.engine-account-overview meter::-webkit-meter-bar {
-  background: var(--k-line-strong);
-  border: 0;
-}
-.engine-account-overview meter::-webkit-meter-optimum-value {
-  background: var(--k-action);
-}
-.engine-account-overview meter::-moz-meter-bar {
-  background: var(--k-action);
-}
 
 .engine-account-overview__history-table {
   overflow-x: auto;
