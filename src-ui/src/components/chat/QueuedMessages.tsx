@@ -856,26 +856,20 @@ export function QueuedMessages({
             </Button>
           )}
 
-        {nextFirst && deliveryUnconfirmed && removable && held && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => setReviewHeld(entry)}
-          >
-            Continue queue…
-          </Button>
-        )}
-        {refused && removable && held && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => held.onRemove(key)}
-          >
-            Dismiss
-          </Button>
-        )}
+        {removable &&
+          held &&
+          (refused || (nextFirst && deliveryUnconfirmed)) && (
+            <Button
+              type="button"
+              variant={refused ? 'ghost' : 'secondary'}
+              disabled={busy}
+              onClick={() =>
+                refused ? held.onRemove(key) : setReviewHeld(entry)
+              }
+            >
+              {refused ? 'Dismiss' : 'Continue queue…'}
+            </Button>
+          )}
         {removable && entry.state === 'queued' && (
           <div className="queued-message__utilities">
             {nextFirst ? (
