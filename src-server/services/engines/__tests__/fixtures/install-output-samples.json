@@ -284,5 +284,53 @@
       "exitCode": 127
     },
     "output": "sh: 1: npm: not found\r\nnpm error code EACCES\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-warn-cleanup-before-enotfound",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A cleanup `WARN` (EPERM) comes before the `ERR!` that stopped the install; the error is the network one.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm WARN cleanup Failed to remove some directories [\r\nnpm WARN cleanup   [\r\nnpm WARN cleanup     'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example',\r\nnpm WARN cleanup     [Error: EPERM: operation not permitted, rmdir 'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example'] {\r\nnpm WARN cleanup       code: 'EPERM'\r\nnpm WARN cleanup     }\r\nnpm WARN cleanup   ]\r\nnpm WARN cleanup ]\r\nnpm ERR! code ENOTFOUND\r\nnpm ERR! syscall getaddrinfo\r\nnpm ERR! errno ENOTFOUND\r\nnpm ERR! network request to https://registry.npmjs.org/@example%2fengine failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-err-only",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. The `ERR!` lines alone.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm ERR! code ENOTFOUND\r\nnpm ERR! network request to https://registry.npmjs.org/@example%2fengine failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-warn-only",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A `WARN` with no `ERR!` line is the only evidence there is, as for the modern pair.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm WARN cleanup EPERM: operation not permitted\r\n"
+  },
+  {
+    "name": "pty-mixed-pairs-first-error-wins",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A legacy `WARN` and a modern `error` in one output: the warning is still set aside.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "npm WARN cleanup EPERM: operation not permitted\r\nnpm error code ENOTFOUND\r\n"
   }
 ]

@@ -408,6 +408,28 @@ describe('person-owned engine setup actions', () => {
       });
     });
 
+    test('a legacy npm cleanup warning before its error does not choose the remedy', async () => {
+      // npm before version 10 prints `WARN` and `ERR!`.
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 1,
+          records: [
+            {
+              seq: 1,
+              data: 'npm WARN cleanup EPERM: operation not permitted\r\n',
+            },
+            { seq: 2, data: 'npm ERR! code ENOTFOUND\r\n' },
+          ],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'network',
+        exitCode: 1,
+      });
+    });
+
     test('a short journal is read from its first line', async () => {
       const router = journals([
         {

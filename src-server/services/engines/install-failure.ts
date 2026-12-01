@@ -13,9 +13,10 @@
  * Three rules keep it from claiming what the text does not say:
  * - Lines are read whole. A bounded tail that starts mid-line drops that
  *   partial line, so the cut-off front of a diagnostic is not read as one.
- * - npm's own `npm warn` lines are not causes. Its rollback prints a cleanup
- *   warning (`EPERM`, say) before the error that actually stopped it, so when
- *   the output holds an `npm error` line the warnings are set aside.
+ * - npm's own `npm warn` lines (`npm WARN` before npm 10) are not causes. Its
+ *   rollback prints a cleanup warning (`EPERM`, say) before the error that
+ *   actually stopped it, so when the output holds an `npm error` (`npm ERR!`)
+ *   line the warnings are set aside.
  * - A program is named only from a closed list. The names in installer output
  *   are text Station does not control, so any other is left out.
  */
@@ -127,12 +128,17 @@ function wholeLines(text: string, complete: boolean): string {
   return newline === -1 ? '' : tail.slice(newline + 1);
 }
 
+// npm prints `warn` and `error` from version 10 on, and `WARN` and `ERR!` before
+// it (Node.js 20 ships npm 9), so both pairs are read.
+const NPM_ERROR_LINE = /^npm (?:error|ERR!)(?=\s|$)/m;
+const NPM_WARN_LINE = /^npm (?:warn|WARN)(?=\s|$)/;
+
 /** npm's own warnings are not what stopped it, when it printed an error. */
 function withoutNpmWarnings(text: string): string {
-  if (!/^npm error\b/m.test(text)) return text;
+  if (!NPM_ERROR_LINE.test(text)) return text;
   return text
     .split('\n')
-    .filter((line) => !/^npm warn\b/.test(line))
+    .filter((line) => !NPM_WARN_LINE.test(line))
     .join('\n');
 }
 
