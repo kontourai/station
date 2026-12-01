@@ -233,6 +233,10 @@ export function AgentConnectionView({
     },
   );
 
+  // One predicate for every off-engine sentence on this page: the connection
+  // the page shows is turned off (a switch, or Station's ACP switch).
+  const engineOn = runtime?.enabled !== false;
+
   const [dirty, setDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(dirty);
   const seededConnectionId = useRef<string | null>(null);
@@ -548,9 +552,6 @@ export function AgentConnectionView({
   ];
   const visibleModels = runtimeCatalogVisibleModels(form);
   const reportedModelCount = visibleModels.length;
-  // One predicate for every off-engine sentence on this page: the connection
-  // the page shows is turned off (a switch, or Station's ACP switch).
-  const engineOn = runtime?.enabled !== false;
   // Off and nothing listed: the list is empty because Station did not ask.
   const modelsNotListedWhileOff =
     !engineOn &&
