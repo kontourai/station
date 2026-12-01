@@ -811,6 +811,37 @@ describe('#2344: the toast reports what happened to its answer', () => {
     expect(resolveOrchestrationRequest).toHaveBeenCalledTimes(1);
   });
 
+  test('an unconfirmed decision on a prompt with no event id offers no action to check', async () => {
+    vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
+      new TypeError('fetch failed'),
+    );
+    const event = requestOpened({
+      toolName: 'Bash',
+      toolInput: { command: 'ls' },
+    }) as unknown as Record<string, unknown>;
+    delete event.eventId;
+    handleRequestOpenedEvent(
+      'http://localhost:1',
+      event as unknown as Parameters<typeof handleRequestOpenedEvent>[1],
+    );
+
+    await click('Allow once');
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.stringMatching(/is not confirmed/),
+        'thread-1',
+        15000,
+        undefined,
+        undefined,
+        'error',
+      ),
+    );
+    // Not inspectable, so neither a check nor a fresh decision is offered.
+    expect(inspectAttentionRequest).not.toHaveBeenCalled();
+    expect(showToolApproval).toHaveBeenCalledTimes(1);
+  });
+
   test('an answer to a request no longer open says so, and is not an error', async () => {
     vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
       new Error('This request was already resolved.'),

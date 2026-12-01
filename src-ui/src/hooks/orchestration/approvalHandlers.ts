@@ -505,7 +505,12 @@ function isDeliveryUnconfirmed(error: unknown): boolean {
   );
 }
 
-/** The uncertain-delivery notice: its one action checks the request. */
+/**
+ * The uncertain-delivery notice: its one action checks the request. A
+ * request with no opened-event id cannot be inspected (inspection is bound to
+ * the exact prompt), so its notice offers no action and the decision stays
+ * locked until the request resolves.
+ */
 function showUnconfirmedAnswerToast(
   apiBase: string,
   event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
@@ -513,18 +518,27 @@ function showUnconfirmedAnswerToast(
   reason: string,
   station?: StationStateScope,
 ) {
+  const requestEventId = event.eventId;
   toastStore.show(
     `Delivery of your decision on ${view.toolName} is not confirmed: ${reason}`,
     event.threadId,
     15000,
-    [
-      {
-        label: 'Check status',
-        variant: 'primary',
-        onClick: () =>
-          void checkUnconfirmedAnswer(apiBase, event, view, station),
-      },
-    ],
+    requestEventId
+      ? [
+          {
+            label: 'Check status',
+            variant: 'primary',
+            onClick: () =>
+              void checkUnconfirmedAnswer(
+                apiBase,
+                event,
+                requestEventId,
+                view,
+                station,
+              ),
+          },
+        ]
+      : undefined,
     undefined,
     'error',
   );
@@ -539,6 +553,7 @@ function showUnconfirmedAnswerToast(
 async function checkUnconfirmedAnswer(
   apiBase: string,
   event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
+  requestEventId: string,
   view: ApprovalToastView,
   station?: StationStateScope,
 ) {
@@ -551,7 +566,7 @@ async function checkUnconfirmedAnswer(
         ...(station ? { requestScope: station.requestScope } : {}),
         threadId: event.threadId,
         requestId: event.requestId,
-        requestEventId: event.eventId,
+        requestEventId,
       },
     );
     if (state === 'already-settled') {
