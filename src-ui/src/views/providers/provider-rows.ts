@@ -16,6 +16,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import type { ConnectionHealth } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
+import { savedKeyIsUsed } from '../provider-settings/utils';
 
 export interface AccountAllowance {
   /** Percent of the account's tightest window still left, 0 to 100. */
@@ -76,9 +77,9 @@ function onThisComputer(provider: ProviderConnection): boolean {
   return host !== undefined && LOOPBACK_HOSTS.has(host);
 }
 
-/** Whether Station holds a key for it, as the server reports it. */
+/** Whether Station holds a key the connection actually uses. */
 function holdsKey(provider: ProviderConnection): boolean {
-  return provider.config.apiKeyConfigured === true;
+  return savedKeyIsUsed(provider);
 }
 
 type ProviderTag = 'Proxy' | 'Local';
@@ -168,20 +169,55 @@ function accountEngine(type: string): EngineAccountEngine | undefined {
     : undefined;
 }
 
+/** Engines whose sign-in Station verified, before any proxy route is weighed. */
+function signedInEngines(
+  engines: readonly AgentConnectionView[],
+): Array<{ engine: AgentConnectionView; kind: EngineAccountEngine }> {
+  return engines.flatMap((engine) => {
+    const kind = accountEngine(engine.type);
+    if (!kind || engine.setup?.state === 'available') return [];
+    return engineSignInVerified(engine) ? [{ engine, kind }] : [];
+  });
+}
+
+/** An engine set to connect through a saved provider's key. */
+function isProxied(engine: AgentConnectionView): boolean {
+  return typeof engine.config.proxyConnectionId === 'string';
+}
+
+/**
+ * The engines whose sign-in readiness might come from a proxy route's key
+ * instead of the engine's own login: the two share one `<engine>-auth` cell, so
+ * for these the cell cannot say whether anyone signed in. Their accounts must
+ * be read before the engine can be called a subscription.
+ */
+export function proxiedSignInCandidates(
+  engines: readonly AgentConnectionView[],
+): string[] {
+  return signedInEngines(engines)
+    .filter(({ engine }) => isProxied(engine))
+    .map(({ engine }) => engine.id);
+}
+
+/** What Station learned about a proxied engine's own accounts. */
+export type NativeSignIn = 'signed-in' | 'not-signed-in' | 'pending';
+
 /**
  * The engines Station verified a sign-in for, and only those with accounts to
  * read: Claude Code, Codex and Muse Code. A sign-in Station could not check is
- * not listed here, so a row never claims "signed in" on a guess. `models` names
- * the proxy an engine connects through, when Station knows it.
+ * not listed here, so a row never claims "signed in" on a guess. An engine that
+ * goes through a proxy key is listed only when its own account read shows a
+ * signed-in account; while that read is pending, or when it was refused or
+ * found none, the engine is not a subscription. `models` names the proxy an
+ * engine connects through, when Station knows it.
  */
 export function subscriptionProviders(
   engines: readonly AgentConnectionView[],
   models: readonly Pick<ProviderConnection, 'id' | 'name'>[] = [],
+  nativeSignIn: (engineId: string) => NativeSignIn = () => 'not-signed-in',
 ): SubscriptionProvider[] {
-  return engines.flatMap((engine) => {
-    const kind = accountEngine(engine.type);
-    if (!kind || engine.setup?.state === 'available') return [];
-    if (!engineSignInVerified(engine)) return [];
+  return signedInEngines(engines).flatMap(({ engine, kind }) => {
+    if (isProxied(engine) && nativeSignIn(engine.id) !== 'signed-in') return [];
     const proxyId = engine.config.proxyConnectionId;
     const proxy =
       typeof proxyId === 'string'
@@ -214,12 +250,4 @@ export function enginesRoutedThrough(
         engine.enabled && engine.config.proxyConnectionId === providerId,
     )
     .map((engine) => engine.name);
-}
-
-/** What the Customize list counts beside Providers: both groups, one each. */
-export function providerCount(
-  engines: readonly AgentConnectionView[],
-  models: readonly ProviderConnection[],
-): number {
-  return subscriptionProviders(engines).length + models.length;
 }

@@ -2,7 +2,7 @@
    their columns, so the bars line up whatever the names. */
 .provider-accounts {
   display: grid;
-  grid-template-columns: max-content minmax(3rem, 7rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 7rem) minmax(3rem, 6rem) minmax(0, 1fr);
   gap: var(--k-space-2) var(--k-space-3);
   margin-block-end: 0;
   padding: 0;
@@ -14,6 +14,14 @@
   grid-template-columns: subgrid;
   align-items: center;
   font-size: var(--k-text-sm);
+}
+/* A supported label can be 256 characters: it keeps its column and ends in an
+   ellipsis (its full text is the title), so the bar and its words stay put. */
+.provider-account__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .provider-account__note {
   grid-column: 2 / -1;

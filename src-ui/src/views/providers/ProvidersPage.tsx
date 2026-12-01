@@ -47,9 +47,9 @@ import {
   providerTag,
   resetWords,
   type SubscriptionProvider,
-  subscriptionProviders,
   usedByWords,
 } from './provider-rows';
+import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './ProvidersPage.css';
 
 /** A provider Station found on this computer and can add in one step. */
@@ -64,7 +64,8 @@ type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 /**
  * One account's allowance. A read Station cannot make shows why, in words,
- * and never a bar: an empty bar would say "nothing left".
+ * and never a bar: an empty bar would say "nothing left". A refresh that
+ * failed shows the failure, not the numbers read before it.
  */
 function AccountAllowance({
   engineId,
@@ -77,6 +78,7 @@ function AccountAllowance({
 }) {
   const now = useCoarseNow(undefined, { intervalMs: 60_000, enabled: true });
   const signedIn = account.authState === 'authenticated';
+  const unknown = account.authState === 'unknown';
   const usage = useEngineAccountUsageQuery(
     engineId,
     account.ref,
@@ -87,11 +89,19 @@ function AccountAllowance({
   const reset = resetWords(allowance?.resetsAt, now);
   return (
     <li className="provider-account">
-      <span className="provider-account__name">{account.label}</span>
+      <span className="provider-account__name" title={account.label}>
+        {account.label}
+      </span>
       {!signedIn ? (
-        <span className="provider-account__note">Signed out</span>
+        <span className="provider-account__note">
+          {unknown ? 'Status unavailable' : 'Signed out'}
+        </span>
       ) : usage.isLoading ? (
         <Skeleton variant="line" className="provider-account__skeleton" />
+      ) : usage.isError ? (
+        <span className="provider-account__note">
+          Limits could not be loaded.
+        </span>
       ) : allowance ? (
         <>
           <AllowanceMeter left={allowance.left} label={allowance.windowLabel} />
@@ -109,6 +119,13 @@ function AccountAllowance({
   );
 }
 
+/** The account read was refused: this person may not manage sign-ins. */
+function accountsRefused(error: unknown): boolean {
+  const status =
+    error instanceof Error ? (error as { status?: number }).status : undefined;
+  return status === 401 || status === 403;
+}
+
 function SubscriptionRow({
   provider,
   scope,
@@ -118,8 +135,11 @@ function SubscriptionRow({
 }) {
   const accounts = useEngineAccountsQuery(provider.id, scope, true);
   const recovery = useCredentialRecoveryQuery(provider.id);
-  // Absence of the record, a refused read and `automatic: false` all mean off.
-  const switching = isAutomaticCredentialRecoveryEnabled(recovery.data?.policy);
+  // Absence of the record, a refused or failed read (even one that kept its
+  // earlier answer) and `automatic: false` all mean off.
+  const switching =
+    !recovery.isError &&
+    isAutomaticCredentialRecoveryEnabled(recovery.data?.policy);
   const known = accounts.data?.accounts ?? [];
   return (
     <PageRow
@@ -138,8 +158,9 @@ function SubscriptionRow({
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
       ) : accounts.isError ? (
         <p className="page-row__facts">
-          You can't see these accounts. That needs permission to manage
-          sign-ins.
+          {accountsRefused(accounts.error)
+            ? "You can't see these accounts. That needs permission to manage sign-ins."
+            : 'Accounts could not be loaded.'}
         </p>
       ) : (
         <ul className="provider-accounts">
@@ -266,7 +287,7 @@ export function ProvidersPage({
   const knowledge = useGlobalKnowledgeStatusQuery();
   const modelList = (models.data ?? []) as ProviderConnection[];
   const engineList = engines.data ?? [];
-  const subscriptions = subscriptionProviders(engineList, modelList);
+  const subscriptions = useSubscriptionProviders(engineList, modelList);
   const searchModelId = knowledge.data?.embedding?.id;
 
   return (
@@ -298,7 +319,7 @@ export function ProvidersPage({
         label="Subscriptions"
         description="You signed in to these through an engine. The engine owns the sign-in; Station reads what's left."
       >
-        {engines.isLoading ? (
+        {engines.isLoading || subscriptions.pending ? (
           <SkeletonList count={2} label="Loading subscriptions" />
         ) : engines.isError ? (
           <ErrorState
@@ -311,7 +332,7 @@ export function ProvidersPage({
               </Button>
             }
           />
-        ) : subscriptions.length === 0 ? (
+        ) : subscriptions.providers.length === 0 ? (
           <Empty
             variant="compact"
             label="Nothing signed in yet"
@@ -328,7 +349,7 @@ export function ProvidersPage({
         ) : (
           scope && (
             <PageGroupList>
-              {subscriptions.map((provider) => (
+              {subscriptions.providers.map((provider) => (
                 <SubscriptionRow
                   key={provider.id}
                   provider={provider}

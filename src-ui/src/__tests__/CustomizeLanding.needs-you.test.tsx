@@ -163,6 +163,20 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgentsLoaded: () => state.agentsLoaded,
 }));
 vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => state.config }));
+// The landing does not read accounts: the subscriptions that need none (an
+// engine whose own sign-in check Station verified) are all these tests use.
+vi.mock('../views/providers/useSubscriptionProviders', async () => {
+  const rows = await import('../views/providers/provider-rows');
+  return {
+    useSubscriptionProviders: (
+      engines: Parameters<typeof rows.subscriptionProviders>[0],
+      models: Parameters<typeof rows.subscriptionProviders>[1],
+    ) => ({
+      providers: rows.subscriptionProviders(engines, models),
+      pending: false,
+    }),
+  };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));

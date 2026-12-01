@@ -27,7 +27,7 @@ import {
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import type { ProviderConnection } from '../provider-settings/types';
 import { filterModelProviders } from '../provider-settings/utils';
-import { providerCount } from '../providers/provider-rows';
+import { useSubscriptionProviders } from '../providers/useSubscriptionProviders';
 import {
   deriveConnectionHealth,
   engineHealthInput,
@@ -114,6 +114,7 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
    * first time.
    */
   const models = filterModelProviders(connections as ProviderConnection[], '');
+  const subscriptions = useSubscriptionProviders(engines, models);
 
   // A count is a claim about a list, so it needs the list: while a read is
   // pending, or after it failed with nothing to show, there is no number.
@@ -122,10 +123,16 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
     if (id === 'tools') return toolsQuery.data ? tools.length : null;
     // A provider is a subscription signed in through an engine or a key or
     // local model Station keeps: the two groups the Providers page lists.
-    // Both reads are needed, or the number would say less than the page.
+    // Both reads must have answered and the last refresh of neither may have
+    // failed (a failed refresh keeps its old data, which is not a count), and
+    // every proxied engine's own accounts must be read.
     if (id === 'providers')
-      return enginesQuery.data && modelsQuery.data
-        ? providerCount(engines, models)
+      return enginesQuery.data &&
+        modelsQuery.data &&
+        !enginesQuery.isError &&
+        !modelsQuery.isError &&
+        !subscriptions.pending
+        ? subscriptions.providers.length + models.length
         : null;
     // Knowledge holds one store and one search model, not a list: "2" beside
     // it counted settings.

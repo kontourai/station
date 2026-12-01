@@ -7,7 +7,19 @@
  * as the row's action.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 type Account = { ref: string | null; label: string; authState: string };
@@ -23,6 +35,10 @@ const state: {
   /** Usage by `<engine id>:<account ref>`; absent means the read failed. */
   usage: Record<string, unknown>;
   recovery: Record<string, unknown>;
+  /** Reads that now fail: the HTTP status an account read answers, by engine. */
+  accountsFail: Record<string, number>;
+  usageFail: boolean;
+  recoveryFail: boolean;
 } = {
   models: [],
   modelsError: null,
@@ -32,7 +48,14 @@ const state: {
   accounts: {},
   usage: {},
   recovery: {},
+  accountsFail: {},
+  usageFail: false,
+  recoveryFail: false,
 };
+
+function refusal(status: number) {
+  return Object.assign(new Error('refused'), { status });
+}
 const refetchModels = vi.fn();
 const refetchEngines = vi.fn();
 const navigate = vi.fn();
@@ -55,27 +78,59 @@ vi.mock('@kontourai/station-sdk', () => ({
       ? { embedding: { id: state.searchModelId } }
       : undefined,
   }),
-  useCredentialRecoveryQuery: (id: string | undefined) => ({
-    data: id ? state.recovery[id] : undefined,
-  }),
+  useCredentialRecoveryQuery: (id: string | undefined) =>
+    useQuery({
+      queryKey: ['recovery', id],
+      queryFn: async () => {
+        if (state.recoveryFail) throw refusal(403);
+        return id ? (state.recovery[id] ?? null) : null;
+      },
+      enabled: Boolean(id),
+      retry: false,
+    }),
 }));
+const accountsOptions = (id: string) => ({
+  queryKey: ['accounts', id],
+  queryFn: async () => {
+    const failure = state.accountsFail[id];
+    if (failure) throw refusal(failure);
+    const accounts = state.accounts[id];
+    if (!accounts) throw refusal(403);
+    return { engine: 'claude', accounts };
+  },
+  retry: false,
+});
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  useEngineAccountsQuery: (id: string) => ({
-    data: state.accounts[id]
-      ? { engine: 'claude', accounts: state.accounts[id] }
-      : undefined,
-    isLoading: false,
-    isError: !state.accounts[id],
+  engineAccountsQueryOptions: (
+    id: string,
+    _scope: unknown,
+    enabled: boolean,
+  ) => ({
+    ...accountsOptions(id),
+    enabled,
   }),
+  useEngineAccountsQuery: (id: string) => useQuery(accountsOptions(id)),
   useEngineAccountUsageQuery: (
     id: string,
     ref: string | null,
     _scope: unknown,
     enabled: boolean,
-  ) => {
-    const data = enabled ? state.usage[`${id}:${ref}`] : undefined;
-    return { data, isLoading: false, isError: enabled && data === undefined };
-  },
+  ) =>
+    useQuery({
+      queryKey: ['usage', id, ref],
+      queryFn: async () => {
+        if (state.usageFail) throw refusal(403);
+        return (
+          state.usage[`${id}:${ref}`] ?? {
+            status: 'unknown',
+            fetchedAt: '',
+            reason: 'No limit reported.',
+          }
+        );
+      },
+      enabled,
+      retry: false,
+    }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -159,18 +214,39 @@ const refused = {
 const openProvider = vi.fn();
 const addDetected = vi.fn();
 
-function renderPage(
+let client: QueryClient;
+
+async function renderPage(
   props: Partial<React.ComponentProps<typeof ProvidersPage>> = {},
 ) {
-  return render(
-    <ProvidersPage
-      detected={[]}
-      addDisabled={false}
-      onAddDetected={addDetected}
-      onOpenProvider={openProvider}
-      {...props}
-    />,
+  const view = render(
+    <QueryClientProvider client={client}>
+      <ProvidersPage
+        detected={[]}
+        addDisabled={false}
+        onAddDetected={addDetected}
+        onOpenProvider={openProvider}
+        {...props}
+      />
+    </QueryClientProvider>,
   );
+  // The reads are queries now: let the first round of them answer.
+  // Account allowances start only after the accounts answer, so settle in
+  // rounds until nothing is fetching and nothing new started.
+  for (let round = 0; round < 3; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  }
+  return view;
+}
+
+/** Every read runs again, as the SDK's own poll and a mutation's invalidation do. */
+async function refreshReads() {
+  await act(async () => {
+    await client.refetchQueries();
+  });
 }
 
 const group = (name: string) =>
@@ -181,6 +257,10 @@ const group = (name: string) =>
   );
 
 beforeEach(() => {
+  client = new QueryClient();
+  state.accountsFail = {};
+  state.usageFail = false;
+  state.recoveryFail = false;
   state.models = [];
   state.modelsError = null;
   state.engines = [];
@@ -205,9 +285,9 @@ describe('Providers: subscriptions', () => {
     ];
   }
 
-  test('says the engine owns the sign-in and lists the subscription with its engine', () => {
+  test('says the engine owns the sign-in and lists the subscription with its engine', async () => {
     signedInClaude();
-    renderPage();
+    await renderPage();
     const subscriptions = group('Subscriptions');
     expect(
       subscriptions.getByText(/The engine owns the sign-in; Station reads/),
@@ -219,11 +299,11 @@ describe('Providers: subscriptions', () => {
     expect(subscriptions.getByText('Signed in')).toBeTruthy();
   });
 
-  test('draws one bar per account and never adds the accounts together', () => {
+  test('draws one bar per account and never adds the accounts together', async () => {
     signedInClaude();
     state.usage['claude:personal'] = ok([week(38)]);
     state.usage['claude:work'] = ok([week(9)]);
-    renderPage();
+    await renderPage();
 
     const bars = screen.getAllByRole('meter');
     // Two accounts, two bars, each holding its own account's share.
@@ -235,21 +315,21 @@ describe('Providers: subscriptions', () => {
     expect(screen.queryByText(/153|76|combined|total/i)).toBeNull();
   });
 
-  test("an account's bar is its tightest window, whichever the provider lists first", () => {
+  test("an account's bar is its tightest window, whichever the provider lists first", async () => {
     signedInClaude();
     state.usage['claude:personal'] = ok([
       week(20),
       { id: 'five-hour', label: '5-hour limit', usedPercent: 90 },
     ]);
     state.usage['claude:work'] = ok([week(9)]);
-    renderPage();
+    await renderPage();
 
     const [first] = screen.getAllByRole('meter');
     expect(first?.getAttribute('value')).toBe('10');
     expect(first?.getAttribute('aria-label')).toBe('5-hour limit: 10% left');
   });
 
-  test('a signed-out account and an unreadable allowance show words, never a bar', () => {
+  test('a signed-out account and an unreadable allowance show words, never a bar', async () => {
     signedInClaude();
     state.accounts.claude = [
       { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
@@ -260,7 +340,7 @@ describe('Providers: subscriptions', () => {
       fetchedAt: '2026-11-30T10:00:00.000Z',
       reason: 'The provider did not answer.',
     };
-    renderPage();
+    await renderPage();
 
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
     expect(screen.getByText('Signed out')).toBeTruthy();
@@ -271,18 +351,18 @@ describe('Providers: subscriptions', () => {
     ).toBeTruthy();
   });
 
-  test('an engine whose sign-in Station could not verify is not listed as a subscription', () => {
+  test('an engine whose sign-in Station could not verify is not listed as a subscription', async () => {
     state.engines = [engine('claude', 'Claude Code', { prerequisites: [] })];
     state.accounts.claude = [
       { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
     ];
-    renderPage();
+    await renderPage();
 
     expect(screen.queryByText('Claude subscription')).toBeNull();
     expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
   });
 
-  test('says which engine uses it, or that nothing does', () => {
+  test('says which engine uses it, or that nothing does', async () => {
     state.engines = [
       engine('claude', 'Claude Code'),
       engine('codex', 'Codex', { enabled: false }),
@@ -293,16 +373,16 @@ describe('Providers: subscriptions', () => {
     state.accounts.codex = [
       { ref: null, label: 'Default', authState: 'authenticated' },
     ];
-    renderPage();
+    await renderPage();
 
     const subscriptions = group('Subscriptions');
     expect(subscriptions.getByText('Claude Code')).toBeTruthy();
     expect(subscriptions.getByText('None while Codex is off')).toBeTruthy();
   });
 
-  test('a subscription opens its engine page', () => {
+  test('a subscription opens its engine page', async () => {
     signedInClaude();
-    renderPage();
+    await renderPage();
     const link = screen.getByRole('link', { name: 'Claude subscription' });
     expect(link.getAttribute('href')).toBe('/customize/engines/claude');
     fireEvent.click(link);
@@ -320,29 +400,29 @@ describe('Providers: switching between accounts', () => {
     ];
   });
 
-  test('stays off when no record says it is on', () => {
-    renderPage();
+  test('stays off when no record says it is on', async () => {
+    await renderPage();
     expect(footer().textContent).toContain('if you turn that on');
     expect(
       screen.queryByText(/Station switches accounts when one runs out/),
     ).toBeNull();
   });
 
-  test('stays off when the record says off', () => {
+  test('stays off when the record says off', async () => {
     state.recovery.claude = { policy: { automatic: false } };
-    renderPage();
+    await renderPage();
     expect(
       screen.queryByText(/Station switches accounts when one runs out/),
     ).toBeNull();
   });
 
-  test('stays off for an engine whose record is silent, whatever another engine says', () => {
+  test('stays off for an engine whose record is silent, whatever another engine says', async () => {
     state.engines = [engine('claude', 'Claude Code'), engine('codex', 'Codex')];
     state.accounts.codex = [
       { ref: null, label: 'Default', authState: 'authenticated' },
     ];
     state.recovery.codex = { policy: { automatic: true } };
-    renderPage();
+    await renderPage();
 
     const claude = screen
       .getByRole('link', { name: 'Claude subscription' })
@@ -358,7 +438,7 @@ describe('Providers: switching between accounts', () => {
 });
 
 describe('Providers: keys and local models', () => {
-  test('says what each one is: one key, an address, or no key needed', () => {
+  test('says what each one is: one key, an address, or no key needed', async () => {
     state.models = [
       keyProvider(),
       keyProvider({
@@ -380,7 +460,7 @@ describe('Providers: keys and local models', () => {
         },
       }),
     ];
-    renderPage();
+    await renderPage();
 
     const keys = group('Keys and local models');
     expect(keys.getByText('1 key')).toBeTruthy();
@@ -392,7 +472,7 @@ describe('Providers: keys and local models', () => {
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
   });
 
-  test('tags Ollama as Local and a provider an engine connects through as Proxy', () => {
+  test('tags Ollama as Local and a provider an engine connects through as Proxy', async () => {
     state.engines = [
       engine('claude', 'Claude Code', {
         config: { proxyConnectionId: 'cliproxy' },
@@ -404,7 +484,7 @@ describe('Providers: keys and local models', () => {
       keyProvider({ id: 'ollama', type: 'ollama', name: 'Ollama', config: {} }),
       keyProvider({ id: 'plain', name: 'Plain key' }),
     ];
-    renderPage();
+    await renderPage();
 
     const rowOf = (name: string) =>
       screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
@@ -417,19 +497,19 @@ describe('Providers: keys and local models', () => {
     expect(within(rowOf('Plain key')).queryByText('Local')).toBeNull();
   });
 
-  test('names the search model as using Knowledge', () => {
+  test('names the search model as using Knowledge', async () => {
     state.models = [keyProvider({ id: 'embed', name: 'Embedder' })];
     state.searchModelId = 'embed';
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Station · Knowledge')).toBeTruthy();
   });
 
-  test('a provider that needs attention offers the fix as its action, not a way to go and look', () => {
+  test('a provider that needs attention offers the fix as its action, not a way to go and look', async () => {
     state.models = [
       keyProvider({ status: 'error', readinessEvidence: refused }),
       keyProvider({ id: 'ok', name: 'Fine' }),
     ];
-    renderPage();
+    await renderPage();
 
     const row = screen
       .getByRole('link', { name: 'Z.AI Coding Plan' })
@@ -448,9 +528,9 @@ describe('Providers: keys and local models', () => {
     expect(within(fine).getByText('Ready')).toBeTruthy();
   });
 
-  test('the whole row opens the provider', () => {
+  test('the whole row opens the provider', async () => {
     state.models = [keyProvider()];
-    renderPage();
+    await renderPage();
     const link = screen.getByRole('link', { name: 'Z.AI Coding Plan' });
     expect(link.getAttribute('href')).toBe('/customize/providers/zai');
     fireEvent.click(link);
@@ -465,12 +545,12 @@ describe('Providers: the words a row uses', () => {
     readinessEvidence: refused,
   };
 
-  test('a refused key reads Update key on the row; a keyless provider keeps Fix and test again', () => {
+  test('a refused key reads Update key on the row; a keyless provider keeps Fix and test again', async () => {
     state.models = [
       keyProvider({ status: 'error', readinessEvidence: refused }),
       keyProvider({ id: 'bare', name: 'Bare', ...keyless }),
     ];
-    renderPage();
+    await renderPage();
     expect(
       screen.getByRole('button', { name: 'Update key, Z.AI Coding Plan' }),
     ).toBeTruthy();
@@ -479,7 +559,7 @@ describe('Providers: the words a row uses', () => {
     ).toBeTruthy();
   });
 
-  test('a failed check is red, a retry in progress is amber, ready is green', () => {
+  test('a failed check is red, a retry in progress is amber, ready is green', async () => {
     const retrying = {
       ...refused,
       check: {
@@ -497,7 +577,7 @@ describe('Providers: the words a row uses', () => {
       }),
       keyProvider({ id: 'ok', name: 'Fine' }),
     ];
-    renderPage();
+    await renderPage();
     const pill = (name: string) =>
       (
         screen.getByRole('link', { name }).closest('.page-row') as HTMLElement
@@ -507,12 +587,12 @@ describe('Providers: the words a row uses', () => {
     expect(pill('Fine')).toContain('status-pill--positive');
   });
 
-  test('a chevron shows on a row without a fix, and never beside a fix button', () => {
+  test('a chevron shows on a row without a fix, and never beside a fix button', async () => {
     state.models = [
       keyProvider({ status: 'error', readinessEvidence: refused }),
       keyProvider({ id: 'ok', name: 'Fine' }),
     ];
-    renderPage();
+    await renderPage();
     const row = (name: string) =>
       screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
     expect(row('Fine').querySelector('.page-row__chevron')).not.toBeNull();
@@ -526,7 +606,7 @@ describe('Providers: the words a row uses', () => {
     ).toBeNull();
   });
 
-  test('says which proxy an engine connects through, or that it is a proxy when Station cannot name it', () => {
+  test('says which proxy an engine connects through, or that it is a proxy when Station cannot name it', async () => {
     state.engines = [
       engine('claude', 'Claude Code', {
         config: { proxyConnectionId: 'cliproxy' },
@@ -540,7 +620,7 @@ describe('Providers: the words a row uses', () => {
       { ref: null, label: 'Default', authState: 'authenticated' },
     ];
     state.models = [keyProvider({ id: 'cliproxy', name: 'CLIProxy' })];
-    renderPage();
+    await renderPage();
     expect(
       screen.getByText('None. Claude Code connects through CLIProxy.'),
     ).toBeTruthy();
@@ -549,9 +629,9 @@ describe('Providers: the words a row uses', () => {
     ).toBeTruthy();
   });
 
-  test('a viewer without permission is told so, not that Station cannot see the accounts', () => {
+  test('a viewer without permission is told so, not that Station cannot see the accounts', async () => {
     state.engines = [engine('claude', 'Claude Code')];
-    renderPage();
+    await renderPage();
     expect(
       screen.getByText(
         "You can't see these accounts. That needs permission to manage sign-ins.",
@@ -559,9 +639,9 @@ describe('Providers: the words a row uses', () => {
     ).toBeTruthy();
   });
 
-  test('group headings sit outside the panel that holds the rows', () => {
+  test('group headings sit outside the panel that holds the rows', async () => {
     state.models = [keyProvider()];
-    renderPage();
+    await renderPage();
     const heading = screen.getByRole('heading', {
       name: /^Keys and local models/,
     });
@@ -571,9 +651,186 @@ describe('Providers: the words a row uses', () => {
   });
 });
 
+describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
+  /** A Codex whose single auth cell reads "Proxy key", routed through CLIProxy. */
+  const proxied = () =>
+    engine('codex', 'Codex', {
+      config: { proxyConnectionId: 'cliproxy' },
+      prerequisites: [
+        { id: 'codex-auth', name: 'Proxy key', status: 'installed' },
+      ],
+    });
+
+  test('an engine that only routes through a saved proxy key is not listed as a subscription', async () => {
+    state.engines = [proxied()];
+    state.accounts.codex = [
+      { ref: null, label: 'Default account', authState: 'unauthenticated' },
+    ];
+    state.models = [keyProvider({ id: 'cliproxy', name: 'CLIProxy' })];
+    await renderPage();
+
+    expect(screen.queryByText('ChatGPT subscription')).toBeNull();
+    expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
+    // The proxy itself is still a provider, tagged and named as the route.
+    const row = screen
+      .getByRole('link', { name: 'CLIProxy' })
+      .closest('.page-row') as HTMLElement;
+    expect(within(row).getByText('Proxy')).toBeTruthy();
+    expect(within(row).getByText('Station · Codex')).toBeTruthy();
+  });
+
+  test('a proxied engine with a verified native account is a subscription, and names its proxy', async () => {
+    state.engines = [proxied()];
+    state.accounts.codex = [
+      { ref: null, label: 'Default account', authState: 'authenticated' },
+    ];
+    state.models = [keyProvider({ id: 'cliproxy', name: 'CLIProxy' })];
+    await renderPage();
+
+    expect(screen.getByText('ChatGPT subscription')).toBeTruthy();
+    expect(
+      screen.getByText('None. Codex connects through CLIProxy.'),
+    ).toBeTruthy();
+  });
+
+  test('a proxied engine whose accounts this person may not read is not listed', async () => {
+    state.engines = [proxied()];
+    state.accountsFail.codex = 403;
+    await renderPage();
+    expect(screen.queryByText('ChatGPT subscription')).toBeNull();
+  });
+});
+
+describe('Providers: a failed refresh shows the words, not the old data (review finding 2)', () => {
+  test('a refused allowance refresh removes the earlier bars', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    state.accounts.claude = [
+      { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
+      { ref: 'work', label: 'Work', authState: 'authenticated' },
+    ];
+    state.usage['claude:personal'] = ok([week(38)]);
+    state.usage['claude:work'] = ok([week(9)]);
+    await renderPage();
+    expect(screen.getAllByRole('meter')).toHaveLength(2);
+
+    state.usageFail = true;
+    await refreshReads();
+    await waitFor(() => expect(screen.queryAllByRole('meter')).toHaveLength(0));
+    expect(screen.getAllByText('Limits could not be loaded.')).toHaveLength(2);
+    expect(screen.queryByText('62% left')).toBeNull();
+  });
+
+  test('a refused recovery refresh turns the earlier "switches accounts" state off', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    state.accounts.claude = [
+      { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
+    ];
+    state.recovery.claude = { policy: { automatic: true } };
+    await renderPage();
+    expect(
+      screen.getByText(/Station switches accounts when one runs out/),
+    ).toBeTruthy();
+
+    state.recoveryFail = true;
+    await refreshReads();
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Station switches accounts when one runs out/),
+      ).toBeNull(),
+    );
+  });
+
+  test('a failed accounts refresh replaces the earlier account lines with words', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    state.accounts.claude = [
+      { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
+    ];
+    state.usage['claude:personal'] = ok([week(38)]);
+    await renderPage();
+    expect(screen.getAllByRole('meter')).toHaveLength(1);
+
+    state.accountsFail.claude = 500;
+    await refreshReads();
+    await waitFor(() => expect(screen.queryAllByRole('meter')).toHaveLength(0));
+    expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+  });
+});
+
+describe('Providers: account states (review finding 8)', () => {
+  test('an account whose sign-in could not be checked reads Status unavailable, never Signed out', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    state.accounts.claude = [
+      { ref: 'personal', label: 'Personal Max', authState: 'unknown' },
+    ];
+    await renderPage();
+    expect(screen.getByText('Status unavailable')).toBeTruthy();
+    expect(screen.queryByText('Signed out')).toBeNull();
+    expect(screen.queryAllByRole('meter')).toHaveLength(0);
+  });
+
+  test('a refused account read says permission; a service failure says the accounts could not be loaded', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    state.accountsFail.claude = 403;
+    const { unmount } = await renderPage();
+    expect(
+      screen.getByText(
+        "You can't see these accounts. That needs permission to manage sign-ins.",
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    client.clear();
+    state.accountsFail.claude = 500;
+    await renderPage();
+    expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText(/permission/)).toBeNull();
+  });
+});
+
+describe('Providers: the fix names the key only when the check uses it (review finding 5)', () => {
+  const failedBedrock = (config: Record<string, unknown>) =>
+    keyProvider({
+      id: 'bedrock',
+      type: 'bedrock',
+      name: 'Bedrock',
+      status: 'error',
+      config,
+      readinessEvidence: refused,
+    });
+
+  test('Bedrock on AWS credentials with a key left in its record says Fix and test again', async () => {
+    state.models = [
+      failedBedrock({ apiKeyConfigured: true }),
+      failedBedrock({ apiKeyConfigured: true, authMode: 'profile' }),
+    ].map((provider, index) => ({
+      ...provider,
+      id: `bedrock-${index}`,
+      name: `Bedrock ${index}`,
+    }));
+    await renderPage();
+    expect(
+      screen.getAllByRole('button', { name: /^Fix and test again, Bedrock/ }),
+    ).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Update key/ })).toBeNull();
+    expect(screen.getAllByText('AWS credentials')).toHaveLength(2);
+    expect(screen.queryByText('Unknown until the key works')).toBeNull();
+  });
+
+  test('Bedrock in API-key mode with a saved key still says Update key', async () => {
+    state.models = [
+      failedBedrock({ apiKeyConfigured: true, authMode: 'api-key' }),
+    ];
+    await renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Update key, Bedrock' }),
+    ).toBeTruthy();
+    expect(screen.getByText('1 key')).toBeTruthy();
+  });
+});
+
 describe('Providers: states', () => {
-  test('nothing yet: each group says so and offers the way in', () => {
-    renderPage();
+  test('nothing yet: each group says so and offers the way in', async () => {
+    await renderPage();
     expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
     expect(screen.getByText('Nothing added yet')).toBeTruthy();
     // The way in is the page header's Add provider; the empty group does not
@@ -584,10 +841,10 @@ describe('Providers: states', () => {
     ).toBe('/customize/engines');
   });
 
-  test('loading shows rows in place, not an empty message', () => {
+  test('loading shows rows in place, not an empty message', async () => {
     state.models = undefined;
     state.engines = undefined;
-    renderPage();
+    await renderPage();
     expect(
       screen.getByRole('status', { name: 'Loading subscriptions' }),
     ).toBeTruthy();
@@ -597,12 +854,12 @@ describe('Providers: states', () => {
     expect(screen.queryByText('Nothing added yet')).toBeNull();
   });
 
-  test('a failed read says so with a retry, and is not read as empty', () => {
+  test('a failed read says so with a retry, and is not read as empty', async () => {
     state.models = undefined;
     state.modelsError = new Error('unavailable');
     state.engines = undefined;
     state.enginesError = true;
-    renderPage();
+    await renderPage();
 
     expect(screen.queryByText('Nothing added yet')).toBeNull();
     const retries = screen.getAllByRole('button', { name: 'Retry' });
@@ -612,7 +869,7 @@ describe('Providers: states', () => {
     expect(refetchEngines).toHaveBeenCalledTimes(1);
   });
 
-  test('a detected local server can be added in one step, but not while a save is running', () => {
+  test('a detected local server can be added in one step, but not while a save is running', async () => {
     const detected = [
       {
         type: 'ollama',
@@ -621,13 +878,13 @@ describe('Providers: states', () => {
         detail: 'A local Ollama server is reachable right now.',
       },
     ];
-    const { unmount } = renderPage({ detected });
+    const { unmount } = await renderPage({ detected });
     fireEvent.click(screen.getByRole('button', { name: 'Add Ollama' }));
     expect(addDetected).toHaveBeenCalledWith(detected[0]);
     unmount();
 
     addDetected.mockReset();
-    renderPage({ detected, addDisabled: true });
+    await renderPage({ detected, addDisabled: true });
     const button = screen.getByRole('button', { name: 'Add Ollama' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);

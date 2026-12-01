@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
 import type { ProviderConnection, ProviderTypeOption } from './types';
+import { savedKeyIsUsed } from './utils';
 
 /**
  * The provider catalog is the one source of truth for provider choices and
@@ -726,7 +727,7 @@ export function modelCatalogInput(
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }
       : {}),
-    ...(connection.config.apiKeyConfigured === true ? { holdsKey: true } : {}),
+    ...(savedKeyIsUsed(connection) ? { holdsKey: true } : {}),
     setup: null,
     href: '',
   };

@@ -280,6 +280,12 @@
 .page-row--linked .page-row__aside {
   position: relative;
   z-index: 1;
+  /* The aside's status and empty space are decoration over the stretched link:
+     a tap there opens the row. Only a real control keeps its own pointer. */
+  pointer-events: none;
+}
+.page-row--linked .page-row__control {
+  pointer-events: auto;
 }
 .page-row__chevron {
   display: inline-flex;
