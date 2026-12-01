@@ -178,14 +178,17 @@ describe('classifyInstallFailure', () => {
     });
 
     test('output past the bound is cut at a line, not inside one', () => {
-      const diagnostic = 'sh: 1: npm: not found\n';
-      // The cut lands inside the first line of what is left, so what remains
-      // of that line is not read as a diagnostic of its own.
-      const clipped = `${diagnostic.slice(3)}${'x\n'.repeat(40_000)}`;
-      expect(clipped.length).toBeGreaterThan(64 * 1024);
-      expect(classifyInstallFailure({ exitCode: 3, output: clipped })).toEqual({
-        kind: 'stopped',
-        exitCode: 3,
+      // The bound lands exactly on the text of a diagnostic whose front, the
+      // "logged: " before it, falls outside. What is left looks whole but is
+      // not: the line it belongs to began earlier.
+      const bound = 64 * 1024;
+      const whole = 'sh: 1: npm: not found\nnpm error code EACCES\n';
+      const output = `logged: ${whole}${'x\n'.repeat((bound - whole.length) / 2)}`;
+      expect(output.length).toBe(bound + 'logged: '.length);
+      // Past the bound the first line is dropped, so the "diagnostic" is not read.
+      expect(classifyInstallFailure({ exitCode: 1, output })).toEqual({
+        kind: 'permissions',
+        exitCode: 1,
       });
     });
   });
