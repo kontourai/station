@@ -876,7 +876,11 @@ if those background checks exhaust without settling. Desktop controls and delive
 the command preview, with technical details in a disclosure. A failed status
 read keeps the decision locked and does not resend it.
 While delivery is unconfirmed, all further decisions remain locked regardless
-of their decision or grant scope until inspection settles the uncertainty.
+of their decision or grant scope until inspection settles the uncertainty. An
+approval toast whose decision is unconfirmed therefore offers Check status
+rather than its decisions again: it offers the request again only once
+inspection finds it open and answerable, says so when it is resolved, and
+keeps Check status while the state is still unknown.
 The shared state retains the chosen server scope while delivery is unconfirmed
 and after inspection finds the request settled; that settled result sends no
 additional decision and does not establish which grant the server recorded.
