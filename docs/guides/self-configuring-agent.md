@@ -56,7 +56,8 @@ switch is on.
 ## Visual replies
 
 Attach `station-control` and select `html_preview` and `html_render` to let an
-Agent preview and publish a self-contained HTML reply in its own conversation.
+Agent inspect a static PNG with `html_preview` and publish a clickable page in
+its own conversation with `html_render`.
 A session whose network Station restricts is not given them: they run in
 Station's Chromium, outside its sandbox.
 This works through the existing Claude, Codex and ACP MCP passthroughs when the

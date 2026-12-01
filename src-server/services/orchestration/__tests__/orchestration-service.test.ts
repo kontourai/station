@@ -2538,13 +2538,34 @@ describe('OrchestrationService', () => {
   });
 
   // #5739: the attention list reads every Session's Flow binding on each
-  // poll. The binding is one event, so the read must not replay the Session.
-  test('reads a Flow run binding without replaying the whole Session', async () => {
+  // poll. The binding is one event, so the read must neither replay the
+  // Session nor build its summary, and must still refuse an unreadable one.
+  test('reads a Flow run binding without replaying or summarising the Session', async () => {
     const threadId = 'flow-binding-read-5739';
     await service.dispatch({
       type: 'startSession',
       input: { threadId, provider: 'claude' },
     });
+    // The first event carrying `metadata.userId` names the owner.
+    eventStore.appendEvent({
+      eventId: 'evt-5739-configured',
+      provider: 'claude',
+      threadId,
+      sessionId: threadId,
+      method: 'session.configured',
+      metadata: { userId: 'owner-user' },
+      createdAt: new Date().toISOString(),
+    } as never);
+    const owner = sessionReadAuthorityFromRequest(
+      'owner-user',
+      undefined,
+      undefined,
+    );
+    const other = sessionReadAuthorityFromRequest(
+      'other-user',
+      undefined,
+      undefined,
+    );
     for (const [index, runId] of ['run-old', 'run-current'].entries()) {
       eventStore.appendEvent({
         eventId: `evt-5739-flow-${index}`,
@@ -2574,14 +2595,27 @@ describe('OrchestrationService', () => {
       manifest: { evidence: [] },
     } as never);
     const listEvents = vi.spyOn(eventStore, 'listEvents');
+    const ownedWork = vi.spyOn(eventStore, 'ownedSessionActivities');
 
-    await expect(service.readSessionFlowRun(threadId)).resolves.toMatchObject({
+    await expect(
+      service.readSessionFlowRun(threadId, owner),
+    ).resolves.toMatchObject({
       runId: 'run-current',
       definitionId: 'test-flow',
       cwd: '/workspace/flow',
     });
     expect(getRun).toHaveBeenCalledWith('/workspace/flow', 'run-current');
     expect(listEvents).not.toHaveBeenCalledWith(threadId);
+    expect(ownedWork).not.toHaveBeenCalled();
+
+    // Same readability rule as the full read: a reader the Session refuses
+    // learns nothing, and no Flow run is opened for it.
+    getRun.mockClear();
+    await expect(service.readSession(threadId, other)).resolves.toBeNull();
+    await expect(
+      service.readSessionFlowRun(threadId, other),
+    ).resolves.toBeNull();
+    expect(getRun).not.toHaveBeenCalled();
   });
 
   /**
