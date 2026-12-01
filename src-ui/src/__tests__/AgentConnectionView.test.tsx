@@ -1701,9 +1701,9 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByText('Not listed while this engine is off.'),
     ).toBeTruthy();
-    // The Continuity line's own "Not reported" is a different field.
-    for (const old of ['No model catalog', 'No models reported.'])
-      expect(screen.queryByText(old)).toBeNull();
+    // Station's own engine row has no catalogue and says so; Codex's row does not.
+    expect(screen.getAllByText('No model catalog')).toHaveLength(1);
+    expect(screen.queryByText('No models reported.')).toBeNull();
   });
 
   test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {
