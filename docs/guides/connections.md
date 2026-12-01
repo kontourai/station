@@ -880,7 +880,10 @@ newer profile fields may still require an updated reader.
   connect through carries a **Proxy** tag. Each row also says which models it offers and what
   uses it (Station, an engine connected through it, or Knowledge's search). A provider that
   needs attention shows the fix as its action, for example **Update key** when the provider
-  refused the saved key.
+  refused the saved key (the Customize landing card says the same), and a failed or unreachable
+  provider's status reads in red. A row with no fix shows a chevron on a computer; a phone taps the
+  whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
+  cannot manage sign-ins is told they can't see the accounts.
 
 Station only switches an engine to another account if you turn that on for that engine. It is
 off until then, and the Providers page says "switches accounts when one runs out" only on a
