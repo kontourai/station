@@ -16913,10 +16913,6 @@ export class EventStore {
             FROM owned`)
               .all(...chunk),
           );
-        const facts = readCascadeSessionFacts(
-          this.db,
-          relations.map((row) => row.child_id),
-        );
         const childIds = [
           ...new Set(
             relations
@@ -16924,6 +16920,10 @@ export class EventStore {
               .map((row) => row.child_id),
           ),
         ];
+        // Only children's facts are read below. Every root heads its own
+        // relation set, so asking for every relation's facts scanned each
+        // listed Session's events on every list read (#4992).
+        const facts = readCascadeSessionFacts(this.db, childIds);
         const starting = new Set(
           relations.filter((row) => row.starting).map((row) => row.child_id),
         );
