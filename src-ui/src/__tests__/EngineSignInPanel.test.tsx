@@ -88,13 +88,13 @@ function serve(
   return calls;
 }
 
-function renderPanel() {
+function renderPanel(props: { autoCheck?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <EngineSignInPanel connectionId="pi" />
+      <EngineSignInPanel connectionId="pi" {...props} />
     </QueryClientProvider>,
   );
 }
@@ -276,6 +276,41 @@ test('an unread engine is checked once, and a signed-in status says where it cam
   renderPanel();
   expect(await screen.findByText('Signed in')).toBeTruthy();
   expect(screen.getByText(/pi's own status check said so/)).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+});
+
+test('an engine that is turned off or not added is never checked on mount, and "Check again" still checks it', async () => {
+  const calls = serve(
+    {
+      ...baseView,
+      methods: undefined,
+      methodsObservedAt: undefined,
+    },
+    (call) =>
+      call.path.endsWith('/sign-in/check')
+        ? {
+            view: {
+              ...baseView,
+              status: {
+                state: 'authenticated',
+                source: 'status-command',
+                observedAt: '2026-10-21T10:00:00.000Z',
+                checkable: true,
+              },
+            },
+          }
+        : undefined,
+  );
+  renderPanel({ autoCheck: false });
+  expect(await screen.findByText('Sign-in')).toBeTruthy();
+  // The mount effect has had its chance: nothing was posted.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await waitFor(() =>
     expect(
       calls.filter((call) => call.path.endsWith('/sign-in/check')),

@@ -922,6 +922,55 @@ describe('ConnectionService', () => {
     });
   });
 
+  test('reading credential recovery does not inspect the engine, on or off', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({ models: [] }));
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+    };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+    for (const enabled of [true, false]) {
+      await serviceWith(enabled).getCredentialRecovery('codex');
+    }
+    // The route that asks has already resolved the connection; this read adds
+    // no second inspection (no check, no catalogue) of a turned-on engine.
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(listModelCatalog).not.toHaveBeenCalled();
+  });
+
   test('saving a connection turned off starts its engine for nothing, before or after the save', async () => {
     const prerequisiteCalls: Array<Record<string, unknown> | undefined> = [];
     const listModelCatalog = vi.fn(async () => ({

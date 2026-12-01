@@ -226,10 +226,17 @@ function CredentialField({
 export function EngineSignInPanel({
   connectionId,
   onSignedIn,
+  autoCheck = true,
 }: {
   connectionId: string;
   /** After a sign-in finishes, e.g. to check the engine again. */
   onSignedIn?: () => void;
+  /**
+   * Read the engine's sign-in methods on open when none are known. A check
+   * runs the engine's program, so a caller showing an engine that is turned
+   * off passes `false`: only the person's "Check again" runs it then.
+   */
+  autoCheck?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   if (!scope) return null;
@@ -239,6 +246,7 @@ export function EngineSignInPanel({
       connectionId={connectionId}
       scope={scope}
       onSignedIn={onSignedIn}
+      autoCheck={autoCheck}
     />
   );
 }
@@ -247,10 +255,12 @@ function ScopedEngineSignInPanel({
   connectionId,
   scope,
   onSignedIn,
+  autoCheck,
 }: {
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onSignedIn?: () => void;
+  autoCheck: boolean;
 }) {
   const presentation = useDevicePresentation();
   const { navigate } = useNavigationActions();
@@ -265,11 +275,13 @@ function ScopedEngineSignInPanel({
   const signIn = useEngineSignInMutation(connectionId, scope);
   const credential = useEngineCredentialMutation(connectionId, scope);
 
-  // Read the engine's sign-in methods once if this Station has not yet.
+  // Read the engine's sign-in methods once if this Station has not yet, for a
+  // caller that allows it (see `autoCheck`).
   const autoChecked = useRef(false);
   useEffect(() => {
     if (
       autoChecked.current ||
+      !autoCheck ||
       !view.data ||
       view.data.methods ||
       view.data.methodsError ||
@@ -279,7 +291,7 @@ function ScopedEngineSignInPanel({
       return;
     autoChecked.current = true;
     check.mutate();
-  }, [view.data, check]);
+  }, [view.data, check, autoCheck]);
 
   // A finished sign-in changes the status; read it again once.
   const current = attempt.data ?? null;

@@ -281,6 +281,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
+import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
 import {
   isSupervisedEnvironment,
@@ -4704,7 +4705,17 @@ export function configureRuntimeRoutes(
       context.configLoader,
       async () => {
         const acpConfig = await context.configLoader.loadACPConfig();
-        await context.acpBridge.startAll(acpConfig.connections);
+        const registry = await loadOrCreateAgentRegistry(context.configLoader);
+        await context.acpBridge.startAll(
+          admitBackgroundACPConnections(acpConfig.connections, {
+            registeredIds: new Set(
+              registry.engineConnections.map(({ id }) => String(id)),
+            ),
+            acpSwitchOn:
+              (await context.configLoader.loadAppConfig()).agentConnections?.acp
+                ?.enabled !== false,
+          }),
+        );
       },
       context.reloadSkillsAndAgents,
       context.skillService,

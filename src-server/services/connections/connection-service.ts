@@ -2461,7 +2461,15 @@ export class ConnectionService {
   async getCredentialRecovery(
     connectionId: string,
   ): Promise<CredentialRecoveryGroupProjection> {
-    const connection = await this.getConnection(connectionId);
+    // Only its kind is read: that does not need an inspection, which
+    // would run the engine's checks a second time for a caller that already
+    // resolved the connection.
+    const connection = await this.getConnection(connectionId, {
+      includePrerequisites: false,
+      includeModelCatalog: false,
+      includeCommands: false,
+    });
+
     if (connection?.kind !== 'agent') {
       throw new Error(`Agent connection '${connectionId}' not found`);
     }

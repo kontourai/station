@@ -73,7 +73,10 @@ export async function runACPManagerProbes({
   if (sessions.size > 0) return;
 
   const nowMs = now();
-  const dueEntries = Array.from(probes.entries()).filter(([, probe]) => {
+  const dueEntries = Array.from(probes.entries()).filter(([id, probe]) => {
+    // A probe whose connection was turned off since it was added is retired,
+    // not run: probing starts the engine's program.
+    if (configs?.get(id)?.enabled === false) return false;
     const lastProbeAt = probe.lastProbeAt ?? 0;
     return lastProbeAt === 0 || nowMs - lastProbeAt >= staleAfterMs;
   });
