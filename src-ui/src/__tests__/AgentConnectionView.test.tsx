@@ -1647,6 +1647,64 @@ describe('AgentConnectionView', () => {
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
   });
 
+  // Opening a turned-off engine's page runs nothing: the sign-in panel there
+  // does not check on its own (a check starts the engine's program).
+  test('opening a turned-off, registered command engine posts no sign-in check', async () => {
+    const posted: string[] = [];
+    const reply = (data: unknown) =>
+      new Response(JSON.stringify({ success: true, data }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    setClientCredentialResolver(() => ({
+      origin: operatorScope.apiBase,
+      requestAuthority: operatorScope,
+      transport: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if ((init?.method ?? 'GET') === 'POST') posted.push(path);
+        if (path === '/api/feature-previews') return reply([]);
+        if (path.endsWith('/sign-in/attempt')) return reply(null);
+        if (path.endsWith('/sign-in'))
+          return reply({
+            connectionId: 'opencode',
+            engineName: 'OpenCode',
+            // What the server answers for a connection that is off: no
+            // methods and no error, because nothing was run.
+            status: { state: 'unknown', source: 'none', checkable: true },
+            credentials: [],
+            allowed: { signIn: true, terminal: false },
+          });
+        return reply([]);
+      },
+    }));
+    acpBridgeConnections = [
+      { id: 'opencode', name: 'OpenCode', enabled: false },
+    ];
+    connectionQueryData = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: false,
+      status: 'disabled',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'configured', detected: true, configured: true },
+    };
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posted.filter((path) => path.endsWith('/sign-in/check'))).toEqual(
+      [],
+    );
+  });
+
   // A Ready engine has one check action. Retry check is the repair for a
   // failed check; beside Check connection it was a second button for the
   // same question.
