@@ -477,10 +477,13 @@ describe('the authority table routes are the routes the tools call', () => {
           name: 'list_conversations',
           arguments: { agent: 'inbox-test', inboxState },
         });
+        // More exists but no cursor reaches it: the result says so rather
+        // than letting the filtered page pass for the whole inbox.
         expect(JSON.parse(response.result.content[0].text)).toEqual({
           success: true,
           data: [{ id }],
           hasMore: true,
+          notice: expect.stringContaining('listing is incomplete'),
         });
       }
     } finally {

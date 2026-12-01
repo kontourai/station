@@ -43,6 +43,16 @@ function controlApiBase(): string {
   return resolveControlApiBase();
 }
 
+/**
+ * Personal history on a local Station serves one compatibility page of the
+ * most recent conversations and refuses a cursor, so `hasMore` without
+ * `nextCursor` means older conversations exist that this listing cannot
+ * reach. Said in the result, so an agent sweeping the inbox does not take
+ * the page for the whole inbox.
+ */
+const LIST_CONVERSATIONS_UNPAGED_NOTICE =
+  'This page holds only the most recent conversations, and this Station offers no cursor for older ones, so the listing is incomplete. list_project_activity pages every Session in your Project; read one with read_conversation to judge it.';
+
 export function buildAgentPayload(params: {
   name?: string;
   slug?: string;
@@ -243,7 +253,11 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         success: true,
         data: items,
         hasMore: page.data.hasMore,
-        ...(page.data.nextCursor ? { nextCursor: page.data.nextCursor } : {}),
+        ...(page.data.nextCursor
+          ? { nextCursor: page.data.nextCursor }
+          : page.data.hasMore
+            ? { notice: LIST_CONVERSATIONS_UNPAGED_NOTICE }
+            : {}),
       });
     },
   );
@@ -306,6 +320,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .describe(
           'Start at this message: the messageId of a search_sessions hit. Not with cursor.',
         ),
+      from: z
+        .enum(['start', 'end'])
+        .optional()
+        .describe("'end': newest page first"),
       limit: z
         .number()
         .int()
@@ -316,7 +334,14 @@ export function registerAgentTools(server: StationControlToolRegistry) {
           `Messages per page, 1 to ${READ_CONVERSATION_MAX_LIMIT} (default ${READ_CONVERSATION_DEFAULT_LIMIT})`,
         ),
     },
-    async ({ conversationId, sessionId, cursor, aroundMessageId, limit }) => {
+    async ({
+      conversationId,
+      sessionId,
+      cursor,
+      aroundMessageId,
+      from,
+      limit,
+    }) => {
       const id = conversationId ?? sessionId;
       if (!id || (conversationId !== undefined && sessionId !== undefined))
         return jsonToolResult({
@@ -328,6 +353,7 @@ export function registerAgentTools(server: StationControlToolRegistry) {
       if (cursor !== undefined) query.set('cursor', cursor);
       if (aroundMessageId !== undefined)
         query.set('aroundMessageId', aroundMessageId);
+      if (from !== undefined) query.set('from', from);
       if (limit !== undefined) query.set('limit', String(limit));
       const search = query.size > 0 ? `?${query.toString()}` : '';
       return jsonToolResult(
