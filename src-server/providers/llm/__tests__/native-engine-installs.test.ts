@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { classifyInstallFailure } from '../../../services/engines/install-failure.js';
 import {
@@ -107,6 +107,7 @@ esac`,
 function which(name: string): string | undefined {
   const found = spawnSync('sh', ['-c', `command -v ${name}`], {
     encoding: 'utf8',
+    windowsHide: true,
   });
   return found.status === 0 ? found.stdout.trim() : undefined;
 }
@@ -142,6 +143,7 @@ describe.skipIf(!haveTools)(
         env: { PATH: path },
         encoding: 'utf8',
         timeout: 30_000,
+        windowsHide: true,
       }).status;
     }
 

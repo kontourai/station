@@ -16,10 +16,7 @@ import {
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
 import { readNpmPrefix } from '../../providers/auth/npm-prefix.js';
-import {
-  NATIVE_ENGINE_INSTALLS,
-  nativeEngineInstall,
-} from '../../providers/llm/native-engine-installs.js';
+import { NATIVE_ENGINE_INSTALLS } from '../../providers/llm/native-engine-installs.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
