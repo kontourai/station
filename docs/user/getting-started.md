@@ -822,8 +822,8 @@ account is read once more just before the chat starts, and the first send itself
 carries the account you signed in to, so a saved account that became the one chats
 run on, or a sign-in kept somewhere else, stops the send even if it changes after
 that read. The
-default for new chats is set only once the message has actually been started on
-that engine; if it was not, the default stays as it was. If another sign-in is already running for the engine, the sheet says
+default for new chats is set only once Station has accepted the message on that
+engine; if it refused it, or it was not started, the default stays as it was. If another sign-in is already running for the engine, the sheet says
 so and leaves it alone. Closing the sheet, however it closes, stops the
 sign-in it started. For Claude Code the sheet also asks for the code Claude's
 sign-in page shows after you approve: paste it in the masked field and choose
@@ -831,7 +831,10 @@ sign-in page shows after you approve: paste it in the masked field and choose
 and is never kept with your message. A connection that keeps its sign-in in a
 folder of its own (including a separate credential store) is not signed in from here, and the sheet says so, and how to
 sign in the way that connection was set up, instead of offering a command that
-would sign in another account. A device that may not sign engines in is told so
+would sign in another account. One that goes through a saved proxy, or whose custom
+settings give the engine a key of its own, is not signed in from here either, because its
+chats do not use the engine's own sign-in; the sheet says which and points to **Your
+account** under **Connect through**. A device that may not sign engines in is told so
 in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
