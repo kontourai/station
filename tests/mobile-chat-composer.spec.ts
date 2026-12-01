@@ -5508,7 +5508,7 @@ for (const width of [320, 431]) {
 // line and the draft. The controls row used to paint over the draft (0px
 // visible at 375x667). The draft keeps a two-line floor and nothing overlaps
 // it; the banner and the transcript give way instead.
-test('a refused send keeps a two-line draft clear of every row in a 375x667 half dock', async ({
+test('a refused send keeps a two-line draft clear of every row in a 375x667 half dock above the keyboard', async ({
   page,
 }, testInfo) => {
   test.setTimeout(45_000);
@@ -5554,10 +5554,11 @@ test('a refused send keeps a two-line draft clear of every row in a 375x667 half
   // with no visible reason would read as a dead button. (`getByText` also
   // matches the hidden transcript copy, hence the visibility assertion.)
   const failureLine = page.locator('.chat-input__send-failure');
-  await expect(failureLine).toBeVisible();
   await expect(failureLine).toHaveText(
     "This engine can't take these attachments",
   );
+  await setVisualViewport(page, 465);
+  await expect(failureLine).toBeVisible();
   await expect(page.locator('.chat-messages')).toBeHidden();
   await expect(page.locator('.chat-input__attachment-error')).toHaveCount(0);
   await expect(page.locator('.chat-input__attachment-notice')).toHaveCount(0);
@@ -5625,7 +5626,11 @@ test('a refused send keeps a two-line draft clear of every row in a 375x667 half
         debug,
         visibleContent: box.height - chrome,
         twoLines: 2 * line,
-        inViewport: box.top >= 0 && box.bottom <= innerHeight,
+        inViewport:
+          box.top >= (window.visualViewport?.offsetTop ?? 0) &&
+          box.bottom <=
+            (window.visualViewport?.offsetTop ?? 0) +
+              (window.visualViewport?.height ?? innerHeight),
         overlapping: others
           .filter((other) => other.overlaps)
           .map((o) => o.name),

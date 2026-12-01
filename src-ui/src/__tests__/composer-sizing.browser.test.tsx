@@ -356,6 +356,38 @@ test('typing and viewport ticks resize a long draft without replacing the dock r
       expect(await reservation()).toBeGreaterThan(0);
     }
     expect(await disconnects()).toBe(initial);
+    const minimum = () =>
+      draft.evaluate((node) => Number.parseFloat(node.style.minHeight));
+    const naturalMinimum = await minimum();
+    const body = page.locator('.chat-dock__body');
+    await body.evaluate((node) => {
+      node.style.flex = 'none';
+      node.style.height = '80px';
+    });
+    expect(await body.evaluate((node) => node.clientHeight)).toBe(80);
+    await expect.poll(minimum).toBeLessThan(naturalMinimum);
+    const grantedMinimum = await minimum();
+    await draft.press('End');
+    await draft.pressSequentially('typing');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await minimum()).toBe(grantedMinimum);
+    const draftBox = (await draft.boundingBox())!;
+    const controlsBox = (await page
+      .locator('.chat-controls-row')
+      .boundingBox())!;
+    expect(draftBox.y + draftBox.height).toBeLessThanOrEqual(
+      controlsBox.y + 0.5,
+    );
+    await body.evaluate((node) => {
+      node.style.flex = '';
+      node.style.height = '600px';
+    });
+    await expect.poll(minimum).toBe(naturalMinimum);
   } finally {
     await browser.close();
   }
