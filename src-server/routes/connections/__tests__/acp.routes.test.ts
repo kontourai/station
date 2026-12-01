@@ -192,16 +192,23 @@ describe('ACP Routes', () => {
     expect(body.data.connected).toBe(false);
   });
 
-  test('guided setup refuses a disabled preview or unsupported host before reading configuration', async () => {
+  test('guided setup refuses an unsupported host before reading configuration, and a personal one needs no preview', async () => {
     const ctx = createMockRuntimeContext();
-    for (const options of [{ personalHost: false }, { personalHost: true }]) {
-      const response = await asOperator(
-        createACPRoutes(ctx as any, options),
-      ).request('/setup');
-      expect(response.status).toBe(404);
-      expect(await json(response)).toMatchObject({ success: false });
-    }
+    const refused = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: false }),
+    ).request('/setup');
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toMatchObject({
+      success: false,
+      code: 'engine_setup_unavailable',
+    });
     expect(ctx.configLoader.loadACPConfig).not.toHaveBeenCalled();
+    // A personal host answers the owner with no preview to turn on.
+    const personal = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: true }),
+    ).request('/setup');
+    expect(personal.status).toBe(200);
+    expect(await json(personal)).not.toHaveProperty('previewId');
     expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
   });
 
@@ -229,7 +236,6 @@ describe('ACP Routes', () => {
         '/',
         createACPRoutes(ctx as any, {
           personalHost: true,
-          engineSetupPreview: { select: (branches) => branches.enabled() },
         }),
       );
       const response = await app.request('/setup');
@@ -296,7 +302,6 @@ describe('ACP Routes', () => {
     const response = await asOperator(
       createACPRoutes(ctx as any, {
         personalHost: true,
-        engineSetupPreview: { select: (branches) => branches.enabled() },
       }),
     ).request('/setup');
     const result = await json(response);
@@ -370,7 +375,6 @@ describe('ACP Routes', () => {
     const response = await asOperator(
       createACPRoutes(ctx as any, {
         personalHost: true,
-        engineSetupPreview: { select: (branches) => branches.enabled() },
       }),
     ).request('/setup');
     expect(response.status).toBe(200);

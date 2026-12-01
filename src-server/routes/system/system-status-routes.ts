@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
 import type {
   EngineConnectionId,
   EngineId,
@@ -26,12 +27,14 @@ import {
 } from '../../providers/adapter-identity.js';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import { checkBedrockCredentials } from '../../providers/llm/bedrock.js';
+import { nativeEngineInstall } from '../../providers/llm/native-engine-installs.js';
 import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import {
   onboardingRecommendations,
   systemOps,
@@ -459,6 +462,24 @@ export async function resolveExternalEngineReadiness(
               prerequisite.id.endsWith('-auth') &&
               prerequisite.status === 'missing',
           );
+          // An install is offered only on a positive miss: a completed lookup
+          // found no program (a failed or refused one is `error`, never
+          // `missing`), the engine is not disabled (returned above) and the
+          // managed policy lets it run.
+          const install =
+            !detected &&
+            !cannotVerify &&
+            adapterReadiness.prerequisites.some(
+              (prerequisite) =>
+                prerequisite.id.endsWith('-cli') &&
+                prerequisite.status === 'missing',
+            ) &&
+            engineAllowedByManagedPolicy(engineId)
+              ? installRecipeForPlatform(
+                  nativeEngineInstall(engineId)?.install,
+                  process.platform,
+                )
+              : undefined;
           return {
             engineId,
             name,
@@ -466,6 +487,7 @@ export async function resolveExternalEngineReadiness(
             detected,
             ready: false,
             source: null,
+            ...(install ? { install } : {}),
             reason: cannotVerify
               ? 'cannot_verify'
               : completedCliError

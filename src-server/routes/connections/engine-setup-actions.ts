@@ -1,8 +1,12 @@
 import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
+import {
+  type ACPEngineInstallRecipe,
+  type EngineInstallOutputState,
+  installRecipeForPlatform,
+} from '@kontourai/station-contracts/acp';
 import { BUILTIN_STATION_AGENT_MCP_SERVER_IDS } from '@kontourai/station-contracts/agent';
-import { terminalScopeAllows } from '@kontourai/station-contracts/terminal-transport';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { findEngineAgent } from '../../domain/agent-registry.js';
@@ -11,6 +15,11 @@ import {
   findCliBinaryAsync,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import { readNpmPrefix } from '../../providers/auth/npm-prefix.js';
+import {
+  NATIVE_ENGINE_INSTALLS,
+  nativeEngineInstall,
+} from '../../providers/llm/native-engine-installs.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
@@ -19,6 +28,7 @@ import {
 } from '../../security/coding-authority.js';
 import {
   assertEngineAllowedByManagedPolicy,
+  isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
@@ -28,8 +38,11 @@ import {
   namesSameExecutable,
 } from '../../services/acp/acp-engine-descriptors.js';
 import { classifyInstallFailure } from '../../services/engines/install-failure.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import type { TerminalSessions } from '../../services/terminal/terminal-sessions.js';
+import { buildInstallerEnvironment } from '../../services/engines/installer-environment.js';
+import {
+  ENGINE_INSTALL_PROJECT_ID,
+  type TerminalSessions,
+} from '../../services/terminal/terminal-sessions.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import {
   captureConfigurationMutation,
@@ -43,33 +56,41 @@ const installRequest = z
   })
   .strict();
 const installScope = (id: string) => ({
-  projectId: '.engine-install',
+  projectId: ENGINE_INSTALL_PROJECT_ID,
   bindingKey: `install:${id}`,
 });
+
+/** The refusal code for anyone who is not the Station operator. */
+const OPERATOR_ONLY_CODE = 'operator_only';
 
 /** How much of an installer's end is read to say why it stopped. */
 const INSTALLER_TAIL_RECORDS = 256;
 const INSTALLER_TAIL_BYTES = 512 * 1024;
+const NPM_GLOBAL_INSTALL = /(?:^|[\s;&|(])npm(?:\.cmd)?\s+(?:i|install)\s+-g\b/;
 
 type InstallerRecord = Awaited<
   ReturnType<TerminalSessions<Request>['list']>
 >[number];
 
 /**
- * Why the latest installer ended badly, or nothing while it runs or when it
- * succeeded. The output is read from the end of the terminal's journal; an
- * unreadable journal still says the installer stopped, with its exit code.
+ * What the installer printed that Station still holds, and why it ended badly
+ * when it did. The text is read from the end of the terminal's journal. A
+ * journal that starts after record 1 has lost its beginning; an unreadable one
+ * has lost it all, and an installer that ended badly still says so with its
+ * exit code.
  */
-async function installFailure(
+async function readInstallerOutput(
   terminals: TerminalSessions<Request>,
   record: InstallerRecord,
 ) {
-  if (record.status === 'starting' || record.status === 'running') return;
-  if (record.status === 'exited' && record.exitCode === 0) return;
+  if (record.status === 'starting' || record.status === 'running') return {};
+  const ended =
+    record.status === 'exited' && record.exitCode === 0 ? 'succeeded' : 'bad';
   let output = '';
   // Whether the text starts where the installer's output did. A tail of it
   // may begin in the middle of a line.
   let complete = true;
+  let kept: EngineInstallOutputState = 'complete';
   try {
     const scope = {
       projectId: record.projectId,
@@ -81,22 +102,32 @@ async function installFailure(
       0,
       2048,
     );
-    const tail = await terminals.readInternal(
-      scope,
-      record.terminalId,
-      Math.max(0, head.journal.lastSeq - INSTALLER_TAIL_RECORDS),
-      INSTALLER_TAIL_BYTES,
-    );
-    output = tail.journal.records.map((entry) => entry.data).join('');
-    complete = (tail.journal.records[0]?.seq ?? 1) === 1;
+    if (head.journal.firstSeq > 1 || head.journal.reset) kept = 'truncated';
+    if (ended === 'bad') {
+      const tail = await terminals.readInternal(
+        scope,
+        record.terminalId,
+        Math.max(0, head.journal.lastSeq - INSTALLER_TAIL_RECORDS),
+        INSTALLER_TAIL_BYTES,
+      );
+      output = tail.journal.records.map((entry) => entry.data).join('');
+      complete = (tail.journal.records[0]?.seq ?? 1) === 1;
+    }
   } catch {
-    // Classified as `stopped` below.
+    kept = 'unavailable';
   }
-  return classifyInstallFailure({
-    exitCode: record.exitCode ?? null,
-    output,
-    complete,
-  });
+  return {
+    output: kept,
+    ...(ended === 'bad'
+      ? {
+          failure: classifyInstallFailure({
+            exitCode: record.exitCode ?? null,
+            output,
+            complete,
+          }),
+        }
+      : {}),
+  };
 }
 
 async function setupBody(request: Request): Promise<unknown> {
@@ -109,11 +140,56 @@ async function setupBody(request: Request): Promise<unknown> {
   }
 }
 
+/** One install the route can run: where it came from and how it is governed. */
+interface InstallRecipe {
+  entry: { id: string; name: string; command: string };
+  install: ACPEngineInstallRecipe;
+  /** The managed-policy engine identity the install is checked against. */
+  policyEngine: string;
+  /** Recipes in one group write to the same place, so they run one at a time. */
+  group?: string;
+}
+
+/** Every install this Station can run on this platform. */
+function installRecipes(platform = process.platform): InstallRecipe[] {
+  const recipes: InstallRecipe[] = [];
+  for (const native of NATIVE_ENGINE_INSTALLS) {
+    const install = installRecipeForPlatform(native.install, platform);
+    if (install)
+      recipes.push({
+        entry: { id: native.id, name: native.name, command: native.id },
+        install,
+        policyEngine: native.policyEngine,
+        ...(install.command && NPM_GLOBAL_INSTALL.test(install.command)
+          ? { group: 'npm-global' }
+          : {}),
+      });
+  }
+  for (const item of listValidatedACPRegistryEntries({ detect: false })) {
+    if (!item.builtin) continue;
+    const install = installRecipeForPlatform(item.entry.install, platform);
+    if (install)
+      recipes.push({
+        entry: item.entry,
+        install,
+        policyEngine: 'acp',
+        ...(install.command && NPM_GLOBAL_INSTALL.test(install.command)
+          ? { group: 'npm-global' }
+          : {}),
+      });
+  }
+  return recipes;
+}
+
 export function createEngineSetupActionsRoutes(deps: {
   configLoader: ConfigLoader;
-  preview: FeaturePreviewSelector;
   personalHost: boolean;
   terminals: () => TerminalSessions<Request> | undefined;
+  /** The live terminal decision for this request: credential, scope, current. */
+  terminalAllows: (
+    request: Request,
+    operation: 'observe' | 'operate',
+  ) => boolean;
   current: (request: Request) => boolean;
   changed: () => void;
   apply?: RuntimeContext['applyAgentConfigurationMutation'];
@@ -123,10 +199,20 @@ export function createEngineSetupActionsRoutes(deps: {
       ReturnType<ConfigLoader['loadACPConfig']>
     >['connections'][number],
   ) => Promise<boolean>;
+  /** Where the installer's empty npm config lives. Default: under the home. */
+  installerConfigDirectory?: string;
 }) {
   const app = new Hono();
   const queue = createKeyedSerialQueue();
-  function guard(c: Context, maintenance = false) {
+  /** The Station operator: their own credential or one of their own devices. */
+  function isOperator(c: Context) {
+    return (
+      deps.current(c.req.raw) &&
+      stationControlRequestAuthority(c.req.raw)?.kind !== 'caller' &&
+      isOperatorInPersonNotAgent(c.req.raw)
+    );
+  }
+  function guard(c: Context) {
     if (!deps.personalHost)
       return c.json(
         {
@@ -135,57 +221,44 @@ export function createEngineSetupActionsRoutes(deps: {
         },
         404,
       );
-    if (
-      !maintenance &&
-      !deps.preview.select({ enabled: () => true, disabled: () => false })
-    )
+    if (!isOperator(c))
       return c.json(
         {
           success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'guided-engine-setup',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error:
-            'Enable Guided engine setup in Settings → Advanced → Feature previews.',
-        },
-        404,
-      );
-    if (
-      !deps.current(c.req.raw) ||
-      stationControlRequestAuthority(c.req.raw)?.kind === 'caller' ||
-      !isOperatorInPersonNotAgent(c.req.raw)
-    )
-      return c.json(
-        {
-          success: false,
-          error: 'Complete this step from the Station owner’s device.',
+          code: OPERATOR_ONLY_CODE,
+          error: 'Complete this step from the Station operator’s device.',
         },
         403,
       );
   }
-  function mayInstall(c: Context) {
-    const scope = grantedPairingScope(c);
+  // Three separate decisions, each re-read where it acts: watching an
+  // installer, starting one, and stopping one.
+  function mayWatch(c: Context) {
+    return isOperator(c) && deps.terminalAllows(c.req.raw, 'observe');
+  }
+  function mayStart(c: Context) {
     return (
-      mayRunCommandsOnHost(c.req.raw, scope) &&
-      (scope === undefined || terminalScopeAllows(scope, 'operate'))
+      isOperator(c) &&
+      mayRunCommandsOnHost(c.req.raw, grantedPairingScope(c)) &&
+      deps.terminalAllows(c.req.raw, 'operate')
     );
   }
+  const mayStop = mayStart;
   function recipe(id: string) {
-    const entry = listValidatedACPRegistryEntries({ detect: false }).find(
-      (item) => item.builtin && item.entry.id === id,
-    )?.entry;
-    const install = installRecipeForPlatform(entry?.install, process.platform);
-    return entry && install ? { entry, install } : null;
+    return installRecipes().find((item) => item.entry.id === id) ?? null;
   }
-  function terminalView(
-    record:
-      | Awaited<ReturnType<TerminalSessions<Request>['list']>>[number]
-      | undefined,
-  ) {
+  function policyAllows(found: InstallRecipe) {
+    try {
+      assertEngineAllowedByManagedPolicy(found.policyEngine, {});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function terminalView(record: InstallerRecord | undefined) {
     return record
       ? {
-          projectSlug: '.engine-install',
+          projectSlug: ENGINE_INSTALL_PROJECT_ID,
           projectId: record.projectId,
           bindingKey: record.bindingKey,
           terminalId: record.terminalId,
@@ -195,9 +268,15 @@ export function createEngineSetupActionsRoutes(deps: {
         }
       : null;
   }
+  /** The group an installer's binding belongs to, if it has one. */
+  function groupOf(bindingKey: string): string | undefined {
+    return installRecipes().find(
+      (item) => installScope(item.entry.command).bindingKey === bindingKey,
+    )?.group;
+  }
   const path = '/registry/:id/install-terminal';
   app.get(path, async (c) => {
-    const refused = guard(c, true);
+    const refused = guard(c);
     if (refused) return refused;
     const found = recipe(c.req.param('id'));
     if (!found)
@@ -209,38 +288,34 @@ export function createEngineSetupActionsRoutes(deps: {
         404,
       );
     const terminals = deps.terminals();
-    const watching = mayInstall(c) && !!terminals;
-    const offered = deps.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
-    const allowed = watching && offered;
+    const watching = mayWatch(c) && !!terminals;
     const records = watching
       ? await terminals!.list(c.req.raw, installScope(found.entry.command))
       : [];
-    if (!offered && records.length === 0) return guard(c);
     const latest = records.at(-1);
-    const failure =
-      watching && latest ? await installFailure(terminals!, latest) : undefined;
+    const read =
+      watching && latest ? await readInstallerOutput(terminals!, latest) : {};
     return c.json({
       success: true,
       data: {
         name: found.entry.name,
         command: found.install.command,
-        allowed,
-        canStop: watching,
+        ...(found.install.docsUrl ? { docsUrl: found.install.docsUrl } : {}),
+        allowed: mayStart(c) && !!terminals && policyAllows(found),
+        canStop: mayStop(c) && !!terminals,
         terminal: terminalView(latest),
-        ...(failure ? { failure } : {}),
+        ...read,
       },
     });
   });
   app.post(path, async (c) => {
     const refused = guard(c);
     if (refused) return refused;
-    if (!mayInstall(c))
+    if (!mayStart(c))
       return c.json(
         {
           success: false,
+          code: 'terminal_scope',
           error:
             'Allow this device to run and view terminals before installing engines here.',
         },
@@ -265,9 +340,21 @@ export function createEngineSetupActionsRoutes(deps: {
         },
         404,
       );
-    return queue.run(initial.entry.command, async () => {
+    return queue.run(initial.group ?? initial.entry.command, async () => {
       const refused = guard(c);
       if (refused) return refused;
+      // Re-read after the wait: the credential, its scope and the policy may
+      // all have changed while this request queued.
+      if (!mayStart(c))
+        return c.json(
+          {
+            success: false,
+            code: 'terminal_scope',
+            error:
+              'Allow this device to run and view terminals before installing engines here.',
+          },
+          403,
+        );
       const found = recipe(c.req.param('id'));
       if (!found)
         return c.json(
@@ -278,7 +365,7 @@ export function createEngineSetupActionsRoutes(deps: {
           404,
         );
       try {
-        assertEngineAllowedByManagedPolicy('acp', {});
+        assertEngineAllowedByManagedPolicy(found.policyEngine, {});
       } catch (error) {
         return c.json(managedEngineRefusalBody(error), 403);
       }
@@ -323,7 +410,26 @@ export function createEngineSetupActionsRoutes(deps: {
           },
           409,
         );
-      const env = { PATH: await resolveAugmentedPath() };
+      // One at a time across the whole group, for the whole run: two npm
+      // installs into one global folder must not overlap, and the check reads
+      // every installer terminal, not only this engine's.
+      if (
+        found.group &&
+        (await terminals.listInternal(ENGINE_INSTALL_PROJECT_ID)).some(
+          (record) =>
+            (record.status === 'running' || record.status === 'starting') &&
+            groupOf(record.bindingKey) === found.group,
+        )
+      )
+        return c.json(
+          {
+            success: false,
+            code: 'engine-install-busy',
+            error:
+              'Another engine is installing. Wait for it to finish, then try again.',
+          },
+          409,
+        );
       const file =
         process.platform === 'win32'
           ? await findCliBinaryAsync('powershell.exe')
@@ -333,6 +439,20 @@ export function createEngineSetupActionsRoutes(deps: {
           { success: false, error: 'The installer’s shell is unavailable.' },
           503,
         );
+      const environment = buildInstallerEnvironment({
+        platform: process.platform,
+        source: process.env,
+        path: await resolveAugmentedPath(),
+        configDirectory:
+          deps.installerConfigDirectory ??
+          join(deps.configLoader.getProjectHomeDir(), 'engine-install'),
+        prefix: readNpmPrefix({
+          env: process.env,
+          platform: process.platform,
+          home: homedir(),
+          nodeExecutable: (await findCliBinaryAsync('npm')) ?? process.execPath,
+        }),
+      });
       let opened: Awaited<ReturnType<typeof terminals.openInternal>>;
       try {
         opened = await terminals.openInternal(
@@ -349,16 +469,37 @@ export function createEngineSetupActionsRoutes(deps: {
                 process.platform === 'win32'
                   ? ['-NoProfile', '-Command', found.install.command]
                   : ['-c', found.install.command],
-              env,
+              env: environment,
+              environment: 'replace',
             },
           },
           async () => {
-            if (guard(c) || !mayInstall(c))
-              throw new Error('Installation permission changed before launch.');
-            assertEngineAllowedByManagedPolicy('acp', {});
+            // The last look before the spawn: who is asking, what they may do
+            // and what the policy says now.
+            if (guard(c) || !mayStart(c))
+              throw Object.assign(
+                new Error('Installation permission changed before launch.'),
+                { installerRefusal: 'permission' as const },
+              );
+            assertEngineAllowedByManagedPolicy(found.policyEngine, {});
           },
         );
       } catch (error) {
+        if (isManagedEngineRefusal(error))
+          return c.json(managedEngineRefusalBody(error), 403);
+        if (
+          error instanceof Error &&
+          'installerRefusal' in error &&
+          error.installerRefusal === 'permission'
+        )
+          return c.json(
+            {
+              success: false,
+              code: OPERATOR_ONLY_CODE,
+              error: 'Complete this step from the Station operator’s device.',
+            },
+            403,
+          );
         if (
           error instanceof Error &&
           'code' in error &&
@@ -392,11 +533,15 @@ export function createEngineSetupActionsRoutes(deps: {
     });
   });
   app.delete(path, async (c) => {
-    const refused = guard(c, true);
+    const refused = guard(c);
     if (refused) return refused;
-    if (!mayInstall(c))
+    if (!mayStop(c))
       return c.json(
-        { success: false, error: 'This device cannot stop installers.' },
+        {
+          success: false,
+          code: 'terminal_scope',
+          error: 'This device cannot stop installers.',
+        },
         403,
       );
     const id = c.req.param('id');
@@ -416,12 +561,24 @@ export function createEngineSetupActionsRoutes(deps: {
     if (!terminals || !recipe(id))
       return c.json({ success: false, error: 'Installer not found.' }, 404);
     const installer = recipe(id)!;
-    return queue.run(installer.entry.command, async () => {
-      const refused = guard(c, true);
+    return queue.run(installer.group ?? installer.entry.command, async () => {
+      const refused = guard(c);
       if (refused) return refused;
-      const selected = (
-        await terminals.list(c.req.raw, installScope(installer.entry.command))
-      ).find(
+      // Re-read after the wait, as Start does. Stop never asks the managed
+      // policy: ending a running install must stay possible when the policy
+      // no longer lets a new one start.
+      if (!mayStop(c))
+        return c.json(
+          {
+            success: false,
+            code: 'terminal_scope',
+            error: 'This device cannot stop installers.',
+          },
+          403,
+        );
+      const scope = installScope(installer.entry.command);
+      // Both ids must name the one attempt, in this engine's own binding.
+      const selected = (await terminals.list(c.req.raw, scope)).find(
         (record) =>
           record.terminalId === target.data.terminalId &&
           record.operationId === target.data.operationId,
@@ -429,12 +586,19 @@ export function createEngineSetupActionsRoutes(deps: {
       if (
         selected &&
         (selected.status === 'running' || selected.status === 'starting')
-      )
-        await terminals.close(
-          c.req.raw,
-          installScope(installer.entry.command),
-          selected.terminalId,
-        );
+      ) {
+        // And once more at the close itself.
+        if (!mayStop(c))
+          return c.json(
+            {
+              success: false,
+              code: 'terminal_scope',
+              error: 'This device cannot stop installers.',
+            },
+            403,
+          );
+        await terminals.closeInternal(scope, selected.terminalId);
+      }
       return c.json({ success: true, data: null });
     });
   });

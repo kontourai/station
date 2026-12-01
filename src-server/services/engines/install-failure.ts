@@ -90,6 +90,16 @@ const NETWORK: readonly RegExp[] = [
   /(?:ssl certificate problem|unable_to_get_issuer_cert|self[- ]signed certificate)/i,
 ];
 
+/**
+ * PowerShell refusing to load a `.ps1` because of the execution policy: npm
+ * started through `npm.ps1` on a Windows client where scripts are blocked (the
+ * default). `about_Execution_Policies` is the help topic its message names;
+ * "running scripts is disabled" and "is not digitally signed" both carry it.
+ * The program is the one in the `.ps1` path, named only from the closed list.
+ */
+const SCRIPT_BLOCKED =
+  /([A-Za-z0-9._+\\/:-]{1,200})\.ps1\s+cannot\s+be\s+loaded\b[\s\S]{0,300}?about_Execution_Policies/;
+
 const PERMISSIONS: readonly RegExp[] = [
   /\bEACCES\b/,
   /\bEPERM\b/,
@@ -160,6 +170,7 @@ export function classifyInstallFailure(input: {
   const missing = firstMatch(MISSING_PROGRAM, text, true);
   const network = firstMatch(NETWORK, text);
   const permissions = firstMatch(PERMISSIONS, text);
+  const blocked = firstMatch([SCRIPT_BLOCKED], text, true);
   const candidates: {
     kind: EngineInstallFailureKind;
     index: number;
@@ -173,6 +184,12 @@ export function classifyInstallFailure(input: {
           : 'missing-tool',
       index: missing.index,
       ...(missing.tool ? { tool: missing.tool } : {}),
+    });
+  if (blocked)
+    candidates.push({
+      kind: 'script-blocked',
+      index: blocked.index,
+      ...(blocked.tool ? { tool: blocked.tool } : {}),
     });
   if (network) candidates.push({ kind: 'network', index: network.index });
   if (permissions)

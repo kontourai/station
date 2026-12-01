@@ -24,6 +24,7 @@ export const ENGINE_INSTALL_FAILURE_KINDS = [
   'missing-tool',
   'network',
   'permissions',
+  'script-blocked',
   'stopped',
 ] as const;
 export type EngineInstallFailureKind =
@@ -66,9 +67,17 @@ export interface EngineInstallFailure {
   exitCode: number | null;
 }
 
+/**
+ * What Station still holds of the latest installer's output: all of it, only
+ * the end (the journal's early records were dropped), or none (unreadable).
+ */
+export type EngineInstallOutputState = 'complete' | 'truncated' | 'unavailable';
+
 export interface EngineInstallTerminalSetup {
   name: string;
   command: string;
+  /** The vendor's install guide, for a failure only a person can fix. */
+  docsUrl?: string;
   allowed: boolean;
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
@@ -77,6 +86,8 @@ export interface EngineInstallTerminalSetup {
    * classify installer output, and while the installer runs or succeeded.
    */
   failure?: EngineInstallFailure;
+  /** Set once the latest installer has ended. */
+  output?: EngineInstallOutputState;
 }
 
 export interface EngineStationToolsSetup {

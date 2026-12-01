@@ -4545,6 +4545,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           prerequisite.id === CLAUDE_CLI_PREREQUISITE_ID
             ? {
                 ...prerequisite,
+                // A lookup that failed is not an observation that nothing is
+                // installed, so it is never read as "missing": nothing offers
+                // to install over a program that may be there.
+                ...(executable.reason === 'resolution-failed' &&
+                prerequisite.status === 'missing'
+                  ? { status: 'error' as const }
+                  : {}),
                 description: prerequisite.description
                   ? `${prerequisite.description} ${sentence}`
                   : sentence,

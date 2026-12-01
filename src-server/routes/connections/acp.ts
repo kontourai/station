@@ -56,7 +56,6 @@ import {
   type PublicRegistryCatalog,
 } from '../../services/acp/public-agent-registry-catalog.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type IntegrationSecretResolution,
@@ -610,7 +609,6 @@ export function createACPRoutes(
   options: {
     /** Absent when this Station does not read the public agent registry. */
     publicAgentRegistry?: PublicAgentRegistrySource;
-    engineSetupPreview?: FeaturePreviewSelector;
     personalHost?: boolean;
   } = {},
 ) {
@@ -634,24 +632,6 @@ export function createACPRoutes(
           success: false,
           code: 'engine_setup_unavailable',
           error: 'Engine setup is available on personal Stations.',
-        },
-        404,
-      );
-    const enabled =
-      options.engineSetupPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false;
-    if (!enabled)
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'guided-engine-setup',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error:
-            'Enable Guided engine setup in Settings → Advanced → Feature previews.',
         },
         404,
       );

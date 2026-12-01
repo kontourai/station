@@ -332,5 +332,43 @@
       "exitCode": 1
     },
     "output": "npm WARN cleanup EPERM: operation not permitted\r\nnpm error code ENOTFOUND\r\n"
+  },
+  {
+    "name": "script-blocked-npm-ps1",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Captured 2026-12-01 on Windows 11, Windows PowerShell 5.1: `powershell.exe -NoProfile -ExecutionPolicy Restricted -Command \"npm --version\"`. The policy is set for that process only; npm only prints its version, nothing is installed. The Node.js folder is written as `C:\\Program Files\\nodejs`.",
+    "expect": {
+      "kind": "script-blocked",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded because running scripts is disabled on this system. For more \r\ninformation, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\nAt line:1 char:1\r\n+ npm --version\r\n+ ~~~\r\n    + CategoryInfo          : SecurityError: (:) [], PSSecurityException\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n"
+  },
+  {
+    "name": "script-blocked-not-signed",
+    "source": "transcribed",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Transcribed, not captured: the same refusal under an `AllSigned` policy, which says the file \"is not digitally signed\" and names the same help topic.",
+    "expect": {
+      "kind": "script-blocked",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded. The file C:\\Program Files\\nodejs\\npm.ps1 is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\nAt line:1 char:1\r\n"
+  },
+  {
+    "name": "script-blocked-unlisted-program",
+    "source": "transcribed",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Transcribed, not captured: a `.ps1` the closed list does not name is not repeated.",
+    "expect": {
+      "kind": "script-blocked",
+      "exitCode": 1
+    },
+    "output": "fixture-tool : File C:\\tools\\fixture-tool.ps1 cannot be loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\n"
   }
 ]

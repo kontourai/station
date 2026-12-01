@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
+import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-codes';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -15,6 +21,7 @@ import {
   clearAll,
   registerACPConnectionRegistryProvider,
 } from '../../../providers/registries/registry.js';
+import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { InProcessShellHost } from '../../../services/terminal/shell-host.js';
@@ -22,6 +29,18 @@ import { TerminalSessions } from '../../../services/terminal/terminal-sessions.j
 import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
 
 const temp = trackTempDirs();
+function installPolicy(engines: Record<string, unknown>) {
+  const parsed = parseManagedPolicyDocument({
+    schemaVersion: 1,
+    organization: 'Acme',
+    limits: { engines },
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+  installManagedEngineLimits({
+    document: parsed.document,
+    summary: summarizeManagedPolicy(parsed.document),
+  });
+}
 const command =
   process.platform === 'win32'
     ? 'Write-Output engine-installed'
@@ -29,7 +48,7 @@ const command =
 let installCommand = command;
 let sessions: TerminalSessions<Request>;
 let configLoader: ConfigLoader;
-let enabled = true;
+let terminalAllowed = true;
 let current = true;
 let http = true;
 let changed = vi.fn();
@@ -68,12 +87,10 @@ function app(agent = false) {
     '/',
     createEngineSetupActionsRoutes({
       configLoader,
-      preview: {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
       personalHost: true,
       terminals: () => sessions,
+      terminalAllows: () => terminalAllowed,
+      installerConfigDirectory: join(home, 'engine-install'),
       current: () => current,
       changed,
       advertisedHttp: () => http,
@@ -94,7 +111,7 @@ beforeEach(async () => {
   configLoader = new ConfigLoader({ projectHomeDir: home });
   await loadOrCreateAgentRegistry(configLoader);
   installCommand = command;
-  enabled = true;
+  terminalAllowed = true;
   current = true;
   http = true;
   changed = vi.fn();
@@ -172,7 +189,7 @@ describe('person-owned engine setup actions', () => {
     expect(recoveredOpen).not.toHaveBeenCalled();
   });
 
-  test('turning the preview off retains observation and Stop for an existing installer', async () => {
+  test('a managed policy that no longer lets an engine install keeps its running installer watchable and stoppable', async () => {
     installCommand =
       process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
     const router = app();
@@ -183,27 +200,33 @@ describe('person-owned engine setup actions', () => {
       terminalId: launched.data.terminal.terminalId,
       operationId: launched.data.terminal.operationId,
     };
-    enabled = false;
-    const retained = await json(
-      await router.request('/registry/fixture-engine/install-terminal'),
-    );
-    expect(retained.data).toMatchObject({
-      allowed: false,
-      canStop: true,
-      terminal: { status: 'running' },
-    });
-    expect((await start(router, randomUUID(), installCommand)).status).toBe(
-      404,
-    );
-    expect(
-      (
-        await router.request('/registry/fixture-engine/install-terminal', {
-          method: 'DELETE',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(target),
-        })
-      ).status,
-    ).toBe(200);
+    installPolicy({ allowed: ['claude'] });
+    try {
+      const retained = await json(
+        await router.request('/registry/fixture-engine/install-terminal'),
+      );
+      expect(retained.data).toMatchObject({
+        allowed: false,
+        canStop: true,
+        terminal: { status: 'running' },
+      });
+      const refused = await start(router, randomUUID(), installCommand);
+      expect(refused.status).toBe(403);
+      expect(await json(refused)).toMatchObject({
+        code: MANAGED_POLICY_ENGINE_REFUSED_CODE,
+      });
+      expect(
+        (
+          await router.request('/registry/fixture-engine/install-terminal', {
+            method: 'DELETE',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(target),
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      installManagedEngineLimits(null);
+    }
     expect(
       (
         await json(
@@ -488,11 +511,8 @@ describe('person-owned engine setup actions', () => {
     expect((await stop(second)).status).toBe(200);
   });
 
-  test('preview-off, agent, changed command and withdrawn authority refuse before launch', async () => {
+  test('an agent, a changed command and withdrawn authority refuse before launch', async () => {
     const open = vi.spyOn(sessions, 'openInternal');
-    enabled = false;
-    expect((await start(app(), randomUUID())).status).toBe(404);
-    enabled = true;
     expect((await start(app(true), randomUUID())).status).toBe(403);
     expect((await start(app(), randomUUID(), 'different command')).status).toBe(
       409,

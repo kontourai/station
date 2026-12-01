@@ -304,6 +304,32 @@ function terminalRestoreRefusedNote(reason: string): string {
  */
 export class TerminalCommandUnavailable extends TerminalSessionRefusal {}
 
+/**
+ * The project id of an engine installer's terminal. The installer route owns
+ * these terminals: it opens one, and ends it through `closeInternal`. Every
+ * other caller may watch one and nothing more, so no generic path (open,
+ * input, resize, close, restart, history list, usage or delete) reaches it.
+ */
+export const ENGINE_INSTALL_PROJECT_ID = '.engine-install';
+
+/**
+ * The authority the service consults, with the installer rule applied at its
+ * one seam: whatever the host's authority says, nobody may operate an
+ * installer's terminal through it. Watching is the host authority's decision
+ * (the runtime narrows it to the operator, never an agent).
+ */
+function withInstallerTerminalsReadOnly<Principal>(
+  authority: TerminalSessionAuthority<Principal>,
+): TerminalSessionAuthority<Principal> {
+  return {
+    ...authority,
+    authorize: (principal, scope, operation) =>
+      scope.projectId === ENGINE_INSTALL_PROJECT_ID && operation === 'operate'
+        ? false
+        : authority.authorize(principal, scope, operation),
+  };
+}
+
 interface TerminalSessionAuthority<Principal> {
   authorize(
     principal: Principal,
@@ -420,10 +446,12 @@ export class TerminalSessions<Principal> {
   private readonly listeners = new Set<(terminalId: string) => void>();
   private readonly exits = new Map<string, (exit: TerminalExit) => void>();
 
+  private readonly authority: TerminalSessionAuthority<Principal>;
+
   constructor(
     private readonly home: string,
     private readonly host: ShellHost,
-    private readonly authority: TerminalSessionAuthority<Principal>,
+    authority: TerminalSessionAuthority<Principal>,
     journalOptions: Partial<TerminalJournalOptions> = {},
     limits: {
       maxSessions?: number;
@@ -438,6 +466,7 @@ export class TerminalSessions<Principal> {
     /** Keeps each journal's directory private to this user (Windows ACLs). */
     privacy?: TerminalJournalPrivacy,
   ) {
+    this.authority = withInstallerTerminalsReadOnly(authority);
     this.privacy =
       privacy ??
       new TerminalJournalPrivacy(defaultTerminalJournalDirectory(home));
@@ -903,6 +932,18 @@ export class TerminalSessions<Principal> {
   }
 
   /**
+   * Every record of one project, for the server component that owns it (the
+   * installer route's one-at-a-time rule reads the whole group). No principal:
+   * the caller has already decided who may ask.
+   */
+  async listInternal(projectId: string) {
+    await this.ready;
+    return [...this.records.values()]
+      .filter((record) => record.projectId === projectId)
+      .map((record) => sessionView(record, false));
+  }
+
+  /**
    * Ends every running session of a deleted Project, in every binding. Their
    * records and history stay, like any ended terminal's, until retention
    * expires them; a deleted Project's shells are never restored.
@@ -1295,6 +1336,8 @@ export class TerminalSessions<Principal> {
     await this.ready;
     const visible: (TerminalSessionView & { pid: number | null })[] = [];
     for (const record of [...this.records.values()]) {
+      // An installer's terminal is read through the installer route only.
+      if (record.projectId === ENGINE_INSTALL_PROJECT_ID) continue;
       if (!(await this.authority.authorize(principal, record, 'observe')))
         continue;
       const operate = await this.authority.authorize(
@@ -1705,6 +1748,7 @@ export class TerminalSessions<Principal> {
         { projectId: string; terminals: number; running: number; bytes: number }
       >();
       for (const record of [...this.records.values()]) {
+        if (record.projectId === ENGINE_INSTALL_PROJECT_ID) continue;
         if (!(await this.authority.authorize(principal, record, 'observe')))
           continue;
         const entry = projects.get(record.projectId) ?? {
