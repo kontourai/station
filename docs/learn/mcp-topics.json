@@ -68,7 +68,7 @@
     {
       "id": "connections",
       "title": "Connections",
-      "summary": "Connections separates Model connections used by Station's engine from external Engines that run their own loop.",
+      "summary": "Customize separates Providers, which agents run on, from external Engines that run their own loop.",
       "tags": [
         "connection",
         "connections",

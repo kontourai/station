@@ -43,7 +43,7 @@ members or choose a person's account by fallback. See [the S3 source guide](know
 
 ## Read the connection list
 
-Each Model and Engine row shows one readiness badge beside its name; the line
+Each provider and engine row shows one readiness badge beside its name; the line
 under the name holds facts, not the state. An engine whose first add failed is
 listed as **Not connected yet** instead. Providers distinguish saved
 settings from a check that actually reached the provider:
