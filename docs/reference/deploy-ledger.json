@@ -1,5 +1,133 @@
 [
   {
+    "timestampUtc": "2026-12-01T05:58:25Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261201",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": "2026-12-01T05:14:13.239Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46580649288)"
+    ],
+    "changelog": {
+      "previousSha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself",
+          "[#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring",
+          "[#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates",
+          "[#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity",
+          "[#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup",
+          "[#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount",
+          "[#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts",
+          "[#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts",
+          "[#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout",
+          "[#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs",
+          "[#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing",
+          "[#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads",
+          "[#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock",
+          "[#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll",
+          "[#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-01T05:58:25Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261201",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": "2026-12-01T05:13:07.223Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46580649288)"
+    ],
+    "changelog": {
+      "previousSha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself",
+          "[#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring",
+          "[#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates",
+          "[#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity",
+          "[#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup",
+          "[#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount",
+          "[#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts",
+          "[#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts",
+          "[#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout",
+          "[#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs",
+          "[#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing",
+          "[#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads",
+          "[#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock",
+          "[#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll",
+          "[#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-01T05:15:53Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261201.46580649288",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261201.46580649288 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "f3b7752a27c4fcb12cd5df59272b7f24e548efc8",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
     "timestampUtc": "2026-11-30T14:36:49Z",
     "channel": "nightly-npm",
     "version": "0.12.0-nightly.20261130.46439454913",
