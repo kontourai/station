@@ -268,8 +268,10 @@
   inset: 0;
   border-radius: var(--k-radius-sm);
 }
+/* The global focus floor draws its ring with !important, so moving the ring
+   to the row takes !important too. */
 .page-row .page-row__link:focus-visible {
-  outline: none;
+  outline: none !important;
 }
 .page-row .page-row__link:focus-visible::after {
   outline: var(--k-focus-ring-width) solid var(--k-focus);

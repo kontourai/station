@@ -203,6 +203,11 @@
     },
     {
       "path": "src-ui/src/views/page-layout.css",
+      "selector": ".page-row .page-row__link:focus-visible",
+      "reason": "The ring moves, it is not removed: a linked row draws it around the whole row on the link's stretched ::after (.page-row .page-row__link:focus-visible::after), so the title words do not carry a second, smaller ring. Pinned by PageRowLink.test.tsx and the Providers captures."
+    },
+    {
+      "path": "src-ui/src/views/page-layout.css",
       "selector": ".page__search-input",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },

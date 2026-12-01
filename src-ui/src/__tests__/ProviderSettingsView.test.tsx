@@ -683,9 +683,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
 
   test('an ambiguous Ollama catalog becomes an inline model selector', async () => {
     const view = render(<ProviderSettingsView onNavigate={onNavigate} />);
-    fireEvent.click(
-      screen.getByRole('button', { name: /Add Ollama/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Add Ollama/ }));
     // Quick setup composes the draft and moves the route to `new`, which the
     // app shell does for real; mirror it here, then read the id from what the
     // create posts (the draft's id never appears in a navigation).

@@ -54,6 +54,37 @@ async function chevronDisplay(width: number): Promise<string> {
   }
 }
 
+async function focusRing(): Promise<{ link: string; row: string }> {
+  assertNoImportsSurvive(CSS);
+  const browser = await chromium.launch();
+  try {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1440, height: 800 } })
+    ).newPage();
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body>${MARKUP}</body></html>`,
+    );
+    await page.keyboard.press('Tab');
+    return await page.evaluate(() => {
+      const link = document.querySelector('#plain .page-row__link') as Element;
+      return {
+        link: getComputedStyle(link).outlineStyle,
+        row: getComputedStyle(link, '::after').outlineStyle,
+      };
+    });
+  } finally {
+    await browser.close();
+  }
+}
+
+describe.skipIf(!chromiumAvailable)('the linked row focus ring', () => {
+  test('is drawn around the whole row, and not a second time on the title words', async () => {
+    const ring = await focusRing();
+    expect(ring.row).not.toBe('none');
+    expect(ring.link).toBe('none');
+  }, 60_000);
+});
+
 describe.skipIf(!chromiumAvailable)('the linked row chevron', () => {
   test('is drawn on desktop', async () => {
     expect(await chevronDisplay(1440)).not.toBe('none');
