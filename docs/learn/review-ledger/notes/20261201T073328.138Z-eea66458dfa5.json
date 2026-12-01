@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate after the edited station-docs page and the topic summary; I read the generated Connections and vocabulary entries and they match the page's new Provider text.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}
