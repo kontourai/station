@@ -2,10 +2,6 @@
   "revision": "def381de825a47241c7584e173080a4562969f49",
 
   "notes": [
-    {
-      "path": "docs/design/acp-chat-architecture.md",
-      "note": "Checked: cites docs/guides/acp.md, whose edit adds only how a failed engine installer is explained in the install pane. This page says nothing about installer output or its failure copy; no claim changes.",
-      "inputs": ["docs/design/acp-chat-architecture.md", "docs/guides/acp.md"]
-    }
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked: cites docs/guides/acp.md, whose edit adds only how a failed engine installer is explained in the install pane. This page says nothing about installer output or its failure copy; no claim changes.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]}
   ]
 }

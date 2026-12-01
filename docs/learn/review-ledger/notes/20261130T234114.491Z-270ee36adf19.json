@@ -2,34 +2,14 @@
   "revision": "def381de825a47241c7584e173080a4562969f49",
 
   "notes": [
-    {
-      "path": "docs/architecture/module-map.md",
-      "note": "Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.",
-      "inputs": ["src-ui/src/utils/stationFailure.ts"]
-    },
+    {"path":"docs/architecture/module-map.md","note":"Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
 
-    {
-      "path": "docs/design/chat-composer.md",
-      "note": "Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.",
-      "inputs": ["src-ui/src/utils/stationFailure.ts"]
-    },
+    {"path":"docs/design/chat-composer.md","note":"Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
 
-    {
-      "path": "docs/design/station-connection.md",
-      "note": "Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.",
-      "inputs": ["src-ui/src/utils/stationFailure.ts"]
-    },
+    {"path":"docs/design/station-connection.md","note":"Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
 
-    {
-      "path": "docs/user/getting-started.md",
-      "note": "Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.",
-      "inputs": ["src-ui/src/utils/stationFailure.ts"]
-    },
+    {"path":"docs/user/getting-started.md","note":"Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
 
-    {
-      "path": "src-ui/AGENTS.md",
-      "note": "Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.",
-      "inputs": ["src-ui/src/utils/stationFailure.ts"]
-    }
+    {"path":"src-ui/AGENTS.md","note":"Checked: describeStationFailure gains one typed case (an engine added but not started, read by name from the probe's recorded reason, free text never shown) and the shared fallback is flagged unexplained for one helper. The page's claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]}
   ]
 }
