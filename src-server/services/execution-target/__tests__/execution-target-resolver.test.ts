@@ -14,6 +14,7 @@ import { BedrockAdapter } from '../../../providers/adapters/bedrock-adapter.js';
 import { MuseAdapter } from '../../../providers/adapters/muse-adapter.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
 import { OpenCodeAdapter } from '../../../providers/adapters/opencode-adapter.js';
+import { CREDENTIAL_REFUSAL_TEXT } from '../../../providers/app-home/credential-expectation.js';
 import {
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
@@ -584,27 +585,32 @@ describe('resolveExecutionTarget', () => {
         'a saved account became the one sessions run on after the sign-in',
         { activeProfileRef: 'work', namespace: undefined },
         undefined,
-        /another account is now the one sessions run on/,
+        CREDENTIAL_REFUSAL_TEXT['other-account'],
       ],
       [
         'the Agent selects a saved account of its own',
         { activeProfileRef: null, namespace: NAMESPACE },
         boundAgent('work'),
-        /Agent selects a saved account/,
+        CREDENTIAL_REFUSAL_TEXT['agent-account'],
       ],
       [
         'the connection was switched to another credential namespace',
         { activeProfileRef: null, namespace: 'ns-somewhere-else' },
         undefined,
-        /keeps its sign-in somewhere else/,
+        CREDENTIAL_REFUSAL_TEXT.namespace,
       ],
       [
         'the selection cannot be read',
         undefined,
         undefined,
-        /selection could not be read/,
+        CREDENTIAL_REFUSAL_TEXT.unreadable,
       ],
-      ['the read throws', 'throws', undefined, /selection could not be read/],
+      [
+        'the read throws',
+        'throws',
+        undefined,
+        CREDENTIAL_REFUSAL_TEXT.unreadable,
+      ],
     ] as const)(
       'refuses before anything starts when %s',
       async (_what, selection, agent, sentence) => {
@@ -615,7 +621,13 @@ describe('resolveExecutionTarget', () => {
           name: 'ExecutionCredentialChangedError',
           code: 'execution_credential_changed',
         });
-        expect((failure as Error).message).toMatch(sentence);
+        // The whole message is the reason's one sentence: no Agent slug, no
+        // trailing action, and "Nothing was sent." once.
+        expect((failure as Error).message).toBe(sentence);
+        expect(
+          (failure as Error).message.match(/Nothing was sent/g),
+        ).toHaveLength(1);
+        expect((failure as Error).message).not.toMatch(/Agent '/);
       },
     );
 
@@ -630,8 +642,8 @@ describe('resolveExecutionTarget', () => {
           name: 'ExecutionCredentialChangedError',
           code: 'execution_credential_changed',
         });
-        expect((failure as Error).message).toMatch(
-          /authenticates with something other than the account you signed in/,
+        expect((failure as Error).message).toBe(
+          CREDENTIAL_REFUSAL_TEXT[launch],
         );
       },
     );

@@ -11991,9 +11991,7 @@ echo '{"loggedIn":true}'
         getConnectionLaunch: async (guard) => {
           guards.push(guard);
           // The settings changed between the two reads.
-          throw new CredentialSelectionChangedError(
-            'another account is now the one sessions run on',
-          );
+          throw new CredentialSelectionChangedError('other-account');
         },
       });
       mockQuery.mockClear();

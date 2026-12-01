@@ -1983,9 +1983,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // A start that was shown an account is judged where the environment is
       // selected; a resumed source home selects none, so it cannot be.
       if (sourceCursor && input.expectedCredential)
-        throw new CredentialSelectionChangedError(
-          'it cannot be checked on a resumed session',
-        );
+        throw new CredentialSelectionChangedError('unreadable');
       const resolvedHome = sourceCursor
         ? undefined
         : await this.resolveAppHomeEnv(
@@ -6259,9 +6257,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   ): Promise<ResolvedAppHome | undefined> {
     // A start shown an account it cannot be checked against is refused.
     if (expectedCredential && !this.options.getAppHomeEnv)
-      throw new CredentialSelectionChangedError(
-        'it cannot be checked on this engine',
-      );
+      throw new CredentialSelectionChangedError('unreadable');
     try {
       // The expectation is passed only when there is one: an ordinary start
       // calls the resolver exactly as it always has.

@@ -16,6 +16,9 @@ const engineAccountsSchema = z
           authState,
           login: z.enum(['device-code', 'browser-code', 'unavailable']),
           terminalSignIn: z.boolean().optional(),
+          signInUnavailable: z
+            .enum(['own-folder', 'connect-through', 'connection-key'])
+            .optional(),
           signInAllowed: z.boolean().optional(),
           namespace: z.string().optional(),
         })

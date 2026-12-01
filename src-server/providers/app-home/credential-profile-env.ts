@@ -418,10 +418,7 @@ function appHomeEnvResolver(
       }
       // A start that was shown an account is never left on the global one
       // because the selection could not be prepared.
-      if (expected)
-        throw new CredentialSelectionChangedError(
-          'the selection could not be prepared',
-        );
+      if (expected) throw new CredentialSelectionChangedError('unreadable');
       options.warn?.(
         `App home profile: failed to resolve the ${options.engine} app-home env; continuing with the global engine config: ${errorMessage(error)}`,
       );

@@ -4,6 +4,10 @@ export type EngineAccountAuthState =
   | 'unknown';
 /** The engines with credential-profile accounts (an app-home channel). */
 export type EngineAccountEngine = 'claude' | 'codex' | 'muse';
+export type EngineAccountSignInUnavailable =
+  | 'own-folder'
+  | 'connect-through'
+  | 'connection-key';
 export interface EngineAccount {
   ref: string | null;
   label: string;
@@ -16,6 +20,14 @@ export interface EngineAccount {
    * command does not reach.
    */
   terminalSignIn?: boolean;
+  /**
+   * The default account only, when Station does not sign it in from here: why.
+   * `own-folder`: sessions run under a config home or credential store of their own.
+   * `connect-through`: a saved proxy's key authenticates the launch.
+   * `connection-key`: an explicit credential in the connection's settings does.
+   * Absent from an older Station, where `terminalSignIn: false` means own-folder.
+   */
+  signInUnavailable?: EngineAccountSignInUnavailable;
   /**
    * Whether this caller may start, answer and cancel this account's sign-in:
    * the default account and a saved profile are admitted by different checks,

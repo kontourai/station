@@ -3,6 +3,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { selectCredentialFromSettings } from '../../../routes/connections/app-home.js';
 import {
   assertCredentialExpectation,
+  CREDENTIAL_REFUSAL_TEXT,
   CredentialSelectionChangedError,
 } from '../credential-expectation.js';
 import {
@@ -208,7 +209,7 @@ describe('a credential expectation is judged against the settings the environmen
     ).toThrow(CredentialSelectionChangedError);
     expect(() =>
       assertSettingsCredentialExpectation({}, {}, undefined, expected),
-    ).toThrow(/could not be read/);
+    ).toThrow(CREDENTIAL_REFUSAL_TEXT.unreadable);
   });
 
   test.each(['proxy', 'override'] as const)(
@@ -224,7 +225,7 @@ describe('a credential expectation is judged against the settings the environmen
             namespace: 'ns-the-sheet-showed',
             launch,
           }),
-        ).toThrow(/something other than the account you signed in/);
+        ).toThrow(CREDENTIAL_REFUSAL_TEXT[launch]);
       // The Agent's own saved account is the credential then, as at start.
       expect(() =>
         assertCredentialExpectation(

@@ -41,6 +41,10 @@ import {
 } from '@kontourai/station-contracts/workspace-isolation';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import {
+  CREDENTIAL_REFUSAL_TEXT,
+  type CredentialRefusalReason,
+} from '../../providers/app-home/credential-expectation.js';
+import {
   managedEngineRefusalFor,
   managedEngineRefusalWithReason,
 } from '../../security/managed-engine-limits.js';
@@ -426,15 +430,15 @@ export class ExecutionEngineChangedError extends Error {
 
 /**
  * The caller's `expectedCredential` precondition did not hold, or could not be
- * checked. Nothing was started; the message names no account and no path.
+ * checked. Nothing was started. The message is the reason's one plain sentence
+ * (shared with the adapter-level refusal): it names no Agent, account or path
+ * and already says nothing was sent.
  */
 class ExecutionCredentialChangedError extends Error {
   readonly code = EXECUTION_CREDENTIAL_CHANGED_CODE;
 
-  constructor(agentSlug: string, reason: string) {
-    super(
-      `Agent '${agentSlug}' would not run on the account you signed in (${reason}). Nothing was sent. Check the account and send again.`,
-    );
+  constructor(reason: CredentialRefusalReason) {
+    super(CREDENTIAL_REFUSAL_TEXT[reason]);
     this.name = 'ExecutionCredentialChangedError';
   }
 }
@@ -814,16 +818,15 @@ export async function resolveExecutionTarget(
   // caller's last look, or a selection that cannot be read, refuses here.
   const expectedCredential = target.expectedCredential;
   if (expectedCredential) {
-    const refuse = (reason: string): never => {
-      throw new ExecutionCredentialChangedError(resolvedAgentId, reason);
+    const refuse = (reason: CredentialRefusalReason): never => {
+      throw new ExecutionCredentialChangedError(reason);
     };
-    if (!boundConnectionId || access.kind !== 'current')
-      refuse('it cannot be checked on this engine');
+    if (!boundConnectionId || access.kind !== 'current') refuse('unreadable');
     const pinned =
       executionAgent.execution?.credentialProfileRef ??
       agent.execution?.credentialProfileRef;
     if (pinned && pinned !== expectedCredential.profileRef)
-      refuse('the Agent selects a saved account');
+      refuse('agent-account');
     let selection: Awaited<
       ReturnType<NonNullable<typeof deps.readCredentialSelection>>
     >;
@@ -835,25 +838,23 @@ export async function resolveExecutionTarget(
     } catch {
       selection = undefined;
     }
-    if (!selection) refuse('the selection could not be read');
+    if (!selection) refuse('unreadable');
     else {
       // A start that names no account runs on the connection's active one,
       // but the Agent's own saved account wins over it when a session starts.
       if (
         (pinned ?? selection.activeProfileRef) !== expectedCredential.profileRef
       )
-        refuse('another account is now the one sessions run on');
+        refuse('other-account');
       if (!pinned && expectedCredential.profileRef === null && selection.launch)
-        refuse(
-          'the engine now authenticates with something other than the account you signed in',
-        );
+        refuse(selection.launch === 'proxy' ? 'proxy' : 'override');
       if (
         !pinned &&
         expectedCredential.profileRef === null &&
         expectedCredential.namespace !== undefined &&
         selection.namespace !== expectedCredential.namespace
       )
-        refuse('the engine keeps its sign-in somewhere else');
+        refuse('namespace');
     }
   }
   let engine: ResolvedExecutionEngine;

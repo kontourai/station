@@ -1074,7 +1074,7 @@ describe('the default account signs in through the account-login routes', () => 
       expect(accountAuth).toHaveBeenCalledTimes(1);
       expect(defaultAccountTarget(engine, config)).toMatchObject({
         ok: false,
-        reason: expect.stringContaining('folder of its own'),
+        reason: expect.stringContaining('don’t use the engine’s own sign-in'),
       });
 
       const started = await post(app, `/agent/${engine}/account-login`, {
@@ -1106,6 +1106,72 @@ describe('the default account signs in through the account-login routes', () => 
       expect(defaultAccountTarget('codex', config)).toMatchObject({ ok: true });
     },
   );
+
+  test.each([
+    ['claude', 'own-folder', { configHome: '/elsewhere/claude' }],
+    [
+      'claude',
+      'own-folder',
+      { env: { claude_securestorage_config_dir: '/elsewhere/store' } },
+    ],
+    ['codex', 'own-folder', { configHome: '/elsewhere/codex' }],
+    ['claude', 'connect-through', { proxyConnectionId: 'proxy' }],
+    ['codex', 'connect-through', { proxyConnectionId: 'proxy' }],
+    ['claude', 'connection-key', { env: { ANTHROPIC_API_KEY: 'sk-x' } }],
+    ['claude', 'connection-key', { env: { ANTHROPIC_AUTH_TOKEN: 'tok' } }],
+    ['claude', 'connection-key', { env: { CLAUDE_CODE_OAUTH_TOKEN: 'tok' } }],
+    ['codex', 'connection-key', { env: { CODEX_ACCESS_TOKEN: 'tok' } }],
+  ] as const)(
+    '%s: the accounts read says why sign-in is unavailable (%s), and the refused start says the same',
+    async (engine, reason, config) => {
+      const { app } = codexRoutes({ ...config });
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request(`/agent/${engine}/accounts?fields=sign-in`));
+      expect(accounts.data.accounts[0]).toMatchObject({
+        ref: null,
+        login: 'unavailable',
+        terminalSignIn: false,
+        signInUnavailable: reason,
+      });
+
+      const started = await post(app, `/agent/${engine}/account-login`, {
+        attemptId: ATTEMPT,
+      });
+      expect(started.status).toBe(409);
+      const refused = await readJson<{ error: string }>(started);
+      expect(refused.error).toBe(
+        {
+          'own-folder':
+            'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
+          'connect-through':
+            'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.',
+          'connection-key':
+            'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.',
+        }[reason],
+      );
+    },
+  );
+
+  test.each(['OPENAI_API_KEY', 'CODEX_API_KEY'])(
+    'codex: only %s set reports no reason and keeps sign-in available',
+    async (name) => {
+      const { app } = codexRoutes({ env: { [name]: 'sk-ignored' } });
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request('/agent/codex/accounts?fields=sign-in'));
+      expect(accounts.data.accounts[0]).not.toHaveProperty('signInUnavailable');
+    },
+  );
+
+  test('the reason is only sent to a client that asked for the sign-in fields', async () => {
+    const { app } = codexRoutes({ proxyConnectionId: 'proxy' });
+    const plain = await readJson<{
+      data: { accounts: Array<Record<string, unknown>> };
+    }>(await app.request('/agent/codex/accounts'));
+    expect(plain.data.accounts[0]).not.toHaveProperty('signInUnavailable');
+    expect(plain.data.accounts[0]).not.toHaveProperty('terminalSignIn');
+  });
 
   test('an empty credential value, and another engine’s credential name, leave the default account signable', async () => {
     expect(

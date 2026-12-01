@@ -37,15 +37,35 @@ export interface CredentialSelection {
 }
 
 /**
+ * Why a start that was shown an account is refused: one plain sentence each,
+ * the whole message (the code is the machine-readable part). They name no
+ * account, no path and no Agent, and each already says nothing was sent, so the
+ * client shows the sentence as it is.
+ */
+export const CREDENTIAL_REFUSAL_TEXT = {
+  proxy:
+    'The connection now goes through a saved proxy and would use its key, not the account you signed in to. Nothing was sent.',
+  override:
+    'The connection’s custom settings now give the engine a key of its own, not the account you signed in to. Nothing was sent.',
+  'agent-account':
+    'The Agent now selects a saved account, not the one you signed in to. Nothing was sent.',
+  'other-account':
+    'Another account is now the one chats use, not the one you signed in to. Nothing was sent.',
+  namespace:
+    'The engine now keeps its sign-in somewhere else, not where you signed in. Nothing was sent.',
+  unreadable:
+    'Station couldn’t check which account this would run on. Nothing was sent.',
+} as const;
+
+export type CredentialRefusalReason = keyof typeof CREDENTIAL_REFUSAL_TEXT;
+
+/**
  * The expectation did not hold, or could not be checked. A definitive refusal:
- * nothing was launched. The message names no account and no path.
+ * nothing was launched.
  */
 export class CredentialSelectionChangedError extends SessionStartRefusedError {
-  constructor(reason: string) {
-    super(
-      `This engine would not run on the account you signed in (${reason}). Nothing was sent. Check the account and send again.`,
-      EXECUTION_CREDENTIAL_CHANGED_CODE,
-    );
+  constructor(reason: CredentialRefusalReason) {
+    super(CREDENTIAL_REFUSAL_TEXT[reason], EXECUTION_CREDENTIAL_CHANGED_CODE);
     this.name = 'CredentialSelectionChangedError';
   }
 }
@@ -61,27 +81,20 @@ export function assertCredentialExpectation(
   selection: CredentialSelection | undefined,
   pinnedProfileRef?: string,
 ): void {
-  if (!selection)
-    throw new CredentialSelectionChangedError(
-      'the selection could not be read',
-    );
+  if (!selection) throw new CredentialSelectionChangedError('unreadable');
   const effective = pinnedProfileRef ?? selection.activeProfileRef;
   if (effective !== expected.profileRef)
     throw new CredentialSelectionChangedError(
-      pinnedProfileRef
-        ? 'the Agent selects a saved account'
-        : 'another account is now the one sessions run on',
+      pinnedProfileRef ? 'agent-account' : 'other-account',
     );
   if (expected.profileRef === null && !pinnedProfileRef && selection.launch)
     throw new CredentialSelectionChangedError(
-      'the engine now authenticates with something other than the account you signed in',
+      selection.launch === 'proxy' ? 'proxy' : 'override',
     );
   if (
     expected.profileRef === null &&
     expected.namespace !== undefined &&
     selection.namespace !== expected.namespace
   )
-    throw new CredentialSelectionChangedError(
-      'the engine keeps its sign-in somewhere else',
-    );
+    throw new CredentialSelectionChangedError('namespace');
 }

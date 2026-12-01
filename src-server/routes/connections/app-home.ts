@@ -228,6 +228,8 @@ type DefaultAccountTarget =
   | {
       ok: false;
       reason: string;
+      /** Why no sign-in is offered; absent for Muse and an unknown engine. */
+      unavailable?: 'own-folder' | 'connect-through' | 'connection-key';
       /**
        * Only where the account's own login state is still worth reading though
        * no sign-in is offered (the launch authenticates with something else):
@@ -239,6 +241,10 @@ type DefaultAccountTarget =
 /** What the sheet and the route say for a default account that is not signed in from here. */
 const OWN_SIGN_IN_REASON =
   'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.';
+const CONNECT_THROUGH_REASON =
+  'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.';
+const CONNECTION_KEY_REASON =
+  'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.';
 
 /**
  * Where an engine's default account keeps its credential, from the connection's
@@ -260,10 +266,15 @@ export function defaultAccountTarget(
   // environment authenticates the session instead, so a sign-in to the CLI
   // account would not be the credential the chat runs on.
   const engine = APP_HOME_ENGINES[id]?.connectionEnvEngine;
-  if (engine && resolveLaunchCredential(engine, config).kind !== 'cli-login')
+  const launch = engine
+    ? resolveLaunchCredential(engine, config).kind
+    : undefined;
+  if (launch === 'proxy' || launch === 'override')
     return {
       ok: false,
-      reason: OWN_SIGN_IN_REASON,
+      reason:
+        launch === 'proxy' ? CONNECT_THROUGH_REASON : CONNECTION_KEY_REASON,
+      unavailable: launch === 'proxy' ? 'connect-through' : 'connection-key',
       statusHome: { dir: home.dir, homeEnv: home.homeEnv },
     };
   return home;
@@ -296,7 +307,11 @@ function defaultAccountHome(
     overlay &&
     Object.keys(overlay).some((k) => selectors.has(k.toUpperCase()))
   )
-    return { ok: false, reason: OWN_SIGN_IN_REASON };
+    return {
+      ok: false,
+      reason: OWN_SIGN_IN_REASON,
+      unavailable: 'own-folder',
+    };
   if (appHomeActive(config)) {
     const dir = appHomeProfileDir(id);
     return {
@@ -685,6 +700,9 @@ export function createAppHomeRoutes(deps?: {
             ? {
                 ...(at?.ok ? { terminalSignIn: at.terminalSignIn } : {}),
                 ...(at && !at.ok ? { terminalSignIn: false } : {}),
+                ...(at && !at.ok && at.unavailable
+                  ? { signInUnavailable: at.unavailable }
+                  : {}),
                 // Each account says what this caller may do with it: the
                 // default account and a saved profile are admitted by
                 // different checks.

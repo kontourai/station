@@ -2329,9 +2329,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // A start shown an account is judged where the environment is selected; a
     // source home selects none, so it cannot be.
     if (sourceAffinity && input.expectedCredential)
-      throw new CredentialSelectionChangedError(
-        'it cannot be checked on a resumed session',
-      );
+      throw new CredentialSelectionChangedError('unreadable');
     const quotaConnectionId = string(input.metadata?.connectionId);
     // #2376 slice 2: with the bound channel on, station-control travels as
     // `dynamicTools` at `bound` and no header token is minted. Codex keeps a
@@ -3489,9 +3487,7 @@ export class CodexAdapter implements ProviderAdapterShape {
   ): Promise<ResolvedAppHome | undefined> {
     // A start shown an account it cannot be checked against is refused.
     if (expectedCredential && !this.options.getAppHomeEnv)
-      throw new CredentialSelectionChangedError(
-        'it cannot be checked on this engine',
-      );
+      throw new CredentialSelectionChangedError('unreadable');
     try {
       // The expectation is passed only when there is one: an ordinary start
       // calls the resolver exactly as it always has.

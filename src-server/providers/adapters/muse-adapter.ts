@@ -1618,9 +1618,7 @@ export class MuseAdapter implements ProviderAdapterShape {
   ): Promise<ResolvedAppHome | undefined> {
     // A start shown an account it cannot be checked against is refused.
     if (expectedCredential && !this.options.getAppHomeEnv)
-      throw new CredentialSelectionChangedError(
-        'it cannot be checked on this engine',
-      );
+      throw new CredentialSelectionChangedError('unreadable');
     try {
       // The expectation is passed only when there is one: an ordinary start
       // calls the resolver exactly as it always has.
