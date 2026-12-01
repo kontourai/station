@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { classifyInstallFailure } from '../install-failure.js';
 
@@ -19,7 +20,7 @@ const samples: {
   output: string;
 }[] = JSON.parse(
   readFileSync(
-    new URL('./fixtures/install-output-samples.json', import.meta.url),
+    join(import.meta.dirname, 'fixtures', 'install-output-samples.json'),
     'utf8',
   ),
 );
