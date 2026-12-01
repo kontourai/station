@@ -371,7 +371,7 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
           // Connect through a saved proxy, selected after the sheet was shown.
           claude: { config: { proxyConnectionId: 'proxy' } },
           // An explicit credential that replaces the CLI login.
-          codex: { config: { env: { OPENAI_API_KEY: 'sk-explicit' } } },
+          codex: { config: { env: { CODEX_ACCESS_TOKEN: 'tok-explicit' } } },
         },
       }),
     );

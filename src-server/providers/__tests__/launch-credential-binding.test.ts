@@ -63,8 +63,8 @@ const SWITCHES: Array<[Engine, string, Settings]> = [
   ],
   [
     'codex',
-    'an explicit OPENAI_API_KEY',
-    { config: { env: { OPENAI_API_KEY: 'sk-x' } } },
+    'an explicit CODEX_ACCESS_TOKEN',
+    { config: { env: { CODEX_ACCESS_TOKEN: 'tok-x' } } },
   ],
 ];
 

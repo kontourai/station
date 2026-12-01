@@ -68,12 +68,21 @@ describe('resolveLaunchCredential: what authenticates the launch, from the setti
     },
   );
 
-  test.each(['OPENAI_API_KEY', 'CODEX_API_KEY', 'openai_api_key'])(
-    'codex: an explicit %s in the connection environment replaces the CLI login',
+  test.each(['CODEX_ACCESS_TOKEN', 'codex_access_token'])(
+    'codex: an explicit %s in the connection environment replaces the stored login',
     (name) => {
       expect(
-        resolveLaunchCredential('codex', { env: { [name]: 'sk-explicit' } }),
+        resolveLaunchCredential('codex', { env: { [name]: 'tok-explicit' } }),
       ).toEqual({ kind: 'override' });
+    },
+  );
+
+  test.each(['OPENAI_API_KEY', 'CODEX_API_KEY', 'openai_api_key'])(
+    'codex: %s is ignored by app-server, so it leaves the stored login in charge',
+    (name) => {
+      expect(
+        resolveLaunchCredential('codex', { env: { [name]: 'sk-ignored' } }),
+      ).toEqual({ kind: 'cli-login' });
     },
   );
 

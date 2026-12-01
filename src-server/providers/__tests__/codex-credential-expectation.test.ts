@@ -89,6 +89,48 @@ describe('Codex start: the credential a first send was shown', () => {
     expect(processFactory).not.toHaveBeenCalled();
   });
 
+  test('CODEX_ACCESS_TOKEN added after the sheet was shown refuses the held start and spawns nothing', async () => {
+    const current = { settings: {} as Settings };
+    const { adapter, processFactory } = adapterOn(current);
+    const expectedCredential = shownDefault(current.settings);
+    current.settings = { config: { env: { CODEX_ACCESS_TOKEN: 'tok-x' } } };
+
+    await expect(
+      adapter.startSession({
+        provider: 'codex',
+        threadId: 'thread-access-token',
+        cwd: makeTempDir('station-codex-cwd-'),
+        expectedCredential,
+      }),
+    ).rejects.toMatchObject({
+      code: 'execution_credential_changed',
+      failurePhase: 'refused',
+    });
+    expect(processFactory).not.toHaveBeenCalled();
+  });
+
+  test.each(['OPENAI_API_KEY', 'CODEX_API_KEY'])(
+    '%s added after the sheet was shown does not refuse: app-server ignores it',
+    async (name) => {
+      const current = { settings: {} as Settings };
+      const { adapter, processFactory } = adapterOn(current);
+      const expectedCredential = shownDefault(current.settings);
+      current.settings = { config: { env: { [name]: 'sk-ignored' } } };
+
+      // It gets past the credential check to the process factory (which this
+      // test makes throw), never to a credential refusal.
+      await expect(
+        adapter.startSession({
+          provider: 'codex',
+          threadId: 'thread-ignored-key',
+          cwd: makeTempDir('station-codex-cwd-'),
+          expectedCredential,
+        }),
+      ).rejects.not.toMatchObject({ code: 'execution_credential_changed' });
+      expect(processFactory).toHaveBeenCalled();
+    },
+  );
+
   test('the connection launch read is judged too, and refuses before the process starts', async () => {
     const current = { settings: {} as Settings };
     const seen: unknown[] = [];

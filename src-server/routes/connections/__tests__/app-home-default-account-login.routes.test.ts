@@ -1050,8 +1050,8 @@ describe('the default account signs in through the account-login routes', () => 
     ['codex', 'a Connect through route', { proxyConnectionId: 'proxy' }],
     [
       'codex',
-      'an explicit OPENAI_API_KEY',
-      { env: { OPENAI_API_KEY: 'sk-x' } },
+      'an explicit CODEX_ACCESS_TOKEN',
+      { env: { CODEX_ACCESS_TOKEN: 'tok-x' } },
     ],
   ] as const)(
     '%s: a launch that authenticates with %s is not offered the default account sign-in, and a start is refused',
@@ -1089,7 +1089,28 @@ describe('the default account signs in through the account-login routes', () => 
     },
   );
 
+  test.each(['OPENAI_API_KEY', 'CODEX_API_KEY', 'codex_api_key'])(
+    'codex: %s is ignored by app-server, so the default account sign-in stays available',
+    async (name) => {
+      const config = { env: { [name]: 'sk-ignored' } };
+      const { app } = codexRoutes({ ...config });
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request('/agent/codex/accounts?fields=sign-in'));
+      expect(accounts.data.accounts[0]).toMatchObject({
+        ref: null,
+        terminalSignIn: true,
+        namespace: expect.any(String),
+      });
+      expect(accounts.data.accounts[0]?.login).not.toBe('unavailable');
+      expect(defaultAccountTarget('codex', config)).toMatchObject({ ok: true });
+    },
+  );
+
   test('an empty credential value, and another engine’s credential name, leave the default account signable', async () => {
+    expect(
+      defaultAccountTarget('codex', { env: { CODEX_ACCESS_TOKEN: '' } }),
+    ).toMatchObject({ ok: true });
     expect(
       defaultAccountTarget('claude', { env: { ANTHROPIC_API_KEY: '' } }),
     ).toMatchObject({ ok: true });

@@ -7813,8 +7813,10 @@ config home of its own, or that moves the credential store with
 authenticates with something other than the engine's CLI login: a saved **Connect
 through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
 `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
-`OPENAI_API_KEY` or `CODEX_API_KEY` for Codex; an empty value is a mask, not a
-credential). The default account's own login state is still read there. A default
+`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential).
+`OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
+Station launches ignores both and still requires the stored login, so they leave
+the default account sign-in available. The default account's own login state is still read there. A default
 account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
