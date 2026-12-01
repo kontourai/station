@@ -53,6 +53,7 @@ import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
 import { DetailHeader } from '../components/DetailHeader';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -769,6 +770,13 @@ export function AgentConnectionView({
                 }
               />
             )}
+            {(form.type === 'claude' || form.type === 'codex') &&
+            !form.config.proxyConnectionId ? (
+              <NativeEngineInstall
+                engineId={connectionEngineId(form) ?? form.type}
+                onChecked={() => void refetchRuntimes()}
+              />
+            ) : null}
             {selectedAcpConnection?.installerId ? (
               <EngineInstallTerminal
                 id={selectedAcpConnection.installerId}

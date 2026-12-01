@@ -9,6 +9,7 @@ import { openExternalLink } from '../../platform/openExternalLink';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
@@ -21,11 +22,17 @@ export function EngineInstallTerminal({
   id,
   onFinished,
   installNeeded = true,
+  installedButFailing = false,
   onRunningChange,
 }: {
   id: string;
   onFinished: () => void;
   installNeeded?: boolean;
+  /**
+   * The installer finished, and Station finds the program but it will not
+   * start when checked: say that, not "installed".
+   */
+  installedButFailing?: boolean;
   onRunningChange?: (running: boolean) => void;
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -36,6 +43,7 @@ export function EngineInstallTerminal({
       scope={scope}
       onFinished={onFinished}
       installNeeded={installNeeded}
+      installedButFailing={installedButFailing}
       onRunningChange={onRunningChange}
     />
   ) : null;
@@ -45,16 +53,19 @@ function ScopedInstaller({
   scope,
   onFinished,
   installNeeded,
+  installedButFailing,
   onRunningChange,
 }: {
   id: string;
   installNeeded: boolean;
+  installedButFailing: boolean;
   onRunningChange?: (running: boolean) => void;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onFinished: () => void;
 }) {
-  const { query, start, stop, offered } = useEngineInstallTerminal(id, scope);
+  const { query, start, stop } = useEngineInstallTerminal(id, scope);
   const { navigate } = useNavigationActions();
+  const hostName = hostLabel(useDevicePresentation());
   const request = useRef<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     command: string;
@@ -91,8 +102,8 @@ function ScopedInstaller({
       onFinished();
     }
   }, [terminal, running, onFinished]);
-  if ((!offered && !terminal) || (!installNeeded && !running)) return null;
-  if (query.isPending) return <SkeletonBlock />;
+  // An engine that is already installed shows nothing while it loads.
+  if (query.isPending) return installNeeded ? <SkeletonBlock /> : null;
   if (query.isError)
     return (
       <ErrorState
@@ -100,7 +111,11 @@ function ScopedInstaller({
         action={<Button onClick={() => void query.refetch()}>Retry</Button>}
       />
     );
+  // No data: the setup is not this viewer's (the host answered operator-only,
+  // or has no installer for this engine), so there is nothing to show.
   if (!view) return null;
+  // An installed engine keeps only what its last installer printed.
+  if (!installNeeded && !running && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
   // what the installer printed sends nothing here, and the old line stands.
   const failure =
@@ -135,7 +150,24 @@ function ScopedInstaller({
           setConfirmation(null);
         }}
       />
-      {!view.allowed && !terminal ? (
+      {!installNeeded && !running && terminal ? (
+        <>
+          {installedButFailing && terminal.exitCode === 0 ? (
+            <InstalledButFailing
+              engineName={view.name}
+              hostName={hostName}
+              docsUrl={view.docsUrl}
+              onCheckAgain={onFinished}
+            />
+          ) : null}
+          <InstallerOutput
+            terminal={terminal}
+            output={view.output}
+            exitCode={terminal.exitCode}
+            collapsed
+          />
+        </>
+      ) : !view.allowed && !terminal ? (
         <p className="editor-help">
           Allow this device to run and view terminals to install here.
           <Button
@@ -176,6 +208,8 @@ function ScopedInstaller({
                 <InstallFailureNotice
                   failure={failure}
                   engineName={view.name}
+                  hostName={hostName}
+                  docsUrl={view.docsUrl}
                   actions={
                     view.allowed
                       ? { pending: start.isPending, review, chooseAnother }
@@ -191,19 +225,11 @@ function ScopedInstaller({
                       : 'Installation ended. Review the terminal before retrying.'}
                 </p>
               )}
-              <div className="engine-sign-in__terminal">
-                <TerminalPanel
-                  projectSlug={terminal.projectSlug}
-                  target={{
-                    projectId: terminal.projectId,
-                    bindingKey: terminal.bindingKey,
-                  }}
-                  terminalId={terminal.terminalId}
-                  workingDir="~"
-                  attachOnly
-                  isActive
-                />
-              </div>
+              <InstallerOutput
+                terminal={terminal}
+                output={view.output}
+                exitCode={failure ? terminal.exitCode : null}
+              />
             </>
           ) : null}
         </>
@@ -228,16 +254,22 @@ function ScopedInstaller({
 function InstallFailureNotice({
   failure,
   engineName,
+  hostName,
+  docsUrl,
   actions,
 }: {
   failure: EngineInstallFailure;
   engineName: string;
+  hostName: string;
+  /** The vendor's install guide, when the host sent one. */
+  docsUrl?: string | undefined;
   /** Absent when this device may watch the installer but not run it again. */
   actions?: { pending: boolean; review: () => void; chooseAnother: () => void };
 }) {
-  const hostName = useDevicePresentation()?.hostName || 'the Station computer';
   const words = describeInstallFailure({ failure, engineName, hostName });
   const nodeDownload = words.nodeDownload;
+  // A failure only the person can fix points at the vendor's guide first.
+  const guide = words.installGuide && docsUrl ? docsUrl : undefined;
   return (
     <div className="engine-install-failure">
       <PageCallout
@@ -251,45 +283,183 @@ function InstallFailureNotice({
         {words.body}
       </PageCallout>
       {actions ? (
-        <ActionRow
-          overflowLabel="More install options"
-          primary={
-            <Button
-              variant="primary"
-              pending={actions.pending}
-              onClick={actions.review}
-            >
-              Try again
-            </Button>
-          }
-          secondary={
-            nodeDownload ? (
-              <Button onClick={() => void openExternalLink(nodeDownload)}>
-                Get Node.js
+        guide ? (
+          <ActionRow
+            overflowLabel="More install options"
+            primary={
+              <Button
+                variant="primary"
+                onClick={() => void openExternalLink(guide)}
+              >
+                Install guide
               </Button>
-            ) : (
+            }
+            secondary={
               <Button onClick={actions.chooseAnother}>
                 Choose another engine
               </Button>
-            )
-          }
-          overflow={
-            nodeDownload
-              ? [
-                  {
-                    key: 'another',
-                    label: 'Choose another engine',
-                    onSelect: actions.chooseAnother,
-                  },
-                ]
-              : []
-          }
-        />
+            }
+            overflow={[
+              { key: 'again', label: 'Try again', onSelect: actions.review },
+            ]}
+          />
+        ) : (
+          <ActionRow
+            overflowLabel="More install options"
+            primary={
+              <Button
+                variant="primary"
+                pending={actions.pending}
+                onClick={actions.review}
+              >
+                Try again
+              </Button>
+            }
+            secondary={
+              nodeDownload ? (
+                <Button onClick={() => void openExternalLink(nodeDownload)}>
+                  Get Node.js
+                </Button>
+              ) : (
+                <Button onClick={actions.chooseAnother}>
+                  Choose another engine
+                </Button>
+              )
+            }
+            overflow={
+              nodeDownload
+                ? [
+                    {
+                      key: 'another',
+                      label: 'Choose another engine',
+                      onSelect: actions.chooseAnother,
+                    },
+                  ]
+                : []
+            }
+          />
+        )
       ) : null}
-      <p className="editor-help">
-        What the installer printed
-        {failure.exitCode === null ? '' : ` · exit code ${failure.exitCode}`}
-      </p>
+    </div>
+  );
+}
+
+/** The computer an installer ran on, by its own name; never the viewer's device. */
+function hostLabel(presentation: ReturnType<typeof useDevicePresentation>) {
+  return presentation?.hostName || 'the Station computer';
+}
+
+/**
+ * The installer finished, but when Station checked the program it did not
+ * start: said as that, with the two things a person can do.
+ */
+function InstalledButFailing({
+  engineName,
+  hostName,
+  docsUrl,
+  onCheckAgain,
+}: {
+  engineName: string;
+  hostName: string;
+  docsUrl: string | undefined;
+  onCheckAgain: () => void;
+}) {
+  return (
+    <div className="engine-install-failure">
+      <PageCallout
+        calloutId="engine-install-not-starting"
+        tone="warning"
+        role="status"
+        icon={<WarningGlyph />}
+        ariaLabel="Installed but not starting"
+        title={`Station found ${engineName} on ${hostName}, but it didn’t start when Station checked it. Check again, or reinstall it from its install guide.`}
+      />
+      <ActionRow
+        overflowLabel="More install options"
+        primary={
+          <Button variant="primary" onClick={onCheckAgain}>
+            Check again
+          </Button>
+        }
+        secondary={
+          docsUrl ? (
+            <Button onClick={() => void openExternalLink(docsUrl)}>
+              Install guide
+            </Button>
+          ) : undefined
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * What the installer printed: the terminal, read only, headed by what Station
+ * kept of it. After a good install the pane is folded away but stays reachable
+ * (the page that shows it can be reopened after a sign-in).
+ */
+function InstallerOutput({
+  terminal,
+  output,
+  exitCode,
+  collapsed = false,
+}: {
+  terminal: {
+    projectSlug: string;
+    projectId: string;
+    bindingKey: string;
+    terminalId: string;
+  };
+  output: 'complete' | 'truncated' | 'unavailable' | undefined;
+  /** Named in the caption when the installer ended badly. */
+  exitCode: number | null;
+  collapsed?: boolean;
+}) {
+  const [open, setOpen] = useState(!collapsed);
+  const label = 'What the installer printed';
+  const heading =
+    exitCode === null || exitCode === 0
+      ? label
+      : `${label} · exit code ${exitCode}`;
+  const notice =
+    output === 'unavailable'
+      ? 'Station didn’t keep what the installer printed.'
+      : output === 'truncated'
+        ? 'Earlier output wasn’t kept.'
+        : null;
+  return (
+    <div className="engine-install-output">
+      {collapsed ? (
+        <DisclosureToggle
+          expanded={open}
+          onToggle={() => setOpen((value) => !value)}
+          controls="engine-install-output-pane"
+        >
+          {heading}
+        </DisclosureToggle>
+      ) : (
+        <p className="editor-help">{heading}</p>
+      )}
+      {notice ? <p className="editor-help">{notice}</p> : null}
+      {open && output !== 'unavailable' ? (
+        <div
+          className="engine-sign-in__terminal"
+          id="engine-install-output-pane"
+        >
+          <TerminalPanel
+            projectSlug={terminal.projectSlug}
+            target={{
+              projectId: terminal.projectId,
+              bindingKey: terminal.bindingKey,
+            }}
+            terminalId={terminal.terminalId}
+            workingDir="~"
+            attachOnly
+            readOnly
+            isActive
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

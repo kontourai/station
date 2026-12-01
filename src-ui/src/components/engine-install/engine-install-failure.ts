@@ -14,6 +14,8 @@ export interface InstallFailureWords {
   body: string;
   /** Where to get Node.js, for a failure that Node.js fixes. */
   nodeDownload?: string;
+  /** The fix is the vendor's own install guide, not another try here. */
+  installGuide?: boolean;
 }
 
 const NODE_DOWNLOAD = 'https://nodejs.org/en/download';
@@ -57,7 +59,15 @@ export function describeInstallFailure({
     case 'permissions':
       return {
         title: `${lead}: the installer couldn’t write to its install folder`,
-        body: `The account Station runs as on ${hostName} can’t change that folder. Give that account write access, then try again.`,
+        body: `The account Station runs as on ${hostName} can’t change that folder, and Station leaves folder permissions alone. Install ${engineName} into a folder that account owns (for npm, set its prefix to one), or use the install guide, then try again.`,
+      };
+    case 'script-blocked':
+      return {
+        title: failure.tool
+          ? `${lead}: PowerShell on ${hostName} won’t run ${failure.tool}’s script`
+          : `${lead}: PowerShell on ${hostName} won’t run a script the installer needs`,
+        body: `Windows on ${hostName} is set to block PowerShell scripts. Station leaves that setting alone. Install ${engineName} from its install guide instead, or choose another engine.`,
+        installGuide: true,
       };
     case 'stopped':
       return {

@@ -23,14 +23,13 @@ function ScopedTools({
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
-  const { query, enable, repair, offered } = useEngineStationTools(
+  const { query, enable, repair } = useEngineStationTools(
     connectionId,
     scope,
   );
   const [confirmation, setConfirmation] = useState<NonNullable<
     NonNullable<typeof query.data>['recommended']
   > | null>(null);
-  if (!offered) return null;
   if (query.isPending) return <SkeletonBlock />;
   if (query.isError)
     return (
