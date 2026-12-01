@@ -4339,9 +4339,11 @@ export class OrchestrationService {
       publishEvent: (event) => {
         this.projectAndPublishEvent(event);
       },
-      // The SERVICE forwarder: keeps the T9 latch in the composed path.
+      // The SERVICE forwarders: keep the T9 latch in the composed path.
       readSession: (threadId, authority, options) =>
         this.readSession(threadId, authority, options),
+      readSessionEventPayloads: (threadId, authority, eventMethods) =>
+        this.readSessionEventPayloads(threadId, authority, eventMethods),
       runtimeKindFor: (provider) => this.runtimeKindFor(provider),
       engineExecutionForAdapter: (adapter) =>
         engineExecutionForAdapter(adapter),
@@ -6992,6 +6994,30 @@ export class OrchestrationService {
       !options,
       (_base, loaded, persisted) =>
         this.readSessionDetail(threadId, loaded, persisted, options),
+    );
+  }
+
+  /**
+   * #5739: the named events of one readable Session, and nothing else. For
+   * callers that fold a single event kind (a Flow or workflow binding): unlike
+   * {@link readSession} it builds no Session summary, skips Session
+   * rediscovery, and reads an archived Session in place instead of restoring
+   * it. `null` when the Session is absent or the authority cannot read it.
+   */
+  readSessionEventPayloads(
+    threadId: string,
+    authority: SessionReadScope,
+    eventMethods: readonly string[],
+  ): Promise<CanonicalRuntimeEvent[] | null> {
+    return this.readAuthorizedSession(threadId, authority, false, async () =>
+      eventMethods.length === 0
+        ? []
+        : (this.options.eventStore?.listEventPayloads(
+            threadId,
+            eventMethods,
+            false,
+            true,
+          ) ?? []),
     );
   }
 

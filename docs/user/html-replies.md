@@ -6,9 +6,17 @@ other Agents, configure the `station-control` attachment as described below. The
 are available through Claude Code, Codex and capable ACP connections. A
 connection that cannot carry MCP servers reports that delivery limitation.
 
-Ask the Agent to preview its page, inspect the screenshot, and publish the same
-HTML. Preview returns a PNG, the content height at the requested width, and
-console messages with stacks. It uses Station's existing Chromium acquisition
+| Goal | Tool | Result |
+| --- | --- | --- |
+| Inspect a static screenshot | `html_preview` | A PNG at the requested width, content height, and console messages with stacks. |
+| Share a clickable page in chat | `html_render` | A published page reference. Station uses that reference to show the interactive card in the conversation. |
+
+Ask the Agent to inspect a screenshot, then publish the same HTML for an
+interactive review. A publish receipt confirms Station stored the page.
+To verify delivery, open the card in the receiving chat and try an interaction.
+If the chat only shows PNG attachments, report that separately from publication.
+
+Preview uses Station's existing Chromium acquisition
 and a disposable profile. If Chromium is unavailable, install it through the
 Browser workspace; publishing itself does not need Chromium. Preview checks the
 browser's effective WebRTC policy before loading authored content. It refuses an
