@@ -335,6 +335,9 @@ export function QueuedMessages({
   );
   const queueId = useId();
   const queueTrigger = useRef<HTMLButtonElement>(null);
+  const [reviewHeld, setReviewHeld] = useState<ConversationInboxEntry | null>(
+    null,
+  );
   const [reviewSteer, setReviewSteer] = useState<ConversationInboxEntry | null>(
     null,
   );
@@ -729,6 +732,8 @@ export function QueuedMessages({
       entry.reasonCode === 'steer_turn_ended';
     const removable =
       key && ['queued', 'unconfirmed', 'refused'].includes(entry.state);
+    const deliveryUnconfirmed = entry.state === 'unconfirmed';
+    const refused = entry.state === 'refused';
     const verb =
       entry.state === 'queued' ? (nextFirst ? 'Cancel' : 'Remove') : 'Dismiss';
     const actionable =
@@ -851,7 +856,21 @@ export function QueuedMessages({
             </Button>
           )}
 
-        {removable && entry.state !== 'unconfirmed' && (
+        {removable &&
+          held &&
+          (refused || (nextFirst && deliveryUnconfirmed)) && (
+            <Button
+              type="button"
+              variant={refused ? 'ghost' : 'secondary'}
+              disabled={busy}
+              onClick={() =>
+                refused ? held.onRemove(key) : setReviewHeld(entry)
+              }
+            >
+              {refused ? 'Dismiss' : 'Continue queue…'}
+            </Button>
+          )}
+        {removable && entry.state === 'queued' && (
           <div className="queued-message__utilities">
             {nextFirst ? (
               <QueueMore
@@ -892,7 +911,7 @@ export function QueuedMessages({
     );
     return nextFirst ? (
       <QueueSwipeRow
-        enabled={Boolean(removable && entry.state !== 'unconfirmed')}
+        enabled={Boolean(removable && entry.state === 'queued')}
         open={revealedAction === key}
         onOpenChange={reveal}
         disabled={busy}
@@ -1172,6 +1191,25 @@ export function QueuedMessages({
           createPortal(
             <div className="chat-steer-bubbles">{steerBubbles}</div>,
             pendingSteerTarget,
+          )}
+        {reviewHeld?.clientTurnId &&
+          heldEntries.some(
+            (entry) =>
+              entry.clientTurnId === reviewHeld.clientTurnId &&
+              entry.state === 'unconfirmed',
+          ) && (
+            <ConfirmModal
+              isOpen
+              title="Continue the queue?"
+              message="Station may already have sent this message. Continuing dismisses it and lets later messages proceed."
+              confirmLabel="Dismiss and continue"
+              onCancel={() => setReviewHeld(null)}
+              onConfirm={() => {
+                const key = reviewHeld.clientTurnId;
+                setReviewHeld(null);
+                if (key) held?.onRemove(key);
+              }}
+            />
           )}
         {reviewed && (
           <ConfirmModal
