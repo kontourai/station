@@ -610,6 +610,10 @@ export function useChatInput({
         requireSteer?: boolean;
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
+        /** What became of this send at the server: see `useSendMessage`. */
+        onAdmission?: (
+          status: 'accepted' | 'not-invoked' | 'indeterminate',
+        ) => void;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
@@ -732,6 +736,7 @@ export function useChatInput({
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its

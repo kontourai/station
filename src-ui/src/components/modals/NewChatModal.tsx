@@ -1254,10 +1254,12 @@ export function NewChatModal({
             );
           if (refusal) return refuseBoundStart(refusal);
           let decided = false;
+          // Only a refusal is the dialog's to report: an accepted start is
+          // reported by the dock once the first send is admitted.
           const decide = (accepted: boolean) => {
             if (decided) return;
             decided = true;
-            onBoundStart?.(accepted ? 'verified' : 'refused');
+            if (!accepted) onBoundStart?.('refused');
           };
           handleSelect(ready, {
             choice: startSelection?.model,

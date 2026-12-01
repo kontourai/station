@@ -222,6 +222,10 @@ import {
   ActiveWorkModalBoundary,
   type ActiveWorkPanel,
 } from './ActiveWorkContextFrame';
+import {
+  type FirstSendAdmission,
+  sendBoundFirstMessage,
+} from './boundFirstSend';
 import { useChatAuthRecovery } from './ChatAuthRecoveryContext';
 import {
   ChatDockActiveIdentity,
@@ -686,7 +690,40 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
+    /**
+     * A start held for a sign-in: told whether its first send was admitted
+     * (`verified`) or refused, left unanswered or never made (`refused`).
+     */
+    onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
+  // The bound start's verdict is delivered once, from the send's admission or
+  // from the send being dropped before it was made.
+  const boundSendRef = useRef<{
+    sessionId: string;
+    report: (result: 'verified' | 'refused') => void;
+    sent: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (pendingGoalSend?.onBoundSend) {
+      if (boundSendRef.current?.sessionId !== pendingGoalSend.sessionId)
+        boundSendRef.current = {
+          sessionId: pendingGoalSend.sessionId,
+          report: pendingGoalSend.onBoundSend,
+          sent: false,
+        };
+      return;
+    }
+    // The send was dropped (its authority moved, another chat took the dock,
+    // its files did not stage) before it was made: the start did not go.
+    if (
+      !pendingGoalSend &&
+      boundSendRef.current &&
+      !boundSendRef.current.sent
+    ) {
+      boundSendRef.current.report('refused');
+      boundSendRef.current = null;
+    }
+  }, [pendingGoalSend]);
   const { captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
@@ -1171,6 +1208,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatBinding,
     newChatBindingInvalid,
     newChatBoundStart,
+    takeNewChatBoundStart,
     newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
@@ -1973,12 +2011,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     if (chatInput.sendBlockedReason) return;
     setPendingGoalSend(null);
-    if (chatInput.input !== pendingGoalSend.prompt) return;
-    void chatInput.handleSend(
-      pendingGoalSend.prompt,
-      pendingGoalSend.attachments,
-      { ambientContext: pendingGoalSend.ambientContext },
-    );
+    const bound = boundSendRef.current;
+    if (chatInput.input !== pendingGoalSend.prompt) {
+      // The composer no longer holds the held message: nothing is sent.
+      if (bound && !bound.sent) bound.report('refused');
+      boundSendRef.current = null;
+      return;
+    }
+    if (bound) bound.sent = true;
+    const send = (onAdmission: (status: FirstSendAdmission) => void) =>
+      chatInput.handleSend(
+        pendingGoalSend.prompt,
+        pendingGoalSend.attachments,
+        {
+          ambientContext: pendingGoalSend.ambientContext,
+          // Only a send Station admitted records the default: a refusal before
+          // the start, or an answer that never came, does not.
+          ...(bound ? { onAdmission } : {}),
+        },
+      );
+    if (bound) void sendBoundFirstMessage(send, bound.report);
+    else void send(() => undefined);
   }, [
     activeSessionId,
     activeSessionForHook?.id,
@@ -5130,6 +5183,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
+                                    const boundVerdict = newChatBinding
+                                      ? takeNewChatBoundStart()
+                                      : undefined;
                                     if (sessionId && newChatBinding)
                                       updateChat(sessionId, {
                                         expectedCredential: {
@@ -5183,6 +5239,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         authority: requestAuthority,
                                         ambientContext,
                                         files,
+                                        ...(boundVerdict
+                                          ? { onBoundSend: boundVerdict }
+                                          : {}),
                                       });
                                     } else if (sessionId && files) {
                                       // Nothing to send yet (context or a visual skill): the files
@@ -5194,6 +5253,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         files,
                                       });
                                     }
+                                    // No first send was scheduled for a bound start: it
+                                    // cannot be admitted, so it records nothing.
+                                    if (
+                                      boundVerdict &&
+                                      !(
+                                        sessionId &&
+                                        ((newChatStartWithDefault &&
+                                          newChatInitialPrompt?.trim()) ||
+                                          (sendInitialMessage &&
+                                            initialMessage?.trim()))
+                                      )
+                                    )
+                                      boundVerdict('refused');
                                     if (!sessionId)
                                       throw new Error(
                                         'The chat could not be opened. Check the selected Agent and try again.',

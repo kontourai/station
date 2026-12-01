@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * A start held for a sign-in is reported accepted by the dock's own overlay
- * state, as the draft closes as started: before the close callback runs, so the
- * sender never sees "closed" for a start that was accepted.
+ * A start held for a sign-in is reported accepted by the dock only once its
+ * first send is admitted. The overlay state hands that callback to the dock
+ * when it starts the chat; a callback nobody took was not accepted by anyone.
  */
 import { act, renderHook } from '@testing-library/react';
 import { createRef } from 'react';
@@ -52,12 +52,24 @@ function bound(order: string[]) {
   );
 }
 
-test('closing the draft as started reports the start accepted first, then closes', () => {
+test('a start the dock took reports nothing at close: its first send answers for it', () => {
+  const order: string[] = [];
+  const { result } = mount();
+  act(() => result.current.setShowNewChatModal(true, bound(order)));
+  const taken = result.current.takeNewChatBoundStart();
+  expect(taken).toBeTypeOf('function');
+  act(() => result.current.setShowNewChatModal(false, undefined, 'started'));
+  expect(order).toEqual(['closed:started']);
+  taken?.('verified');
+  expect(order).toEqual(['closed:started', 'bound:verified']);
+});
+
+test('a draft that closes as started with nobody having taken the start reports it refused, before the close', () => {
   const order: string[] = [];
   const { result } = mount();
   act(() => result.current.setShowNewChatModal(true, bound(order)));
   act(() => result.current.setShowNewChatModal(false, undefined, 'started'));
-  expect(order).toEqual(['bound:verified', 'closed:started']);
+  expect(order).toEqual(['bound:refused', 'closed:started']);
 });
 
 test('dismissing the draft reports no acceptance', () => {
@@ -68,12 +80,14 @@ test('dismissing the draft reports no acceptance', () => {
   expect(order).toEqual(['closed:dismissed']);
 });
 
-test('the verdict is delivered once: a refusal after the acceptance changes nothing', () => {
+test('the verdict is delivered once: a refusal after the first send was admitted changes nothing', () => {
   const order: string[] = [];
   const intent = bound(order);
   const { result } = mount();
   act(() => result.current.setShowNewChatModal(true, intent));
+  const taken = result.current.takeNewChatBoundStart();
   act(() => result.current.setShowNewChatModal(false, undefined, 'started'));
+  taken?.('verified');
   intent.onBoundStart?.('refused');
-  expect(order).toEqual(['bound:verified', 'closed:started']);
+  expect(order).toEqual(['closed:started', 'bound:verified']);
 });

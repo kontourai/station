@@ -204,6 +204,11 @@ export function useChatDockOverlays({
   const newChatBoundStartRef = useRef<NewChatIntent['onBoundStart']>(undefined);
   const [newChatBoundStart, setNewChatBoundStart] =
     useState<NewChatIntent['onBoundStart']>();
+  const takeNewChatBoundStart = useCallback(() => {
+    const taken = newChatBoundStartRef.current;
+    newChatBoundStartRef.current = undefined;
+    return taken;
+  }, []);
   const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
   const [newChatRequestEpoch, setNewChatRequestEpoch] = useState(0);
   const setShowNewChatModal = useCallback(
@@ -215,10 +220,12 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
-      // The start was accepted: report it before the draft's close callback
-      // runs, which would otherwise treat the close as a start that went nowhere.
+      // A bound start is reported accepted only once its first send is admitted
+      // (the dock takes the callback when it starts the chat, see
+      // `takeNewChatBoundStart`). One still here when its draft closes as
+      // started was taken by nothing, so no send will answer for it.
       if (!open && closedAs === 'started')
-        newChatBoundStartRef.current?.('verified');
+        newChatBoundStartRef.current?.('refused');
       newChatBoundStartRef.current = open ? options?.onBoundStart : undefined;
       if (newChatOnClosed.current)
         newChatOnClosed.current(closedAs, closingText);
@@ -352,6 +359,7 @@ export function useChatDockOverlays({
     newChatBinding,
     newChatBindingInvalid,
     newChatBoundStart,
+    takeNewChatBoundStart,
     newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,

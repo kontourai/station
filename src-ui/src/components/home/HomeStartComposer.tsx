@@ -644,9 +644,12 @@ export function HomeStartComposer({
         : {}),
       onClosed: (outcome, dockDraft) => {
         inFlight.current = false;
-        // A bound start that ended without the dock having accepted it records
-        // nothing, whether it was dismissed or started by hand from the draft.
-        if (bound && !committed) firstRun?.declineDefault();
+        // A bound start that was dismissed records nothing. One that started
+        // waits for the dock's word on its first send (it reports `verified`
+        // or `refused` itself), so the default is never recorded for a send
+        // that Station then refused.
+        if (bound && !committed && outcome !== 'started')
+          firstRun?.declineDefault();
         if (outcome === 'dismissed') {
           const returned = dockDraft ?? sentText;
           // The field moved on (or Home is gone): the dock's draft

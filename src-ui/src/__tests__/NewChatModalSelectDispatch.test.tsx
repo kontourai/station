@@ -1834,11 +1834,13 @@ describe('the start composer in the dock', () => {
       return { onSelect, onBoundStart };
     };
 
-    test('a binding that still holds starts the chat once and says it was verified', async () => {
+    test('a binding that still holds starts the chat once and leaves the verdict to its first send', async () => {
       const { onSelect, onBoundStart } = bound();
       await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
       expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
-      expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('verified');
+      // The chat is open, but Station has not admitted its first send: the
+      // dock reports the start accepted only once it has.
+      expect(onBoundStart).not.toHaveBeenCalled();
     });
 
     test.each([

@@ -199,10 +199,11 @@ export interface NewChatIntent {
   bindingInvalid?: boolean;
   /**
    * Called once by whichever owner decides a bound start: `verified` by the
-   * composer that checked the binding against what it sees, just before it
-   * starts the chat; `refused` by the dock or the composer when it did not
-   * match. A sender that must not act on anything earlier (recording a default
-   * for new chats) acts on `verified` only.
+   * dock once the chat's first send has been admitted by Station; `refused` by
+   * the dock or the composer when the binding did not match, or the first send
+   * was refused or left unanswered before the chat started. A sender that must
+   * not act on anything earlier (recording a default for new chats) acts on
+   * `verified` only.
    */
   onBoundStart?: (result: 'verified' | 'refused') => void;
   /**
