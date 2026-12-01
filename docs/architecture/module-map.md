@@ -3054,7 +3054,8 @@ nothing before or after the save. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned
 on under a turned-on ACP switch, and `ACPManager.addConnection` retires the
-probe of one that is turned off; an explicit Add or Retry still runs. The engine
+probe of one that is turned off; the running periodic sweep reads the live ACP switch from the saved
+settings before every round and starts nothing while it is off (`setSwitchReader`); an explicit Add or Retry still runs. The engine
 page's sign-in panel does not check on open for an engine that is turned off
 (`autoCheck`), only its own "Check again" does.
 Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
