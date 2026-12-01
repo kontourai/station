@@ -928,7 +928,8 @@ that cannot be read, the sign-in reads "could not be verified" until the engine
 is turned on. Its Accounts and saved sign-in profiles read the same files and
 offer no sign-in until then. Its model list reads "Station lists this engine's
 models once it is added and turned on." Turning an engine off starts nothing
-either: Station reads the connection as it will be after the save.
+either: Station reads the connection as it will be after the save. A turned-off command engine is not started at boot, on a registry reload or by
+the periodic check, and opening its page does not check it; **Check again** does.
 
 | Engine | Command Station looks for | How Station runs it |
 | --- | --- | --- |
