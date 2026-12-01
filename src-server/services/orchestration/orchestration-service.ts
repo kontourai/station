@@ -1286,10 +1286,13 @@ interface OrchestrationServiceOptions {
    * environment is built from. Read by a start that carries an
    * `expectedCredential`; `undefined` when it cannot be read.
    */
-  readCredentialSelection?: (
-    connectionId: string,
-  ) => Promise<
-    { activeProfileRef: string | null; namespace?: string } | undefined
+  readCredentialSelection?: (connectionId: string) => Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
   >;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
@@ -16426,10 +16429,13 @@ export class OrchestrationService {
   }
 
   /** See {@link OrchestrationServiceOptions.readCredentialSelection}. */
-  readCredentialSelection(
-    connectionId: string,
-  ): Promise<
-    { activeProfileRef: string | null; namespace?: string } | undefined
+  readCredentialSelection(connectionId: string): Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
   > {
     return (
       this.options.readCredentialSelection?.(connectionId) ??

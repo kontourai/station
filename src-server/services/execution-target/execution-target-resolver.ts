@@ -126,7 +126,12 @@ export interface ExecutionTargetResolverDependencies {
     access: EnvironmentAccess,
     connectionId: EngineConnectionId,
   ) => Promise<
-    { activeProfileRef: string | null; namespace?: string } | undefined
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
   >;
   /**
    * #484 phase A: the receiver-side owner of the `project-portable` intent.
@@ -838,6 +843,10 @@ export async function resolveExecutionTarget(
         (pinned ?? selection.activeProfileRef) !== expectedCredential.profileRef
       )
         refuse('another account is now the one sessions run on');
+      if (!pinned && expectedCredential.profileRef === null && selection.launch)
+        refuse(
+          'the engine now authenticates with something other than the account you signed in',
+        );
       if (
         !pinned &&
         expectedCredential.profileRef === null &&

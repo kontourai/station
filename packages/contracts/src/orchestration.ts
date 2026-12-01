@@ -64,11 +64,14 @@ export interface OrchestrationSendTurnInput
 /**
  * Public orchestration commands never accept a credential-profile selector.
  * That opaque ref is server-only recovery state and may only reach a provider
- * spawn through the internal restart/resume seam.
+ * spawn through the internal restart/resume seam. They carry no credential
+ * expectation either: which account a first send was shown is a refuse-only
+ * precondition the server's foreground composition adds to the start itself.
  */
 export type OrchestrationStartSessionInput = Omit<
   ProviderSessionStartInput,
   | 'credentialProfileRef'
+  | 'expectedCredential'
   | 'reviewIsolation'
   | 'confinement'
   | 'requireNativeResumeIdentity'

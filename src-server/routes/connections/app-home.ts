@@ -96,6 +96,7 @@ import {
   engineLoginCapabilities,
   loginMechanisms,
 } from '../../services/connections/engine-login-capabilities.js';
+import { resolveLaunchCredential } from '../../services/connections/launch-credential.js';
 import {
   type LoginAttemptRegistry,
   type LoginPin,
@@ -224,7 +225,20 @@ type DefaultAccountTarget =
       /** The engine's bare command signs in the account the status check reads. */
       terminalSignIn: boolean;
     }
-  | { ok: false; reason: string };
+  | {
+      ok: false;
+      reason: string;
+      /**
+       * Only where the account's own login state is still worth reading though
+       * no sign-in is offered (the launch authenticates with something else):
+       * the home the status check reads.
+       */
+      statusHome?: { dir: string; homeEnv: Record<string, string> };
+    };
+
+/** What the sheet and the route say for a default account that is not signed in from here. */
+const OWN_SIGN_IN_REASON =
+  'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.';
 
 /**
  * Where an engine's default account keeps its credential, from the connection's
@@ -236,6 +250,26 @@ type DefaultAccountTarget =
  * check of what a first send was bound to.
  */
 export function defaultAccountTarget(
+  id: string,
+  config: Record<string, unknown> | undefined,
+): DefaultAccountTarget {
+  const home = defaultAccountHome(id, config);
+  if (!home.ok) return home;
+  // The default account is signed in to only where a launch would use it: a
+  // **Connect through** route or an explicit credential in the connection's
+  // environment authenticates the session instead, so a sign-in to the CLI
+  // account would not be the credential the chat runs on.
+  const engine = APP_HOME_ENGINES[id]?.connectionEnvEngine;
+  if (engine && resolveLaunchCredential(engine, config).kind !== 'cli-login')
+    return {
+      ok: false,
+      reason: OWN_SIGN_IN_REASON,
+      statusHome: { dir: home.dir, homeEnv: home.homeEnv },
+    };
+  return home;
+}
+
+function defaultAccountHome(
   id: string,
   config: Record<string, unknown> | undefined,
 ): DefaultAccountTarget {
@@ -262,11 +296,7 @@ export function defaultAccountTarget(
     overlay &&
     Object.keys(overlay).some((k) => selectors.has(k.toUpperCase()))
   )
-    return {
-      ok: false,
-      reason:
-        'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
-    };
+    return { ok: false, reason: OWN_SIGN_IN_REASON };
   if (appHomeActive(config)) {
     const dir = appHomeProfileDir(id);
     return {
@@ -313,14 +343,25 @@ export function selectCredentialFromSettings(
   settings:
     | { credentialRecovery?: unknown; config?: Record<string, unknown> }
     | undefined,
-): { activeProfileRef: string | null; namespace?: string } {
+): {
+  activeProfileRef: string | null;
+  namespace?: string;
+  launch?: 'proxy' | 'override';
+} {
   const activeProfileRef =
     normalizeCredentialProfileRegistry(settings?.credentialRecovery)
       .activeProfileRef ?? null;
   if (activeProfileRef) return { activeProfileRef };
   const target = defaultAccountTarget(connectionId, settings?.config);
+  // What actually authenticates a launch, from the same settings: a proxy key
+  // or an explicit credential replaces the CLI login a default sign-in is for.
+  const launchEngine = APP_HOME_ENGINES[connectionId]?.connectionEnvEngine;
+  const launchKind = launchEngine
+    ? resolveLaunchCredential(launchEngine, settings?.config).kind
+    : 'cli-login';
   return {
     activeProfileRef: null,
+    ...(launchKind !== 'cli-login' ? { launch: launchKind } : {}),
     ...(target.ok
       ? {
           namespace: credentialNamespaceName(
@@ -599,15 +640,21 @@ export function createAppHomeRoutes(deps?: {
         // subprocess runs for it and its state reads unknown.
         const at =
           item.ref === null ? loginTarget(param(c, 'id'), base) : undefined;
+        // Where its login state is read: the default account's home, also for
+        // a launch that authenticates with something else (a proxy key, an
+        // explicit credential), whose CLI login is still a fact worth showing.
+        const statusHome = at?.ok
+          ? { dir: at.dir, homeEnv: at.homeEnv }
+          : at?.statusHome;
         const state =
           item.ref === null
-            ? at?.ok
+            ? statusHome
               ? (
                   await readAccountAuth(
                     base.engine.provider,
-                    at.dir,
+                    statusHome.dir,
                     undefined,
-                    at.homeEnv,
+                    statusHome.homeEnv,
                   )
                 ).state
               : base.engine.provider === 'muse'
@@ -749,6 +796,7 @@ export function createAppHomeRoutes(deps?: {
     id: string,
     target: NonNullable<Awaited<ReturnType<typeof accountTarget>>>,
   ):
+    | DefaultAccountTarget
     | {
         ok: true;
         engine: EnrolmentEngine;
@@ -756,8 +804,7 @@ export function createAppHomeRoutes(deps?: {
         homeEnv?: Record<string, string>;
         /** The engine's bare command signs in the account the status check reads. */
         terminalSignIn: boolean;
-      }
-    | { ok: false; reason: string } => {
+      } => {
     const engine = target.engine.provider;
     if (target.ref !== undefined)
       return { ok: true, engine, dir: target.dir, terminalSignIn: false };

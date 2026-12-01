@@ -1030,6 +1030,77 @@ describe('the default account signs in through the account-login routes', () => 
     },
   );
 
+  test.each([
+    ['claude', 'a Connect through route', { proxyConnectionId: 'proxy' }],
+    [
+      'claude',
+      'an explicit ANTHROPIC_API_KEY',
+      { env: { ANTHROPIC_API_KEY: 'sk-x' } },
+    ],
+    [
+      'claude',
+      'an explicit ANTHROPIC_AUTH_TOKEN',
+      { env: { anthropic_auth_token: 'tok' } },
+    ],
+    [
+      'claude',
+      'an explicit CLAUDE_CODE_OAUTH_TOKEN',
+      { env: { CLAUDE_CODE_OAUTH_TOKEN: 'tok' } },
+    ],
+    ['codex', 'a Connect through route', { proxyConnectionId: 'proxy' }],
+    [
+      'codex',
+      'an explicit OPENAI_API_KEY',
+      { env: { OPENAI_API_KEY: 'sk-x' } },
+    ],
+  ] as const)(
+    '%s: a launch that authenticates with %s is not offered the default account sign-in, and a start is refused',
+    async (engine, _what, config) => {
+      browserStart.mockClear();
+      const accountAuth = vi.fn(async () => ({ state: 'unauthenticated' }));
+      const { app, spawnLogin } = codexRoutes({ ...config }, { accountAuth });
+
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request(`/agent/${engine}/accounts?fields=sign-in`));
+      expect(accounts.data.accounts[0]).toMatchObject({
+        ref: null,
+        login: 'unavailable',
+        terminalSignIn: false,
+      });
+      // No namespace is named: there is no default sign-in to expect.
+      expect(accounts.data.accounts[0]).not.toHaveProperty('namespace');
+      // The CLI login is still a fact worth showing, so its state is read.
+      expect(accountAuth).toHaveBeenCalledTimes(1);
+      expect(defaultAccountTarget(engine, config)).toMatchObject({
+        ok: false,
+        reason: expect.stringContaining('folder of its own'),
+      });
+
+      const started = await post(app, `/agent/${engine}/account-login`, {
+        attemptId: ATTEMPT,
+      });
+      expect(started.status).toBe(409);
+      expect(await readJson(started)).toMatchObject({
+        data: { outcome: 'unsupported' },
+      });
+      expect(spawnLogin).not.toHaveBeenCalled();
+      expect(browserStart).not.toHaveBeenCalled();
+    },
+  );
+
+  test('an empty credential value, and another engine’s credential name, leave the default account signable', async () => {
+    expect(
+      defaultAccountTarget('claude', { env: { ANTHROPIC_API_KEY: '' } }),
+    ).toMatchObject({ ok: true });
+    expect(
+      defaultAccountTarget('claude', { env: { OPENAI_API_KEY: 'sk-x' } }),
+    ).toMatchObject({ ok: true });
+    expect(
+      defaultAccountTarget('codex', { env: { ANTHROPIC_API_KEY: 'sk-x' } }),
+    ).toMatchObject({ ok: true });
+  });
+
   test('the secure-storage override is not a selector for Codex, and the plain Claude connection keeps its default account', () => {
     expect(
       defaultAccountTarget('codex', {

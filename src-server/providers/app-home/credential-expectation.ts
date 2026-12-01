@@ -27,6 +27,13 @@ export interface CredentialSelection {
   activeProfileRef: string | null;
   /** The default account's opaque namespace, when it has one. */
   namespace?: string;
+  /**
+   * Present only when what authenticates a launch is not the engine's CLI
+   * login: a Connect through proxy key, or an explicit credential in the
+   * connection's environment. A sign-in to the default account is not what such
+   * a launch runs on.
+   */
+  launch?: 'proxy' | 'override';
 }
 
 /**
@@ -64,6 +71,10 @@ export function assertCredentialExpectation(
       pinnedProfileRef
         ? 'the Agent selects a saved account'
         : 'another account is now the one sessions run on',
+    );
+  if (expected.profileRef === null && !pinnedProfileRef && selection.launch)
+    throw new CredentialSelectionChangedError(
+      'the engine now authenticates with something other than the account you signed in',
     );
   if (
     expected.profileRef === null &&
