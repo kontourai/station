@@ -6873,7 +6873,10 @@ attempt on the same account. The mutation returns the server's answer
 owns an attempt only on the server's acknowledgement. `fetchEngineAccounts` reads
 the accounts once, uncached, for a check made at one moment. A `null` profile
 reference is the engine's default account (Claude Code and Codex), whose account
-entry also says whether the engine's own command signs it in (`terminalSignIn`),
+entry also says whether the engine's own command signs it in (`terminalSignIn`) and,
+where Station does not sign it in from here, why (`signInUnavailable`: `own-folder`,
+`connect-through` or `connection-key`; an older Station omits it and a client reads
+`terminalSignIn: false` as `own-folder`),
 and the read carries `allowed.signIn` (optional), whether this caller may start,
 answer and cancel it. Each account entry carries its own optional `signInAllowed`
 (the default account and a saved profile are admitted by different checks), and

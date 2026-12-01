@@ -863,7 +863,11 @@ made between the two refuses the start before a process is created. The Agent's 
 saved account wins over the connection's active one, as it does when a session
 starts. A default-account expectation also holds only while the launch still
 authenticates with the engine's CLI login: a Connect through proxy key or an explicit
-credential selected after the sign-in was shown refuses the start with the same code. The fields are strict (nothing beside `profileRef` and
+credential selected after the sign-in was shown refuses the start with the same code.
+The refusal's message is one plain sentence for its reason (a saved proxy, the
+connection's custom settings, the Agent's saved account, another active account, a
+moved namespace, or a selection that could not be read); it names no Agent, account or
+path and says once that nothing was sent. The fields are strict (nothing beside `profileRef` and
 `namespace`), so it carries no path and no secret. A Station that predates the field
 ignores it, so a caller that needs the guarantee must know its receiver's version;
 one that cannot check it refuses rather than run on an unverified selection. The

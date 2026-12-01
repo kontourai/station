@@ -181,7 +181,8 @@ Station's app home when the connection uses it), so the credential lands where a
 chat reads it. A connection's saved environment is never an input; a connection
 that keeps a config home of its own, or moves Claude Code's credential store with
 `CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, nor is one whose chats run on a Connect through proxy key or an
-explicit credential in its environment (the engine's own account is not what they use),
+explicit credential in its environment (the engine's own account is not what they use;
+the sheet says which, and points to **Your account** under **Connect through**),
 its status is not
 read by running anything, and its sheet offers no terminal command either, since
 the bare command would sign in another account: it says to sign in the way the
