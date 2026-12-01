@@ -34,6 +34,7 @@ import { activeTerminalWriter } from './activeTerminal';
 import { terminalLinkRelativePath } from './terminalLinkPath';
 import { selectionContainsCredential } from './terminalSelectionHandoff';
 import { useTerminalSessionStore } from './terminalSessionStore';
+import './TerminalPanel.css';
 
 /**
  * One terminal view on the shared SDK session store: the same-origin socket

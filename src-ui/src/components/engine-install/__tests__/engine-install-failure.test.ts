@@ -33,10 +33,16 @@ describe('describeInstallFailure', () => {
   test('network and permission failures name their cause and their remedy', () => {
     const network = words({ kind: 'network', exitCode: 6 });
     expect(network.title).toContain('couldn’t reach the download');
-    expect(network.body).toContain('internet connection');
+    expect(network.body).toBe(
+      'Check Studio Mac’s internet connection and proxy settings, then try again.',
+    );
     const permissions = words({ kind: 'permissions', exitCode: 1 });
-    expect(permissions.title).toContain('couldn’t write where it installs');
-    expect(permissions.body).toContain('permissions');
+    expect(permissions.title).toBe(
+      'Codex wasn’t installed: the installer couldn’t write to its install folder',
+    );
+    expect(permissions.body).toBe(
+      'The account Station runs as on Studio Mac can’t change that folder. Give that account write access, then try again.',
+    );
   });
 
   test('an unknown stop reads "Installer stopped" with its exit code, or without one', () => {

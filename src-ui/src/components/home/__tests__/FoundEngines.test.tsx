@@ -444,7 +444,7 @@ describe('Home — what Station found', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(
-      'Kiro CLI could not be added. Customize › Engines shows what it still needs.',
+      'Kiro CLI could not be added. Open it in Customize › Engines to see what it needs.',
     );
     expect(alert.textContent).not.toContain('Try again in a moment');
     expect(alert.querySelector('.empty')).toBeTruthy();

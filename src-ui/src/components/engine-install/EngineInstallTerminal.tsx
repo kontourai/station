@@ -9,9 +9,12 @@ import { openExternalLink } from '../../platform/openExternalLink';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
+import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
 import { describeInstallFailure } from './engine-install-failure';
+import '../engine-sign-in/EngineSignInPanel.css';
 import './EngineInstallTerminal.css';
 
 export function EngineInstallTerminal({
@@ -232,50 +235,57 @@ function InstallFailureNotice({
   /** Absent when this device may watch the installer but not run it again. */
   actions?: { pending: boolean; review: () => void; chooseAnother: () => void };
 }) {
-  const hostName = useDevicePresentation()?.hostName || 'this computer';
+  const hostName = useDevicePresentation()?.hostName || 'the Station computer';
   const words = describeInstallFailure({ failure, engineName, hostName });
   const nodeDownload = words.nodeDownload;
   return (
     <div className="engine-install-failure">
-      <ErrorState
-        variant="compact"
+      <PageCallout
+        calloutId="engine-install-failure"
+        tone="error"
+        role="alert"
+        icon={<WarningGlyph />}
+        ariaLabel="Installer failure"
         title={words.title}
-        description={words.body}
-        action={
-          actions ? (
-            <ActionRow
-              overflowLabel="More ways forward"
-              primary={
-                <Button pending={actions.pending} onClick={actions.review}>
-                  Try again
-                </Button>
-              }
-              secondary={
-                nodeDownload ? (
-                  <Button onClick={() => void openExternalLink(nodeDownload)}>
-                    Get Node.js
-                  </Button>
-                ) : (
-                  <Button onClick={actions.chooseAnother}>
-                    Choose another engine
-                  </Button>
-                )
-              }
-              overflow={
-                nodeDownload
-                  ? [
-                      {
-                        key: 'another',
-                        label: 'Choose another engine',
-                        onSelect: actions.chooseAnother,
-                      },
-                    ]
-                  : []
-              }
-            />
-          ) : undefined
-        }
-      />
+      >
+        {words.body}
+      </PageCallout>
+      {actions ? (
+        <ActionRow
+          overflowLabel="More install options"
+          primary={
+            <Button
+              variant="primary"
+              pending={actions.pending}
+              onClick={actions.review}
+            >
+              Try again
+            </Button>
+          }
+          secondary={
+            nodeDownload ? (
+              <Button onClick={() => void openExternalLink(nodeDownload)}>
+                Get Node.js
+              </Button>
+            ) : (
+              <Button onClick={actions.chooseAnother}>
+                Choose another engine
+              </Button>
+            )
+          }
+          overflow={
+            nodeDownload
+              ? [
+                  {
+                    key: 'another',
+                    label: 'Choose another engine',
+                    onSelect: actions.chooseAnother,
+                  },
+                ]
+              : []
+          }
+        />
+      ) : null}
       <p className="editor-help">
         What the installer printed
         {failure.exitCode === null ? '' : ` · exit code ${failure.exitCode}`}

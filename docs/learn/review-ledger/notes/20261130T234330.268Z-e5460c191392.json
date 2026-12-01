@@ -2,6 +2,10 @@
   "revision": "def381de825a47241c7584e173080a4562969f49",
 
   "notes": [
-    {"path":"docs/guides/acp.md","note":"Edited this page: added how an installer that ends badly is explained (cause, next steps, raw output kept, host that sends no reason keeps the plain line). Checked the surrounding install steps against engine-setup-actions.ts and EngineInstallTerminal.tsx.","inputs":["docs/guides/acp.md"]}
+    {
+      "path": "docs/guides/acp.md",
+      "note": "Edited this page: added how an installer that ends badly is explained (cause, next steps, raw output kept, host that sends no reason keeps the plain line). Checked the surrounding install steps against engine-setup-actions.ts and EngineInstallTerminal.tsx.",
+      "inputs": ["docs/guides/acp.md"]
+    }
   ]
 }

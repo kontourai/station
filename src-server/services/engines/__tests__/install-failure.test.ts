@@ -13,6 +13,8 @@ const samples: {
   source: 'captured' | 'transcribed';
   how: string;
   exitCode: number;
+  /** False for a tail of the output, whose first line may be cut. */
+  complete?: boolean;
   expect: { kind: string; tool?: string; exitCode: number };
   output: string;
 }[] = JSON.parse(
@@ -30,6 +32,9 @@ describe('classifyInstallFailure', () => {
         classifyInstallFailure({
           exitCode: sample.exitCode,
           output: sample.output,
+          ...(sample.complete === undefined
+            ? {}
+            : { complete: sample.complete }),
         }),
       ).toEqual(sample.expect);
     },
@@ -104,5 +109,104 @@ describe('classifyInstallFailure', () => {
         output: 'Added 12 packages in 3s\nRun `engine login` to sign in\n',
       }),
     ).toEqual({ kind: 'stopped', exitCode: 2 });
+  });
+
+  describe('a program is named only from the closed list', () => {
+    const named = (output: string) =>
+      classifyInstallFailure({ exitCode: 127, output });
+
+    test.each([
+      ['a token-like string', 'sh: 1: ghp_FIXTURETOKEN123456789: not found\n'],
+      [
+        'a hostname',
+        'zsh:1: command not found: private-build.example.invalid\n',
+      ],
+      ['an unknown program', 'sh: 1: fixture-tool: not found\n'],
+      [
+        'an unknown program by path',
+        '/bin/sh: line 1: /opt/fixture/bin/fixture-tool: not found\n',
+      ],
+      [
+        'a PowerShell term',
+        "The term 'Fixture-Cmdlet' is not recognized as the name of a cmdlet",
+      ],
+    ])('does not repeat %s', (_label, output) => {
+      const result = named(output);
+      expect(result.kind).toBe('missing-tool');
+      expect(result).not.toHaveProperty('tool');
+      expect(JSON.stringify(result)).not.toMatch(/ghp_|private-build|fixture/i);
+    });
+
+    test('a path with a space does not name its folder', () => {
+      const result = named(
+        '/bin/sh: line 1: /home/dev/my review/npm: not found\n',
+      );
+      expect(result).not.toHaveProperty('tool');
+      expect(JSON.stringify(result)).not.toContain('review');
+    });
+
+    test.each([
+      ['NPM', 'npm'],
+      ['/usr/local/bin/npx', 'npx'],
+      ['curl', 'curl'],
+      ['git', 'git'],
+      ['python3', 'python3'],
+    ])('names the listed program %s', (token, tool) => {
+      expect(named(`sh: 1: ${token}: not found\n`)).toMatchObject({ tool });
+    });
+  });
+
+  describe('lines are read whole', () => {
+    test('a tail that starts mid-line drops that line, a complete one keeps it', () => {
+      const output = 'sh: 1: npm: not found\nnpm error code EACCES\n';
+      expect(classifyInstallFailure({ exitCode: 1, output })).toMatchObject({
+        kind: 'missing-node',
+      });
+      expect(
+        classifyInstallFailure({ exitCode: 1, output, complete: false }),
+      ).toEqual({ kind: 'permissions', exitCode: 1 });
+    });
+
+    test('a tail with no whole line says nothing it cannot back', () => {
+      expect(
+        classifyInstallFailure({
+          exitCode: 3,
+          output: 'sh: 1: npm: not found',
+          complete: false,
+        }),
+      ).toEqual({ kind: 'stopped', exitCode: 3 });
+    });
+
+    test('output past the bound is cut at a line, not inside one', () => {
+      const diagnostic = 'sh: 1: npm: not found\n';
+      // The cut lands inside the first line of what is left, so what remains
+      // of that line is not read as a diagnostic of its own.
+      const clipped = `${diagnostic.slice(3)}${'x\n'.repeat(40_000)}`;
+      expect(clipped.length).toBeGreaterThan(64 * 1024);
+      expect(classifyInstallFailure({ exitCode: 3, output: clipped })).toEqual({
+        kind: 'stopped',
+        exitCode: 3,
+      });
+    });
+  });
+
+  describe("npm's own warnings are not causes", () => {
+    test('a cleanup warning before the error that stopped it is set aside', () => {
+      const output =
+        'npm warn cleanup Failed to remove some directories\nnpm warn cleanup EPERM: operation not permitted\nnpm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/x failed\n';
+      expect(classifyInstallFailure({ exitCode: 1, output })).toEqual({
+        kind: 'network',
+        exitCode: 1,
+      });
+    });
+
+    test('with no error line, a warning is the only evidence there is', () => {
+      expect(
+        classifyInstallFailure({
+          exitCode: 1,
+          output: 'npm warn cleanup EPERM: operation not permitted\n',
+        }),
+      ).toEqual({ kind: 'permissions', exitCode: 1 });
+    });
   });
 });

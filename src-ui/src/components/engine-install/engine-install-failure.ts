@@ -4,7 +4,10 @@
  * (`EngineInstallFailure`); this says it, naming the computer the installer ran
  * on, because a phone reading this is looking at a different one.
  */
-import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
+import type {
+  EngineInstallFailure,
+  EngineInstallTool,
+} from '@kontourai/station-contracts/acp';
 
 export interface InstallFailureWords {
   title: string;
@@ -16,7 +19,7 @@ export interface InstallFailureWords {
 const NODE_DOWNLOAD = 'https://nodejs.org/en/download';
 
 /** `npm` and `npx` are named as themselves; anything else Node.js provides is Node.js. */
-function nodeToolName(tool: string | undefined): string {
+function nodeToolName(tool: EngineInstallTool | undefined): string {
   return tool === 'npm' || tool === 'npx' ? tool : 'Node.js';
 }
 
@@ -49,12 +52,12 @@ export function describeInstallFailure({
     case 'network':
       return {
         title: `${lead}: ${hostName} couldn’t reach the download`,
-        body: 'Check its internet connection and any proxy, then try again.',
+        body: `Check ${hostName}’s internet connection and proxy settings, then try again.`,
       };
     case 'permissions':
       return {
-        title: `${lead}: the installer couldn’t write where it installs`,
-        body: `The account that runs Station on ${hostName} can’t change that folder. Fix its permissions, then try again.`,
+        title: `${lead}: the installer couldn’t write to its install folder`,
+        body: `The account Station runs as on ${hostName} can’t change that folder. Give that account write access, then try again.`,
       };
     case 'stopped':
       return {
@@ -63,7 +66,7 @@ export function describeInstallFailure({
             ? 'the installer stopped'
             : `the installer stopped (exit ${failure.exitCode})`
         }`,
-        body: 'The output below shows where. Try again, or choose another engine.',
+        body: 'The output below shows where it stopped. Try again, or choose another engine.',
       };
   }
 }

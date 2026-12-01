@@ -29,13 +29,39 @@ export const ENGINE_INSTALL_FAILURE_KINDS = [
 export type EngineInstallFailureKind =
   (typeof ENGINE_INSTALL_FAILURE_KINDS)[number];
 
+/**
+ * The programs an installer failure may name. A closed list: installer output
+ * is text Station does not control, so a name it prints is never repeated.
+ * Output naming any other program carries no name, and its detail stays in the
+ * terminal that holds the raw output.
+ */
+export const ENGINE_INSTALL_TOOLS = [
+  'npm',
+  'npx',
+  'node',
+  'curl',
+  'wget',
+  'git',
+  'python',
+  'python3',
+  'pip',
+  'pip3',
+  'bash',
+  'sh',
+  'tar',
+  'unzip',
+  'brew',
+] as const;
+export type EngineInstallTool = (typeof ENGINE_INSTALL_TOOLS)[number];
+
 export interface EngineInstallFailure {
   kind: EngineInstallFailureKind;
   /**
-   * The program the installer could not find: `npm`, `npx` or `node` for
-   * `missing-node`, any other bare program name for `missing-tool`.
+   * The program the installer could not find, from {@link ENGINE_INSTALL_TOOLS}:
+   * `npm`, `npx` or `node` for `missing-node`, another listed program for
+   * `missing-tool`. Absent when the program is not on the list.
    */
-  tool?: string;
+  tool?: EngineInstallTool;
   /** The installer's exit code; `null` when it never reported one. */
   exitCode: number | null;
 }

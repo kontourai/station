@@ -317,6 +317,12 @@ test('an installer that failed says why, offers three ways forward and keeps wha
   ).toBeTruthy();
   expect(screen.getByText(/exit code 127/)).toBeTruthy();
   expect(screen.queryByText(/Installation ended/)).toBeNull();
+  // The notice is the shared error callout, and the buttons sit below it, not in it.
+  const notice = screen.getByRole('alert', { name: 'Installer failure' });
+  expect(notice.className).toContain('page-callout--error');
+  expect(within(notice).queryByRole('button')).toBeNull();
+  const tryAgain = screen.getByRole('button', { name: 'Try again' });
+  expect(tryAgain.className).toContain('button--primary');
   // What the installer printed stays in the terminal below the reason.
   expect(screen.getByTestId('terminal')).toBeTruthy();
 
@@ -325,7 +331,7 @@ test('an installer that failed says why, offers three ways forward and keeps wha
     'https://nodejs.org/en/download',
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'More ways forward' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More install options' }));
   expect(
     await screen.findByRole('menuitem', { name: 'Choose another engine' }),
   ).toBeTruthy();
@@ -368,4 +374,26 @@ test('a host that sends no reason keeps the plain line and the retry button', as
   expect(
     screen.getByRole('button', { name: 'Retry installation' }),
   ).toBeTruthy();
+});
+
+test('a program name outside the closed list never reaches the page', async () => {
+  // A host that is newer, or wrong, sends a name this client has no entry
+  // for. It is dropped on the way in, so the notice cannot repeat it.
+  serve({
+    failedInstaller: {
+      exitCode: 127,
+      failure: {
+        kind: 'missing-tool',
+        tool: 'ghp_FIXTURETOKEN123456789',
+        exitCode: 127,
+      },
+    },
+  });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  expect(
+    await screen.findByText(
+      'Google Antigravity wasn’t installed: the installer needs a program Studio Mac doesn’t have',
+    ),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toContain('ghp_');
 });

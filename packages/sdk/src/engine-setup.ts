@@ -1,5 +1,6 @@
 import {
   ENGINE_INSTALL_FAILURE_KINDS,
+  ENGINE_INSTALL_TOOLS,
   type EngineInstallTerminalSetup,
   type EngineStationToolsSetup,
 } from '@kontourai/station-contracts/acp';
@@ -24,7 +25,9 @@ const terminalSchema = z.object({
 });
 const failureSchema = z.object({
   kind: z.enum(ENGINE_INSTALL_FAILURE_KINDS),
-  tool: z.string().optional(),
+  // A name outside the closed list is dropped, not shown and not an error: a
+  // newer host may list more programs than this client knows.
+  tool: z.enum(ENGINE_INSTALL_TOOLS).optional().catch(undefined),
   exitCode: z.number().nullable(),
 });
 const installSchema: z.ZodType<EngineInstallTerminalSetup> = z.object({

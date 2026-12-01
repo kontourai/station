@@ -22,9 +22,11 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    detection; an exit alone does not claim that the CLI is installed.
    When an installer ends badly, Station reads the end of what it printed and
    says why above the terminal: a missing `npm` or Node.js, another program
-   the installer could not find, no network, no permission to write where it
-   installs, or, for output it does not recognise, "the installer stopped
-   (exit N)". The next steps are **Try again**, **Get Node.js** (for a missing
+   the installer could not find (named only when it is on a short list of
+   known programs, since the text is the installer's own), no network, no
+   permission to write to its install folder, or, for output it does not
+   recognise, "the installer stopped (exit N)". Only whole lines are read, and
+   npm's own warnings are set aside when it printed an error. The next steps are **Try again**, **Get Node.js** (for a missing
    `npm` or Node.js) and **Choose another engine**, and the terminal keeps the
    raw output. The cause comes from the install-terminal read's `failure`
    field (`EngineInstallFailure`); a host that does not send it keeps the plain

@@ -239,8 +239,8 @@ describe('person-owned engine setup actions', () => {
           fromSeq: number,
         ) => ({
           journal: {
-            lastSeq: 4,
-            records: fromSeq > 4 ? [] : [{ seq: 4, data: await journal() }],
+            lastSeq: 1,
+            records: fromSeq >= 1 ? [] : [{ seq: 1, data: await journal() }],
           },
         }),
         dispose: async () => undefined,
@@ -297,6 +297,134 @@ describe('person-owned engine setup actions', () => {
         ),
       );
       expect(data).not.toHaveProperty('failure');
+    });
+  });
+
+  describe('the reason comes from the newest attempt in its own binding', () => {
+    type Entry = { seq: number; data: string };
+    // A journal service that honours what it is asked: the binding must match
+    // the terminal, and only records after `fromSeq` come back.
+    function journals(
+      attempts: {
+        bindingKey: string;
+        terminalId: string;
+        exitCode: number;
+        records: Entry[];
+      }[],
+    ) {
+      const stub = {
+        list: async (_request: unknown, scope: { bindingKey: string }) =>
+          attempts
+            .filter((attempt) => attempt.bindingKey === scope.bindingKey)
+            .map((attempt) => ({
+              projectId: '.engine-install',
+              bindingKey: attempt.bindingKey,
+              terminalId: attempt.terminalId,
+              operationId: randomUUID(),
+              status: 'exited',
+              exitCode: attempt.exitCode,
+            })),
+        readInternal: async (
+          scope: { bindingKey: string },
+          terminalId: string,
+          fromSeq: number,
+        ) => {
+          const attempt = attempts.find(
+            (item) =>
+              item.terminalId === terminalId &&
+              item.bindingKey === scope.bindingKey,
+          );
+          if (!attempt) throw new Error('Terminal not found');
+          return {
+            journal: {
+              lastSeq: attempt.records.at(-1)?.seq ?? 0,
+              records: attempt.records.filter((record) => record.seq > fromSeq),
+            },
+          };
+        },
+        dispose: async () => undefined,
+      };
+      sessions = stub as unknown as TerminalSessions<Request>;
+      return app();
+    }
+    const read = async (router: Hono) =>
+      (
+        await json(
+          await router.request('/registry/fixture-engine/install-terminal'),
+        )
+      ).data;
+
+    test('an earlier attempt and another engine’s installer are not read', async () => {
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 13,
+          records: [{ seq: 1, data: 'npm error code EACCES\r\n' }],
+        },
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 6,
+          records: [
+            { seq: 1, data: 'curl: (6) Could not resolve host: x\r\n' },
+          ],
+        },
+        {
+          bindingKey: 'install:other-engine',
+          terminalId: randomUUID(),
+          exitCode: 127,
+          records: [{ seq: 1, data: 'sh: 1: npm: not found\r\n' }],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'network',
+        exitCode: 6,
+      });
+    });
+
+    test('a long journal is read from a whole line, not from the middle of one', async () => {
+      // 300 records, so the read starts part-way. Its first record begins in
+      // the middle of a line whose front is not here: the part that is
+      // left looks like a shell diagnostic and is not one.
+      const records: Entry[] = Array.from({ length: 300 }, (_, index) => ({
+        seq: index + 1,
+        data: 'downloading…\r\n',
+      }));
+      // The read begins after record 44, so record 45 is the first it gets.
+      records[44] = { seq: 45, data: 'sh: 1: npm: not found\r\n' };
+      records[299] = { seq: 300, data: 'npm error code EACCES\r\n' };
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 1,
+          records,
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'permissions',
+        exitCode: 1,
+      });
+    });
+
+    test('a short journal is read from its first line', async () => {
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 127,
+          records: [
+            { seq: 1, data: 'sh: 1: npm: not found\r\n' },
+            { seq: 2, data: 'npm error code EACCES\r\n' },
+          ],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'missing-node',
+        tool: 'npm',
+        exitCode: 127,
+      });
     });
   });
 

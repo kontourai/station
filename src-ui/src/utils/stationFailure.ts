@@ -244,7 +244,7 @@ function engineNotConnectedReason(
 export function describeEngineSetupFailure(error: unknown): string {
   const failure = describeStationFailure(error);
   return failure.unexplained
-    ? 'Customize › Engines shows what it still needs.'
+    ? 'Open it in Customize › Engines to see what it needs.'
     : failure.body;
 }
 

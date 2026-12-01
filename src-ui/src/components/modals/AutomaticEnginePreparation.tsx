@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import {
   buildFirstRunEngineOptions,
   isEngineStillStarting,
@@ -91,7 +92,7 @@ export function AutomaticEnginePreparation({
         if (isEngineStillStarting(failure)) {
           startingNotice = userFacingErrorMessage(failure);
         } else {
-          failureMessage = userFacingErrorMessage(failure);
+          failureMessage = describeEngineSetupFailure(failure);
         }
       }
     }

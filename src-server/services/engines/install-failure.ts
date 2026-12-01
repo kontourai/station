@@ -9,10 +9,21 @@
  * When several causes appear, the first one printed wins: later lines are
  * usually its consequence (a missing `curl` makes the shell after the pipe
  * complain too). Output nothing here recognises is `stopped`, never guessed.
+ *
+ * Three rules keep it from claiming what the text does not say:
+ * - Lines are read whole. A bounded tail that starts mid-line drops that
+ *   partial line, so the cut-off front of a diagnostic is not read as one.
+ * - npm's own `npm warn` lines are not causes. Its rollback prints a cleanup
+ *   warning (`EPERM`, say) before the error that actually stopped it, so when
+ *   the output holds an `npm error` line the warnings are set aside.
+ * - A program is named only from a closed list. The names in installer output
+ *   are text Station does not control, so any other is left out.
  */
-import type {
-  EngineInstallFailure,
-  EngineInstallFailureKind,
+import {
+  ENGINE_INSTALL_TOOLS,
+  type EngineInstallFailure,
+  type EngineInstallFailureKind,
+  type EngineInstallTool,
 } from '@kontourai/station-contracts/acp';
 
 // Escape sequences a terminal adds for colour and cursor moves.
@@ -21,12 +32,23 @@ const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g;
 // The tail is all the classifier needs; bounding it bounds the patterns' work.
 const MAX_OUTPUT_CHARS = 64 * 1024;
 
-const NODE_TOOLS = new Set(['npm', 'npx', 'node', 'nodejs']);
+const NODE_TOOLS: ReadonlySet<EngineInstallTool> = new Set([
+  'npm',
+  'npx',
+  'node',
+]);
+const KNOWN_TOOLS: ReadonlySet<string> = new Set(ENGINE_INSTALL_TOOLS);
 
-/** A program name as the shells print it: no path, no `.exe`, lower case. */
-function bareToolName(raw: string): string {
-  const base = raw.replace(/\\/g, '/').split('/').pop() ?? raw;
-  return base.replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
+/**
+ * The listed program a complete diagnostic token names, or nothing. The token
+ * is a program name or a path to one, with no `.exe` or script extension, in
+ * any case; `nodejs` is Node.js. Anything else is not repeated.
+ */
+function knownTool(raw: string): EngineInstallTool | undefined {
+  const base = raw.replace(/\\/g, '/').split('/').pop() ?? '';
+  const name = base.replace(/\.(exe|cmd|bat|ps1)$/i, '').toLowerCase();
+  const listed = name === 'nodejs' ? 'node' : name;
+  return KNOWN_TOOLS.has(listed) ? (listed as EngineInstallTool) : undefined;
 }
 
 const TOOL = String.raw`([A-Za-z0-9._+/\\-]{1,60})`;
@@ -80,34 +102,62 @@ const PERMISSIONS: readonly RegExp[] = [
 function firstMatch(
   patterns: readonly RegExp[],
   text: string,
-): { index: number; tool?: string } | undefined {
-  let best: { index: number; tool?: string } | undefined;
+  named = false,
+): { index: number; tool?: EngineInstallTool } | undefined {
+  let best: { index: number; tool?: EngineInstallTool } | undefined;
   for (const pattern of patterns) {
     const found = pattern.exec(text);
-    if (found && (!best || found.index < best.index))
-      best = {
-        index: found.index,
-        ...(found[1] !== undefined ? { tool: bareToolName(found[1]) } : {}),
-      };
+    if (!found || (best && found.index >= best.index)) continue;
+    const tool =
+      named && found[1] !== undefined ? knownTool(found[1]) : undefined;
+    best = { index: found.index, ...(tool ? { tool } : {}) };
   }
   return best;
+}
+
+/**
+ * Whole lines only. When the text is a tail (`complete: false`) or was cut to
+ * the probe bound, its first line may have lost its beginning, so it goes.
+ */
+function wholeLines(text: string, complete: boolean): string {
+  const cut = text.length > MAX_OUTPUT_CHARS;
+  const tail = cut ? text.slice(-MAX_OUTPUT_CHARS) : text;
+  if (complete && !cut) return tail;
+  const newline = tail.indexOf('\n');
+  return newline === -1 ? '' : tail.slice(newline + 1);
+}
+
+/** npm's own warnings are not what stopped it, when it printed an error. */
+function withoutNpmWarnings(text: string): string {
+  if (!/^npm error\b/m.test(text)) return text;
+  return text
+    .split('\n')
+    .filter((line) => !/^npm warn\b/.test(line))
+    .join('\n');
 }
 
 export function classifyInstallFailure(input: {
   exitCode: number | null;
   output: string;
+  /**
+   * The output starts where the installer's did. False for a tail of it, whose
+   * first line may be missing its beginning. Default: true.
+   */
+  complete?: boolean;
 }): EngineInstallFailure {
-  const text = input.output
-    .replace(ANSI, '')
-    .replace(/\r/g, '')
-    .slice(-MAX_OUTPUT_CHARS);
-  const missing = firstMatch(MISSING_PROGRAM, text);
+  const text = withoutNpmWarnings(
+    wholeLines(
+      input.output.replace(ANSI, '').replace(/\r\n?/g, '\n'),
+      input.complete ?? true,
+    ),
+  );
+  const missing = firstMatch(MISSING_PROGRAM, text, true);
   const network = firstMatch(NETWORK, text);
   const permissions = firstMatch(PERMISSIONS, text);
   const candidates: {
     kind: EngineInstallFailureKind;
     index: number;
-    tool?: string;
+    tool?: EngineInstallTool;
   }[] = [];
   if (missing)
     candidates.push({

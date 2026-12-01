@@ -67,6 +67,9 @@ async function installFailure(
   if (record.status === 'starting' || record.status === 'running') return;
   if (record.status === 'exited' && record.exitCode === 0) return;
   let output = '';
+  // Whether the text starts where the installer's output did. A tail of it
+  // may begin in the middle of a line.
+  let complete = true;
   try {
     const scope = {
       projectId: record.projectId,
@@ -85,12 +88,14 @@ async function installFailure(
       INSTALLER_TAIL_BYTES,
     );
     output = tail.journal.records.map((entry) => entry.data).join('');
+    complete = (tail.journal.records[0]?.seq ?? 1) === 1;
   } catch {
     // Classified as `stopped` below.
   }
   return classifyInstallFailure({
     exitCode: record.exitCode ?? null,
     output,
+    complete,
   });
 }
 

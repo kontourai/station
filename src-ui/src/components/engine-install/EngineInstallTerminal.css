@@ -2,7 +2,7 @@
 .engine-install-failure {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-2);
+  gap: var(--k-space-3);
   margin-block: var(--k-space-2);
 }
 

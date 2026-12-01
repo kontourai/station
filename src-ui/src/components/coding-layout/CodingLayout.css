@@ -85,14 +85,6 @@
   flex: none;
 }
 
-.coding-terminal {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--terminal-background);
-}
-
 /* Terminal tabs */
 .coding-layout__terminal-tabs {
   display: flex;
@@ -752,22 +744,4 @@
 
 .workflow-plan-panel__markdown > *:first-child {
   margin-top: 0;
-}
-.coding-terminal-shell {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.coding-terminal-connection {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  padding: var(--k-space-2);
-  flex-shrink: 0;
-  border-bottom: var(--k-border-thin) solid var(--k-line);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
 }
