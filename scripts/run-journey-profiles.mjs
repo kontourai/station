@@ -168,8 +168,8 @@ export function validateJourneyProfile(
       !Array.isArray(responsiveness.longTasks) ||
       responsiveness.longTasks.some(
         (entry) =>
-          !Number.isFinite(entry.duration) ||
-          entry.duration < 50 ||
+          !Number.isInteger(entry?.duration) ||
+          entry.duration < 49 ||
           !Number.isFinite(entry.startTime) ||
           entry.startTime < responsiveness.phaseStartMs ||
           entry.startTime + entry.duration > responsiveness.phaseEndMs,
