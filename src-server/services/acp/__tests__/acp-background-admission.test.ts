@@ -143,6 +143,41 @@ describe('background ACP probing admits only a registered, turned-on engine', ()
     await manager.shutdown();
   });
 
+  test('the running sweep follows the live ACP switch: off spawns nothing, on probes again', async () => {
+    // The persisted switch, read on every tick: flipping it needs no restart.
+    let switchOn = true;
+    const manager = new ACPManager(logger, '/tmp');
+    manager.setSwitchReader(async () => switchOn);
+    await manager.startAll([saved('cursor', true)], 'background');
+    const [probe] = probeInstances;
+    expect(probe?.probe).toHaveBeenCalledTimes(1);
+
+    switchOn = false;
+    probe!.probe.mockClear();
+    // Past several 60 s ticks and the five-minute staleness: the probe is due
+    // on each of them and none runs.
+    await vi.advanceTimersByTimeAsync(12 * 60_000);
+    expect(probe?.probe).not.toHaveBeenCalled();
+    expect(probeInstances).toHaveLength(1);
+
+    switchOn = true;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(probe?.probe).toHaveBeenCalledWith('background');
+    await manager.shutdown();
+  });
+
+  test('a switch that cannot be read counts as off', async () => {
+    const manager = new ACPManager(logger, '/tmp');
+    manager.setSwitchReader(async () => {
+      throw new Error('config unreadable');
+    });
+    await manager.startAll([saved('cursor', true)], 'background');
+    probeInstances[0]!.probe.mockClear();
+    await vi.advanceTimersByTimeAsync(12 * 60_000);
+    expect(probeInstances[0]?.probe).not.toHaveBeenCalled();
+    await manager.shutdown();
+  });
+
   test('turning the switch off retires the periodic probe', async () => {
     const manager = new ACPManager(logger, '/tmp');
     await manager.startAll([saved('cursor', true)], 'background');

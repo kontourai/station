@@ -110,7 +110,25 @@ export class ACPManager {
     });
   }
 
+  /**
+   * Reads the CURRENT effective ACP switch (the persisted setting, never a
+   * value captured at boot) before every periodic probe round. Probing runs
+   * the engine's program, so while the switch is off the round starts
+   * nothing; the probes are kept, and the first due round after it is turned
+   * back on probes again. A read that fails counts as off: nothing is
+   * started on a guess.
+   */
+  setSwitchReader(read: () => Promise<boolean>): void {
+    this.readSwitch = read;
+  }
+
+  private readSwitch?: () => Promise<boolean>;
+
   private async runProbes(): Promise<void> {
+    if (this.readSwitch) {
+      const on = await this.readSwitch().catch(() => false);
+      if (!on) return;
+    }
     await runACPManagerProbes({
       sessions: new Map(),
       probes: this.probes,
