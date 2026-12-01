@@ -823,7 +823,8 @@ carries the account you signed in to, so a saved account that became the one cha
 run on, or a sign-in kept somewhere else, stops the send even if it changes after
 that read. The
 default for new chats is set only once Station has accepted the message on that
-engine; if it refused it, or it was not started, the default stays as it was. If another sign-in is already running for the engine, the sheet says
+engine; if it refused it, never answered it, or it was not started, the default stays as
+it was. If another sign-in is already running for the engine, the sheet says
 so and leaves it alone. Closing the sheet, however it closes, stops the
 sign-in it started. For Claude Code the sheet also asks for the code Claude's
 sign-in page shows after you approve: paste it in the masked field and choose
