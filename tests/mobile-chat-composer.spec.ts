@@ -910,6 +910,15 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   await page.waitForFunction(
     () => (window as any).__mockOrchestrationSse?.count?.() === 1,
   );
+  const messageRows = transcript.locator('.message-row');
+  const countHintedMessageRows = () =>
+    messageRows.evaluateAll(
+      (rows) =>
+        rows.filter((row) => getComputedStyle(row).willChange !== 'auto')
+          .length,
+    );
+  await expect.poll(() => messageRows.count()).toBeGreaterThan(1);
+  await expect.poll(countHintedMessageRows).toBe(0);
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   await closeRunSetup(page);
   await composer.fill('Live question');
@@ -1266,6 +1275,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
       expect(terminalOrder).toEqual([...terminalOrder].sort((a, b) => a - b));
     },
   );
+  await expect.poll(countHintedMessageRows).toBe(0);
   await pressEarlier(13);
   expect(new URL(requestedWindows[12]).searchParams.get('cursor')).toBe(
     'older-turns-210',
