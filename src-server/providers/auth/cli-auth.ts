@@ -680,6 +680,21 @@ export async function buildCliRuntimePrerequisites(input: {
       ? parseCliAuthState(authResult as CliCommandResult, input.command)
       : 'unknown';
 
+  // Detect only and no sign-in answer from files: Station has not asked, which
+  // is not a sign-in problem. The row is optional, so it blocks nothing and
+  // adds no sign-in remedy; the full check, once the engine is turned on, owns
+  // the required row.
+  if (authState === 'unknown' && input.detectOnly) {
+    prerequisites.push({
+      id: `${input.command}-auth`,
+      name: `${input.displayName} login`,
+      description: `Station checks the ${input.displayName} sign-in once this engine is turned on.`,
+      status: 'error',
+      category: 'optional',
+    });
+    return prerequisites;
+  }
+
   if (authState === 'unknown' && input.unverifiedAuthDescription) {
     prerequisites.push({
       id: `${input.command}-auth`,

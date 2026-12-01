@@ -29,26 +29,43 @@ const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   unknown: 'Not checked',
 };
 
-function when(iso: string | undefined): string {
+/**
+ * " at 10:41" for today; " on 30 Nov at 10:41" for an earlier day. An earlier
+ * answer is shown however old it is, and a bare time would read as today.
+ */
+function whenPhrase(iso: string | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+  if (Number.isNaN(date.getTime())) return '';
+  const time = date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  if (date.toDateString() === new Date().toDateString()) return ` at ${time}`;
+  const day = date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  });
+  return ` on ${day} at ${time}`;
 }
 
 /** Why the status reads as it does, in the person's words. */
-function statusDetail(view: EngineSignInView): string {
+function statusDetail(view: EngineSignInView, engineOff: boolean): string {
   const { status, engineName } = view;
-  const at = when(status.observedAt);
+  const at = whenPhrase(status.observedAt);
   switch (status.source) {
     case 'status-command':
-      return `${engineName}'s own status check said so${at ? ` at ${at}` : ''}.`;
+      return `${engineName}'s own status check said so${at}.`;
     case 'refusal':
-      return `${engineName} refused a chat because it needs a sign-in${at ? ` (${at})` : ''}.`;
+      return `${engineName} refused a chat because it needs a sign-in${at ? ` (${at.trim()})` : ''}.`;
     case 'sign-in':
-      return `${engineName} reported the sign-in from Station as complete${at ? ` at ${at}` : ''}.`;
+      return `${engineName} reported the sign-in from Station as complete${at}.`;
     case 'station-vault':
       return `Station keeps ${engineName}'s sign-in itself.`;
     default:
+      // Off: Station has not asked, which is not the same as not being able to tell.
+      if (engineOff)
+        return `${engineName} is off, so Station has not checked its sign-in. Check again checks it now.`;
       return status.checkable
         ? `Station could not tell whether ${engineName} is signed in.`
         : `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
@@ -345,7 +362,7 @@ function ScopedEngineSignInPanel({
           Check again
         </Button>
       </div>
-      <small>{statusDetail(data)}</small>
+      <small>{statusDetail(data, !autoCheck)}</small>
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
       {presentation && data.status.source !== 'station-vault' && (
         <small>{hostActionCopy('engine-sign-in', presentation)}</small>

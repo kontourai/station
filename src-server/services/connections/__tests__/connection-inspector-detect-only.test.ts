@@ -178,10 +178,13 @@ describe('ConnectionInspector detects an engine without starting it', () => {
       expect(started).toEqual([]);
     });
 
-    test('a credential file that cannot be read gives no answer', async () => {
+    test('a credential file that cannot be read gives no answer, and an off engine is not blocked by it', async () => {
       writeFileSync(join(configDir, 'auth.json'), '{ not json');
       expect(await codexRow({ enabled: false })).toMatchObject({
         status: 'error',
+        category: 'optional',
+        description:
+          'Station checks the Codex sign-in once this engine is turned on.',
       });
       expect(started).toEqual([]);
     });
@@ -204,7 +207,10 @@ describe('ConnectionInspector detects an engine without starting it', () => {
         setup: { detected: true, configured: true },
       });
       expect(view?.runtimeCatalog?.source).toBe('none');
-      expect(view?.runtimeCatalog?.reason).toMatch(/added and turned on/);
+      // Added and turned off: not "added and".
+      expect(view?.runtimeCatalog?.reason).toBe(
+        'Station lists this engine’s models once it is turned on.',
+      );
     });
 
     test('an engine that was never added is found on the path and started by nothing', async () => {
@@ -215,6 +221,10 @@ describe('ConnectionInspector detects an engine without starting it', () => {
       expect(outcome.connections[0]).toMatchObject({
         setup: { state: 'available', detected: true, configured: false },
       });
+      // Not added at all: the engine must be added first.
+      expect(outcome.connections[0]?.runtimeCatalog?.reason).toBe(
+        'Station lists this engine’s models once it is added and turned on.',
+      );
     });
 
     test('an engine that is added and turned on is still checked and still lists its models', async () => {

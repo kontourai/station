@@ -318,6 +318,75 @@ test('an engine that is turned off or not added is never checked on mount, and "
   );
 });
 
+const recorded = (observedAt: string) => ({
+  ...baseView,
+  status: {
+    state: 'authenticated',
+    source: 'status-command',
+    observedAt,
+    checkable: true,
+  },
+});
+
+test('an off engine with no recorded status says it is off and that Station has not checked', async () => {
+  serve({
+    ...baseView,
+    engineName: 'Review engine',
+    status: { state: 'unknown', source: 'none', checkable: true },
+  });
+  renderPanel({ autoCheck: false });
+  expect(await screen.findByText('Not checked')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Review engine is off, so Station has not checked its sign-in. Check again checks it now.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/could not tell/)).toBeNull();
+});
+
+test('an engine that is on and unread still says Station could not tell', async () => {
+  serve(
+    {
+      ...baseView,
+      status: { state: 'unknown', source: 'none', checkable: true },
+    },
+    // The mount check answers with the same unread status.
+    () => ({
+      view: {
+        ...baseView,
+        status: { state: 'unknown', source: 'none', checkable: true },
+      },
+    }),
+  );
+  renderPanel();
+  expect(
+    await screen.findByText('Station could not tell whether pi is signed in.'),
+  ).toBeTruthy();
+});
+
+test('a recorded status keeps the last known state when the engine is off, with a date when it is not from today', async () => {
+  const old = new Date(Date.now() - 3 * 86_400_000);
+  serve(recorded(old.toISOString()));
+  renderPanel({ autoCheck: false });
+  const day = old.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  });
+  expect(
+    await screen.findByText(
+      new RegExp(`own status check said so on ${day} at `),
+    ),
+  ).toBeTruthy();
+});
+
+test('a recorded status from today carries the time and no date', async () => {
+  serve(recorded(new Date().toISOString()));
+  renderPanel({ autoCheck: false });
+  const text = (await screen.findByText(/own status check said so at /))
+    .textContent;
+  expect(text).not.toMatch(/said so on /);
+});
+
 test('"Setup required" offers the sign-in, and reads nothing until it is opened', async () => {
   const { ACPConnectionSetupStatus } = await import(
     '../components/acp-connections/ACPConnectionSetupStages'

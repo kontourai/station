@@ -336,7 +336,7 @@ describe('buildCliRuntimePrerequisites detecting only', () => {
     expect(run).not.toHaveBeenCalled();
     expect(detectAuthState).not.toHaveBeenCalled();
     expect(rows[0]).toMatchObject({ id: 'tool-cli', status: 'installed' });
-    // Without a file-only answer the sign-in row says it could not be verified.
+    // Without a file-only answer the sign-in row says Station has not asked.
     expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'error' });
   });
 
@@ -351,6 +351,43 @@ describe('buildCliRuntimePrerequisites detecting only', () => {
     });
     expect(run).not.toHaveBeenCalled();
     expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'installed' });
+  });
+
+  test('an unknown sign-in while detecting is optional, says Station checks it once the engine is on, and adds no remedy', async () => {
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      detectOnly: true,
+      detectAuthStateFromFiles: async () => 'unknown',
+      // The full check's wording must not win over the detect-only one.
+      unverifiedAuthDescription: 'Tool has no sign-in check Station can run.',
+    });
+    const login = rows.find((row) => row.id === 'tool-auth');
+    expect(login).toMatchObject({
+      category: 'optional',
+      description:
+        'Station checks the Tool sign-in once this engine is turned on.',
+    });
+    expect(login?.installGuide).toBeUndefined();
+    // A required row would block the engine; nothing here does.
+    expect(
+      rows.filter(
+        (row) => row.category === 'required' && row.status !== 'installed',
+      ),
+    ).toEqual([]);
+  });
+
+  test('the full check still owns a required sign-in row for an unknown state', async () => {
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: async () => ({ stdout: 'x', stderr: '', code: 0 }),
+      detectAuthState: async () => 'unknown',
+    });
+    expect(rows.find((row) => row.id === 'tool-auth')).toMatchObject({
+      category: 'required',
+      description: expect.stringMatching(/could not be verified safely/),
+    });
   });
 
   test('a program that is not found still reads as missing, and nothing is run', async () => {

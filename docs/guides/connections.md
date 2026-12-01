@@ -923,13 +923,27 @@ turned off, or that you have not added, shows what Station could read without
 starting it: found or not found, and its sign-in from the engine's own
 credential files where it has them (Claude Code, Codex and Muse Code; a
 command engine Station signs in shows its Station sign-in or the last status
-it recorded). Where the files give no answer, such as a Codex credential file
-that cannot be read, the sign-in reads "could not be verified" until the engine
-is turned on. Its Accounts and saved sign-in profiles read the same files and
-offer no sign-in until then. Its model list reads "Station lists this engine's
-models once it is added and turned on." Turning an engine off starts nothing
-either: Station reads the connection as it will be after the save. A turned-off command engine is not started at boot, on a registry reload or by
-the periodic check, and opening its page does not check it; **Check again** does.
+it recorded, with its date when that is not from today). Where the files give
+no answer, such as a Codex credential file that cannot be read, the sign-in
+reads "Not checked" until the engine is turned on, and **Check again** checks
+it once. That row is optional: it never blocks the engine and adds no sign-in
+step. A Codex that keeps its login in the system keyring reads "Signed out"
+while it is off, because only `auth.json` is read; turning it on asks Codex
+itself.
+
+The engine page says that the engine is off instead of looking broken. Its model
+list reads "Listed when on", "Not read while off" and "Not listed while this
+engine is off.", and **Refresh models** is disabled with "Turn this engine on to
+list its models." The reason beneath reads "Station lists this engine's models
+once it is turned on." for an added engine, and "Station lists this engine's
+models once it is added and turned on." for one that is not added. Its Accounts
+and saved sign-in profiles read the same files and say "Turn this engine on to
+sign in." instead of offering a sign-in.
+
+Turning an engine off starts nothing either: Station reads the connection as it
+will be after the save. A turned-off command engine is not started at boot, on
+a registry reload or by the periodic check, and opening its page does not check
+it; **Check again** does.
 
 | Engine | Command Station looks for | How Station runs it |
 | --- | --- | --- |

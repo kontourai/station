@@ -502,11 +502,18 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         allowBuiltInOnDiscoveryFailure:
           request.allowBuiltInOnDiscoveryFailure !== false,
         now: this.dependencies.now(),
-        notRead:
-          !mayStart &&
-          managedAllowed &&
-          !hostDiscoveryDisabled &&
-          request.includeModelCatalog !== false,
+        // Added and turned off reads differently from not added at all.
+        ...(!mayStart &&
+        managedAllowed &&
+        !hostDiscoveryDisabled &&
+        request.includeModelCatalog !== false
+          ? {
+              notRead:
+                this.dependencies.engineAdded?.(engineIdValue) === false
+                  ? ('not-added' as const)
+                  : ('turned-off' as const),
+            }
+          : {}),
       }),
       // A plugin may register any clean engineId, including a built-in's, and
       // wins over the built-in with the same provider. Only a built-in

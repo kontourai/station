@@ -413,9 +413,13 @@ export function AgentConnectionView({
             // The row is already named; the facts say what is true of it.
             facts: [
               managedEngineFact(managed),
-              runtimeCatalogSourceSentence(
-                connection.runtimeCatalog?.source ?? 'none',
-              ),
+              connection.enabled === false &&
+              (connection.runtimeCatalog?.source ?? 'none') === 'none' &&
+              runtimeCatalogVisibleModels(connection).length === 0
+                ? 'Models listed when on'
+                : runtimeCatalogSourceSentence(
+                    connection.runtimeCatalog?.source ?? 'none',
+                  ),
             ],
             icon: (
               <BrandIcon
@@ -544,6 +548,14 @@ export function AgentConnectionView({
   ];
   const visibleModels = runtimeCatalogVisibleModels(form);
   const reportedModelCount = visibleModels.length;
+  // One predicate for every off-engine sentence on this page: the connection
+  // the page shows is turned off (a switch, or Station's ACP switch).
+  const engineOn = runtime?.enabled !== false;
+  // Off and nothing listed: the list is empty because Station did not ask.
+  const modelsNotListedWhileOff =
+    !engineOn &&
+    (runtimeCatalog?.source ?? 'none') === 'none' &&
+    reportedModelCount === 0;
 
   if (isAddRoute)
     return (
@@ -720,7 +732,11 @@ export function AgentConnectionView({
               <div>
                 <span className="provider-detail__summary-label">Models</span>
                 <strong>
-                  {reportedModelCount > 0 ? reportedModelCount : 'Not reported'}
+                  {reportedModelCount > 0
+                    ? reportedModelCount
+                    : modelsNotListedWhileOff
+                      ? 'Listed when on'
+                      : 'Not reported'}
                 </strong>
               </div>
               {/*
@@ -752,6 +768,7 @@ export function AgentConnectionView({
                 <EngineAccountOverview
                   connectionId={form.id}
                   engine={form.type}
+                  engineOn={engineOn}
                 />
               )}
             <PublicRegistryUpdateNotice
@@ -766,7 +783,7 @@ export function AgentConnectionView({
                 connectionId={selectedAcpConnectionId}
                 // Opening a turned-off engine's page runs nothing; its
                 // "Check again" does.
-                autoCheck={runtime?.enabled !== false}
+                autoCheck={engineOn}
                 onSignedIn={() =>
                   reconnectMutation.mutate(selectedAcpConnectionId)
                 }
@@ -830,11 +847,18 @@ export function AgentConnectionView({
               {dirty && (
                 <p className="editor-help">Save changes before refreshing.</p>
               )}
+              {modelsNotListedWhileOff && (
+                <p className="editor-help">
+                  Turn this engine on to list its models.
+                </p>
+              )}
               <button
                 type="button"
                 className="editor-btn"
                 onClick={() => refreshMutation.mutate(form.id)}
-                disabled={dirty || refreshMutation.isPending}
+                disabled={
+                  dirty || refreshMutation.isPending || modelsNotListedWhileOff
+                }
               >
                 {refreshMutation.isPending ? 'Refreshing…' : 'Refresh models'}
               </button>
@@ -881,9 +905,11 @@ export function AgentConnectionView({
                 <div className="editor-field">
                   <span className="editor-label">Catalog</span>
                   <div className="editor-readonly">
-                    {runtimeCatalogSourceLabel(
-                      runtimeCatalog?.source ?? 'none',
-                    )}
+                    {modelsNotListedWhileOff
+                      ? 'Not read while off'
+                      : runtimeCatalogSourceLabel(
+                          runtimeCatalog?.source ?? 'none',
+                        )}
                   </div>
                   {runtimeCatalog?.reason && (
                     <p className="editor-help">{runtimeCatalog.reason}</p>
@@ -980,6 +1006,7 @@ export function AgentConnectionView({
                   form.type === 'muse') && (
                   <CredentialProfileAccess
                     connectionId={form.id}
+                    engineOn={engineOn}
                     managementOnly
                   >
                     <AppHomeProfileField
@@ -1003,7 +1030,9 @@ export function AgentConnectionView({
                         ? runtimeCatalog.source === 'built-in'
                           ? `${visibleModels.length} built-in models available.`
                           : `${visibleModels.length} live or cached models available.`
-                        : 'No models reported.'}
+                        : modelsNotListedWhileOff
+                          ? 'Not listed while this engine is off.'
+                          : 'No models reported.'}
                     </p>
                     <div className="plugins__caps">
                       {visibleModels.map((model) => (

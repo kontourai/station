@@ -1647,6 +1647,82 @@ describe('AgentConnectionView', () => {
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
   });
 
+  /** A turned-off Codex whose models were not listed because it is off. */
+  const offCodex = (source: 'none' | 'live' = 'none') => ({
+    id: 'codex',
+    kind: 'agent',
+    type: 'codex',
+    name: 'Codex',
+    enabled: false,
+    status: 'disabled',
+    capabilities: ['agent-runtime'],
+    prerequisites: [],
+    config: { engineId: 'codex' },
+    setup: { state: 'configured', detected: true, configured: true },
+    runtimeCatalog: {
+      source,
+      fetchedAt: null,
+      reason:
+        source === 'none'
+          ? 'Station lists this engine’s models once it is turned on.'
+          : null,
+      models:
+        source === 'live' ? [{ id: 'm1', name: 'M1', originalId: 'm1' }] : [],
+      builtInModels: [],
+    },
+  });
+
+  test('a turned-off engine says its models are listed when it is on, in all four places, and Refresh models is disabled', async () => {
+    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = offCodex();
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+
+    // The list row, and the Models tile.
+    expect(screen.getByText('Models listed when on')).toBeTruthy();
+    expect(screen.getByText('Listed when on')).toBeTruthy();
+    // Refresh is disabled and says why.
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText('Turn this engine on to list its models.'),
+    ).toBeTruthy();
+    // Advanced: the catalogue value keeps the reason line, and the models help.
+    fireEvent.click(screen.getByText('Advanced'));
+    expect(screen.getByText('Not read while off')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Station lists this engine’s models once it is turned on.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Not listed while this engine is off.'),
+    ).toBeTruthy();
+    // The Continuity line's own "Not reported" is a different field.
+    for (const old of ['No model catalog', 'No models reported.'])
+      expect(screen.queryByText(old)).toBeNull();
+  });
+
+  test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {
+    const on = { ...offCodex(), enabled: true, status: 'ready' };
+    agentConnections = [on, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = on;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    expect(screen.queryByText('Models listed when on')).toBeNull();
+    expect(
+      screen.queryByText('Turn this engine on to list its models.'),
+    ).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(false);
+  });
+
   // Opening a turned-off engine's page runs nothing: the sign-in panel there
   // does not check on its own (a check starts the engine's program).
   test('opening a turned-off, registered command engine posts no sign-in check', async () => {

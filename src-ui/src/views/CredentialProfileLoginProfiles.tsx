@@ -11,10 +11,13 @@ export function CredentialProfileAccess({
   connectionId,
   children,
   managementOnly = false,
+  engineOn = true,
 }: {
   connectionId: string;
   children: ReactNode;
   managementOnly?: boolean;
+  /** False when the engine is turned off: no sign-in is offered until it is on. */
+  engineOn?: boolean;
 }) {
   const requestScope = useHostRequestAuthorityScope();
   const authority = useQuery({
@@ -58,7 +61,11 @@ export function CredentialProfileAccess({
   if (managementOnly) return null;
   if (grant.kind === 'device' && grant.grantedScopes.includes('engine:login'))
     return (
-      <LoginProfiles connectionId={connectionId} requestScope={requestScope} />
+      <LoginProfiles
+        connectionId={connectionId}
+        requestScope={requestScope}
+        engineOn={engineOn}
+      />
     );
   return <p>Manage accounts on the Station.</p>;
 }
@@ -66,9 +73,11 @@ export function CredentialProfileAccess({
 function LoginProfiles({
   connectionId,
   requestScope,
+  engineOn,
 }: {
   connectionId: string;
   requestScope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  engineOn: boolean;
 }) {
   const query = useEngineLoginProfilesQuery(connectionId, requestScope);
   if (query.isLoading)
@@ -107,7 +116,11 @@ function LoginProfiles({
               onCompleted={() => void query.refetch()}
             />
           ) : (
-            <p>Sign in on the Station.</p>
+            <p>
+              {engineOn
+                ? 'Sign in on the Station.'
+                : 'Turn this engine on to sign in.'}
+            </p>
           )}
         </div>
       ))}
