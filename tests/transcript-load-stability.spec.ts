@@ -466,9 +466,15 @@ test('the composer measuring itself never opens a gap under the newest message',
   await expect(transcript).toBeVisible();
 });
 
-for (const { device, width, narrowWidth, repeats } of [
-  { device: 'phone', width: 390, narrowWidth: 320, repeats: 3 },
-  { device: 'desktop', width: 1440, narrowWidth: 900, repeats: 9 },
+for (const { device, width, narrowWidth, repeats, scrolls } of [
+  { device: 'phone', width: 390, narrowWidth: 320, repeats: 3, scrolls: false },
+  {
+    device: 'desktop',
+    width: 1440,
+    narrowWidth: 900,
+    repeats: 9,
+    scrolls: true,
+  },
 ]) {
   for (const theme of ['dark', 'light']) {
     test(`a reply draft stays readable through width-only resize (${device}, ${theme})`, async ({
@@ -523,7 +529,20 @@ for (const { device, width, narrowWidth, repeats } of [
       );
       expect(after.value).toBe(text);
       expect(after.focused).toBe(true);
-      expect(after.scrollHeight).toBeLessThanOrEqual(after.clientHeight + 1);
+      if (scrolls) {
+        expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
+        expect(after.overflowY).toBe('auto');
+        await page.keyboard.press('ControlOrMeta+Home');
+        await expect
+          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
+          .toBe(0);
+        await page.keyboard.press('ControlOrMeta+End');
+        await expect
+          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
+          .toBeGreaterThan(0);
+      } else {
+        expect(after.scrollHeight).toBeLessThanOrEqual(after.clientHeight + 1);
+      }
       expect(
         await transcript.evaluate(
           (element) =>
