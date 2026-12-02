@@ -1,12 +1,13 @@
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
+import { currentNpmPrefix, npmPrefixBinDirectory } from './npm-prefix.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
@@ -74,7 +75,26 @@ function dedupe(dirs: string[]): string[] {
 // Exported unfiltered (#2663) so a test that needs "this CLI is nowhere" can
 // check exactly the directories the search reads, not a hand-kept copy.
 export function wellKnownInstallDirCandidates(): string[] {
-  if (isWindows()) return [];
+  const prefix = currentNpmPrefix();
+  const prefixBin = prefix
+    ? [npmPrefixBinDirectory(prefix, process.platform)]
+    : [];
+  if (isWindows()) {
+    // A native Claude Code lands in `%USERPROFILE%\.local\bin` and its
+    // installer never adds that folder to Path; Node.js and npm's global
+    // folder are where Get Node.js and `npm install -g` put theirs. The
+    // process PATH is fixed when Station starts, so these are looked in
+    // whether or not it names them.
+    const profile = process.env.USERPROFILE ?? homedir();
+    return [
+      join(profile, '.local', 'bin'),
+      ...(process.env.ProgramFiles
+        ? [join(process.env.ProgramFiles, 'nodejs')]
+        : []),
+      ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),
+      ...prefixBin,
+    ];
+  }
   const home = homedir();
   return [
     '/run/current-system/sw/bin',
@@ -84,6 +104,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     `${home}/.opencode/bin`,
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
+    ...prefixBin,
   ];
 }
 
@@ -194,7 +215,8 @@ let recapturePromise: Promise<void> | null = null;
 // `now` is a test seam for the clock the rate limit compares against; it
 // defaults to the time after any startup capture has settled.
 export function recaptureLoginShellPath(now?: number): Promise<void> {
-  if (isWindows() || isLoginPathResolveDisabled()) return Promise.resolve();
+  if (isLoginPathResolveDisabled()) return Promise.resolve();
+  if (isWindows()) return recaptureWindowsPersistedPath(now);
   // Claimed synchronously, before any await, so every caller that arrives
   // while one is pending (including during the startup capture) joins it.
   if (recapturePromise) return recapturePromise;
@@ -204,6 +226,76 @@ export function recaptureLoginShellPath(now?: number): Promise<void> {
     if (at - lastLoginPathCaptureAt < LOGIN_PATH_RECAPTURE_MIN_INTERVAL_MS)
       return;
     const resolved = await resolveLoginShellPath();
+    lastLoginPathCaptureAt = Math.max(at, Date.now());
+    if (resolved) cachedLoginPathValue = resolved;
+  })().finally(() => {
+    recapturePromise = null;
+  });
+  return recapturePromise;
+}
+
+// Windows fixes a process's PATH when it starts, so a program installed after
+// Station started (Node.js from "Get Node.js", an npm global) is on the person's
+// persisted Path but not on Station's. An explicit re-check reads the machine
+// and user Path from the registry, the Windows twin of the login-shell capture
+// above, and searches those folders too. Bounded, rate-limited, never throws.
+type PersistedPathReader = () => Promise<string>;
+const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
+  {
+    key: 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment',
+    user: false,
+  },
+  { key: 'HKCU\\Environment', user: true },
+];
+
+async function readWindowsPersistedPath(): Promise<string> {
+  const parts: string[] = [];
+  for (const { key } of REGISTRY_PATH_KEYS) {
+    try {
+      const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+        encoding: 'utf-8',
+        timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+        windowsHide: true,
+      });
+      const match = /^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im.exec(stdout);
+      if (match) parts.push(match[1].trim());
+    } catch {
+      // A key that cannot be read leaves the other to speak.
+    }
+  }
+  const joined = parts.join(';');
+  return joined.replace(/%([^%]+)%/g, (whole, name: string) => {
+    const found = Object.entries(process.env).find(
+      ([key]) => key.toUpperCase() === name.toUpperCase(),
+    );
+    return found?.[1] ?? whole;
+  });
+}
+
+let persistedPathReader: PersistedPathReader = readWindowsPersistedPath;
+
+/** Test seam: what the registry's Path reads as. Returns a restore function. */
+export function setPersistedPathReaderForTest(
+  reader: PersistedPathReader,
+): () => void {
+  const previous = persistedPathReader;
+  persistedPathReader = reader;
+  return () => {
+    persistedPathReader = previous;
+  };
+}
+
+function recaptureWindowsPersistedPath(now?: number): Promise<void> {
+  if (recapturePromise) return recapturePromise;
+  recapturePromise = (async () => {
+    const at = now ?? Date.now();
+    if (
+      lastLoginPathCaptureAt !== 0 &&
+      at - lastLoginPathCaptureAt < LOGIN_PATH_RECAPTURE_MIN_INTERVAL_MS
+    )
+      return;
+    const resolved = await persistedPathReader();
     lastLoginPathCaptureAt = Math.max(at, Date.now());
     if (resolved) cachedLoginPathValue = resolved;
   })().finally(() => {
@@ -601,6 +693,7 @@ export async function buildCliRuntimePrerequisites(input: {
       name: program,
       description: `Required to launch the ${input.displayName} engine.`,
       status: installStatus,
+      ...(binary ? { found: true } : {}),
       category: 'required',
       installGuide: {
         steps: [input.installStep],

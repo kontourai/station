@@ -3013,7 +3013,7 @@ worker exit or response completion for accounting settlement.
 ### Engine setup handoff
 
 The [ACP routes](../../src-server/routes/connections/acp.ts) expose a bounded,
-owner-only setup read on personal Stations behind **Guided engine setup**.
+owner-only setup read on personal Stations.
 [engine-setup](../../src-server/services/acp/engine-setup.ts) projects existing
 catalog, saved configuration and recorded probe facts into destinations for the
 existing engine pane, without executable configuration or credential values.

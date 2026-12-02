@@ -6857,16 +6857,18 @@ When an attempt turns `succeeded`, a Station-run sign-in turns `completed`, or
 a check answers `authenticated`, these hooks re-read engine readiness (Agents,
 the picker catalog and the connection reads), as the engine status event does.
 
-## Guided engine setup queries
+## Engine setup queries
 
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
-`useEngineStationTools` for the **Guided engine setup** preview. Both take an
-engine id and captured `ApiRequestScope`; cache keys partition host and
-credential authority. They reuse the canonical feature-preview query. The
-installer hook reads status even when the preview is off, so a reloaded client
-can find and stop a retained installation; the server refuses a new installation
-while it is off. The tool-selection query runs only while the preview is on.
-An older host's 404 reads as unsupported.
+`useEngineStationTools`. Both take an engine id and captured
+`ApiRequestScope`; cache keys partition host and credential authority. Both
+read at once; neither waits on a preview. The installer hook finds and stops a
+retained installation after a reload. An older host's 404 reads as unsupported,
+and the `operator_only` refusal reads as nothing to show, since the setup
+belongs to the Station operator. A failure kind this client does not know reads
+as the installer stopping, with its exit code and output. The installer read
+names the kinds this client knows (`failureKinds`), and the preview list drops
+a `transitional` entry, which a host keeps only for older clients.
 
 The installer hook reads the reviewed command and existing terminal, starts
 with `{ command, operationId }` only after the person confirms, and stops with

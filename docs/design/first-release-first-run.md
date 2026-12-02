@@ -101,7 +101,7 @@ On a phone: A bottom sheet. The action row wraps and the terminal block is full 
 
 On a phone: Avatars are hidden and the approval buttons are 44px and full width.
 
-1. **The agent reads setup state with the existing engine-setup tool.** The tool exists but sits behind the "Guided engine setup" preview and a personal host. _(layout; not in the first release)_
+1. **The agent reads setup state with the existing engine-setup tool.** The tool exists and needs a personal host; the "Guided engine setup" preview it sat behind graduated in slice 1.10b. _(layout; not in the first release)_
 2. **A "Your step" card: the person completes the sign-in. The agent never handles it and only navigates to the right screen.** This is the backed pattern of proposing and navigating. _(layout; not in the first release)_
 3. **A "Change the default for new chats" proposal, with Before and After.** Needs a new tool that sets the default, plus the saved default itself. _(chat tool, server work; not in the first release)_
 4. **The limit is shown honestly. Chat only works once some engine runs Station's agent. The header shows "Station · running on Codex".** With nothing installed there is no agent to talk to, so the screens carry that state. _(copy; not in the first release)_

@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Edited for slice 1.10b: the guided installer paragraph now names the reserved .engine-install scope, the read-only rule enforced at the session service, operator-only attach, and the replacement environment at both shell hosts, matching terminal-sessions.ts, shell-host.ts and supervisor-shell-host.ts.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/terminal/shell-host.ts","src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

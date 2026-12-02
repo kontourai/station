@@ -1,0 +1,9 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Slice 1.10b removed one preview row. The citing pages (agent-efficiency.md, feature-previews.md) do not name Guided engine setup; the preview count is generated and docs:feature-previews:check passes.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Slice 1.10b removed one preview row. The citing pages (agent-efficiency.md, feature-previews.md) do not name Guided engine setup; the preview count is generated and docs:feature-previews:check passes.","inputs":["docs/user/settings.md"]}
+  ]
+}

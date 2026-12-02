@@ -12,6 +12,11 @@ export interface FeaturePreview {
   description: string;
   defaultEnabled?: boolean;
   enabled: boolean;
+  /**
+   * A preview that has graduated, listed only for clients from before it did.
+   * It is not a choice, so this client does not offer it.
+   */
+  transitional?: boolean;
 }
 
 export async function fetchFeaturePreviews(
@@ -31,7 +36,7 @@ export async function fetchFeaturePreviews(
   if (!response.ok || !result.success || !result.data) {
     throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
   }
-  return result.data;
+  return result.data.filter((preview) => preview.transitional !== true);
 }
 
 export async function updateFeaturePreview(

@@ -159,6 +159,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // short spawnSync probe and one held child released at the end of its test.
   'src-server/routes/system/__tests__/telemetry-consent-atomic.routes.test.ts',
   'src-server/services/evidence/__tests__/task-code-review-module.test.ts',
+  // Short-lived stand-in children: the committed install recipe text run in
+  // `sh` against a stub `curl`, and the Windows `irm | iex` form against a
+  // loopback server; no download, no real installer and no wall-clock
+  // assertion (a host that refuses to start PowerShell fails the case).
+  'src-server/providers/llm/__tests__/native-engine-installs.test.ts',
+  // One read-only `npm config get prefix` child per case, against fixture
+  // config files, to establish what npm itself reads; nothing is installed.
+  'src-server/providers/auth/__tests__/npm-prefix.test.ts',
   // Real launcher exit/stderr protocol with in-memory ChildProcess/streams
   // and substituted spawnOwnedChild; no child launch or wall-clock assertion.
   'src-server/services/browser/__tests__/chromium-server-host.test.ts',

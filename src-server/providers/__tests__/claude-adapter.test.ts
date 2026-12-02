@@ -13483,6 +13483,36 @@ echo '{"loggedIn":true}'
           ),
         ).toBe(SHIM);
       });
+
+      test('a lookup that failed is never read as "missing", so nothing offers to install over it', async () => {
+        // The executable resolution fails (the lookup throws); the runtime
+        // prerequisites then say the CLI is missing, which is only true of a
+        // lookup that completed.
+        // Both outcomes are for this one call, so a later suite never sees
+        // a lookup that rejects or a prerequisite list it did not ask for.
+        mockFindCliBinaryAsync.mockRejectedValueOnce(
+          new Error('lookup failed'),
+        );
+        mockBuildCliRuntimePrerequisites.mockResolvedValueOnce([
+          {
+            id: 'claude-cli',
+            name: 'Claude CLI',
+            description: 'Required to launch the Claude engine.',
+            status: 'missing',
+            category: 'required',
+          },
+        ]);
+        const adapter = new ClaudeAdapter({
+          readBundledVersion: () => '2.1.224',
+        });
+
+        const prerequisites = await adapter.getPrerequisites?.();
+
+        expect(prerequisites?.[0]).toMatchObject({
+          id: 'claude-cli',
+          status: 'error',
+        });
+      });
     });
   });
 });

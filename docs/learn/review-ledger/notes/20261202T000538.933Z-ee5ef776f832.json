@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Edited for slice 1.10b: renamed the heading to Engine setup queries; both hooks read at once with no offered flag; operator_only reads as nothing and an unknown failure kind reads as stopped, as in packages/sdk/src/engine-setup.ts and its test.","inputs":["docs/reference/sdk.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

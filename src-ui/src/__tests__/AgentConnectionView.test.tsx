@@ -3060,3 +3060,56 @@ vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
 afterEach(() => {
   managedPolicy.summary = undefined;
 });
+
+// The engine page mounts the native installer; its own states are tested
+// where it lives, so here it is a marker that shows who it is mounted for.
+vi.mock('../components/engine-install/NativeEngineInstall', () => ({
+  NativeEngineInstall: ({ engineId }: { engineId: string }) => (
+    <div data-testid="native-engine-install">{engineId}</div>
+  ),
+}));
+
+const nativeEngine = (type: 'claude' | 'codex', proxy?: string) => ({
+  id: type,
+  kind: 'agent',
+  type,
+  name: type === 'claude' ? 'Claude Code' : 'Codex',
+  enabled: true,
+  capabilities: ['agent-runtime'],
+  status: 'ready',
+  prerequisites: [],
+  config: proxy ? { proxyConnectionId: proxy } : {},
+});
+
+test.each(['claude', 'codex'] as const)(
+  'the %s page mounts its own installer',
+  async (type) => {
+    connectionQueryData = nativeEngine(type);
+    await render(
+      <AgentConnectionView selectedRuntimeId={type} onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByTestId('native-engine-install').textContent).toBe(type);
+  },
+);
+
+test('an engine reached through a proxy connection is not offered an install on this computer', async () => {
+  modelConnections = [
+    {
+      id: 'proxy-home',
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'home-media',
+      enabled: true,
+      config: { apiKeyConfigured: true },
+      capabilities: ['llm'],
+      status: 'ready',
+      prerequisites: [],
+    },
+  ];
+  connectionQueryData = nativeEngine('codex', 'proxy-home');
+  await render(
+    <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+  );
+  expect(screen.queryByTestId('native-engine-install')).toBeNull();
+  modelConnections = [];
+});

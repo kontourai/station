@@ -1,0 +1,19 @@
+/* The reason an installer stopped, with the line that introduces its output. */
+.engine-install-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin-block: var(--k-space-2);
+}
+
+.engine-install-failure > .editor-help {
+  margin: 0;
+}
+
+/* The folded heading is the same label as the failure caption: same size,
+   same colour. */
+.engine-install-output__toggle {
+  font-size: var(--k-text-sm);
+  /* The value of the caption's --text-secondary, from the canonical tokens. */
+  color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
+}

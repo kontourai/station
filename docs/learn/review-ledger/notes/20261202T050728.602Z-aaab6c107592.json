@@ -1,0 +1,9 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Fix round 2 added the operator_only exclusion for an authorization refusal. contracts.md describes the inventory's rule, which is unchanged.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Fix round 2 added the operator_only exclusion for an authorization refusal. contracts.md describes the inventory's rule, which is unchanged.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

@@ -206,6 +206,13 @@ the bind, selector plumbing, disabled branches, preview-only registrations and
 into its canonical user guide and remove the offered-preview row. Revisit
 tests for the supported behavior and run the sync check and documentation review.
 
+A client released before the promotion may keep the feature's controls behind
+the preview's presence in the list. If it would lose them when its host
+upgrades, the preview list route keeps a literal entry for the graduated id,
+marked `enabled` and `transitional`. It has no bind and no toggle, a current
+client drops every `transitional` entry, and it is removed once no supported
+client still reads it. Guided engine setup is the first.
+
 Removal deletes the bind, all consumers/entry points, and the table row, and
 updates incoming docs links. Explain handling of persisted feature data and
 queued work. Removing the binding hides the preview even if an old saved

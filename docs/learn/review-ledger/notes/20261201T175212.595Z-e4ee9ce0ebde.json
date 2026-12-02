@@ -1,0 +1,7 @@
+{
+  "revision": "43622826da416608539c0fc06a0b7ddd529e7b22",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: the changed test only pins the failed-Enable sentence (a full stop, then the Customize > Engines pointer when Station has no cause). The composer design makes no claim about that copy.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

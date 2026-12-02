@@ -496,9 +496,45 @@ describe('Home — what Station found', () => {
     const { container } = render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Kiro CLI could not be added.');
+    expect(alert.textContent).toContain(
+      'Kiro CLI could not be added. Open it in Customize › Engines to see what it needs.',
+    );
+    expect(alert.textContent).not.toContain('Try again in a moment');
     expect(alert.querySelector('.empty')).toBeTruthy();
     expect(container.querySelector('p[role="alert"]')).toBeNull();
+  });
+
+  test('an Add that saved the engine but could not start it says why, not "try again"', () => {
+    sdk.connections = [CLAUDE_SIGNED_IN];
+    sdk.detected = [
+      {
+        engineId: 'kiro',
+        name: 'Kiro CLI',
+        detected: true,
+        ready: false,
+        source: null,
+        reason: 'not_connected',
+        registryEntryId: 'kiro',
+      } satisfies ExternalEngineReadinessProjection,
+    ];
+    sdk.add.mockImplementation(
+      (_id: string, options: { onError: (error: unknown) => void }) =>
+        options.onError(
+          Object.assign(new Error('Kiro CLI did not connect. spawn: ENOENT'), {
+            name: 'EngineDidNotConnectError',
+            engineName: 'Kiro CLI',
+            lastError: { phase: 'spawn', message: 'spawn kiro ENOENT' },
+          }),
+        ),
+    );
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(
+      "Station couldn't start Kiro CLI. Check that it's installed",
+    );
+    expect(alert.textContent).not.toContain('Try again in a moment');
+    expect(alert.textContent).not.toContain('ENOENT');
   });
 
   test('two plain links go on: Add a project and Connect something else', () => {

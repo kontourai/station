@@ -829,10 +829,7 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import type {
-  FeaturePreviewRegistry,
-  FeaturePreviewSelector,
-} from '../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -1088,6 +1085,7 @@ import {
 import { TerminalRunRequests } from '../../services/terminal/terminal-runs.js';
 import {
   confineTerminalDirectory,
+  ENGINE_INSTALL_PROJECT_ID,
   TerminalSessionRefusal,
   TerminalSessions,
 } from '../../services/terminal/terminal-sessions.js';
@@ -1492,7 +1490,11 @@ export interface ConfigureRuntimeRoutesContext {
   voiceService: any;
   ptyAdapter: IPtyAdapter;
   /** Filled once the terminal routes mount; shutdown disposes it. */
-  scopedTerminals: { sessions?: TerminalSessions<Request> };
+  scopedTerminals: {
+    sessions?: TerminalSessions<Request>;
+    /** The live terminal decision for a request: credential, scope, current. */
+    allows?: (request: Request, operation: 'observe' | 'operate') => boolean;
+  };
   activeAgents: Map<string, Agent>;
   agentMetadataMap: Map<string, any>;
   memoryAdapters: Map<string, any>;
@@ -8928,21 +8930,20 @@ export function configureRuntimeRoutes(
     }),
   );
 
-  const engineSetupPreview: FeaturePreviewSelector = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'guided-engine-setup',
-        label: 'Guided engine setup',
-        description:
-          'Let chat find engine setup pages. Install, sign in and choose Station tools from one pane.',
-      })
-    : { select: (branches) => branches.disabled() };
   context.app.route(
     '/acp',
     createEngineSetupActionsRoutes({
       configLoader: context.configLoader,
-      preview: engineSetupPreview,
       personalHost: isPersonalHost,
       terminals: () => scopedTerminals.sessions,
+      terminalAllows: (request, operation) =>
+        scopedTerminals.allows?.(request, operation) ?? false,
+      operateAllows: (request, method) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method, path: new URL(request.url).pathname },
+        ),
       apply: runtimeContext.applyAgentConfigurationMutation,
       reconnect: async (config) => {
         if (!config.enabled) return false;
@@ -8986,7 +8987,6 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
       ),
       personalHost: isPersonalHost,
-      engineSetupPreview,
     }),
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
@@ -11105,9 +11105,14 @@ export function configureRuntimeRoutes(
         async () => (await context.configLoader.loadAppConfig()).terminalShell,
       ),
       {
-        authorize: (request, _scope, operation) =>
+        authorize: (request, scope, operation) =>
           authorizeTerminalRequest(request) &&
-          terminalScopeAllows(terminalScopeFor(request), operation),
+          terminalScopeAllows(terminalScopeFor(request), operation) &&
+          // An engine installer's terminal is the Station operator's to
+          // watch: their own credential or one of their own paired devices,
+          // never an agent. (The service itself refuses to operate it.)
+          (scope.projectId !== ENGINE_INSTALL_PROJECT_ID ||
+            isOperatorInPersonNotAgent(request)),
         legacyProjectSlug: async (_request, scope) => {
           const project = context.storageAdapter
             .listProjects()
@@ -11220,6 +11225,9 @@ export function configureRuntimeRoutes(
         ),
     );
     scopedTerminals.sessions = terminalSessions;
+    scopedTerminals.allows = (request, operation) =>
+      authorizeTerminalRequest(request) &&
+      terminalScopeAllows(terminalScopeFor(request), operation);
     context.app.get(TERMINAL_SOCKET_PATH, (c) =>
       authorizeTerminalRequest(c.req.raw)
         ? c.body(null, 204)

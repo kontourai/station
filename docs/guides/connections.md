@@ -1020,13 +1020,26 @@ ACP fallback needs a new chat for another model. See
 An engine Station did not find reads **Not installed**. Choose **Set up** to see the
 vendor's install command for the operating system Station runs on, with a copy
 button and a link to the install guide, and **Check again** repeats the lookup
-after you install it, re-reading your login shell's `PATH` so a directory the
-installer added there is searched too. A paired device needs permission to
-operate Station for that re-read; without it, the card says so and shows what
-Station last found. The standard install hint offers a copyable command. With
-**Guided engine setup** enabled on a personal Station, a supported installer can
-run in a reviewed terminal after the person confirms the exact command. On a paired
-device the card says the install belongs on the computer Station runs on.
+after you install it. On macOS and Linux that re-reads your login shell's `PATH`
+so a directory the installer added there is searched too; on Windows it re-reads
+the saved user and machine `Path`, and also looks in `%USERPROFILE%\.local\bin`
+and in your npm prefix's folder. A paired device needs permission to operate
+Station for that re-read; without it, the card says so and shows what Station
+last found. The standard install hint offers a copyable command.
+
+A supported installer, including the ones for Claude Code and Codex on their
+engine pages, can run in a reviewed terminal after the person confirms the exact
+command. Station offers that install only when its lookup finished and found the
+program missing. If the program is found but does not start when Station checks
+it, the page says so and offers **Check again** and the install guide, not a new
+install. Only the Station operator can start, watch or stop an installer, from
+the Station computer or from one of the operator’s own paired devices. Station
+checks the credential each request carries, not who is at the keyboard, so a
+program holding the operator’s credential can do the same. Agents, Station
+Control and automations can read setup and open this page, but never start an
+installer. Anyone else sees no installer. A catalogue engine’s page still shows its
+install command to copy; the Claude Code and Codex pages show nothing about
+installing.
 
 Some built-in engines carry launch settings that Station sets when it starts
 them, such as `GOOSE_DISABLE_KEYRING=1` for Goose (its keychain lookup can hang
