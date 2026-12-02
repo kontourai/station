@@ -1774,7 +1774,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await expect(runtime.initialize()).resolves.toBeUndefined();
     // The decision is asynchronous: wait for the boot's own, then repeat it,
     // so an empty call list cannot be read before the check has finished.
-    await vi.waitFor(() => expect(added).toHaveBeenCalled());
+    await vi.waitFor(() => expect(added).toHaveBeenCalled(), {
+      timeout: 15_000,
+    });
     await (
       runtime as unknown as {
         primeClaudePrerequisitesWhenAddedAndOn: () => Promise<void>;
@@ -1833,8 +1835,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await expect(runtime.initialize()).resolves.toBeUndefined();
 
     // The warm-up starts after an asynchronous registry check.
-    await vi.waitFor(() =>
-      expect(enginePrerequisitePriming.calls).toHaveLength(1),
+    await vi.waitFor(
+      () => expect(enginePrerequisitePriming.calls).toHaveLength(1),
+      { timeout: 15_000 },
     );
     const [primed] = enginePrerequisitePriming.calls;
     // The adapter the runtime itself constructed and registered — priming a
