@@ -40,7 +40,12 @@ const state: {
   /** Each engine's accounts, and the engines whose account read is refused. */
   accounts: Record<string, Array<{ authState: string }>>;
   accountsRefused: string[];
+  /** Engines whose account read fails with a server error, and how many did. */
+  accountsFailed: string[];
+  accountReadsFailed: number;
 } = {
+  accountsFailed: [],
+  accountReadsFailed: 0,
   enginesRefreshFailed: false,
   modelsRefreshFailed: false,
   accounts: {},
@@ -130,6 +135,10 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
     queryFn: async () => {
       if (state.accountsRefused.includes(id))
         throw Object.assign(new Error('refused'), { status: 403 });
+      if (state.accountsFailed.includes(id)) {
+        state.accountReadsFailed += 1;
+        throw Object.assign(new Error('unavailable'), { status: 500 });
+      }
       return { engine: id, accounts: state.accounts[id] ?? [] };
     },
     enabled,
@@ -181,6 +190,8 @@ describe('the Customize list', () => {
     state.modelsRefreshFailed = false;
     state.accounts = {};
     state.accountsRefused = [];
+    state.accountsFailed = [];
+    state.accountReadsFailed = 0;
     state.connections = [];
     state.engines = [];
     state.tools = [];
@@ -364,6 +375,20 @@ describe('the Customize list', () => {
       state.connections = [keyModel];
       renderNav();
       await waitFor(() => expect(providersCount()).toBe('2'));
+    });
+
+    test("the count is hidden while a proxied engine's accounts are unavailable (round 3, item 1)", async () => {
+      state.engines = [
+        verified('codex', 'Codex', {
+          config: { proxyConnectionId: 'cliproxy' },
+        }),
+      ];
+      state.accountsFailed = ['codex'];
+      state.connections = [keyModel];
+      renderNav();
+      // Wait for the read to fail, then check the number never appears.
+      await waitFor(() => expect(state.accountReadsFailed).toBeGreaterThan(0));
+      expect(providersCount()).toBeNull();
     });
 
     test('a proxied engine whose accounts this person cannot read is not counted', async () => {

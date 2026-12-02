@@ -332,7 +332,8 @@ export function ProvidersPage({
               </Button>
             }
           />
-        ) : subscriptions.providers.length === 0 ? (
+        ) : subscriptions.providers.length === 0 &&
+          !subscriptions.unavailable ? (
           <Empty
             variant="compact"
             label="Nothing signed in yet"
@@ -347,17 +348,30 @@ export function ProvidersPage({
             }
           />
         ) : (
-          scope && (
-            <PageGroupList>
-              {subscriptions.providers.map((provider) => (
-                <SubscriptionRow
-                  key={provider.id}
-                  provider={provider}
-                  scope={scope}
-                />
-              ))}
-            </PageGroupList>
-          )
+          <div className="providers-page__stack">
+            {scope && subscriptions.providers.length > 0 && (
+              <PageGroupList>
+                {subscriptions.providers.map((provider) => (
+                  <SubscriptionRow
+                    key={provider.id}
+                    provider={provider}
+                    scope={scope}
+                  />
+                ))}
+              </PageGroupList>
+            )}
+            {subscriptions.unavailable && (
+              <ErrorState
+                variant="compact"
+                title="Accounts could not be loaded."
+                action={
+                  <Button size="sm" onClick={subscriptions.retry}>
+                    Retry
+                  </Button>
+                }
+              />
+            )}
+          </div>
         )}
       </PageGroup>
       <PageGroup

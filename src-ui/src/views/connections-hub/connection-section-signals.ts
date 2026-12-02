@@ -87,7 +87,17 @@ function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
   };
 }
 
-export function useConnectionSectionSignals(): ConnectionSectionSignals {
+export function useConnectionSectionSignals({
+  providerCount = false,
+}: {
+  /**
+   * The view draws the Providers count. Only then does Station read the
+   * accounts of engines that go through a proxy key (the count needs them);
+   * every other caller keeps the dots and the other counts and makes no
+   * account request.
+   */
+  providerCount?: boolean;
+} = {}): ConnectionSectionSignals {
   const modelsQuery = useModelConnectionsQuery();
   const connections = modelsQuery.data ?? [];
   const enginesQuery = useEngineConnectionsQuery();
@@ -114,7 +124,9 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
    * first time.
    */
   const models = filterModelProviders(connections as ProviderConnection[], '');
-  const subscriptions = useSubscriptionProviders(engines, models);
+  const subscriptions = useSubscriptionProviders(engines, models, {
+    enabled: providerCount,
+  });
 
   // A count is a claim about a list, so it needs the list: while a read is
   // pending, or after it failed with nothing to show, there is no number.
@@ -125,13 +137,16 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
     // local model Station keeps: the two groups the Providers page lists.
     // Both reads must have answered and the last refresh of neither may have
     // failed (a failed refresh keeps its old data, which is not a count), and
-    // every proxied engine's own accounts must be read.
+    // every proxied engine's own accounts must be read (not pending, not
+    // failed): a count that leaves one out would say less than the page.
     if (id === 'providers')
-      return enginesQuery.data &&
+      return providerCount &&
+        enginesQuery.data &&
         modelsQuery.data &&
         !enginesQuery.isError &&
         !modelsQuery.isError &&
-        !subscriptions.pending
+        !subscriptions.pending &&
+        !subscriptions.unavailable
         ? subscriptions.providers.length + models.length
         : null;
     // Knowledge holds one store and one search model, not a list: "2" beside

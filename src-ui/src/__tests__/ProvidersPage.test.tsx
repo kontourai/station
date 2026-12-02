@@ -693,6 +693,51 @@ describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
     ).toBeTruthy();
   });
 
+  test('an account outage behind a proxy reads Accounts could not be loaded with a Retry, not Nothing signed in yet (round 3, item 1)', async () => {
+    state.engines = [proxied()];
+    state.accountsFail.codex = 500;
+    state.models = [keyProvider({ id: 'cliproxy', name: 'CLIProxy' })];
+    await renderPage();
+
+    expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText('Nothing signed in yet')).toBeNull();
+    // The engine stays out until its accounts are known.
+    expect(screen.queryByText('ChatGPT subscription')).toBeNull();
+
+    // Retry asks again; once the accounts answer, the subscription is listed.
+    delete state.accountsFail.codex;
+    state.accounts.codex = [
+      { ref: null, label: 'Default account', authState: 'authenticated' },
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(screen.getByText('ChatGPT subscription')).toBeTruthy(),
+    );
+    expect(screen.queryByText('Accounts could not be loaded.')).toBeNull();
+  });
+
+  test('an outage beside a verified subscription keeps that row and adds the notice', async () => {
+    state.engines = [engine('claude', 'Claude Code'), proxied()];
+    state.accounts.claude = [
+      { ref: null, label: 'Default account', authState: 'authenticated' },
+    ];
+    state.usage['claude:null'] = ok([week(38)]);
+    state.accountsFail.codex = 500;
+    await renderPage();
+
+    expect(screen.getByText('Claude subscription')).toBeTruthy();
+    expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText('ChatGPT subscription')).toBeNull();
+  });
+
+  test('a refusal still reads Nothing signed in yet, with no notice (the 401 and 403 behaviour is unchanged)', async () => {
+    state.engines = [proxied()];
+    state.accountsFail.codex = 403;
+    await renderPage();
+    expect(screen.getByText('Nothing signed in yet')).toBeTruthy();
+    expect(screen.queryByText('Accounts could not be loaded.')).toBeNull();
+  });
+
   test('a proxied engine whose accounts this person may not read is not listed', async () => {
     state.engines = [proxied()];
     state.accountsFail.codex = 403;

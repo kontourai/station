@@ -284,7 +284,21 @@
      a tap there opens the row. Only a real control keeps its own pointer. */
   pointer-events: none;
 }
-.page-row--linked .page-row__control {
+/* The control's wrapper stays click-through (on a phone it is a full-width
+   blank beside the button); only the interactive child takes the pointer. */
+.page-row--linked
+  .page-row__control
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="switch"],
+    [role="link"]
+  ) {
   pointer-events: auto;
 }
 .page-row__chevron {

@@ -10,7 +10,7 @@ import './customize.css';
  * Hidden on a phone, where the landing's list is the way in.
  */
 export function CustomizeNav({ activeId }: { activeId: string | null }) {
-  const groups = useCustomizeGroups();
+  const groups = useCustomizeGroups({ withCounts: true });
   const { isPinned } = useCustomizePins();
   const { navigate } = useNavigation();
   return (

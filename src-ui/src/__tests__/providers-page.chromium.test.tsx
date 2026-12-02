@@ -56,7 +56,7 @@ const MARKUP = `
     </div>
     <div class="page-row page-row--linked" id="fixrow">
       <div class="page-row__content"><div class="page-row__heading"><div class="page-row__label page-row__label--rich"><a class="inline-link page-row__link" href="#fixrow" id="fixlink">Z.AI</a></div></div></div>
-      <div class="page-row__aside"><div class="page-row__status">Check failed</div><div class="page-row__control"><button type="button" id="fix">Update key</button></div></div>
+      <div class="page-row__aside" id="fixaside"><div class="page-row__status" id="fixstatus">Check failed</div><div class="page-row__control" id="control"><button type="button" id="fix">Update key</button></div></div>
     </div>
   </div>
 </div>`;
@@ -165,6 +165,25 @@ describe.skipIf(!chromiumAvailable)(
             asideInViewport:
               asideBox.top >= 0 && asideBox.bottom <= window.innerHeight,
             fix: at(document.querySelector('#fix') as Element),
+            // The control's own wrapper beside the button: on a phone a full-width
+            // blank, on a desktop the button's box. A point just inside its right
+            // edge and one in the fix row's status text.
+            controlBlank: at(
+              document.querySelector('#control') as Element,
+              0.98,
+              0.5,
+            ),
+            controlWidth: Math.round(
+              (
+                document.querySelector('#control') as Element
+              ).getBoundingClientRect().width,
+            ),
+            buttonWidth: Math.round(
+              (
+                document.querySelector('#fix') as Element
+              ).getBoundingClientRect().width,
+            ),
+            fixStatus: at(document.querySelector('#fixstatus') as Element),
             fixRowLink: at(document.querySelector('#fixlink') as Element),
           };
         });
@@ -175,6 +194,17 @@ describe.skipIf(!chromiumAvailable)(
         expect(hits.fix.button).toBe(true);
         expect(hits.fix.viaLink).toBe(false);
         expect(hits.fixRowLink.viaLink).toBe(true);
+        expect(hits.fixStatus.viaLink).toBe(true);
+        // The blank part of the control's wrapper (wider than its button on a
+        // phone) is not a dead tap area: it opens the row too.
+        // (On a phone the wrapper is that full-width blank; check it exists, so
+        // this cannot pass by there being nothing to tap.)
+        if (width === 390)
+          expect(hits.controlWidth).toBeGreaterThan(hits.buttonWidth + 8);
+        if (hits.controlWidth > hits.buttonWidth + 8) {
+          expect(hits.controlBlank.button).toBe(false);
+          expect(hits.controlBlank.viaLink).toBe(true);
+        }
       },
       60_000,
     );

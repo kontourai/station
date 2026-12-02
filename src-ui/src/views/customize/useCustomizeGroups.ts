@@ -58,11 +58,16 @@ function isConnectionSection(id: string): id is ConnectionSectionId {
  * uses. Agents and Skills carry counts only: nothing records a readiness
  * failure for them.
  */
-export function useCustomizeGroups(): CustomizeGroup[] {
+export function useCustomizeGroups({
+  withCounts = false,
+}: {
+  /** The view draws each item's count (the Customize list), so it pays for them. */
+  withCounts?: boolean;
+} = {}): CustomizeGroup[] {
   const entries = APP_DESTINATION_REGISTRY.getCustomizeNav(
     useSurfaceVisibilityFlags(),
   );
-  const signals = useConnectionSectionSignals();
+  const signals = useConnectionSectionSignals({ providerCount: withCounts });
   const { data: agents } = useAgentsQuery();
   const { data: skills } = useSkillsQuery();
   const item = (entry: (typeof entries)[number]): CustomizeItem => {
