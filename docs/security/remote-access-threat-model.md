@@ -1501,7 +1501,7 @@ the credential each request carries, not who is at the keyboard, so a program
 that holds the operator's credential can do the same. The terminal it runs in
 lives under the reserved `.engine-install` scope, where `operate` is denied at
 the session service, so a client can read what the installer prints but not
-type into it. Every installer starts with a replacement
+type into it. Stop checks the caller again inside the terminal service's own queue, just before the process is stopped, and the read reports `allowed` and `canStop` only for the pairing tier the start and stop routes require. Every installer starts with a replacement
 environment (an allow-list per operating system, an empty npm user and global
 config, the public registry and only the person's npm `prefix` carried over),
 so Station's keys and the tokens in the operator's shell never reach them. The
