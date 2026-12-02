@@ -605,7 +605,6 @@ vi.mock('../../modals/NewChatModal', async () => {
             undefined,
             files,
           );
-        // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
       return <section aria-label="New chat picker" />;
     },
