@@ -740,7 +740,9 @@ describe('the npm slot through termination', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     // The shell is gone and the record says so; the tree is still being stopped.
     expect(
-      (await sessions.list('operator', scope)).map((record) => record.status),
+      (await sessions.list(new Request('http://localhost/'), scope)).map(
+        (record) => record.status,
+      ),
     ).toEqual(['exited']);
     const busy = await post(app, 'codex', await codexCommand(app));
     expect(busy.status).toBe(409);
