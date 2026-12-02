@@ -5358,6 +5358,8 @@ export function configureRuntimeRoutes(
               const resolved = await mediaTools.resolveFfmpegExecutable();
               return resolved.status === 'ready' ? resolved.paths : null;
             },
+            // Device setup offers this pinned download, with consent.
+            ffmpegDownloads: mediaTools,
           }
         : {}),
     });
