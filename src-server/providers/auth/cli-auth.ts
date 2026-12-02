@@ -433,6 +433,17 @@ export function findCliBinary(command: string): string | null {
   // call once resolution lands. Acceptable -- see the degrade-then-
   // self-heal test in cli-auth-login-path.test.ts.
   void ensureLoginPathResolutionStarted();
+  return findCliBinaryWithoutLoginShell(command);
+}
+
+/**
+ * The same answer as {@link findCliBinary} from what is already known: the
+ * process PATH, the well-known install folders and a login-shell capture that
+ * has already landed. It starts no capture, so a detect-only readiness read of
+ * a turned-off engine runs no child process; a relative command found only
+ * through the login shell reads as missing until something else has captured.
+ */
+function findCliBinaryWithoutLoginShell(command: string): string | null {
   const direct = resolveAbsoluteCommand(command);
   if (direct !== undefined) return direct;
   const suffixes = isWindows() ? ['.cmd', '.exe', '.bat', ''] : [''];
@@ -672,7 +683,10 @@ export async function buildCliRuntimePrerequisites(input: {
   signal?: AbortSignal;
 }): Promise<Prerequisite[]> {
   throwIfAborted(input.signal);
-  const binary = (input.findBinary ?? findCliBinary)(input.command);
+  const binary = (
+    input.findBinary ??
+    (input.detectOnly ? findCliBinaryWithoutLoginShell : findCliBinary)
+  )(input.command);
   const installStatus = binary ? 'installed' : 'missing';
   const program =
     input.runtime === 'managed'
