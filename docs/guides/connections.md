@@ -875,7 +875,10 @@ newer profile fields may still require an updated reader.
   its engine's page, where the account is chosen. Only an engine whose sign-in Station verified
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
   with that key, so it is listed only when Station reads its own accounts and finds one signed
-  in; a person who cannot read accounts does not see it, and it is not counted. A refresh that
+  in; a person who cannot read accounts does not see it, and it is not counted. When that read
+fails for any other reason, the page says "Accounts could not be loaded." with **Retry** (it does
+not say nothing is signed in) and the count is hidden until the read answers. Only the Customize
+list reads these accounts; the sidebar and other pages make no account request. A refresh that
   fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
   the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
   and a long account label is cut with an ellipsis.
