@@ -424,7 +424,7 @@ function SheetBody({
       subtitle={`${engineName} keeps its own sign-in. Station never sees your password.`}
       closeLabel={`Close sign in to ${engineName}`}
       onClose={close}
-      overlayClassName="engine-sign-in-sheet__overlay"
+      overlayClassName="engine-sign-in-sheet__overlay responsive-sheet"
       footer={
         <>
           {messageKept && (

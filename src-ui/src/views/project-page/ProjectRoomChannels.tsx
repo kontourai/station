@@ -415,7 +415,7 @@ function ChannelActions({
       returnFocusTarget={anchorRef.current}
       initialFocusRef={firstRef}
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel"
     >
       <ResponsiveDialogHeader
@@ -496,7 +496,7 @@ function ChannelSwitcher({
       initialFocusRef={currentRef}
       // Start on the current channel, on phones too: a list button raises no keyboard.
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel"
     >
       <ResponsiveDialogHeader
@@ -655,7 +655,7 @@ function ChannelForm({
         withName ? nameRef : panel.kind === 'topic' ? topicRef : confirmRef
       }
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel room-channel-panel--form"
     >
       <ResponsiveDialogHeader
