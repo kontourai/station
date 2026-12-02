@@ -622,11 +622,15 @@ describe('the quiet sidebar New chat row', () => {
         <ProjectSidebar />
       </>,
     );
-    const row = await screen.findByRole('button', { name: 'New chat' });
+    // The name carries the hint it shows (Label in Name).
+    const row = await screen.findByRole('button', { name: /^New chat/ });
     await waitFor(() =>
       expect(row.querySelector('.sidebar__quiet-hint')?.textContent).toMatch(
         /T$/,
       ),
+    );
+    expect(row.getAttribute('aria-label')).toBe(
+      `New chat ${row.querySelector('.sidebar__quiet-hint')?.textContent}`,
     );
     act(() => rebind?.('y'));
     await waitFor(() =>
@@ -752,6 +756,38 @@ describe('the quiet sidebar New chat row', () => {
     } finally {
       window.removeEventListener(OPEN_NEW_CHAT_EVENT, accept);
       dock.remove();
+    }
+  });
+
+  test('while the phone drawer is open the page behind it is inert, and closing frees it before focus returns', async () => {
+    const page = document.createElement('div');
+    page.className = 'app__main';
+    const trigger = document.createElement('button');
+    trigger.setAttribute('aria-controls', 'mobile-navigation');
+    trigger.textContent = 'Toggle menu';
+    page.append(trigger);
+    document.body.append(page);
+    state.isMobile = true;
+    try {
+      trigger.focus();
+      renderSidebar();
+      expect(page.hasAttribute('inert')).toBe(false);
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('toggle-sidebar', { detail: { trigger } }),
+        );
+      });
+      const nav = screen.getByRole('navigation', {
+        name: 'Mobile navigation',
+      });
+      await waitFor(() => expect(page.hasAttribute('inert')).toBe(true));
+      // The drawer itself is outside the inert page.
+      expect(page.contains(nav)).toBe(false);
+      fireEvent.keyDown(nav, { key: 'Escape' });
+      expect(page.hasAttribute('inert')).toBe(false);
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+    } finally {
+      page.remove();
     }
   });
 

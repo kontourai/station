@@ -156,6 +156,9 @@ function QuietNewChat({
   return (
     <QuietRow
       label={label}
+      // The name carries every word the row shows: a name that leaves out the
+      // visible shortcut hint is one speech control cannot match.
+      accessibleLabel={hint && !collapsed ? `${label} ${hint}` : label}
       title={withShortcutHint(label, 'dock.newChat', () => hint)}
       icon={<NewChatGlyph />}
       current={false}
@@ -163,7 +166,10 @@ function QuietNewChat({
       className=" sidebar__quiet-new-chat"
       trailing={
         hint && !collapsed ? (
-          <kbd className="sidebar__quiet-hint">{hint}</kbd>
+          <>
+            {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
+            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+          </>
         ) : null
       }
       onSelect={() => {

@@ -257,6 +257,17 @@ function ProjectSidebarImpl() {
   const breakpointFocusRef = useRef<Element | null>(null);
   const [navigationHidden, setNavigationHidden] = useState(false);
 
+  // The open phone drawer is modal: a backdrop covers the page and Tab wraps
+  // inside it, so the page behind it is `inert` too, and its controls are not
+  // targets under the drawer's own rows. Declared before the focus return
+  // below: closing clears it first, so the control focus returns to can take it.
+  useLayoutEffect(() => {
+    if (!isMobile || !mobileOpen) return;
+    const shell = document.querySelector('.app__main');
+    shell?.setAttribute('inert', '');
+    return () => shell?.removeAttribute('inert');
+  }, [isMobile, mobileOpen]);
+
   useLayoutEffect(() => {
     const closed = isMobile && !mobileOpen;
     const removedFocus = breakpointFocusRef.current;
