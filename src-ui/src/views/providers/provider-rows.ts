@@ -255,10 +255,3 @@ export function enginesRoutedThrough(
     )
     .map((engine) => engine.name);
 }
-
-/** "Codex", "Codex and Gemini", "A, B and C". */
-export function joinNames(names: readonly string[]): string {
-  return names.length < 2
-    ? names.join('')
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}

@@ -29,6 +29,7 @@ import {
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { joinNames } from '../../utils/joinNames';
 import {
   deriveConnectionHealth,
   modelHealthInput,
@@ -42,7 +43,6 @@ import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
   enginesRoutedThrough,
-  joinNames,
   keyFacts,
   modelsText,
   providerTag,

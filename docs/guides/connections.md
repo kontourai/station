@@ -876,11 +876,11 @@ newer profile fields may still require an updated reader.
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
   with that key, so it is listed only when Station reads its own accounts and finds one signed
   in; a person who cannot read accounts does not see it, and it is not counted. When that read
-fails for any other reason, the page says "Accounts could not be loaded." and "Station could not
-ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**, and does
-not say nothing is signed in and the count is hidden until the read answers. Only the Customize
-list reads these accounts; the sidebar and other pages make no account request. A refresh that
-  fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
+  fails for any other reason, the page says "Accounts could not be loaded." and "Station could
+  not ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**. It
+  does not say nothing is signed in, and the count is hidden until the read answers. Only the
+  Customize list reads these accounts; the sidebar and other pages make no account request. A
+  refresh that fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
   the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
   and a long account label is cut with an ellipsis.
 - **Keys and local models** are providers Station keeps, with one key or one address each:
