@@ -1437,7 +1437,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     const incoming = mobileInboxShown
       ? workspaceRowRef.current?.querySelector<HTMLElement>('.mobile-inbox')
-      : readerRef.current;
+      : readerRef.current?.querySelector<HTMLElement>(
+          '.child-chat-pane, .chat-dock__conversation-surface',
+        );
     if (!incoming?.animate) return;
     const animation = incoming.animate(
       [

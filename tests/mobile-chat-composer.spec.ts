@@ -3029,9 +3029,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.addInitScript(() => {
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (keyframes, options) {
-        if (this.matches('.mobile-inbox, .chat-dock__reader'))
+        const animation = animate.call(this, keyframes, options);
+        const isInbox = this.matches('section[aria-label="Chats"]');
+        const content = isInbox
+          ? this
+          : this.querySelector('textarea[placeholder*="Type a message"]');
+        if (content) {
+          const view = isInbox ? 'inbox' : 'reader';
+          const initialLeft = content.getBoundingClientRect().left;
           performance.mark('mobile-reader-transition');
-        return animate.call(this, keyframes, options);
+          void animation.finished.then(
+            () =>
+              performance.mark('mobile-reader-transition-complete', {
+                detail: {
+                  view,
+                  displacement:
+                    initialLeft - content.getBoundingClientRect().left,
+                },
+              }),
+            () => performance.mark('mobile-reader-transition-cancelled'),
+          );
+        }
+        return animation;
       };
     });
     await seedMobileTaskSwitcher(page);
@@ -3043,10 +3062,27 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(composer).toBeVisible();
     await composer.fill('Keep this draft');
     const retainedComposer = await composer.elementHandle();
+    await page.evaluate(() => {
+      performance.clearMarks('mobile-reader-transition');
+      performance.clearMarks('mobile-reader-transition-complete');
+    });
+    const renderedDisplacement = (view: 'inbox' | 'reader') =>
+      page.evaluate((expectedView) => {
+        const completed = performance
+          .getEntriesByName('mobile-reader-transition-complete')
+          .filter(
+            (entry): entry is PerformanceMark =>
+              entry instanceof PerformanceMark &&
+              entry.detail.view === expectedView,
+          );
+        return completed.at(-1)?.detail.displacement;
+      }, view);
     await page.goBack();
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
     await expect(inbox).toBeVisible();
     expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
+    if (reducedMotion === 'no-preference')
+      await expect.poll(() => renderedDisplacement('inbox')).toBeLessThan(-1);
     await inbox
       .getByRole('button', { name: /^Station Chat.*Default/i })
       .filter({ hasText: 'Running' })
@@ -3062,7 +3098,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       () => performance.getEntriesByName('mobile-reader-transition').length,
     );
     if (reducedMotion === 'reduce') expect(transitions).toBe(0);
-    else expect(transitions).toBeGreaterThan(0);
+    else
+      await expect
+        .poll(() => renderedDisplacement('reader'))
+        .toBeGreaterThan(1);
     await page.goBack();
     await expect(inbox).toBeVisible();
   });
