@@ -509,6 +509,8 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
           overflowY: getComputedStyle(textarea).overflowY,
           value: textarea.value,
           focused: document.activeElement === textarea,
+          selectionStart: textarea.selectionStart,
+          selectionEnd: textarea.selectionEnd,
           viewportHeight: innerHeight,
         }));
       const before = await measure();
@@ -524,11 +526,16 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       expect(after.viewportHeight).toBe(before.viewportHeight);
       expect(after.width).toBeLessThan(before.width);
       expect(after.scrollHeight).toBeGreaterThan(before.scrollHeight);
-      expect(await original.evaluate((textarea) => textarea.isConnected)).toBe(
-        true,
-      );
+      expect(
+        await draft.evaluate(
+          (textarea, initial) => textarea === initial,
+          original,
+        ),
+      ).toBe(true);
       expect(after.value).toBe(text);
       expect(after.focused).toBe(true);
+      expect(after.selectionStart).toBe(before.selectionStart);
+      expect(after.selectionEnd).toBe(before.selectionEnd);
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
@@ -555,6 +562,18 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       expect(restored.height).toBe(before.height);
       expect(restored.value).toBe(text);
       expect(restored.focused).toBe(true);
+      expect(
+        await draft.evaluate(
+          (textarea, initial) => textarea === initial,
+          original,
+        ),
+      ).toBe(true);
+      expect(
+        await transcript.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
     });
   }
 }
