@@ -316,7 +316,9 @@
 
     "tests/helpers/task-first-home.ts",
 
-    "tests/home-font-swap.spec.ts"
+    "tests/home-font-swap.spec.ts",
+
+    "tests/helpers/orchestration.ts"
   ],
 
   "checks": [
