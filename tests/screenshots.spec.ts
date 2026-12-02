@@ -1113,6 +1113,19 @@ function orchestrationSessionFixture(session: {
     });
 }
 
+/**
+ * Opens the phone's Chats list from an open conversation: the arrow at the
+ * start of the dock header, named "Chats" (title "Back to Chats"). The capture
+ * used to look the button up as "Inbox" or "Back to chat"; neither names the
+ * header's control, so the lookup is scoped to the header and says "Chats".
+ */
+async function openMobileChatsFromHeader(page: Page): Promise<void> {
+  await page
+    .getByTestId('chat-dock-mobile-header')
+    .getByRole('button', { name: 'Chats', exact: true })
+    .click();
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1147,7 +1160,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     );
     await expect(row.locator('.inbox-row__elapsed')).toHaveCount(0);
   } else {
-    await page.getByRole('button', { name: /^(Inbox|Back to chat)$/ }).click();
+    await openMobileChatsFromHeader(page);
     const picker = page.getByRole('region', { name: 'Chats', exact: true });
     await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
     await expect(picker.getByTestId('inbox-row-status')).toContainText(
@@ -1327,9 +1340,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         animations: 'disabled',
       });
       if (width === 390) {
-        await page
-          .getByRole('button', { name: /^(Inbox|Back to chat)$/ })
-          .click();
+        await openMobileChatsFromHeader(page);
         const picker = page.getByRole('region', { name: 'Chats', exact: true });
         await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
         // History recovery cannot clear the independent failed inventory.
@@ -2002,6 +2013,15 @@ function telemetryConsentScreens(): Screen[] {
         mode === 'dialog-dnt' ||
         mode === 'settings-dnt-after-fix' ||
         mode === 'settings-detailed-expanded';
+      // Kontour's own destination takes Lite only, as an official build's does,
+      // and the sharing choices then disable Detailed ("Available for an
+      // additional receiver in Advanced settings"). These three screens are the
+      // Detailed choice itself (selected, explained, or saved), so their
+      // Kontour destination accepts Detailed too, as a self-hosted build's does.
+      const kontourTakesDetailed =
+        mode === 'dialog-detailed' ||
+        mode === 'settings-dnt-after-fix' ||
+        mode === 'settings-detailed-expanded';
       const additionalEndpoint = endpoint
         ? new URL('https://counts.example.test/events')
         : undefined;
@@ -2053,10 +2073,9 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
               reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
               userChoice: choices.kontour,
-              // Kontour has a Lite-only destination in this scenario, as an official build does.
               endpointConfigured: true,
               confirmationTier: choices.kontour,
-              fullAvailable: false,
+              fullAvailable: kontourTakesDetailed,
               source: choices.kontour ? 'config' : 'default',
             },
             operator: {
@@ -7078,14 +7097,20 @@ const SCREENS: Screen[] = [
       await expect(
         page.getByRole('heading', { name: "What's next?" }),
       ).toHaveCount(0);
-      // A fresh gallery home has no other Station to run on, so "Runs on"
-      // names this one as plain text: no control to open.
-      await expect(
-        page.getByText('Runs on Gallery host', { exact: true }),
-      ).toBeVisible();
+      // A fresh gallery home has no other Station to run on, and first-run
+      // Home leaves the "Runs on" row out when nothing else can be chosen
+      // (`hideLocation`): neither the plain text naming this Station nor a
+      // control to open it.
+      await expect(page.getByText(/^Runs on /)).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(
         0,
       );
+      // What first-run Home offers instead: the plain ways on, under the composer.
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Next steps' })
+          .getByRole('button', { name: 'Add a project', exact: true }),
+      ).toBeVisible();
     },
   },
   { name: 'agents', title: 'Agents', path: '/agents', viewport: DESKTOP },
@@ -7280,16 +7305,18 @@ const SCREENS: Screen[] = [
       });
       try {
         const heading = page.locator('.home-view__welcome h1');
-        const action = page.locator('.home-view__action').nth(1);
+        // First-run Home's last control under the composer is its row of
+        // plain ways on ("Connect something else"); it replaced the action cards.
+        const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
         const dock = page.locator('.chat-dock.is-collapsed');
         await expect(heading).toBeVisible();
-        await expect(action).toBeVisible();
+        await expect(nextSteps).toBeVisible();
         await expect(dock).toBeVisible();
         const headingBox = await heading.boundingBox();
-        const actionBox = await action.boundingBox();
+        const nextStepsBox = await nextSteps.boundingBox();
         const dockBox = await dock.boundingBox();
         expect(headingBox!.height).toBeGreaterThan(35);
-        expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(
+        expect(nextStepsBox!.y + nextStepsBox!.height).toBeLessThanOrEqual(
           dockBox!.y,
         );
       } finally {
