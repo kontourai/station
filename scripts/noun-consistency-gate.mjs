@@ -1290,7 +1290,7 @@ export function runGate({
   allowlist,
   copySourceFiles = [],
   literalCopyFiles = [],
-  shellFiles = [],
+  shellFiles = /** @type {string[]} */ ([]),
   retiredTerms = ACTIVE_RETIRED_USER_TERMS,
 }) {
   const scanned = [];
