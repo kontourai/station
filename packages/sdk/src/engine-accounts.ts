@@ -246,6 +246,20 @@ export type {
   EngineAccountUsage,
 } from '@kontourai/station-contracts/engine-accounts';
 
+/**
+ * An account read the server answered with an HTTP refusal or failure. The
+ * status survives the read, so a caller can tell "this person may not see
+ * accounts" (401 and 403) from "the service failed".
+ */
+export class EngineAccountRequestError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super('This Station could not complete the account request.');
+    this.name = 'EngineAccountRequestError';
+    this.status = status;
+  }
+}
+
 function path(id: string, leaf: string, ref: string | null) {
   return `/api/connections/agent/${encodeURIComponent(id)}/${leaf}${ref === null ? '' : `?profileRef=${encodeURIComponent(ref)}`}`;
 }
@@ -258,9 +272,9 @@ async function readData(
     requestScope: scope,
     signal,
   });
+  if (!response.ok) throw new EngineAccountRequestError(response.status);
   const body: unknown = await response.json();
   if (
-    !response.ok ||
     !body ||
     typeof body !== 'object' ||
     !('success' in body) ||
@@ -284,20 +298,28 @@ const queryPolicy = {
   retry: false,
   refetchOnWindowFocus: false,
 } as const;
-export function useEngineAccountsQuery(
+/** The accounts read as query options, so a hook can run several at once. */
+export function engineAccountsQueryOptions(
   id: string,
   scope: ApiRequestScope,
   enabled: boolean,
 ) {
-  return useQuery({
+  return {
     queryKey: key(scope, id, 'accounts', null),
-    queryFn: async ({ signal }) =>
+    queryFn: async ({ signal }: { signal?: AbortSignal }) =>
       engineAccountsSchema.parse(
         await readData(scope, path(id, 'accounts', null), signal),
       ),
     enabled,
     ...queryPolicy,
-  });
+  };
+}
+export function useEngineAccountsQuery(
+  id: string,
+  scope: ApiRequestScope,
+  enabled: boolean,
+) {
+  return useQuery(engineAccountsQueryOptions(id, scope, enabled));
 }
 export function useEngineAccountUsageQuery(
   id: string,

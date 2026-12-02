@@ -1,0 +1,11 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}

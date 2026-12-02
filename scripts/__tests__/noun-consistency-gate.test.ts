@@ -556,6 +556,7 @@ describe('noun-consistency-gate', () => {
       'Take the tour',
       'Set up Station',
       'Choose your AI',
+      'model connection',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',

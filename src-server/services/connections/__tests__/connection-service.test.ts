@@ -351,7 +351,7 @@ beforeEach(() => {
 const FIXTURE_CREDENTIAL = ['fixture', 'invalid', 'marker', '000'].join('-');
 const REPLACEMENT_CREDENTIAL = ['fixture', 'other', 'marker'].join('-');
 
-describe('ConnectionService — model connection check evidence (RT-06)', () => {
+describe('ConnectionService — provider check evidence (RT-06)', () => {
   function refusingProviderService(config: Record<string, unknown>) {
     const connection = {
       id: 'anthropic-1',
@@ -1536,7 +1536,7 @@ describe('ConnectionService', () => {
     }
   });
 
-  test('derives the public Station engine readiness from model connections', async () => {
+  test('derives the public Station engine readiness from providers', async () => {
     const stationAdapter = {
       provider: 'station-agent',
       metadata: {
@@ -1975,7 +1975,7 @@ describe('ConnectionService', () => {
     });
   });
 
-  test('saves and deletes model connections through ProviderService', async () => {
+  test('saves and deletes providers through ProviderService', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {
@@ -2180,7 +2180,7 @@ describe('ConnectionService', () => {
     expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
   });
 
-  test('lists model connection catalogs when the provider can enumerate models', async () => {
+  test('lists provider catalogs when the provider can enumerate models', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {

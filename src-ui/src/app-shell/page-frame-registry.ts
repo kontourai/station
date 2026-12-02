@@ -48,7 +48,9 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Customize',
     subtitle: 'The agents you run, what they run on, and what they can reach.',
   },
-  'connections-models': SPLIT_PANE,
+  // The Providers list is a page of its own; opening one moves to its editor,
+  // which keeps the split pane until the provider pages replace it.
+  'connections-models': { width: 'full', body: 'flow' },
   'connections-model-edit': SPLIT_PANE,
   'connections-engines': SPLIT_PANE,
   'connections-engine-edit': SPLIT_PANE,

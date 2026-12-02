@@ -14,8 +14,6 @@
 
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx",
 
-    "src-ui/src/views/provider-settings/ProviderStackOverview.tsx",
-
     "src-ui/src/views/ProviderSettingsView.tsx",
 
     "tests/connections-crud.spec.ts",

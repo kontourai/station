@@ -4,6 +4,7 @@
      4.5:1 on its own soft fill in both themes. Defined here, once. */
   --k-positive-text: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
   --k-caution-text: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
+  --k-negative-text: color-mix(in srgb, var(--k-negative) 45%, var(--k-text));
   --k-neutral-text: var(--k-text-muted);
   /* Formed as the kit forms its other soft tones, so the pill is visible on a
      panel in both themes. */
@@ -48,4 +49,12 @@
 }
 .status-pill--neutral .status-pill__dot {
   background: var(--k-neutral);
+}
+
+.status-pill--negative {
+  background: var(--k-negative-soft);
+  color: var(--k-negative-text);
+}
+.status-pill--negative .status-pill__dot {
+  background: var(--k-negative);
 }

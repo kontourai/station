@@ -1,8 +1,8 @@
 # Connections Guide
 
-Connections power Station's chats and agents. A **Model connection** is a hosted service or
-local model server that Station's engine runs inference on; an **Engine** is an agent app such
-as Codex or Claude Code that runs its own loop. They appear on the **Customize** page
+Connections power Station's chats and agents. A **Provider** is what agents run on: a
+subscription you signed in to through an engine, or a key or local model server that Station keeps.
+An **Engine** is an agent app such as Codex or Claude Code that runs its own loop. They appear on the **Customize** page
 (`/customize`) under **Providers** and **Engines**, each with one clear readiness label and one
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
 its own; its old addresses open the matching Customize item. Computers keeps its address,
@@ -36,16 +36,16 @@ grant. See the [API reference](../reference/api.md#integration-capability-status
 
 Experimental Project S3 sources use an explicitly selected named AWS profile on
 the Station host. They remain default-off pending real AWS acceptance and are
-configured in Project **Sources**, separately from model connections and personal
+configured in Project **Sources**, separately from providers and personal
 connected-tool accounts. Sharing a prefix explicitly lets current Project readers
 use that host profile for bounded reads; it does not copy its credentials to
 members or choose a person's account by fallback. See [the S3 source guide](knowledge.md#experimental-read-only-s3-prefixes).
 
 ## Read the connection list
 
-Each Model and Engine row shows one readiness badge beside its name; the line
+Each provider and engine row shows one readiness badge beside its name; the line
 under the name holds facts, not the state. An engine whose first add failed is
-listed as **Not connected yet** instead. Model connections distinguish saved
+listed as **Not connected yet** instead. Providers distinguish saved
 settings from a check that actually reached the provider:
 
 - **Ready** — the current readiness evidence permits selection; it does not prove every model or tool capability.
@@ -96,7 +96,7 @@ draft opens on the Agent new chats start on (the one the line above names), or o
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark only for a failure Station recorded: an engine whose required sign-in or install
-is unmet, whose check failed, or that is unreachable or limited; a model connection missing a
+is unmet, whose check failed, or that is unreachable or limited; a provider missing a
 required key or sign-in, refused by its last check, or unreachable after retrying; or a tool
 server whose last probe failed. Turned off on purpose, found but not connected, saved but
 untested, added but never checked, reachable without a model catalog, engines the managed
@@ -113,7 +113,7 @@ retry its startup handshake. Engine repair actions
 in Agents and New Chat open that connection directly. A past successful chat
 check does not hide a concrete failure observed in the engine's current state.
 
-When adding a Model connection, **Create** saves it and immediately checks the
+When adding a provider, **Create** saves it and immediately checks the
 provider. OpenAI's service requires an API key. For a custom endpoint, follow
 that server's authentication requirements; some permit anonymous access or
 host-managed credentials. Blank fields alone do not establish readiness. A
@@ -863,6 +863,43 @@ tracks a mixed-version migration. Removing the route in the newer Desktop
 removes its metadata without changing the Station or its trust record; other
 newer profile fields may still require an updated reader.
 
+## Providers
+
+**Customize → Providers** lists every provider in two groups.
+
+- **Subscriptions** are sign-ins an engine owns: Claude Code, Codex and Muse Code. Station
+  reads what is left on each account and draws one bar per account. Accounts are never added
+  together, because two accounts are two allowances. Each bar is the account's tightest
+  provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
+  Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
+  its engine's page, where the account is chosen. Only an engine whose sign-in Station verified
+  is listed. An engine set to connect through a saved provider's key shares its sign-in check
+  with that key, so it is listed only when Station reads its own accounts and finds one signed
+  in; a person who cannot read accounts does not see it, and it is not counted. When that read
+  fails for any other reason, the page says "Accounts could not be loaded." and "Station could
+  not ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**. It
+  does not say nothing is signed in, and the count is hidden until the read answers. Only the
+  Customize list reads these accounts; the sidebar and other pages make no account request. A
+  refresh that fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
+  the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
+  and a long account label is cut with an ellipsis.
+- **Keys and local models** are providers Station keeps, with one key or one address each:
+  "1 key", "localhost · 1 key" or "This computer · no key needed". Station never shows
+  accounts under a key. Ollama carries a **Local** tag, and a provider an engine is set to
+  connect through carries a **Proxy** tag. Each row also says which models it offers and what
+  uses it (Station, an engine connected through it, or Knowledge's search). A provider that
+  needs attention shows the fix as its action, for example **Update key** when the provider
+  refused the saved key it uses (the Customize landing card says the same, and Bedrock on AWS
+  credentials has no key to update), and a failed or unreachable
+  provider's status reads in red. A row with no fix shows a chevron on a computer; a phone taps the
+  whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
+  cannot manage sign-ins is told they can't see the accounts.
+
+Station only switches an engine to another account if you turn that on for that engine. It is
+off until then, and the Providers page says "switches accounts when one runs out" only on a
+subscription whose engine has it on. A provider Station detects on this computer, such as a local
+Ollama server, is offered above the groups until you add it.
+
 ## Local first: Ollama (no credentials)
 
 This is the easiest path and needs no cloud account, API key, or AWS setup.
@@ -896,7 +933,7 @@ connection in the next section.
 ### 4. Add or verify an Ollama connection in the UI
 
 1. Open **Customize**.
-2. Under **Providers**, find **Ollama**. If it says **Setup required**, select **Set up**. If it is absent, select **Add model connection** and choose Ollama. Its default server URL is `http://localhost:11434`.
+2. Under **Providers**, find **Ollama**. If it says **Setup required**, select **Set up**. If it is absent, select **Add provider** and choose Ollama. Its default server URL is `http://localhost:11434`.
 3. The connection lists the models Ollama has pulled. If a model you expect is missing, run `ollama pull <model>` and refresh.
 
 ### 5. Pick a model
@@ -1204,7 +1241,7 @@ says **Offline copy**. An index that is too large or malformed is refused whole
 and the saved copy stays; a single malformed listing is left out. Set
 `STATION_PUBLIC_AGENT_REGISTRY=off` (or `0`, `false`, `no`) to stop Station
 reading the registry. Registry engines are offered only here, never in **Add
-model connection**.
+provider**.
 
 ## Sign an engine in
 
@@ -1388,7 +1425,7 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 ## Route an engine through a model proxy
 
-In **Models**, save an OpenAI-compatible connection with the proxy address and key.
+In **Providers**, save an OpenAI-compatible connection with the proxy address and key.
 Then open **Engines → Claude Code** or **Engines → Codex**, select that connection
 under **Connect through**, and save. Choose a **Default model** from the discovered
 list and save it. **Check connection** sends one short message and reports whether
@@ -1807,9 +1844,9 @@ anything there that should stay private.
 
 ## OpenAI-compatible endpoints
 
-Many hosted and self-hosted inference servers expose an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). Station connects to these as an **OpenAI-compatible** Model connection.
+Many hosted and self-hosted inference servers expose an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). Station connects to these as an **OpenAI-compatible** Provider.
 
-1. On **Customize → Providers**, select **Add model connection** and choose a named service such as **LiteLLM** or **OpenRouter**, or choose **Other OpenAI-compatible**.
+1. On **Customize → Providers**, select **Add provider** and choose a named service such as **LiteLLM** or **OpenRouter**, or choose **Other OpenAI-compatible**.
 2. Confirm the **server URL** for the service's API root (for example, the URL that serves `/chat/completions` and `/models`). The server URL is required: **Create** and **Save** stay unavailable while it is blank, and the server refuses such a save, so a connection with no address is never created. The one exception is a saved connection that is turned off: with **Enabled** cleared, **Save** works without a server URL, so a connection saved before this rule can be turned off. Turning it on again needs the server URL.
 3. Provide an **API key** if the endpoint requires one. Endpoints that need no auth can leave it blank.
 4. Verify the connection, then pick a model when editing a Station agent.
@@ -1829,7 +1866,7 @@ the minimum IAM policy.
 2. Station can suggest Bedrock when its bounded AWS credential-chain check
    succeeds. The suggestion exposes readiness information rather than credential
    values; the check can consult the configured credential sources.
-3. Select **Add model connection**, choose **Amazon Bedrock**, then choose the region and one of the supported authentication modes: default AWS credentials, a named AWS profile, or a Bedrock API key.
+3. Select **Add provider**, choose **Amazon Bedrock**, then choose the region and one of the supported authentication modes: default AWS credentials, a named AWS profile, or a Bedrock API key.
 4. Pick a Bedrock model when editing a Station agent.
 
 Bedrock-specific configuration (the AWS `region` and a Bedrock `defaultModel`) is documented in [docs/reference/config.md](../reference/config.md). These fields apply only when you run Bedrock.
@@ -1861,7 +1898,7 @@ person's last chat in that Project started with (`defaultModelSelection:
 'last-used'`), falling back to the chain above when that model is no longer
 offered, and set the approval mode a new chat starts in
 ([Project new-chat defaults](../reference/api.md#project-new-chat-defaults)). An
-Agent can bind its own Model connection through `execution.modelConnectionId`.
+Agent can bind its own provider through `execution.modelConnectionId`.
 For Station-engine Agents, connection selection uses that explicit binding,
 then `defaultLLMProvider`, then the sole enabled LLM connection. Several enabled
 connections without a default are ambiguous; readiness does not silently choose
@@ -2682,7 +2719,7 @@ The Customize, Guidance and Tool-server URLs have a single canonical route per c
 | Concept | Canonical route | Aliases (still work) |
 |---|---|---|
 | Customize | `/customize` | `/connections`, `/customize/` |
-| Model connections (the Providers item) | `/customize/providers` | `/connections/models`, `/connections/providers`, `/manage/providers` |
+| Providers (the Providers item) | `/customize/providers` | `/connections/models`, `/connections/providers`, `/manage/providers` |
 | Engines, including custom local commands | `/customize/engines` | `/connections/engines`, `/connections/acp`, `/connections/agent-apps`, `/connections/agents` |
 | Knowledge | `/customize/knowledge` | `/connections/knowledge`, `/developer/storage` |
 | Computers (not a Customize item) | `/connections/computers` | `/connections/environments` |

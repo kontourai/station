@@ -27,6 +27,7 @@ import {
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import type { ProviderConnection } from '../provider-settings/types';
 import { filterModelProviders } from '../provider-settings/utils';
+import { useSubscriptionProviders } from '../providers/useSubscriptionProviders';
 import {
   deriveConnectionHealth,
   engineHealthInput,
@@ -86,8 +87,19 @@ function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
   };
 }
 
-export function useConnectionSectionSignals(): ConnectionSectionSignals {
-  const { data: connections = [] } = useModelConnectionsQuery();
+export function useConnectionSectionSignals({
+  providerCount = false,
+}: {
+  /**
+   * The view draws the Providers count. Only then does Station read the
+   * accounts of engines that go through a proxy key (the count needs them);
+   * every other caller keeps the dots and the other counts and makes no
+   * account request.
+   */
+  providerCount?: boolean;
+} = {}): ConnectionSectionSignals {
+  const modelsQuery = useModelConnectionsQuery();
+  const connections = modelsQuery.data ?? [];
   const enginesQuery = useEngineConnectionsQuery();
   const toolsQuery = useIntegrationsQuery();
   const engines = enginesQuery.data ?? [];
@@ -112,16 +124,33 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
    * first time.
    */
   const models = filterModelProviders(connections as ProviderConnection[], '');
+  const subscriptions = useSubscriptionProviders(engines, models, {
+    enabled: providerCount,
+  });
 
   // A count is a claim about a list, so it needs the list: while a read is
   // pending, or after it failed with nothing to show, there is no number.
   const count = (id: ConnectionSectionId): number | null => {
     if (id === 'engines') return enginesQuery.data ? engines.length : null;
     if (id === 'tools') return toolsQuery.data ? tools.length : null;
-    // Providers counts model connections today, which read as "0 providers"
-    // beside signed-in engines; it gets a number when the Providers slices
-    // define what one is. Knowledge holds one store and one search model,
-    // not a list: "2" beside it counted settings.
+    // A provider is a subscription signed in through an engine or a key or
+    // local model Station keeps: the two groups the Providers page lists.
+    // Both reads must have answered and the last refresh of neither may have
+    // failed (a failed refresh keeps its old data, which is not a count), and
+    // every proxied engine's own accounts must be read (not pending, not
+    // failed): a count that leaves one out would say less than the page.
+    if (id === 'providers')
+      return providerCount &&
+        enginesQuery.data &&
+        modelsQuery.data &&
+        !enginesQuery.isError &&
+        !modelsQuery.isError &&
+        !subscriptions.pending &&
+        !subscriptions.unavailable
+        ? subscriptions.providers.length + models.length
+        : null;
+    // Knowledge holds one store and one search model, not a list: "2" beside
+    // it counted settings.
     return null;
   };
 

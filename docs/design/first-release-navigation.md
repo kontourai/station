@@ -74,8 +74,7 @@ Counts and dots, item by item. A count is the length of the item's loaded
 list, built-in and detected entries included; an unknown count shows nothing,
 never 0. Whether a count should cover only what a person added is the landing's
 decision (`navigation-08` change 4). Knowledge shows no count (it holds one store and one search model, not a list) and no dot: it records no readiness failure today, and a missing search model is a resting state its own page explains. Its "On" comes with the Knowledge design.
-Providers shows no count until providers replace model connections, because a
-count of model connections reads as "0 providers" beside signed-in engines.
+Providers counts both of its groups, the subscriptions signed in through an engine and the keys and local models, once both reads have answered. A count of model connections alone read as "0 providers" beside signed-in engines.
 Appearance, Developer and Settings leave the list with Plugins, so the six
 items are the whole list, and each keeps a palette entry. Computers is not a
 Customize item; the landing links to it until the Station page replaces it.

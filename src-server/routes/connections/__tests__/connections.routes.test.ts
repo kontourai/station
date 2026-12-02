@@ -261,7 +261,7 @@ describe('Connection Routes', () => {
     expect(JSON.stringify(body)).not.toContain('must-not-escape');
   });
 
-  test('POST / persists model connections', async () => {
+  test('POST / persists providers', async () => {
     const service = createMockConnectionService();
     const mutationObserved = vi.fn();
     const applyConfigurationMutation = async <T>(
@@ -464,7 +464,7 @@ describe('Connection Routes', () => {
     });
   });
 
-  test('POST / refuses to overwrite an existing model connection, secrets included', async () => {
+  test('POST / refuses to overwrite an existing provider, secrets included', async () => {
     // A stateful provider store behind the real ConnectionService, so the
     // refusal is proven where the record is written, not at a mocked service.
     const stored: any[] = [];

@@ -936,7 +936,7 @@ describe('resolveExecutionTarget', () => {
     ['bedrock', new BedrockAdapter()],
     ['ollama', new OllamaAdapter('http://127.0.0.1:11434')],
   ] as const)(
-    'refuses a %s model override without a model connection',
+    'refuses a %s model override without a provider',
     async (provider, adapter) => {
       await expect(
         resolveExecutionTarget(

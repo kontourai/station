@@ -1,0 +1,15 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"ProviderSettingsView now renders the Providers list page when nothing is selected (two groups) and keeps the split-pane editor for a selected provider; the noun is Provider throughout. Checked the citing pages' claims about the Models list, the stack overview card and the editor: the list claims moved to the Providers guide section, the editor claims are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"ProviderSettingsView now renders the Providers list page when nothing is selected (two groups) and keeps the split-pane editor for a selected provider; the noun is Provider throughout. Checked the citing pages' claims about the Models list, the stack overview card and the editor: the list claims moved to the Providers guide section, the editor claims are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"ProviderSettingsView now renders the Providers list page when nothing is selected (two groups) and keeps the split-pane editor for a selected provider; the noun is Provider throughout. Checked the citing pages' claims about the Models list, the stack overview card and the editor: the list claims moved to the Providers guide section, the editor claims are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"ProviderSettingsView now renders the Providers list page when nothing is selected (two groups) and keeps the split-pane editor for a selected provider; the noun is Provider throughout. Checked the citing pages' claims about the Models list, the stack overview card and the editor: the list claims moved to the Providers guide section, the editor claims are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"ProviderSettingsView now renders the Providers list page when nothing is selected (two groups) and keeps the split-pane editor for a selected provider; the noun is Provider throughout. Checked the citing pages' claims about the Models list, the stack overview card and the editor: the list claims moved to the Providers guide section, the editor claims are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

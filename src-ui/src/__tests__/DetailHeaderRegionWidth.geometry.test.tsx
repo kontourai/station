@@ -138,7 +138,7 @@ function longTitleMarkup(): string {
  */
 function shortIdentityWideActionsMarkup(): string {
   const { container, unmount } = render(
-    <DetailHeader title="Add model connection">
+    <DetailHeader title="Add provider">
       <div className="monitoring-summary">
         <span className="stat-item">
           <span className="stat-label">Active sessions:</span>

@@ -1,0 +1,7 @@
+{
+  "revision": "52f5f3779d17cd53856b8b6ae3975bff3c3de459",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Read the two places it links to the Connections guide. The guide's Providers section gained a sentence naming the engines in the account outage notice; the relay, saved-Station and readiness claims the links point at are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

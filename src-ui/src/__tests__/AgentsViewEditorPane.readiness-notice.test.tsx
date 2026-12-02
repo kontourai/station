@@ -237,7 +237,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       .getByText(/^Not set up:/)
       .closest('.editor__lock-banner') as HTMLElement;
     const button = within(banner).getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
     });
     fireEvent.click(button);
     expect(onFixAgent).toHaveBeenCalledWith(agent, 'models');
@@ -281,9 +281,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
     fireEvent.click(button);
     expect(onConfigureConnection).toHaveBeenCalled();
     expect(onFixAgent).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('button', { name: 'Add model connection' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull();
   });
 });
 

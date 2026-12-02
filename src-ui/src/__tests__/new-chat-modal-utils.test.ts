@@ -850,7 +850,7 @@ describe('new-chat-modal-utils', () => {
           slug: 'unavailable-global',
           name: 'Unavailable global',
           available: false,
-          unavailableReason: 'A model connection is required.',
+          unavailableReason: 'A provider is required.',
           execution: { agentConnectionId: 'removed-connection' },
         },
         {

@@ -1,0 +1,65 @@
+/* One line per account: its name, its bar, what is left. The accounts share
+   their columns, so the bars line up whatever the names. */
+.provider-accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) minmax(3rem, 6rem) minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-3);
+  margin-block-end: 0;
+  padding: 0;
+  list-style: none;
+}
+.provider-account {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  font-size: var(--k-text-sm);
+}
+/* A supported label can be 256 characters: it keeps its column and ends in an
+   ellipsis (its full text is the title), so the bar and its words stay put. */
+.provider-account__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.provider-account__note {
+  grid-column: 2 / -1;
+  color: var(--k-text-muted);
+}
+.provider-account__skeleton {
+  grid-column: 2 / -1;
+  max-inline-size: 12rem;
+}
+.provider-account__left {
+  color: var(--k-text-muted);
+}
+
+.providers-page__note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* The groups keep the landing's spacing between them. */
+.providers-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+/* A way in on a phone gets the touch floor in height; its width stays the words'. */
+.providers-page__action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+/* Subscriptions that are known, and a notice about the ones that could not be read. */
+.providers-page__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}

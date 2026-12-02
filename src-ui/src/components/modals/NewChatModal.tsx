@@ -1612,7 +1612,7 @@ export function NewChatModal({
             <Empty
               variant="compact"
               label="Connect an engine"
-              description="Station needs an engine or model connection before it can help."
+              description="Station needs an engine or provider before it can help."
               action={
                 <Button onClick={() => beginSetup('/customize/engines')}>
                   Connect an engine

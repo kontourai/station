@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
 import type { ProviderConnection, ProviderTypeOption } from './types';
-import './provider-status-dot.css';
+import { savedKeyIsUsed } from './utils';
 
 /**
  * The provider catalog is the one source of truth for provider choices and
@@ -204,40 +204,6 @@ export const PROVIDER_TYPES: ProviderTypeOption[] = [
   },
 ];
 
-const OPENAI_COMPATIBLE_PROVIDER_TYPE = PROVIDER_TYPES.find(
-  (option) => option.type === 'openai-compat',
-)!;
-
-type ModelProviderChoice = {
-  id: string;
-  type: string;
-  name: string;
-  desc: string;
-  config?: Record<string, string>;
-  icon?: string;
-};
-
-export const MODEL_PROVIDER_CHOICES: ModelProviderChoice[] = [
-  ...PROVIDER_PRESETS.map((preset) => ({
-    ...preset,
-    id: `preset:${preset.id}`,
-  })),
-  ...PROVIDER_TYPES.filter((option) => option.type !== 'openai-compat').map(
-    (option) => ({
-      id: `type:${option.type}`,
-      type: option.type,
-      name: option.name,
-      desc: option.desc,
-    }),
-  ),
-  {
-    id: 'type:openai-compat',
-    type: 'openai-compat',
-    name: OPENAI_COMPATIBLE_PROVIDER_TYPE.name,
-    desc: OPENAI_COMPATIBLE_PROVIDER_TYPE.desc,
-  },
-];
-
 export type ProviderReadiness =
   | 'Ready'
   | 'Sign in required'
@@ -275,7 +241,7 @@ export type ProviderReadiness =
   | 'Disabled'
   | 'Unreachable';
 
-export type ProviderTone = 'ready' | 'warn' | 'error' | 'disabled';
+type ProviderTone = 'ready' | 'warn' | 'error' | 'disabled';
 
 type ProviderCatalogKind = 'model' | 'agent' | 'command';
 
@@ -298,6 +264,11 @@ interface ProviderCatalogInputBase {
    * this Station has never observed).
    */
   readinessEvidence?: ConnectionReadinessEvidence;
+  /**
+   * A model connection Station holds a key for. A refused key is replaced, so
+   * its fix reads "Update key"; a keyless connection has no key to update.
+   */
+  holdsKey?: boolean;
 }
 
 /**
@@ -616,7 +587,7 @@ export function resolveProviderPresentation(
           detail:
             evidence.summary ||
             'The last connection test was refused by the service.',
-          actionLabel: 'Fix and test again',
+          actionLabel: input.holdsKey ? 'Update key' : 'Fix and test again',
         };
       }
       /*
@@ -741,11 +712,6 @@ export function resolveProviderChoicePresentation(
   return { badge: presentation.readiness, detail: presentation.detail };
 }
 
-/**
- * How a saved model connection presents, for every place that lists one. The
- * list row and the summary card both read this, so they cannot disagree about
- * whether the same connection is ready.
- */
 /** The catalog input for a model connection; the one shape every reader uses. */
 export function modelCatalogInput(
   connection: ProviderConnection,
@@ -761,38 +727,8 @@ export function modelCatalogInput(
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }
       : {}),
+    ...(savedKeyIsUsed(connection) ? { holdsKey: true } : {}),
     setup: null,
     href: '',
   };
-}
-
-export function modelConnectionPresentation(
-  connection: ProviderConnection,
-): ProviderPresentation {
-  return resolveProviderPresentation(modelCatalogInput(connection));
-}
-
-/**
- * The status dot for a connection's tone. Decorative: the row states the
- * status in words. `row` is the list row's slightly larger size.
- */
-export function ProviderStatusDot({
-  tone,
-  row = false,
-}: {
-  tone: ProviderTone;
-  row?: boolean;
-}) {
-  const toneClass =
-    tone === 'ready'
-      ? ' provider-overview__dot--active'
-      : tone === 'disabled'
-        ? ''
-        : ` provider-overview__dot--${tone}`;
-  return (
-    <span
-      aria-hidden="true"
-      className={`provider-overview__dot${toneClass}${row ? ' provider-overview__dot--row' : ''}`}
-    />
-  );
 }

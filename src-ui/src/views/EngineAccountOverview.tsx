@@ -18,6 +18,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { AllowanceMeter } from '../components/AllowanceMeter';
 import { Button } from '../components/Button';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { Empty, SkeletonBlock } from '../components/state';
@@ -296,11 +297,10 @@ function AccountPage({
                   <span>{window.label}</span>
                   <strong>{remainingPercent(window.usedPercent)}% left</strong>
                 </div>
-                <meter
-                  min={0}
-                  max={100}
-                  value={100 - window.usedPercent}
-                  aria-label={`${window.label}: ${remainingPercent(window.usedPercent)}% remaining`}
+                <AllowanceMeter
+                  left={Math.min(100, Math.max(0, 100 - window.usedPercent))}
+                  label={window.label}
+                  leftText={`${remainingPercent(window.usedPercent)}% left`}
                 />
                 {window.resetsAt && (
                   <small>

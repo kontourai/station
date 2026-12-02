@@ -7,7 +7,14 @@
  * server returns.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state: {
@@ -27,7 +34,22 @@ const state: {
   skills: unknown[] | undefined;
   /** The Engines read failed and has nothing to show. */
   enginesFailed: boolean;
+  /** A refresh of an answered read failed: the data stays, the read is in error. */
+  enginesRefreshFailed: boolean;
+  modelsRefreshFailed: boolean;
+  /** Each engine's accounts, and the engines whose account read is refused. */
+  accounts: Record<string, Array<{ authState: string }>>;
+  accountsRefused: string[];
+  /** Engines whose account read fails with a server error, and how many did. */
+  accountsFailed: string[];
+  accountReadsFailed: number;
 } = {
+  accountsFailed: [],
+  accountReadsFailed: 0,
+  enginesRefreshFailed: false,
+  modelsRefreshFailed: false,
+  accounts: {},
+  accountsRefused: [],
   enginesFailed: false,
   agents: undefined,
   skills: undefined,
@@ -69,13 +91,21 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: state.agents }),
   useSkillsQuery: () => ({ data: state.skills }),
   useConnectionsQuery: () => ({ data: state.connections }),
-  useModelConnectionsQuery: () => ({ data: state.connections }),
+  useModelConnectionsQuery: () => ({
+    data: state.connections,
+    isError: state.modelsRefreshFailed,
+  }),
   useEngineConnectionsQuery: () =>
     state.enginesLoading
       ? { data: undefined, isLoading: true, isPending: true }
       : state.enginesFailed
         ? { data: undefined, isError: true, error: new Error('refused') }
-        : { data: state.engines, isLoading: false, isPending: false },
+        : {
+            data: state.engines,
+            isLoading: false,
+            isPending: false,
+            isError: state.enginesRefreshFailed,
+          },
   // `undefined` stands for a read that has not answered.
   useIntegrationsQuery: () => ({ data: state.tools }),
   useGlobalKnowledgeStatusQuery: () => ({ data: state.knowledge }),
@@ -88,6 +118,32 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUnregisteredACPConnectionsQuery: () => ({ data: [] }),
   recheckACPConnectionRegistry: vi.fn(),
   refreshACPPublicRegistrySource: vi.fn(),
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'test',
+  }),
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  engineAccountsQueryOptions: (
+    id: string,
+    _scope: unknown,
+    enabled: boolean,
+  ) => ({
+    queryKey: ['accounts', id],
+    queryFn: async () => {
+      if (state.accountsRefused.includes(id))
+        throw Object.assign(new Error('refused'), { status: 403 });
+      if (state.accountsFailed.includes(id)) {
+        state.accountReadsFailed += 1;
+        throw Object.assign(new Error('unavailable'), { status: 500 });
+      }
+      return { engine: id, accounts: state.accounts[id] ?? [] };
+    },
+    enabled,
+    retry: false,
+  }),
 }));
 vi.mock('../contexts/ManagedPolicyContext', () => ({
   useManagedPolicySummary: () => state.policy,
@@ -112,12 +168,30 @@ function attentionItems(): string[] {
     .map((link) => link.querySelector('.customize-item__label')!.textContent!);
 }
 
+let client: QueryClient;
+
 function renderNav(activeId: string | null = null) {
-  return render(<CustomizeNav activeId={activeId} />);
+  return render(
+    <QueryClientProvider client={client}>
+      <CustomizeNav activeId={activeId} />
+    </QueryClientProvider>,
+  );
 }
+
+const providersCount = () =>
+  screen
+    .getByRole('link', { name: /^Providers/ })
+    .querySelector('.customize-item__count')?.textContent ?? null;
 
 describe('the Customize list', () => {
   beforeEach(() => {
+    client = new QueryClient();
+    state.enginesRefreshFailed = false;
+    state.modelsRefreshFailed = false;
+    state.accounts = {};
+    state.accountsRefused = [];
+    state.accountsFailed = [];
+    state.accountReadsFailed = 0;
     state.connections = [];
     state.engines = [];
     state.tools = [];
@@ -210,10 +284,30 @@ describe('the Customize list', () => {
     expect(count('Engines')).toBeNull();
   });
 
-  test('counts agents, skills, engines and tools; never providers or knowledge', () => {
+  test('counts agents, skills, engines, providers and tools; never knowledge', () => {
     state.agents = [{ slug: 'a' }, { slug: 'b' }];
     state.skills = [{ name: 's' }];
-    state.engines = [engine('codex', 'Codex'), engine('claude', 'Claude')];
+    state.engines = [
+      engine('codex', 'Codex', {
+        prerequisites: [
+          { id: 'codex-auth', name: 'Codex login', status: 'installed' },
+        ],
+      }),
+      engine('claude', 'Claude'),
+    ];
+    state.connections = [
+      {
+        id: 'ollama-1',
+        kind: 'model',
+        type: 'ollama',
+        name: 'Ollama',
+        enabled: true,
+        status: 'ready',
+        capabilities: ['llm'],
+        config: {},
+        prerequisites: [],
+      },
+    ];
     state.tools = [{ id: 'station-docs', connected: false }];
     state.knowledge = {
       vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
@@ -228,11 +322,104 @@ describe('the Customize list', () => {
     expect(count('Agents')).toBe('2');
     expect(count('Skills')).toBe('1');
     expect(count('Engines')).toBe('2');
-    // Providers counts model connections today, which would read as "0
-    // providers" beside signed-in engines; no number until it has a meaning.
-    expect(count('Providers')).toBeNull();
+    // One subscription (Codex, signed in through its own check) and one key or
+    // local model: the two groups the Providers page lists. The engine with no
+    // verified sign-in is not a subscription.
+    expect(count('Providers')).toBe('2');
     expect(count('Tools')).toBe('1');
     expect(count('Knowledge')).toBeNull();
+  });
+
+  describe('the Providers count (review findings 1 and 4)', () => {
+    const verified = (id: string, name: string, overrides = {}) =>
+      engine(id, name, {
+        prerequisites: [
+          { id: `${id}-auth`, name: 'Login', status: 'installed' },
+        ],
+        ...overrides,
+      });
+    const keyModel = {
+      id: 'cliproxy',
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'CLIProxy',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['llm'],
+      config: {},
+      prerequisites: [],
+    };
+
+    test('an engine that only routes through a proxy key is not counted as a subscription', async () => {
+      state.engines = [
+        verified('codex', 'Codex', {
+          config: { proxyConnectionId: 'cliproxy' },
+          prerequisites: [
+            { id: 'codex-auth', name: 'Proxy key', status: 'installed' },
+          ],
+        }),
+      ];
+      state.accounts.codex = [{ authState: 'unauthenticated' }];
+      state.connections = [keyModel];
+      renderNav();
+      await waitFor(() => expect(providersCount()).toBe('1'));
+    });
+
+    test('a proxied engine with a signed-in account is counted, once', async () => {
+      state.engines = [
+        verified('codex', 'Codex', {
+          config: { proxyConnectionId: 'cliproxy' },
+        }),
+      ];
+      state.accounts.codex = [{ authState: 'authenticated' }];
+      state.connections = [keyModel];
+      renderNav();
+      await waitFor(() => expect(providersCount()).toBe('2'));
+    });
+
+    test("the count is hidden while a proxied engine's accounts are unavailable (round 3, item 1)", async () => {
+      state.engines = [
+        verified('codex', 'Codex', {
+          config: { proxyConnectionId: 'cliproxy' },
+        }),
+      ];
+      state.accountsFailed = ['codex'];
+      state.connections = [keyModel];
+      renderNav();
+      // Wait for the read to fail, then check the number never appears.
+      await waitFor(() => expect(state.accountReadsFailed).toBeGreaterThan(0));
+      expect(providersCount()).toBeNull();
+    });
+
+    test('a proxied engine whose accounts this person cannot read is not counted', async () => {
+      state.engines = [
+        verified('codex', 'Codex', {
+          config: { proxyConnectionId: 'cliproxy' },
+        }),
+      ];
+      state.accountsRefused = ['codex'];
+      state.connections = [keyModel];
+      renderNav();
+      await waitFor(() => expect(providersCount()).toBe('1'));
+    });
+
+    test('a failed refresh of either read hides the count instead of keeping the old number', () => {
+      state.engines = [verified('claude', 'Claude Code')];
+      state.connections = [keyModel];
+      const first = renderNav();
+      expect(providersCount()).toBe('2');
+      first.unmount();
+
+      state.enginesRefreshFailed = true;
+      const second = renderNav();
+      expect(providersCount()).toBeNull();
+      second.unmount();
+
+      state.enginesRefreshFailed = false;
+      state.modelsRefreshFailed = true;
+      renderNav();
+      expect(providersCount()).toBeNull();
+    });
   });
 
   test('nothing is marked on a quiet Station', () => {
@@ -256,7 +443,7 @@ describe('the Customize list', () => {
     expect(attentionItems()).toEqual([]);
   });
 
-  test('a model connection turned off on purpose marks nothing', () => {
+  test('a provider turned off on purpose marks nothing', () => {
     state.connections = [
       {
         id: 'anthropic-1',

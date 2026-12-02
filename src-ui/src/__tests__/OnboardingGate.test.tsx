@@ -1003,7 +1003,7 @@ describe('OnboardingGate', () => {
         actionLabel: 'Review runtimes',
         title: 'An engine is available before chat is configured',
         detail:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          'Connected runtimes are detectable, but there is still no explicit chat-capable provider configured.',
       },
       clis: {
         codex: true,
@@ -1039,8 +1039,8 @@ describe('OnboardingGate', () => {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail: 'Station can already route chat through bedrock.',
         },
         ready: true,

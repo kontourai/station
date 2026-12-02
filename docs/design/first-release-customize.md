@@ -47,8 +47,8 @@ On a phone: Rows stack with "Used by ·" labels. Chevrons are dropped and the wh
 
 1. **A Subscriptions group with the sentence "The engine owns the sign-in; Station reads what's left".** Accounts exist only for Claude Code, Codex and Muse sign-ins. The copy states that limit so the UI does not promise control it lacks. _(copy, layout; slice 2.11)_
 2. **One bar per account, never summed.** Usage is shown per provider and account pair. _(layout; slice 2.11)_
-3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. _(layout; slice 2.11)_
-4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. _(copy; slice 2.11)_
+3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. Amended while building: "This computer · no key needed", because the machine Station runs on may not be a Mac. _(layout; slice 2.11)_
+4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. Amended while building: Station records a proxy only when an engine is set to connect through it, so the Proxy tag shows from then on. Add provider (slices 2.14, 2.15) stores the marker when a proxy is added, so a new proxy is tagged before anything uses it. _(copy; slice 2.11)_
 5. **The Z.AI row's primary action is the fix, not a chevron.** A row that needs attention should offer its fix, not a way to go and look for it. _(layout; slice 2.11)_
 6. **Footer sentence: Station only switches accounts if you turn it on.** The opt-in recovery exists and is off by default. There is no silent failover. _(copy; slice 2.11)_
 

@@ -575,7 +575,7 @@ export function AgentsViewEditorPane({
                     className="editor__lock-btn"
                     onClick={() => onFixAgent(selectedAgent, 'models')}
                   >
-                    Add model connection
+                    Add provider
                   </button>
                 )
               )}

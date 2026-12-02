@@ -8,13 +8,15 @@ import {
   useReconnectIntegrationMutation,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { selectFirstChatTarget } from '../../components/agent-selection-policy';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
+import { PageGroup } from '../../components/PageGroup';
 import { useQuietSidebarPreview } from '../../components/project-sidebar/quietSidebarPreview';
 import { StatusPill } from '../../components/StatusPill';
 import { ErrorState } from '../../components/state';
@@ -53,33 +55,6 @@ const NEXT_STEP: Readonly<
   tools: { label: 'Add tool server', route: '/customize/tools/new' },
   knowledge: { label: 'Set up search', route: '/customize/knowledge' },
 };
-
-/** A link inside the page, opened in place unless a modifier asks otherwise. */
-function InlineLink({
-  to,
-  className,
-  label,
-  children,
-}: {
-  to: string;
-  className?: string;
-  /** An accessible name that begins with the visible words. */
-  label?: string;
-  children: ReactNode;
-}) {
-  const { navigate } = useNavigation();
-  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
-    event.preventDefault();
-    navigate(to);
-  };
-  return (
-    <a href={to} className={className} aria-label={label} onClick={onClick}>
-      {children}
-    </a>
-  );
-}
 
 type Check = NonNullable<ConnectionProblem['fix']['check']>;
 
@@ -450,20 +425,12 @@ export function CustomizeLanding() {
         <NewChatDefaultLine />
       </div>
       {groups.map((group) => (
-        <section
+        <PageGroup
           key={group.id}
-          className="customize-landing__group"
-          aria-labelledby={`customize-landing-${group.id}`}
+          id={`customize-landing-${group.id}`}
+          label={group.label}
+          description={group.description}
         >
-          <h2
-            id={`customize-landing-${group.id}`}
-            className="customize-landing__heading"
-          >
-            {group.label}
-            <span className="customize-landing__description">
-              {group.description}
-            </span>
-          </h2>
           <ul className="customize-landing__cards">
             {group.items.map((item) => (
               <CustomizeCard
@@ -473,7 +440,7 @@ export function CustomizeLanding() {
               />
             ))}
           </ul>
-        </section>
+        </PageGroup>
       ))}
       <div className="customize-landing__notes">
         <p className="customize-landing__note">

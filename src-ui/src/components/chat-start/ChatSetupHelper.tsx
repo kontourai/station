@@ -131,7 +131,7 @@ export function ChatSetupHelper({
         >
           <EnginePicker
             title="Choose what powers the Station agent"
-            description="Choose an engine or model connection for the Station agent."
+            description="Choose an engine or provider for the Station agent."
             onDismiss={() => setChoosingStationEngine(false)}
             onChosen={() => {
               setChoosingStationEngine(false);
@@ -149,7 +149,7 @@ export function ChatSetupHelper({
         }
         secondary={
           <Button variant="secondary" onClick={onModels}>
-            Add a model connection
+            Add a provider
           </Button>
         }
         overflowLabel="More setup actions"

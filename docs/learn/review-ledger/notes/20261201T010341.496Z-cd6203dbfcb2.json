@@ -1,0 +1,7 @@
+{
+  "revision": "d82cd508fac24c6278f81ffeae8f59424e319b5d",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Provider is the user-facing noun again, in two kinds (subscription, key or local model); Model connection retires and the noun-consistency gate now enforces it. Checked the Connections, Agents and engines, User-facing labels and Rename status sections against the new Providers page.","inputs":["docs/glossary.md"]}
+  ]
+}

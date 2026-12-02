@@ -11,6 +11,7 @@ import {
 import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import { joinNames } from '../../utils/joinNames';
 import {
   deriveConnectionHealth,
   engineHealthInput,
@@ -18,12 +19,6 @@ import {
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-/** "A", "A and B", "A, B and C". */
-function nameList(names: string[]): string {
-  if (names.length < 2) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /**
@@ -101,11 +96,11 @@ type EngineStates = NonNullable<ReturnType<typeof useEngineStates>>;
  */
 function engineSummary(states: EngineStates | null, count: number): string {
   const parts = [
-    states?.signedIn.length ? `${nameList(states.signedIn)} signed in` : null,
+    states?.signedIn.length ? `${joinNames(states.signedIn)} signed in` : null,
     states?.stationReady ? 'Station ready' : null,
-    states?.ready.length ? `${nameList(states.ready)} ready` : null,
+    states?.ready.length ? `${joinNames(states.ready)} ready` : null,
     states?.notChecked.length
-      ? `${nameList(states.notChecked)} not checked`
+      ? `${joinNames(states.notChecked)} not checked`
       : null,
   ].filter(Boolean);
   if (parts.length > 0) return parts.join(' · ');

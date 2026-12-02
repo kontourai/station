@@ -326,10 +326,7 @@ export function ProviderConnectionForm({
         gap: '16px',
       }}
     >
-      <nav
-        className="provider-detail__progress"
-        aria-label="Model connection setup"
-      >
+      <nav className="provider-detail__progress" aria-label="Provider setup">
         {steps.map((step, index) => (
           <Fragment key={step.label}>
             {index > 0 && <span aria-hidden="true">→</span>}

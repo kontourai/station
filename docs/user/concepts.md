@@ -157,18 +157,18 @@ and [Task-owned pull requests](https://github.com/kontourai/station/blob/main/do
 - A **device** is what you connect from: a browser, phone, tablet, or laptop.
 - Pairing grants a device scoped, revocable access to a Station.
 
-## Agents, Engines, And Model Connections
+## Agents, Engines, And Providers
 
 - An **agent** is the working identity you choose for a Task or Session.
 - A **Station agent** is executed by Station's engine. Station owns its prompt,
   skills, tools, commands, and Model choice.
 - An **External agent** is executed by another supported engine. That engine
   owns its behavior and tool loop.
-- A **Model connection** is a local or hosted model service that Station's
+- A **Provider** is a local or hosted model service that Station's
   engine runs inference on. **Customize → Providers** lists these.
 - An **Engine** is an installed agent CLI, or a custom engine you connected,
   that runs its own agent loop. **Customize → Engines** lists these.
-- A **Model** is the inference option selected within a Model connection or
+- A **Model** is the inference option selected within a provider or
   offered by an Engine.
 
 Station names the concrete engine when that distinction matters. Protocols such
@@ -179,12 +179,12 @@ you which engine runs it; that engine is selected in Station settings.
 
 Concrete examples:
 
-- **Local model:** a local model service is the Model connection, one of its
+- **Local model:** a local model service is the provider, one of its
   installed models is the Model, and a Station agent uses Station's engine to
   run it.
 - **External engine:** the engine is the Engine connection; the Agent is an
   External agent because that engine owns its tool loop.
-- **Hosted model:** a hosted model service is the Model connection, one of its
+- **Hosted model:** a hosted model service is the provider, one of its
   models is the Model, and a Station agent owns the prompt, skills, and tools
   around it.
 

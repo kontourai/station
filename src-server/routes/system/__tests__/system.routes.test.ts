@@ -1313,9 +1313,7 @@ describe('System Routes', () => {
     expect(body.capabilities.chat.ready).toBe(false);
     expect(body.capabilities.chat.source).toBe(null);
     expect(body.recommendation.code).toBe('configured-no-chat');
-    expect(body.recommendation.actionLabel).toBe(
-      'Choose a default model connection',
-    );
+    expect(body.recommendation.actionLabel).toBe('Choose a default provider');
     expect(body.recommendation.detail).not.toContain('ollama');
     expect(body.recommendation.detail).not.toContain('anthropic');
   });
@@ -1349,9 +1347,7 @@ describe('System Routes', () => {
 
     const body = await json(await app.request('/status'));
     expect(body.capabilities.chat.ready).toBe(false);
-    expect(body.recommendation.actionLabel).toBe(
-      'Choose a default model connection',
-    );
+    expect(body.recommendation.actionLabel).toBe('Choose a default provider');
     expect(body.recommendation.detail).not.toContain('ollama');
   });
 
@@ -1446,9 +1442,9 @@ describe('System Routes', () => {
         type: 'providers',
         // State-accurate wording pinned: this branch is reached with zero
         // ENABLED connections, where no "default" exists to repair.
-        title: 'No model connection is ready for chat',
-        detail: 'Enable or repair a model connection in Customize → Providers.',
-        actionLabel: 'Review model connections',
+        title: 'No provider is ready for chat',
+        detail: 'Enable or repair a provider in Customize → Providers.',
+        actionLabel: 'Review providers',
       }),
     );
   });
@@ -1460,7 +1456,7 @@ describe('System Routes', () => {
   describe('engine-agnostic chat readiness (station#1193)', () => {
     const findInstalledTestBinary = (command: string) => `/test/bin/${command}`;
 
-    test('ready when an ACP engine is connected, with no model connection at all', async () => {
+    test('ready when an ACP engine is connected, with no provider at all', async () => {
       vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
       const app = createSystemRoutes(
         {
@@ -1557,7 +1553,7 @@ describe('System Routes', () => {
 
     // archive#1194: the two regressions this slice fixes, both reproduced
     // from a real machine before the change (see the issue's payload dump).
-    test('chat is ready via a ready engine alone — no model connection, no default agent', async () => {
+    test('chat is ready via a ready engine alone — no provider, no default agent', async () => {
       vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
@@ -1579,7 +1575,7 @@ describe('System Routes', () => {
       expect(body.capabilities.runtime.ready).toBe(true);
     });
 
-    test('a ready engine outranks a configured-but-inactive model connection', async () => {
+    test('a ready engine outranks a configured-but-inactive provider', async () => {
       // The exact live shape: Ollama detected and configured (so it matched
       // `configured-no-chat` first) while Claude Code was ready and authed.
       // The user was told "No chat-capable connection is enabled" and sent to
@@ -2316,7 +2312,7 @@ describe('System Routes', () => {
       expect(body.externalEngines[0]).not.toHaveProperty('engineConnectionId');
     });
 
-    test('a Station model connection alone is still ready, symmetric with an external engine', async () => {
+    test('a Station provider alone is still ready, symmetric with an external engine', async () => {
       const app = createSystemRoutes(
         {
           ...createMockDeps(),

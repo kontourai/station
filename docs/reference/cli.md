@@ -2306,7 +2306,7 @@ with the offending variable names when the saved overlay breaks the rules;
 `create`, `update` and `delete` print the resolved target to stderr
 (`Target: station=… endpoint=… source=…`) before the request, because the
 default target can be a saved remote Station. `create` refuses an `id` that
-already names a Model connection on that Station; use `update` instead.
+already names a provider on that Station; use `update` instead.
 
 ### `flow`
 
