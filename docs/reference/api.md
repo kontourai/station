@@ -7815,7 +7815,11 @@ through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KE
 `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
 `CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential)
 is marked the same way but with `signInUnavailable: connect-through` (a saved proxy) or
-`connection-key` (an explicit credential).
+`connection-key` (an explicit credential). That launch credential is decided first:
+a connection that also keeps a config home of its own says `connect-through` or
+`connection-key`, because the launch would not use that home's login, and
+`own-folder` is only for a launch that would. The config home keeps its restriction
+either way: its login state is not read and no sign-in starts there.
 `OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
 Station launches ignores both and still requires the stored login, so they leave
 the default account sign-in available. The default account's own login state is still read there. A default
