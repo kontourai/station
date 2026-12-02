@@ -3534,15 +3534,27 @@ or a verified Agent acting for the recorded owner. It returns no executable
 configuration or credential values. A handshake is not a successful chat turn
 or proof of Station-tool delivery.
 
-The installer routes are for the Station operator only. Only the Station operator can start, watch or stop an installer, from the Station computer or from one of the operator’s own paired devices. Station checks the credential each request carries, not who is at the keyboard, so a program holding the operator’s credential can do the same. Agents, Station Control and automations can read setup and open this page, but never start an installer. Anyone
-else, including an Agent, is refused with the code `operator_only`. Installation
-additionally requires command and terminal-operate authority. The station-tools
+Only the Station operator can start, watch or stop an installer, from the
+Station computer or from one of the operator’s own paired devices. Station
+checks the credential each request carries, not who is at the keyboard, so a
+program holding the operator’s credential can do the same. Agents, Station
+Control and automations can read setup and open the setup page, but never start
+an installer. Anyone else, including an Agent, is refused with the code
+`operator_only`. Installation additionally requires command and
+terminal-operate authority, and the read reports `allowed` and `canStop` only
+for what the pairing tier of the start and stop routes would admit. The read
+accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
+does not name (other than the five every released client knows) is returned as
+`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+feature-preview list still carries a `transitional` entry for it, marked on, so
+a client released before it graduated keeps its installer and Station-tool
+controls. The station-tools
 and launch-repair routes require the current owner in person; Agent callers
 cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed built-in installer command and retained attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
 | `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
 | `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |

@@ -986,7 +986,9 @@ the Station computer or from one of the operator’s own paired devices. Station
 checks the credential each request carries, not who is at the keyboard, so a
 program holding the operator’s credential can do the same. Agents, Station
 Control and automations can read setup and open this page, but never start an
-installer. Anyone else sees the command to copy and the computer it belongs on.
+installer. Anyone else sees no installer. A catalogue engine’s page still shows its
+install command to copy; the Claude Code and Codex pages show nothing about
+installing.
 
 Some built-in engines carry launch settings that Station sets when it starts
 them, such as `GOOSE_DISABLE_KEYRING=1` for Goose (its keychain lookup can hang
