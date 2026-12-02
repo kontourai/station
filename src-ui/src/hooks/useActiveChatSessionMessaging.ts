@@ -185,7 +185,10 @@ function rejectedSendRollback(
       return undefined;
     }
     const index = messages.findIndex(
-      (message) => message.clientId === transaction.optimisticMessageClientId,
+      (message) =>
+        message.clientId === transaction.optimisticMessageClientId &&
+        !message.turnId &&
+        !message.sourceEventId,
     );
     // Not found: the optimistic entry was already replaced by a real backend
     // transcript (or removed some other way) — nothing to roll back.
@@ -350,13 +353,13 @@ export function useSendMessage(
   >,
 ) {
   const {
-    updateChat,
+    updateChat: updateChatState,
     clearInput,
     assignConversationId,
     addEphemeralMessage,
     clearEphemeralMessages,
   } = useActiveChatActions();
-  const { clearStreamingMessage } = useStreamingMessage();
+  const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
@@ -453,6 +456,27 @@ export function useSendMessage(
     ) => {
       if (isReplayThread(sessionId))
         throw new Error('Replay conversations are read-only.');
+      let queueBusyFollowUp = false;
+      const updateChat = (key: string, updates: Partial<ChatUIState>) => {
+        if (!queueBusyFollowUp || key !== sessionId) {
+          updateChatState(key, updates);
+          return;
+        }
+        const {
+          status: _status,
+          error: _error,
+          abortController: _abortController,
+          pendingClientTurnId: _pendingClientTurnId,
+          sendAwaitingTurnStart: _sendAwaitingTurnStart,
+          durableClientTurnId: _durableClientTurnId,
+          ...nonLifecycleUpdates
+        } = updates;
+        if (Object.keys(nonLifecycleUpdates).length)
+          updateChatState(key, nonLifecycleUpdates);
+      };
+      const clearStreamingMessage = (key: string) => {
+        if (!queueBusyFollowUp || key !== sessionId) clearStreamingState(key);
+      };
       const allChats = activeChatsStore.getSnapshot();
       let currentState = allChats[sessionId];
       const connection = options?.connection;
@@ -558,9 +582,10 @@ export function useSendMessage(
       // A Continue key marks the message composed on every send of it that
       // comes through here (a Retry, an outbox replay), not only the first.
       // The queue drain sends without touching the composer anyway.
-      const preserveComposer =
-        options?.preserveComposer === true ||
+      const interruptedContinuation =
         turnInterruptedContinueBoundaryId(turnId) !== undefined;
+      const preserveComposer =
+        options?.preserveComposer === true || interruptedContinuation;
       // An outbox replay is not the composer's message either: its row holds
       // the text, and the composer holds whatever the person has typed and
       // staged since. It sends and clears none of that, and its failure puts
@@ -632,7 +657,6 @@ export function useSendMessage(
       // Durable outbound replay stays durable either way — it must not
       // collapse into either the in-memory queue or a live steer.
       let steerOpenTurn = false;
-      let queueBusyFollowUp = false;
       // #2309: "is a turn busy" is the server's open turn (on any device, in
       // any lineage child) or this composer's own unacknowledged send. A
       // server that sends no activity record keeps the legacy local status.
@@ -663,7 +687,10 @@ export function useSendMessage(
           return false;
         }
         // Composed continuations must never be steered or queued.
-        if (preserveComposer) {
+        if (
+          preserveComposer &&
+          (!options?.queueOnBusy || interruptedContinuation)
+        ) {
           return options?.dispatch
             ? ({
                 kind: 'deferred',
@@ -988,6 +1015,27 @@ export function useSendMessage(
         }
       }
       const resolvedTurnId = turnId ?? randomCorrelationId();
+      const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
+      if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
+        if (
+          sourceStart ||
+          mcpPromptOrigin ||
+          interruptedContinuation ||
+          (preserveComposer && !options?.queueOnBusy) ||
+          (attachments?.length &&
+            !(options?.queueOnBusy && options.queueFilesOnBusy))
+        ) {
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            content:
+              'A turn started while preparing this message. Send it after that turn finishes.',
+          });
+          options?.onAdmission?.('not-invoked');
+          return false;
+        }
+        queueBusyFollowUp = true;
+      }
+      currentState = latestBeforeSend;
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -1312,7 +1360,8 @@ export function useSendMessage(
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
             currentState?.conversationId &&
-            !preserveComposer &&
+            (!preserveComposer ||
+              (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
@@ -1339,6 +1388,17 @@ export function useSendMessage(
           await live?.accepted();
           if (requestScope && !requestScope.isCurrent()) return true;
           const latest = activeChatsStore.getSnapshot()[sessionId];
+          const ownsPendingSend =
+            latest?.pendingClientTurnId === resolvedTurnId &&
+            latest.abortController === abortController;
+          const restorePreviousSend =
+            ownsPendingSend &&
+            latest.status === 'sending' &&
+            latest.openTurnId === currentState?.openTurnId &&
+            latest.orchestrationTurnOpen ===
+              currentState?.orchestrationTurnOpen &&
+            (latest.orchestrationHistoryRevision ?? 0) ===
+              (currentState?.orchestrationHistoryRevision ?? 0);
           // Queued, not refused: the held entry owns the text and any files,
           // so neither returns to the composer; only the optimistic bubble goes.
           const {
@@ -1349,13 +1409,25 @@ export function useSendMessage(
           } = rejectedSendRollback(transaction, latest);
           updateChat(sessionId, {
             ...rollback,
-            ...(latest?.pendingClientTurnId === resolvedTurnId
+            ...(latest?.abortController === abortController
               ? {
-                  status: currentState?.status ?? 'idle',
-                  abortController: currentState?.abortController,
-                  pendingClientTurnId: currentState?.pendingClientTurnId,
-                  sendAwaitingTurnStart: currentState?.sendAwaitingTurnStart,
+                  abortController: restorePreviousSend
+                    ? currentState?.abortController
+                    : undefined,
                 }
+              : {}),
+            ...(ownsPendingSend
+              ? {
+                  pendingClientTurnId: restorePreviousSend
+                    ? currentState?.pendingClientTurnId
+                    : undefined,
+                  sendAwaitingTurnStart: restorePreviousSend
+                    ? currentState?.sendAwaitingTurnStart
+                    : undefined,
+                }
+              : {}),
+            ...(restorePreviousSend
+              ? { status: currentState?.status ?? 'idle' }
               : {}),
           });
           options?.onAdmission?.('accepted');
@@ -1616,7 +1688,7 @@ export function useSendMessage(
             sendAwaitingTurnStart: undefined,
           });
           clearStreamingMessage(sessionId);
-          clearEphemeralMessages(sessionId);
+          if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
           const standing = sessionApprovalOverride(
             activeChatsStore.getSnapshot()[sessionId],
           );
@@ -2024,7 +2096,7 @@ export function useSendMessage(
             connection,
           ),
         );
-        clearEphemeralMessages(sessionId);
+        if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
         const failureMessage = {
           role: 'system' as const,
           sendFailure: true,
@@ -2210,13 +2282,13 @@ export function useSendMessage(
       assignConversationId,
       clearEphemeralMessages,
       clearInput,
-      clearStreamingMessage,
+      clearStreamingState,
       handleSlashCommand,
       invalidate,
       queryClient,
       onActiveSessionChange,
       onError,
-      updateChat,
+      updateChatState,
       stationEnvironmentId,
     ],
   );

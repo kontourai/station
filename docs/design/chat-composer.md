@@ -579,6 +579,13 @@ explicitly opening Chats still shows Inbox, and New chat returns to the kept
 draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
+The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
+when Help first opens, then retains its launcher while a prompt is sending,
+even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
+with focus entry and click-away dismissal. A chunk-load error offers Retry
+and Reload without replacing the workspace.
+
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.
 Files & connections holds source controls and the **Where Agent work starts**
@@ -594,7 +601,14 @@ Personal Board proposal tools, and the person previews and applies the result
 in the Board. See [Personal Boards](../user/personal-boards.md).
 
 The Project page’s **New Task** action opens task shaping in the chat dock for
-that Project. Project Room messages remain shared discussion; only an explicit
+that Project. **New Task from this** sends a shaping request in the source
+conversation without consuming its unsent draft or staged files. If a turn
+is running, the shaping request waits as a follow-up rather than steering that
+turn. The entry captures the selected Station before loading its controller;
+navigating away or changing Station while its tools or conversation history
+are loading cancels the pending entry. Opening New Task without a source still
+opens the normal composer immediately. Project Room messages remain shared
+discussion; only an explicit
 **Bring an Agent** request starts Agent work from the Room.
 A project with no folder can still be chosen and runs where the server puts it:
 the home folder, an ACP connection folder or private workspace, or a private
@@ -1742,7 +1756,11 @@ remains in its session context card's Workspace row.
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
-sending shaping instructions immediately in the same conversation. Further focus can be typed as the next message. The
+sending shaping instructions in the same conversation after its tools and
+history are ready. Navigating away or changing Station during preparation
+cancels the request. A running turn keeps its work; the shaping request queues
+as a follow-up. Unsent text and staged files remain in the composer, where
+further focus can be typed as the next message. The
 agent shapes a proposal; only **Create Task** on its card accepts the brief
 and links the source Session without assigning an Agent or execution Session. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
