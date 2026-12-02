@@ -6,6 +6,7 @@
  * decides whether something is a problem; it only names one.
  */
 
+import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
 import type { ProviderReadiness } from '../provider-settings/providerCatalog';
 import type { ConnectionHealth } from './connection-health';
 
@@ -48,6 +49,11 @@ const PROBLEM_WORDS: Record<
     kind === 'engine' ? `${name} couldn't start` : `${name} can't be reached`,
   Limited: (name) => `${name} is limited`,
   Ready: null,
+  // Added by the slow-check change after this table was written; each had no
+  // entry, which read as no problem line, and `null` keeps exactly that. A
+  // check still waiting on a slow engine is not a failure Station recorded.
+  [ACP_SLOW_LABEL]: null,
+  Unavailable: null,
   'Found, not connected': null,
   'Saved — not verified': null,
   'Reachable — no model catalog': null,
