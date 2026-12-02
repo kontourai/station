@@ -34,6 +34,11 @@ const AgentConnectionView = lazy(() =>
     default: module.AgentConnectionView,
   })),
 );
+const EnginesPage = lazy(() =>
+  import('../views/engines/EnginesPage').then((module) => ({
+    default: module.EnginesPage,
+  })),
+);
 const AgentsView = lazy(() =>
   import('../views/AgentsView').then((module) => ({
     default: module.AgentsView,
@@ -369,6 +374,7 @@ function AppViewContentBody({
       <CustomizeSectionFrame
         sectionId="engines"
         creating={currentView.id === 'new'}
+        detail={currentView.id !== 'new'}
       >
         <AgentConnectionView
           selectedRuntimeId={currentView.id}
@@ -380,8 +386,8 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-engines') {
     return (
-      <CustomizeSectionFrame sectionId="engines">
-        <AgentConnectionView agents={agents} onNavigate={onNavigate} />
+      <CustomizeSectionFrame sectionId="engines" phoneAdd="inline">
+        <EnginesPage />
       </CustomizeSectionFrame>
     );
   }

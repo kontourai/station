@@ -589,18 +589,13 @@ describe('AgentConnectionView', () => {
       },
     ];
 
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    // Not a configured engine, so the list is right to omit it.
-    expect(screen.queryByText('Muse')).toBeNull();
-
-    rerender(
+    await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    //.which makes Add the only place it can be reached. Being absent from
-    // both is the reported dead end.
+    // Not a configured engine, so the Engines list omits it (see
+    // EnginesPage.test), which makes Add the only place it can be reached.
+    // Being absent from both is the reported dead end.
     expect(screen.getByText('Muse')).toBeTruthy();
     expect(
       screen.queryByText('Every supported engine is already listed'),
@@ -669,72 +664,8 @@ describe('AgentConnectionView', () => {
     expect(screen.getByText('Kiro CLI')).toBeTruthy();
   });
 
-  test('titles the engines route Engines, not Providers', async () => {
-    await render(<AgentConnectionView onNavigate={vi.fn()} />);
-
-    expect(screen.getByRole('heading', { name: 'Engines' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Providers' })).toBeNull();
-    // The breadcrumb reads CONNECTIONS / ENGINES too; nothing on this route
-    // says "Providers" any more.
-    expect(screen.queryAllByText('Providers')).toHaveLength(0);
-    expect(screen.getAllByText('Engines').length).toBeGreaterThan(1);
-  });
-
-  // archive#771 regression: `useEngineConnectionsQuery`'s isLoading was
-  // consulted by `SplitPaneLayout`'s `loading` prop but its error was never
-  // passed through, so a settled read failure rendered the same "no engines"
-  // empty state as a host with none configured — no error, no retry.
-  test('renders the engines list error state with retry when the connections query fails', async () => {
-    agentConnections = [];
-    agentConnectionsQueryError = new Error('engines unavailable');
-
-    await render(<AgentConnectionView onNavigate={vi.fn()} />);
-
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('engines unavailable')).toBeNull();
-    expect(screen.queryByText('Codex')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchAgentConnections).toHaveBeenCalledTimes(1);
-  });
-
-  // The section frame owns this section's single add action and reaches the
-  // catalogue by route (`/connections/engines/new`), not by an in-view button
-  // so the route is what these two drive now.
-  test('a connected ACP engine row draws its saved icon, not initials', async () => {
-    agentConnections = [
-      {
-        id: 'kiro-kas',
-        kind: 'agent',
-        type: 'acp',
-        name: 'Kiro (KAS)',
-        enabled: true,
-        status: 'ready',
-        capabilities: ['agent-runtime'],
-        prerequisites: [],
-        // What connection-inspector projects for a saved built-in.
-        config: { engineId: 'acp', icon: 'brand:kiro' },
-        setup: { state: 'ready', detected: true, configured: true },
-      },
-    ];
-    const { container } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    expect(screen.getByText('Kiro (KAS)')).toBeTruthy();
-    expect(container.querySelector('.brand-icon--kiro')).toBeTruthy();
-    expect(screen.queryByText('KK')).toBeNull();
-  });
-
-  test('keeps available apps in Add and shows the Station engine returned by the API', async () => {
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-
-    expect(screen.getByText('Codex')).toBeTruthy();
-    expect(screen.queryByText('Claude Code')).toBeNull();
-    expect(screen.getByText('Station engine')).toBeTruthy();
-
-    rerender(
+  test('keeps available apps in Add and leaves the Station engine out of it', async () => {
+    await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
@@ -1674,15 +1605,14 @@ describe('AgentConnectionView', () => {
     },
   });
 
-  test('a turned-off engine says its models are listed when it is on, in all four places, and Refresh models is disabled', async () => {
+  test('a turned-off engine says its models are listed when it is on, on its page, and Refresh models is disabled', async () => {
     agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
     connectionQueryData = offCodex();
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
 
-    // The list row, and the Models tile.
-    expect(screen.getByText('Models listed when on')).toBeTruthy();
+    // The Models tile.
     expect(screen.getByText('Listed when on')).toBeTruthy();
     // Refresh is disabled and says why.
     expect(
@@ -1703,8 +1633,6 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByText('Not listed while this engine is off.'),
     ).toBeTruthy();
-    // Station's own engine row has no catalogue and says so; Codex's row does not.
-    expect(screen.getAllByText('No model catalog')).toHaveLength(1);
     expect(screen.queryByText('No models reported.')).toBeNull();
   });
 
@@ -1769,7 +1697,6 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
-    expect(screen.queryByText('Models listed when on')).toBeNull();
     expect(
       screen.queryByText('Turn this engine on to list its models.'),
     ).toBeNull();
@@ -1880,16 +1807,9 @@ describe('AgentConnectionView', () => {
     lastError: { phase: 'initialize', message: 'Timed out after 10000ms' },
   };
 
-  test('a saved engine that never connected is listed on the Engines page and opens its repairs', async () => {
+  test('a saved engine that never connected opens its repairs', async () => {
     unregisteredConnections = [failedAdd];
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-
-    expect(screen.getByText('Lab Engine')).toBeTruthy();
-    expect(screen.getByText('Not connected yet')).toBeTruthy();
-
-    rerender(
+    await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
     expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
@@ -2107,35 +2027,6 @@ describe('AgentConnectionView', () => {
     expect(save).toHaveBeenCalledTimes(2);
     expect(refresh.disabled).toBe(false);
     expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
-  });
-
-  test('selecting another engine while dirty asks before navigating', async () => {
-    const muse = {
-      ...museMissingBinaryConnection(),
-      setup: { state: 'ready', detected: true, configured: true },
-    };
-    agentConnections = [...DEFAULT_AGENT_CONNECTIONS, muse];
-    connectionQueryData = muse;
-    const onNavigate = vi.fn();
-
-    await render(
-      <AgentConnectionView selectedRuntimeId="muse" onNavigate={onNavigate} />,
-    );
-
-    fireEvent.click(screen.getByText('Advanced'));
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'My Muse' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Codex/ }));
-
-    expect(screen.getByText('Unsaved Changes')).toBeTruthy();
-    expect(onNavigate).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'connections-engine-edit',
-      id: 'codex',
-    });
   });
 
   test('selecting a different engine re-seeds the form even after an edit', async () => {
@@ -2801,47 +2692,6 @@ describe('AgentConnectionView', () => {
     },
   );
 
-  // The row's status is a badge from the one connection verdict; the
-  // subtitle carries facts. A configured engine the server reports as
-  // failing read "Setup required" in the subtitle before.
-  test('engine rows show the verdict as a badge, not subtitle text', async () => {
-    agentConnections = [
-      ...DEFAULT_AGENT_CONNECTIONS,
-      {
-        id: 'muse',
-        kind: 'agent',
-        type: 'muse',
-        name: 'Muse',
-        enabled: true,
-        status: 'error',
-        capabilities: ['agent-runtime'],
-        prerequisites: [],
-        config: {},
-        setup: { state: 'configured', detected: true, configured: true },
-      },
-    ];
-    const { container } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    const rowFor = (name: string) =>
-      [...container.querySelectorAll('.split-pane__item')].find(
-        (row) =>
-          row.querySelector('.split-pane__item-name-text')?.textContent ===
-          name,
-      )!;
-    const badge = (name: string) =>
-      rowFor(name).querySelector('.resource-status__badge');
-    expect(badge('Codex')?.textContent).toBe('Ready');
-    expect(badge('Muse')?.textContent).toBe('Unreachable');
-    expect(badge('Muse')?.classList.contains('tone-negative')).toBe(true);
-    for (const name of ['Codex', 'Muse']) {
-      const subtitle =
-        rowFor(name).querySelector('.split-pane__item-subtitle')?.textContent ??
-        '';
-      expect(subtitle).not.toMatch(/Ready|Unreachable|Setup required/);
-    }
-  });
-
   /** The detail's Status tile and Ready step. */
   const detailStatus = (container: HTMLElement) => ({
     tile: [...container.querySelectorAll('.provider-detail__summary > div')]
@@ -2882,7 +2732,7 @@ describe('AgentConnectionView', () => {
     ).toBe('Limited');
   });
 
-  test('a slow command engine shows Slow to answer on its row and detail', async () => {
+  test('a slow command engine shows Slow to answer on its page', async () => {
     const opencode = {
       id: 'opencode',
       kind: 'agent',
@@ -2900,15 +2750,10 @@ describe('AgentConnectionView', () => {
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
-    expect(
-      [...container.querySelectorAll('.resource-status__badge')].map(
-        (badge) => badge.textContent,
-      ),
-    ).toContain('Slow to answer');
     expect(detailStatus(container).tile).toBe('Slow to answer');
   });
 
-  test('a policy-refused engine reads Not allowed in its row and its detail', async () => {
+  test('a policy-refused engine reads Not allowed on its page', async () => {
     managedPolicy.summary = {
       organization: 'Acme',
       supportUrl: null,
@@ -2925,14 +2770,6 @@ describe('AgentConnectionView', () => {
     connectionQueryData = codex;
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
-    );
-    const row = [...container.querySelectorAll('.split-pane__item')].find(
-      (item) =>
-        item.querySelector('.split-pane__item-name-text')?.textContent ===
-        'Codex',
-    )!;
-    expect(row.querySelector('.resource-status__badge')?.textContent).toBe(
-      'Not allowed',
     );
     expect(detailStatus(container).tile).toBe('Not allowed');
   });

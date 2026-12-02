@@ -7,10 +7,9 @@ import {
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
 import { Fragment, useRef, useState } from 'react';
-import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useConfig } from '../../contexts/ConfigContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import {
   type EngineRecheck,
   useEngineRecheck,
@@ -222,8 +221,6 @@ export function FoundEngines({
     failed: boolean;
   };
 }) {
-  const config = useConfig();
-  const agents = useAgents();
   const add = useConnectAndMaterializeEngineMutation();
   const firstRun = useFirstRunStart();
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -232,9 +229,7 @@ export function FoundEngines({
   const [changingDefault, setChangingDefault] = useState(false);
   const sentence = useNewChatDefaultSentence();
   const changeDefault = useRef<HTMLButtonElement>(null);
-  const defaultConnectionId = agents.find(
-    (agent) => agent.slug === config?.newChatDefault?.agent,
-  )?.execution?.agentConnectionId;
+  const defaultConnectionId = useNewChatDefaultEngineId();
 
   const { rows } = found;
   // The tag marks the default on its found-engine row. A default with no such

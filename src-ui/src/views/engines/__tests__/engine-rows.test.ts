@@ -1,0 +1,275 @@
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type {
+  AgentConnectionView,
+  Prerequisite,
+} from '@kontourai/station-contracts/tool';
+import { describe, expect, test } from 'vitest';
+import type { ProviderConnection } from '../../provider-settings/types';
+import {
+  buildEngineRows,
+  type EngineRowModel,
+  rowsInGroup,
+} from '../engine-rows';
+
+function prerequisite(
+  id: string,
+  status: Prerequisite['status'],
+): Prerequisite {
+  return { id, name: id, description: id, status, category: 'required' };
+}
+
+/** An engine in the shape `/api/connections/agents` returns. */
+function connection(
+  overrides: Partial<Omit<AgentConnectionView, 'id'>> & {
+    id: string;
+    name: string;
+  },
+): AgentConnectionView {
+  return {
+    kind: 'agent',
+    type: overrides.id,
+    enabled: true,
+    status: 'ready',
+    capabilities: ['agent-runtime'],
+    config: { engineId: overrides.id },
+    prerequisites: [],
+    setup: { state: 'ready', detected: true, configured: true },
+    ...overrides,
+  } as AgentConnectionView;
+}
+
+const SIGNED_IN_CLAUDE = connection({
+  id: 'claude',
+  name: 'Claude Code',
+  prerequisites: [
+    prerequisite('claude-cli', 'installed'),
+    prerequisite('claude-auth', 'installed'),
+  ],
+});
+// Ready, with a program found and no sign-in check at all.
+const OPENCODE = connection({
+  id: 'opencode',
+  name: 'OpenCode',
+  type: 'acp',
+  prerequisites: [prerequisite('opencode-cli', 'installed')],
+});
+const STATION = connection({ id: 'station', name: 'Station' });
+
+function provider(
+  overrides: Partial<ProviderConnection> & { id: string; name: string },
+): ProviderConnection {
+  return {
+    kind: 'model',
+    type: 'ollama',
+    enabled: true,
+    status: 'ready',
+    capabilities: ['llm'],
+    prerequisites: [],
+    config: { baseUrl: 'http://localhost:11434' },
+    readinessEvidence: {
+      evidenceVersion: 1,
+      level: 'catalog-ready',
+      observedAt: '2026-12-02T09:00:00.000Z',
+      freshness: 'fresh',
+      summary: 'The provider listed its models.',
+      smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+      check: { status: 'passed', checkedAt: '2026-12-02T09:00:00.000Z' },
+    },
+    ...overrides,
+  } as ProviderConnection;
+}
+const PASSED = provider({ id: 'ollama', name: 'Ollama' });
+const FAILED = provider({
+  id: 'zai',
+  name: 'Z.AI',
+  type: 'openai-compat',
+  readinessEvidence: {
+    evidenceVersion: 1,
+    level: 'prerequisite-ready',
+    observedAt: '2026-12-02T09:00:00.000Z',
+    freshness: 'fresh',
+    summary: 'The provider refused the saved key.',
+    smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+    check: { status: 'failed', checkedAt: '2026-12-02T09:00:00.000Z' },
+  },
+} as Partial<ProviderConnection> & { id: string; name: string });
+
+function build(
+  connections: AgentConnectionView[],
+  extra: Partial<Parameters<typeof buildEngineRows>[0]> = {},
+): EngineRowModel[] {
+  return buildEngineRows({
+    connections,
+    detected: [],
+    notConnected: [],
+    providers: [],
+    ...extra,
+  });
+}
+const groupOf = (rows: EngineRowModel[], id: string) =>
+  rows.find((row) => row.id === id)?.group;
+
+describe('what can run now', () => {
+  test('an engine whose sign-in Station verified is listed there, signed in', () => {
+    const rows = build([SIGNED_IN_CLAUDE]);
+    expect(groupOf(rows, 'claude')).toBe('running');
+    expect(rows[0].status).toEqual({ label: 'Signed in', tone: 'positive' });
+  });
+
+  test('a ready engine with no sign-in check is never listed there, however ready it reads', () => {
+    const rows = build([SIGNED_IN_CLAUDE, OPENCODE]);
+    expect(groupOf(rows, 'opencode')).toBe('unchecked');
+    expect(rowsInGroup(rows, 'running').map((row) => row.id)).toEqual([
+      'claude',
+    ]);
+    expect(rows.find((row) => row.id === 'opencode')?.status.label).toBe(
+      'Not checked',
+    );
+  });
+
+  test('an engine whose sign-in the engine says is missing needs attention instead', () => {
+    const rows = build([
+      connection({
+        id: 'codex',
+        name: 'Codex',
+        status: 'error',
+        prerequisites: [
+          prerequisite('codex-cli', 'installed'),
+          prerequisite('codex-auth', 'missing'),
+        ],
+      }),
+    ]);
+    expect(groupOf(rows, 'codex')).toBe('attention');
+    expect(rows[0].attention).toEqual({ retry: 'connection' });
+  });
+
+  test("Station's own engine is listed there only once a provider passed its check", () => {
+    expect(groupOf(build([STATION], { providers: [PASSED] }), 'station')).toBe(
+      'running',
+    );
+    // Saved providers nobody checked, and providers that failed, do not count.
+    expect(groupOf(build([STATION], { providers: [] }), 'station')).toBe(
+      'attention',
+    );
+    const failedOnly = build([STATION], { providers: [FAILED] });
+    expect(groupOf(failedOnly, 'station')).toBe('attention');
+    expect(failedOnly[0].reason).toBe('Z.AI failed its last check.');
+  });
+
+  test("Station's own engine names the providers that passed and the ones failing", () => {
+    const rows = build([STATION], { providers: [PASSED, FAILED] });
+    expect(rows[0].runsThrough).toEqual({
+      kind: 'providers',
+      ready: ['Ollama'],
+      failing: ['Z.AI'],
+    });
+  });
+
+  test('an engine that connects through a provider reads Ready, not Signed in', () => {
+    const rows = build(
+      [
+        {
+          ...SIGNED_IN_CLAUDE,
+          config: { engineId: 'claude', proxyConnectionId: 'ollama' },
+        },
+      ],
+      { providers: [PASSED] },
+    );
+    expect(rows[0].group).toBe('running');
+    expect(rows[0].status.label).toBe('Ready');
+    expect(rows[0].runsThrough).toEqual({ kind: 'proxy', name: 'Ollama' });
+  });
+});
+
+describe('the other groups', () => {
+  test('a turned-off engine is off, never attention and never running', () => {
+    const rows = build([
+      { ...SIGNED_IN_CLAUDE, enabled: false, status: 'disabled' },
+    ]);
+    expect(rows[0].group).toBe('off');
+    expect(rows[0].status).toEqual({ label: 'Off', tone: 'neutral' });
+  });
+
+  test('an engine the machine policy refuses is off and says so', () => {
+    const rows = build([SIGNED_IN_CLAUDE], { isDisallowed: () => true });
+    expect(rows[0].group).toBe('off');
+    expect(rows[0].status.label).toBe('Not allowed');
+  });
+
+  test('a saved engine that never connected needs attention with a retry that reconnects it', () => {
+    const rows = build([], {
+      notConnected: [
+        { id: 'lab', name: 'Lab Engine', slow: false },
+        { id: 'slow', name: 'Slow One', slow: true },
+      ],
+    });
+    expect(
+      rows.map((row) => [row.id, row.group, row.attention?.retry]),
+    ).toEqual([
+      ['lab', 'attention', 'acp'],
+      ['slow', 'attention', 'acp'],
+    ]);
+    expect(rows[1].status.label).toBe('Slow to answer');
+  });
+
+  test('found engines come only from the detected list, and only those not yet connected', () => {
+    const detected: ExternalEngineReadinessProjection[] = [
+      {
+        engineId: 'kiro',
+        name: 'Kiro CLI',
+        registryEntryId: 'kiro-cli',
+        detected: true,
+        ready: false,
+        source: 'path',
+        reason: 'not_connected',
+      },
+      // Detected but already connected, and one that was not found: neither is offered.
+      {
+        engineId: 'claude',
+        name: 'Claude Code',
+        detected: true,
+        ready: true,
+        source: 'path',
+      },
+      {
+        engineId: 'grok',
+        name: 'Grok Build',
+        registryEntryId: 'grok-build',
+        detected: false,
+        ready: false,
+        source: null,
+        reason: 'not_installed',
+      },
+    ];
+    const rows = build([SIGNED_IN_CLAUDE], { detected });
+    expect(rowsInGroup(rows, 'found').map((row) => row.name)).toEqual([
+      'Kiro CLI',
+    ]);
+    expect(rows.find((row) => row.id === 'kiro-cli')?.registryEntryId).toBe(
+      'kiro-cli',
+    );
+  });
+
+  test('an engine that is only supported, not added, is not listed', () => {
+    const available = connection({
+      id: 'muse',
+      name: 'Muse',
+      setup: { state: 'available', detected: true, configured: false },
+    });
+    expect(build([available])).toEqual([]);
+  });
+
+  test('every engine lands in exactly one group, in name order', () => {
+    const rows = build([OPENCODE, SIGNED_IN_CLAUDE, STATION], {
+      providers: [PASSED],
+    });
+    const seen = (
+      ['running', 'attention', 'unchecked', 'off', 'found'] as const
+    ).flatMap((group) => rowsInGroup(rows, group).map((row) => row.id));
+    expect(seen.sort()).toEqual(rows.map((row) => row.id).sort());
+    expect(rowsInGroup(rows, 'running').map((row) => row.name)).toEqual([
+      'Claude Code',
+      'Station',
+    ]);
+  });
+});

@@ -543,6 +543,12 @@ The Connections hub answers four plain questions: **which computers can I use**,
 - **Readiness is finite.** Every row resolves to exactly one of **Ready**, **Sign in
   required**, **Found, not connected**, **Setup required**, **Limited**, **Disabled**, or
   **Unreachable**, with at most one primary action.
+  Amended by the first-release Engines list (slice 2.8): each state also has a group on that list,
+  and none is left without a label. Ready is **What can run now** only when Station verified a sign-in
+  (or a provider check for Station's own engine), otherwise **Installed, sign-in not checked**; Sign in
+  required, Setup required, Limited, Unreachable and a saved engine that never connected are **Needs
+  attention**; Disabled and **Not allowed** by policy are **Off**; Found, not connected is **Found on
+  this computer**. Off is a fifth group because a turned-off engine is a resting state, not a failure.
 - **Implementation kinds stay behind the interface.** The default overview does not ask the
   user to choose between model connections, runtimes, engines, or ACP transports. Compatibility
   routes still lead to the correct existing detail screen.

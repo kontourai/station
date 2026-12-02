@@ -1,0 +1,325 @@
+/**
+ * What each Engines row says and which group it sits in, derived once from what
+ * Station recorded.
+ *
+ * "What can run now" means checked: Station verified the engine's sign-in, or,
+ * for Station's own engine, a provider passed its check. An engine that is
+ * ready but has no sign-in check is never listed there; it has its own group,
+ * so nine engines no longer read READY because their program was found.
+ */
+
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { deriveCapabilityChips } from '../../components/acp-connections/EngineCapabilitySummary';
+import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
+import { engineSignInVerified } from '../../components/home/found-engines';
+import { connectionEngineId } from '../../utils/execution';
+import { joinNames } from '../../utils/joinNames';
+import {
+  type ConnectionHealth,
+  deriveConnectionHealth,
+  engineHealthInput,
+  modelHealthInput,
+} from '../connections-hub/connection-health';
+import type { ProviderConnection } from '../provider-settings/types';
+
+export type EngineGroupId =
+  | 'running'
+  | 'attention'
+  | 'unchecked'
+  | 'off'
+  | 'found';
+
+/** The groups in the order the page lists them. */
+export const ENGINE_GROUP_ORDER: readonly EngineGroupId[] = [
+  'running',
+  'attention',
+  'unchecked',
+  'off',
+  'found',
+];
+
+type PillTone = 'positive' | 'caution' | 'negative' | 'neutral';
+
+/** How many features an engine can have: system prompt, tool servers, skills,
+ * commands, model selection and mid-turn steering. */
+const FEATURE_TOTAL = 6;
+
+/** Where an engine's chats run: the sign-in, the proxy or the providers. */
+export type RunsThrough =
+  /** Claude Code, Codex or Muse Code signed in with the person's own account. */
+  | { kind: 'subscription'; engine: 'claude' | 'codex' | 'muse' }
+  /** An engine set to connect through a saved provider's key. */
+  | { kind: 'proxy'; name: string }
+  /** Station's own engine: the providers that passed and those that failed. */
+  | { kind: 'providers'; ready: string[]; failing: string[] }
+  /** An engine that keeps its own provider setup. */
+  | { kind: 'own' };
+
+export interface EngineRowModel {
+  group: EngineGroupId;
+  /** The connection id; the registry entry id for a found engine. */
+  id: string;
+  name: string;
+  builtIn: boolean;
+  status: { label: string; tone: PillTone };
+  /** Why an engine needs attention, in words. */
+  reason?: string;
+  /** What the "Retry check" and "See why" actions do; only attention rows. */
+  attention?: { retry: 'acp' | 'connection' | null };
+  features?: { have: number; total: number };
+  /** Models the engine lists now; null when it lists none (off, or not reported). */
+  models: number | null;
+  runsThrough?: RunsThrough;
+  /** Whether Station's last answer is turned off, for the model count's words. */
+  off: boolean;
+  /** A saved connection (absent for a found engine). */
+  connection?: AgentConnectionView;
+  registryEntryId?: string;
+  /** The engine's account engine, when it has accounts and a readable allowance. */
+  allowanceEngine?: 'claude' | 'codex';
+  /** When the last check ran, for "Last tried …". */
+  lastTriedAt?: string;
+}
+
+/** A saved engine whose first add never connected (listed for repair). */
+export interface NotConnectedRow {
+  id: string;
+  name: string;
+  slow: boolean;
+}
+
+const VERDICT_TONE: Record<ConnectionHealth['verdict'], PillTone> = {
+  ready: 'positive',
+  degraded: 'caution',
+  failing: 'negative',
+  setup: 'caution',
+  off: 'neutral',
+};
+
+function visibleModelCount(connection: AgentConnectionView): number | null {
+  const catalog = connection.runtimeCatalog;
+  const models =
+    catalog?.source === 'live'
+      ? (catalog.models ?? [])
+      : [...(catalog?.models ?? []), ...(catalog?.builtInModels ?? [])];
+  const options = connection.config.modelOptions;
+  const count =
+    models.length > 0
+      ? models.length
+      : Array.isArray(options)
+        ? options.length
+        : 0;
+  return count > 0 ? count : null;
+}
+
+function featureCount(connection: AgentConnectionView) {
+  const chips = deriveCapabilityChips(
+    resolveEngineCapabilityMatrix(connection.id, connection),
+  );
+  return { have: chips.length, total: FEATURE_TOTAL };
+}
+
+/**
+ * The providers Station's own engine can use: those that passed their check
+ * and those that did not. A provider that is saved but untested is neither,
+ * so it never counts as something that can run.
+ */
+function stationProviders(providers: readonly ProviderConnection[]) {
+  const ready: string[] = [];
+  const failing: string[] = [];
+  for (const provider of providers) {
+    const health = deriveConnectionHealth(modelHealthInput(provider));
+    if (health.verdict === 'ready') ready.push(provider.name);
+    else if (health.needsAttention) failing.push(provider.name);
+  }
+  return { ready, failing };
+}
+
+function lastTried(connection: AgentConnectionView): string | undefined {
+  return connection.readinessEvidence?.smoke.testedAt;
+}
+
+function savedEngineRow(
+  connection: AgentConnectionView,
+  health: ConnectionHealth,
+  providers: readonly ProviderConnection[],
+): EngineRowModel {
+  const engineId = connectionEngineId(connection);
+  const builtIn = engineId === 'station';
+  const base = {
+    id: connection.id,
+    name: connection.name,
+    builtIn,
+    connection,
+    models: visibleModelCount(connection),
+    features: featureCount(connection),
+    off: health.verdict === 'off',
+    ...(engineId === 'claude' || engineId === 'codex'
+      ? { allowanceEngine: engineId }
+      : {}),
+  } satisfies Partial<EngineRowModel>;
+  const proxyId = connection.config.proxyConnectionId;
+  const proxy =
+    typeof proxyId === 'string'
+      ? providers.find((provider) => provider.id === proxyId)
+      : undefined;
+
+  if (health.verdict === 'off')
+    return {
+      ...base,
+      group: 'off',
+      status: {
+        label: health.label === 'Disabled' ? 'Off' : health.label,
+        tone: 'neutral',
+      },
+      ...(health.reason ? { reason: health.reason } : {}),
+    };
+
+  if (builtIn) {
+    const { ready, failing } = stationProviders(providers);
+    if (health.verdict === 'ready' && ready.length > 0)
+      return {
+        ...base,
+        group: 'running',
+        status: { label: 'Ready', tone: 'positive' },
+        runsThrough: { kind: 'providers', ready, failing },
+      };
+    return {
+      ...base,
+      group: 'attention',
+      status: {
+        label: health.verdict === 'ready' ? 'Needs a provider' : health.label,
+        tone: failing.length > 0 ? 'negative' : 'caution',
+      },
+      reason:
+        health.verdict !== 'ready' && health.reason
+          ? health.reason
+          : failing.length > 0
+            ? `${joinNames(failing)} failed its last check.`
+            : "Add a provider so Station's own engine can run.",
+      attention: { retry: 'connection' },
+      runsThrough: { kind: 'providers', ready, failing },
+    };
+  }
+
+  const runsThrough: RunsThrough = proxy
+    ? { kind: 'proxy', name: proxy.name }
+    : engineId === 'claude' || engineId === 'codex' || engineId === 'muse'
+      ? { kind: 'subscription', engine: engineId }
+      : { kind: 'own' };
+
+  if (health.verdict === 'ready') {
+    // Signed in is a checked fact. A proxy route shares the engine's sign-in
+    // cell, which then cannot say anyone signed in: that engine is ready
+    // through its provider, and the row does not claim a sign-in.
+    if (engineSignInVerified(connection))
+      return {
+        ...base,
+        group: 'running',
+        runsThrough,
+        status: proxy
+          ? { label: 'Ready', tone: 'positive' }
+          : { label: 'Signed in', tone: 'positive' },
+      };
+    return {
+      ...base,
+      group: 'unchecked',
+      runsThrough,
+      status: { label: 'Not checked', tone: 'neutral' },
+    };
+  }
+
+  return {
+    ...base,
+    group: 'attention',
+    runsThrough,
+    status: { label: health.label, tone: VERDICT_TONE[health.verdict] },
+    ...(health.reason ? { reason: health.reason } : {}),
+    attention: { retry: null },
+    ...(lastTried(connection) ? { lastTriedAt: lastTried(connection) } : {}),
+  };
+}
+
+/**
+ * Every row of the Engines page, grouped. Engines Station has added are placed
+ * by their derived health; engines it only found on the computer are
+ * suggestions until the person adds them.
+ */
+export function buildEngineRows({
+  connections,
+  detected,
+  notConnected,
+  providers,
+  isDisallowed = () => false,
+  isAcp = () => false,
+}: {
+  connections: readonly AgentConnectionView[];
+  detected: readonly ExternalEngineReadinessProjection[];
+  notConnected: readonly NotConnectedRow[];
+  providers: readonly ProviderConnection[];
+  /** The machine's policy does not allow this engine. */
+  isDisallowed?: (connection: AgentConnectionView) => boolean;
+  /** The connection is a saved ACP connection: its check is a reconnect. */
+  isAcp?: (connection: AgentConnectionView) => boolean;
+}): EngineRowModel[] {
+  const rows: EngineRowModel[] = [];
+  for (const connection of connections) {
+    if (connection.setup?.state === 'available') continue;
+    const health = deriveConnectionHealth(engineHealthInput(connection), {
+      policyDisallowed: isDisallowed(connection),
+    });
+    const row = savedEngineRow(connection, health, providers);
+    if (row.attention && row.attention.retry === null)
+      row.attention.retry = isAcp(connection) ? 'acp' : 'connection';
+    rows.push(row);
+  }
+  for (const engine of notConnected)
+    rows.push({
+      group: 'attention',
+      id: engine.id,
+      name: engine.name,
+      builtIn: false,
+      off: false,
+      models: null,
+      status: engine.slow
+        ? { label: ACP_SLOW_LABEL, tone: 'caution' }
+        : { label: 'Not connected', tone: 'caution' },
+      reason: engine.slow
+        ? 'Station will check again automatically.'
+        : 'It was saved but never connected.',
+      attention: { retry: 'acp' },
+    });
+  const known = new Set(rows.map((row) => row.id));
+  for (const entry of detected) {
+    if (
+      !entry.detected ||
+      entry.reason !== 'not_connected' ||
+      !entry.registryEntryId ||
+      known.has(entry.registryEntryId)
+    )
+      continue;
+    rows.push({
+      group: 'found',
+      id: entry.registryEntryId,
+      name: entry.name,
+      builtIn: false,
+      off: false,
+      models: null,
+      registryEntryId: entry.registryEntryId,
+      status: { label: 'Not added', tone: 'neutral' },
+    });
+  }
+  return rows;
+}
+
+/** The rows of one group, in the order new chats use: by name. */
+export function rowsInGroup(
+  rows: readonly EngineRowModel[],
+  group: EngineGroupId,
+): EngineRowModel[] {
+  return rows
+    .filter((row) => row.group === group)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

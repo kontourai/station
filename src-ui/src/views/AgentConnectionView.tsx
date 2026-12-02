@@ -47,9 +47,8 @@ import {
 } from 'react';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
-import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
-import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
+import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
 import { DetailHeader } from '../components/DetailHeader';
@@ -60,13 +59,9 @@ import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPane
 import { BrandIcon } from '../components/icons/BrandIcon';
 import {
   ManagedEngineNotice,
-  managedEngineFact,
   managedEnvironmentLocked,
 } from '../components/ManagedEngineNotice';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { resourceRow } from '../components/resource-hub/resource-row';
-import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import { CONNECTIONS_ENGINES_PANE_ID } from '../components/split-pane-metrics';
 import {
   describeReadFailure,
   Empty,
@@ -90,7 +85,6 @@ import {
   prerequisiteCategoryLabel,
   prerequisiteChip,
   runtimeCatalogSourceLabel,
-  runtimeCatalogSourceSentence,
   runtimeCatalogVisibleModels,
 } from '../utils/execution';
 import { formatBytes } from '../utils/formatBytes';
@@ -112,7 +106,8 @@ import './page-layout.css';
 import './editor-layout.css';
 
 interface AgentConnectionViewProps {
-  selectedRuntimeId?: EngineConnectionId | string;
+  /** The engine this page shows; `new` opens the add flow. */
+  selectedRuntimeId: EngineConnectionId | string;
   /**
    * With the add route: the catalogue entry to open on its confirm step
    * (`/customize/engines/new/<id>`; `custom` opens the custom form).
@@ -150,7 +145,6 @@ export function AgentConnectionView({
   agents = [],
   onNavigate,
 }: AgentConnectionViewProps) {
-  const [search, setSearch] = useState('');
   const [form, setForm] = useState<AgentConnectionViewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   /**
@@ -216,16 +210,15 @@ export function AgentConnectionView({
     [unregistered, acpRegistryEntries],
   );
 
-  const selectedEngineConnectionId =
-    selectedRuntimeId && !isAddRoute
-      ? engineConnectionId(selectedRuntimeId)
-      : undefined;
+  const selectedEngineConnectionId = !isAddRoute
+    ? engineConnectionId(selectedRuntimeId)
+    : undefined;
   // A saved engine that never connected has no runtime record to read (its
   // read is a 404): it is shown from the not-connected list instead.
   const selectedNeverConnected = notConnected.some(
     (engine) => engine.connection.id === selectedEngineConnectionId,
   );
-  const { data: runtime } = useAgentConnectionQuery(
+  const { data: runtime, isLoading: runtimeLoading } = useAgentConnectionQuery(
     selectedEngineConnectionId,
     {
       enabled:
@@ -242,10 +235,6 @@ export function AgentConnectionView({
   const [dirty, setDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(dirty);
   const seededConnectionId = useRef<string | null>(null);
-
-  function guardedNavigate(view: NavigationView) {
-    guard(() => onNavigate(view));
-  }
 
   useEffect(() => {
     if (!runtime) {
@@ -387,112 +376,6 @@ export function AgentConnectionView({
         .filter((connection) => !addedIds.has(connection.id))
     );
   }, [catalog, externalEngines]);
-  const addedEngines = useMemo(
-    () => externalEngines.filter(isAddedEngine),
-    [externalEngines],
-  );
-  const items = useMemo(
-    () => [
-      ...addedEngines
-        .filter((connection) => {
-          if (!search) return true;
-          const query = search.toLowerCase();
-          return (
-            connection.name.toLowerCase().includes(query) ||
-            connection.type.toLowerCase().includes(query)
-          );
-        })
-        .map((connection) => {
-          const managed = managedStateFor(connection);
-          const row = resourceRow({
-            id: connection.id,
-            name:
-              connection.config.modelRoute &&
-              typeof connection.config.modelRoute === 'object' &&
-              'label' in connection.config.modelRoute
-                ? `${connection.name} · via ${String(connection.config.modelRoute.label)}`
-                : connection.name,
-            // The rail and the resolver read this same verdict.
-            status: deriveConnectionHealth(engineHealthInput(connection), {
-              policyDisallowed: managed?.disallowed === true,
-            }),
-            // The row is already named; the facts say what is true of it.
-            facts: [
-              managedEngineFact(managed),
-              connection.enabled === false &&
-              (connection.runtimeCatalog?.source ?? 'none') === 'none' &&
-              runtimeCatalogVisibleModels(connection).length === 0
-                ? 'Models listed when on'
-                : runtimeCatalogSourceSentence(
-                    connection.runtimeCatalog?.source ?? 'none',
-                  ),
-            ],
-            icon: (
-              <BrandIcon
-                name={connection.name}
-                id={connection.id}
-                engineId={connectionEngineId(connection)}
-                icon={
-                  typeof connection.config.icon === 'string'
-                    ? connection.config.icon
-                    : undefined
-                }
-                size={22}
-              />
-            ),
-          });
-          if (
-            acpBridgeConnections.some(
-              (entry) =>
-                entry.id === connection.id && entry.source !== 'plugin',
-            ) &&
-            !managed?.pin?.locked
-          ) {
-            row.swipeAction = {
-              label: 'Remove',
-              onSelect: () => openRemove(connection.id, connection.name),
-            };
-          }
-          return row;
-        }),
-      // A failed first add is listed beside the engines, never as one: its
-      // row says so, and its page offers only the repairs.
-      ...notConnected
-        .filter(
-          ({ connection }) =>
-            !search ||
-            connection.name.toLowerCase().includes(search.toLowerCase()),
-        )
-        .map(({ connection }) => {
-          const item = {
-            id: connection.id,
-            name: connection.name,
-            icon: (
-              <ConnectionIcon
-                icon={connection.icon}
-                name={connection.name}
-                id={connection.id}
-                size={22}
-              />
-            ),
-          };
-          return connection.status === 'slow'
-            ? resourceRow({
-                ...item,
-                status: { label: ACP_SLOW_LABEL, tone: 'caution' },
-              })
-            : { ...item, subtitle: 'Not connected yet' };
-        }),
-    ],
-    [
-      addedEngines,
-      notConnected,
-      search,
-      managedStateFor,
-      acpBridgeConnections,
-      openRemove,
-    ],
-  );
   const selectedNotConnected =
     repair && repair.engine.connection.id === selectedRuntimeId
       ? repair.engine
@@ -596,54 +479,7 @@ export function AgentConnectionView({
     );
 
   return (
-    <SplitPaneLayout
-      paneId={CONNECTIONS_ENGINES_PANE_ID}
-      listClassName="entrance-stagger"
-      label={
-        selectedRuntimeId
-          ? 'Customize / Engines / Detail'
-          : 'Customize / Engines'
-      }
-      breadcrumbLinks={
-        selectedRuntimeId
-          ? {
-              customize: () => guardedNavigate({ type: 'customize' }),
-              engines: () =>
-                guardedNavigate({
-                  type: 'connections-engines',
-                } as NavigationView),
-            }
-          : { customize: () => guardedNavigate({ type: 'customize' }) }
-      }
-      title="Engines"
-      subtitle="Connect installed engines for chats and delegated work"
-      loading={isLoading}
-      error={runtimesError}
-      onRetry={() => void refetchRuntimes()}
-      items={items}
-      selectedId={isAddRoute ? null : (selectedRuntimeId ?? null)}
-      onSelect={(id) => {
-        if (id === selectedRuntimeId) return;
-        setRepair(null);
-        guardedNavigate({ type: 'connections-engine-edit', id });
-      }}
-      onDeselect={() => {
-        setRepair(null);
-        guardedNavigate({ type: 'connections-engines' } as NavigationView);
-      }}
-      onSearch={setSearch}
-      searchValue={search}
-      listFilteredEmptyNoun="engines"
-      collectionEmpty={addedEngines.length === 0 && notConnected.length === 0}
-      /* empty-state action: the section frame's "Add engine" is adjacent. Copy
-         stays action-shaped (matching the sibling providers list) rather than
-         a bespoke "No engines yet" — the state-primitives ratchet exists to
-         stop every view minting its own "No X" restatement of its noun. */
-      listEmptyTitle="Add an engine to get started"
-      listEmptyDescription="Detected and supported engines appear here once one is connected."
-      emptyDescription="Select an engine to review its status and setup."
-      searchPlaceholder="Search engines…"
-    >
+    <div className="engine-page">
       {form && repair?.engine.connection.id !== selectedRuntimeId ? (
         <div className="editor-layout">
           <DetailHeader
@@ -1303,10 +1139,24 @@ export function AgentConnectionView({
             onNavigate({ type: 'connections-engines' } as NavigationView)
           }
         />
+      ) : runtimeLoading || isLoading || unregisteredPending ? (
+        <SkeletonBlock count={3} label="Loading this engine" />
+      ) : runtimesError ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn't read this engine"
+          description="Station could not ask its engines how they are."
+          action={
+            <Button size="sm" onClick={() => void refetchRuntimes()}>
+              Retry
+            </Button>
+          }
+        />
       ) : (
         <Empty
-          variant="prominent"
-          label="Select an engine to review its status and setup."
+          variant="compact"
+          label="This engine isn't here"
+          description="It may have been removed. Go back to Engines to see what Station has."
         />
       )}
       <ConfirmModal
@@ -1340,7 +1190,7 @@ export function AgentConnectionView({
         }}
       />
       <DiscardModal />
-    </SplitPaneLayout>
+    </div>
   );
 }
 

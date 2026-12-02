@@ -107,6 +107,12 @@ one key or one address each, with a **Proxy** or **Local** tag where it is one.
 thing they recognize first and a model second; the items, not an umbrella noun,
 do the classifying.
 
+The **Engines** list groups engines by what Station checked: **What can run now** (a verified
+sign-in, or for Station's own engine a provider that passed its check), **Needs attention**,
+**Installed, sign-in not checked** (ready, but Station has no way to check the sign-in), **Off**, and
+**Found on this computer** (detected, not yet added). It is the one place that answers "what can run
+now"; *Ready* alone never means only that a program was found.
+
 The internal connection model retains two kinds where execution needs the
 distinction:
 

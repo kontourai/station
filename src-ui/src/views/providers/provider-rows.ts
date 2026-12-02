@@ -195,6 +195,11 @@ const SUBSCRIPTION_NAMES: Record<EngineAccountEngine, string> = {
   muse: 'Muse subscription',
 };
 
+/** "Claude subscription": the provider an engine's own sign-in is. */
+export function subscriptionName(engine: EngineAccountEngine): string {
+  return SUBSCRIPTION_NAMES[engine];
+}
+
 function accountEngine(type: string): EngineAccountEngine | undefined {
   return type === 'claude' || type === 'codex' || type === 'muse'
     ? type

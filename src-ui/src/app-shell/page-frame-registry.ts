@@ -52,8 +52,10 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   'connections-models': { width: 'full', body: 'flow' },
   'connections-model-edit': { width: 'full', body: 'flow' },
   'connections-subscription': { width: 'full', body: 'flow' },
-  'connections-engines': SPLIT_PANE,
-  'connections-engine-edit': SPLIT_PANE,
+  // Engines is a page of its own, grouped by what can run now; an engine's
+  // page sits under it with a way back. Neither keeps a list beside it.
+  'connections-engines': { width: 'full', body: 'flow' },
+  'connections-engine-edit': { width: 'full', body: 'flow' },
   'connections-engine-new': {
     width: 'narrow',
     body: 'flow',
