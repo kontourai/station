@@ -422,6 +422,9 @@ export function initializeRuntimeBackgroundTasks(
       const registry = await loadOrCreateAgentRegistry(configLoader as any);
       return new Set(registry.engineConnections.map(({ id }) => String(id)));
     },
+    loadACPSwitchOn: async () =>
+      (await configLoader.loadAppConfig()).agentConnections?.acp?.enabled !==
+      false,
     acpBridge,
     logger,
     onReady: onACPConnectionsReady,

@@ -5390,11 +5390,46 @@ export class StationRuntime {
     // Signalled like the adoption above (station#1586 M2). Read
     // `enginePrerequisitePrimingAbort`'s doc for what that does and does not
     // stop: it bounds this priming, not a probe child already spawned.
-    void primeEnginePrerequisites({
-      adapters: [this.claudeAdapter],
-      logger: this.logger,
-      signal: this.enginePrerequisitePrimingAbort.signal,
-    });
+    //
+    // Only for Claude Code when it is added and turned on: the probe runs the
+    // program, and a program the person has not asked Station to use is not
+    // started to warm anything.
+    void this.primeClaudePrerequisitesWhenAddedAndOn();
+  }
+
+  /**
+   * Warms Claude Code's prerequisite probe, but only when its engine
+   * connection is added and turned on: the probe runs the program, and an
+   * engine the person has not asked Station to use is not started to warm
+   * anything. Never throws.
+   */
+  private async primeClaudePrerequisitesWhenAddedAndOn(): Promise<void> {
+    try {
+      if (!(await this.claudeIsAddedAndOn())) return;
+      await primeEnginePrerequisites({
+        adapters: [this.claudeAdapter],
+        logger: this.logger,
+        signal: this.enginePrerequisitePrimingAbort.signal,
+      });
+    } catch (error: unknown) {
+      this.logger.warn('Claude prerequisite priming was skipped', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * Whether the Claude Code engine connection is in the registry and not
+   * turned off. Reads the registry and the saved switch only; starts nothing.
+   */
+  private async claudeIsAddedAndOn(): Promise<boolean> {
+    const identities =
+      await this.connectionService.listEngineConnectionIdentities();
+    if (!identities.some((identity) => identity.engineId === 'claude'))
+      return false;
+    const settings = (await this.configLoader.loadAppConfig()).agentConnections
+      ?.claude;
+    return settings?.enabled !== false;
   }
 
   private async cleanupFailedInitialization(error: unknown): Promise<never> {

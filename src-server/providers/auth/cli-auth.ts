@@ -567,6 +567,16 @@ export async function buildCliRuntimePrerequisites(input: {
    * the row names Station's sign-in, not the program's own login.
    */
   signIn?: 'station';
+  /**
+   * Detect only: report whether the program is found, and never run it. The
+   * `--version` and sign-in commands are skipped, and `detectAuthState` is not
+   * called (it may run the program). The sign-in row comes from
+   * `detectAuthStateFromFiles` when the adapter can answer from files alone;
+   * absent, it reads "could not be verified".
+   */
+  detectOnly?: boolean;
+  /** Used only with `detectOnly`: a sign-in answer that reads files and starts nothing. */
+  detectAuthStateFromFiles?: () => Promise<CliAuthState>;
   signal?: AbortSignal;
 }): Promise<Prerequisite[]> {
   throwIfAborted(input.signal);
@@ -618,9 +628,17 @@ export async function buildCliRuntimePrerequisites(input: {
   // connection inventory latency. Some runtimes use the version command as
   // their capability probe, so reuse identical requests instead of
   // spawning the same launcher twice.
-  const versionProbe = execute(binary, input.versionArgs, input.signal);
-  const authProbe = input.detectAuthState
-    ? input.detectAuthState()
+  //
+  // Detect only: found on the path is all that is read, so nothing is run.
+  const versionProbe: Promise<CliCommandResult | null> = input.detectOnly
+    ? Promise.resolve({ stdout: '', stderr: '', code: 0 })
+    : execute(binary, input.versionArgs, input.signal);
+  const authFromFiles = input.detectOnly
+    ? (input.detectAuthStateFromFiles ?? (async () => 'unknown' as const))
+    : undefined;
+  const authDetector = authFromFiles ?? input.detectAuthState;
+  const authProbe = authDetector
+    ? authDetector()
     : !input.authArgs
       ? Promise.resolve(null)
       : JSON.stringify(input.authArgs) === JSON.stringify(input.versionArgs)
@@ -656,11 +674,26 @@ export async function buildCliRuntimePrerequisites(input: {
     return prerequisites;
   }
 
-  const authState = input.detectAuthState
+  const authState = authDetector
     ? (authResult as CliAuthState)
     : authResult
       ? parseCliAuthState(authResult as CliCommandResult, input.command)
       : 'unknown';
+
+  // Detect only and no sign-in answer from files: Station has not asked, which
+  // is not a sign-in problem. The row is optional, so it blocks nothing and
+  // adds no sign-in remedy; the full check, once the engine is turned on, owns
+  // the required row.
+  if (authState === 'unknown' && input.detectOnly) {
+    prerequisites.push({
+      id: `${input.command}-auth`,
+      name: `${input.displayName} login`,
+      description: `Station checks the ${input.displayName} sign-in once this engine is turned on.`,
+      status: 'error',
+      category: 'optional',
+    });
+    return prerequisites;
+  }
 
   if (authState === 'unknown' && input.unverifiedAuthDescription) {
     prerequisites.push({

@@ -1,0 +1,7 @@
+{
+  "revision": "b6f23a7e7cf4ed8ae637084fff3b0f74abe5540e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added the live ACP switch read of the periodic sweep to the ConnectionInspector paragraph; checked against acp-manager and runtime-service-bootstrap.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

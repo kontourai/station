@@ -118,6 +118,10 @@ import {
   runCliCommand,
 } from '../auth/cli-auth.js';
 import {
+  defaultCodexGlobalConfigDir,
+  detectCodexAuthState,
+} from '../auth/codex-auth.js';
+import {
   effectiveModelMetadata,
   reportedModelMetadata,
 } from '../llm/effective-model-metadata.js';
@@ -1225,6 +1229,7 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` or `login status`.
@@ -1234,6 +1239,35 @@ export class CodexAdapter implements ProviderAdapterShape {
       'Codex',
     );
     if (managed) return managed;
+    // An engine that is not added and turned on is only looked for on the
+    // path, and its sign-in is read from the credential file in the home the
+    // connection would use, as the Accounts read does. `codex login status`
+    // is the only thing that could answer beyond that file, and it runs the
+    // program, so where the file cannot be read the row reads "could not be
+    // verified".
+    if (options?.detectOnly)
+      return buildCliRuntimePrerequisites({
+        command: CODEX_CLI_COMMAND,
+        displayName: 'Codex',
+        versionArgs: ['--version'],
+        detectOnly: true,
+        detectAuthStateFromFiles: async (): Promise<CliAuthState> => {
+          const launch = await this.resolveConnectionLaunch();
+          // A proxy-routed connection authenticates with the route's key.
+          if (launch.route) return 'authenticated';
+          const home = defaultCodexGlobalConfigDir({
+            ...process.env,
+            ...launch.env,
+          });
+          return detectCodexAuthState(home);
+        },
+        ...(this.options.findBinary
+          ? { findBinary: this.options.findBinary }
+          : {}),
+        installStep: 'Install the Codex CLI and ensure `codex` is on PATH.',
+        authStep: 'Run `codex login` before starting Station.',
+        signal: options.signal,
+      });
     // The `codex login status` probe runs under the connection env, as every
     // `codex app-server` child of this connection does — so a configured
     // configHome (→ CODEX_HOME) is the account readiness reports on. The

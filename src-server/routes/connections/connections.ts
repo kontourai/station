@@ -274,7 +274,14 @@ export function createConnectionRoutes(
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
-      const existing = await connectionService.getConnection(id);
+      // Only its saved settings are read, to restore secrets the client does
+      // not hold. Inspecting the row as it is now would start the engine of
+      // a connection this save is turning off.
+      const existing = await connectionService.getConnection(id, {
+        includePrerequisites: false,
+        includeModelCatalog: false,
+        includeCommands: false,
+      });
       const mutation = await saveConnection(
         restoreConnectionSecrets({ ...body, id }, existing),
       );

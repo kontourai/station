@@ -3034,6 +3034,32 @@ model-catalog and prerequisite inclusion and discovery policy are
 explicit inputs. The boot-time built-in agent binding excludes model discovery and
 commands, because either can start an engine's program and readiness comes from
 prerequisites alone.
+Inspection detects an engine without starting it unless the engine is added and
+turned on. For any other engine (turned off, or in the engine catalogue without
+a registry entry), `ConnectionService` passes `engineAdded` and the inspector asks
+the Adapter for `getPrerequisites({ detectOnly: true })`: the program is found on
+the path and the sign-in is read from files, and no `--version`, sign-in status
+command, SDK query or model-catalogue read runs. The catalogue then says its
+models were not listed, instead of claiming none exist. The system status route
+applies the same rule to the engine readiness and prerequisite reads, passing
+each saved command engine's registration and effective switch
+(`mayStartConnection`) so one saved after a failed first add is not run. The
+inspector checks registry identity before it asks a Station-signed-in command
+engine for its sign-in rows. The account, sign-in-profile, saved-profile and ACP
+sign-in-panel reads and the quota read refuse to start a turned-off or
+unregistered engine and answer from its credential files, the Station vault or
+what was last recorded (a turned-off Codex reads `auth.json`). The connection
+save path reads the connection without inspection, so turning one off starts
+nothing before or after the save. Boot warms Claude Code's probe only when it
+is added and turned on. Background ACP probing (boot, a registry
+reload, the periodic sweep) admits only a registered connection that is turned
+on under a turned-on ACP switch, and `ACPManager.addConnection` retires the
+probe of one that is turned off; the running periodic sweep reads the live ACP switch from the saved
+settings before every round and starts nothing while it is off (`setSwitchReader`); an explicit Add or Retry still runs. The engine
+page's sign-in panel does not check on open for an engine that is turned off
+(`autoCheck`), only its own "Check again" does.
+Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
+`detectOnly`.
 Public connection identity is mapped at the composition Seam from the Adapter's
 canonical EngineId. Partial results state whether facts came from live observation,
 built-in fallback, or neither. Adapter failure cannot throw through the total Interface

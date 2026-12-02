@@ -228,6 +228,7 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
+  includePrerequisites?: boolean;
 }
 
 interface ModelCatalogCacheEntry {
@@ -1536,6 +1537,18 @@ export class ConnectionService {
       this.agentRegistry && options.registryAuthoritative !== false
         ? await raceWithSignal(this.agentRegistry.load(), options.signal)
         : undefined;
+    // The catalogue lists engines that are not registered too, so it reads the
+    // registry only to tell which of them the person has added. A registry
+    // that cannot be read leaves every engine not added: an engine is never
+    // started on a guess.
+    const addedRegistry =
+      registry ??
+      (this.agentRegistry
+        ? await raceWithSignal(
+            this.agentRegistry.load().catch(() => null),
+            options.signal,
+          )
+        : undefined);
     const inspector = createConnectionInspector({
       adapters: () => adapters,
       appConfig: () => appConfig,
@@ -1543,6 +1556,17 @@ export class ConnectionService {
       acpStatus: () => this.getACPStatus(),
       publicConnection: (engineIdentity) =>
         publicEngineConnection(adapters, registry, engineIdentity),
+      ...(addedRegistry === undefined
+        ? {}
+        : {
+            engineAdded: (engineIdentity) =>
+              addedRegistry !== null &&
+              publicEngineConnection(
+                adapters,
+                addedRegistry,
+                engineIdentity,
+              ) !== undefined,
+          }),
       onInspectionFailure: options.abortOnFailure,
       ...(options.boundAdapterObservations
         ? {
@@ -1950,8 +1974,16 @@ export class ConnectionService {
     });
   }
 
-  async getConnection(id: string): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections();
+  /**
+   * One connection by id. Pass inspection options to read it without the
+   * checks that can start an engine (a caller that needs only its saved
+   * settings, or its identity, does not start the program to get them).
+   */
+  async getConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<ConnectionConfig | null> {
+    const connections = await this.listConnections(options);
     return connections.find((connection) => connection.id === id) ?? null;
   }
 
@@ -1998,6 +2030,13 @@ export class ConnectionService {
           this.listModelConnections(),
           {
             registryAuthoritative: false,
+            // Only the connection's identity and type are read here. Its
+            // readiness is read after the save, as the connection will then
+            // be: inspecting the row as it is now would start the engine of
+            // a connection this save is turning off.
+            includePrerequisites: false,
+            includeModelCatalog: false,
+            includeCommands: false,
           },
         )
       ).find((candidate) => {
@@ -2422,7 +2461,15 @@ export class ConnectionService {
   async getCredentialRecovery(
     connectionId: string,
   ): Promise<CredentialRecoveryGroupProjection> {
-    const connection = await this.getConnection(connectionId);
+    // Only its kind is read: that does not need an inspection, which
+    // would run the engine's checks a second time for a caller that already
+    // resolved the connection.
+    const connection = await this.getConnection(connectionId, {
+      includePrerequisites: false,
+      includeModelCatalog: false,
+      includeCommands: false,
+    });
+
     if (connection?.kind !== 'agent') {
       throw new Error(`Agent connection '${connectionId}' not found`);
     }
@@ -3592,6 +3639,14 @@ export class ConnectionService {
     const engineIdentity = String(registryConnection?.id ?? id);
     const connection = await this.getConnection(publicConnectionId);
     if (!connection) throw new Error(`Connection '${id}' not found`);
+    // The read starts the engine's program, so a turned-off engine is not
+    // asked: it reports nothing, which is not an allowance of zero.
+    if (!connection.enabled)
+      return {
+        kind: 'unavailable',
+        reason: 'not-reported',
+        detail: 'This engine is turned off, so Station did not ask it.',
+      };
     const adapter = this.getProviderAdapters().find(
       (candidate) => engineIdForAdapter(candidate) === engineIdentity,
     );

@@ -37,9 +37,12 @@ const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
 export function EngineAccountOverview({
   connectionId,
   engine,
+  engineOn = true,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
+  /** False when the engine is turned off: Station neither asks it nor signs it in. */
+  engineOn?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   const authority = useQuery({
@@ -81,6 +84,7 @@ export function EngineAccountOverview({
       canManage={canManage}
       canLogin={canLogin}
       canReadActivity={canReadActivity}
+      engineOn={engineOn}
     />
   );
 }
@@ -92,6 +96,7 @@ function AccountPage({
   canManage,
   canLogin,
   canReadActivity,
+  engineOn,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
@@ -99,6 +104,7 @@ function AccountPage({
   canManage: boolean;
   canLogin: boolean;
   canReadActivity: boolean;
+  engineOn: boolean;
 }) {
   const [selected, setSelected] = useState<string | null | undefined>();
   const [adding, setAdding] = useState(false);
@@ -240,7 +246,9 @@ function AccountPage({
                 ? 'Signed in'
                 : account.authState === 'unauthenticated'
                   ? 'Signed out'
-                  : 'Status unavailable'}
+                  : engineOn
+                    ? 'Status unavailable'
+                    : 'Not checked'}
             </strong>
             {canManage && usage.data?.planLabel && (
               <span className="engine-account-overview__plan">
@@ -257,6 +265,7 @@ function AccountPage({
             connectionId={connectionId}
             scope={scope}
             allowed={canLogin && account.ref !== null}
+            engineOn={engineOn}
             onCompleted={() => {
               refresh();
               setNotice('Signed in.');
@@ -408,12 +417,14 @@ function AccountLogin({
   connectionId,
   scope,
   allowed,
+  engineOn,
   onCompleted,
 }: {
   account: EngineAccount;
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   allowed: boolean;
+  engineOn: boolean;
   onCompleted: () => void;
 }) {
   const [code, setCode] = useState('');
@@ -456,7 +467,9 @@ function AccountLogin({
     return (
       <small>
         {account.ref === null
-          ? 'Add an account to sign in here.'
+          ? engineOn
+            ? 'Add an account to sign in here.'
+            : 'Turn this engine on to sign in.'
           : 'Sign-in access is disabled for this device.'}
       </small>
     );
@@ -577,7 +590,10 @@ function AccountLogin({
         </p>
       )}
       {login?.phase === 'failed' && <p role="alert">{login.reason}</p>}
-      {account.authState === 'unauthenticated' && (
+      {!engineOn && account.authState !== 'authenticated' && (
+        <small>Turn this engine on to sign in.</small>
+      )}
+      {engineOn && account.authState === 'unauthenticated' && (
         <Button
           disabled={
             !!failure ||
@@ -591,10 +607,11 @@ function AccountLogin({
           Sign in
         </Button>
       )}
-      {account.authState === 'unknown' && (
+      {engineOn && account.authState === 'unknown' && (
         <small>Check account status before signing in.</small>
       )}
-      {account.login === 'unavailable' &&
+      {engineOn &&
+        account.login === 'unavailable' &&
         account.authState !== 'authenticated' && (
           <small>Update the engine to enable sign-in.</small>
         )}

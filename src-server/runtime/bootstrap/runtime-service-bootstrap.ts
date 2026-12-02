@@ -408,6 +408,12 @@ export function createRuntimeServiceBundle(
       context.eventBus,
     ) ??
     new ACPManager(context.logger, acpManagedWorkspaceHome, context.eventBus);
+  // The periodic probe round reads the live ACP switch each tick.
+  acpBridge.setSwitchReader?.(
+    async () =>
+      (await context.configLoader.loadAppConfig()).agentConnections?.acp
+        ?.enabled !== false,
+  );
 
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(

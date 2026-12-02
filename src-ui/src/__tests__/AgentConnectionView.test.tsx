@@ -1647,6 +1647,194 @@ describe('AgentConnectionView', () => {
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
   });
 
+  /** A turned-off Codex whose models were not listed because it is off. */
+  const offCodex = (source: 'none' | 'live' = 'none') => ({
+    id: 'codex',
+    kind: 'agent',
+    type: 'codex',
+    name: 'Codex',
+    enabled: false,
+    status: 'disabled',
+    capabilities: ['agent-runtime'],
+    prerequisites: [],
+    config: { engineId: 'codex' },
+    setup: { state: 'configured', detected: true, configured: true },
+    runtimeCatalog: {
+      source,
+      fetchedAt: null,
+      reason:
+        source === 'none'
+          ? 'Station lists this engine’s models once it is turned on.'
+          : null,
+      models:
+        source === 'live' ? [{ id: 'm1', name: 'M1', originalId: 'm1' }] : [],
+      builtInModels: [],
+    },
+  });
+
+  test('a turned-off engine says its models are listed when it is on, in all four places, and Refresh models is disabled', async () => {
+    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = offCodex();
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+
+    // The list row, and the Models tile.
+    expect(screen.getByText('Models listed when on')).toBeTruthy();
+    expect(screen.getByText('Listed when on')).toBeTruthy();
+    // Refresh is disabled and says why.
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText('Turn this engine on to list its models.'),
+    ).toBeTruthy();
+    // Advanced: the catalogue value keeps the reason line, and the models help.
+    fireEvent.click(screen.getByText('Advanced'));
+    expect(screen.getByText('Not read while off')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Station lists this engine’s models once it is turned on.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Not listed while this engine is off.'),
+    ).toBeTruthy();
+    // Station's own engine row has no catalogue and says so; Codex's row does not.
+    expect(screen.getAllByText('No model catalog')).toHaveLength(1);
+    expect(screen.queryByText('No models reported.')).toBeNull();
+  });
+
+  test('the optional sign-in row Station reports for an off engine shows a neutral "Not checked" chip, and real errors keep their label', async () => {
+    const off = {
+      ...offCodex(),
+      prerequisites: [
+        {
+          id: 'codex-cli',
+          name: 'Codex CLI',
+          description: 'Required to launch the Codex engine.',
+          status: 'installed',
+          category: 'required',
+        },
+        {
+          id: 'codex-auth',
+          name: 'Codex login',
+          description:
+            'Station checks the Codex sign-in once this engine is turned on.',
+          status: 'error',
+          category: 'optional',
+        },
+        {
+          id: 'codex-extra',
+          name: 'Codex extra',
+          description: 'A required check that really failed.',
+          status: 'error',
+          category: 'required',
+        },
+      ],
+    };
+    agentConnections = [off, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = off;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+
+    // The Prerequisites list only: a blocking row also shows in the notice.
+    const list = screen.getByText('Prerequisites').closest('.editor-field');
+    const chipOf = (name: string) =>
+      Array.from(
+        list?.querySelectorAll<HTMLElement>('.plugins__registry-name') ?? [],
+      )
+        .find((row) => row.textContent?.startsWith(name))
+        ?.querySelectorAll<HTMLElement>('.plugins__cap');
+    const login = chipOf('Codex login');
+    expect(login?.[0]?.textContent).toBe('Optional');
+    expect(login?.[1]?.textContent).toBe('Not checked');
+    expect(login?.[1]?.className).not.toContain('plugins__cap--error');
+    expect(login?.[1]?.className).not.toContain('plugins__cap--ok');
+    // A required row in error keeps its label and the error style.
+    const extra = chipOf('Codex extra');
+    expect(extra?.[1]?.textContent).toBe('error');
+    expect(extra?.[1]?.className).toContain('plugins__cap--error');
+  });
+
+  test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {
+    const on = { ...offCodex(), enabled: true, status: 'ready' };
+    agentConnections = [on, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = on;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    expect(screen.queryByText('Models listed when on')).toBeNull();
+    expect(
+      screen.queryByText('Turn this engine on to list its models.'),
+    ).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(false);
+  });
+
+  // Opening a turned-off engine's page runs nothing: the sign-in panel there
+  // does not check on its own (a check starts the engine's program).
+  test('opening a turned-off, registered command engine posts no sign-in check', async () => {
+    const posted: string[] = [];
+    const reply = (data: unknown) =>
+      new Response(JSON.stringify({ success: true, data }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    setClientCredentialResolver(() => ({
+      origin: operatorScope.apiBase,
+      requestAuthority: operatorScope,
+      transport: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if ((init?.method ?? 'GET') === 'POST') posted.push(path);
+        if (path === '/api/feature-previews') return reply([]);
+        if (path.endsWith('/sign-in/attempt')) return reply(null);
+        if (path.endsWith('/sign-in'))
+          return reply({
+            connectionId: 'opencode',
+            engineName: 'OpenCode',
+            // What the server answers for a connection that is off: no
+            // methods and no error, because nothing was run.
+            status: { state: 'unknown', source: 'none', checkable: true },
+            credentials: [],
+            allowed: { signIn: true, terminal: false },
+          });
+        return reply([]);
+      },
+    }));
+    acpBridgeConnections = [
+      { id: 'opencode', name: 'OpenCode', enabled: false },
+    ];
+    connectionQueryData = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: false,
+      status: 'disabled',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'configured', detected: true, configured: true },
+    };
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posted.filter((path) => path.endsWith('/sign-in/check'))).toEqual(
+      [],
+    );
+  });
+
   // A Ready engine has one check action. Retry check is the repair for a
   // failed check; beside Check connection it was a second button for the
   // same question.
