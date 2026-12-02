@@ -109,6 +109,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['engine-session-binding-dead', 'session_gone', false],
     ['engine-turn-failed', 'provider_error', false],
     ['engine-sign-in-required', 'auth', false],
+    ['execution_credential_changed', 'conflict', false],
     ['execution_engine_changed', 'conflict', false],
     ['foreground_message_indeterminate', 'indeterminate', false],
     ['managed-policy-capability-disabled', 'permission_denied', false],

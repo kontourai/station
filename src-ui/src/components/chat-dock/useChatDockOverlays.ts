@@ -195,6 +195,21 @@ export function useChatDockOverlays({
   const [newChatHandoff, setNewChatHandoff] =
     useState<NewChatIntent['handoff']>();
   const [newChatSelectionInvalid, setNewChatSelectionInvalid] = useState(false);
+  const [newChatBinding, setNewChatBinding] =
+    useState<NewChatIntent['binding']>();
+  const [newChatBindingInvalid, setNewChatBindingInvalid] = useState(false);
+  // The open request's verdict callback, held for the close: the dock closes
+  // its draft as started only after it accepted the start, so that close is
+  // where a bound start is reported accepted, before the close callback runs.
+  const newChatBoundStartRef = useRef<NewChatIntent['onBoundStart']>(undefined);
+  const [newChatBoundStart, setNewChatBoundStart] =
+    useState<NewChatIntent['onBoundStart']>();
+  const takeNewChatBoundStart = useCallback(() => {
+    const taken = newChatBoundStartRef.current;
+    newChatBoundStartRef.current = undefined;
+    return taken;
+  }, []);
+  const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
   const [newChatRequestEpoch, setNewChatRequestEpoch] = useState(0);
   const setShowNewChatModal = useCallback(
     (
@@ -205,6 +220,13 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
+      // A bound start is reported accepted only once its first send is admitted
+      // (the dock takes the callback when it starts the chat, see
+      // `takeNewChatBoundStart`). One still here when its draft closes as
+      // started was taken by nothing, so no send will answer for it.
+      if (!open && closedAs === 'started')
+        newChatBoundStartRef.current?.('refused');
+      newChatBoundStartRef.current = open ? options?.onBoundStart : undefined;
       if (newChatOnClosed.current)
         newChatOnClosed.current(closedAs, closingText);
       else if (closedAs === 'started') keptNewChatText.current.delete(scope);
@@ -230,6 +252,12 @@ export function useChatDockOverlays({
       setNewChatSelection(open ? options?.selection : undefined);
       setNewChatHandoff(open ? options?.handoff : undefined);
       setNewChatSelectionInvalid(open && options?.selectionInvalid === true);
+      setNewChatBinding(open ? options?.binding : undefined);
+      setNewChatBoundStart(
+        open && options?.onBoundStart ? () => options.onBoundStart : undefined,
+      );
+      setNewChatBindingInvalid(open && options?.bindingInvalid === true);
+      setNewChatStartRefusal(open ? options?.startRefusal : undefined);
       if (open) {
         onReaderIntent();
         setMobileInboxOpen(false);
@@ -328,6 +356,11 @@ export function useChatDockOverlays({
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    takeNewChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,

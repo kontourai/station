@@ -173,6 +173,38 @@ function isEngineLoginLeaf(request: { method: string; path: string }): boolean {
 }
 
 /**
+ * The leaves Home's and Customize's sign-in sheet drive for an engine's
+ * default account: the accounts read and the account-login start, status and
+ * cancel. The person at the host (the launcher's signed-in session, which holds
+ * no `engine:login` grant of its own) is admitted on exactly these, as on the
+ * ACP sign-in leaves. The scope layer sees the path, not the query, so a saved
+ * profile's login (`?profileRef=`) rides the same leaf; the handler still
+ * resolves every target itself, and agents and read-only devices stay refused
+ * because only a home-possession or owner-standing principal reaches this arm.
+ * The profile-management leaves (`device-code-profiles`, `enrolment`) are not
+ * included.
+ *
+ * What a default-account login runs and where it writes are not inputs a
+ * connection edit can steer: the program is the one Station resolves for the
+ * engine, the environment is Station's scrubbed own plus the credential
+ * namespace it derives, and a connection that keeps a config home of its own is
+ * refused (app-home.ts `loginTarget`). So editing a connection needs no
+ * `engine:login`: it cannot change what a login does.
+ */
+function isDefaultAccountLoginLeaf(request: {
+  method: string;
+  path: string;
+}): boolean {
+  const path = request.path.split('?')[0] ?? request.path;
+  return (
+    (request.method === 'GET' &&
+      /^\/api\/connections\/agent\/[^/]+\/accounts$/.test(path)) ||
+    (['GET', 'POST', 'DELETE'].includes(request.method) &&
+      /^\/api\/connections\/agent\/[^/]+\/account-login$/.test(path))
+  );
+}
+
+/**
  * The engine sign-in and key leaves (acp-sign-in.ts). Their handler admits
  * the operator in person, by the operator credential or a home-possession
  * credential, so this table admits both too.
@@ -280,7 +312,7 @@ export function pairingScopeSatisfiesHttpRoute(
       isEngineLoginLeaf(request)) ||
     (verifiedHomeOperator &&
       requiredScope === PAIRING_SCOPE_ENGINE_LOGIN &&
-      isEngineSignInLeaf(request)) ||
+      (isEngineSignInLeaf(request) || isDefaultAccountLoginLeaf(request))) ||
     (requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
       isPairingApprovalLeaf(request) &&
       pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_APPROVE)) ||
@@ -444,6 +476,11 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/projects',
   '/api/review-evidence',
   '/api/providers',
+  // `PUT /api/connections/:id` is an ordinary configuration write, with one
+  // addition the route itself enforces: an edit that changes which credential
+  // namespace an engine signs in under (`useAppHome`, `configHome`, or the same
+  // selector in the env map) also needs sign-in authority (`maySignInEngines`),
+  // because it chooses where a later host sign-in writes.
   '/api/connections',
   '/api/environments/ssh',
   '/api/survey-flow-reviews',

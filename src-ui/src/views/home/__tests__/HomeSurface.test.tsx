@@ -47,6 +47,19 @@ vi.mock('../../../components/home/HomeStartComposer', () => ({
     <form aria-label="Start work" data-compact={String(Boolean(compact))} />
   ),
 }));
+// What Station found on first run has its own tests (`FoundEngines.test.tsx`);
+// Home only decides where it stands, and reads nothing from the server here.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    hostName: 'this computer',
+    loading: false,
+    error: false,
+    refetch: () => undefined,
+    lede: undefined,
+  }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
 vi.mock('../../../hooks/useProjectNames', () => ({
   useProjectNames: () => new Map(),
 }));

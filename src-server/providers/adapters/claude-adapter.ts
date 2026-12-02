@@ -182,10 +182,14 @@ import {
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import {
-  CredentialProfileEnvironmentError,
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import {
+  type ConnectionLaunchGuard,
+  resolveAppHomeEnvForStart,
+} from '../app-home/credential-profile-env.js';
 import {
   type ClaudeAuthStatusProbe,
   detectClaudeAuthState,
@@ -1225,6 +1229,7 @@ export interface ClaudeAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -1248,7 +1253,9 @@ export interface ClaudeAdapterOptions {
    * {@link claudeArtifactsSpawnEnv} for what reaches the spawn.
    */
   getArtifactsEnabled?: () => Promise<boolean>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Station#1157 review fix (MEDIUM): the running instance's own
    * station-control operational env (`stationControlSpawnEnv(port)`'s
@@ -1975,16 +1982,32 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           input.threadId,
           input.agent,
         );
+      // A start that was shown an account is judged where the environment is
+      // selected; a resumed source home selects none, so it cannot be.
+      if (sourceCursor && input.expectedCredential)
+        throw new CredentialSelectionChangedError('unreadable');
       const resolvedHome = sourceCursor
         ? undefined
-        : await this.resolveAppHomeEnv(input.credentialProfileRef);
+        : await this.resolveAppHomeEnv(
+            input.credentialProfileRef,
+            input.expectedCredential,
+          );
       const appHomeEnv = resolvedHome?.env;
       // station#2072: the connection env's routing keys apply to every SDK
       // spawn, but its config-home key must NOT apply where the app-home env
       // is deliberately absent (adoption and source-affinity resume —
       // archive#896 decision 2's config-root orphaning concern: running the
       // child under a different config home would strand it there).
-      const connectionLaunch = await this.options.getConnectionLaunch?.();
+      const connectionLaunch = await this.options.getConnectionLaunch?.(
+        input.expectedCredential
+          ? {
+              ...(input.credentialProfileRef
+                ? { credentialProfileRef: input.credentialProfileRef }
+                : {}),
+              expectedCredential: input.expectedCredential,
+            }
+          : undefined,
+      );
       const connectionEnv = claudeConnectionEnvForSpawn(
         connectionLaunch
           ? connectionLaunch.env
@@ -6270,21 +6293,18 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      (this.options.logger ?? console).warn?.(
-        `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        (this.options.logger ?? console).warn?.(
+          `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
+        );
+      },
+    );
   }
 
   /**

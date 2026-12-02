@@ -144,10 +144,12 @@ import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useWorkingChatFocus } from '../../hooks/useWorkingChatFocus';
 import {
+  admitBoundNewChatIntent,
   dockAcceptsNewChatIntent,
   type NewChatIntent,
   newChatIntentCarriesPayload,
   readNewChatIntent,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import { openingConversationLabel } from '../../lib/notificationStationOpen';
 import { projectCreationRecoveryIdentity } from '../../lib/project-onboarding-recovery';
@@ -220,6 +222,10 @@ import {
   ActiveWorkModalBoundary,
   type ActiveWorkPanel,
 } from './ActiveWorkContextFrame';
+import {
+  type FirstSendAdmission,
+  sendBoundFirstMessage,
+} from './boundFirstSend';
 import { useChatAuthRecovery } from './ChatAuthRecoveryContext';
 import {
   ChatDockActiveIdentity,
@@ -269,6 +275,7 @@ import {
   useSessionInventoryHostRegistration,
 } from './sessionInventoryOccurrence';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
+import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
 import { useChatDockOverlays, type WorkingParent } from './useChatDockOverlays';
 import { useChatDockViewModel } from './useChatDockViewModel';
@@ -684,7 +691,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
+    /**
+     * A start held for a sign-in: told whether its first send was admitted
+     * (`verified`) or refused, left unanswered or never made (`refused`).
+     */
+    onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
+  const boundSend = useBoundSendOwnership(pendingGoalSend);
   const { captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
@@ -1166,6 +1179,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    takeNewChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -1967,12 +1985,35 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     if (chatInput.sendBlockedReason) return;
     setPendingGoalSend(null);
-    if (chatInput.input !== pendingGoalSend.prompt) return;
-    void chatInput.handleSend(
-      pendingGoalSend.prompt,
-      pendingGoalSend.attachments,
-      { ambientContext: pendingGoalSend.ambientContext },
-    );
+    // This pending send's own callback, taken with it: it answers for this send
+    // and no other.
+    const bound = boundSend.take(pendingGoalSend);
+    if (chatInput.input !== pendingGoalSend.prompt) {
+      // The composer no longer holds the held message: nothing is sent.
+      bound?.('refused');
+      return;
+    }
+    const send = (onAdmission: (status: FirstSendAdmission) => void) =>
+      new Promise<boolean>((resolve) => {
+        void chatInput
+          .handleSend(pendingGoalSend.prompt, pendingGoalSend.attachments, {
+            ambientContext: pendingGoalSend.ambientContext,
+            // Only a send Station admitted records the default: a refusal before
+            // the start, a message kept for a lookup, or an answer that never
+            // came, does not.
+            ...(bound ? { onAdmission, onSent: resolve } : {}),
+          })
+          // A send that never reached the server (nothing to send, an
+          // attachment that did not upload) was not admitted.
+          .finally(() => resolve(false));
+      });
+    if (bound) void sendBoundFirstMessage(send, bound);
+    else
+      void chatInput.handleSend(
+        pendingGoalSend.prompt,
+        pendingGoalSend.attachments,
+        { ambientContext: pendingGoalSend.ambientContext },
+      );
   }, [
     activeSessionId,
     activeSessionForHook?.id,
@@ -1985,6 +2026,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     chatInput.selectAttachmentFiles,
     chatInput.attachmentStages,
     chatInput.attachmentError,
+    boundSend,
   ]);
 
   // The enriched catalog row for the chat the dock is showing, resolved once
@@ -3222,7 +3264,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (!dockAcceptsNewChatIntent(intent, hasImmutableProjectScope)) return;
       // Tell the sender a dock took it, so it may hand its draft over.
       event.preventDefault();
-      requestNewChat(intent);
+      // A start held for a sign-in is bound to what the person signed in to:
+      // this dock starts it only on that same Station, else it keeps the draft.
+      requestNewChat(
+        admitBoundNewChatIntent(
+          intent,
+          requestAuthority ? stationIdentityKey(requestAuthority) : undefined,
+        ),
+      );
     };
     // station#1297: `HomeView.continueWork` / `ProjectSidebar` request focus
     // from outside the ChatDock subtree. The request used to carry only
@@ -3355,6 +3404,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     agentsLoaded,
     showSurface,
     requestNewChat,
+    requestAuthority,
   ]);
 
   const beginColdReaderOpen = useCallback(() => {
@@ -5038,6 +5088,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startSelection: newChatSelection,
                                   handoff: newChatHandoff,
                                   selectionInvalid: newChatSelectionInvalid,
+                                  startBinding: newChatBinding,
+                                  startBindingInvalid: newChatBindingInvalid,
+                                  onBoundStart: newChatBoundStart,
+                                  startRefusal: newChatStartRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
@@ -5109,6 +5163,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         expectedDefinitionFingerprint,
                                         executionOnCurrentStation,
                                       );
+                                    // A start held for a sign-in: the first send carries the
+                                    // account (and namespace) that was signed in to, and the
+                                    // runtime refuses it if its own selection differs.
+                                    const boundVerdict = newChatBinding
+                                      ? takeNewChatBoundStart()
+                                      : undefined;
+                                    if (sessionId && newChatBinding)
+                                      updateChat(sessionId, {
+                                        expectedCredential: {
+                                          profileRef: null,
+                                          ...(newChatBinding.namespace
+                                            ? {
+                                                namespace:
+                                                  newChatBinding.namespace,
+                                              }
+                                            : {}),
+                                        },
+                                      });
                                     if (
                                       sessionId &&
                                       ambientContext?.includes(
@@ -5150,6 +5222,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         authority: requestAuthority,
                                         ambientContext,
                                         files,
+                                        ...(boundVerdict
+                                          ? { onBoundSend: boundVerdict }
+                                          : {}),
                                       });
                                     } else if (sessionId && files) {
                                       // Nothing to send yet (context or a visual skill): the files
@@ -5161,6 +5236,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         files,
                                       });
                                     }
+                                    // No first send was scheduled for a bound start: it
+                                    // cannot be admitted, so it records nothing.
+                                    if (
+                                      boundVerdict &&
+                                      !(
+                                        sessionId &&
+                                        ((newChatStartWithDefault &&
+                                          newChatInitialPrompt?.trim()) ||
+                                          (sendInitialMessage &&
+                                            initialMessage?.trim()))
+                                      )
+                                    )
+                                      boundVerdict('refused');
                                     if (!sessionId)
                                       throw new Error(
                                         'The chat could not be opened. Check the selected Agent and try again.',

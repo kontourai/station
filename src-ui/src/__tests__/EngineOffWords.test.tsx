@@ -107,7 +107,7 @@ test('accounts of an off engine: no Sign in button, "Turn this engine on to sign
   ).toBeNull();
 });
 
-test('the default account of an off engine says to turn the engine on, and one that is on keeps "Add an account to sign in here."', async () => {
+test('the default account of an off engine says to turn the engine on, and one that is on no longer says "Add an account to sign in here." (Station signs the default account in)', async () => {
   const defaultOnly = {
     engine: 'codex',
     activeProfileRef: null,
@@ -128,10 +128,13 @@ test('the default account of an off engine says to turn the engine on, and one t
   expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
   off.unmount();
 
+  // On, the default account is served by the sign-in routes (slice 1.9), so
+  // the old "Add an account" line is gone; this fixture has no login mechanism.
   const on = renderAccounts(true);
   expect(
-    await screen.findByText('Add an account to sign in here.'),
+    await screen.findByText('Update the engine to enable sign-in.'),
   ).toBeTruthy();
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
   expect(screen.queryByText('Turn this engine on to sign in.')).toBeNull();
   on.unmount();
 });

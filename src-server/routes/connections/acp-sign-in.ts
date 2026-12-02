@@ -27,7 +27,6 @@ import type {
   ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
 import {
-  PAIRING_SCOPE_ENGINE_LOGIN,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_TERMINAL_OPERATE,
   pairingScopeIncludes,
@@ -41,6 +40,7 @@ import {
   mayRunCommandsOnHost,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import {
   assertEngineAllowedByManagedPolicy,
@@ -80,19 +80,6 @@ import { acpConnectionMayStart, findACPConnection } from './acp.js';
 
 function granted(c: Context): string | undefined {
   return grantedPairingScope(c);
-}
-
-/** May start a sign-in or change a key: the operator in person, or a device granted `engine:login`. */
-function maySignInEngines(c: Context): boolean {
-  const request = c.req.raw;
-  if (requestMayBeAnAgent(request)) return false;
-  if (isOperatorInPersonNotAgent(request)) return true;
-  const scope = granted(c);
-  return (
-    !!getRuntimeAuthenticatedRequestPrincipal(request) &&
-    scope !== undefined &&
-    pairingScopeIncludes(scope, PAIRING_SCOPE_ENGINE_LOGIN)
-  );
 }
 
 /** May run an engine's login in a host terminal and attach to it. */

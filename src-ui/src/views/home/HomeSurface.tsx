@@ -2,6 +2,7 @@ import {
   FoundEngines,
   useFoundEngines,
 } from '../../components/home/FoundEngines';
+import { FirstRunStartProvider } from '../../components/home/first-run-start';
 import {
   HomeActionSection,
   HomeContinueCard,
@@ -193,7 +194,7 @@ export function HomeSurface({
     <HomeCardSlot fresh={model.firstSession} onNavigate={onNavigate} />
   );
 
-  return (
+  const page = (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
           on the work in one. */}
@@ -237,6 +238,14 @@ export function HomeSurface({
         </>
       )}
     </>
+  );
+  // First run: the composer and the engine rows start one message together.
+  // The wrapper is always there, so the composer and an open sign-in are not
+  // remounted when first run ends; it only stops offering the shared start.
+  return (
+    <FirstRunStartProvider found={found} enabled={model.firstSession}>
+      {page}
+    </FirstRunStartProvider>
   );
 }
 

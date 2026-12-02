@@ -31,6 +31,7 @@ import {
 import type { ExecutionModelRequest } from '@kontourai/station-contracts/execution-target';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import type {
@@ -1063,6 +1064,7 @@ const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
   // A queued message's files the engine it reaches cannot take.
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   PROVIDER_SESSION_START_FAILED_CODE,
   MODEL_NOT_ADVERTISED_CODE,

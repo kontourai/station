@@ -22,7 +22,8 @@
 }
 
 .content-stack .field__label,
-.settings__field .field__label {
+.settings__field .field__label,
+.engine-sign-in-sheet .field__label {
   font-size: var(--k-text-sm);
 }
 

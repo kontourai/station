@@ -14,6 +14,7 @@ import { BedrockAdapter } from '../../../providers/adapters/bedrock-adapter.js';
 import { MuseAdapter } from '../../../providers/adapters/muse-adapter.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
 import { OpenCodeAdapter } from '../../../providers/adapters/opencode-adapter.js';
+import { CREDENTIAL_REFUSAL_TEXT } from '../../../providers/app-home/credential-expectation.js';
 import {
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
@@ -517,6 +518,194 @@ describe('resolveExecutionTarget', () => {
         kind: 'connection',
         connectionId: 'opencode',
       });
+    });
+  });
+
+  describe('expectedCredential precondition', () => {
+    const NAMESPACE = 'ns-default-0001';
+    const boundAgent = (credentialProfileRef?: string) =>
+      vi.fn(async () => ({
+        slug: 'codex',
+        available: true,
+        execution: {
+          agentConnectionId: engineConnectionId('codex'),
+          ...(credentialProfileRef ? { credentialProfileRef } : {}),
+        },
+      }));
+    const resolveWith = (
+      selection:
+        | {
+            activeProfileRef: string | null;
+            namespace?: string;
+            launch?: 'proxy' | 'override';
+          }
+        | undefined
+        | 'throws',
+      options: {
+        agent?: ReturnType<typeof boundAgent>;
+        expected?: { profileRef: string | null; namespace?: string };
+        wired?: boolean;
+      } = {},
+    ) =>
+      resolveExecutionTarget(
+        {
+          environment: { kind: 'current' },
+          agent: agentId('codex'),
+          expectedCredential: options.expected ?? {
+            profileRef: null,
+            namespace: NAMESPACE,
+          },
+        },
+        dependencies({
+          getAgent: options.agent ?? boundAgent(),
+          ...(options.wired === false
+            ? {}
+            : {
+                readCredentialSelection: vi.fn(async () => {
+                  if (selection === 'throws') throw new Error('unreadable');
+                  return selection;
+                }),
+              }),
+        }),
+      );
+
+    test('holds, as the positive control, when the default account is selected in the namespace that was shown', async () => {
+      const result = await resolveWith({
+        activeProfileRef: null,
+        namespace: NAMESPACE,
+      });
+      expect(result.engine).toEqual({
+        kind: 'connection',
+        connectionId: 'codex',
+      });
+    });
+
+    test.each([
+      [
+        'a saved account became the one sessions run on after the sign-in',
+        { activeProfileRef: 'work', namespace: undefined },
+        undefined,
+        CREDENTIAL_REFUSAL_TEXT['other-account'],
+      ],
+      [
+        'the Agent selects a saved account of its own',
+        { activeProfileRef: null, namespace: NAMESPACE },
+        boundAgent('work'),
+        CREDENTIAL_REFUSAL_TEXT['agent-account'],
+      ],
+      [
+        'the connection was switched to another credential namespace',
+        { activeProfileRef: null, namespace: 'ns-somewhere-else' },
+        undefined,
+        CREDENTIAL_REFUSAL_TEXT.namespace,
+      ],
+      [
+        'the selection cannot be read',
+        undefined,
+        undefined,
+        CREDENTIAL_REFUSAL_TEXT.unreadable,
+      ],
+      [
+        'the read throws',
+        'throws',
+        undefined,
+        CREDENTIAL_REFUSAL_TEXT.unreadable,
+      ],
+    ] as const)(
+      'refuses before anything starts when %s',
+      async (_what, selection, agent, sentence) => {
+        const failure = await resolveWith(selection as never, {
+          ...(agent ? { agent } : {}),
+        }).catch((error: unknown) => error);
+        expect(failure).toMatchObject({
+          name: 'ExecutionCredentialChangedError',
+          code: 'execution_credential_changed',
+        });
+        // The whole message is the reason's one sentence: no Agent slug, no
+        // trailing action, and "Nothing was sent." once.
+        expect((failure as Error).message).toBe(sentence);
+        expect(
+          (failure as Error).message.match(/Nothing was sent/g),
+        ).toHaveLength(1);
+        expect((failure as Error).message).not.toMatch(/Agent '/);
+      },
+    );
+
+    test.each(['proxy', 'override'] as const)(
+      'refuses before anything starts when the launch now authenticates with a %s instead of the account that was signed in, even for an expectation that named no namespace',
+      async (launch) => {
+        const failure = await resolveWith(
+          { activeProfileRef: null, launch },
+          { expected: { profileRef: null } },
+        ).catch((error: unknown) => error);
+        expect(failure).toMatchObject({
+          name: 'ExecutionCredentialChangedError',
+          code: 'execution_credential_changed',
+        });
+        expect((failure as Error).message).toBe(
+          CREDENTIAL_REFUSAL_TEXT[launch],
+        );
+      },
+    );
+
+    test('a composition that cannot read the selection refuses an expectation it cannot honour', async () => {
+      await expect(
+        resolveWith(undefined, { wired: false }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+    });
+
+    test('an expectation naming a saved account holds while that account is the one a start selects', async () => {
+      const expected = { profileRef: 'work' };
+      // No pin: the connection's active account is the one selected.
+      await expect(
+        resolveWith({ activeProfileRef: 'work' }, { expected }),
+      ).resolves.toBeDefined();
+      await expect(
+        resolveWith({ activeProfileRef: 'other' }, { expected }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      // The Agent's own saved account wins over the active one at start, so a
+      // matching expectation is not refused for the active one disagreeing.
+      await expect(
+        resolveWith(
+          { activeProfileRef: 'other' },
+          { expected, agent: boundAgent('work') },
+        ),
+      ).resolves.toBeDefined();
+      // ...and one naming a different account than the pin is.
+      await expect(
+        resolveWith(
+          { activeProfileRef: 'work' },
+          { expected, agent: boundAgent('other') },
+        ),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+    });
+
+    test('the resolved target carries the expectation to the provider start, and an ordinary one carries none', async () => {
+      const expected = { profileRef: null, namespace: NAMESPACE };
+      const result = await resolveWith(
+        { activeProfileRef: null, namespace: NAMESPACE },
+        { expected },
+      );
+      expect(result.expectedCredential).toEqual(expected);
+      expect(JSON.stringify(result.receipt)).not.toContain(NAMESPACE);
+      const plain = await resolveExecutionTarget(
+        { environment: { kind: 'current' }, agent: agentId('codex') },
+        dependencies({ getAgent: boundAgent() }),
+      );
+      expect(plain).not.toHaveProperty('expectedCredential');
+    });
+
+    test('an absent expectation changes nothing and reads nothing', async () => {
+      const read = vi.fn();
+      const result = await resolveExecutionTarget(
+        { environment: { kind: 'current' }, agent: agentId('codex') },
+        dependencies({
+          getAgent: boundAgent('work'),
+          readCredentialSelection: read,
+        }),
+      );
+      expect(result.engine).toMatchObject({ kind: 'connection' });
+      expect(read).not.toHaveBeenCalled();
     });
   });
 

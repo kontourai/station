@@ -169,7 +169,10 @@ An explicitly selected credential profile takes precedence over both for a
 fresh session. Both adapters report `appHome: 'profile'|'global'` on
 `session.configured` and record the `station.providers.app_home_sessions` counter
 (attrs: `provider`, `applied`). A legacy base-profile lookup failure (or an absent `getAppHomeEnv`) degrades to
-`undefined` — global config — on both adapters, never blocking session start. Adoption
+`undefined` — global config — on both adapters, never blocking session start (the one
+exception is a first send that was shown an account: its expectation is judged here, and
+a lookup that fails or cannot be checked refuses the start with
+`execution_credential_changed` instead of running on an account it was not shown). Adoption
 (continuing a discovered Claude transcript) deliberately never applies the profile env — the
 server-process SDK helpers it calls (`forkSession`/`listSessions`/`deleteSession`) are bound
 to the server's own global config root with no per-call override, so running the forked
@@ -591,6 +594,40 @@ closed it. Home writes nothing on render. **Add** is the one explicit act: it
 connects the detected engine and creates its Agent through the same find-or-create
 route as the New Chat picker's per-row Enable, so a second device or a second
 choice adds no duplicate.
+
+**Signing in keeps the message.** **Sign in** on a Claude Code or Codex row opens a
+sheet that starts the engine's own login for its default account (the
+account-login routes with no profile reference), shows the wait, and closes by itself
+once the engine says it is signed in; the engine's own command is the by-hand way,
+and Station checks again on its own. With installed engines and none signed in,
+**Start** reads **Sign in and start**: it opens that sheet, keeps the message in the
+field, and sends it on that engine once it can run. The hint under the field says
+Station will record that engine as the default for new chats, only when none is
+stored. The held message is bound, when the button is pressed, to the Station the page
+was connected to (its address and credential, not "current"), the connection, the
+Agent and the default account. The binding also names the
+default account and the credential namespace it was read in. Home checks it once
+the engine is signed in (reading the account again, not trusting the moment the
+sheet finished), the dock checks the Station and Agent on admission, the last
+owner before the chat starts reads the account again (signed in, no saved account
+active, same namespace; a read that cannot say is a refusal) as an early, friendly
+check, and the runtime enforces it: the first send carries the account and
+namespace that were signed in to, and the runtime refuses it when its own selection
+is another (it checks again where the engine's environment is built, and a replay of
+the held message from the outbox states the same account again, and the refusal is one
+plain sentence for its reason that says once that nothing was sent; a connection switched to
+a proxy key or an explicit credential since the sheet was shown is refused, because it no
+longer runs on the account that was signed in); otherwise the
+message stays in the field with the reason. The sheet keeps the Station it opened
+on and closes if the page moves to another. The default is recorded only once the
+chat's first send has been admitted by Station (the dock reports that, not the moment
+it opens the chat), and only for the engine signed in to; a start Station then
+refuses leaves no default behind; a refusal, a start that went nowhere, a wait that
+ran out or leaving Home with the start still undecided records nothing, and the
+ordinary first-signed-in rule leaves that engine (on that Station) alone only until
+a chat is next started on it, after which it applies again.
+**Use** on an engine whose sign-in Station cannot check starts with it
+without a sign-in.
 
 **A row never claims more than Station verified.** **Signed in** appears only
 when the engine's own sign-in check says so (its met `<command>-auth`

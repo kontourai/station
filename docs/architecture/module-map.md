@@ -5528,7 +5528,9 @@ Outbox rows, claims, terminal evidence and lookup/flush operations carry Station
 principal and conversation identity. Edit, reorder, merge, undo and discard controls
 pass that same Station and conversation to the durable queue. Dismissing an
 unsent message removes its matching durable copy, without touching colliding
-host or other-conversation keys. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
+host or other-conversation keys. A chat's first-send row also keeps the engine and
+account it was shown, a replay states them again unchanged, and a merge refuses such
+a row rather than drop them. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 exercise these actions against persisted queue state.
 
 [OutboundQueueFlushMount](../../src-ui/src/hooks/OutboundQueueFlushMount.tsx)

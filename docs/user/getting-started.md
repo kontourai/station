@@ -806,14 +806,47 @@ conversations discovered from other tools appear under **From other apps**.
 On a new Station, Home is the whole first run: there is no wizard, setup card or
 tour. Under the message field it lists the coding engines Station found on the
 computer it runs on, each with the one step it needs. An engine that is installed
-but signed out says so. For Claude Code and Codex, which Station cannot sign in
-for you yet, the row gives the command to run on that computer (`claude auth
-login`, `codex login`). For an engine Station can sign in itself, the row has a
-**Sign in** button that opens its sign-in sheet. **Add** appears for one Station
+but signed out says so and has a **Sign in** button. For Claude Code and Codex it
+starts the engine's own sign-in on that computer: approve it in your browser (for
+Claude Code, paste the code it shows) and the sheet closes by itself once the
+engine says you are signed in. The sheet also gives the engine's own command
+(`claude auth login`, `codex login`) to run in a terminal on that computer;
+Station checks again on its own. For another engine Station can sign in itself,
+the button opens that engine's sign-in sheet. **Add** appears for one Station
 found but has not connected. Claude Code and Codex also show the share of the
 week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step.
+
+With engines installed but none signed in, **Start** reads **Sign in and start**.
+It opens that engine's sign-in, keeps your message in the field while you sign
+in, and sends it on that engine once it can run. That engine also becomes the
+default for new chats, as the line under the message says, unless Station
+already has one. The message is sent only to what you asked for: if, once you are
+signed in, that engine is on a different connection or Station, the page is now
+connected to another Station, or chats on it run on a saved account rather than
+the one you signed in, the message stays in the field and Station says why. The
+account is read once more just before the chat starts, and the first send itself
+carries the account you signed in to, so a saved account that became the one chats
+run on, or a sign-in kept somewhere else, stops the send even if it changes after
+that read. The
+default for new chats is set only once Station has accepted the message on that
+engine; if it refused it, never answered it, or it was not started, the default stays as
+it was. If another sign-in is already running for the engine, the sheet says
+so and leaves it alone. Closing the sheet, however it closes, stops the
+sign-in it started. For Claude Code the sheet also asks for the code Claude's
+sign-in page shows after you approve: paste it in the masked field and choose
+**Finish sign-in**. The code goes only to Claude's own sign-in on that computer
+and is never kept with your message. A connection that keeps its sign-in in a
+folder of its own (including a separate credential store) is not signed in from here, and the sheet says so, and how to
+sign in the way that connection was set up, instead of offering a command that
+would sign in another account. One that goes through a saved proxy, or whose custom
+settings give the engine a key of its own, is not signed in from here either, because its
+chats do not use the engine's own sign-in; the sheet says which and points to **Your
+account** under **Connect through**. A device that may not sign engines in is told so
+in the sheet. **Use** on an engine whose sign-in Station cannot check starts
+with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
+the sheet, stops the sign-in and leaves your message where it was.
 
 **Add a project** and **Connect something else** go on from there. **Change
 default** is a third link, shown only once Station has recorded a default for new

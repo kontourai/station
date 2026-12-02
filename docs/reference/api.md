@@ -7821,10 +7821,85 @@ selected profile. `status: unavailable` reports persistence failure without
 making the live limits unreadable. Full metadata and identity remain live only.
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
-an existing saved profile and `engine:login` or a verified operator. No default
-account login is admitted. POST `{}` starts the observed provider-owned login;
-POST `{code}` relays a Claude browser code to its CLI stdin. GET projects status;
-DELETE cancels. The server checks current authority before private work and
+`engine:login`, a verified operator, or, for the default account only, the person
+at the host (a saved profile is refused for the person at the host in the
+handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
+program Station resolves for the engine, under Station's own scrubbed
+environment plus the credential namespace Station derives (the engine's own
+default home, or Station's app home when the connection uses it). A connection's
+saved environment overlay is never an input, and a connection that keeps a
+config home of its own, or that moves the credential store with
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
+`outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
+`terminalSignIn: false`, `signInUnavailable: own-folder` and no namespace; a connection whose launch
+authenticates with something other than the engine's CLI login: a saved **Connect
+through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
+`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential)
+is marked the same way but with `signInUnavailable: connect-through` (a saved proxy) or
+`connection-key` (an explicit credential). That launch credential is decided first:
+a connection that also keeps a config home of its own says `connect-through` or
+`connection-key`, because the launch would not use that home's login, and
+`own-folder` is only for a launch that would. The config home keeps its restriction
+either way: its login state is not read and no sign-in starts there.
+`OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
+Station launches ignores both and still requires the stored login, so they leave
+the default account sign-in available. The default account's own login state is still read there. A default
+account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account's status with the same resolver (never the connection's saved
+environment overlay), so a connection with a config home of its own answers
+`unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also
+carries `allowed.signIn`, the answer the login routes themselves give this caller
+for the default account, and on each account `signInAllowed`, that account's own
+answer (the default account and a saved profile are admitted by different
+checks), `terminalSignIn`, on the default account that Station does not sign in from
+here `signInUnavailable` (`own-folder`, `connect-through` or `connection-key`: why,
+from the same derivation as the refused start's reason), and on the default account `namespace`, an opaque name
+for the credential namespace it signs in under, which changes when the connection
+is switched to another. Without the query the response is exactly the account
+shape that existed before these fields, so a client that parses it strictly is not
+broken by them. For a saved profile (`?profileRef=`), POST `{}` starts the
+observed provider-owned login and DELETE without an id cancels it. For the
+default account, POST `{attemptId, namespace}` starts it as one attempt
+(`attemptId`: 8 to 64 characters of `A-Za-z0-9_-`; `namespace`: the one the
+accounts read showed). The server compares that namespace with the current one,
+inside the connection's critical section and before it reserves the attempt or
+spawns anything, and refuses a different one with 409 and
+`code: "sign_in_namespace_changed"`. The attempt is pinned to the target it
+started on: connection, account, engine and credential namespace. Every later
+step that names the id (`GET ...?attemptId=`, POST `{code, attemptId}`,
+`DELETE ...?attemptId=`) goes to that pinned target and that attempt's own login,
+even if the connection was edited since, and answers `attempt: yours | other |
+none`: a login somebody else started on the same account is `other`, shown as
+running and never adopted. A cancel by id is effective even before the start has
+registered anything: a cancelled id never starts a process and never stops another
+attempt. The default account is only ever acted on as one named attempt: a start,
+a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
+its own no-id flow, since its folder belongs to it alone). The caller's authority
+and the target are validated before a cancellation id is remembered, and a
+cancellation recorded before any pin exists is scoped to the namespace the caller
+was authorized for, so it never cancels the same id somewhere else, and cancelling
+one id in a second namespace keeps the first's record. A request that
+names a saved account (`profileRef`) does not reach the default account's
+attempt, and the pin is read again after the target is resolved. Every by-id
+lookup in a manager is constrained to the pinned namespace and connection, so an
+id never reaches a login elsewhere. A write that
+changes the credential namespace (`useAppHome`, `configHome`, or the same selector
+saved as `CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in
+the env map) needs sign-in authority (403 otherwise) and is refused (409) while a
+login for that connection is running or still starting. It is the same guard for
+both write entries, `PUT /api/connections/:id` and `POST /api/connections` naming
+an existing engine registration, and both run in the connection's critical section
+with the sign-in start, so a write admitted before a start cannot commit during the
+start's capability probe. `POST /api/connections` is create-only: an engine
+connection is adapter-owned and cannot be created, so it is refused (409) rather
+than updated through that route.
+POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
+a default account's code with no live attempt of its own is refused (409). GET
+without an id projects the account's status; DELETE without an id cancels the
+account's login. A login is identified by its engine and canonical credential
+namespace. The server checks current authority before private work and
 publication. Credentials and private CLI output are never returned. Refused
 starts return a safe reason, with Codex outcomes when available.
 

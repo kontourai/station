@@ -59,6 +59,7 @@ import {
   registerSkillRegistryProvider,
 } from '../../providers/registries/registry.js';
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
@@ -936,6 +937,15 @@ export async function initializeRuntime(
     // `resolveSessionAgent` above, applies to every provider — not gated by
     // `sessionDeliveryChannels`/`ENGINE_CAPABILITY_MATRICES`.
     loadAgentExecutionConfig: composeAgentExecutionConfigLoader(configLoader),
+    // What a session on an engine connection would be given, from the same
+    // saved settings its environment is built from: the active saved account
+    // (the registry the resolver reads) and, for the default account, the
+    // namespace it runs in. Read per call, never captured.
+    readCredentialSelection: async (connectionId) =>
+      selectCredentialFromSettings(
+        connectionId,
+        (await configLoader.loadAppConfig()).agentConnections?.[connectionId],
+      ),
     monitoringEmitter,
     // archive#4080: the interrupted-turn consumer's ONLY use of this
     // map is the narrow `InterruptedTurnMemoryAdapter` seam — see

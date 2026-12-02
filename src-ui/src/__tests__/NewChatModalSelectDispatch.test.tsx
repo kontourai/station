@@ -42,7 +42,15 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
@@ -131,6 +139,36 @@ const selectionModelState = {
   loading: false,
   refreshSetup: undefined as (() => Promise<void>) | undefined,
 };
+
+// What the engine's accounts read answers when a start held for a sign-in
+// checks the account at the last moment.
+const accountRead = vi.hoisted(() => ({
+  activeProfileRef: null as string | null,
+  authState: 'authenticated',
+  namespace: 'ns-1' as string | undefined,
+  fails: false,
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchEngineAccounts: async () => {
+    if (accountRead.fails) throw new Error('unavailable');
+    return {
+      engine: 'codex',
+      activeProfileRef: accountRead.activeProfileRef,
+      accounts: [
+        {
+          ref: null,
+          label: 'Default account',
+          authState: accountRead.authState,
+          login: 'device-code',
+          ...(accountRead.namespace !== undefined
+            ? { namespace: accountRead.namespace }
+            : {}),
+        },
+      ],
+    };
+  },
+}));
 
 // Undefined except where a test needs the task launcher's authority scope.
 const hostScope = vi.hoisted(() => ({
@@ -1751,6 +1789,181 @@ describe('the start composer in the dock', () => {
       expect(
         screen.getByText(/The Agent you chose is not ready here/),
       ).toBeTruthy();
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a start held for a sign-in is bound to what the person signed in to', () => {
+    const SCOPE = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    const BINDING = {
+      stationKey: JSON.stringify([SCOPE.apiBase, SCOPE.authorityKey]),
+      station: 'current',
+      connectionId: 'codex',
+      agentSlug: 'codex-agent',
+      account: 'default' as const,
+      namespace: 'ns-1',
+    };
+    beforeEach(() => {
+      Object.assign(accountRead, {
+        activeProfileRef: null,
+        authState: 'authenticated',
+        namespace: 'ns-1',
+        fails: false,
+      });
+    });
+    const bound = (
+      binding: Partial<typeof BINDING> | undefined = {},
+      extra: Partial<ComponentProps<typeof NewChatModal>> = {},
+    ) => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(vi.fn(), {
+        startWithDefault: true,
+        initialPrompt: 'From Home',
+        startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+        startBinding: { ...BINDING, ...binding },
+        onBoundStart,
+        ...extra,
+      });
+      return { onSelect, onBoundStart };
+    };
+
+    test('a binding that still holds starts the chat once and leaves the verdict to its first send', async () => {
+      const { onSelect, onBoundStart } = bound();
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
+      // The chat is open, but Station has not admitted its first send: the
+      // dock reports the start accepted only once it has.
+      expect(onBoundStart).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [
+        'the Agent now runs on another connection',
+        { connectionId: 'another-connection' },
+        /runs on a different connection/,
+      ],
+      [
+        'the page is connected to another Station',
+        {
+          stationKey: JSON.stringify([SCOPE.apiBase, 'authority-b']),
+        },
+        /different Station than the one you signed in on/,
+      ],
+      [
+        'the message would run on another Station',
+        { station: 'env-elsewhere' },
+        /would now run on a different Station/,
+      ],
+      [
+        'the start names another Agent',
+        { agentSlug: 'assistant' },
+        /not the one this would start/,
+      ],
+    ])(
+      'nothing starts and the message is kept when %s after Home handed off',
+      async (_what, change, sentence) => {
+        const { onSelect, onBoundStart } = bound(change);
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(screen.getByText(/Your message was not sent/)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test.each([
+      [
+        'a saved profile became the one chats run on after Home read the account',
+        () => {
+          accountRead.activeProfileRef = 'work';
+        },
+        /run on a saved account/,
+      ],
+      [
+        'the engine now keeps its sign-in in another credential namespace',
+        () => {
+          accountRead.namespace = 'ns-2';
+        },
+        /keeps its sign-in somewhere other than where you signed in/,
+      ],
+      [
+        'the default account is no longer signed in',
+        () => {
+          accountRead.authState = 'unauthenticated';
+        },
+        /could not confirm the sign-in/,
+      ],
+      [
+        'the read cannot say',
+        () => {
+          accountRead.fails = true;
+        },
+        /could not confirm the sign-in/,
+      ],
+    ])(
+      'the account is read at the final start: %s, so nothing is sent and the message is kept',
+      async (_what, change, sentence) => {
+        change();
+        const { onSelect, onBoundStart } = bound();
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test('a start the dock does not accept is not reported as verified', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(
+        vi.fn(async () => {
+          throw new Error('the chat could not open');
+        }),
+        {
+          startWithDefault: true,
+          initialPrompt: 'From Home',
+          startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+          startBinding: BINDING,
+          onBoundStart,
+        },
+      );
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused'),
+      );
+    });
+
+    test('a binding that did not parse starts nothing and keeps the message', async () => {
+      const { onSelect } = bound(undefined, {
+        startBinding: undefined,
+        startBindingInvalid: true,
+      });
+      expect(await screen.findByText(/Your message was not sent/)).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    test('a start the dock already refused when it took the request shows the message and says why', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'From Home',
+        startRefusal: 'this page is connected to a different Station',
+      });
+      expect(
+        await screen.findByText(
+          /this page is connected to a different Station/,
+        ),
+      ).toBeTruthy();
+      expect(message().value).toBe('From Home');
       expect(onSelect).not.toHaveBeenCalled();
     });
   });

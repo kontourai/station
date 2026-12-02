@@ -23,6 +23,7 @@ import {
 } from 'vitest';
 import { scenarios as deliveryScenarios } from '../../../scripts/engine-delivery-probes.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import { withSessionToolRestriction } from '../../services/orchestration/session-tool-restriction.js';
@@ -168,6 +169,7 @@ import {
   resolveSpawnableClaudeExecutable,
 } from '../adapters/claude-adapter.js';
 import { claudeRequestDisplayText } from '../adapters/claude-adapter-events.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
 import { createCredentialProfileAppHomeEnvResolver } from '../app-home/credential-profile-env.js';
 import { credentialProfileAppHomeDir } from '../app-home/credential-profile-registry.js';
 import {
@@ -11856,6 +11858,215 @@ echo '{"loggedIn":true}'
       ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);
       expect(mockQuery).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a start that was shown an account is judged where the credential is selected', () => {
+    const makeTempDir = trackTempDirs();
+    type Settings = {
+      credentialRecovery?: unknown;
+      config?: Record<string, unknown>;
+    };
+
+    function adapterOn(
+      current: { settings: Settings },
+      extra: Partial<ConstructorParameters<typeof ClaudeAdapter>[0]> = {},
+    ) {
+      return new ClaudeAdapter({
+        getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
+          engine: 'claude',
+          homeDir: makeTempDir('station-claude-expectation-'),
+          loadConnectionSettings: async () => current.settings,
+          selectCredential: (settings) =>
+            selectCredentialFromSettings('claude', settings),
+        }),
+        ...extra,
+      });
+    }
+
+    const shownDefault = (settings: Settings) => ({
+      profileRef: null,
+      namespace: selectCredentialFromSettings('claude', settings).namespace,
+    });
+
+    test('a start whose selection still matches launches', async () => {
+      const current = { settings: {} as Settings };
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current);
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-held',
+        cwd: '/workspace/project',
+        expectedCredential: shownDefault(current.settings),
+      });
+
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('settings that change after admission and before the provider start are refused, and nothing launches', async () => {
+      const current = { settings: {} as Settings };
+      const adapter = adapterOn(current);
+      // What admission was shown, read before anything below changes.
+      const expectedCredential = shownDefault(current.settings);
+      mockQuery.mockClear();
+      // A saved account becomes the one sessions run on in between.
+      current.settings = {
+        credentialRecovery: {
+          profiles: [{ ref: 'work' }],
+          activeProfileRef: 'work',
+        },
+      };
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-account-moved',
+          cwd: '/workspace/project',
+          expectedCredential,
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['a config home of its own', { configHome: '/elsewhere/claude' }],
+      [
+        'a secure-storage override',
+        { env: { claude_securestorage_config_dir: '/elsewhere/store' } },
+      ],
+    ])(
+      'a default account whose connection gains %s after admission is refused, and nothing launches',
+      async (_name, config) => {
+        const current = { settings: {} as Settings };
+        const adapter = adapterOn(current);
+        const expectedCredential = shownDefault(current.settings);
+        mockQuery.mockClear();
+        current.settings = { config };
+
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-expect-namespace-moved',
+            cwd: '/workspace/project',
+            expectedCredential,
+          }),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+        expect(mockQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    test('the Agent’s own saved account wins over the active one, and a start expecting it launches', async () => {
+      const current = {
+        settings: {
+          credentialRecovery: {
+            profiles: [{ ref: 'work' }, { ref: 'other' }],
+            activeProfileRef: 'other',
+          },
+        } as Settings,
+      };
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current);
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-pinned',
+        cwd: '/workspace/project',
+        credentialProfileRef: 'work',
+        expectedCredential: { profileRef: 'work' },
+      });
+
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('the connection launch environment is built from a second read, and judges the same expectation', async () => {
+      const current = { settings: {} as Settings };
+      const guards: unknown[] = [];
+      const expectedCredential = shownDefault(current.settings);
+      const adapter = adapterOn(current, {
+        getConnectionLaunch: async (guard) => {
+          guards.push(guard);
+          // The settings changed between the two reads.
+          throw new CredentialSelectionChangedError('other-account');
+        },
+      });
+      mockQuery.mockClear();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-launch-read',
+          cwd: '/workspace/project',
+          expectedCredential,
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(guards).toEqual([{ expectedCredential }]);
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test('an ordinary start asks the connection launch for no guard and is unchanged', async () => {
+      const current = { settings: {} as Settings };
+      const getConnectionLaunch = vi.fn(async () => ({
+        env: undefined,
+        args: [],
+      }));
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current, { getConnectionLaunch });
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-none',
+        cwd: '/workspace/project',
+      });
+
+      expect(getConnectionLaunch).toHaveBeenCalledWith(undefined);
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('an engine with nothing that can check the expectation refuses rather than launching unchecked', async () => {
+      mockQuery.mockClear();
+      const adapter = new ClaudeAdapter();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-unverifiable',
+          cwd: '/workspace/project',
+          expectedCredential: { profileRef: null },
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test('a settings read that fails is refused for a start that was shown an account, not degraded to the global one', async () => {
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
+          engine: 'claude',
+          homeDir: makeTempDir('station-claude-expectation-'),
+          loadConnectionSettings: async () => {
+            throw new Error('settings unavailable');
+          },
+          selectCredential: (settings) =>
+            selectCredentialFromSettings('claude', settings),
+        }),
+      });
+      mockQuery.mockClear();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-unreadable',
+          cwd: '/workspace/project',
+          expectedCredential: { profileRef: null },
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
     });
   });
 

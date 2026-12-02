@@ -14,8 +14,6 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
-import { Dialog } from '../Dialog';
-import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
   NewChatDefaultChooser,
@@ -26,6 +24,8 @@ import {
 import { StatusPill } from '../StatusPill';
 import { ErrorState, SkeletonList } from '../state';
 import { Tag } from '../Tag';
+import { installedButNoneSignedIn } from './first-run-sign-in';
+import { useFirstRunStart } from './first-run-start';
 import {
   buildFoundEngines,
   type FoundEngine,
@@ -93,16 +93,17 @@ function AllowanceLeft({
 
 function FoundEngineRow({
   row,
-  hostName,
   isDefault,
   onSignIn,
+  onUse,
   onAdd,
   adding,
 }: {
   row: FoundEngine;
-  hostName: string;
   isDefault: boolean;
   onSignIn: () => void;
+  /** Start with this engine though Station cannot check its sign-in; absent when something verified runs. */
+  onUse?: () => void;
   onAdd: () => void;
   adding: boolean;
 }) {
@@ -122,21 +123,26 @@ function FoundEngineRow({
         ) : row.detail ? (
           <p className="home-found__detail">{row.detail}</p>
         ) : null}
-        {row.signInCommand && (
-          <p className="home-found__detail">
-            To sign in, run <code>{row.signInCommand}</code> on {hostName}.
-          </p>
-        )}
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
           <StatusPill tone="positive">Signed in</StatusPill>
         )}
-        {row.step === 'sign-in-not-checked' && (
-          <StatusPill tone="neutral">Sign-in not checked</StatusPill>
-        )}
+        {row.step === 'sign-in-not-checked' &&
+          (onUse ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onUse}
+              aria-label={`Use ${row.name}`}
+            >
+              Use {row.name}
+            </Button>
+          ) : (
+            <StatusPill tone="neutral">Sign-in not checked</StatusPill>
+          ))}
         {row.step === 'off' && <StatusPill tone="neutral">Off</StatusPill>}
-        {row.step === 'sign-in-needed' && row.signInSheet && (
+        {row.step === 'sign-in-needed' && row.signIn && (
           <Button
             size="sm"
             onClick={onSignIn}
@@ -177,7 +183,7 @@ export function FoundEngines({
   const config = useConfig();
   const agents = useAgents();
   const add = useConnectAndMaterializeEngineMutation();
-  const [signingIn, setSigningIn] = useState<FoundEngine | null>(null);
+  const firstRun = useFirstRunStart();
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const choice = useNewChatDefaultChoices();
@@ -241,9 +247,15 @@ export function FoundEngines({
             <FoundEngineRow
               key={`${row.step === 'add' ? 'add' : 'connection'}:${row.id}`}
               row={row}
-              hostName={found.hostName}
               isDefault={row.step !== 'add' && row.id === defaultConnectionId}
-              onSignIn={() => setSigningIn(row)}
+              onSignIn={() => firstRun?.signIn(row)}
+              // With nothing verified signed in, an engine Station cannot check
+              // is offered as a way to start; otherwise the pill says so.
+              onUse={
+                firstRun && installedButNoneSignedIn(rows)
+                  ? () => firstRun.chooseEngine(row)
+                  : undefined
+              }
               adding={addingId === row.id}
               onAdd={() => {
                 if (!row.registryEntryId || addingId) return;
@@ -295,21 +307,6 @@ export function FoundEngines({
             restoreFocusTo={changeDefault}
           />
         </div>
-      )}
-      {signingIn && (
-        <Dialog
-          title={`Sign in to ${signingIn.name}`}
-          closeLabel={`Close sign in to ${signingIn.name}`}
-          onClose={() => setSigningIn(null)}
-        >
-          <EngineSignInPanel
-            connectionId={signingIn.id}
-            onSignedIn={() => {
-              found.refetch();
-              setSigningIn(null);
-            }}
-          />
-        </Dialog>
       )}
     </section>
   );

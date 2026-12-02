@@ -183,6 +183,8 @@ import { runMuseMcpList } from '../../providers/adapters/muse-mcp-status.js';
 import { runMuseSchemaCommand } from '../../providers/adapters/muse-serve-schema.js';
 import { OllamaAdapter } from '../../providers/adapters/ollama-adapter.js';
 import {
+  assertSettingsCredentialExpectation,
+  type ConnectionLaunchGuard,
   type CredentialProfileAppHomeEnvOptions,
   configuredEngineHomes,
   createCredentialProfileAppHomeEnvPeek,
@@ -192,6 +194,7 @@ import {
 import { normalizeCredentialProfileRegistry } from '../../providers/app-home/credential-profile-registry.js';
 import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { disposeRetainedPreparedPluginProviders } from '../../providers/registries/registry.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { BuildProvenanceSnapshot } from '../../routes/system/build-provenance.js';
 import { createStationConfinementPreflight } from '../../security/confinement/confinement-preflight.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
@@ -961,9 +964,22 @@ export class StationRuntime {
       (await this.configLoader.loadAppConfig()).agentConnections?.claude,
     warn: (message) =>
       (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('claude', settings),
   };
-  private readonly claudeConnectionLaunch = async () => {
+  private readonly claudeConnectionLaunch = async (
+    guard?: ConnectionLaunchGuard,
+  ) => {
     const config = await this.configLoader.loadAppConfig();
+    // The launch environment is built from this read, so a start that was
+    // shown an account is judged against it as well.
+    if (guard)
+      assertSettingsCredentialExpectation(
+        this.claudeAppHomeSettings,
+        config.agentConnections?.claude,
+        guard.credentialProfileRef,
+        guard.expectedCredential,
+      );
     return engineProxyLaunch(
       'claude',
       config.agentConnections?.claude?.config,
@@ -1085,6 +1101,15 @@ export class StationRuntime {
         details,
       ),
   });
+  private readonly codexAppHomeSettings: CredentialProfileAppHomeEnvOptions = {
+    engine: 'codex',
+    loadConnectionSettings: async () =>
+      (await this.configLoader.loadAppConfig()).agentConnections?.codex,
+    warn: (message) =>
+      (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('codex', settings),
+  };
   private codexAdapter = new CodexAdapter({
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
@@ -1143,20 +1168,22 @@ export class StationRuntime {
     // getAppHomeEnv closure above; codex has no `getProvideSkills` analog
     // (skills stay claude/workspace-channel only this wave). As above,
     // selected-profile failures block the spawn instead of falling back.
-    getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
-      engine: 'codex',
-      loadConnectionSettings: async () =>
-        (await this.configLoader.loadAppConfig()).agentConnections?.codex,
-      warn: (message) =>
-        (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(
-          message,
-        ),
-    }),
+    getAppHomeEnv: createCredentialProfileAppHomeEnvResolver(
+      this.codexAppHomeSettings,
+    ),
     // station#2072: codex counterpart of claudeAdapter's getConnectionEnv
     // closure above — same sanitization, same lazy capture, `CODEX_HOME`
     // as the config-home key.
-    getConnectionLaunch: async () => {
+    getConnectionLaunch: async (guard) => {
       const config = await this.configLoader.loadAppConfig();
+      // As the Claude launch above: judged against the read it is built from.
+      if (guard)
+        assertSettingsCredentialExpectation(
+          this.codexAppHomeSettings,
+          config.agentConnections?.codex,
+          guard.credentialProfileRef,
+          guard.expectedCredential,
+        );
       return engineProxyLaunch(
         'codex',
         config.agentConnections?.codex?.config,
@@ -1238,6 +1265,8 @@ export class StationRuntime {
       (await this.configLoader.loadAppConfig()).agentConnections?.muse,
     warn: (message) =>
       (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('muse', settings),
   };
   private museAdapter = new MuseAdapter({
     // A host on a schema fingerprint nobody verified is checked against its

@@ -148,18 +148,23 @@ describe('buildFoundEngines', () => {
     });
   });
 
-  test('a sign-in sheet is offered only where the sign-in routes serve the engine', () => {
+  test('Claude Code and Codex are signed in by Station through their own commands; other engines through their sign-in panel', () => {
     const [claude] = rows([SIGNED_OUT_CLAUDE]);
     const [goose] = rows([SIGNED_OUT_ACP]);
-    // Claude Code and Codex are native adapters: no sheet for their default
-    // account, so the row gives the engine's own command instead.
-    expect(claude.signInSheet).toBeUndefined();
-    expect(claude.signInCommand).toBe('claude auth login');
-    expect(goose).toMatchObject({ step: 'sign-in-needed', signInSheet: true });
-    expect(goose.signInCommand).toBeUndefined();
+    // Native adapters: Station signs in the default account, and the engine's
+    // own command is how a person does it by hand.
+    expect(claude.signIn).toEqual({
+      kind: 'account',
+      command: 'claude auth login',
+    });
+    // An engine reached as a local command has the panel Customize › Engines uses.
+    expect(goose).toMatchObject({
+      step: 'sign-in-needed',
+      signIn: { kind: 'panel' },
+    });
   });
 
-  test('Codex gives its own sign-in command', () => {
+  test('Codex signs in with its own command', () => {
     const [codex] = rows([
       connection({
         id: 'codex',
@@ -171,7 +176,7 @@ describe('buildFoundEngines', () => {
         ],
       }),
     ]);
-    expect(codex.signInCommand).toBe('codex login');
+    expect(codex.signIn).toEqual({ kind: 'account', command: 'codex login' });
   });
 
   test('only Claude Code and Codex read Signed in: another verified engine is ready, with no pill', () => {

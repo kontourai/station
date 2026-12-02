@@ -6,6 +6,7 @@ import {
 import { CONFINEMENT_REFUSAL_CODES } from './execution-confinement.js';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from './execution-target.js';
 import { AUTH_RATE_LIMITED_ERROR_CODE } from './http.js';
@@ -275,6 +276,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]: 'input_unsupported',
   [CLIENT_PROTOCOL_INVALID_ERROR_CODE]: 'input_unsupported',
   [EXECUTION_ENGINE_CHANGED_CODE]: 'conflict',
+  [EXECUTION_CREDENTIAL_CHANGED_CODE]: 'conflict',
   [AUTH_RATE_LIMITED_ERROR_CODE]: 'rate_limited',
   [APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE]: 'permission_denied',
   [FOREGROUND_MESSAGE_INDETERMINATE_CODE]: 'indeterminate',

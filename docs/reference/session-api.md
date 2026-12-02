@@ -702,7 +702,7 @@ DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
 or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
 own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
-`execution_engine_changed`, `provider_session_start_failed`,
+`execution_engine_changed`, `execution_credential_changed`, `provider_session_start_failed`,
 `model_not_advertised`, `continuation_workspace_unbound`,
 `continuation_workspace_direct_mismatch`,
 `continuation_workspace_project_context_missing`,
@@ -840,7 +840,44 @@ the message names the two engines. Absent, no expectation is stated. The fields
 are strict: nothing beside `kind` (and `connectionId` for a connection) is
 accepted, so it cannot carry an endpoint or credential.
 
-The Station UI states it only on a chat's first send, only to this Station
+### State the account you signed in to
+
+A client that has just had a person sign an engine in, and starts their message on
+it, states the credential selection it was shown as a second precondition:
+
+```json
+{ "expectedCredential": { "profileRef": null, "namespace": "<opaque name>" } }
+```
+
+`profileRef` is the saved account (`null` is the engine's default account) and
+`namespace` the opaque name the accounts read gave the default account's
+credential namespace. It never selects. The target Station resolves the credential
+selection itself, from the Agent's own pin and the connection's saved settings, at
+the point it prepares the engine, and when that is another account (a saved account
+became the active one, the Agent selects one, the namespace moved), or cannot be
+read, the request is refused with `409` and `code: "execution_credential_changed"`
+before anything is started. It is judged twice, from two reads: when the target is
+resolved, and again where the engine's adapter selects its credential and builds its
+launch environment, against the very settings the spawn is built from, so a change
+made between the two refuses the start before a process is created. The Agent's own
+saved account wins over the connection's active one, as it does when a session
+starts. A default-account expectation also holds only while the launch still
+authenticates with the engine's CLI login: a Connect through proxy key or an explicit
+credential selected after the sign-in was shown refuses the start with the same code.
+The refusal's message is one plain sentence for its reason (a saved proxy, the
+connection's custom settings, the Agent's saved account, another active account, a
+moved namespace, or a selection that could not be read); it names no Agent, account or
+path and says once that nothing was sent. The fields are strict (nothing beside `profileRef` and
+`namespace`), so it carries no path and no secret. A Station that predates the field
+ignores it, so a caller that needs the guarantee must know its receiver's version;
+one that cannot check it refuses rather than run on an unverified selection. The
+Station UI states it only on the first send of a chat started from "Sign in and
+start".
+
+The Station UI keeps what a first send was shown (the engine and the account) in
+its durable outbox row, and a replay of that row after the app lost its answer
+states them again unchanged, so a replay never runs on an engine or account the
+person was not shown. The Station UI states `expectedEngine` only on a chat's first send, only to this Station
 (an explicit current Environment, not a Project's default Environment), and
 only when its Agent catalog snapshot is settled; it re-reads the catalog and
 asks the user to look again after a refusal. A receiver from before this field

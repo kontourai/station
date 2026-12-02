@@ -43,7 +43,13 @@ export interface ModelConnectionMutationInput {
 
 export interface AgentConnectionMutationInput {
   connection: AgentConnectionView;
-  isNew?: boolean;
+  /**
+   * An engine connection is adapter-owned, so it is never created from here:
+   * the save is always a PUT of the existing registration. `POST
+   * /api/connections` is create-only and refuses an engine connection with
+   * 409, so this input no longer offers it.
+   */
+  isNew?: false;
 }
 
 export class ConnectionModelSelectionError extends Error {
@@ -641,14 +647,12 @@ export function useSaveAgentConnectionMutation(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ connection, isNew }: AgentConnectionMutationInput) => {
+    mutationFn: async ({ connection }: AgentConnectionMutationInput) => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
-        isNew
-          ? `${apiBase}/api/connections`
-          : `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
+        `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
         {
-          method: isNew ? 'POST' : 'PUT',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
         },

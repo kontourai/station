@@ -90,10 +90,8 @@ import {
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../adapter-shape.js';
-import {
-  CredentialProfileEnvironmentError,
-  type ResolvedAppHome,
-} from '../app-home/app-home-profiles.js';
+import { type ResolvedAppHome } from '../app-home/app-home-profiles.js';
+import { resolveAppHomeEnvForStart } from '../app-home/credential-profile-env.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
   buildCliRuntimePrerequisites,
@@ -222,6 +220,7 @@ export interface MuseAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   /**
    * #1942: the same env, resolved WITHOUT creating anything
@@ -1620,22 +1619,19 @@ export class MuseAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      this.options.logger?.warn?.(
-        'Muse app-home profile lookup failed; continuing with the global Muse config.',
-        { reason: errorMessage(error) },
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        this.options.logger?.warn?.(
+          'Muse app-home profile lookup failed; continuing with the global Muse config.',
+          { reason: errorMessage(error) },
+        );
+      },
+    );
   }
 
   /**
@@ -1727,7 +1723,10 @@ export class MuseAdapter implements ProviderAdapterShape {
     // anything is spawned. A selected profile that cannot be prepared refuses
     // the start (see `resolveAppHomeEnv`).
     const appHomeEnv = (
-      await this.resolveAppHomeEnv(input.credentialProfileRef)
+      await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      )
     )?.env;
     // chat-host-images: prepared once, here; the serve host and every exec
     // turn get this one folder, and none is created later in the session.
