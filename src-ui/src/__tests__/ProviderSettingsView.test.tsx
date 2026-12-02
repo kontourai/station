@@ -80,6 +80,20 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountUsageQuery: () => ({ data: undefined, isLoading: false }),
 }));
 
+// This view's list is exercised in ProvidersPage.test.tsx; here the
+// subscriptions need no account reads.
+vi.mock('../views/providers/useSubscriptionProviders', async () => {
+  const rows = await import('../views/providers/provider-rows');
+  return {
+    useSubscriptionProviders: (
+      engines: Parameters<typeof rows.subscriptionProviders>[0],
+      models: Parameters<typeof rows.subscriptionProviders>[1],
+    ) => ({
+      providers: rows.subscriptionProviders(engines, models),
+      pending: false,
+    }),
+  };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
