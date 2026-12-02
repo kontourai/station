@@ -1,15 +1,10 @@
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
-import {
-  parseResourceDetailPath,
-  resourceDetailPath,
-} from '../components/resource-hub/resource-detail-route';
 import type { DeveloperTab, NavigationView } from '../types';
 import {
   COMPUTERS_PATH,
   CONNECTION_SECTIONS,
   canonicalConnectionPath,
-  ENGINE_DETAIL_TABS,
 } from '../views/connections-hub/connection-sections';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
@@ -413,18 +408,23 @@ export function resolveViewFromPath(
     if (providerId) return { type: 'connections-engine-new', providerId };
   }
   if (path.startsWith('/customize/engines/')) {
-    const detail = parseResourceDetailPath(
-      path,
-      '/customize/engines',
-      ENGINE_DETAIL_TABS,
-    );
-    if (detail && 'notFound' in detail) return { type: 'not-found', path };
-    if (detail) {
-      return {
-        type: 'connections-engine-edit',
-        id: detail.id,
-        ...(detail.tab ? { tab: detail.tab } : {}),
-      };
+    // One segment after the list is an engine's page. A further segment is
+    // not a page: the engine page has no tabs, and the addresses that named
+    // them used to fall back to it silently.
+    const [rawId, ...extra] = path
+      .slice('/customize/engines/'.length)
+      .replace(/\/$/, '')
+      .split('/');
+    if (rawId) {
+      if (extra.length > 0) return { type: 'not-found', path };
+      try {
+        return {
+          type: 'connections-engine-edit',
+          id: decodeURIComponent(rawId),
+        };
+      } catch {
+        return { type: 'not-found', path };
+      }
     }
   }
   if (path === '/customize/engines') {
@@ -647,7 +647,7 @@ export function getPathForView(view: NavigationView): string | null {
     case 'connections-engines':
       return '/customize/engines';
     case 'connections-engine-edit':
-      return resourceDetailPath('/customize/engines', view.id, view.tab);
+      return `/customize/engines/${encodeURIComponent(view.id)}`;
     case 'connections-engine-new':
       return `/customize/engines/new/${encodeURIComponent(view.providerId)}`;
     case 'connections-tools':
