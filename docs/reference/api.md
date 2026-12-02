@@ -3400,7 +3400,10 @@ returns 409.
 most two of each. The host applies the receipts with delivery held, then writes
 the preference, and puts every receipt back if a receipt is refused (409 with a
 `code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
-be written, so the choice and its receipts land together or not at all. It
+be written, so the choice and its receipts land together or not at all. The
+saved choice is confirmed as any saved choice is (the `telemetryConfirmation`
+query names `onboarding` or `cli`; otherwise it is recorded as `settings`),
+and a send rests on that confirmation, never on a recorded notice. It
 requires the operator in person or a credential holding `access:manage` (as raising
 a tier does) and refuses agent and plugin-pane principals, and it carries no other
 setting. While the choice is being applied, under one per-home lock, a journal that records the tier and every receipt before and after keeps the daily count and Full
