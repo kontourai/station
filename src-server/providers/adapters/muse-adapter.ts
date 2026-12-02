@@ -90,11 +90,7 @@ import {
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../adapter-shape.js';
-import {
-  CredentialProfileEnvironmentError,
-  type ResolvedAppHome,
-} from '../app-home/app-home-profiles.js';
-import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import { type ResolvedAppHome } from '../app-home/app-home-profiles.js';
 import { resolveAppHomeEnvForStart } from '../app-home/credential-profile-env.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
