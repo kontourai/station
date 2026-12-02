@@ -119,7 +119,7 @@ function parseTiers(value: unknown): PendingConsentTiers {
 
 function parseNotice(
   value: unknown,
-  publisher: unknown,
+  publisher: Publisher,
   where: string,
 ): TelemetryLiteNoticeReceipt {
   if (
@@ -129,7 +129,11 @@ function parseNotice(
     typeof value.shownAt !== 'string'
   )
     throw new TelemetryConsentJournalError(where);
-  return value as unknown as TelemetryLiteNoticeReceipt;
+  return {
+    publisher,
+    inventoryRevision: value.inventoryRevision,
+    shownAt: value.shownAt,
+  };
 }
 
 /**

@@ -153,6 +153,9 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/fs-windows-compat.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
+  // Real Node children prove the consent lock holds across processes: one
+  // short spawnSync probe and one held child released at the end of its test.
+  'src-server/routes/system/__tests__/telemetry-consent-atomic.routes.test.ts',
   'src-server/services/evidence/__tests__/task-code-review-module.test.ts',
   // Real launcher exit/stderr protocol with in-memory ChildProcess/streams
   // and substituted spawnOwnedChild; no child launch or wall-clock assertion.
