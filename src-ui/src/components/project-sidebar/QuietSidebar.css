@@ -1,5 +1,5 @@
-/* The quiet sidebar's footer (`quiet-sidebar` preview): labelled Customize and
-   Settings rows pinned to the bottom, the account control beside Settings. */
+/* The quiet sidebar's footer: labelled Customize and Settings rows pinned to
+   the bottom, the account control beside Settings. */
 .sidebar__footer--quiet {
   display: flex;
   flex-direction: column;

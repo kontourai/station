@@ -50,7 +50,6 @@ const state = vi.hoisted(() => ({
   tools: [] as unknown[] | undefined,
   knowledge: undefined as unknown,
   config: undefined as Record<string, unknown> | undefined,
-  quiet: false,
   record: vi.fn(),
   /** Hold the write's success until a test releases it. */
   holdRecord: false,
@@ -192,9 +191,6 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set<string>(),
-}));
-vi.mock('../components/project-sidebar/quietSidebarPreview', () => ({
-  useQuietSidebarPreview: () => state.quiet,
 }));
 vi.mock('../lib/newChatIntent', () => ({
   dispatchNewChatIntent: newChatIntent,
@@ -364,7 +360,6 @@ beforeEach(() => {
   state.tools = [];
   state.knowledge = undefined;
   state.config = undefined;
-  state.quiet = false;
   state.record.mockReset();
   state.holdRecord = false;
   state.releaseRecord = null;
@@ -553,11 +548,7 @@ describe('recorded readiness failures', () => {
       expect(markedCards()).not.toContain(quiet);
   });
 
-  test('says the sidebar dot clears only where that dot exists', () => {
-    const { unmount } = render(<CustomizeLanding />);
-    expect(screen.queryByText(/dot on Customize in the sidebar/)).toBeNull();
-    unmount();
-    state.quiet = true;
+  test('says the sidebar dot clears when the problems are fixed', () => {
     render(<CustomizeLanding />);
     expect(
       screen.getByText(

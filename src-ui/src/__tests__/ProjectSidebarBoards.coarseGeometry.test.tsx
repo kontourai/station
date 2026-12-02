@@ -124,14 +124,12 @@ describe.skipIf(!chromiumAvailable)(
           const launch = document.querySelector(
             '.sidebar__board-row-main .sidebar__project-btn',
           );
-          const add = document.querySelector('.sidebar__section-add');
-          if (!trigger || !menu || !sidebar || !launch || !add) {
+          if (!trigger || !menu || !sidebar || !launch) {
             throw new Error('the open Board row did not render');
           }
           const t = trigger.getBoundingClientRect();
           const m = menu.getBoundingClientRect();
           const launchBox = launch.getBoundingClientRect();
-          const addBox = add.getBoundingClientRect();
           return {
             coarse: matchMedia('(pointer: coarse)').matches,
             opacity: getComputedStyle(trigger).opacity,
@@ -142,7 +140,6 @@ describe.skipIf(!chromiumAvailable)(
               left: t.left,
             },
             launchRight: launchBox.right,
-            add: { width: addBox.width, height: addBox.height },
             menuTop: m.top,
             centerHitsTrigger:
               document
@@ -169,8 +166,6 @@ describe.skipIf(!chromiumAvailable)(
         expect(result.opacity).toBe('1');
         expect(result.trigger.width).toBeGreaterThanOrEqual(44);
         expect(result.trigger.height).toBeGreaterThanOrEqual(44);
-        expect(result.add.width).toBeGreaterThanOrEqual(44);
-        expect(result.add.height).toBeGreaterThanOrEqual(44);
         expect(result.launchRight).toBeLessThanOrEqual(result.trigger.left);
         expect(result.centerHitsTrigger).toBe(true);
       },

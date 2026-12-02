@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * The quiet sidebar's rows in the phone drawer, measured in a real engine
- * (`quiet-sidebar` preview, `navigation-11`): every row the drawer adds or
+ * (`navigation-11`): every row the drawer adds or
  * relabels (Automations, an app, Discover, Customize, Settings) and the
  * Updates and account controls beside Settings are at least 44px tall and
  * wide, and none overlaps the next.
@@ -15,6 +15,7 @@
 
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ContextType } from 'react';
 import {
@@ -70,6 +71,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
   useACPConnectionsQuery: () => ({ data: [] }),
   useACPConnectionRegistryQuery: () => ({ data: [] }),
+}));
+// The Customize signals the footer's dot reads ask for the host's request
+// authority, which exists only inside a connection.
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: '' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [], isLoading: false }),
@@ -141,8 +148,11 @@ function drawerMarkup(): string {
     navigate: () => {},
     activePath: '/',
   };
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const { container, unmount } = render(
-    <>
+    <QueryClientProvider client={queryClient}>
       <div className="sidebar__body">
         <QuietSidebarPart part="places" {...props} />
         <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
@@ -151,7 +161,7 @@ function drawerMarkup(): string {
         <QuietSidebarPart part="apps" {...props} />
       </div>
       <QuietSidebarPart part="footer" {...props} />
-    </>,
+    </QueryClientProvider>,
   );
   expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
   expect(

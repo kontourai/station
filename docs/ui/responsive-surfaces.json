@@ -192,7 +192,7 @@
     {
       "path": "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
       "strategy": "covered",
-      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx and ProjectSidebarFooter.test.tsx cover focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
+      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx covers focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
     },
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",

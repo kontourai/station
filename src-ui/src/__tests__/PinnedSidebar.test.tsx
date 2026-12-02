@@ -265,7 +265,6 @@ const engineInError = {
 };
 
 beforeEach(() => {
-  state.previews = [{ id: 'quiet-sidebar', enabled: true }];
   state.pathname = '/';
   state.engines = [];
   state.tools = [];
@@ -310,20 +309,6 @@ describe('pinned Customize items in the sidebar', () => {
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
-  });
-
-  test('also show with the quiet sidebar off, where a Pin must still do something', async () => {
-    state.previews = [{ id: 'quiet-sidebar', enabled: false }];
-    renderSidebar(['providers']);
-    const row = await screen.findByRole('button', { name: 'Providers' });
-    // Above the Projects list, as with the preview on.
-    expect(
-      row.compareDocumentPosition(
-        screen.getByRole('button', { name: 'Notes API' }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    // And it is the old sidebar: no quiet New chat row.
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
   test('add nothing when nothing is pinned, or when no person holds the preference', async () => {
@@ -555,20 +540,13 @@ describe('a pinned row’s menu is the floating shared menu', () => {
 });
 
 describe('exactly one sidebar row is current', () => {
-  test.each([
-    ['on', true],
-    ['off', false],
-  ])(
-    'on a pinned item’s page, the pinned row is current and Customize is not (quiet sidebar %s)',
-    async (_state, quiet) => {
-      state.previews = [{ id: 'quiet-sidebar', enabled: quiet }];
-      state.pathname = '/customize/providers';
-      renderSidebar(['providers', 'tools']);
-      await screen.findByRole('button', { name: 'Providers' });
-      await screen.findByRole('button', { name: 'Customize' });
-      expect(currentRows()).toEqual(['Providers']);
-    },
-  );
+  test('on a pinned item’s page, the pinned row is current and Customize is not', async () => {
+    state.pathname = '/customize/providers';
+    renderSidebar(['providers', 'tools']);
+    await screen.findByRole('button', { name: 'Providers' });
+    await screen.findByRole('button', { name: 'Customize' });
+    expect(currentRows()).toEqual(['Providers']);
+  });
 
   test.each([
     ['the landing', '/customize', ['providers']],

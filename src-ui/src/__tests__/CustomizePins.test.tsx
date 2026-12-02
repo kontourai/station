@@ -58,9 +58,6 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
 vi.mock('../hooks/useActiveChatSessions', () => ({
   useLaunchChat: () => vi.fn(),
 }));
-vi.mock('../components/project-sidebar/quietSidebarPreview', () => ({
-  useQuietSidebarPreview: () => false,
-}));
 vi.mock('../views/connections-hub/connection-section-signals', () => ({
   useConnectionSectionSignals: () => ({
     count: () => null,

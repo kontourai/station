@@ -52,9 +52,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../contexts/AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({ namespace: null }),
 }));
-vi.mock('../components/project-sidebar/quietSidebarPreview', () => ({
-  useQuietSidebarPreview: () => false,
-}));
 vi.mock('../views/connections-hub/connection-section-signals', () => ({
   useConnectionSectionSignals: () => ({
     count: () => null,
