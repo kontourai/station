@@ -205,6 +205,11 @@ there while no other Station can be chosen, because the note already names the
 computer. When the Agent shown is an engine that is installed but not signed in, on
 first-run Home, Start reads **Sign in and start**: it opens that engine's sign-in
 and sends the message, kept in the field meanwhile, once the engine can run, to the Station, connection and account that were asked for.
+When nothing is installed and nothing else can run chats, three engine cards
+stand above the composer and hold the page's heading, so the composer has none
+of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
+and says why beside itself ("Choose an engine above to start", tied to Start by
+`aria-describedby`); the text field stays editable and keeps what is typed.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. Compact Home drafts shorten the message box.
 

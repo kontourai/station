@@ -825,6 +825,27 @@ week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step.
 
+With nothing installed, Home asks for the one choice first, under **Pick what
+will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+engine**, with none picked for you. **Start** waits, and says so beside it:
+"Choose an engine above to start". The message you type stays in the field.
+**Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
+from the bottom edge on a phone) that shows the exact command Station will run
+on the computer it runs on; **Install** starts it, and **Close** or **Stop
+installation** leaves Home as it was. If the installer fails, the dialog says
+why and offers the next steps (for example **Get Node.js**, **Try again** or
+**Choose another engine**), with what the installer printed under them. When it
+finishes, Home looks for the engine again and shows it as a found engine, with
+its **Sign in** step. Only the Station operator, from the Station computer or one of their own paired
+devices, can start, watch or stop an install. On any other device the card shows
+the command to run on that computer, with **Copy command**, and no install
+button. **Station's own engine** needs nothing installed: **Connect a provider**
+opens the page for adding a provider, where a key goes in a secure field. Under
+the composer, **Already installed one? Check again** looks for the engines
+again, and **See every engine Station supports** opens Customize → Engines.
+Where a Station's own engine already runs chats, Home keeps its usual
+arrangement instead.
+
 With engines installed but none signed in, **Start** reads **Sign in and start**.
 It opens that engine's sign-in, keeps your message in the field while you sign
 in, and sends it on that engine once it can run. That engine also becomes the
