@@ -109,7 +109,11 @@ function configValue(raw: string): string {
   return text.trim();
 }
 
-/** The value of a `prefix=` line, last one wins as in npm. */
+/**
+ * The value of a top-level `prefix=` line, last one wins as in npm. A key
+ * after a `[section]` header belongs to that section, not to npm's settings,
+ * so nothing from the first header on counts.
+ */
 function prefixFromConfig(text: string | undefined): string | undefined {
   if (text === undefined) return undefined;
   let found: string | undefined;
@@ -117,6 +121,7 @@ function prefixFromConfig(text: string | undefined): string | undefined {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith(';') || trimmed.startsWith('#'))
       continue;
+    if (trimmed.startsWith('[')) break;
     const match = /^prefix\s*=\s*(.*)$/i.exec(trimmed);
     if (match) found = configValue(match[1]);
   }

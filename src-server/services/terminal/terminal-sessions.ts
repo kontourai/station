@@ -434,6 +434,12 @@ export class TerminalSessions<Principal> {
     ReturnType<typeof setTimeout>
   >();
   private stopping = new Map<string, Promise<void>>();
+  /**
+   * Launches whose process-tree termination ended in an error. The shell
+   * having exited does not show the tree is gone, so they stay active (and
+   * hold what they write to) until a later termination settles cleanly.
+   */
+  private unsettled = new Set<string>();
   private commands: Promise<unknown> = Promise.resolve();
   private persistence: Promise<void> = Promise.resolve();
   private readonly ready: Promise<void>;
@@ -961,8 +967,14 @@ export class TerminalSessions<Principal> {
         ...sessionView(record, false),
         // The process, not the record's status: a launch marked `failed`
         // (its output could not be written) can still be alive or still be
-        // ending, and what one of them writes to is not free until it exits.
-        active: this.live.has(record.terminalId),
+        // ending, and what one of them writes to is not free until it is
+        // gone. The shell exiting is not that: the tracked process tree is
+        // still being stopped while `stopping` holds the launch, and a
+        // termination that ended in an error has not shown it is gone.
+        active:
+          this.live.has(record.terminalId) ||
+          this.stopping.has(record.terminalId) ||
+          this.unsettled.has(record.terminalId),
       }));
   }
 
@@ -2043,9 +2055,17 @@ export class TerminalSessions<Principal> {
     if (pending) return pending;
     const session = this.live.get(id);
     if (!session) return Promise.resolve();
-    const task = this.terminate(session).finally(() =>
-      this.stopping.delete(id),
-    );
+    const task = this.terminate(session)
+      .then(
+        () => {
+          this.unsettled.delete(id);
+        },
+        (error: unknown) => {
+          this.unsettled.add(id);
+          throw error;
+        },
+      )
+      .finally(() => this.stopping.delete(id));
     this.stopping.set(id, task);
     return task;
   }

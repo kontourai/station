@@ -87,7 +87,12 @@ describe('feature preview routes', () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
     const { data } = (await (await app.request('/')).json()) as {
-      data: { id: string; enabled: boolean }[];
+      data: {
+        id: string;
+        enabled: boolean;
+        description?: string;
+        label?: string;
+      }[];
     };
     // The released client's own test for showing the installer and for
     // enabling the Station-tool read.
@@ -96,6 +101,14 @@ describe('feature preview routes', () => {
         preview.id === 'guided-engine-setup' && preview.enabled,
     );
     expect(offered).toBe(true);
+    // The words an older Settings page shows beside the entry.
+    expect(
+      data.find((preview) => preview.id === 'guided-engine-setup'),
+    ).toMatchObject({
+      label: 'Guided engine setup',
+      description:
+        'Now part of Station, so it stays on. Install, sign in and choose Station tools on each engine’s page.',
+    });
     // It has no bind in the registry, so it is not a choice anyone can change.
     const toggled = await app.request('/guided-engine-setup', {
       method: 'PUT',

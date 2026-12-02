@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import type { IPtyProcess } from '../../../domain/pty-adapter.js';
 import {
   clearAll,
   registerACPConnectionRegistryProvider,
@@ -32,7 +33,12 @@ import {
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
-import type { TerminalSessions } from '../../../services/terminal/terminal-sessions.js';
+import type { ShellHost } from '../../../services/terminal/shell-host.js';
+import {
+  ENGINE_INSTALL_PROJECT_ID,
+  TerminalSessions as RealTerminalSessions,
+  type TerminalSessions,
+} from '../../../services/terminal/terminal-sessions.js';
 import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
 
 const temp = trackTempDirs();
@@ -649,6 +655,133 @@ describe('npm installs run one at a time', () => {
     expect(
       (await post(app, 'codex', (await served(app, 'codex')).command)).status,
     ).toBe(200);
+  });
+});
+
+/**
+ * Through the real terminal service, with a shell that can exit while the
+ * termination of its process tree is still pending (a native PTY announces the
+ * shell's exit and cleans up the tree separately).
+ */
+describe('the npm slot through termination', () => {
+  class Tree implements IPtyProcess {
+    pid = 7000 + Math.floor(Math.random() * 1000);
+    private exits = new Set<
+      (event: { exitCode: number; signal: number | null }) => void
+    >();
+    release: () => void = () => undefined;
+    fail: (error: Error) => void = () => undefined;
+    private cleanup = new Promise<void>((resolve, reject) => {
+      this.release = resolve;
+      this.fail = reject;
+    });
+    write() {}
+    resize() {}
+    kill() {}
+    // The tree is stopped when this settles; the shell's own exit is separate.
+    terminate() {
+      return this.cleanup;
+    }
+    exitShell() {
+      for (const exit of [...this.exits]) exit({ exitCode: 0, signal: null });
+    }
+    onData() {
+      return () => undefined;
+    }
+    onExit(cb: (event: { exitCode: number; signal: number | null }) => void) {
+      this.exits.add(cb);
+      return () => this.exits.delete(cb);
+    }
+  }
+
+  const opened: RealTerminalSessions<Request>[] = [];
+  afterEach(async () => {
+    for (const sessions of opened.splice(0)) await sessions.dispose();
+  });
+
+  async function started() {
+    const trees: Tree[] = [];
+    const host: ShellHost = {
+      spawn: async () => {
+        const tree = new Tree();
+        trees.push(tree);
+        return tree;
+      },
+    };
+    const sessions = new RealTerminalSessions<Request>(home, host, {
+      authorize: () => true,
+      resolveRoot: async () => home,
+    });
+    opened.push(sessions);
+    const app = appFor('operator', sessions);
+    const first = await post(
+      app,
+      'fixture-npm',
+      (await served(app, 'fixture-npm')).command,
+    );
+    expect(first.status).toBe(200);
+    const terminalId = (await json(first)).data.terminal.terminalId as string;
+    return { app, sessions, trees, terminalId };
+  }
+  const scope = {
+    projectId: ENGINE_INSTALL_PROJECT_ID,
+    bindingKey: 'install:fixture-npm',
+  };
+  const codexCommand = async (app: Hono) =>
+    (await served(app, 'codex')).command as string;
+
+  test('stays busy after the shell exits until the process tree is confirmed gone', async () => {
+    const { app, sessions, trees, terminalId } = await started();
+    // Cleanup starts (as the deadline or a failed journal write starts it),
+    // outside the route's own queue.
+    const closing = sessions.closeInternal(scope, terminalId);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    trees[0].exitShell();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The shell is gone and the record says so; the tree is still being stopped.
+    expect(
+      (await sessions.list('operator', scope)).map((record) => record.status),
+    ).toEqual(['exited']);
+    const busy = await post(app, 'codex', await codexCommand(app));
+    expect(busy.status).toBe(409);
+    expect(await json(busy)).toMatchObject({ code: 'engine-install-busy' });
+    // The same engine's own binding is held too.
+    expect(
+      (
+        await post(
+          app,
+          'fixture-npm',
+          (
+            await served(app, 'fixture-npm')
+          ).command,
+        )
+      ).status,
+    ).toBe(409);
+    trees[0].release();
+    await closing;
+    expect(trees).toHaveLength(1);
+    expect((await post(app, 'codex', await codexCommand(app))).status).toBe(
+      200,
+    );
+    // The second installer's own tree goes too, so the service can shut down.
+    for (const tree of trees) {
+      tree.exitShell();
+      tree.release();
+    }
+  });
+
+  test('a cleanup that ended in an error does not release the slot', async () => {
+    const { app, sessions, trees, terminalId } = await started();
+    const closing = sessions
+      .closeInternal(scope, terminalId)
+      .catch(() => 'cleanup failed');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    trees[0].exitShell();
+    trees[0].fail(new Error('Terminal process-group cleanup did not settle'));
+    expect(await closing).toBe('cleanup failed');
+    const busy = await post(app, 'codex', await codexCommand(app));
+    expect(busy.status).toBe(409);
+    expect(await json(busy)).toMatchObject({ code: 'engine-install-busy' });
   });
 });
 

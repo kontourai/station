@@ -60,7 +60,7 @@ keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
 files. Installer requests are serialized per engine (npm installs run one at a
-time across engines, until the installing process has exited), carry a durable
+time across engines, until the installing process and its children are gone), carry a durable
 operation id in the terminal record, and reuse that record after a lost
 response. Stop names the exact attempt, and checks who is asking again just
 before it ends the process.

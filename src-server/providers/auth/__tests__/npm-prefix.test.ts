@@ -88,6 +88,24 @@ describe('readNpmPrefix', () => {
     );
   });
 
+  // A key under a [section] header is that section's, not npm's own setting.
+  test('a prefix inside a named section is not the top-level prefix', () => {
+    expect(
+      prefixOf({
+        [USER]: `prefix=${ABS} ; the setting\n[fixture]\nprefix=${ABS}-section ; ignored\n`,
+      }),
+    ).toBe(ABS);
+    expect(
+      prefixOf({ [USER]: `[fixture]\nprefix=${ABS}-section\n` }),
+    ).toBeUndefined();
+    // A section header after a comment line still starts the section.
+    expect(
+      prefixOf({
+        [USER]: `; top\n# also top\n[ fixture ]\nprefix=${ABS}-section\n`,
+      }),
+    ).toBeUndefined();
+  });
+
   test('an unclosed quote is not a folder', () => {
     expect(prefixOf({ [USER]: 'prefix="/opt/never-closed\n' })).toBeUndefined();
   });
@@ -204,7 +222,77 @@ const npmCli = [
   ),
 ].find((candidate) => existsSync(candidate));
 
+function npmPrefixFor(directory: string, userconfig: string) {
+  const globalconfig = join(directory, 'global.npmrc');
+  writeFileSync(globalconfig, '');
+  return execFileSync(
+    process.execPath,
+    [
+      npmCli as string,
+      'config',
+      'get',
+      'prefix',
+      `--userconfig=${userconfig}`,
+      `--globalconfig=${globalconfig}`,
+    ],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        PATH: process.env.PATH ?? process.env.Path ?? '',
+        ...(windows
+          ? { SystemRoot: process.env.SystemRoot ?? 'C:\\Windows' }
+          : { HOME: directory }),
+        npm_config_update_notifier: 'false',
+      },
+    },
+  ).trim();
+}
+
 describe.skipIf(!npmCli)('against npm’s own effective prefix', () => {
+  test.each([
+    [
+      'after the setting',
+      (top: string, other: string) =>
+        `prefix=${top} ; effective prefix\n[fixture]\nprefix=${other} ; ignored section\n`,
+    ],
+    [
+      'and nothing at the top',
+      (_top: string, other: string) => `[fixture]\nprefix=${other}\n`,
+    ],
+  ])(
+    'a prefix in a named section %s is read as npm reads it',
+    (label, text) => {
+      const directory = temp('npm-prefix-section-');
+      const top = join(directory, 'top folder');
+      const other = join(directory, 'wrong-folder');
+      mkdirSync(top, { recursive: true });
+      mkdirSync(other, { recursive: true });
+      const inConfig = (value: string) =>
+        windows ? value.replaceAll('\\', '\\\\') : value;
+      const userconfig = join(directory, 'user.npmrc');
+      writeFileSync(userconfig, text(inConfig(top), inConfig(other)));
+      const fromNpm = npmPrefixFor(directory, userconfig);
+      const fromStation = readNpmPrefix({
+        env: {
+          npm_config_userconfig: userconfig,
+          npm_config_globalconfig: join(directory, 'global.npmrc'),
+        },
+        platform: process.platform,
+        home: directory,
+        nodeExecutable: process.execPath,
+      });
+      if (label === 'after the setting') {
+        expect(resolve(fromNpm)).toBe(resolve(top));
+        expect(fromStation && resolve(fromStation)).toBe(resolve(top));
+      } else {
+        // Nothing at the top: npm's own default, never the section's folder.
+        expect(resolve(fromNpm)).not.toBe(resolve(other));
+        expect(fromStation).toBeUndefined();
+      }
+    },
+  );
+
   test.each([
     ['an inline ; comment', 'prefix=@ ; personal global install folder'],
     ['an inline # comment', 'prefix=@   # personal global install folder'],

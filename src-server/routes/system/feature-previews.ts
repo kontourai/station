@@ -30,7 +30,7 @@ const TRANSITIONAL_PREVIEWS = [
     id: 'guided-engine-setup',
     label: 'Guided engine setup',
     description:
-      'Now part of Station: review installation, sign in and choose Station tools in the engine pane.',
+      'Now part of Station, so it stays on. Install, sign in and choose Station tools on each engine’s page.',
     enabled: true,
     transitional: true,
   },
