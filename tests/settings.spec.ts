@@ -1188,12 +1188,11 @@ test.describe('Settings discovery and preferences', () => {
     await expect(
       models.getByRole('button', { name: 'Clear recent models' }),
     ).toBeDisabled();
-    await models
-      .getByRole('button', { name: 'Open model connections' })
-      .click();
+    await models.getByRole('button', { name: 'Open providers' }).click();
     await expect(page).toHaveURL(/\/customize\/providers$/);
+    // The Providers overview lists each provider as a link row (2.11).
     await page
-      .getByRole('button', { name: 'Settings test models', exact: true })
+      .getByRole('link', { name: 'Settings test models', exact: true })
       .click();
     await expect(
       page.getByRole('button', { name: 'Remove Alpha from favorites' }),

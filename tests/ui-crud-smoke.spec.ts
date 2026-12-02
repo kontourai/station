@@ -29,7 +29,7 @@ function slugify(value: string): string {
  */
 async function chooseStationEngine(page: import('@playwright/test').Page) {
   await page
-    .getByRole('button', { name: /Use a model connection/i })
+    .getByRole('button', { name: /Use a provider/i })
     .first()
     .click({ timeout: 15_000 });
   await expect(page.locator('#ae-name')).toBeVisible({ timeout: 15_000 });

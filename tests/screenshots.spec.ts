@@ -7258,7 +7258,7 @@ const SCREENS: Screen[] = [
     // reach at all (its `titleAccessory`, and the notRunnable banner, both
     // gate on `!isCreating`). Proves: a short "Not set up" chip beside the
     // title (not the all-caps sentence "wall of yellow text"), and the
-    // banner's "Add model connection" repair.
+    // banner's "Add provider" repair.
     name: 'agent-editor-not-runnable',
     title: 'Agent editor — not runnable',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,

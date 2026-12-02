@@ -829,11 +829,17 @@ test.describe('Connections CRUD', () => {
     // the honest form of "detection is for infrastructure only": the empty
     // state legitimately lists key-based providers under Quick Setup, and
     // `detectedActions` can only ever emit Ollama or Bedrock.
-    const detected = page.getByRole('button', { name: /^Add detected / });
-    await expect(detected).toHaveCount(1);
-    await expect(detected).toHaveAccessibleName(
-      'Add detected Ollama A local Ollama server is reachable right now.',
+    const foundCallout = page.getByRole('region', {
+      name: 'Local Ollama found on this computer',
+    });
+    await expect(foundCallout).toContainText(
+      'A local Ollama server is reachable right now.',
     );
+    const detected = page
+      .getByRole('region', { name: /found on this computer$/ })
+      .getByRole('button');
+    await expect(detected).toHaveCount(1);
+    await expect(detected).toHaveAccessibleName('Add Ollama');
 
     // Keyboard activation: also pins that the entry is a real button.
     await detected.focus();
@@ -865,9 +871,11 @@ test.describe('Connections CRUD', () => {
       // is a `SplitPaneLayout`, so its rows are what a phone user touches.
       await page.goto('/customize/providers');
 
-      const rows = page.locator('.split-pane__item');
+      const rows = page.locator('.providers-page .page-row--linked');
       await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toHaveAccessibleName(/Local Ollama/);
+      await expect(rows.first().getByRole('link')).toHaveAccessibleName(
+        /Local Ollama/,
+      );
       for (const row of await rows.all()) {
         expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
@@ -875,8 +883,9 @@ test.describe('Connections CRUD', () => {
       }
       // The document-level scroll claim is `connections-sections.spec.ts:541`'s;
       // what is only asserted here is the LIST's own overflow and right edge.
+      // The overview is a flow page now, so the list is the page's own column.
       const geometry = await page
-        .locator('.split-pane__list')
+        .locator('.providers-page')
         .evaluate((element) => ({
           overflows: element.scrollWidth > element.clientWidth,
           right: element.getBoundingClientRect().right,
@@ -1068,17 +1077,21 @@ test.describe('Connections CRUD', () => {
     await installVisualViewportFixture(page);
     await page.goto('/customize/providers');
 
-    const row = page.getByRole('button', { name: /Local Ollama/ });
+    // The overview lists a provider as a link row (2.11); opening it moves to
+    // the editor, which is still a split pane with its own Back.
+    const row = page.getByRole('link', { name: /Local Ollama/ });
     await row.focus();
     await row.press('Enter');
     const back = page.getByRole('button', { name: '← Back to list' });
     await expect(back).toBeFocused();
     await page.goBack();
+    // A link row outside a split pane hands no opener to return focus to, so
+    // only the way back is asserted for it.
     await expect(page).toHaveURL(/\/customize\/providers$/);
-    await expect(row).toBeFocused();
+    await expect(row).toBeVisible();
 
     const add = page.getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
       exact: true,
     });
     await add.focus();
@@ -1101,7 +1114,12 @@ test.describe('Connections CRUD', () => {
     await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
     await expect(back).toBeFocused();
     await back.click();
-    await expect(page.locator('.split-pane__list')).toBeFocused();
+    // Back falls to the overview, never into the Add chain. The overview is a
+    // page of rows now, not a split-pane list, so the destination is asserted.
+    await expect(page).toHaveURL(/\/customize\/providers$/);
+    await expect(
+      page.getByRole('link', { name: /Local Ollama/ }),
+    ).toBeVisible();
   });
 
   test('keeps the catalog behind explicit Add and checks a detected provider in one pane', async ({
@@ -1436,9 +1454,11 @@ test.describe('Connections CRUD', () => {
 
     // The claim is now split across the two sections that own the two halves.
     await page.goto('/customize/providers');
-    const modelRows = page.locator('.split-pane__list .split-pane__item');
+    const modelRows = page.locator('.providers-page .page-row--linked');
     await expect(modelRows).toHaveCount(1);
-    await expect(modelRows.first()).toHaveAccessibleName(/^Local Ollama/);
+    await expect(modelRows.first().getByRole('link')).toHaveAccessibleName(
+      /^Local Ollama/,
+    );
     // The counts come from one derivation
     // (`views/connections-hub/connection-section-signals.ts`), so this also
     // pins that nothing was invented in the Customize list: the loaded,
@@ -1515,11 +1535,11 @@ test.describe('Connections CRUD', () => {
 
     await page
       .locator('.page__actions')
-      .getByRole('button', { name: 'Add model connection', exact: true })
+      .getByRole('button', { name: 'Add provider', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add model connection' }),
+      page.getByRole('heading', { name: 'Add provider' }),
     ).toBeVisible();
 
     // Plain clicks, not `forceClickRole`/`fillStable`: those existed to beat
@@ -1571,11 +1591,11 @@ test.describe('Connections CRUD', () => {
     await page.goto('/customize/providers');
     await page
       .locator('.page__actions')
-      .getByRole('button', { name: 'Add model connection', exact: true })
+      .getByRole('button', { name: 'Add provider', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add model connection' }),
+      page.getByRole('heading', { name: 'Add provider' }),
     ).toBeVisible();
 
     await page.getByRole('button', { name: /^OpenRouter/ }).click();

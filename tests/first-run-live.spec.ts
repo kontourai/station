@@ -525,7 +525,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     // The phone moves this page action out of the desktop header's slot.
     // The exact button name identifies the real action in either placement.
     const addModelConnection = page.getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
       exact: true,
     });
     await recordSurfaceTiming(page, 'connections-models', async () => {

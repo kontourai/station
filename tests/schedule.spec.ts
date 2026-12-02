@@ -409,7 +409,7 @@ test.describe('Schedule Page', () => {
       .click();
     await expect(page).toHaveURL(/\/agents\/new$/);
     await expect(
-      page.getByRole('button', { name: /Use a model connection/ }),
+      page.getByRole('button', { name: /Use a provider/ }),
     ).toBeVisible();
     await page.goBack();
     await expect(dialog).toBeVisible();

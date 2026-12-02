@@ -76,7 +76,7 @@ test('fresh Station completes real Work', async ({
     await agentMenu.getByRole('button', { name: 'Connect Station' }).click();
     await expect(agentMenu).toHaveCount(0);
     await expect(page).toHaveURL(/\/customize\/providers(?:\?|$)/);
-    await page.getByRole('button', { name: 'Add model connection' }).click();
+    await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
     await page
       .locator('.provider-picker-modal')
