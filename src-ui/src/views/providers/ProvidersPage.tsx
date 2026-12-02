@@ -42,6 +42,7 @@ import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
   enginesRoutedThrough,
+  joinNames,
   keyFacts,
   modelsText,
   providerTag,
@@ -364,6 +365,12 @@ export function ProvidersPage({
               <ErrorState
                 variant="compact"
                 title="Accounts could not be loaded."
+                description={`Station could not ask ${joinNames(
+                  subscriptions.unavailableEngineIds.map(
+                    (id) =>
+                      engineList.find((engine) => engine.id === id)?.name ?? id,
+                  ),
+                )} who is signed in.`}
                 action={
                   <Button size="sm" onClick={subscriptions.retry}>
                     Retry

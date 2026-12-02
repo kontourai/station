@@ -37,6 +37,8 @@ export function useSubscriptionProviders(
   providers: SubscriptionProvider[];
   pending: boolean;
   unavailable: boolean;
+  /** The engines whose account read failed, so a notice can name them. */
+  unavailableEngineIds: string[];
   retry: () => void;
 } {
   const scope = useHostRequestAuthorityScope();
@@ -75,6 +77,9 @@ export function useSubscriptionProviders(
     ),
     pending: states.includes('pending'),
     unavailable: states.includes('unavailable'),
+    unavailableEngineIds: candidates.filter(
+      (id) => byEngine.get(id) === 'unavailable',
+    ),
     retry: () => {
       for (const read of reads) if (read.isError) void read.refetch();
     },

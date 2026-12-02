@@ -700,6 +700,9 @@ describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
     await renderPage();
 
     expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    expect(
+      screen.getByText('Station could not ask Codex who is signed in.'),
+    ).toBeTruthy();
     expect(screen.queryByText('Nothing signed in yet')).toBeNull();
     // The engine stays out until its accounts are known.
     expect(screen.queryByText('ChatGPT subscription')).toBeNull();
@@ -714,6 +717,57 @@ describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
       expect(screen.getByText('ChatGPT subscription')).toBeTruthy(),
     );
     expect(screen.queryByText('Accounts could not be loaded.')).toBeNull();
+  });
+
+  describe('the outage notice names the engines whose read failed', () => {
+    const proxiedEngine = (id: string, name: string) =>
+      engine(id, name, { config: { proxyConnectionId: 'cliproxy' } });
+
+    test('two engines read "A and B"', async () => {
+      state.engines = [
+        proxiedEngine('claude', 'Claude Code'),
+        proxiedEngine('codex', 'Codex'),
+      ];
+      state.accountsFail.claude = 500;
+      state.accountsFail.codex = 503;
+      await renderPage();
+      expect(
+        screen.getByText(
+          'Station could not ask Claude Code and Codex who is signed in.',
+        ),
+      ).toBeTruthy();
+    });
+
+    test('three engines read "A, B and C"', async () => {
+      state.engines = [
+        proxiedEngine('claude', 'Claude Code'),
+        proxiedEngine('codex', 'Codex'),
+        proxiedEngine('muse', 'Muse Code'),
+      ];
+      state.accountsFail = { claude: 500, codex: 500, muse: 500 };
+      await renderPage();
+      expect(
+        screen.getByText(
+          'Station could not ask Claude Code, Codex and Muse Code who is signed in.',
+        ),
+      ).toBeTruthy();
+    });
+
+    test('an engine whose read answered is not named', async () => {
+      state.engines = [
+        proxiedEngine('claude', 'Claude Code'),
+        proxiedEngine('codex', 'Codex'),
+      ];
+      state.accounts.claude = [
+        { ref: null, label: 'Default account', authState: 'unauthenticated' },
+      ];
+      state.accountsFail.codex = 500;
+      await renderPage();
+      expect(
+        screen.getByText('Station could not ask Codex who is signed in.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Claude Code/)).toBeNull();
+    });
   });
 
   test('an outage beside a verified subscription keeps that row and adds the notice', async () => {
