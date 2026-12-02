@@ -467,7 +467,9 @@ function AccountLogin({
     return (
       <small>
         {account.ref === null
-          ? 'Add an account to sign in here.'
+          ? engineOn
+            ? 'Add an account to sign in here.'
+            : 'Turn this engine on to sign in.'
           : 'Sign-in access is disabled for this device.'}
       </small>
     );

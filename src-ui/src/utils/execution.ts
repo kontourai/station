@@ -92,6 +92,30 @@ export function prerequisiteStatusLabel(status: string): string {
   }
 }
 
+/**
+ * What a prerequisite row's status chip says and how it is drawn. A sign-in
+ * row that is optional and in `error` is the one Station reports for an
+ * engine it has not asked (turned off): "Not checked" in the neutral chip, not
+ * a red error. A required row, or an optional one that is not a sign-in, keeps
+ * its own label.
+ */
+export function prerequisiteChip(item: {
+  id: string;
+  status: string;
+  category: string;
+}): { label: string; tone: 'ok' | 'error' | 'neutral' } {
+  if (
+    item.status === 'error' &&
+    item.category === 'optional' &&
+    item.id.endsWith('-auth')
+  )
+    return { label: 'Not checked', tone: 'neutral' };
+  return {
+    label: prerequisiteStatusLabel(item.status),
+    tone: item.status === 'installed' ? 'ok' : 'error',
+  };
+}
+
 export function prerequisiteCategoryLabel(category: string): string {
   switch (category) {
     case 'required':

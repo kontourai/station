@@ -107,6 +107,35 @@ test('accounts of an off engine: no Sign in button, "Turn this engine on to sign
   ).toBeNull();
 });
 
+test('the default account of an off engine says to turn the engine on, and one that is on keeps "Add an account to sign in here."', async () => {
+  const defaultOnly = {
+    engine: 'codex',
+    activeProfileRef: null,
+    accounts: [
+      {
+        ref: null,
+        label: 'Default account',
+        authState: 'unauthenticated',
+        login: 'unavailable',
+      },
+    ],
+  };
+  serve({ kind: 'operator' }, { accounts: defaultOnly });
+  const off = renderAccounts(false);
+  expect(
+    await screen.findByText('Turn this engine on to sign in.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
+  off.unmount();
+
+  const on = renderAccounts(true);
+  expect(
+    await screen.findByText('Add an account to sign in here.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Turn this engine on to sign in.')).toBeNull();
+  on.unmount();
+});
+
 test('accounts of an off, signed-out engine offer no Sign in either', async () => {
   serve({ kind: 'operator' }, { accounts: accounts('unauthenticated') });
   renderAccounts(false);

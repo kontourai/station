@@ -86,7 +86,7 @@ import {
   connectionEngineId,
   connectionStatusLabel,
   prerequisiteCategoryLabel,
-  prerequisiteStatusLabel,
+  prerequisiteChip,
   runtimeCatalogSourceLabel,
   runtimeCatalogSourceSentence,
   runtimeCatalogVisibleModels,
@@ -1104,63 +1104,66 @@ export function AgentConnectionView({
                   <span className="editor-label">Prerequisites</span>
                   {form.prerequisites.length > 0 ? (
                     <div className="plugins__registry-list">
-                      {form.prerequisites.map((item) => (
-                        <div key={item.id} className="plugins__registry-item">
-                          <div className="plugins__registry-info">
-                            <div className="plugins__registry-name">
-                              {item.name}
-                              <span className="plugins__cap plugins__cap--ref">
-                                {prerequisiteCategoryLabel(item.category)}
-                              </span>
-                              <span
-                                className={`plugins__cap plugins__cap--ref ${item.status === 'installed' ? 'plugins__cap--ok' : 'plugins__cap--error'}`}
-                              >
-                                {prerequisiteStatusLabel(item.status)}
-                              </span>
-                            </div>
-                            {item.description && (
-                              <div className="plugins__registry-desc">
-                                {item.description}
-                              </div>
-                            )}
-                            {item.installGuide && (
-                              <div style={{ marginTop: 8 }}>
-                                <ol
-                                  style={{
-                                    margin: '4px 0 0',
-                                    paddingLeft: 20,
-                                    fontSize: 12,
-                                    color: 'var(--text-secondary)',
-                                  }}
+                      {form.prerequisites.map((item) => {
+                        const chip = prerequisiteChip(item);
+                        return (
+                          <div key={item.id} className="plugins__registry-item">
+                            <div className="plugins__registry-info">
+                              <div className="plugins__registry-name">
+                                {item.name}
+                                <span className="plugins__cap plugins__cap--ref">
+                                  {prerequisiteCategoryLabel(item.category)}
+                                </span>
+                                <span
+                                  className={`plugins__cap plugins__cap--ref${chip.tone === 'neutral' ? '' : ` plugins__cap--${chip.tone}`}`}
                                 >
-                                  {item.installGuide.steps.map((step, i) => (
-                                    <li key={i} style={{ marginBottom: 4 }}>
-                                      {step}
-                                    </li>
-                                  ))}
-                                </ol>
-                                {item.installGuide.links?.map((link, i) => (
-                                  <a
-                                    key={i}
-                                    href={link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  {chip.label}
+                                </span>
+                              </div>
+                              {item.description && (
+                                <div className="plugins__registry-desc">
+                                  {item.description}
+                                </div>
+                              )}
+                              {item.installGuide && (
+                                <div style={{ marginTop: 8 }}>
+                                  <ol
                                     style={{
-                                      display: 'inline-block',
-                                      marginTop: 4,
-                                      marginRight: 12,
+                                      margin: '4px 0 0',
+                                      paddingLeft: 20,
                                       fontSize: 12,
-                                      color: 'var(--accent-primary)',
+                                      color: 'var(--text-secondary)',
                                     }}
                                   >
-                                    Documentation →
-                                  </a>
-                                ))}
-                              </div>
-                            )}
+                                    {item.installGuide.steps.map((step, i) => (
+                                      <li key={i} style={{ marginBottom: 4 }}>
+                                        {step}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  {item.installGuide.links?.map((link, i) => (
+                                    <a
+                                      key={i}
+                                      href={link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{
+                                        display: 'inline-block',
+                                        marginTop: 4,
+                                        marginRight: 12,
+                                        fontSize: 12,
+                                        color: 'var(--accent-primary)',
+                                      }}
+                                    >
+                                      Documentation →
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="editor-help">None reported.</p>
