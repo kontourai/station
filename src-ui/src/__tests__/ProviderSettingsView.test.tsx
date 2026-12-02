@@ -43,6 +43,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: [], isLoading: false }),
+  useAgentsQuery: () => ({ data: [] }),
+  useCheckModelConnectionMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
   useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
   useCredentialRecoveryQuery: () => ({ data: undefined }),
   useSystemStatusQuery: () => ({
@@ -133,6 +138,19 @@ vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => undefined,
 }));
 
+/** A provider's page folds its settings form under Advanced. */
+function openAdvanced() {
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+}
+
+/** Delete is in the page header's overflow menu, not a labelled button. */
+function chooseDeleteProvider() {
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More provider actions' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete provider' }));
+}
+
 function navigateModelView(view: NavigationView) {
   navigationStore.navigate(getPathForView(view)!);
 }
@@ -206,6 +224,12 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       />,
     );
 
+    // The per-device model controls are not part of the provider's page: they
+    // sit under Advanced until their home in Settings is decided.
+    expect(
+      screen.queryByRole('button', { name: 'Add Claude Sonnet to favorites' }),
+    ).toBeNull();
+    openAdvanced();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Add Claude Sonnet to favorites',
@@ -259,10 +283,11 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       />,
     );
 
+    openAdvanced();
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Unsaved name' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    chooseDeleteProvider();
     expect(deleteMutate).not.toHaveBeenCalled();
 
     const dialog = screen.getByRole('alertdialog');
@@ -278,7 +303,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     );
     expect(window.location.pathname).toBe('/customize/providers/anthropic-1');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    chooseDeleteProvider();
     fireEvent.click(
       screen
         .getAllByRole('button', { name: 'Delete' })
@@ -311,7 +336,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       'Unsaved name',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    chooseDeleteProvider();
     fireEvent.click(
       screen
         .getAllByRole('button', { name: 'Delete' })
@@ -352,7 +377,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       navigationStore.navigate('/customize/providers/anthropic-1');
       const view = render(<ModelSelectionFromNavigation />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      chooseDeleteProvider();
       fireEvent.click(
         screen
           .getAllByRole('button', { name: 'Delete' })
@@ -366,8 +391,12 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('alertdialog')).toBeNull();
 
-      fireEvent.click(screen.getByText('Second model'));
+      // The page has no list to pick from: the address is the way to another
+      // provider, and nothing here was edited yet.
+      act(() => navigationStore.navigate('/customize/providers/anthropic-2'));
+      view.rerender(<ModelSelectionFromNavigation />);
       expect(window.location.pathname).toBe('/customize/providers/anthropic-2');
+      openAdvanced();
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Second model draft' },
       });
@@ -546,17 +575,12 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
     const save = screen.getByRole('button', {
       name: 'Save',
     }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    // The same sentence sits in the header beside Save, not only under the
-    // Server URL field, which a phone shows below the fold.
-    const header = save.closest('header');
-    expect(header).toBeTruthy();
-    expect(header?.textContent).toContain(
-      'A server URL is required to save this connection.',
-    );
+    // Save names the field's reason, so a screen reader hears why it is off.
     expect(
       document.getElementById(save.getAttribute('aria-describedby') ?? '')
         ?.textContent,
@@ -584,6 +608,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
     const save = screen.getByRole('button', {
       name: 'Save',
     }) as HTMLButtonElement;
@@ -593,7 +618,6 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     fireEvent.click(enabled);
     const turnOn = 'A server URL is required to turn this connection on.';
     expect(save.disabled).toBe(false);
-    expect(save.closest('header')?.textContent).toContain(turnOn);
     expect(
       document.getElementById(
         screen.getByLabelText('Server URL').getAttribute('aria-describedby')!,
@@ -616,12 +640,15 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     // Turning it back on needs the address again.
     fireEvent.click(enabled);
     expect(save.disabled).toBe(true);
-    expect(save.closest('header')?.textContent).toContain(
-      'A server URL is required to save this connection.',
-    );
+    expect(
+      document.getElementById(
+        screen.getByLabelText('Server URL').getAttribute('aria-describedby')!,
+      )?.textContent,
+    ).toBe('A server URL is required to save this connection.');
   });
 
-  test('defers a dirty draft selection change until discard is confirmed', () => {
+  test('defers leaving a provider with unsaved edits until discard is confirmed', () => {
+    navigationStore.navigate('/customize/providers/first');
     modelConnections = [
       {
         id: 'first',
@@ -655,24 +682,19 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       />,
     );
 
+    openAdvanced();
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Edited provider' },
     });
-    fireEvent.click(screen.getByText('Second provider'));
+    act(() => navigationStore.navigate('/customize/providers'));
 
     expect(
       screen.getByRole('dialog', { name: 'Unsaved Changes' }),
     ).toBeTruthy();
-    expect(onNavigate).not.toHaveBeenCalledWith({
-      type: 'connections-model-edit',
-      id: 'second',
-    });
+    expect(window.location.pathname).not.toBe('/customize/providers');
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'connections-model-edit',
-      id: 'second',
-    });
+    expect(window.location.pathname).toBe('/customize/providers');
   });
 
   test('disables the detected-Ollama quickstart button while a connection save is pending', () => {
@@ -730,6 +752,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
 
     const SelectionError = (await import('@kontourai/station-sdk'))
       .ConnectionModelSelectionError;
@@ -795,6 +818,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -835,6 +859,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       />,
     );
 
+    openAdvanced();
     const saveButton = screen.getByRole('button', {
       name: 'Save',
     }) as HTMLButtonElement;
@@ -871,6 +896,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
       />,
     );
 
+    openAdvanced();
     const saveButton = screen.getByRole('button', {
       name: 'Save',
     }) as HTMLButtonElement;
@@ -919,6 +945,7 @@ describe('ProviderSettingsView — server refetch must not clobber edits (#794)'
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
 
     fireEvent.change(screen.getByLabelText('Default model'), {
       target: { value: 'qwen3:30b' },
@@ -958,6 +985,7 @@ describe('ProviderSettingsView — server refetch must not clobber edits (#794)'
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
 
     fireEvent.change(screen.getByLabelText('Default model'), {
       target: { value: 'qwen3:30b' },
@@ -991,6 +1019,7 @@ describe('ProviderSettingsView — server refetch must not clobber edits (#794)'
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
 
     fireEvent.change(screen.getByLabelText('Default model'), {
       target: { value: 'qwen3:30b' },
@@ -1042,6 +1071,7 @@ describe('ProviderSettingsView — server refetch must not clobber edits (#794)'
         onNavigate={onNavigate}
       />,
     );
+    openAdvanced();
     fireEvent.change(screen.getByLabelText('Default model'), {
       target: { value: 'qwen3:30b' },
     });

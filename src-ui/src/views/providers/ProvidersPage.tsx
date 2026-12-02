@@ -35,16 +35,13 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
-import {
-  modelCatalogInput,
-  resolveProviderPresentation,
-} from '../provider-settings/providerCatalog';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
   enginesRoutedThrough,
   keyFacts,
   modelsText,
+  providerPillTone,
   providerTag,
   resetWords,
   type SubscriptionProvider,
@@ -185,22 +182,6 @@ function SubscriptionRow({
   );
 }
 
-/** The resolver's tone for the row's pill: red has stopped working. */
-function pillTone(
-  provider: ProviderConnection,
-): 'positive' | 'caution' | 'negative' | 'neutral' {
-  switch (resolveProviderPresentation(modelCatalogInput(provider)).tone) {
-    case 'ready':
-      return 'positive';
-    case 'warn':
-      return 'caution';
-    case 'error':
-      return 'negative';
-    default:
-      return 'neutral';
-  }
-}
-
 function KeyProviderRow({
   provider,
   engines,
@@ -240,7 +221,11 @@ function KeyProviderRow({
       title={provider.name}
       tag={tag && <Tag>{tag}</Tag>}
       description={keyFacts(provider)}
-      status={<StatusPill tone={pillTone(provider)}>{health.label}</StatusPill>}
+      status={
+        <StatusPill tone={providerPillTone(provider)}>
+          {health.label}
+        </StatusPill>
+      }
       control={
         fix ? (
           <Button

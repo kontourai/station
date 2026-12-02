@@ -15,6 +15,10 @@ import type {
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import type { ConnectionHealth } from '../connections-hub/connection-health';
+import {
+  modelCatalogInput,
+  resolveProviderPresentation,
+} from '../provider-settings/providerCatalog';
 import type { ProviderConnection } from '../provider-settings/types';
 import { savedKeyIsUsed } from '../provider-settings/utils';
 
@@ -80,6 +84,22 @@ function onThisComputer(provider: ProviderConnection): boolean {
 /** Whether Station holds a key the connection actually uses. */
 function holdsKey(provider: ProviderConnection): boolean {
   return savedKeyIsUsed(provider);
+}
+
+/** The resolver's tone for a provider's pill: red has stopped working. */
+export function providerPillTone(
+  provider: ProviderConnection,
+): 'positive' | 'caution' | 'negative' | 'neutral' {
+  switch (resolveProviderPresentation(modelCatalogInput(provider)).tone) {
+    case 'ready':
+      return 'positive';
+    case 'warn':
+      return 'caution';
+    case 'error':
+      return 'negative';
+    default:
+      return 'neutral';
+  }
 }
 
 type ProviderTag = 'Proxy' | 'Local';

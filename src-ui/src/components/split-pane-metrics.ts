@@ -35,7 +35,6 @@ export const SPLIT_PANE_STORAGE_PREFIX = 'station:split-pane';
  */
 export const AGENTS_PANE_ID = 'agents';
 export const CONNECTIONS_ENGINES_PANE_ID = 'connections-agent-apps';
-export const CONNECTIONS_MODELS_PANE_ID = 'connections-models';
 
 export interface SplitPanePersistedState {
   width: number;

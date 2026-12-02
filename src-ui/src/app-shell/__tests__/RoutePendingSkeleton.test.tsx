@@ -228,9 +228,6 @@ describe('routePendingShape — read off the destination’s own frame', () => {
         'detail-sheet',
       );
       expect(shapeOf({ type: 'agent-new' }, true)).toBe('detail-sheet');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
-        'detail-sheet',
-      );
       expect(shapeOf({ type: 'connections-engine-edit', id: 'r' }, true)).toBe(
         'detail-sheet',
       );
@@ -249,12 +246,16 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       );
     });
 
-    test('the Providers overview is a page of its own at both widths; its editor is the split pane', () => {
-      // 2.11 made the list a flow page, so there is no rail to hold a place for.
+    test('the Providers list and a provider are pages of their own at both widths', () => {
+      // Neither has a rail to hold a place for: a provider's page replaced the
+      // list-and-editor split pane.
       expect(shapeOf({ type: 'connections-models' })).toBe('region');
       expect(shapeOf({ type: 'connections-models' }, true)).toBe('region');
       expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'split-pane',
+        'region',
+      );
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
+        'region',
       );
     });
 
@@ -283,22 +284,13 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       expect(shapeOf({ type: 'agents' })).toBe('detail-sheet');
       expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('detail-sheet');
 
-      persistCollapsed('connections-models');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'detail-sheet',
-      );
-      // The overview has no pane to collapse.
-      expect(shapeOf({ type: 'connections-models' })).toBe('region');
-
       persistCollapsed('connections-agent-apps');
       expect(shapeOf({ type: 'connections-engines' })).toBe('detail-sheet');
     });
 
     test('one pane’s collapse says nothing about another’s', () => {
       persistCollapsed('agents');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'split-pane',
-      );
+      expect(shapeOf({ type: 'connections-engines' })).toBe('split-pane');
       // Plugins persists nothing at all — it mounts its pane without an id,
       // so it always starts expanded.
       expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
@@ -365,7 +357,6 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       expect([...wired].sort()).toEqual([
         'AGENTS_PANE_ID',
         'CONNECTIONS_ENGINES_PANE_ID',
-        'CONNECTIONS_MODELS_PANE_ID',
       ]);
     });
 

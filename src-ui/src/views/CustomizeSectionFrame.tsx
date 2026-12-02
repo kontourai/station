@@ -1,5 +1,11 @@
-import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { PageCreateAction } from '../components/PageCreateAction';
 import {
   PageEyebrowTrail,
@@ -46,6 +52,29 @@ const SECTION_COPY: Readonly<
     addLabel: 'Add knowledge source',
   },
 };
+
+/** What an item's own page names in the frame's header, in place of the item. */
+interface CustomizeDetailHeader {
+  title: ReactNode;
+  subtitle?: ReactNode;
+}
+
+const DetailHeaderContext = createContext<
+  ((detail: CustomizeDetailHeader | null) => void) | null
+>(null);
+
+/**
+ * Names the page the frame hosts: its title and subtitle replace the item's,
+ * and the eyebrow reads "Customize / Providers" so the way back is on every
+ * width. Memoise the nodes at the call site (they are compared by identity).
+ */
+export function useCustomizeDetailHeader(detail: CustomizeDetailHeader): void {
+  const publish = useContext(DetailHeaderContext);
+  useLayoutEffect(() => {
+    publish?.(detail);
+  }, [publish, detail]);
+  useLayoutEffect(() => () => publish?.(null), [publish]);
+}
 
 /**
  * The frame for a Customize item that hosts one of today's connection
@@ -96,23 +125,29 @@ function CustomizeSectionFrameInner({
   };
   const { navigate } = useNavigation();
   const mobileReturnFocus = useSplitPaneExternalReturnFocus();
+  const [detail, setDetail] = useState<CustomizeDetailHeader | null>(null);
+  const named = creating || detail !== null;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
         segments={[
           { label: 'Customize', onClick: () => navigate('/customize') },
-          ...(creating
+          ...(named
             ? [{ label: section.title, onClick: () => navigate(section.path) }]
             : []),
         ]}
       />
     ),
-    [navigate, creating, section.title, section.path],
+    [navigate, named, section.title, section.path],
   );
   usePageHeader({
     eyebrow,
-    title: creating ? 'Add engine' : section.title,
-    subtitle: creating ? undefined : section.subtitle,
+    title: detail ? detail.title : creating ? 'Add engine' : section.title,
+    subtitle: detail
+      ? detail.subtitle
+      : creating
+        ? undefined
+        : section.subtitle,
   });
   const add = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (sectionId === 'knowledge') return navigate('/settings?view=knowledge');
@@ -126,17 +161,21 @@ function CustomizeSectionFrameInner({
       </div>
     );
   return (
-    <div className="pane-host customize-section-frame">
-      {/* The same shared primary scale as every other page action on
+    <DetailHeaderContext.Provider value={setDetail}>
+      <div className="pane-host customize-section-frame">
+        {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
-      <PageCreateAction
-        label={section.addLabel}
-        onClick={add}
-        phone={phoneAdd}
-      />
-      <IntegrationStatusSection />
-      {sectionId === 'tools' && <OutsideClientsSection />}
-      <PageHeaderScope>{children}</PageHeaderScope>
-    </div>
+        {!detail && (
+          <PageCreateAction
+            label={section.addLabel}
+            onClick={add}
+            phone={phoneAdd}
+          />
+        )}
+        <IntegrationStatusSection />
+        {sectionId === 'tools' && <OutsideClientsSection />}
+        <PageHeaderScope>{children}</PageHeaderScope>
+      </div>
+    </DetailHeaderContext.Provider>
   );
 }

@@ -1,0 +1,154 @@
+/* One saved provider's page. The two columns wrap on their own, so a phone gets
+   one column in reading order without a breakpoint of its own. */
+.provider-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  min-width: 0;
+}
+
+.provider-page__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.provider-page__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.provider-page__columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-space-6);
+}
+
+.provider-page__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+.provider-page__aside {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  max-inline-size: 24rem;
+  min-width: 0;
+}
+
+.provider-page__notice {
+  margin: 0;
+}
+
+.provider-page__quiet {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.provider-page__models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0 0 var(--k-space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.provider-page__models li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+}
+.provider-page__model-id {
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.provider-page__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.provider-page__facts dt {
+  color: var(--k-text-muted);
+}
+.provider-page__facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.provider-page__address {
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.provider-page__technical {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+.provider-page__technical-summary {
+  color: var(--k-text-muted);
+  font-weight: 400;
+}
+.provider-page__raw {
+  margin: 0;
+  padding: var(--k-space-3) var(--k-space-4);
+  overflow-x: auto;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.provider-page__advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+
+/* The inline key fix: the field takes the line, the button follows it and
+   wraps below on a phone. */
+.provider-key-fix {
+  margin-block-start: var(--k-space-3);
+}
+.provider-key-fix__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.provider-key-fix__row > input {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.provider-key-fix__row > button {
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.provider-page__cost {
+  margin-block-start: var(--k-space-3);
+}

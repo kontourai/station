@@ -4,7 +4,6 @@ import type { PageFrameSpec } from '../components/page-frame/PageFrame';
 import {
   AGENTS_PANE_ID,
   CONNECTIONS_ENGINES_PANE_ID,
-  CONNECTIONS_MODELS_PANE_ID,
   readPersistedPaneCollapsed,
   shouldShowMobileDetailSheet,
 } from '../components/split-pane-metrics';
@@ -72,14 +71,14 @@ function baseShape(
  * pane opens on a detail without changing its identity belongs here and not
  * there. Deliberately a switch and not a truthiness test over unknown fields:
  * `plugins`, `review-queue`, `connections-engines`, `connections-tools` and
- * bare `agents` name no record and open on their list. The Providers overview
- * is a flow page, so it is not a pane and never reaches this question.
+ * bare `agents` name no record and open on their list. The Providers list
+ * and a provider's page are flow pages, so they are not panes and never reach
+ * this question.
  */
 function routeOpensDetailPane(view: NavigationView): boolean {
   switch (view.type) {
     case 'agent-new':
     case 'agent-edit':
-    case 'connections-model-edit':
     case 'connections-engine-edit':
     case 'connections-tool-edit':
       return true;
@@ -108,9 +107,6 @@ function paneIdForRoute(view: NavigationView): string | null {
     case 'connections-engines':
     case 'connections-engine-edit':
       return CONNECTIONS_ENGINES_PANE_ID;
-    // Only the editor mounts the pane; the overview is a flow page.
-    case 'connections-model-edit':
-      return CONNECTIONS_MODELS_PANE_ID;
     default:
       return null;
   }
