@@ -197,6 +197,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/routes/__tests__/browser-launch-failure.routes.test.ts',
   // Owns a production AccountEntry Vite bundle and pinned Chromium lifecycle.
   'src-ui/src/__tests__/AccountEntryView.browser.test.tsx',
+  'src-ui/src/__tests__/relativeTime.browser.test.ts',
   // Full 4,800-effect WAL/FULL retention backlog; the small case stays ordinary.
   'packages/agent-runtime/src/__tests__/turn-retention.process.test.ts',
   // Creates a private FIFO and reads it in a bounded child so a blocking regression cannot hang Vitest.
