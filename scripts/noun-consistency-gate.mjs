@@ -496,6 +496,17 @@ const SHELL_DESTINATION_FRAME_FILES = [
   'src-ui/src/app-shell/CustomizeShell.tsx',
 ];
 
+/**
+ * Files the shell scope must contain, literal and pinned like
+ * `PINNED_SCOPE_INVENTORY`: an enumeration that lost one would report clean
+ * over less than it names.
+ */
+export const PINNED_SHELL_FILES = [
+  ...SHELL_DESTINATION_FRAME_FILES,
+  'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+  'src-ui/src/views/customize/CustomizeLanding.tsx',
+];
+
 export function listShellDestinationFiles() {
   return [
     ...SHELL_DESTINATION_FRAME_FILES,
@@ -1345,11 +1356,7 @@ function main() {
   });
   // The shell's files are a scope of their own: an enumeration that found the
   // registry or no sidebar file would report clean over nothing.
-  for (const file of [
-    ...SHELL_DESTINATION_FRAME_FILES,
-    'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
-    'src-ui/src/views/customize/CustomizeLanding.tsx',
-  ])
+  for (const file of PINNED_SHELL_FILES)
     if (!shellFiles.includes(file))
       throw new Error(
         `noun-consistency gate: the shell scope lost ${file}; update listShellDestinationFiles.`,

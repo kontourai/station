@@ -85,6 +85,7 @@ import {
 import {
   LITERAL_COPY_FILES as NOUN_LITERAL_COPY_FILES,
   PINNED_SCOPE_INVENTORY as NOUN_PINNED_SCOPE_INVENTORY,
+  PINNED_SHELL_FILES as NOUN_PINNED_SHELL_FILES,
 } from '../noun-consistency-gate.mjs';
 import {
   baselineDeferrals,
@@ -389,6 +390,10 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     // The plain modules scanned for retired phrases in their string literals.
     for (const file of NOUN_LITERAL_COPY_FILES)
       files[file] = fixture(GATE, 'literal-copy.ts.fixture');
+    // The shell's own files, checked for retired destination names, which the
+    // gate also pins.
+    for (const file of NOUN_PINNED_SHELL_FILES)
+      files[file] = files[file] ?? fixture(GATE, 'clean-view.tsx.fixture');
     return files;
   }
 
@@ -441,6 +446,53 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       expect(result.output).toContain(snippet);
     },
   );
+
+  // Registry, Plugins and Connections are not destinations: the shell may not
+  // name one with the bare word, in a registry label or in a sidebar row.
+  it.each([
+    [
+      'a registry label',
+      'src-ui/src/app-shell/destination-registry.ts',
+      "export const D = { label: () => 'Plugins' };\n",
+      "label: () => 'Plugins'",
+    ],
+    [
+      'a sidebar row',
+      'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+      'export const V = () => <button aria-label="Registry" />;\n',
+      'aria-label="Registry"',
+    ],
+    [
+      'a Customize page tab',
+      'src-ui/src/views/customize/CustomizeLanding.tsx',
+      'export const V = () => <span>Connections</span>;\n',
+      '>Connections<',
+    ],
+  ])(
+    'rejects a retired destination name in %s',
+    (_where, file, source, snippet) => {
+      const dir = scratchRepo({
+        script: SCRIPT,
+        libs: LIBS,
+        files: { ...cleanFiles(), [file]: source },
+      });
+      const result = runGuardrail(dir, SCRIPT);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(file);
+      expect(result.output).toContain(snippet);
+    },
+  );
+
+  it('fails closed when a pinned shell file has left the tree', () => {
+    const files = cleanFiles();
+    delete (files as Record<string, string>)[
+      'src-ui/src/components/project-sidebar/QuietSidebar.tsx'
+    ];
+    const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('QuietSidebar.tsx');
+  });
 
   it('fails closed when a listed plain copy module has left the tree', () => {
     const files = cleanFiles();
