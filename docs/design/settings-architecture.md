@@ -438,8 +438,8 @@ keep their existing Save and discard guard.
 The sidebar footer places labelled **Customize** and **Settings** rows at the
 bottom, with an icon-only **Updates** control and the profile button beside
 Settings. Updates keeps its status in its accessible name and tooltip and shows
-an indicator when update details need attention. Live work and the separate
-Settings gear no longer appear in the footer. **Automations** sits above the
+an indicator when update details need attention. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. **Automations** sits above the
 Projects. A collapsed workspace map keeps each row as an icon, with Updates and
 the profile button below them. The obsolete Open chats/Drafts section
 toggles no longer appear in Appearance; existing device values remain compatible.

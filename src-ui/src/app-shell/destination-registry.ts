@@ -527,9 +527,8 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => 'Notifications',
     keywords: ['notifications', 'inbox', 'alerts', 'attention'],
     icon: 'notifications',
-    // #2059 (D3): the panel footer's bell renders this destination and its
-    // badge, so it takes no row of its own. `ProjectSidebarFooter` reads it by
-    // id, the same way `HeaderActions` does.
+    // #2059 (D3): the header's bell renders this destination and its badge,
+    // so it takes no row of its own. `HeaderActions` reads it by id.
     // 6-OPS-32: a top-level destination that ⌘K could not reach — "notif"
     // returned zero results in a palette carrying 72 entries.
     palette: { order: 55 },

@@ -1008,7 +1008,8 @@ for the rest. Search always finds everything.
 
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
 dock's own New chat does, and opens Chat when no dock is showing. **Home** and
-**Automations** are the only places above your Projects. Below the Projects
+**Automations** sit above your Projects, with any item you pin from Customize
+under them. Below the Projects
 list, **Apps** has one row for each app you have, each with its own icon, and
 **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows

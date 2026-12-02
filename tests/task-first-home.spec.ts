@@ -499,9 +499,18 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       page.getByRole('button', { name: 'Expand workspace map' }),
     ).toBeVisible();
+    // The quiet sidebar keeps every row on the rail as an icon: Automations,
+    // Customize and Settings are rows of their own, with no utilities button.
+    const rail = page.getByRole('navigation', { name: 'Primary navigation' });
+    for (const name of [
+      /^Automations$/,
+      /^Customize(, needs attention)?$/,
+      /^Settings$/,
+    ])
+      await expect(rail.getByRole('button', { name })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Sidebar utilities' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand workspace map' }).click();
 
     // archive#1629 removed the sidebar's "Project chats" pill (and its
@@ -1636,10 +1645,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await expect(modelButton).toBeFocused();
     });
 
-    // #2059 (design record D3): the mobile drawer lists PLACES, and the
+    // #2059 (design record D3), as the quiet sidebar draws it (#5412): the
+    // mobile drawer lists PLACES (New chat, Home, Automations), and the
     // configuration destinations it used to group under `Customize`/`System`
-    // are behind the footer's Customize chooser and its account menu's Open
-    // settings row. This is the same accessibility contract as
+    // are the labelled Customize and Settings rows at its foot, with the
+    // account menu beside Settings. This is the same accessibility contract as
     // before — every advertised navigation control a thumb must hit clears the
     // 44px floor, and nothing overflows the viewport horizontally — re-aimed
     // at the surfaces that carry it now rather than deleted with the groups.
@@ -1656,10 +1666,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
         navigation.getByRole('button', { name: 'Advanced' }),
       ).toHaveCount(0);
 
-      // The panel's rows: Home and Activity, both at the touch floor.
-      // `exact` because the drawer header's own control is "Station home",
-      // which a substring match also resolves.
-      for (const label of ['Home', 'Activity', 'Schedule', 'Customize']) {
+      // The panel's places: New chat, Home and Automations (the old drawer
+      // listed Activity and Schedule, which the quiet sidebar no longer has
+      // as rows; Automations is Schedule's current name), all at the touch
+      // floor. `exact` because the drawer header's own control is "Station
+      // home", which a substring match also resolves.
+      for (const label of ['New chat', 'Home', 'Automations']) {
         const item = navigation.getByRole('button', {
           name: label,
           exact: true,
@@ -1686,13 +1698,15 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }
 
       // The footer's controls are the drawer's only remaining destination
-      // affordances, so they carry the floor the rows used to. The account
+      // affordances, so they carry the floor the rows used to: the labelled
+      // Customize row (its name gains ", needs attention" when its dot shows)
+      // and Settings row, Updates, and the account control. The account
       // control is matched by its own name: a bare /settings/ substring would
-      // also be satisfied by it, which is how a removed Settings gear could
-      // keep passing here.
+      // also be satisfied by the Settings row, which is how a removed account
+      // control could keep passing here.
       for (const name of [
-        /^Schedule$/,
-        /^Customize$/,
+        /^Customize(, needs attention)?$/,
+        /^Settings$/,
         /^Updates(: .+)?$/,
         /^Profile and settings:/,
       ]) {

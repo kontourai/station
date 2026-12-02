@@ -207,8 +207,8 @@ icon-only Updates control and the account control beside Settings. (It once
 placed unlabelled Schedule and Customize icons on the left, and a collapsed
 rail put them behind **Sidebar utilities**; the quiet sidebar replaced both.)
 The account control shows the signed-in person's initials and opens My access,
-Profile, Ask Station for help and Open settings. Live work and the separate
-Settings gear no longer appear in the footer. The collapsed rail keeps every
+Profile, Ask Station for help and Open settings. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. The collapsed rail keeps every
 row as an icon, with Updates and the account control below them. Updates opens one panel with separate app and connected-server
 actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
@@ -327,7 +327,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
 - **Customize and Settings** are labelled rows pinned to the bottom, with the
   account control beside Settings. Customize is current on its page and on
   every item it lists, except an item with its own pinned row: on that
-  item's page the pinned row is the one current row and Customize is not,
+  item's page the pinned row is the one current row and Customize is not.
   Customize carries a dot when any of those items does
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
@@ -348,14 +348,14 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   Delete), and the palette keeps New Board, until the apps slices replace
   them.
 
-**One sidebar.** The quiet sidebar replaced the old panel for everyone when the
-first release's Phase 1 was whole, and the old panel's own entries went with
-it: the footer's unlabelled Schedule and Customize icons and their **Sidebar
+**One sidebar** (slice 1.12, #5412). The quiet sidebar replaced the old panel
+for everyone when the first release's Phase 1 was whole, and the old panel's own
+entries went with it: the footer's unlabelled Schedule and Customize icons and their **Sidebar
 utilities** popup, the Apps `+` with its **Boards across Projects.** line, and the
-rail's one Apps button with its popup. The reason is the one that agreed the
-design: a sidebar that could be either made every later change carry both, a
-Pin had to show on both, and the footer hid Automations and Customize behind
-icons nobody could name. Nothing else about where a destination lives changed.
+rail's one Apps button with its popup. The reason is the design's own: a
+sidebar that could be either made every later change carry both, a Pin had to
+show on both, and the footer showed Automations and Customize as unlabelled
+icons, and the rail hid them behind a popup. Nothing else about where a destination lives changed.
 Every row still opens an address that worked before, so a bookmark or an older
 client keeps working. An older client that no longer finds the preview in the
 list draws its own old sidebar, which still opens Customize and Settings.

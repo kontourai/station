@@ -7,7 +7,7 @@
  * menu — are mounted behind `showX && <Suspense>` + `React.lazy` so their markup
  * stays out of the first-paint chunk (archive#2751). The account menu (#1552 D1)
  * left this row for the sidebar footer, which defers it the same way
- * (`ProjectSidebarFooter.test.tsx` opens it). Each one already opened
+ * (`QuietSidebar.test.tsx` opens it). Each one already opened
  * with `if (!isOpen) return null`, so deferring the *mount* is meant to be
  * invisible: closed still renders nothing, open still renders the panel.
  *
