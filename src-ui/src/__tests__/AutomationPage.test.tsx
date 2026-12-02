@@ -1220,7 +1220,7 @@ describe('when Station paused the automation itself', () => {
     render(<AutomationPage name="digest" />);
     expect(
       screen.getByText(
-        /^All 5 ended the same way: Couldn’t start: more than one model connection is turned on/,
+        /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
       ),
     ).toBeTruthy();
   });
