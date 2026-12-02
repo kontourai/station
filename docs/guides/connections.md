@@ -962,7 +962,14 @@ sign in." instead of offering a sign-in.
 Turning an engine off starts nothing either: Station reads the connection as it
 will be after the save. A turned-off command engine is not started at boot, on
 a registry reload or by the periodic check, and opening its page does not check
-it; **Check again** does.
+it; **Check again** does. The same holds for a sign-in that finished earlier: its
+page runs no check and reconnects nothing until the engine is turned on. Its
+**Sign-in** panel keeps what it knows but disables **Sign in** and saving a key,
+and says "Turn this engine on to sign in or save a key."; an installer offers no
+install ("Turn this engine on to install it on the Station computer.") while
+what the last one printed stays readable. Looking up an engine's program on
+disk for a turned-off engine starts no login shell, so a program found only
+through your login shell's `PATH` reads as not found until **Check again**.
 
 | Engine | Command Station looks for | How Station runs it |
 | --- | --- | --- |
