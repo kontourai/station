@@ -482,10 +482,10 @@ describe('device setup wizard', () => {
     await screen.findByText('The device helper is ready.');
     await click(screen.getByRole('button', { name: 'Continue' }));
     expect(
-      screen.getByText(/Station can download ffmpeg 8\.0 \(31 MB\)/),
+      screen.getByText(
+        /Clicking Install is your consent to download ffmpeg 8\.0 \(\s*31 MB\) into Station’s own folder, not system-wide\./,
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/Nothing is installed system-wide/)).toBeTruthy();
-    expect(screen.getByText(/Clicking Install is your consent/)).toBeTruthy();
     expect(log.posts).toEqual([]);
     await click(screen.getByRole('button', { name: 'Install ffmpeg' }));
     await waitFor(() =>

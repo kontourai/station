@@ -203,10 +203,11 @@ function FfmpegInstall({
       <span>
         {ffmpeg.state === 'failed'
           ? `ffmpeg did not install: ${ffmpeg.detail}`
-          : 'Android screens need ffmpeg, which was not found.'}{' '}
-        Station can download ffmpeg {ffmpeg.version} ({megabytes(ffmpeg.bytes)})
-        into its own folder. Nothing is installed system-wide. Clicking Install
-        is your consent to that download.
+          : 'Android screens need ffmpeg, which was not found.'}
+      </span>
+      <span>
+        Clicking Install is your consent to download ffmpeg {ffmpeg.version} (
+        {megabytes(ffmpeg.bytes)}) into Station’s own folder, not system-wide.
       </span>
       <Button
         size="sm"
