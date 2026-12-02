@@ -20,6 +20,7 @@ const installer = {
   bindingKey: 'install:fixture',
 };
 const ordinary = { projectId: 'project-a', bindingKey: 'project' };
+const OPERATION_ID = '00000000-0000-4000-8000-0000000000a1';
 
 /** A shell that stays until it is killed. */
 class StayingProcess implements IPtyProcess {
@@ -68,6 +69,7 @@ async function setup() {
     cols: 80,
     rows: 24,
     maxRuntimeMs: 60_000,
+    operationId: OPERATION_ID,
     launch: { file: 'fixture', args: [] },
   });
   const ordinaryShell = await sessions.open('operator', ordinary, {
@@ -153,6 +155,80 @@ describe('an engine installer terminal', () => {
     await sessions.closeInternal(installer, terminalId);
     const list = await sessions.list('operator', installer);
     expect(list[0]?.status).toBe('exited');
+  });
+
+  test('the close re-checks its caller inside the service queue, after waiting behind other terminal work', async () => {
+    const { sessions, terminalId } = await setup();
+    // A second installer, closed first, whose own last look holds the queue.
+    const other = {
+      projectId: ENGINE_INSTALL_PROJECT_ID,
+      bindingKey: 'install:other',
+    };
+    const second = await sessions.openInternal(other, {
+      cwd: '.',
+      cols: 80,
+      rows: 24,
+      maxRuntimeMs: 60_000,
+      launch: { file: 'fixture', args: [] },
+    });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let allowed = true;
+    const blocker = sessions.closeInternal(
+      other,
+      second.terminalId,
+      () => held,
+    );
+    // Queued behind the blocker: the caller was admitted when it asked.
+    const queued = sessions.closeInternal(installer, terminalId, () => {
+      if (!allowed) throw new Error('credential changed');
+    });
+    const outcome = queued.then(
+      () => 'closed',
+      (error: Error) => error.message,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // While it waits, the credential is withdrawn.
+    allowed = false;
+    release();
+    await blocker;
+    expect(await outcome).toBe('credential changed');
+    // Nothing stopped it.
+    const list = await sessions.list('operator', installer);
+    expect(list.map((entry) => entry.status)).toEqual(['running']);
+  });
+
+  test('the close stops only the attempt the caller selected', async () => {
+    const { sessions, terminalId } = await setup();
+    await expect(
+      sessions.closeInternal(installer, terminalId, undefined, {
+        operationId: '00000000-0000-4000-8000-0000000000b2',
+      }),
+    ).rejects.toThrow(/not found/i);
+    expect(
+      (await sessions.list('operator', installer)).map((entry) => entry.status),
+    ).toEqual(['running']);
+    await sessions.closeInternal(installer, terminalId, undefined, {
+      operationId: OPERATION_ID,
+    });
+    expect(
+      (await sessions.list('operator', installer)).map((entry) => entry.status),
+    ).toEqual(['exited']);
+  });
+
+  test('a launch is active while its process lives and not after it exits', async () => {
+    const { sessions, terminalId } = await setup();
+    const before = await sessions.listInternal(ENGINE_INSTALL_PROJECT_ID);
+    expect(
+      before.find((entry) => entry.terminalId === terminalId),
+    ).toMatchObject({ status: 'running', active: true });
+    await sessions.closeInternal(installer, terminalId);
+    const after = await sessions.listInternal(ENGINE_INSTALL_PROJECT_ID);
+    expect(
+      after.find((entry) => entry.terminalId === terminalId),
+    ).toMatchObject({ status: 'exited', active: false });
   });
 
   test('an ordinary terminal is unaffected', async () => {

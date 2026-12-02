@@ -90,6 +90,10 @@ function stubTerminals(
     all?: () => Record<string, unknown>[];
     beforeAuthorize?: () => void | Promise<void>;
     holdOpen?: Promise<void>;
+    /** Runs inside the stand-in's close, where the real service's queue is. */
+    beforeClose?: () => void | Promise<void>;
+    /** What the installer printed, for the failure it is read into. */
+    output?: string;
   } = {},
 ) {
   const terminals = {
@@ -99,7 +103,12 @@ function stubTerminals(
       ),
     listInternal: async () => options.all?.() ?? options.records?.() ?? [],
     readInternal: async () => ({
-      journal: { firstSeq: 1, lastSeq: 0, reset: false, records: [] },
+      journal: {
+        firstSeq: 1,
+        lastSeq: options.output ? 1 : 0,
+        reset: false,
+        records: options.output ? [{ seq: 1, data: options.output }] : [],
+      },
     }),
     openInternal: async (
       scope: Record<string, string>,
@@ -112,7 +121,21 @@ function stubTerminals(
       calls.opened.push({ input, scope });
       return { terminalId: randomUUID(), exited: new Promise(() => undefined) };
     },
-    closeInternal: async (_scope: unknown, terminalId: string) => {
+    // Like the service: wait in its queue, then run the caller's last look
+    // and the attempt check against the selected record, then stop it.
+    closeInternal: async (
+      _scope: unknown,
+      terminalId: string,
+      authorize?: () => void | Promise<void>,
+      attempt?: { operationId: string },
+    ) => {
+      await options.beforeClose?.();
+      const record = (options.records?.() ?? []).find(
+        (entry) => entry.terminalId === terminalId,
+      );
+      if (attempt && record?.operationId !== attempt.operationId)
+        throw new Error('Terminal not found');
+      await authorize?.();
       calls.closed.push(terminalId);
     },
     dispose: async () => undefined,
@@ -125,6 +148,7 @@ let configLoader: ConfigLoader;
 let state: {
   current: () => boolean;
   terminalAllows: (operation: 'observe' | 'operate') => boolean;
+  operateAllows: (method: 'POST' | 'DELETE') => boolean;
 };
 
 function appFor(
@@ -152,6 +176,7 @@ function appFor(
       personalHost: true,
       terminals: () => terminals,
       terminalAllows: (_request, operation) => state.terminalAllows(operation),
+      operateAllows: (_request, method) => state.operateAllows(method),
       current: () => state.current(),
       changed: vi.fn(),
       advertisedHttp: () => true,
@@ -190,7 +215,11 @@ function del(app: Hono, id: string, target: Record<string, string>) {
 beforeEach(async () => {
   home = temp('engine-install-authority-');
   configLoader = new ConfigLoader({ projectHomeDir: home });
-  state = { current: () => true, terminalAllows: () => true };
+  state = {
+    current: () => true,
+    terminalAllows: () => true,
+    operateAllows: () => true,
+  };
   // Two other engines' recipes: one writes with npm, one does not.
   registerACPConnectionRegistryProvider(
     {
@@ -289,6 +318,99 @@ describe('who may start an installer', () => {
       200,
     );
     expect(calls.closed).toEqual([terminalId]);
+  });
+
+  test('Stop: a credential withdrawn while the close waits in the service queue stops nothing', async () => {
+    const terminalId = randomUUID();
+    const operationId = randomUUID();
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, {
+        records: () => [
+          {
+            projectId: '.engine-install',
+            bindingKey: 'install:codex',
+            terminalId,
+            operationId,
+            status: 'running',
+            exitCode: null,
+          },
+        ],
+        // The route has already admitted the request and selected the attempt;
+        // while the close waits behind other terminal work the credential goes.
+        beforeClose: () => {
+          state.current = () => false;
+        },
+      }),
+    );
+    const response = await del(app, 'codex', { terminalId, operationId });
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({ code: 'operator_only' });
+    expect(calls.closed).toEqual([]);
+  });
+
+  test('Stop: a terminal scope withdrawn while the close waits in the service queue stops nothing', async () => {
+    const terminalId = randomUUID();
+    const operationId = randomUUID();
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'own-device',
+      stubTerminals(calls, {
+        records: () => [
+          {
+            projectId: '.engine-install',
+            bindingKey: 'install:codex',
+            terminalId,
+            operationId,
+            status: 'running',
+            exitCode: null,
+          },
+        ],
+        beforeClose: () => {
+          state.terminalAllows = (operation) => operation === 'observe';
+        },
+      }),
+    );
+    const response = await del(app, 'codex', { terminalId, operationId });
+    expect(response.status).toBe(403);
+    expect(calls.closed).toEqual([]);
+  });
+
+  test('the read never offers a Start or Stop the pairing boundary will refuse', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    const terminalId = randomUUID();
+    const record = {
+      projectId: '.engine-install',
+      bindingKey: 'install:codex',
+      terminalId,
+      operationId: randomUUID(),
+      status: 'running',
+      exitCode: null,
+    };
+    const app = appFor(
+      'own-device',
+      stubTerminals(calls, { records: () => [record] }),
+    );
+    // Orchestration read and terminal operate, but not the operate tier the
+    // POST and DELETE need: it can watch, and is offered neither.
+    state.operateAllows = () => false;
+    expect(await served(app, 'codex')).toMatchObject({
+      allowed: false,
+      canStop: false,
+      terminal: { terminalId },
+    });
+    // Start admitted, Stop not.
+    state.operateAllows = (method) => method === 'POST';
+    expect(await served(app, 'codex')).toMatchObject({
+      allowed: true,
+      canStop: false,
+    });
+    state.operateAllows = (method) => method === 'DELETE';
+    expect(await served(app, 'codex')).toMatchObject({
+      allowed: false,
+      canStop: true,
+    });
   });
 
   test('a credential that loses its standing while the request waits in the queue launches nothing', async () => {
@@ -484,6 +606,40 @@ describe('npm installs run one at a time', () => {
     expect((await post(app, 'codex', command)).status).toBe(200);
   });
 
+  test('a record marked failed whose process is still alive keeps the npm slot until it exits', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    let other = { ...running('install:fixture-npm', 'failed'), active: true };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, { all: () => [other] }),
+    );
+    const command = (await served(app, 'codex')).command;
+    const held = await post(app, 'codex', command);
+    expect(held.status).toBe(409);
+    expect(await json(held)).toMatchObject({ code: 'engine-install-busy' });
+    expect(calls.opened).toEqual([]);
+    // Once the process is gone the slot is free, though the record is the same.
+    other = { ...other, active: false };
+    expect((await post(app, 'codex', command)).status).toBe(200);
+  });
+
+  test('the same engine is not started over a failed record whose process is alive', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, {
+        all: () => [{ ...running('install:codex', 'failed'), active: true }],
+      }),
+    );
+    const response = await post(
+      app,
+      'codex',
+      (await served(app, 'codex')).command,
+    );
+    expect(response.status).toBe(409);
+    expect(calls.opened).toEqual([]);
+  });
+
   test('a running installer that is not npm does not hold Codex back', async () => {
     const calls: Calls = { opened: [], closed: [] };
     const app = appFor(
@@ -493,6 +649,63 @@ describe('npm installs run one at a time', () => {
     expect(
       (await post(app, 'codex', (await served(app, 'codex')).command)).status,
     ).toBe(200);
+  });
+});
+
+describe('a client that does not know a failure kind', () => {
+  const BLOCKED =
+    'npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded because running scripts is disabled on this system.\r\nFor more information, see about_Execution_Policies.\r\n';
+  const ended = () => [
+    {
+      projectId: '.engine-install',
+      bindingKey: 'install:codex',
+      terminalId: randomUUID(),
+      operationId: randomUUID(),
+      status: 'exited',
+      exitCode: 1,
+    },
+  ];
+
+  test('a client from before script-blocked reads the installer stopping, with its exit code', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, { records: ended, output: BLOCKED }),
+    );
+    // No `failureKinds`: an older client's strict reader would reject the new kind.
+    const view = await served(app, 'codex');
+    expect(view.failure).toEqual({ kind: 'stopped', exitCode: 1 });
+    expect(view.terminal).toMatchObject({ status: 'exited' });
+  });
+
+  test('a client that names the kind receives it', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, { records: ended, output: BLOCKED }),
+    );
+    const view = (
+      await json(
+        await app.request(
+          `${url('codex')}?failureKinds=stopped,script-blocked`,
+        ),
+      )
+    ).data;
+    expect(view.failure).toMatchObject({ kind: 'script-blocked', tool: 'npm' });
+  });
+
+  test('the kinds every released client knows are sent as they are', async () => {
+    const calls: Calls = { opened: [], closed: [] };
+    const app = appFor(
+      'operator',
+      stubTerminals(calls, {
+        records: ended,
+        output: 'curl: (6) Could not resolve host: example.invalid\r\n',
+      }),
+    );
+    expect((await served(app, 'codex')).failure).toMatchObject({
+      kind: 'network',
+    });
   });
 });
 

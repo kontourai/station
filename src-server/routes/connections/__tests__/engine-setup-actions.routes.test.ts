@@ -90,6 +90,7 @@ function app(agent = false) {
       personalHost: true,
       terminals: () => sessions,
       terminalAllows: () => terminalAllowed,
+      operateAllows: () => true,
       installerConfigDirectory: join(home, 'engine-install'),
       current: () => current,
       changed,

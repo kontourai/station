@@ -7,6 +7,7 @@
  */
 import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
 import { nativeEngineInstall } from '../../../providers/llm/native-engine-installs.js';
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
 import { resolveExternalEngineReadiness } from '../system-status-routes.js';
@@ -125,5 +126,51 @@ describe('the install offer on a native engine row', () => {
     ]);
     expect(claude).not.toHaveProperty('install');
     expect(codex?.install).toEqual(expected('codex'));
+  });
+});
+
+/**
+ * Through the real Codex adapter, with a stand-in for the program lookup and
+ * for what the program prints. Nothing is installed and no program runs.
+ */
+describe('a found program that fails its version check, through the Codex adapter', () => {
+  async function codexRow(options: {
+    found: boolean;
+    versionCode: number | null;
+  }) {
+    const adapter = new CodexAdapter({
+      findBinary: () => (options.found ? '/stand-in/codex' : null),
+      runCommand: async (_command: string, args: string[]) => {
+        if (options.versionCode === null && args[0] === '--version')
+          return null;
+        return {
+          code: args[0] === '--version' ? options.versionCode : 0,
+          stdout: 'codex-cli 0.0.0\n',
+          stderr: '',
+        };
+      },
+    } as never);
+    const readiness = await resolveExternalEngineReadiness(
+      [adapter as never],
+      undefined,
+      () => true,
+    );
+    return readiness.engines.find((engine) => engine.engineId === 'codex');
+  }
+
+  test('is detected, not ready, and offered no install over it', async () => {
+    const row = await codexRow({ found: true, versionCode: 7 });
+    expect(row).toMatchObject({
+      detected: true,
+      ready: false,
+      reason: 'missing_prerequisites',
+    });
+    expect(row).not.toHaveProperty('install');
+  });
+
+  test('a program that is not there is not detected, and is offered the install', async () => {
+    const row = await codexRow({ found: false, versionCode: 0 });
+    expect(row).toMatchObject({ detected: false, ready: false });
+    expect(row?.install).toEqual(expected('codex'));
   });
 });

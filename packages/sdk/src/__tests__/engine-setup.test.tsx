@@ -8,6 +8,7 @@ import {
   useEngineInstallTerminal,
   useEngineStationTools,
 } from '../engine-setup';
+import { fetchFeaturePreviews } from '../query-domains/featurePreviews';
 
 const scope = {
   apiBase: 'https://engine-setup.test',
@@ -15,10 +16,12 @@ const scope = {
   isCurrent: () => true,
 };
 const requests: string[] = [];
+const seenQueries: string[] = [];
 
 afterEach(() => {
   setClientCredentialResolver(undefined);
   requests.length = 0;
+  seenQueries.length = 0;
 });
 
 function serve(respond: (path: string) => Response) {
@@ -28,6 +31,7 @@ function serve(respond: (path: string) => Response) {
     transport: async (url) => {
       const path = new URL(String(url)).pathname;
       requests.push(path);
+      seenQueries.push(new URL(String(url)).search);
       return respond(path);
     },
   }));
@@ -157,4 +161,35 @@ it('the hooks no longer wait on a preview: they read at once and offer no `offer
   expect(requests.some((path) => path.includes('feature-previews'))).toBe(
     false,
   );
+});
+
+it('the installer read names the failure kinds this client knows, so an older host or a newer one can answer in kind', async () => {
+  serve(() => ok(installer({ kind: 'stopped', exitCode: 1 })));
+  const { result } = renderHook(
+    () => useEngineInstallTerminal('codex', scope),
+    {
+      wrapper: wrapper(),
+    },
+  );
+  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+  const requested = requests.find((path) => path.includes('install-terminal'));
+  expect(requested).toBeDefined();
+  expect(seenQueries[seenQueries.length - 1]).toContain('script-blocked');
+});
+
+it('a preview kept only for older clients is not offered by this one', async () => {
+  serve(() =>
+    ok([
+      { id: 'real-consumer', label: 'Real', description: 'x', enabled: false },
+      {
+        id: 'guided-engine-setup',
+        label: 'Guided engine setup',
+        description: 'x',
+        enabled: true,
+        transitional: true,
+      },
+    ]),
+  );
+  const previews = await fetchFeaturePreviews(scope.apiBase, scope);
+  expect(previews.map((preview) => preview.id)).toEqual(['real-consumer']);
 });

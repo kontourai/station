@@ -8671,6 +8671,12 @@ export function configureRuntimeRoutes(
       terminals: () => scopedTerminals.sessions,
       terminalAllows: (request, operation) =>
         scopedTerminals.allows?.(request, operation) ?? false,
+      operateAllows: (request, method) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method, path: new URL(request.url).pathname },
+        ),
       apply: runtimeContext.applyAgentConfigurationMutation,
       reconnect: async (config) => {
         if (!config.enabled) return false;

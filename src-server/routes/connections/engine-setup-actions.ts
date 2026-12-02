@@ -60,6 +60,32 @@ const installScope = (id: string) => ({
 /** The refusal code for anyone who is not the Station operator. */
 const OPERATOR_ONLY_CODE = 'operator_only';
 
+/**
+ * The failure kinds every released client knows. A client that knows more says
+ * so with `?failureKinds=a,b,c`; one that does not name a kind receives
+ * `stopped` (the installer stopped, with its exit code) in its place, so an
+ * older client's strict reader still returns the terminal and the output.
+ */
+const LEGACY_FAILURE_KINDS: ReadonlySet<string> = new Set([
+  'missing-node',
+  'missing-tool',
+  'network',
+  'permissions',
+  'stopped',
+]);
+
+function forClient<
+  T extends { failure?: { kind: string; exitCode: number | null } },
+>(read: T, accepted: string | undefined): T {
+  const failure = read.failure;
+  if (!failure || LEGACY_FAILURE_KINDS.has(failure.kind)) return read;
+  if (accepted?.split(',').includes(failure.kind)) return read;
+  return {
+    ...read,
+    failure: { kind: 'stopped', exitCode: failure.exitCode },
+  };
+}
+
 /** How much of an installer's end is read to say why it stopped. */
 const INSTALLER_TAIL_RECORDS = 256;
 const INSTALLER_TAIL_BYTES = 512 * 1024;
@@ -187,6 +213,12 @@ export function createEngineSetupActionsRoutes(deps: {
     request: Request,
     operation: 'observe' | 'operate',
   ) => boolean;
+  /**
+   * Whether this request's principal would pass the HTTP boundary for the
+   * same path with another method (start is a POST, stop a DELETE). The read
+   * is a GET, a lower tier, so it asks this before offering either.
+   */
+  operateAllows: (request: Request, method: 'POST' | 'DELETE') => boolean;
   current: (request: Request) => boolean;
   changed: () => void;
   apply?: RuntimeContext['applyAgentConfigurationMutation'];
@@ -298,10 +330,15 @@ export function createEngineSetupActionsRoutes(deps: {
         name: found.entry.name,
         command: found.install.command,
         ...(found.install.docsUrl ? { docsUrl: found.install.docsUrl } : {}),
-        allowed: mayStart(c) && !!terminals && policyAllows(found),
-        canStop: mayStop(c) && !!terminals,
+        allowed:
+          mayStart(c) &&
+          deps.operateAllows(c.req.raw, 'POST') &&
+          !!terminals &&
+          policyAllows(found),
+        canStop:
+          mayStop(c) && deps.operateAllows(c.req.raw, 'DELETE') && !!terminals,
         terminal: terminalView(latest),
-        ...read,
+        ...forClient(read, c.req.query('failureKinds')),
       },
     });
   });
@@ -386,6 +423,15 @@ export function createEngineSetupActionsRoutes(deps: {
         );
       const scope = installScope(found.entry.command);
       const records = await terminals.list(c.req.raw, scope);
+      // The workloads that are alive, by id: a record can say `failed` while
+      // its process is still running or still ending.
+      const allInstallers = await terminals.listInternal(
+        ENGINE_INSTALL_PROJECT_ID,
+      );
+      const busy = (record: { status: string; active?: boolean }) =>
+        record.status === 'running' ||
+        record.status === 'starting' ||
+        record.active === true;
       const previous = records.find(
         (record) => record.operationId === parsed.data.operationId,
       );
@@ -395,9 +441,8 @@ export function createEngineSetupActionsRoutes(deps: {
           data: { terminal: terminalView(previous) },
         });
       if (
-        records.some(
-          (record) =>
-            record.status === 'running' || record.status === 'starting',
+        allInstallers.some(
+          (record) => record.bindingKey === scope.bindingKey && busy(record),
         )
       )
         return c.json(
@@ -412,10 +457,9 @@ export function createEngineSetupActionsRoutes(deps: {
       // every installer terminal, not only this engine's.
       if (
         found.group &&
-        (await terminals.listInternal(ENGINE_INSTALL_PROJECT_ID)).some(
+        allInstallers.some(
           (record) =>
-            (record.status === 'running' || record.status === 'starting') &&
-            groupOf(record.bindingKey) === found.group,
+            busy(record) && groupOf(record.bindingKey) === found.group,
         )
       )
         return c.json(
@@ -584,17 +628,39 @@ export function createEngineSetupActionsRoutes(deps: {
         selected &&
         (selected.status === 'running' || selected.status === 'starting')
       ) {
-        // And once more at the close itself.
-        if (!mayStop(c))
-          return c.json(
-            {
-              success: false,
-              code: 'terminal_scope',
-              error: 'This device cannot stop installers.',
+        // And once more inside the service's own queue, after it has
+        // selected this attempt and before the process is stopped: the close
+        // can wait behind other terminal work, and the credential may change
+        // in that time.
+        try {
+          await terminals.closeInternal(
+            scope,
+            selected.terminalId,
+            () => {
+              if (guard(c) || !mayStop(c))
+                throw Object.assign(
+                  new Error('Stop permission changed before the close.'),
+                  { installerRefusal: 'permission' as const },
+                );
             },
-            403,
+            { operationId: target.data.operationId },
           );
-        await terminals.closeInternal(scope, selected.terminalId);
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            'installerRefusal' in error &&
+            error.installerRefusal === 'permission'
+          )
+            return c.json(
+              {
+                success: false,
+                code: OPERATOR_ONLY_CODE,
+                error: 'Complete this step from the Station operator’s device.',
+              },
+              403,
+            );
+          throw error;
+        }
       }
       return c.json({ success: true, data: null });
     });

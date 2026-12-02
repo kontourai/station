@@ -683,6 +683,7 @@ export async function buildCliRuntimePrerequisites(input: {
       name: program,
       description: `Required to launch the ${input.displayName} engine.`,
       status: installStatus,
+      ...(binary ? { found: true } : {}),
       category: 'required',
       installGuide: {
         steps: [input.installStep],

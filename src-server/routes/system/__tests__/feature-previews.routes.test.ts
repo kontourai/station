@@ -83,6 +83,34 @@ describe('feature preview routes', () => {
     expect((await admission()).status).toBe(404);
   });
 
+  test('a client from before Guided engine setup graduated still finds its preview on, and cannot change it', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const { data } = (await (await app.request('/')).json()) as {
+      data: { id: string; enabled: boolean }[];
+    };
+    // The released client's own test for showing the installer and for
+    // enabling the Station-tool read.
+    const offered = data.some(
+      (preview: { id: string; enabled: boolean }) =>
+        preview.id === 'guided-engine-setup' && preview.enabled,
+    );
+    expect(offered).toBe(true);
+    // It has no bind in the registry, so it is not a choice anyone can change.
+    const toggled = await app.request('/guided-engine-setup', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+    const again = (
+      (await (await app.request('/')).json()) as { data: { id: string }[] }
+    ).data;
+    expect(
+      again.find((p: { id: string }) => p.id === 'guided-engine-setup'),
+    ).toMatchObject({ enabled: true });
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -90,8 +118,19 @@ describe('feature preview routes', () => {
     const expectedCatalog = registry.list();
 
     const before = await app.request('/');
-    const catalog = await before.json();
-    expect(catalog).toEqual({ success: true, data: expectedCatalog });
+    const catalog = (await before.json()) as {
+      data: { transitional?: boolean; id: string }[];
+    };
+    // Everything the registry lists, then only the graduated previews kept
+    // for clients from before they did.
+    expect(
+      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
+    ).toEqual(expectedCatalog);
+    expect(
+      catalog.data
+        .filter((p: { transitional?: boolean }) => p.transitional)
+        .map((p: { id: string }) => p.id),
+    ).toEqual(['guided-engine-setup']);
     expect(catalog).toMatchObject({
       success: true,
       data: expect.arrayContaining([

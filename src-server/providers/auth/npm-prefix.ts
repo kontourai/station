@@ -70,6 +70,45 @@ function plainPath(
   return platform === 'win32' ? value : resolve(value);
 }
 
+/**
+ * A config value as npm reads it (its `ini` reader): a value wrapped in
+ * matching quotes is taken as a quoted string; any other value ends at the
+ * first `;` or `#` that is not escaped with a backslash, and `\;`, `\#` and
+ * `\\` stand for the character itself. Surrounding whitespace goes.
+ */
+function configValue(raw: string): string {
+  const value = raw.trim();
+  const quoted =
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"));
+  if (quoted) {
+    let inner = value;
+    if (value.startsWith("'")) inner = value.slice(1, -1);
+    try {
+      inner = JSON.parse(inner) as string;
+    } catch {
+      // Not JSON inside the quotes: npm keeps the text as it is.
+    }
+    return typeof inner === 'string' ? inner : value;
+  }
+  let escaped = false;
+  let text = '';
+  for (const character of value) {
+    if (escaped) {
+      text += '\\;#'.includes(character) ? character : `\\${character}`;
+      escaped = false;
+    } else if (character === ';' || character === '#') {
+      break;
+    } else if (character === '\\') {
+      escaped = true;
+    } else {
+      text += character;
+    }
+  }
+  if (escaped) text += '\\';
+  return text.trim();
+}
+
 /** The value of a `prefix=` line, last one wins as in npm. */
 function prefixFromConfig(text: string | undefined): string | undefined {
   if (text === undefined) return undefined;
@@ -79,7 +118,7 @@ function prefixFromConfig(text: string | undefined): string | undefined {
     if (!trimmed || trimmed.startsWith(';') || trimmed.startsWith('#'))
       continue;
     const match = /^prefix\s*=\s*(.*)$/i.exec(trimmed);
-    if (match) found = match[1];
+    if (match) found = configValue(match[1]);
   }
   return found;
 }

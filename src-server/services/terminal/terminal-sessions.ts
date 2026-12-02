@@ -918,11 +918,28 @@ export class TerminalSessions<Principal> {
     }
   }
 
-  /** Ends a server-owned launch; refuses an id outside `scope`. */
-  closeInternal(scope: TerminalSessionScope, terminalId: string) {
+  /**
+   * Ends a server-owned launch; refuses an id outside `scope`.
+   *
+   * `authorize` is the caller's last look, run inside the service's own queue
+   * once the record is selected and just before the process is stopped, so a
+   * credential or scope that changed while this close waited behind other
+   * terminal work does not still end the launch. It throws to refuse.
+   * `attempt` is checked at the same point: the launch must still be the one
+   * the caller selected.
+   */
+  closeInternal(
+    scope: TerminalSessionScope,
+    terminalId: string,
+    authorize?: () => void | Promise<void>,
+    attempt?: { operationId: string },
+  ) {
     return this.serialize(async () => {
       await this.ready;
       const record = this.internalRecord(scope, terminalId);
+      if (attempt && record.operationId !== attempt.operationId)
+        throw new TerminalSessionRefusal('Terminal not found');
+      await authorize?.();
       await this.stop(terminalId);
       if (record.status !== 'failed') record.status = 'exited';
       record.endedAt ??= Date.now();
@@ -940,7 +957,13 @@ export class TerminalSessions<Principal> {
     await this.ready;
     return [...this.records.values()]
       .filter((record) => record.projectId === projectId)
-      .map((record) => sessionView(record, false));
+      .map((record) => ({
+        ...sessionView(record, false),
+        // The process, not the record's status: a launch marked `failed`
+        // (its output could not be written) can still be alive or still be
+        // ending, and what one of them writes to is not free until it exits.
+        active: this.live.has(record.terminalId),
+      }));
   }
 
   /**

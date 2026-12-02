@@ -13277,8 +13277,10 @@ echo '{"loggedIn":true}'
         // The executable resolution fails (the lookup throws); the runtime
         // prerequisites then say the CLI is missing, which is only true of a
         // lookup that completed.
-        mockFindCliBinaryAsync.mockRejectedValue(new Error('lookup failed'));
-        mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        // Both outcomes are for this one call, so a later suite never sees
+        // a lookup that rejects or a prerequisite list it did not ask for.
+        mockFindCliBinaryAsync.mockRejectedValueOnce(new Error('lookup failed'));
+        mockBuildCliRuntimePrerequisites.mockResolvedValueOnce([
           {
             id: 'claude-cli',
             name: 'Claude CLI',

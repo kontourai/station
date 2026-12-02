@@ -39,8 +39,9 @@ export interface ExternalEngineReadinessProjection {
   /**
    * How to install it on the host's platform. Present on a `not_installed`
    * catalogue row whose entry carries a recipe, and on a Claude Code or Codex
-   * row whose program a completed lookup found missing (not one that failed to
-   * look, is turned off, or that the managed policy does not allow).
+   * row (reason `missing_prerequisites`) whose program a completed lookup found
+   * missing (not one that failed to look, is turned off, that is there but did
+   * not pass its version check, or that the managed policy does not allow).
    */
   install?: ACPEngineInstallRecipe;
 }

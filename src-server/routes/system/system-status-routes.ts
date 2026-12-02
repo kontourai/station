@@ -414,10 +414,16 @@ export async function resolveExternalEngineReadiness(
             enabled: true,
             prerequisites,
           });
+          // Installed is a fact about the program being there; its health is
+          // the status. A program that was found and then failed its version
+          // check is detected (and not ready), so the page can say so instead
+          // of offering an install over it.
           const detected = adapterReadiness.prerequisites.some(
             (prerequisite) =>
               prerequisite.id.endsWith('-cli') &&
-              prerequisite.status === 'installed',
+              (prerequisite.status === 'installed' ||
+                (prerequisite.status === 'error' &&
+                  prerequisite.found === true)),
           );
           // A connection the user disabled is not a chat-readiness candidate:
           // the agent-manufacture path withholds it. We still probe first so

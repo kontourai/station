@@ -2,8 +2,9 @@
  * The npm `prefix` Station carries into an installer, read without running
  * anything, and the places a program is searched for afterwards.
  */
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { findCliBinary, setPersistedPathReaderForTest } from '../cli-auth.js';
@@ -52,9 +53,43 @@ describe('readNpmPrefix', () => {
   test('the last prefix line wins, as in npm, and quotes and comments are read', () => {
     expect(
       prefixOf({
-        [USER]: `; a comment\nprefix=/ignored\nprefix = "${ABS}"\n# another\n`,
+        [USER]: `; a comment\nprefix=/ignored\nprefix = ${JSON.stringify(ABS)}\n# another\n`,
       }),
     ).toBe(ABS);
+  });
+
+  // An inline comment is not part of the folder (npm's own reader drops it).
+  test.each([
+    [
+      'a ; comment after spaces',
+      `prefix=${ABS} ; personal global install folder`,
+    ],
+    [
+      'a # comment after spaces',
+      `prefix=${ABS}   # personal global install folder`,
+    ],
+    ['a ; comment with no space', `prefix=${ABS};personal`],
+    ['a # comment with no space', `prefix=${ABS}#personal`],
+    ['spaces around the equals sign and the value', `prefix  =   ${ABS}   `],
+    ['double quotes', `prefix=${JSON.stringify(ABS)}`],
+    ['single quotes', `prefix='${ABS}'`],
+    [
+      'double quotes followed by a comment line',
+      `prefix=${JSON.stringify(ABS)}\n; the folder above`,
+    ],
+    ['a comment line, then the value', `# prefix=/not/this\nprefix=${ABS}`],
+  ])('reads %s as just the folder', (_label, text) => {
+    expect(prefixOf({ [USER]: `${text}\n` })).toBe(ABS);
+  });
+
+  test('an escaped ; or # stays part of the folder name', () => {
+    expect(prefixOf({ [USER]: 'prefix=/opt/semi\\;colon # note\n' })).toBe(
+      '/opt/semi;colon',
+    );
+  });
+
+  test('an unclosed quote is not a folder', () => {
+    expect(prefixOf({ [USER]: 'prefix="/opt/never-closed\n' })).toBeUndefined();
   });
 
   test.each([
@@ -148,5 +183,77 @@ describe.skipIf(!windows)('Windows folders the install lands in', () => {
     } finally {
       restore();
     }
+  });
+});
+
+/**
+ * The same files read by npm itself, read-only: `npm config get prefix` with
+ * the file as its user config. Nothing is installed and no package is
+ * fetched. Skipped when this Node.js has no npm beside it.
+ */
+const npmCli = [
+  join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  join(
+    dirname(process.execPath),
+    '..',
+    'lib',
+    'node_modules',
+    'npm',
+    'bin',
+    'npm-cli.js',
+  ),
+].find((candidate) => existsSync(candidate));
+
+describe.skipIf(!npmCli)('against npm’s own effective prefix', () => {
+  test.each([
+    ['an inline ; comment', 'prefix=@ ; personal global install folder'],
+    ['an inline # comment', 'prefix=@   # personal global install folder'],
+    ['double quotes', 'prefix="@"'],
+    ['spaces', 'prefix  =  @  '],
+  ])('%s: Station and npm agree on the folder', (_label, line) => {
+    const directory = temp('npm-prefix-config-');
+    const folder = join(directory, 'global-folder');
+    mkdirSync(folder, { recursive: true });
+    const text = line.replace(
+      '@',
+      windows ? folder.replaceAll('\\', '\\\\') : folder,
+    );
+    const userconfig = join(directory, 'user.npmrc');
+    const globalconfig = join(directory, 'global.npmrc');
+    writeFileSync(userconfig, `${text}\n`);
+    writeFileSync(globalconfig, '');
+    const fromNpm = execFileSync(
+      process.execPath,
+      [
+        npmCli as string,
+        'config',
+        'get',
+        'prefix',
+        `--userconfig=${userconfig}`,
+        `--globalconfig=${globalconfig}`,
+      ],
+      {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          PATH: process.env.PATH ?? process.env.Path ?? '',
+          ...(windows
+            ? { SystemRoot: process.env.SystemRoot ?? 'C:\\Windows' }
+            : { HOME: directory }),
+          npm_config_update_notifier: 'false',
+        },
+      },
+    ).trim();
+    const fromStation = readNpmPrefix({
+      env: {
+        npm_config_userconfig: userconfig,
+        npm_config_globalconfig: globalconfig,
+      },
+      platform: process.platform,
+      home: directory,
+      nodeExecutable: process.execPath,
+    });
+    expect(resolve(fromNpm)).toBe(resolve(folder));
+    expect(fromStation && resolve(fromStation)).toBe(resolve(folder));
   });
 });

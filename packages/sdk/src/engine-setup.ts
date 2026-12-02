@@ -102,7 +102,12 @@ export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
   const queryKey = key(scope, id, 'installer');
   const query = useQuery({
     queryKey,
-    queryFn: () => read(base(scope, id), scope, installSchema),
+    queryFn: () =>
+      read(
+        `${base(scope, id)}?failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`,
+        scope,
+        installSchema,
+      ),
     retry: false,
     gcTime: 0,
     refetchInterval: (value) =>
