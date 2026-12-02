@@ -260,11 +260,14 @@ export function defaultAccountTarget(
   config: Record<string, unknown> | undefined,
 ): DefaultAccountTarget {
   const home = defaultAccountHome(id, config);
-  if (!home.ok) return home;
   // The default account is signed in to only where a launch would use it: a
   // **Connect through** route or an explicit credential in the connection's
   // environment authenticates the session instead, so a sign-in to the CLI
-  // account would not be the credential the chat runs on.
+  // account would not be the credential the chat runs on. That is decided
+  // first, from the launch credential itself, so a connection that also keeps
+  // a config home of its own is not told to sign in to that home: the launch
+  // would not use its login. The custom home keeps its restriction, though: its
+  // login state is not read (no status home) and nothing is signed in there.
   const engine = APP_HOME_ENGINES[id]?.connectionEnvEngine;
   const launch = engine
     ? resolveLaunchCredential(engine, config).kind
@@ -275,7 +278,9 @@ export function defaultAccountTarget(
       reason:
         launch === 'proxy' ? CONNECT_THROUGH_REASON : CONNECTION_KEY_REASON,
       unavailable: launch === 'proxy' ? 'connect-through' : 'connection-key',
-      statusHome: { dir: home.dir, homeEnv: home.homeEnv },
+      ...(home.ok
+        ? { statusHome: { dir: home.dir, homeEnv: home.homeEnv } }
+        : {}),
     };
   return home;
 }

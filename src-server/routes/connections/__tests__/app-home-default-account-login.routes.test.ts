@@ -1153,6 +1153,78 @@ describe('the default account signs in through the account-login routes', () => 
     },
   );
 
+  test.each([
+    ['claude', 'connection-key', { env: { ANTHROPIC_API_KEY: 'sk-x' } }],
+    ['claude', 'connect-through', { proxyConnectionId: 'proxy' }],
+    ['codex', 'connection-key', { env: { CODEX_ACCESS_TOKEN: 'tok' } }],
+    ['codex', 'connect-through', { proxyConnectionId: 'proxy' }],
+  ] as const)(
+    '%s: a config home of its own combined with a launch that uses %s explains the launch credential, not the home, and reads no status from that home',
+    async (engine, reason, combined) => {
+      browserStart.mockClear();
+      const accountAuth = vi.fn(async () => ({ state: 'authenticated' }));
+      const config = {
+        configHome: makeTempDir('station-combined-home-'),
+        ...combined,
+      };
+      const { app, spawnLogin } = codexRoutes({ ...config }, { accountAuth });
+
+      const accounts = await readJson<{
+        data: { accounts: Array<Record<string, unknown>> };
+      }>(await app.request(`/agent/${engine}/accounts?fields=sign-in`));
+      expect(accounts.data.accounts[0]).toMatchObject({
+        ref: null,
+        login: 'unavailable',
+        terminalSignIn: false,
+        signInUnavailable: reason,
+      });
+      expect(accounts.data.accounts[0]).not.toHaveProperty('namespace');
+      // The custom home's restriction holds: no status probe runs against it.
+      expect(accountAuth).not.toHaveBeenCalled();
+      expect(defaultAccountTarget(engine, config)).toMatchObject({
+        ok: false,
+        unavailable: reason,
+      });
+      expect(defaultAccountTarget(engine, config)).not.toHaveProperty(
+        'statusHome',
+      );
+
+      // And nothing is signed in, here or in that home.
+      const started = await post(app, `/agent/${engine}/account-login`, {
+        attemptId: ATTEMPT,
+      });
+      expect(started.status).toBe(409);
+      expect(spawnLogin).not.toHaveBeenCalled();
+      expect(browserStart).not.toHaveBeenCalled();
+    },
+  );
+
+  test('claude: the secure-storage override combined with an explicit key explains the key, not the folder', () => {
+    expect(
+      defaultAccountTarget('claude', {
+        env: {
+          CLAUDE_SECURESTORAGE_CONFIG_DIR: '/elsewhere/store',
+          ANTHROPIC_API_KEY: 'sk-x',
+        },
+      }),
+    ).toMatchObject({ ok: false, unavailable: 'connection-key' });
+  });
+
+  test('a config home of its own with only a credential the engine ignores is still a folder of its own', async () => {
+    const config = {
+      configHome: makeTempDir('station-ignored-key-home-'),
+      env: { OPENAI_API_KEY: 'sk-ignored', CODEX_API_KEY: 'sk-ignored' },
+    };
+    const { app } = codexRoutes({ ...config });
+    const accounts = await readJson<{
+      data: { accounts: Array<Record<string, unknown>> };
+    }>(await app.request('/agent/codex/accounts?fields=sign-in'));
+    expect(accounts.data.accounts[0]).toMatchObject({
+      login: 'unavailable',
+      signInUnavailable: 'own-folder',
+    });
+  });
+
   test('codex: Station’s app home reads terminalSignIn: false and is signed in from here, so it reports no reason and offers the login', async () => {
     const { app } = codexRoutes({ useAppHome: true });
     const accounts = await readJson<{
