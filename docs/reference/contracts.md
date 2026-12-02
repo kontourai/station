@@ -138,18 +138,21 @@ carries Station-owned orchestration guidance, composed for one Session from the
 Station Control tools it is actually offered. It is separate from the
 Agent-authored `systemPrompt`, and is set only for the Claude system-prompt
 append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInstructions`
-(`StationInstructionsReceipt`) is the receipt: `version: 1`, the composed
-`sections` ids, the text `digest`, the `channel` (`system-prompt-append` or
-`first-turn`) and, for the first-turn channel, the `firstTurnText` that the
-first message carries. `delivered` is written only by the Claude adapter, after
-it checks that `station-control` is among the servers it gave the session; it
-reports whether the append reached the engine, not whether the model followed
-it. The first-turn channel never sets it, so absent means "not confirmed", not
-"not delivered". Both fields are additive and optional and are absent unless
-the `station-orchestration-instructions` Feature Preview was on when the
-Session was resolved. The
-[orchestration instructions section](../guides/self-configuring-agent.md#orchestration-instructions)
-describes delivery per engine.
+(`StationInstructionsReceipt`) records version 1, section ids, the channel,
+and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
+its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
+instructions block, including its wrapper. `channel: 'none'` includes a
+reason when the Agent turned guidance off or OpenCode has no guidance
+assurance mapping. Older records can omit the byte count and append text or carry a digest of
+the first-turn text before wrapping.
+
+The Claude adapter confirms its append at configuration. For first-message
+delivery, Station records the instructions on the accepted turn and uses
+the configured tool-server delivery report to qualify the result. A missing
+confirmation leaves delivery unknown. The provenance fold publishes the
+record as `contextInjection.stationInstructions`. The record describes
+engine delivery. It makes no claim about whether the model followed the
+guidance. See [orchestration instructions](../guides/self-configuring-agent.md#orchestration-instructions).
 
 ## Modules
 
@@ -446,7 +449,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/session-inventory` | Closed Session inventory rows, gaps, and current-answer Basis projection |
 | `@kontourai/station-contracts/session-work-item` | Closed immutable Session-to-work-item association observations |
 | `@kontourai/station-contracts/scheduler` | Scheduler jobs, stats, capabilities, notifications |
-| `@kontourai/station-contracts/system-status` | Device presentation, the answering server's runtime identity, update-provenance issue codes, service and server update state, and engine workload memory budgets |
+| `@kontourai/station-contracts/system-status` | Device presentation, the answering server's runtime identity, update-provenance issue codes, service and server update state, engine workload memory budgets, and database storage reports |
 | `@kontourai/station-contracts/troubleshoot` | In-app troubleshooting (#4470): the prepare route request and response, the seed's fields and limits (route, error summary, conversation and turn ids, which the host refuses rather than truncates), the `troubleshoot-report.yml` field ids, and a prefilled issue-link builder that returns over-limit fields separately instead of truncating |
 | `@kontourai/station-contracts/task-room-work` | Versioned Task agent request intent, explicit engine/model/options digest identity, authorized request records, list and submission outcomes. Requester IDs are Task-scoped display pseudonyms; execution references do not grant Session access or prove completion |
 | `@kontourai/station-contracts/task-lane` | Derived Task lanes: `deriveTaskLane` computes a Task's board lane (Needs you, Running, In review, Ready to merge, Idle) or shelf (Backlog, Done, Canceled), its status word and its one next action from the Task, its run summary and its kept pull requests' provider facts; `partitionTaskLanes` keeps lane order stable. Pure; never stored. Also the `GET /api/tasks/pull-request-facts` projection shapes; a fact's optional `feedback` (agent feedback, for a reader of its chat) becomes a card's `feedbackNote` and never moves a lane |
@@ -950,10 +953,46 @@ queued follow-ups on it until a turn starts or the user sends one.
 `lastTurnCutOff` (`'max-tokens'`) is set while the latest turn completed with
 `finishReason: 'max-tokens'` and no turn is open after it: the reply is
 incomplete, and `sessionLadderWord` answers "Cut off" instead of "Done".
-Engines that report no finish reason are never marked. Claude Code, ACP
-agents, the Station agent, Ollama and Bedrock report an output-limit stop.
-Codex, Muse Code, OpenCode and Copilot never do (their adapters report only
-`stop`, `cancelled` or `other`), so their cut-off replies still read "Done".
+Engines that report no finish reason are never marked. Claude Code (a
+`max_tokens` or `model_context_window_exceeded` stop), OpenCode and Copilot (a
+`length` finish), ACP agents, the Station agent (an AI SDK `length` finish,
+including the OpenAI-compatible providers), Ollama and Bedrock report an
+output-limit stop. Codex and Muse Code never do: their `turn/completed`
+carries only `completed`, `interrupted` or `failed` (Codex) and `completed`,
+`failed` or `cancelled` (Muse Code), and a context overflow arrives as a
+failed turn, so their cut-off replies still read "Done".
+
+The summary also names the turns its outcome and its liveness describe, and
+where the host ordered them. `lastTurnTerminalTurnId` and
+`lastTurnTerminalInvocationId` are the turn and invocation of the latest turn's
+own terminal fact, the one fact `lastTurnCutOff` and the delegate child's
+`endedAt` come from; a process-level error that names no turn is not it, though
+a turn with no terminal fact of its own can still end on one, and then no
+terminal identity is named. `activeTurnId` and `activeInvocationId` name the
+running turn by the lifecycle's anchor, present only while a turn is open.
+`lastTurnTerminalSequence` and `activeTurnSequence` are the event store's global
+sequence of the terminal event and of the running turn's start event. They are
+present only where the host built the summary from persisted rows.
+
+What each one establishes differs. Turn and invocation ids say whether two facts
+name the same turn: they cannot say which is later. The global sequence says
+which is later (it is monotonic across every Session, and a host clock that
+steps backward cannot invert it), but only within one stream epoch: a replacement
+event store restarts the numbering, and a supported home restore copies an older
+event store back, so it lowers the numbering without changing the store's stored
+identity. The event stream therefore names its epoch on a snapshot and on a
+caught-up marker as that identity combined with the home's recovery id: an
+ordinary restart keeps the epoch, and a restore changes it. A client compares sequences only within the
+epoch it recorded them in, and treats one from another epoch as absent. It
+therefore orders by sequence when
+both the fact and what it already holds carry one: a lower sequence changes
+nothing, and a higher one applies by identity (a different turn replaces, the
+same turn corrects). With identity but no sequence it takes a different turn to
+be later, which an older summary can contradict. With neither, it falls back to
+time. All fields are optional and absent on older hosts, and a current host can
+omit them too, so a client needs the fallbacks.
+`summaryTerminalIdentity`, `summaryActiveIdentity`, `sameTurnIdentity` and
+`isOlderHostSequence` in `@kontourai/station-contracts/orchestration` read them.
 
 `ConnectionRecoveryProjection.outcomeReason` says why a usage-limit stop did
 not resume on its own: `auto-resume-off`, `superseded`, `request-pending`,
@@ -998,7 +1037,8 @@ display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SchedulerCreateResponse` is the create answer, with the stored slug as
 `name`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
-`SchedulerRunOutcome`) and `SchedulerJob.pausedItself`; both are absent when
+`SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
+which turning the job back on clears from the read); both are absent when
 unknown to the reader.
 
 `@kontourai/station-contracts/coordinator` owns a person's coordinator Session
@@ -1237,6 +1277,8 @@ non-retryable.
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
+| `worktree_unavailable` | `permission_denied` | `false` |
+| `parallel_writer_refused` | `permission_denied` | `false` |
 | `SESSION_START_INDETERMINATE` | `indeterminate` | `false` |
 | `session-reattach-conflict` | `conflict` | `false` |
 | `transcript-line-skipped` | `warning` | `false` |
@@ -1258,7 +1300,8 @@ Station Control containment are caller authority, Flow unreachable-gate claims
 are evidence governance, the ACP `acp.session-rewound`,
 `acp.session-rewound-late`, `acp.agent-projection-unapplied` and
 `acp.session-started-fresh` runtime warnings mark a session that kept
-running, and person/native-title control codes do not represent
+running, `parallel_writer_workspace` records a workspace decision on an
+affected Session, and person/native-title control codes do not represent
 turn execution or session startup. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
@@ -2480,8 +2523,9 @@ sample. It is display-only and carries no execution or admission authority.
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and
 whether a change applies to new scopes or after a restart. Its optional
-`scopes` lists running scopes with the per-engine limit each was launched
-with, the OOM kills Station observed in it, when it first saw the latest, and
+`slice` reports the systemd unit and aggregate hard memory ceiling. `scopes`
+lists running scopes with the per-engine limit each was launched with, the OOM
+kills Station observed in it, when it first saw the latest, and
 for an engine scope whether its holder is `placed` or `unplaced` (with a
 `WorkloadHolderUnplacedReason` code). A scope may also carry
 `lastOomKillProcesses` and, while near its memory limit, a

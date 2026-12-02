@@ -705,7 +705,11 @@ export function NewChatModal({
   useEffect(() => {
     // Opening a picker must never summon the software keyboard before a phone
     // user asks to type. Desktop keeps the fast keyboard-first flow.
-    if (!isMobile && !contextOpen) {
+    if (
+      !isMobile &&
+      !contextOpen &&
+      !document.activeElement?.closest('[role="menu"]')
+    ) {
       if (showStart) promptRef.current?.focus();
       else agentInputRef.current?.focus();
     }

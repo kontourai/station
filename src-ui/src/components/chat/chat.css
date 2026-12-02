@@ -471,19 +471,12 @@
   min-width: 0;
   width: 100%;
   margin-bottom: 16px;
-  /* GPU-composited entry: transform + opacity only. */
   animation: message-slide-in var(--motion-slow) var(--ease-standard);
-  will-change: transform, opacity;
+  isolation: isolate;
 }
 
 #chat-dock .chat-message-anchor[data-history-entry] > .message-row {
   animation-name: none;
-}
-
-/* Drop the entry hint once the animation has settled so will-change does not
-   keep a compositor layer alive for every message in a long conversation. */
-.message-row:not(:last-child) {
-  will-change: auto;
 }
 
 @keyframes message-slide-in {

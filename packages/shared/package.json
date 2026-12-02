@@ -74,6 +74,7 @@
     "./station-curation": "./src/station-curation.ts",
     "./fs-windows-compat": "./src/fs-windows-compat.ts",
     "./windows-path-trust": "./src/windows-path-trust.ts",
+    "./git-no-global-config": "./src/git-no-global-config.ts",
     "./windows-file-security": "./src/windows-file-security.ts",
     "./windows-command-guard": "./src/windows-command-guard.ts",
     "./runtime-events": "./src/runtime-events.ts",

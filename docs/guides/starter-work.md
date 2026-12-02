@@ -13,11 +13,11 @@ keeps the durable correlation. Runtime composition mounts this personal-home
 feature only where those owners are available. Hosted tenant execution has no
 personal-home Starter route.
 
-New Project starts with **Blank workspace** or **From a repository**. Both
-can choose an installed layout. Blank workspace puts that choice under **More
-options**. Selecting a Git checkout keeps the Coding
-recommendation when it is available. Add documents and connected tools after
-creation in **Files & connections**. Saved creation requests retain their
+New Project asks where the work lives: **Start empty**, **A folder** or **Clone
+from Git**. It offers no layout to choose, so a new Project is created without
+one. A saved creation request from an earlier build keeps its starter layout and
+applies it once. Add documents and connected tools after creation in **Files &
+connections**. Saved creation requests retain their
 original destination and starter, including earlier requests that open Sources
 or Tools. Creating a Project or choosing a layout does not dispatch a Task.
 A Starter launch checks only that its Agent is ready. There is no separate setup to finish first.

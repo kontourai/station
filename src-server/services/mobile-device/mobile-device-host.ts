@@ -7,6 +7,7 @@ import type {
   MobileDeviceSummary,
   MobileDeviceTarget,
 } from '@kontourai/station-contracts/mobile-device';
+import type { AndroidAvd } from '../devices/android-avd-list.js';
 import {
   type DeviceHubAccessConnection,
   type DeviceHubConnectResult,
@@ -231,16 +232,62 @@ export class LocalMobileDeviceHost {
    */
   readonly #active = { inventory: 0, screenshot: 0 };
 
+  /**
+   * This host's AVDs, read by Station. The hub lists an AVD only after it
+   * has fully booted once, so a new AVD would never appear; one it leaves
+   * out is offered as a stopped device that Start boots by name.
+   */
+  readonly #listAvds: (() => Promise<AndroidAvd[]>) | undefined;
+
   constructor(options: {
     hub: DeviceHubEndpoint;
     /** Testable total request/body deadline; production uses 12 seconds. */
     timeoutMs?: number;
     /** Defaults to `local`. */
     hostId?: string;
+    /** This host's AVDs; absent lists only what the hub lists. */
+    listAvds?: () => Promise<AndroidAvd[]>;
   }) {
     this.hostId = options.hostId ?? 'local';
     this.#hub = options.hub;
     this.#timeoutMs = options.timeoutMs ?? 12_000;
+    this.#listAvds = options.listAvds;
+  }
+
+  /** AVDs the hub did not list, as stopped Android devices. */
+  async #unlistedAvds(
+    listed: readonly MobileDeviceSummary[],
+  ): Promise<MobileDeviceSummary[]> {
+    if (!this.#listAvds) return [];
+    let avds: AndroidAvd[];
+    try {
+      avds = await this.#listAvds();
+    } catch {
+      return [];
+    }
+    // A running AVD is listed under its emulator-<n> serial and its AVD
+    // name; a stopped one under its name. Either way the name is taken.
+    const taken = new Set(
+      listed
+        .filter((device) => device.platform === 'android')
+        .flatMap((device) => [device.deviceId, device.name]),
+    );
+    return avds
+      .filter((avd) => !taken.has(avd.name))
+      .filter((avd) =>
+        isMobileDeviceTarget(
+          { hostId: this.hostId, platform: 'android', deviceId: avd.name },
+          this.hostId,
+        ),
+      )
+      .map((avd) => ({
+        hostId: this.hostId,
+        platform: 'android' as const,
+        deviceId: avd.name,
+        name: avd.name,
+        runtime: avd.version,
+        booted: false,
+      }));
   }
 
   /**
@@ -494,11 +541,12 @@ export class LocalMobileDeviceHost {
         throw new MobileDeviceHostError('invalid-response');
       }
       const result = parseDevices(payload, this.hostId);
+      const unlisted = await this.#unlistedAvds(result.devices);
       return {
         hostId: this.hostId,
         state: result.partial ? 'partial' : 'ready',
         observedAt: new Date().toISOString(),
-        devices: sortDevices(result.devices),
+        devices: sortDevices([...result.devices, ...unlisted]),
       };
     } catch (error) {
       return {

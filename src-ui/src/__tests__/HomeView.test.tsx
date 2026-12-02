@@ -42,6 +42,16 @@ import { peerRecordSummary } from './fixtures/peer-delegation-record';
 const platformRef = vi.hoisted(() => ({ mobile: false }));
 beforeEach(() => {
   platformRef.mobile = false;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 vi.mock('../platform/PlatformProfileContext', async (importOriginal) => {
   const actual =

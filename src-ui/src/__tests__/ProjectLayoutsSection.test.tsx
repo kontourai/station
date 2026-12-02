@@ -694,8 +694,8 @@ describe('ProjectAddLayoutModal', () => {
   });
 });
 
-describe('catalog application MRU tracking', () => {
-  test('tracks the canonical catalog ID only after Project Page application succeeds', async () => {
+describe('catalog application', () => {
+  test('applies the canonical catalog ID and closes the Project Page picker', async () => {
     const { ProjectPage } = await import('../views/ProjectPage');
     await renderProjectPageWithConnections(<ProjectPage slug="demo" />);
 
@@ -705,14 +705,13 @@ describe('catalog application MRU tracking', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(JSON.parse(localStorage.getItem('recentLayouts') ?? '[]')).toEqual(
-        ['builtin:coding'],
-      );
+      // Nothing keeps a most-recent list of applied layouts any more.
+      expect(localStorage.getItem('recentLayouts')).toBeNull();
       expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
     });
   });
 
-  test('does not track or close the Project Page picker when application fails', async () => {
+  test('does not close the Project Page picker when application fails', async () => {
     const { ProjectPage } = await import('../views/ProjectPage');
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
     await renderProjectPageWithConnections(<ProjectPage slug="demo" />);
@@ -722,7 +721,6 @@ describe('catalog application MRU tracking', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(localStorage.getItem('recentLayouts')).toBeNull();
       expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
       expect(
         screen
@@ -731,7 +729,7 @@ describe('catalog application MRU tracking', () => {
       ).not.toBe('true');
     });
   });
-  test('tracks the canonical catalog ID only after Settings application succeeds', async () => {
+  test('applies the canonical catalog ID and closes the Settings picker', async () => {
     render(<LayoutsSection slug="demo" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
@@ -740,14 +738,13 @@ describe('catalog application MRU tracking', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(JSON.parse(localStorage.getItem('recentLayouts') ?? '[]')).toEqual(
-        ['builtin:coding'],
-      );
+      // Nothing keeps a most-recent list of applied layouts any more.
+      expect(localStorage.getItem('recentLayouts')).toBeNull();
       expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
     });
   });
 
-  test('does not track or close the Settings picker when application fails', async () => {
+  test('does not close the Settings picker when application fails', async () => {
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
     render(<LayoutsSection slug="demo" />);
 
@@ -756,7 +753,6 @@ describe('catalog application MRU tracking', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(localStorage.getItem('recentLayouts')).toBeNull();
       expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
       expect(
         screen

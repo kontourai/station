@@ -98,7 +98,7 @@ Done when: A person creates a project from empty, a folder or Git and works in O
 | --- | --- | --- | --- | --- | --- |
 | 3.1 | #5430 | Ask one question in New Project: empty, folder or Git | `projects-01` 1, 2, 3, 4, 5; `projects-02` 1, 2, 3, 4, 5; `projects-03` 1, 2, 3, 4 | M | 0.9 |
 | 3.2 | #5431 | Show project creation as steps, and recover an interrupted one | `projects-04` 1, 2, 3, 4, 5; `projects-05` 1, 2, 3 | M | 3.1 |
-| 3.3 | #5432 | Give a project one page with a bar of view tabs | `projects-06` 1, 7; `projects-08` 3, 4; `projects-09` 1 | L | 1.12 |
+| 3.3 | #5432 | Give a project one page with a bar of view tabs | `projects-06` 1, 7; `projects-08` 3, 4; `projects-09` 1; `projects-01` 5 (foot hint) | L | 1.12 |
 | 3.4 | #5433 | Build the project Overview | `projects-06` 2, 3, 4, 5, 6; `projects-07` 1, 2, 3, 4, 5, 6 | M | 3.3, 1.1, 3.1 |
 | 3.5 | #5434 | Add the project row menu and graduate Archive | `projects-08` 1, 2 | S | 3.3 |
 | 3.6 | #5435 | Simplify the pane chooser in the Chats view | `projects-09` 2, 3, 4, 5 | S | 3.3 |

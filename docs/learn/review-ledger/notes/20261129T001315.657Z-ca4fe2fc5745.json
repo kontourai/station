@@ -1,0 +1,7 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK reference's statement that scheduled occurrences carry no durable conversation identity for conversation summaries. The projection only gained metadata.skipped for a late occurrence recorded missed; run metadata already carried runTarget, and conversation summary attribution is unchanged.","inputs":["src-server/services/orchestration/run-projection.ts"]}
+  ]
+}

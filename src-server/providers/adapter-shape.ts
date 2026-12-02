@@ -720,6 +720,8 @@ export interface ProviderAdapterShape {
    * adapter cannot tell, and the child-work record alone decides.
    */
   hasOpenEngineWork?(threadId: string): boolean;
+  /** True only for an observed read-only or plan posture on this live Session. */
+  isSessionWorkspaceReadOnly?(threadId: string): boolean;
   /**
    * #2540: why the thread's engine must not be parked seconds after a
    * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a
@@ -767,8 +769,8 @@ export interface ProviderAdapterShape {
   /** Reads provider-reported connection quota data when the engine supports it. */
   readQuotaSnapshot?(options: {
     connectionId: string;
-    /** Server-only profile selector; never serialized into the snapshot. */
-    credentialProfileRef?: string;
+    /** Omitted follows the active profile. Null selects the default account. */
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult>;
   /** Drops a cached provider read after connection credentials/config change. */
   invalidateQuotaSnapshot?(options?: { connectionId?: string }): void;

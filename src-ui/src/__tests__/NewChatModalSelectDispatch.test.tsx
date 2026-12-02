@@ -338,6 +338,16 @@ const { pluginAuthoringComposerDraft } = await import(
   '../views/plugin-management/plugin-authoring-primer'
 );
 
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

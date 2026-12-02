@@ -166,6 +166,7 @@ function isPortableDraftShortcut(event: {
 interface ChatInputAreaProps {
   activity?: React.ReactNode;
   activityRef?: React.Ref<HTMLDivElement>;
+  layoutReservationRef?: React.RefObject<(() => void) | null>;
   /**
    * The context-window meter for the chat on screen, shown beside the model
    * picker it measures. It moved here from the dock header, which is for the
@@ -644,6 +645,7 @@ export function ChatInputArea({
   childReply,
   activity,
   activityRef,
+  layoutReservationRef,
   contextMeter,
   sessionId,
   activeConversationId,
@@ -875,7 +877,23 @@ export function ChatInputArea({
     (chatReturnBehavior === 'auto' && !coarsePointer);
   const submitPending = useRef(false);
   const sendPointerDraft = useRef<HTMLTextAreaElement | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submission, setSubmission] = useState<{
+    sessionId: typeof sessionId;
+    mode: 'send' | 'queue' | 'steer';
+  } | null>(null);
+  const pendingFollowUp =
+    submission && submission.sessionId === sessionId
+      ? submission.mode
+      : undefined;
+  const activeSubmission = pendingFollowUp ? submission : null;
+  const [slowSubmission, setSlowSubmission] = useState<typeof submission>(null);
+  useEffect(() => {
+    if (!activeSubmission) return;
+    const timer = setTimeout(() => setSlowSubmission(activeSubmission), 15_000);
+    return () => clearTimeout(timer);
+  }, [activeSubmission]);
+  const submissionIsSlow =
+    activeSubmission !== null && activeSubmission === slowSubmission;
   // Send while a file is still uploading: the send waits for the upload and
   // goes by itself once every file is staged, never without its files. An
   // upload that fails (or is stopped or removed) drops the wait; its chip
@@ -889,19 +907,24 @@ export function ChatInputArea({
       setSendAfterUploads(true);
       return;
     }
+    const steer = turnInFlight && steeringSelected;
+    const queue = turnInFlight && onQueueFollowUp;
     submitPending.current = true;
-    setSubmitting(true);
+    setSubmission({
+      sessionId,
+      mode: steer ? 'steer' : queue ? 'queue' : 'send',
+    });
     try {
-      if (turnInFlight && steeringSelected) {
+      if (steer) {
         await onSend('steer');
-      } else if (turnInFlight && onQueueFollowUp) {
-        await onQueueFollowUp();
+      } else if (queue) {
+        await queue();
       } else {
         await onSend();
       }
     } finally {
       submitPending.current = false;
-      setSubmitting(false);
+      setSubmission(null);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `submit` is this render's closure over the settled draft; the wait's own state is the trigger.
@@ -1295,6 +1318,17 @@ export function ChatInputArea({
     // A burst of observer callbacks (and the keystroke) measures once a frame.
     let frame = 0;
     let disposed = false;
+    const placeNow = () => {
+      if (body?.classList.contains('chat-dock__body'))
+        placeStatusRow(body, root);
+    };
+    const flushReserve = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      placeNow();
+      reserve();
+    };
+    if (layoutReservationRef) layoutReservationRef.current = flushReserve;
     const scheduleReserve = () => {
       if (frame || disposed) return;
       frame = requestAnimationFrame(() => {
@@ -1308,6 +1342,8 @@ export function ChatInputArea({
       if (frame) cancelAnimationFrame(frame);
       if (scheduleReserveRef.current === scheduleReserve)
         scheduleReserveRef.current = null;
+      if (layoutReservationRef?.current === flushReserve)
+        layoutReservationRef.current = null;
       // The attribute restyles the transcript and banner through
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
@@ -1325,10 +1361,6 @@ export function ChatInputArea({
     // A card that appears, or grows from nothing, above the composer takes
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
-    const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
-        placeStatusRow(body, root);
-    };
     const observer = new ResizeObserver(() => {
       placeNow();
       scheduleReserve();
@@ -1358,6 +1390,7 @@ export function ChatInputArea({
         records.length > 0 &&
         records.every((record) => {
           if (record.type !== 'childList') return false;
+          if (record.target === textarea) return true;
           const changedNodes = [...record.addedNodes, ...record.removedNodes];
           return (
             changedNodes.length > 0 &&
@@ -1377,7 +1410,7 @@ export function ChatInputArea({
       mutations.disconnect();
       cleanup();
     };
-  }, [dockHeight, textareaRef]);
+  }, [dockHeight, layoutReservationRef, textareaRef]);
 
   // Per keystroke (and per row that changes what the composer needs): the
   // textarea's own auto-height, then one coalesced reservation.
@@ -1623,6 +1656,17 @@ export function ChatInputArea({
                 {attachmentNotice}
               </div>
             )}
+          {(submissionIsSlow ||
+            pendingFollowUp === 'queue' ||
+            pendingFollowUp === 'steer') && (
+            <div className="chat-input__attachment-notice" role="status">
+              {submissionIsSlow
+                ? 'Still submitting…'
+                : pendingFollowUp === 'steer'
+                  ? 'Sending steer…'
+                  : 'Queueing…'}
+            </div>
+          )}
           {sendFailureNotice && (
             <div className="chat-input__send-failure" role="status">
               {sendFailureNotice}
@@ -2540,7 +2584,7 @@ export function ChatInputArea({
                 disabled={
                   editingQueue ||
                   disabled ||
-                  submitting ||
+                  !!submission ||
                   waitingForUploads ||
                   isOverLimit ||
                   !!sendBlockedReason ||

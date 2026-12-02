@@ -47,6 +47,8 @@ export function routeIdentity(view: NavigationView): string {
       return `developer:${view.tab ?? 'default'}`;
     case 'task':
       return `task:${view.taskId}`;
+    case 'automation':
+      return `automation:${view.name}`;
     case 'board':
       return view.reference.kind === 'task'
         ? `board:task:${view.reference.projectId}:${view.reference.id}`

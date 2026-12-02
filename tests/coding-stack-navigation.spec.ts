@@ -1,3 +1,4 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import {
@@ -78,6 +79,22 @@ async function seed(page: Page) {
         agentSlug: 'dev-agent',
         projectSlug: 'dev',
         title: 'Tidy the README',
+      },
+    },
+    executionBySession: {
+      'session-1': {
+        sessionId: 'session-1',
+        agentId: agentId('dev-agent'),
+        provider: 'codex',
+        engineConnectionId: 'codex',
+        model: 'claude-sonnet',
+      },
+      'session-2': {
+        sessionId: 'session-2',
+        agentId: agentId('dev-agent'),
+        provider: 'codex',
+        engineConnectionId: 'codex',
+        model: 'claude-sonnet',
       },
     },
   });

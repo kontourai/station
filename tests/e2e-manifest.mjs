@@ -437,6 +437,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/project-layout-render-storm.spec.ts',
     'tests/orchestration-chat-flow.spec.ts',
     'tests/inline-browser-activity.spec.ts',
+    'tests/browser-pane-standalone.spec.ts',
     'tests/mcp-elicitation-form.spec.ts',
     'tests/mobile-request-sheet.spec.ts',
     'tests/approval-spilled-content.spec.ts',
@@ -1743,6 +1744,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/browser-pane-standalone.spec.ts',
+    bucket: 'product',
+    surface: 'Browser / Standalone layout',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Full-shell standalone pane width in both themes and desktop/mobile widths, with catalog recovery, non-Browser inner scrolling and ordinary flow-page outer scrolling controls. Closed Browser sessions do not qualify frame delivery.',
+    exceptions: [],
+  },
+  {
     path: 'tests/buffered-answer-delivery.spec.ts',
     bucket: 'product',
     surface: 'Chat / Orchestration',
@@ -2411,6 +2422,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#223: the root route (`/`) restore-flash fix (`resolveHomeSurface`) — a restorable `lastProject`/`lastProjectLayout` pair, the no-persisted-restore-target/projects-exist priority-2 fallthrough, and a stale/deleted `lastProject` all resolve without ever mounting `.new-project-modal__overlay` under a simulated slow `/api/projects`/`/api/projects/:slug/layouts` load, and without pushing an intermediate `/projects/new` history entry. The zero-project cold start (the modal's legitimate mount) is covered by `tests/onboarding-setup-banner.spec.ts`, not duplicated here.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-font-swap.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
     exceptions: [],
   },
   {

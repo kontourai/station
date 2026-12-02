@@ -335,7 +335,8 @@ export interface UsageTelemetryDisclosureState {
   readError: boolean;
   /** The query has answered — with an inventory or with a failure. */
   settled: boolean;
-  /** There is an unacknowledged inventory this page has not dismissed. */
+  pendingChoice: boolean;
+  /** The choice can open automatically because the person has not snoozed it. */
   outstanding: boolean;
   /**
    * The choice can be offered to this caller and completed by it: a host that
@@ -451,6 +452,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
     authorCanReceiveFull,
     author.data?.acknowledged,
     dntActive,
+    status.data?.publishers.kontour?.confirmationTier,
+    status.data?.publishers.operator?.confirmationTier,
   ]);
   if (
     query.data?.publishers &&
@@ -469,8 +472,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
                 ? authorCanReceiveFull && !author.data?.acknowledged
                 : !query.data?.acknowledged)) ||
             (state.tier === 'lite' &&
-              status.data.liteNotices?.[id]?.inventoryRevision !==
-                status.data.liteInventoryRevision)),
+              !state.userChoice &&
+              state.confirmationTier === undefined)),
       ),
     };
   }
@@ -498,16 +501,15 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
         )
       : query.data.telemetryEnabled === false);
   // Never prompt a caller for a decision it cannot complete: `actionable`
-  // says whether this caller can finish a choice. Only Save choice records the
-  // shown notice, which needs `recordNotice`; closing the Home card records
-  // nothing. Under DNT a kept or lowered choice resolves it locally, which
-  // needs `lower`. A QR-paired phone has neither outside DNT, so no card or
-  // dialog is offered to it, and no snooze is written. Settings still shows
-  // the choice.
+  // says whether this caller can finish a choice. Outside DNT a choice is
+  // confirmed by writing it, which needs `raise`; closing the Home card
+  // records nothing. Under DNT a kept or lowered choice resolves it locally,
+  // which needs `lower`. A QR-paired phone has neither outside DNT, so no
+  // card or dialog is offered to it, and no snooze is written. Settings still
+  // shows the choice.
   const capabilities = query.data?.capabilities;
   const actionable =
-    !capabilities ||
-    (capabilities.lower && (dntActive || capabilities.recordNotice));
+    !capabilities || (capabilities.lower && (dntActive || capabilities.raise));
   const dismissalRevision = query.data?.publishers
     ? `${query.data.inventoryRevision}:${status.data?.liteInventoryRevision ?? ''}:${status.data?.authorEndpoint ?? ''}:${dntActive}`
     : query.data?.inventoryRevision;
@@ -515,12 +517,20 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
   const managedOff = Object.values(status.data?.publishers ?? {}).some(
     (state) => state?.reason === 'managed',
   );
-  const dismissed =
-    managedOff ||
-    inactiveWithoutEndpoint ||
+  const snoozed =
     (pageDismissed !== undefined && pageDismissed === dismissalRevision) ||
-    isSnoozedFor(dismissalRevision) ||
-    decidedLocally;
+    isSnoozedFor(dismissalRevision);
+  const pendingChoice =
+    !query.isLoading &&
+    !!query.data?.events &&
+    (query.data.publishers
+      ? eligibility.current?.target === target &&
+        eligibility.current.outstanding
+      : !query.data.acknowledged) &&
+    actionable &&
+    !managedOff &&
+    !inactiveWithoutEndpoint &&
+    !decidedLocally;
   return {
     data: query.data
       ? {
@@ -548,18 +558,8 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       actionable &&
       !managedOff &&
       !inactiveWithoutEndpoint,
-    // `events` is read with Object.entries below: a host that answers with an
-    // unexpected shape (older build, error envelope) must degrade to showing
-    // nothing, not throw through the app shell and blank the window.
-    outstanding:
-      !query.isLoading &&
-      !!query.data?.events &&
-      (query.data.publishers
-        ? eligibility.current?.target === target &&
-          eligibility.current.outstanding
-        : !query.data.acknowledged) &&
-      actionable &&
-      !dismissed,
+    pendingChoice,
+    outstanding: pendingChoice && !snoozed,
   };
 }
 
@@ -1328,12 +1328,10 @@ function DisclosureDecisionActions({
  */
 export function UsageTelemetryDisclosureStep({
   onAdvance,
-  dismissNoticeRef,
   initialChoiceRef,
 }: {
   /** The decision landed — the run moves to its next step. */
   onAdvance: () => void;
-  dismissNoticeRef?: Ref<() => void>;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
   const { data, settled, dismissalRevision } =
@@ -1351,7 +1349,6 @@ export function UsageTelemetryDisclosureStep({
   if (data.publishers)
     return (
       <UsageSharingPrompt
-        dismissNoticeRef={dismissNoticeRef}
         initialChoiceRef={initialChoiceRef}
         data={data}
         onClose={() => {

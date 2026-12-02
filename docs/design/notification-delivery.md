@@ -52,8 +52,8 @@ stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
 Tap a notification to open its destination. **Mark done** clears a session
-failure from Needs attention. On phones with the **Sheet gestures** preview,
-drag the shared handle to resize the panel and swipe a row to reveal the
+failure from Needs attention. On phones, drag the shared handle to resize the
+panel; with the **Swipe actions** preview, swipe a row to reveal the
 available management actions. The row menu offers the same snooze choices and
 dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
 dismissals offer **Undo** before Station saves them.
@@ -115,7 +115,12 @@ follow-up. One completion episode per thread gets one alert. A later turn's
 completion joins the episode and its turn id names the record. So a user turn
 followed by Claude's own reply after a background
 child settles is one "finished", not "finished" then "replied". An episode
-made only of engine-opened turns reads "replied".
+made only of engine-opened turns reads "replied". An episode whose latest
+turn stopped at the engine's output limit reads "Your agent's reply was cut
+off", with "Open “<chat>” to see where the reply stopped.", instead of
+"finished" or "replied". A later reply that finishes whole clears it. Amended
+while building: a cut-off reply is over but incomplete, so announcing it as
+finished would say the work is done when it is not.
 
 Completion, failure and stop notices name the chat when Station has its
 title and explain what to review there. The link uses the Session ID.
@@ -710,7 +715,16 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   finish is held, see "Finished alerts" above), `failed` → `failed`;
   canceled sessions leave the card. Failed sessions leave after 15 minutes
   like any other finished one, and live phases require the session to be
-  attached in this process.
+  attached in this process. A completed session whose latest turn stopped at
+  the engine's output limit keeps the `completed` phase, but its row reads
+  "Cut off" and its alert is titled "Reply cut off". A grouped alert that
+  includes one, with no entry needing the user, is titled "N agent updates".
+  It alerts under the same episode rules as Done. A plugin that does not know
+  the label draws it in its neutral colour, and the sender's totals keep the
+  counts right. Until the plugins learn the label, the iOS finished chip still
+  reads "Done". Amended while building: the plugin matches row labels exactly
+  and has no cut-off phase, and a free-text label and alert title tell the
+  person the truth without a new wire value.
 - **Entries and alerts.** Which entry into a phase a session is in comes from
   its event log: the open request for approval or input, the turn for a live
   session, the terminal event for a finished one. So a second approval is a

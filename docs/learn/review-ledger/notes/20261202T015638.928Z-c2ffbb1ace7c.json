@@ -1,0 +1,7 @@
+{
+  "revision": "87f14773c89ab56dac24af1217ce19e873fe7d8f",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated station-docs-content.ts from the module map's new ffmpeg consent-path sentence; the station-docs reference's description of shipped topics is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

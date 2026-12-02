@@ -93,6 +93,10 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Automations',
     subtitle: 'Work an agent does on a schedule',
   },
+  // One automation's page. The view publishes the name (with its status),
+  // the way back and the creation line; the actions travel to the frame's
+  // action cell.
+  automation: { width: 'full', title: 'Automation' },
   settings: {
     title: 'Settings',
     // #2144: says what the page holds, not which storage tiers it spans —

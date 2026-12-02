@@ -1013,3 +1013,51 @@
     padding: 0 1rem;
   }
 }
+
+/* A panel's own switcher (`<Tabs fill>`): the Agents pane, the notification
+   panel. Equal widths across the panel, an underline for the selection,
+   one bottom rule the selected tab's underline sits on. */
+.page__tabs.page__tabs--fill {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0;
+  margin-bottom: 0;
+  overflow: visible;
+  border-bottom: 1px solid var(--k-line);
+}
+.page__tabs--fill .page__tab {
+  justify-content: center;
+  gap: var(--k-space-2);
+  min-height: var(--touch-target-min, 40px);
+  margin-bottom: -1px;
+  padding: 0 var(--k-space-2);
+  overflow: hidden;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+}
+.page__tabs--fill .page__tab:hover {
+  border-color: transparent;
+  color: var(--k-text);
+}
+.page__tabs--fill .page__tab--active,
+.page__tabs--fill .page__tab--active:hover {
+  border-bottom-color: var(--k-action);
+  background: transparent;
+  color: var(--k-text);
+}
+.page__tabs--fill .page__tab-count {
+  min-width: 20px;
+  margin-left: 0;
+  padding: 0 var(--k-space-1);
+  border-radius: 999px;
+  background: var(--k-panel-raised);
+  font-size: var(--k-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}

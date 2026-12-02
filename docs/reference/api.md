@@ -3263,6 +3263,10 @@ write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
 `confinedNetwork` whose shape or any `allowedHosts` entry the egress broker
 cannot read is refused with 400 and nothing is saved (#4769).
+Only the operator can write `projectParallelWriterPolicies`. An unauthorized
+write returns 403 `command-not-granted`. The value is a complete map of Project
+slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
+restore the isolation default for all Projects.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -3418,7 +3422,9 @@ shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
 also be recorded for Off or Full without enabling sending or granting Full
 consent. Stale inventory and DNT return 409 without recording a receipt. Both writes require `access:manage` and refuse agent
-principals. See the exact feedback enum and notice behavior in the usage reference.
+principals. A recorded notice never authorizes sending: built-in daily delivery
+requires a saved confirmation (`liteConfirmations` in the status response). See
+the exact feedback enum and notice behavior in the usage reference.
 Verified plugin publishers use the same map and endpoints. Each publisher entry
 also carries its destination, Lite inventory/revision, Full revision and notice
 status; use its own revision for a shown-notice receipt. Full acknowledgements
@@ -5240,6 +5246,45 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
+For the Station owner only (the authority New Project's own form needs), an
+entry also carries `isGitRepository`. The owner is the operator in person and,
+on a personal Station, one of the owner's own paired devices that qualifies for
+owner-device standing. A read-only device credential, a device tied to another
+person, a delegation, an agent's call (even on the owner's credential) and
+Station's internal principal are not the owner and get the listing exactly as
+above, with no Git fact about any folder.
+
+The flag is a structural screen, not a promise that Git will work in the folder:
+
+- It is `true` when the folder's `.git` is a real directory holding `HEAD`, or a
+  worktree's `.git` file that is exactly `gitdir: <path>` on one line followed
+  only by line endings (as Git reads it, at most 4 KiB) and the path names an
+  existing directory holding `HEAD`. It is `false` when it is not, and absent for
+  the folders past the first 500 of a wide listing (not known, which is not "not a
+  repository").
+- A worktree's gitdir legitimately lies outside the listed folder, so the path is
+  followed wherever it points, relative to the folder or absolute. The path is
+  screened as text before any lookup: a network or device path (UNC, `\\?\`,
+  `\\.\`, an automount root) is never looked up, and on Windows neither is a path
+  with a component ending in a space or dot, which Git rejects. The bytes are
+  decoded as UTF-8 and kept exactly, with no trimming.
+- Once the path passes, the operating system resolves it as Git would: symlinks
+  and Windows junctions along the path are followed, and nothing walks them to
+  check where they lead. A pointer through a link can report a gitdir reachable
+  only through that link.
+- The check reads the file it opened, not the one it first looked at. The handle
+  must be a regular file of at most 4 KiB and the same file `lstat` saw a moment
+  earlier, compared by device and file id (exact, not rounded to a JavaScript
+  number), so a file swapped in between reads as "not a repository". On POSIX the
+  marker is opened without following a symlink and without blocking, so a link or
+  a FIFO swapped in cannot be read or stall the listing. Windows has neither
+  open flag, so there the identity comparison is the guard: a link swapped in is
+  refused only because it resolves to a different file than the one `lstat` saw.
+- What it checks is structure, nothing more: a `.git` directory or pointer target
+  that holds a `HEAD` entry of regular-file type. It does not run Git, read
+  `HEAD`'s contents or look at the repository's configuration, so a folder it
+  marks can still be one Git refuses to use.
+
 | Status | Error | Cause |
 | --- | --- | --- |
 | 404 | `Folder not found` | Missing path |
@@ -6212,8 +6257,11 @@ job `name`, provider-neutral schedule information, an automation's `target`
 and `createdBy.userId`, and the derived `consecutiveFailures`,
 `lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
 each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
-exist) and `pausedItself` (`{failures, at}` while Station keeps the job
-turned off for repeated failures and no person has turned it back on). An
+exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
+job turned off for repeated failures and no person has turned it back on;
+`reason` is the one failure those runs shared, as each recorded it, and is
+absent when they differed). A run's `metadata` also says `skipped: "late"` for
+a late occurrence recorded missed. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
@@ -6729,6 +6777,9 @@ under `/api/system/workload`:
   `unmeasured`. Without a verified caller it answers 403
   `station_control_caller_required`.
 
+Both reads include `slice` while Linux enforcement is active. It reports
+the systemd `unit` and the aggregate hard ceiling in `memoryMaxBytes`.
+
 `GET /api/system/workload` also lists running `scopes`, each with the limit
 it was launched with (a saved change reaches only later launches), its OOM
 kill count and `lastOomKillAt`, and for an engine scope `holder: placed | unplaced` with a short `holderReason`
@@ -7031,7 +7082,7 @@ continuation starts the reserved Session and sends the new message with fresh
 engine context. The open result carries neither a current Session nor an
 execution binding.
 
-`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=` returns one
+`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=&from=` returns one
 page of a conversation's transcript: `{conversationId, access, notice,
 messageCount, messages, prevCursor, nextCursor}`. `limit` is 1 to 50 (default
 20); anything else is refused with `conversation_read_limit_out_of_range`, and a
@@ -7041,7 +7092,11 @@ ends); a cursor is checked only after the read is admitted. `aroundMessageId` (a
 `search_sessions` hit's `messageId`, at most 512 characters, not together with
 `cursor`) returns the page that contains that message: a message that is not in
 the conversation answers `conversation_read_anchor_not_found` (404), and nothing
-is read. User messages carry the stable id a search hit names
+is read. `from=end` (alone: beside `cursor` or `aroundMessageId` it answers
+`conversation_read_from_conflict`) returns the page that ends at the newest
+message, so a caller can see where a conversation stands without paging from
+the start; its `prevCursor` walks older. `from=start` is the default, and any
+other value answers `conversation_read_from_invalid`. User messages carry the stable id a search hit names
 (`<turn start event id>:user`). A station-control caller that is not a bound
 operator is further limited to its own conversation, its scope, or a
 conversation a person referenced in its conversation, and reads as the
@@ -7255,6 +7310,57 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 `titleSource: 'user'`.
 
 ## Additional System Routes
+
+### Database storage report
+
+`GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
+for the operator or a current, bound Station Control caller acting for the
+operator on a personal Station. Station Control exposes the same read as
+`storage_report`. The **Database storage report** preview defaults to off.
+The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
+`previewId: "storage-report"` and the settings link. Callers without operator
+authority receive HTTP 403.
+
+The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
+`stores` and `largestSessions`. Inventory walks the Station home for regular
+`.sqlite` and `.db` files without following symlinks. Paths are relative to
+the Station home. A file from another product within the home is a footprint
+observation. The report makes no reclaimability claim. It never deletes a
+database or WAL.
+
+Each store reports `fileBytes` and `walBytes` from the file system. Where
+available, `pages.count × pages.size` measures the committed SQLite page
+image, which can differ from the main file size when SQLite has uncheckpointed
+WAL frames. `pages.freelistCount` counts free pages within that image.
+`largestTables` gives the five largest ordinary or shadow tables by occupied
+pages including indexes, with exact row counts. The scan uses zero-wait
+read-only connections on WAL files with existing sidecars and a bounded
+subprocess. Busy stores, rollback-mode files, missing sidecars, and unfinished
+detail scans can leave SQLite fields null. WAL reads can delay checkpoint
+progress during inspection.
+
+`largestSessions` ranks up to ten orchestration Session IDs by stored event
+payload bytes plus their stored out-of-line event content. The estimate
+excludes SQLite overhead, attachments and external engine data. A null value
+means the estimate is unavailable.
+
+`growth1DayBytes` and `growth7DaysBytes` compare the current file plus WAL
+size with the sample on the UTC date one or seven days earlier. Growth is
+null when the matching sample is absent and can be negative after storage
+shrinks. The Station records up to eight daily samples under
+`data/storage-report/` while the preview is enabled. Station checks for a
+missing sample after startup and hourly thereafter. Turning the preview off
+skips future samples and keeps the existing history. The only warnings are
+`size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
+
+The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
+conversation retention has created it. The largest Sessions estimate covers the
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
+
+The report and its sample history are excluded from Station telemetry and the
+downloadable diagnostics bundle.
+
 
 ### Get Runtime Info
 
@@ -7801,24 +7907,22 @@ observed login mechanism and the account in use. It requires `engine:login`,
 credential-management access or a verified operator. It returns no paths,
 commands, environment or CLI diagnostics.
 
-`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reads only the
-selected profile's provider quota. Omit the reference to inspect the connection's
-default account. This token-backed read requires `access:manage`; an engine-login
-grant alone does not admit it. The result is either normalized quota windows,
-plan, fetched time and provider exhaustion verdict, or an explicit unknown reason.
-Muse profiles always answer unknown: no Muse allowance shape has been observed
-to map.
-Both variants can include optional `metadata`: Codex identity/credits/model and
-reset-credit facts, Claude extra usage/spending/weekly breakdown/limit annotations, and bounded response-shape `capture`
-(source, credential storage kind, unmapped/excluded field paths, truncation). Windows optionally carry
-`durationSeconds`, `resetAfterSeconds`, `allowed`, `limitReached`, `model` and
-`meteredFeature`. Raw response values for unmapped fields are never returned;
-full quota metadata is not persisted; only bounded allowance observations are retained. See the [capture inventory](../guides/connections.md#sign-an-engine-profile-in-from-a-device)
-for scope and live-verification limits.
+`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reports allowance
+for the selected profile. Omit the reference for the connection's default
+account, even if a saved profile is active. The route requires `access:manage`.
+It returns quota windows reported by the selected account's Codex or Muse
+engine. When no official quota windows are available, it returns
+`status: unknown` with a reason and timestamp.
+The optional `history` contains bounded hourly observations for the selected
+profile. Its `status: unavailable` reports a persistence failure.
 
-The optional `history` contains bounded hourly allowance observations for the
-selected profile. `status: unavailable` reports persistence failure without
-making the live limits unreadable. Full metadata and identity remain live only.
+Claude and Codex account rows can include a `providerAllowance` object with an
+opaque account key, provider, notice, notice revision, and enabled state. The
+operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
+to `PUT /config/app` after reading the notice. Send `null` as the entry value
+to withdraw it. An agent cannot change these receipts. Both allowance routes
+consult the selected account's receipt before using an undocumented provider
+endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 `engine:login`, a verified operator, or, for the default account only, the person

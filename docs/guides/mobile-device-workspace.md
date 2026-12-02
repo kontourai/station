@@ -12,10 +12,26 @@ Limits, refusal codes, the single-frame API and evidence live in the
 
 1. Use a personal Station. Hosted Stations do not offer devices.
 2. On the device host, install Xcode with a simulator runtime (iOS) or the
-   Android SDK with an emulator image (Android).
+   Android SDK with an emulator image (Android). Station uses the folder set
+   in **Settings → Advanced → Android SDK location**, then the SDK named by
+   `ANDROID_HOME` or `ANDROID_SDK_ROOT`, then Android Studio's default
+   location (`~/Android/Sdk` on Linux, `~/Library/Android/sdk` on macOS).
+   A changed setting applies without restarting Station. If a device is open,
+   the device helper keeps using its SDK until no device is open.
+   Station lists Android emulators with the SDK's Command-line Tools, which
+   run on Java. Install **Android SDK Command-line Tools** in Android
+   Studio's SDK Manager. Station uses Android Studio's bundled Java on its
+   own; to use another, set **Settings → Advanced → Java location** or
+   `JAVA_HOME`. A new AVD appears right away as a stopped device; **Start**
+   boots it. Android screens also need `ffmpeg`. Without one, setup offers
+   **Install ffmpeg**, which downloads Station's pinned copy into Station's own
+   folder after you consent; where Station has no build for your platform,
+   install `ffmpeg` yourself.
 3. Open **Device** and follow setup to turn on Station's device helper.
    Station installs it with its own bundled Node.js and npm, so a current
-   Station needs no separate Node.js installation.
+   Station needs no separate Node.js installation. If an install fails, setup
+   keeps the reason across restarts; a tool that is turned on but missing
+   shows **Install**.
 
 To use another machine as a device host, add it under **Settings →
 Advanced → Device hosts**. See

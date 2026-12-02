@@ -103,6 +103,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   useConnectionStatus: () => ({
     status: connectionStatus,
     reason: connectionReason,
+    failureStreak: connectionReason === 'unreachable' ? 3 : 0,
     recheck: vi.fn(),
   }),
   // No pending record in this environment's real localStorage, so this

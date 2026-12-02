@@ -8,6 +8,15 @@ export type EngineAccountSignInUnavailable =
   | 'own-folder'
   | 'connect-through'
   | 'connection-key';
+export const PROVIDER_ALLOWANCE_NOTICE_REVISION = '1';
+export interface ProviderAllowanceChoice {
+  accountKey: string;
+  provider: 'Anthropic' | 'OpenAI';
+  notice: string;
+  noticeRevision: string;
+  enabled: boolean;
+}
+
 export interface EngineAccount {
   ref: string | null;
   label: string;
@@ -44,6 +53,7 @@ export interface EngineAccount {
    * the account it was asked for is no longer the one chats would run on.
    */
   namespace?: string;
+  providerAllowance?: ProviderAllowanceChoice;
 }
 export interface EngineAccounts {
   engine: EngineAccountEngine;

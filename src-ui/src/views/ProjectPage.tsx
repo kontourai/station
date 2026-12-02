@@ -27,7 +27,6 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { trackRecentLayout } from '../hooks/useRecentLayouts';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -305,7 +304,6 @@ function ProjectOperatorPage({
     setApplyError(null);
     try {
       await applyLayoutMutation.mutateAsync(item.id);
-      trackRecentLayout(item.id);
       setShowAddLayout(false);
     } catch (error: unknown) {
       // 4-HOME-014, same defect as the Settings picker: this was

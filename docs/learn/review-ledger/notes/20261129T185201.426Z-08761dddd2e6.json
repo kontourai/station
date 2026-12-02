@@ -1,0 +1,25 @@
+{
+  "revision": "7f882a81f78dd4da513629e35815b5f01b050872",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: repository-acquisition-service.ts now runs its post-clone git steps with GIT_CONFIG_GLOBAL set to an empty file Station owns under the acquisition root instead of the null device. The module map names the service's role (durable clone receipts), which is unchanged.","inputs":["docs/architecture/module-map.md","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked: the acquisition service's git environment changed (empty owned config file instead of the null device), with the same hardening and receipts; the page's identity, manifest and acquisition-verification claims are unchanged. The New Project sentence still matches the dialog, whose forced fallback now takes the Start empty transition.","inputs":["docs/design/portable-project-identity.md","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the clone section: acquisition behaviour is unchanged for the person (same verification, receipts, failure shapes); a real local clone now reaches ready on Windows. The page makes no claim about git's global configuration. The dialog wording it cites is unchanged.","inputs":["docs/guides/connections.md","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: NewProjectModalContent.tsx changed only the missing-folder guard and the forced Start empty transition; the page's three-source sentence and no-layout claim are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: fs.ts now counts a worktree .git file only when its gitdir pointer names an existing directory holding HEAD; the Browse Directories paragraph is updated to say so. The acquisition service change alters no documented request or response.","inputs":["docs/reference/api.md","src-server/routes/projects/fs.ts","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked step 4 against the dialog: a path that does not exist now also blocks Create; the other claims are unchanged. Clone behaviour for the person is unchanged and now succeeds on Windows hosts.","inputs":["docs/user/getting-started.md","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked: api.md changed only the Browse Directories paragraph about an optional entry field; the terminal design makes no claim about directory browsing.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: api.md and sdk.md changed only in the description of an optional browse-entry field; this guide makes no claim about it.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked: the isGitRepository description now says a worktree pointer must name an existing git directory, matching fs.ts and its route tests.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked: it routes to the SDK reference, whose edit is one clause about an optional field; its rules are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

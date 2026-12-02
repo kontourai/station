@@ -44,8 +44,8 @@ members or choose a person's account by fallback. See [the S3 source guide](know
 ## Read the connection list
 
 Each provider and engine row shows one readiness badge beside its name; the line
-under the name holds facts, not the state. An engine whose first add failed is
-listed as **Not connected yet** instead. Providers distinguish saved
+under the name describes the connection. An engine whose first add failed is
+listed as **Not connected yet** or **Slow to answer**. Providers distinguish saved
 settings from a check that actually reached the provider:
 
 - **Ready** — the current readiness evidence permits selection; it does not prove every model or tool capability.
@@ -56,6 +56,8 @@ settings from a check that actually reached the provider:
 - **Unreachable — retrying** or **Cannot reach provider** — the latest reachability check failed; the former retains a recent pass within the retry grace period.
 - **Found, not connected** — Station observed a service-specific setup signal; connect it to Station.
 - **Setup required** — finish the remaining setup.
+- **Slow to answer** — the engine was still running when its check ran out of time. Station checks again automatically.
+- **Unavailable** — the engine failed a check or missed two deadlines in a row. A successful check clears the streak.
 - **Limited** — reduced capabilities; review the details. An engine in this state does not run agents until it reports ready again.
 - **Disabled** — configured but turned off.
 - **Not allowed** — the managed policy does not allow this engine. It is its own state, not **Disabled**, because there is nothing to turn on.
@@ -209,81 +211,23 @@ stops the whole login process tree on Cancel before it accepts a retry. A paired
 device needs **Start
 engine sign-in** (`engine:login`), granted under **Change access**. That grant
 permits existing profile names and login status, not account creation, manual
-commands or token-backed allowance reads. These require credential-management
+commands or account allowance reads. These require credential-management
 access. Refused starts retain their reason; after a transport failure, check
 status before starting again because the server may still be running the login.
 
-**Allowance** shows the selected account's provider-reported limits and reset
-times. Failed or unrecognized readings say unavailable, never zero. **Refresh**
-requests a new reading. While the account page is visible, it refreshes every minute; it does not poll in the background. Claude credentials
-are read from the selected macOS Keychain namespace first, with a credential
-file fallback when that namespace has no usable entry. A stale legacy file does
-not override the current secure-store login. Tokens remain on the server.
+**Allowance** shows limits reported by the Codex or Muse engine for the
+selected account, or **Limits unknown** if the engine supplies no quota windows
+or Station has no official reading. Selecting the default account leaves the
+active profile in use for runs. Existing allowance history is shown where
+available. See
+[Provider honesty](../decisions/provider-honesty.md).
 
-Codex window labels use the provider's reported duration. A primary window is
-not necessarily five hours; absent durations are labeled primary or secondary.
-Reset countdowns tick locally, with the absolute reset time beside them.
-Passing a reset time does not clear the captured quota; refresh for a new reading. Individual reserve/model windows retain their own availability verdict.
-
-**Account & credits** expands account identity, credit balances, approximate
-local/cloud message ranges, reset credits and model availability when Codex
-returns them. Claude extra usage shows enabled/user-disabled state, prior credit
-enablement, utilization, currency/decimal metadata and amounts
-in provider units; Station does not assume those amounts are dollars.
-Claude provider spending uses explicit minor-unit/currency/exponent data for
-formatted amounts and exposes provider severity and credit/settings capability
-flags. **Weekly usage breakdown** and **Provider limit details** retain the
-provider's dated breakdown and active/group/model/surface annotations.
-Unavailable fields remain **Not reported**. An unavailable quota percentage does
-not discard readable account/credit details.
-
-**Data captured** lists the reading's source, **Stored in** (secure store or
-credential file), **History**, **Fields Station didn't recognize**,
-**Excluded fields** and **Complete** (No when the response was too large to
-check). Only field names leave the server for unrecognized values, and the panel
-ends with “Values and credentials are never shown.” This bounded check excludes
-null/empty fields, value validation, credential stores and other endpoints;
-**None** does not establish complete provider coverage. The full quota response remains a live projection. **Allowance history** retains
-only window labels, percentages, durations, reset times and observation timestamps.
-It saves a 30-day window of the latest observation per UTC hour, at most 720 observations
-and 32 windows per observation, under this Station's `analytics/engine-allowance/`.
-The window is pruned on capture; closed or deleted profiles are not automatically
-purged. Each profile file is bounded, while the number of files follows the
-profiles/config homes observed. Identity values, credits, spending, raw responses and credentials are not stored
-in that history. History is partitioned by engine, connection, profile and config
-home. A changed reported account identity clears that profile's history; when a
-provider does not report identity, observations describe the credential profile
-and cannot detect an external sign-in to a different account in the same home.
-Unknown readings remain gaps. No history is backfilled or captured while the
-page is closed. A failed history write leaves live limits readable and shows
-that history is unavailable. **View observations** exposes timestamps and resets,
-with older rows loaded on request. History keeps a reused window ID separate
-when its label or duration changes, so different allowance periods are not blended. Usage receipts are persisted separately.
-
-The current projection inventory is:
-
-| Source fields | Capture and display | Storage / limits |
-| --- | --- | --- |
-| Codex `email`, `account_id`, `user_id`, `plan_type` | Account identity and plan | Live, credential-management access |
-| Codex rate limits, additional limits, code-review limits, chat-pass windows | Percentage, duration, absolute/relative reset, availability; additional model/feature identity | Live plus bounded hourly allowance history; null windows omitted, unknown durations not guessed |
-| Codex `credits` | Availability, unlimited flag, balance, overage verdict and message ranges | Live; credit units are not currency |
-| Codex `model_usage` | Model availability, availability time, whether credits enable it | Live; at most 32 models projected |
-| Codex `rate_limit_reset_credits` | Available and applicable counts | Live |
-| Codex `spend_control.reached` | Account exhaustion verdict | Live; individual spend-limit policy, promo and limit-reached type deliberately excluded |
-| Claude `five_hour`, `seven_day`, model/OAuth/Cowork weekly windows and scoped `limits` | Percentage, reset and provider exhaustion verdict | Live plus bounded hourly allowance history; not all accounts return each window |
-| Claude `extra_usage` | Enabled/user-disabled state, prior credit enablement, used amount, monthly limit, utilization, spend-limit verdict and declared units | Live; raw amounts stay in provider units |
-| Claude `spend` | Declared-currency amounts, severity, enabled state, capability flags and provider disclaimer | Live; explicit minor units/exponent required for currency formatting; no purchase or setting mutation |
-| Claude `limits`, `seven_day_breakdown`, `member_dashboard_available` | Active/group/model/surface annotations, dated weekly percentage breakdown and dashboard availability | Live; detail/breakdown arrays capped at 32; shape audit marks truncation |
-| Station usage rollup | Input/output/cache tokens, receipts, reported/estimated costs, pricing sources/snapshots, coverage/freshness/observed turns | Persisted receipts; selected profile or all engine accounts on this Station, not provider-wide billing |
-| Non-null unrecognized response leaves | Unmapped paths, never their values | No raw-response storage; audit capped at depth 8, 2048 visited nodes, 256 leaves, 64 keys/object and 32 items/array |
-
-On 2026-10-01 a read-only Codex account probe confirmed the weekly-primary,
-reserve, model availability, credit, chat-pass and reset-credit response shapes.
-The legacy Claude credential file returned 401, while its selected macOS
-secure-store credential returned 200. After correcting credential-source
-precedence, both readers reported no unmapped non-null field paths or audit
-truncation for those account responses. Claude spending, breakdown, active-limit
-and extra-usage shapes are live-observed as well as fixture-validated. Other plans and provider endpoints remain outside this observation.
+The operator can turn on **Show allowance from Anthropic** for a Claude
+account or **Show allowance from OpenAI** for a Codex account. The switch
+starts off for each account. Read the notice beside it before enabling it.
+Station uses that account's saved sign-in to read an undocumented provider
+endpoint, which the provider may change or block. Turning the switch off
+returns the account to official engine readings.
 
 **Activity** initially shows 7 or 30 days of all engine runs on this Station, so
 older activity remains visible. **Activity for** switches
@@ -492,6 +436,12 @@ type to filter; Enter switches to the first match. The current Station's row
 uses the name the chip shows. Holding the phone's chip shows the full name
 without switching or opening the chooser. On a phone the chooser offers
 **Connect another device** where a computer offers **Pair phone**.
+
+For the current Station, one or two missed health checks show yellow
+**Reconnecting**. A third consecutive timeout or unreachable check turns the
+chip red. The current row shows the reason, check time, and last recorded
+connection. **Copy diagnostics** copies the status, reason, and check time.
+Pairing and identity problems show their remedy as soon as Station detects them.
 
 Opening the chooser checks each other Station's public handshake, from this
 device, without credentials, and checks again every 15 seconds while it stays
@@ -1107,9 +1057,10 @@ opens on that entry's first step.
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
    **Retry check** (or add it again) if it was not ready by then.
-4. Read the readiness result and its detail. If it is not Ready, the result
-   names the phase that failed and its reason. Use **Retry check** after fixing
-   the cause, or **Edit setup** for a custom engine. On a saved engine that
+4. Read the readiness result and its detail. If it says **Slow to answer**,
+   wait for the next background check or choose **Retry check**. A failed check
+   gives the phase and reason. Use **Retry check** after fixing the cause, or
+   **Edit setup** for a custom engine. On a saved engine that
    isn't connected yet, **Troubleshoot** asks the Station Assistant about the
    failure. The engine's Agent is added only once its check succeeds.
 5. When it is **Ready**, **Start a chat with** the engine opens New chat with
@@ -1752,14 +1703,11 @@ own config-home key, then Station's engine temp directory
 ([resolver](../../src-server/providers/app-home/credential-profile-env.ts)). The profile is the
 one an Agent pins, the one credential recovery is trying, or else the
 connection's active profile. The overlay reaches Claude Code, Codex and Muse
-session starts and Codex quota reads for that profile. Muse has no connection
-`env` layer, and its profile's config-home key is `XDG_CONFIG_HOME`. It is not applied to model
+session starts and Codex's engine-reported quota probe for that profile. Muse
+has no connection `env` layer, and its profile's config-home key is `XDG_CONFIG_HOME`. It is not applied to model
 discovery, adopted sessions and source-home resumes (except a Codex
 conversation found in a profile's own home, which continues with that
-profile's overlay), login readiness checks,
-login/enrolment into the profile, or the per-profile usage read
-(`GET /api/connections/agent/<engine>/credential-usage`), which reads the
-profile home directly.
+profile's overlay), login readiness checks, or login/enrolment into the profile.
 
 If a saved overlay is invalid (for example after hand-editing
 `config/app.json`), or the connection's active profile cannot otherwise be
@@ -1958,31 +1906,66 @@ binding and model. It does not edit the saved Agent.
 
 ## Start a Project from a repository
 
-In **New Project**, select **From a repository** and open **Start from a Git
-repository**. Enter the explicit HTTPS or SSH repository URL, and optionally choose a branch or tag and a
-repository-relative subdirectory such as `apps/web`. Choose
-**Acquire repository**, then **Use this checkout** to put the working copy into
-the Project draft. Station uses the repository name for an untouched name field.
-Create the Project and select its starter through the usual form. At creation,
-Station rechecks the checkout's origin, commit and unchanged files, then retains
-the acquisition source and exact commit on the Project. If files changed, Station
-preserves them and asks you to reacquire or deliberately choose the folder.
+In **New Project**, choose **Clone from Git**. Under **Clone from**, pick
+**URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
+**GitLab** to choose from the repositories your signed-in account lists. Under
+**More options**, optionally choose a branch or tag and a repository-relative
+subfolder such as `apps/web`. Station uses the repository name for an untouched
+name field. **Create project** clones the repository, then makes the Project in
+the clone; there is no separate acquire step. A URL that is plainly not an
+HTTPS or SSH address, an `scp`-style `user@host:path` address or an absolute
+local path is caught on the form with "That doesn't look like a Git URL" before
+any request. At creation, Station rechecks the checkout's origin, commit and
+unchanged files, then retains the acquisition source and exact commit on the
+Project. If files changed, Station preserves them and asks you to reacquire or
+deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported.
-If Station refuses the source or the clone fails, the form stays open with the
-reason under the URL. Correct the source and choose **Acquire repository**
-again; each attempt is a new acquisition.
+If Station refuses the source or the clone fails, the form stays open beside
+the URL with **Try again**, **Use a folder instead** (only where a folder can be
+chosen) and **Details** (the operation id and the server's record), and the
+footer says nothing was created once the Station has confirmed it. A refusal
+(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
+one fixed sentence that cannot say why, so the form reads "Station couldn't clone
+this repository." and does not guess. A request the Station never answered is
+not called nothing-created: Try again asks the same operation again, and an
+operation the Station has no record of starts a fresh attempt.
+Two git operations keep the account's own configuration, because they are the only
+ones that reach the network or compare against what the clone recorded: the
+**clone** (it needs the account's credential helpers, ssh and proxy settings) and
+the **first remote read** after it, which verifies the clone's origin. Every other
+git step reads no user configuration: running `git config` to inspect the
+checkout, resolving its commit, checking it out, and, when a retained checkout
+is reused, finding its repository, inspecting its configuration, resolving its
+commit, rebuilding a clean index to compare and listing its remotes. Those run
+with `GIT_CONFIG_GLOBAL` set to the empty string (Git's "no global config file")
+and `GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home, its
+includes and its filters are never read; the checkout's own configuration and
+the command line still are. The names are matched the way the host matches them:
+on Windows a lowercase `git_config_global` or `git_config_parameters` in
+Station's environment is dropped like its upper-case spelling, so the child sees
+the one explicit value. The legacy `GIT_CONFIG` variable, which makes
+`git config` read one named file instead of the repository's own configuration,
+is dropped for every git the acquisition launcher runs, the clone included. Other
+git callers keep their own environment handling: the install-provenance helper
+in `packages/shared/src/git.ts` removes only `GIT_DIR` and `GIT_WORK_TREE` and is
+outside this rule. `GIT_CONFIG_GLOBAL` is set to the empty string, and not to a
+file, because a file would be an input that anything running as Station's own
+account could change, and not to the null device because Git for Windows cannot
+open that as a config file, which made every such step fail on Windows. This needs a Git new enough
+to know `GIT_CONFIG_GLOBAL` (2.32 or newer); it was qualified on Git for Windows
+2.53.
 Station verifies the clone's origin, resolves its commit and checks it out in
 detached state. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
 
-The **GitHub** and **GitLab** tiles in New Project and **Sources → Add a repository** list accessible public/private
+The **GitHub** and **GitLab** choices under **Clone from** in New Project and **Sources → Add a repository** list accessible public/private
 repositories through this host's signed-in `gh` or `glab` account. A page holds
-at most 30 entries and shows the observed account, visibility and default branch.
+at most 30 entries and shows each repository's visibility and default branch.
 Choose HTTPS or SSH explicitly; selection fills editable URL/ref fields using
 the provider's returned clone transport. It does not clone automatically or
 establish that the host's separate Git credentials can access that repository.

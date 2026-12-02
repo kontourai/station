@@ -1228,7 +1228,7 @@ export interface ClaudeAdapterOptions {
    * `adoptSession`'s doc comment for why adoption deliberately never applies it.
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
     expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
@@ -4401,6 +4401,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     return record === undefined
       ? !this.restrictedStartingProcesses.has(threadId)
       : record.engineProcess?.exited() === true;
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return this.sessions.get(threadId)?.currentPermissionMode === 'plan';
   }
 
   /**

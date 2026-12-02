@@ -127,7 +127,8 @@ export function groupMobileActivity(
   ];
   const pinned: HomeWorkItem[] = [];
   for (const group of groups) {
-    if (group.id === 'snoozed') continue;
+    if (group.id === 'snoozed' || (resolution && group.id === 'settled'))
+      continue;
     group.items = group.items.filter((item) => {
       if (pinnedAt(item) === undefined) return true;
       pinned.push(item);

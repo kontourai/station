@@ -178,9 +178,21 @@ function makeService(opts: {
       // OrchestrationService.readSession's real "session with no events"
       // shape, just never the "session not found at all" null case (no test
       // here needs that distinction).
-      readSession: async (threadId: string) => ({
+      // Named methods narrow the events exactly as the real reader does
+      // (#5739), so every open-request case here runs the narrowed read.
+      readSession: async (
+        threadId: string,
+        _authority: unknown,
+        options?: { eventMethods: readonly string[] },
+      ) => ({
         session: {} as never,
-        events: sessionEvents[threadId] ?? [],
+        events: (sessionEvents[threadId] ?? []).filter(
+          (event) =>
+            !options ||
+            options.eventMethods.includes(
+              (event as { method?: string }).method ?? '',
+            ),
+        ),
       }),
     } as never,
     {

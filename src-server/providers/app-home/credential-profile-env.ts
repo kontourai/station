@@ -141,12 +141,9 @@ const APP_HOME_ENV_FOR: Record<
 };
 
 /**
- * Builds an adapter's `getAppHomeEnv`. Resolution order: an explicit
- * per-call ref, then the connection's active profile, then the legacy
- * `useAppHome` opt-in, else `undefined` (global engine config). Any failure
- * once a profile is selected throws {@link CredentialProfileEnvUnavailableError};
- * failures before selection or on the legacy opt-in degrade to global with a
- * warning, as before.
+ * Resolves an explicit profile or follows the active profile when omitted.
+ * Null selects the default account, including its legacy app-home opt-in.
+ * An explicit default lookup or a selected profile fails closed on error.
  */
 export function createCredentialProfileAppHomeEnvResolver(
   options: CredentialProfileAppHomeEnvOptions,
@@ -323,7 +320,7 @@ export async function credentialProfileEnvForHome(
  * with `execution_credential_changed` instead of launching on another account.
  */
 export type AppHomeEnvResolver = (
-  credentialProfileRef?: string,
+  credentialProfileRef?: string | null,
   expected?: CredentialExpectation,
 ) => Promise<ResolvedAppHome | undefined>;
 
@@ -369,9 +366,10 @@ function appHomeEnvResolver(
           credentialProfileRef,
         );
       const profileRef =
-        credentialProfileRef ??
-        normalizeCredentialProfileRegistry(settings?.credentialRecovery)
-          .activeProfileRef;
+        credentialProfileRef === undefined
+          ? normalizeCredentialProfileRegistry(settings?.credentialRecovery)
+              .activeProfileRef
+          : credentialProfileRef;
       selectedProfileRef = profileRef;
       if (profileRef) {
         // Validate the overlay before creating the profile home so a
@@ -390,6 +388,8 @@ function appHomeEnvResolver(
       return { env: homeEnvFor(dir), profileRef: null };
     } catch (error) {
       if (error instanceof CredentialSelectionChangedError) throw error;
+      if (credentialProfileRef === null)
+        throw new CredentialProfileEnvUnavailableError();
       if (selectedProfileRef) {
         // Server-side diagnostic: the storage id hash, never the raw ref, and
         // offending variable names, never values.
@@ -469,7 +469,7 @@ export interface ConnectionLaunchGuard {
  */
 export async function resolveAppHomeEnvForStart(
   getAppHomeEnv: AppHomeEnvResolver | undefined,
-  credentialProfileRef: string | undefined,
+  credentialProfileRef: string | null | undefined,
   expected: CredentialExpectation | undefined,
   degrade: (error: unknown) => void,
 ): Promise<ResolvedAppHome | undefined> {

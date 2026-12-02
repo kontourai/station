@@ -143,6 +143,13 @@
 .start-composer--compact .start-composer__input {
   min-height: 44px;
 }
+@supports (field-sizing: content) {
+  .start-composer--compact .start-composer__input {
+    field-sizing: content;
+    max-height: calc(5lh + 2 * var(--k-space-2));
+    overflow-y: auto;
+  }
+}
 /* Touch: the resize grip is too small to drag with a finger; a long draft
    scrolls inside the field instead. */
 .start-composer[data-coarse-pointer] .start-composer__input {

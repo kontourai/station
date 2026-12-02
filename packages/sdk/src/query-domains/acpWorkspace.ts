@@ -26,6 +26,16 @@ export interface FileSystemBrowseEntry {
    * listing's `path`.
    */
   path?: string;
+  /**
+   * Whether this folder is a Git repository, by structure (a real `.git`
+   * directory with a `HEAD`, or a worktree's `gitdir:` file naming an existing
+   * git directory). Only the
+   * operator in person, for New Project's own form, is told. Absent for every
+   * other caller, for older servers, and for a folder past the first few
+   * hundred of a very wide listing: absent means unknown, never "not a
+   * repository".
+   */
+  isGitRepository?: boolean;
 }
 
 export interface FileSystemBrowseResult {
@@ -104,8 +114,12 @@ export interface ACPConnectionInfo {
    * as MCP servers. Absent/empty ⇒ passthrough is off (the default).
    */
   provideToolServers?: string[];
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
   /**
-   * Why the connection is unavailable, from the probe's most recent failure
+   * Why the check failed, from the probe's most recent failure
    * (`acp-manager-view.ts`). Absent whenever the connection is available or
    * no probe has failed. `GET /api/acp/connections` has always carried it;
    * this type finally admits it so a setup surface can say what happened
@@ -193,6 +207,10 @@ export interface ACPConnectionProbeStatus {
   id: string;
   name: string;
   status: string;
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
   lastError?: {
     message: string;
     phase: string;

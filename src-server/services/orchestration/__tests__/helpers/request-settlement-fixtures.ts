@@ -277,6 +277,7 @@ export const INTERRUPTED_WITH_SETTLED_APPROVAL_SUMMARY: OrchestrationSessionSumm
     openRequestKinds: {},
     blockingOpenRequestIds: [],
     hasActiveTurn: false,
+    lastTurnTerminalTurnId: 'turn-1',
   };
 
 export const INTERRUPTED_WITH_NO_REQUEST_SUMMARY: OrchestrationSessionSummary =
@@ -295,6 +296,7 @@ export const INTERRUPTED_WITH_NO_REQUEST_SUMMARY: OrchestrationSessionSummary =
     openRequestKinds: {},
     blockingOpenRequestIds: [],
     hasActiveTurn: false,
+    lastTurnTerminalTurnId: 'turn-1',
   };
 
 export const APPROVAL_BETWEEN_TURNS_SUMMARY: OrchestrationSessionSummary = {
@@ -312,6 +314,7 @@ export const APPROVAL_BETWEEN_TURNS_SUMMARY: OrchestrationSessionSummary = {
   openRequestKinds: { 'req-1': 'approval' },
   blockingOpenRequestIds: ['req-1'],
   hasActiveTurn: false,
+  lastTurnTerminalTurnId: 'turn-1',
 };
 
 export const QUESTION_BETWEEN_TURNS_SUMMARY: OrchestrationSessionSummary = {
@@ -329,4 +332,5 @@ export const QUESTION_BETWEEN_TURNS_SUMMARY: OrchestrationSessionSummary = {
   openRequestKinds: { 'req-1': 'input' },
   blockingOpenRequestIds: ['req-1'],
   hasActiveTurn: false,
+  lastTurnTerminalTurnId: 'turn-1',
 };

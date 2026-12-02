@@ -24,7 +24,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
         : 'Station access changed. Choose the repository again before creating the Project.'
       : undefined;
 
-  function submit(event: FormEvent) {
+  function submit(event: Pick<FormEvent, 'preventDefault'>) {
     if (
       (!resolvedName &&
         !submission.hasRecoveryIntent &&

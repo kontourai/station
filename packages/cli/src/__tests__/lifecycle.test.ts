@@ -2887,14 +2887,9 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
-  it.each([
-    [true, false, 1],
-    [false, false, 0],
-    // A choice that did not finish leaves its notice staged, not committed.
-    [false, true, 1],
-  ])(
-    'prints a first-start notice before asynchronous server receipt publication (new=%s, unfinished choice=%s)',
-    async (fresh, unfinishedChoice, printed) => {
+  it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
+    'prints confirmation instructions only for an outstanding telemetry choice (%s)',
+    async (state) => {
       ensureDir(TEST_CWD);
       ensureBuildOutputs('notice-test');
       ensureDir(join(TEST_ALT_HOME, 'config'));
@@ -2918,8 +2913,20 @@ describe('lifecycle instance state', () => {
             ),
           }),
         );
-      if (!fresh) receipt('2020-01-01T00:00:00.000Z');
-      if (unfinishedChoice)
+      if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
+      if (state === 'saved' || state === 'unfinished')
+        writeFileSync(
+          join(TEST_ALT_HOME, 'config', 'app.json'),
+          JSON.stringify({
+            defaultModel: 'fixture',
+            invokeModel: 'fixture',
+            structureModel: 'fixture',
+            telemetryTier: { kontour: 'lite', operator: 'off' },
+          }),
+        );
+      // A choice that did not finish is undone on the next start, so what it
+      // saved is not a choice yet: its journal keeps the instructions printed.
+      if (state === 'unfinished')
         writeFileSync(
           join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
           '{}',
@@ -2953,7 +2960,7 @@ describe('lifecycle instance state', () => {
         stderr.mock.calls.filter(([message]) =>
           String(message).includes('Station usage sharing:'),
         ),
-      ).toHaveLength(printed);
+      ).toHaveLength(state === 'saved' ? 0 : 1);
     },
   );
 

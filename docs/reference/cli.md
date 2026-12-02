@@ -637,7 +637,7 @@ local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
 ```text
-station open [--home=<directory>] [--instance=<name>] [--print]
+station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]
 ```
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
@@ -657,6 +657,11 @@ home names it and points at `--home`; several live instances require
 `--instance=<name>`; an instance with no recorded browser address points at
 its owning app; and a host with no browser opener says so instead of hanging.
 Without `--print`, success prints only the bare address.
+
+Use `--dev-ui-port` for an already running dev UI on IPv4 loopback. Before
+minting a link, the command checks that the proxy reaches the selected Station
+and that Station admits the exact origin. See
+[Use a dev UI with a running local Station](../guides/development.md#use-a-dev-ui-with-a-running-local-station).
 
 ### `triage`
 
@@ -817,6 +822,8 @@ publisher's choice through its authenticated configuration API:
 
 ```sh
 station telemetry status
+station telemetry confirm
+station telemetry confirm --tier off
 station telemetry set kontour anonymous
 station telemetry set kontour off
 station telemetry set operator full
@@ -824,6 +831,9 @@ station telemetry outbox --publisher operator
 station telemetry set publisher:<registry-digest>/writer lite
 station telemetry outbox --publisher publisher:<registry-digest>/writer
 ```
+
+`telemetry confirm` saves Lite for both built-in publishers. Use `--tier off`
+to save Off for both.
 
 The registry digest is exactly 24 lowercase hex characters; the item ID is bounded
 to 128 characters. See the [publisher ID grammar](usage-telemetry.md#plugin-publishers)
@@ -1151,6 +1161,7 @@ Examples:
 ```bash
 station agents list
 station agents create --data='{"name":"Planner","slug":"planner","prompt":"Plan carefully."}'
+station agents update planner --data='{"tools":{"stationInstructions":false}}'
 station agents update planner --file=./planner-update.json
 station agents workflows list planner
 station agents chat planner "Summarize the open work"
@@ -1359,7 +1370,7 @@ targeted Station, so use `--station=<name>` to read another one.
 ```
 station sessions wait <session-id> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<seconds>] [--json]
 station sessions digest <session-id> [--turn-limit=<n>] [--cursor=<cursor>] [--json]
-station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>] [--limit=<n>] [--json]
+station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>|--from=start|end] [--limit=<n>] [--json]
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
@@ -1421,7 +1432,8 @@ has the outcome, exit code, last state and turn fields, and a safe
 **`digest`** is the Session's recorded summary, newest turn first, with no
 model summarizing it. It shows each turn's request, how it ended, tool use,
 files and pull requests. **`transcript`** is the paged transcript read,
-starting at a search hit with `--around`. **`search`** finds your
+starting at a search hit with `--around`, or at the newest messages with
+`--from=end` (alone, not with `--around` or `--cursor`). **`search`** finds your
 conversation transcripts by phrase. A partial result lists its
 `incompleteSources` and prints a `--continuation` for the next page.
 
@@ -3968,6 +3980,15 @@ workspace was unchanged.
 Checkpoint capture itself only runs when the `workspaceCheckpoints` setting
 is on (off by default) — `status` reporting no threads does not mean the
 feature is broken, it means nothing has been captured.
+
+### `storage`
+
+Run `station storage` to print the targeted Station's database storage report
+as JSON. It uses the normal [target flags](#choosing-which-station-a-command-talks-to)
+and requires operator access on a personal Station. Enable **Database storage
+report** in **Settings → Advanced → Feature previews**. A refused request exits
+nonzero. See the [database storage report reference](api.md#database-storage-report)
+for fields and thresholds.
 
 ### `doctor`
 

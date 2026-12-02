@@ -64,6 +64,7 @@ import {
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { WORKTREE_UNAVAILABLE_CODE } from '../projects/worktree-provisioning-service.js';
 import {
   type PostToolSteerInput,
   registerPostToolInbox,
@@ -1070,6 +1071,7 @@ const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
   MODEL_NOT_ADVERTISED_CODE,
   // Every `ContinuationWorkspaceError` code: its type is this list's.
   ...CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  WORKTREE_UNAVAILABLE_CODE,
 ]);
 
 /**

@@ -1,0 +1,9 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Starter Work guide's scheduler claims against the ledger change: the fatigue announcement row gained a nullable reason column, written with the disable and read into pausedItself. Prepared-before-activation recovery, one-time dispatch and intent claims are untouched.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter Work guide's scheduler claims against the ledger change: the fatigue announcement row gained a nullable reason column, written with the disable and read into pausedItself. Prepared-before-activation recovery, one-time dispatch and intent claims are untouched.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

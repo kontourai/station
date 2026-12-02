@@ -70,6 +70,7 @@
     "./action-operations": "./src/action-operations.ts",
     "./runtime-event-content": "./src/runtime-event-content.ts",
     "./resource-posture": "./src/query-domains/resourcePosture.ts",
+    "./storage-report": "./src/query-domains/storageReport.ts",
     "./spatial-board": "./src/spatial-board.ts",
     "./testing": "./src/voice/testing.ts",
     "./voice": "./src/voice/session.ts",

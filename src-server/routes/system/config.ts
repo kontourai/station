@@ -24,6 +24,7 @@ import {
   PROJECT_CONTRIBUTION_SCOPE_KEY_PREFIX,
   parseContributionScopeKey,
 } from '@kontourai/station-contracts/contribution';
+import { PROVIDER_ALLOWANCE_NOTICE_REVISION } from '@kontourai/station-contracts/engine-accounts';
 import {
   PAIRING_SCOPE_INFERENCE_INVOKE,
   pairingScopeIncludes,
@@ -332,7 +333,13 @@ export function createConfigRoutes(
   // that never ask about a project see no behavior change.
   readProject?: (slug: string) => ProjectConfig | undefined,
   authorizeContributionMutation?: (request: Request) => boolean,
-  onAppConfigPersisted?: (config: AppConfig) => void,
+  onAppConfigPersisted?: (
+    config: AppConfig,
+    confirmation?: {
+      via: 'onboarding' | 'settings' | 'cli';
+      publishers: readonly string[];
+    },
+  ) => void | Promise<void>,
   onTelemetryTierLowering?: (
     publisher: TelemetryPublisherId,
     reason?: TelemetryFeedbackReason,
@@ -358,6 +365,7 @@ export function createConfigRoutes(
       recoveryPending?: TelemetryConsentRecoveryPendingError,
     ) => Promise<T>,
   ) => Promise<T>,
+  readDelegationGrants?: (request: Request) => readonly unknown[] | undefined,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -509,10 +517,14 @@ export function createConfigRoutes(
             ? 'COMSPEC'
             : 'SHELL';
       }
+      const delegationGrants = readDelegationGrants?.(c.req.raw);
       return c.json({
         success: true,
         data: {
           ...projectPublicAppConfig(config),
+          ...(delegationGrants?.length ? { delegationGrants } : {}),
+          projectParallelWriterPolicies:
+            config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
@@ -571,6 +583,42 @@ export function createConfigRoutes(
         return managedSettingRefusal(c, managedCheck.refused);
       }
       const body = managedCheck.updates;
+      if (Object.hasOwn(body, 'providerAllowanceReceipts')) {
+        if (!isOperatorInPersonNotAgent(c.req.raw)) {
+          logRefusal('provider_allowance_operator_required');
+          return c.json(
+            {
+              success: false,
+              code: COMMAND_NOT_GRANTED_CODE,
+              error:
+                'Only this Station’s operator can change provider allowance choices.',
+            },
+            403,
+          );
+        }
+        const receipts = body.providerAllowanceReceipts;
+        if (
+          !receipts ||
+          typeof receipts !== 'object' ||
+          Array.isArray(receipts) ||
+          Object.entries(receipts).some(
+            ([key, revision]) =>
+              !/^[a-f0-9]{64}$/.test(key) ||
+              (revision !== null &&
+                revision !== PROVIDER_ALLOWANCE_NOTICE_REVISION),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Use the current provider allowance notice for the selected account.',
+            },
+            400,
+          );
+        }
+      }
+
       if (
         Object.hasOwn(body as object, 'telemetryFeedbackReason') &&
         requestMayBeAnAgent(c.req.raw)
@@ -704,14 +752,26 @@ export function createConfigRoutes(
             400,
           );
       }
+      if (Object.hasOwn(body as object, 'delegationGrants')) {
+        logRefusal('delegation_grants_config_write_refused');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Use the operator delegation grants settings to change grants.',
+          },
+          403,
+        );
+      }
       // The first-run record is a TRANSITION, not a setting (review M1), and
       // a first-signed-in default for new chats is recorded once. Left on
       // this route either rule could be skipped: an `orchestration:operate`
       // peer could re-arm a home as `pending`, or replace the recorded
       // default. Each has its own endpoint, which is where its rule lives.
-      const routeWritten = routeWrittenKeyRefusal(
-        body as Record<string, unknown>,
-      );
+      const { providerAllowanceReceipts: _allowance, ...genericSettings } =
+        body;
+      const routeWritten = routeWrittenKeyRefusal(genericSettings);
       if (routeWritten) {
         configOps.add(1, { op: 'update_app_route_written_refused' });
         return c.json({ success: false, error: routeWritten }, 400);
@@ -1077,6 +1137,9 @@ export function createConfigRoutes(
       const publicationChoiceOnly =
         Object.hasOwn(accepted, 'trustedConsentOrigin') &&
         Object.keys(accepted).every((key) => key === 'trustedConsentOrigin');
+      const allowanceChoiceOnly =
+        Object.hasOwn(accepted, 'providerAllowanceReceipts') &&
+        Object.keys(accepted).length === 1;
       // Shared with the disclosure read's `capabilities.raise`, so the
       // choice a client offers and the raise this refuses cannot drift.
       const mayRaiseTelemetry = mayRaiseTelemetryChoice(
@@ -1107,6 +1170,24 @@ export function createConfigRoutes(
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
+          if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
+            const policies = accepted.projectParallelWriterPolicies;
+            if (
+              isDeepStrictEqual(
+                policies,
+                current.projectParallelWriterPolicies ?? {},
+              )
+            ) {
+              delete accepted.projectParallelWriterPolicies;
+            } else {
+              if (!isOperatorInPersonNotAgent(c.req.raw))
+                throw new Error('PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED');
+              const problem = appConfigSemanticError({
+                projectParallelWriterPolicies: policies,
+              });
+              if (problem) throw new Error(problem);
+            }
+          }
           if (
             ['publicTelemetryRegistries', 'telemetryPublisherPolicy'].some(
               (key) =>
@@ -1137,7 +1218,7 @@ export function createConfigRoutes(
               const key = publisher as keyof NonNullable<
                 AppConfig['telemetryTier']
               >;
-              const fallback = key.startsWith('publisher:') ? 'off' : 'lite';
+              const fallback = 'off';
               const before =
                 current.telemetryTier?.[key] ?? defaults[key] ?? fallback;
               const after =
@@ -1279,11 +1360,28 @@ export function createConfigRoutes(
         // A commit that cannot complete throws; the rollback below puts both
         // the receipts and this preference back from the journal, or reports
         // that it could not.
+        const via = c.req.query('telemetryConfirmation');
+        const confirmation:
+          | {
+              via: 'onboarding' | 'settings' | 'cli';
+              publishers: readonly string[];
+            }
+          | undefined = writesTelemetryChoice
+          ? {
+              via: via === 'onboarding' || via === 'cli' ? via : 'settings',
+              publishers: Object.hasOwn(accepted, 'telemetryEnabled')
+                ? ['kontour', 'operator']
+                : Object.keys(accepted.telemetryTier ?? {}),
+            }
+          : undefined;
         if (consent) {
           await consent.commit();
           consentCommitted = true;
           try {
-            onAppConfigPersisted?.(updated);
+            // A send needs the confirmation for this choice; a failure here
+            // leaves it unrecorded, so nothing is sent until the next
+            // refresh derives it.
+            await onAppConfigPersisted?.(updated, confirmation);
           } catch (error) {
             logger.warn(
               'A runtime effect of a committed usage-sharing choice failed.',
@@ -1293,8 +1391,8 @@ export function createConfigRoutes(
           return updated;
         }
         // Telemetry withdrawal must not wait for unrelated Agent activation.
-        onAppConfigPersisted?.(updated);
-        if (!telemetryChoiceOnly)
+        await onAppConfigPersisted?.(updated, confirmation);
+        if (!telemetryChoiceOnly && !allowanceChoiceOnly)
           await lanDiscoveryFor(configLoader).configure(updated);
         return updated;
       };
@@ -1306,7 +1404,7 @@ export function createConfigRoutes(
         : undefined;
       const applyMutation = () =>
         captureConfigurationMutation(
-          telemetryChoiceOnly || publicationChoiceOnly
+          telemetryChoiceOnly || publicationChoiceOnly || allowanceChoiceOnly
             ? undefined
             : applyConfigurationMutation,
           update,
@@ -1341,7 +1439,7 @@ export function createConfigRoutes(
       if (rebindsBuiltinEngine) {
         await rebindBuiltinAgents?.();
       }
-      if (!telemetryChoiceOnly)
+      if (!telemetryChoiceOnly && !allowanceChoiceOnly)
         eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, {
           source: 'config',
         });
@@ -1394,6 +1492,21 @@ export function createConfigRoutes(
             code: error.code,
           },
           409,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED'
+      ) {
+        logRefusal('parallel_writer_policy_agent_not_granted');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only the operator can change a Project’s parallel writer policy.',
+          },
+          403,
         );
       }
       if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {

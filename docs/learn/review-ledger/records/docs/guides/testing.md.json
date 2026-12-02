@@ -312,7 +312,13 @@
 
     "tests/task-first-home.spec.ts",
 
-    "tests/transcript-load-stability.spec.ts"
+    "tests/transcript-load-stability.spec.ts",
+
+    "tests/helpers/task-first-home.ts",
+
+    "tests/home-font-swap.spec.ts",
+
+    "tests/helpers/orchestration.ts"
   ],
 
   "checks": [

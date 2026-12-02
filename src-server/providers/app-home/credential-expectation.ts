@@ -79,10 +79,15 @@ export class CredentialSelectionChangedError extends SessionStartRefusedError {
 export function assertCredentialExpectation(
   expected: CredentialExpectation,
   selection: CredentialSelection | undefined,
-  pinnedProfileRef?: string,
+  pinnedProfileRef?: string | null,
 ): void {
   if (!selection) throw new CredentialSelectionChangedError('unreadable');
-  const effective = pinnedProfileRef ?? selection.activeProfileRef;
+  // `null` names the default account outright; only an absent ref follows the
+  // connection's active account.
+  const effective =
+    pinnedProfileRef === undefined
+      ? selection.activeProfileRef
+      : pinnedProfileRef;
   if (effective !== expected.profileRef)
     throw new CredentialSelectionChangedError(
       pinnedProfileRef ? 'agent-account' : 'other-account',

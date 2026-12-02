@@ -4,10 +4,11 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
 import {
   agentId,
@@ -1839,16 +1840,14 @@ describe('executeForegroundMessage', () => {
   test('reuses the exact conversation worktree for a child without provisioning or taking cleanup ownership', async () => {
     const repoPath = createRepo();
     const deps = dependencies();
-    const worktree: WorktreeSessionMetadata = {
-      mode: 'worktree',
-      path: repoPath,
-      branch: 'station/session/conversation-existing',
+    const service = new WorktreeProvisioningService();
+    const worktree = await service.provision({
       repoPath,
-      baseRef: 'HEAD',
-      cleanupPolicy: 'preserve',
-      preserveOnFailure: true,
-      createdAt: '2026-08-24T00:00:00.000Z',
-    };
+      threadId: 'conversation:existing',
+      providerKind: 'station-agent',
+      isolation: { mode: 'worktree' },
+    });
+    if (!worktree) throw new Error('The test worktree was not provisioned.');
     deps.getProject = vi.fn(async () => ({
       workingDirectory: repoPath,
       defaultWorkspaceIsolation: 'worktree' as const,
@@ -1902,6 +1901,7 @@ describe('executeForegroundMessage', () => {
         }),
       );
     } finally {
+      await service.discardUnstarted(worktree);
       rmSync(repoPath, { recursive: true, force: true });
     }
   });
@@ -2725,6 +2725,65 @@ describe('executeForegroundMessage', () => {
       rmSync(worktreePath, { recursive: true, force: true });
     }
   });
+
+  test.each(['new', 'continued'] as const)(
+    'refuses a %s worktree that aliases the Project checkout',
+    async (kind) => {
+      const repoPath = createRepo();
+      const path = join(repoPath, '..', `${basename(repoPath)}-primary-alias`);
+      symlinkSync(repoPath, path, 'junction');
+      try {
+        const deps = dependencies();
+        const worktree: WorktreeSessionMetadata = {
+          mode: 'worktree',
+          path,
+          repoPath,
+          branch: 'station/session/primary-alias',
+          baseRef: 'HEAD',
+          cleanupPolicy: 'cleanup',
+          preserveOnFailure: false,
+          createdAt: '2026-08-24T00:00:00.000Z',
+        };
+        deps.getProject = vi.fn(async () => ({
+          workingDirectory: repoPath,
+          defaultWorkspaceIsolation: 'worktree' as const,
+        }));
+        if (kind === 'continued')
+          deps.readSessionBinding = vi.fn(async () => ({
+            environmentId: 'environment-kontour',
+            agentId: 'station',
+            projectSlug: 'station',
+            cwd: path,
+            workspaceIsolation: { mode: 'worktree' as const },
+            worktree,
+          }));
+        deps.provisionWorktree = vi.fn(async () => worktree);
+        deps.finalizeWorktree = vi.fn(async () => 'removed' as const);
+        await expect(
+          executeForegroundMessage(
+            {
+              userId: 'test-user',
+              message: 'Use isolation',
+              target: {
+                environment: { kind: 'current' },
+                agent: agentId('station'),
+                workspace: { kind: 'project', projectSlug: 'station' },
+              },
+              ...(kind === 'continued'
+                ? { conversationId: 'conversation:aliased' }
+                : {}),
+            },
+            deps,
+          ),
+        ).rejects.toMatchObject({ code: 'worktree_unavailable' });
+        expect(deps.startSession).not.toHaveBeenCalled();
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      } finally {
+        rmSync(path, { force: true });
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    },
+  );
 
   test('fails closed when a worktree binding uses a non-canonical path', async () => {
     const deps = dependencies();

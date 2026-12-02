@@ -10,14 +10,7 @@ import {
 } from '@kontourai/station-sdk';
 import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  type Ref,
-  type RefObject,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useOptionalRecoveryScope } from '../contexts/RecoveryQueryBoundary';
 import {
@@ -137,7 +130,6 @@ export function UsageSharingPrompt({
   onDecided,
   dialog = false,
   card = false,
-  dismissNoticeRef,
   initialChoiceRef,
 }: {
   data: SharingDisclosure & { inventoryRevision: string };
@@ -150,7 +142,6 @@ export function UsageSharingPrompt({
    * until Save choice, here or in Settings, says otherwise.
    */
   card?: boolean;
-  dismissNoticeRef?: Ref<() => void>;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
   useDecisionSurface('usage-sharing-prompt');
@@ -164,8 +155,9 @@ export function UsageSharingPrompt({
   const dnt = Object.values(status.data?.publishers ?? {}).some(
     (state) => state?.reason === 'DNT',
   );
-  // Only the card's own Save choice remembers that the choices were on screen.
-  const notice = useTelemetryNotice(true, { remember: card });
+  // Only the card records a notice, and only its own Save choice remembers
+  // that the choices were on screen. The dialog confirms by the choice itself.
+  const notice = useTelemetryNotice(card, { remember: card });
   const savedChoice = (id: 'kontour' | 'operator') =>
     settings?.telemetryTier?.[id] ??
     status.data?.publishers[id]?.userChoice ??
@@ -199,9 +191,13 @@ export function UsageSharingPrompt({
         name: id === 'kontour' ? 'Kontour' : 'the additional destination',
         choice: id === 'kontour' ? kontourChoice : additionalChoice,
         confirmed: state.tier === 'full',
+        // A host that records confirmations sends on the strength of the
+        // saved choice alone; an older one on the strength of the notice.
         hasNotice:
-          status.data?.liteNotices?.[id]?.inventoryRevision ===
-          status.data?.liteInventoryRevision,
+          state.confirmationTier !== undefined ||
+          (status.data?.bundledConsent !== true &&
+            status.data?.liteNotices?.[id]?.inventoryRevision ===
+              status.data?.liteInventoryRevision),
       },
     ];
   });
@@ -248,7 +244,7 @@ export function UsageSharingPrompt({
   const save = useMutation({
     mutationFn: async (action: {
       next: TelemetryTier;
-      recordNotice: (() => Promise<void>) | undefined;
+      recordNotice?: (() => Promise<void>) | undefined;
       /** The card's receipts, sent with its choice so both land or neither does. */
       notices?: Array<{
         publisher: 'kontour' | 'operator';
@@ -332,7 +328,7 @@ export function UsageSharingPrompt({
           });
         }
         const notices = action.notices ?? [];
-        await write('/config/app', 'PUT', {
+        await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {
           telemetryTier: { kontour: next, operator: next },
           ...(acknowledgements.length > 0 || notices.length > 0
             ? { telemetryConsent: { acknowledgements, notices } }
@@ -372,12 +368,14 @@ export function UsageSharingPrompt({
           },
         );
       }
-      await write('/config/app', 'PUT', {
+      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {
         telemetryTier: {
           kontour: next,
           operator: next,
         },
       });
+      // An older host cannot take the receipts with the choice: the card's
+      // notice is written separately and must be able to be.
       let noticeSaved = true;
       try {
         await action.recordNotice?.();
@@ -410,10 +408,6 @@ export function UsageSharingPrompt({
       ]);
       onDecided(target.apiBase, target.dnt);
     },
-  });
-  useImperativeHandle(dismissNoticeRef, () => () => {
-    // The owner may close while a Save is pending; that Save owns the notice.
-    if (!save.isPending) void notice.recordShown().catch(() => {});
   });
   let host: string | undefined = data.additionalHost;
   try {
@@ -486,31 +480,42 @@ export function UsageSharingPrompt({
     </section>
   );
   const close = () => {
-    // Only a choice acts on the notice. A card closed with the choice
-    // untouched is not consent to the setting it shows.
-    const recordShown =
-      save.isPending || card ? undefined : notice.prepareShown();
     onClose();
-    void recordShown?.().catch(() => {});
     if (save.data?.noticeSaved === false) {
       void client.invalidateQueries({ queryKey: ['config'] });
       void client.invalidateQueries({ queryKey: ['telemetry-status'] });
     }
   };
+  const canSave = (tier: TelemetryTier) =>
+    !save.isPending &&
+    !!status.data &&
+    canChooseTelemetryTier(
+      data.capabilities,
+      tier,
+      ['kontour', 'operator'],
+      settings?.telemetryTier,
+      dnt,
+    );
+  // Two labelled actions (#3045). The confirm button names the selected
+  // choice, so Lite is preselected but Off is one deliberate choice away, and
+  // "Not now" records nothing.
   const actions = (
     <>
-      <Button variant="secondary" onClick={close}>
+      <Button variant="secondary" onClick={onClose}>
         {save.isPending ? 'Close' : 'Not now'}
       </Button>
       <Button
         variant="secondary"
         onClick={() => {
-          if (choice !== undefined)
-            save.mutate({ next: choice, recordNotice: notice.prepareShown() });
+          if (choice !== undefined) save.mutate({ next: choice });
         }}
-        disabled={save.isPending || !status.data || choice === undefined}
+        disabled={choice === undefined || !canSave(choice)}
       >
-        Save choice
+        {choice === 'off'
+          ? 'Turn off'
+          : choice === 'full'
+            ? 'Share detailed usage'
+            : 'Share anonymous counts'}
       </Button>
     </>
   );
@@ -587,7 +592,7 @@ export function UsageSharingPrompt({
       title="Usage sharing"
       eyebrow="Privacy & sharing"
       closeLabel="Close usage sharing"
-      onClose={close}
+      onClose={onClose}
       size="lg"
       historyMode="none"
       panelClassName="usage-telemetry-disclosure"

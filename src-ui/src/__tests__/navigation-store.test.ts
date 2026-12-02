@@ -78,6 +78,35 @@ describe('workspace project selection and new chats', () => {
   });
 });
 
+describe('a replace navigation', () => {
+  test('rewrites the current history entry instead of adding one, and keeps the entry index', () => {
+    navigationStore.navigate('/automations');
+    const before = window.history.length;
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    try {
+      navigationStore.navigate(
+        '/automations/digest?run=schedule%3Abuilt-in%3Adigest%3Arun-1',
+        undefined,
+        { replace: true },
+      );
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(window.history.length).toBe(before);
+      expect(window.location.pathname).toBe('/automations/digest');
+      expect(new URLSearchParams(window.location.search).get('run')).toBe(
+        'schedule:built-in:digest:run-1',
+      );
+      // An ordinary navigation still adds one.
+      navigationStore.navigate('/automations');
+      expect(push).toHaveBeenCalledTimes(1);
+    } finally {
+      push.mockRestore();
+      replace.mockRestore();
+    }
+  });
+});
+
 describe('parseProjectSelectionFromPath', () => {
   test.each(['navigate', 'popstate', 'aba'] as const)(
     'intervening %s supersedes delayed precommit',

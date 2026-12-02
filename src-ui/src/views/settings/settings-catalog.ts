@@ -205,6 +205,12 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['profile', 'role', 'technical detail', 'comfort', 'context'],
   },
   {
+    id: 'personal-all-engines-approval',
+    title: 'New chats (all engines)',
+    section: 'account-preferences',
+    keywords: ['all engines', 'approval', 'full access', 'personal', 'default'],
+  },
+  {
     id: 'personal-codex-approval',
     title: 'New Codex chats',
     section: 'account-preferences',
@@ -221,6 +227,24 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'New Muse chats',
     section: 'account-preferences',
     keywords: ['muse', 'approval', 'full access', 'personal', 'default'],
+  },
+  {
+    id: 'personal-opencode-approval',
+    title: 'New OpenCode chats',
+    section: 'account-preferences',
+    keywords: ['opencode', 'approval', 'full access', 'personal', 'default'],
+  },
+  {
+    id: 'personal-acp-approval',
+    title: 'New custom engine chats',
+    section: 'account-preferences',
+    keywords: ['acp', 'approval', 'full access', 'personal', 'default'],
+  },
+  {
+    id: 'personal-antigravity-approval',
+    title: 'New Antigravity chats',
+    section: 'account-preferences',
+    keywords: ['antigravity', 'approval', 'full access', 'personal', 'default'],
   },
 
   {
@@ -333,8 +357,16 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalStationRoutesEnabled'],
   },
   {
+    id: 'experimental-station-updates',
+    title: 'Station updates preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['updates', 'release notes'],
+    configKeys: ['experimentalStationUpdatesEnabled'],
+  },
+  {
     id: 'experimental-sheet-gestures',
-    title: 'Sheet gestures preview',
+    title: 'Swipe actions preview',
     section: 'developer-tools',
     conditional: 'developer',
     configKeys: ['experimentalSheetGesturesEnabled'],
@@ -474,6 +506,20 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
+  },
+  {
+    id: 'android-sdk-location',
+    title: 'Android SDK location',
+    section: 'host-runtime',
+    keywords: ['android sdk android_home emulator adb avd path'],
+    configKeys: ['androidSdkPath'],
+  },
+  {
+    id: 'java-location',
+    title: 'Java location',
+    section: 'host-runtime',
+    keywords: ['java jdk java_home android avdmanager emulator'],
+    configKeys: ['javaHomePath'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All

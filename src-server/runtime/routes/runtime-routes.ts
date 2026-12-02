@@ -73,6 +73,7 @@ import { createProjectRoomRoutes } from '../../routes/projects/project-room-rout
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createAccountSharingRoutes } from '../../routes/system/account-sharing-routes.js';
 import { createApplicationSessionRoutes } from '../../routes/system/application-session-routes.js';
+import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
 import {
@@ -100,6 +101,10 @@ import {
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
 import { sessionNetworkRestricted } from '../../security/confinement/confinement-provider.js';
+import {
+  type DelegationGrant,
+  DelegationGrantStore,
+} from '../../security/confinement/delegation-grants.js';
 import {
   classifyOperatorCredentialPosition,
   isHostLocalOperatorCredentialUse,
@@ -151,11 +156,13 @@ import {
   type ConsentTargetSnapshot,
 } from '../../services/consent/consent-transactions.js';
 import { createAndroidAvdResolver } from '../../services/devices/android-avd.js';
+import { createAndroidAvdLister } from '../../services/devices/android-avd-list.js';
 import {
   type DeviceAccess,
   deviceAccessFromShares,
   failClosedDeviceAccess,
 } from '../../services/devices/device-access.js';
+import { DeviceAccessProposals } from '../../services/devices/device-access-proposals.js';
 import { DeviceArtifactStaging } from '../../services/devices/device-app-artifacts.js';
 import { DeviceAutomation } from '../../services/devices/device-automation.js';
 import {
@@ -187,6 +194,8 @@ import { DeviceHostRegistry } from '../../services/devices/hosts/device-host-reg
 import { RemoteDeviceHostServices } from '../../services/devices/hosts/device-host-services.js';
 import { DeviceHostStore } from '../../services/devices/hosts/device-host-store.js';
 import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-device-tools.js';
+import { setConfiguredJavaHomeReader } from '../../services/devices/toolchain/device-java-runtime.js';
+import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
@@ -849,6 +858,7 @@ import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-recei
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
   createIntegrationStatusProbes,
@@ -885,6 +895,7 @@ import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
+import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -902,6 +913,9 @@ import {
   DELEGATION_RESULT_CLIENT_ORIGIN,
   DelegationResultDelivery,
   openDelegationRequests,
+  PARENT_LIFETIME_METHODS,
+  readRemoteDelegatedSettlement,
+  resolveDelegatedStartDeadlineMs,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -987,6 +1001,7 @@ import {
 import { createTaskGateEvaluationReferenceReadAdapter } from '../../services/projects/task-tool-result-reference-read-adapter.js';
 import { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
 import type { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
+import type { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { declaredPullRequestsForConversation } from '../../services/pull-requests/conversation-declared-pull-requests.js';
 import { ConversationPullRequestLinkStore } from '../../services/pull-requests/conversation-pull-request-link-store.js';
 import { GitHubPullRequestProvider } from '../../services/pull-requests/github-pull-request-provider.js';
@@ -1111,6 +1126,7 @@ import {
 import {
   continueDelegatedTask,
   continueExecutionTargetMessage,
+  delegatedTaskReason,
   delegateTask,
   discoverDelegationOptions,
   executeExecutionTargetMessage,
@@ -1119,6 +1135,7 @@ import {
   listDelegatedTasks,
   observeDelegatedTask,
   observeDelegatedTaskEvents,
+  observeRemoteDelegatedChild,
   refreshPeerDelegationActivity,
   respondToDelegatedTaskRequest,
 } from '../../tools/station-control-delegation.js';
@@ -1422,6 +1439,7 @@ export interface ConfigureRuntimeRoutesContext {
    * boots). Absent or returning nothing: the routes answer unavailable.
    */
   worktreeOutputSettlements?: () => WorktreeOutputSettlementService | undefined;
+  worktreeProvisioning?: WorktreeProvisioningService;
   /** The Project board aggregate; composed here when absent. */
   workItemProviderService?: Pick<WorkItemProviderService, 'listWorkItems'>;
   orchestrationService: OrchestrationService;
@@ -1513,6 +1531,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
@@ -2008,6 +2027,8 @@ export function configureRuntimeRoutes(
     | ReturnType<typeof createDeviceArtifactRoutes>
     | undefined;
   let deviceLoopEnabled = () => false;
+  let accessProposals: DeviceAccessProposals | undefined;
+  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -4454,6 +4475,63 @@ export function configureRuntimeRoutes(
         description:
           'Let the Station owner approve redacted agent log reads from its chat.',
       });
+  const storagePreview = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'storage-report',
+        label: 'Database storage report',
+        description:
+          'Inspect database sizes and keep one local size sample per day.',
+      });
+  const boards = new BoardStore(
+    join(context.configLoader.getProjectHomeDir(), 'boards'),
+  );
+  const retentionPreview = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'conversation-retention',
+        label: 'Conversation database retention',
+        description:
+          'Move older settled conversations to local archive storage. Database compaction can briefly increase disk activity.',
+      });
+  if (retentionPreview && context.timers && context.orchestrationEventStore) {
+    const store = context.orchestrationEventStore;
+    store.onClosing(
+      startConversationRetention({
+        store,
+        path: store.databasePath,
+        enabled: () =>
+          retentionPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        idle: () =>
+          context.orchestrationService.isConversationMaintenanceIdle(),
+        runtimeBlocker: () => {
+          const taskBound = context.taskGraphService.taskBoundConversationIds();
+          return (threadId) =>
+            taskBound.has(threadId) ||
+            boards.hasPinnedSessionWidgets(threadId) ||
+            context.orchestrationService.conversationArchiveBlocked(threadId);
+        },
+        logger: context.logger,
+      }),
+    );
+  }
+  const storageReport = storagePreview
+    ? createStorageReport(context.configLoader.getProjectHomeDir())
+    : undefined;
+  if (storagePreview && storageReport && context.timers) {
+    const sample = () =>
+      storagePreview.select({
+        enabled: () => void storageReport.sample().catch(() => undefined),
+        disabled: () => {},
+      });
+    context.timers.push(
+      setTimeout(sample, 60_000).unref(),
+      setInterval(sample, 60 * 60_000).unref(),
+    );
+  }
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -4474,6 +4552,14 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
+        ...(storagePreview && storageReport
+          ? {
+              storage: {
+                preview: storagePreview,
+                report: storageReport.report,
+              },
+            }
+          : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
@@ -5044,6 +5130,33 @@ export function configureRuntimeRoutes(
     ) &&
     (!operatorDeviceViewRequests.has(request) ||
       isOwnedOperatorDevice(request));
+  let readDelegationGrants: (() => readonly DelegationGrant[]) | undefined;
+  if (!hostedTenantRegistry && !isHostedTenantExecutionRequired()) {
+    const delegationGrantsPreview = context.featurePreviews.bind({
+      id: 'delegation-grants',
+      label: 'Delegation grants',
+      description: 'Manage the access granted to named delegations.',
+    });
+    const delegationGrants = new DelegationGrantStore(
+      context.configLoader.getProjectHomeDir(),
+      context.logger,
+    );
+    readDelegationGrants = () =>
+      delegationGrantsPreview.select({
+        enabled: () => delegationGrants.list(),
+        disabled: () => [],
+      });
+    context.app.route(
+      '/config/delegation-grants',
+      createDelegationGrantRoutes(
+        delegationGrants,
+        delegationGrantsPreview,
+        isRequestPrincipalCurrent,
+        (id) => context.orchestrationService.delegationGrantChildren(id),
+        (id) => context.orchestrationService.delegationGrantPosture(id),
+      ),
+    );
+  }
   const admitOperatorDeviceView = (request: Request) => {
     if (!isRequestPrincipalCurrent(request) || !isOwnedOperatorDevice(request))
       return false;
@@ -5233,11 +5346,47 @@ export function configureRuntimeRoutes(
         : undefined;
     // #1970: Station's own supervised hub. An explicitly configured hub URL
     // still wins; the managed one is started on demand, never at boot.
+    // The Android SDK location is read from live config on every device
+    // operation (readiness, adb lookups, each hub launch), so a saved change
+    // applies without restarting Station.
+    setConfiguredAndroidSdkReader(() => {
+      const value = resolveEffectiveAppSetting('androidSdkPath', {
+        config: context.getLiveAppConfig?.() ?? context.appConfig,
+      })?.value;
+      return typeof value === 'string' ? value : undefined;
+    });
+    // Java for avdmanager, which lists Android emulators: same live read.
+    setConfiguredJavaHomeReader(() => {
+      const value = resolveEffectiveAppSetting('javaHomePath', {
+        config: context.getLiveAppConfig?.() ?? context.appConfig,
+      })?.value;
+      return typeof value === 'string' ? value : undefined;
+    });
     const devices = new DeviceToolchainService({
       stationHome: context.configLoader.getProjectHomeDir(),
       configuredHubUrl: configuredDeviceHubUrl,
+      // The hub's Android screenshots and video run on ffmpeg: the same one
+      // Station's own decoder resolves (host or consented pinned copy).
+      ...(mediaTools
+        ? {
+            resolveFfmpeg: async () => {
+              const resolved = await mediaTools.resolveFfmpegExecutable();
+              return resolved.status === 'ready' ? resolved.paths : null;
+            },
+            // Device setup offers this pinned download, with consent.
+            ffmpegDownloads: mediaTools,
+          }
+        : {}),
     });
     deviceToolchainService = devices;
+    const accessPreview = context.featurePreviews.bind({
+      id: 'device-access-chat-approval',
+      label: 'Device access requests in chat',
+      description:
+        'Let agents ask the Station operator to allow device control.',
+    });
+    accessProposalsEnabled = () =>
+      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -5348,7 +5497,12 @@ export function configureRuntimeRoutes(
     const deviceHubEndpoint = deviceHosts.resolve({
       hostId: LOCAL_DEVICE_HOST_ID,
     })!;
-    const deviceHost = new LocalMobileDeviceHost({ hub: deviceHubEndpoint });
+    // Station lists this host's AVDs itself: the hub omits one that has
+    // never fully booted, so a newly created AVD could not be opened.
+    const deviceHost = new LocalMobileDeviceHost({
+      hub: deviceHubEndpoint,
+      listAvds: createAndroidAvdLister(),
+    });
     const ownDeviceTools = new DeviceToolsService({
       hostId: LOCAL_DEVICE_HOST_ID,
       runner: createDeviceToolRunner(),
@@ -5408,10 +5562,17 @@ export function configureRuntimeRoutes(
                   : JSON.stringify(error),
           }),
       });
+    // A changed Android SDK location restarts the local hub only while no
+    // device session is open, so nobody's open device is closed under them.
+    if (deviceSessions) {
+      const sessions = deviceSessions;
+      devices.setHubIdleCheck(() => sessions.list().length === 0);
+    }
     const agentDeviceSessions = deviceSessions;
     const agentDeviceSurfaces = liveSurfaceRegistry;
     let agentDeviceAutomation: DeviceAutomation | undefined;
     if (agentDeviceSessions && agentDeviceSurfaces && deviceShareAccess) {
+      accessProposals = new DeviceAccessProposals(devices);
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
         projectRoot: (projectId) => {
@@ -5445,6 +5606,8 @@ export function configureRuntimeRoutes(
         createDeviceAgentRoutes({
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
+          accessProposals,
+          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -7468,9 +7631,86 @@ export function configureRuntimeRoutes(
         readSessionDispatchFacts(eventStore, sessionId),
       continueAsRecordedActor,
     });
+    const deliveryPorts = conversationDeliveryPorts(eventStore);
     return new DelegationResultDelivery({
-      ...conversationDeliveryPorts(eventStore),
+      ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      startDeadlineMs: resolveDelegatedStartDeadlineMs(),
+      parentSessionEnded: (threadId) =>
+        eventStore.latestEventByMethods(
+          threadId,
+          PARENT_LIFETIME_METHODS,
+          true,
+          false,
+        )?.method === 'session.exited',
+      readChildStall: (threadId) =>
+        context.orchestrationService.readDelegatedStallEpisode(threadId),
+      subscribe: (listener) => {
+        const unsubscribe = deliveryPorts.subscribe(listener);
+        const unsubscribeProjection = context.eventBus.subscribe((frame) => {
+          if (
+            frame.event !==
+            SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED
+          )
+            return;
+          const threadId = frame.data?.threadId;
+          if (typeof threadId === 'string')
+            listener({ threadId, method: 'projection.updated' });
+        });
+        return () => {
+          unsubscribe();
+          unsubscribeProjection();
+        };
+      },
+      readChild: stationServerEntry(async (owner) => {
+        if (owner.remoteEnvironmentId) {
+          const child = await observeRemoteDelegatedChild(
+            owner.remoteEnvironmentId,
+            owner.taskId,
+            remoteStations,
+          );
+          if (
+            child.taskId !== owner.taskId ||
+            typeof child.currentSessionId !== 'string'
+          )
+            return;
+          return {
+            sessionId: child.currentSessionId,
+            status: child.status,
+            ...(typeof child.stallEpisode === 'string'
+              ? { stallEpisode: child.stallEpisode.slice(0, 512) }
+              : {}),
+            ...(typeof child.reason?.code === 'string'
+              ? { reason: child.reason.code }
+              : {}),
+            settlement: readRemoteDelegatedSettlement(child),
+          };
+        }
+        const sessionId =
+          context.orchestrationService.currentConversationSessionId(
+            owner.childConversationId,
+          );
+        const session = eventStore.readSessionByThread(sessionId);
+        const failure = eventStore.latestEventByMethods(
+          sessionId,
+          ['runtime.error'],
+          true,
+          false,
+        )?.payload;
+        const reason = failure
+          ? delegatedTaskReason({}, [{ ...failure }])?.code
+          : undefined;
+        return {
+          sessionId,
+          status:
+            !session ||
+            session.status === 'connecting' ||
+            session.status === 'ready'
+              ? 'queued'
+              : session.status,
+          ...(reason ? { reason } : {}),
+        };
+      }),
       senderIdentity: (threadId) => sessionSenderIdentity(eventStore, threadId),
       mayReadPullRequestWatch: (owner, authorization) => {
         const inProject = (conversationId: string) => {
@@ -8221,6 +8461,12 @@ export function configureRuntimeRoutes(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
           context.orchestrationService,
           remoteStations,
+          readDelegationGrants,
+          async (agentId) => {
+            const agent = await context.configLoader.loadAgent(agentId);
+            return !agent.audience || agent.audience.kind === 'operator';
+          },
+          context.worktreeProvisioning,
         ),
       ),
       taskRoomWork: {
@@ -8446,13 +8692,23 @@ export function configureRuntimeRoutes(
           requestType,
           false,
         ),
-      observeDelegatedTask: stationServerEntry((input) =>
-        observeDelegatedTask(
+      observeDelegatedTask: stationServerEntry(async (input) => {
+        const snapshot = await observeDelegatedTask(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
           context.orchestrationService,
           remoteStations,
-        ),
-      ),
+        );
+        if (
+          !input.includeSettlement ||
+          input.environmentId ||
+          !delegationResults
+        )
+          return snapshot;
+        const resultSettlement = delegationResults.readChildSettlement(
+          snapshot.currentSessionId,
+        );
+        return resultSettlement ? { ...snapshot, resultSettlement } : snapshot;
+      }),
       refreshDelegatedTaskActivity: stationServerEntry((input) =>
         refreshPeerDelegationActivity(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -9706,6 +9962,7 @@ export function configureRuntimeRoutes(
       '/api/mobile-devices',
       createDeviceToolchainRoutes({
         service: deviceToolchainService!,
+        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry
@@ -11300,6 +11557,10 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      loadProviderAllowanceReceipts: async () =>
+        (await context.configLoader.loadStoredAppConfig())
+          .providerAllowanceReceipts,
+
       isLoginReadCurrent: (request) =>
         isRuntimeRequestPrincipalCurrent(
           request,
@@ -12971,9 +13232,19 @@ export function configureRuntimeRoutes(
       createConfigProjectReader(context.storageAdapter),
       (request) =>
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
-      (config) => {
-        context.getUsageTelemetry?.()?.reconfigure(config, true);
+      async (config, telemetryConfirmationVia) => {
+        const telemetry = context.getUsageTelemetry?.();
+        telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);
+        if (telemetryConfirmationVia) {
+          try {
+            await telemetry?.refreshLiteConfirmations(telemetryConfirmationVia);
+          } catch (error) {
+            context.logger.warn('Usage sharing confirmation unavailable.', {
+              error,
+            });
+          }
+        }
       },
       async (publisher, reason) => {
         await context
@@ -13007,6 +13278,40 @@ export function configureRuntimeRoutes(
         return work(
           pending ? new TelemetryConsentRecoveryPendingError() : undefined,
         );
+      },
+      (request) => {
+        if (!readDelegationGrants || !isRequestPrincipalCurrent(request))
+          return undefined;
+        if (isOperatorInPersonNotAgent(request))
+          return readDelegationGrants().map((grant) => ({
+            ...grant,
+            children: context.orchestrationService.delegationGrantChildren(
+              grant.id,
+            ),
+          }));
+        const caller = resolveStationControlCallerForRequest(
+          request,
+          resolveStationControlCallerRecord,
+        );
+        const project =
+          caller?.assurance === 'bound'
+            ? stationControlDispatchScope.ownProjectSlug(caller)
+            : undefined;
+        if (!project || !caller) return undefined;
+        return readDelegationGrants()
+          .filter(
+            (grant) =>
+              grant.projects.includes(project) &&
+              (grant.scope.kind !== 'conversation' ||
+                grant.scope.conversationId === caller.conversationId),
+          )
+          .map((grant) => ({
+            ...grant,
+            projects: [project],
+            extraGitWritePaths: {
+              [project]: grant.extraGitWritePaths[project] ?? [],
+            },
+          }));
       },
     ),
   );
@@ -13677,7 +13982,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/board',
     createBoardRoutes(
-      new BoardStore(join(context.configLoader.getProjectHomeDir(), 'boards')),
+      boards,
       // Delta review micro-round item 2: this composition is now extracted
       // into `createOrchestrationBoardAuthorization` (own file, own
       // wiring-smoke test) rather than an inline object literal here — see

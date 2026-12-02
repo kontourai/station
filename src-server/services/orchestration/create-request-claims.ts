@@ -4,6 +4,7 @@ import os from 'node:os';
 import { join } from 'node:path';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { ParallelWriterDecision } from '@kontourai/station-contracts/workspace-isolation';
 import {
   acquireFileMutationLockAsync,
   inspectLock,
@@ -43,6 +44,7 @@ interface Claim {
   digest: string;
   sessionId: string;
   sessionIdentityOrigin?: 'server' | 'provided';
+  parallelWriterIsolation?: ParallelWriterDecision;
   starting?: true;
   startedAt?: number;
   tombstoneAt?: number;
@@ -149,8 +151,26 @@ const activeCreate = new AsyncLocalStorage<{
   open: boolean;
   sessionId: string;
   mark: () => Promise<void>;
+  parallelWriterIsolation?: ParallelWriterDecision;
+  reserveParallelWriterIsolation: (
+    decision: ParallelWriterDecision,
+  ) => Promise<void>;
   refused: () => Promise<void>;
 }>();
+export function reservedParallelWriterIsolation():
+  | ParallelWriterDecision
+  | undefined {
+  const active = activeCreate.getStore();
+  return active?.open ? active.parallelWriterIsolation : undefined;
+}
+
+export async function reserveParallelWriterIsolation(
+  decision: ParallelWriterDecision,
+): Promise<void> {
+  const active = activeCreate.getStore();
+  if (active?.open) await active.reserveParallelWriterIsolation(decision);
+}
+
 /** Called immediately before session start or an initial turn on an existing session. */
 export async function markCreateRequestStarting(
   sessionId: string,
@@ -284,7 +304,10 @@ export class CreateRequestClaims {
       sessionId?: string;
       hasSessionStartRecord: (sessionId: string) => Promise<boolean> | boolean;
     },
-    effect: (sessionId: string) => Promise<T>,
+    effect: (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ) => Promise<T>,
   ): Promise<T> {
     if (!input.authority.userId || !input.requestKey)
       throw new Error(
@@ -334,7 +357,16 @@ export class CreateRequestClaims {
       `${this.#file}.${key}.owner`,
     );
     try {
+      let canAdoptUnstartedWorktree = false;
       const claim = await this.#update(async (ledger) => {
+        const prior = ledger.claims[key];
+        canAdoptUnstartedWorktree =
+          kind === 'delegation' &&
+          prior?.sessionIdentityOrigin === 'server' &&
+          prior.digest === digest &&
+          !prior.starting &&
+          !prior.result &&
+          prior.tombstoneAt === undefined;
         const now = Date.now();
         for (const [id, row] of Object.entries(ledger.claims)) {
           const unmarked =
@@ -423,6 +455,14 @@ export class CreateRequestClaims {
         const active = {
           open: true,
           sessionId: claim.sessionId,
+          parallelWriterIsolation: claim.parallelWriterIsolation,
+          reserveParallelWriterIsolation: async (
+            decision: ParallelWriterDecision,
+          ) => {
+            await this.#update((ledger) => {
+              ledger.claims[key].parallelWriterIsolation = decision;
+            });
+          },
           refused: async () => {
             await this.#update((ledger) => {
               delete ledger.claims[key].starting;
@@ -445,7 +485,7 @@ export class CreateRequestClaims {
         let result: T;
         try {
           result = await activeCreate.run(active, () =>
-            effect(claim.sessionId),
+            effect(claim.sessionId, canAdoptUnstartedWorktree),
           );
         } finally {
           active.open = false;
@@ -496,7 +536,10 @@ export async function runDelegationCreate(
   input: DelegateTaskInput,
   authority: SessionReadAuthority,
   existingAttemptSessionId: string | undefined,
-  create: (sessionId: string) => Promise<DelegatedTaskHandle>,
+  create: (
+    sessionId: string,
+    canAdoptUnstartedWorktree: boolean,
+  ) => Promise<DelegatedTaskHandle>,
   hasSessionStartRecord: (sessionId: string) => Promise<boolean>,
 ): Promise<DelegatedTaskHandle> {
   const claims = input.delegationAttemptClaimStore?.createRequests;

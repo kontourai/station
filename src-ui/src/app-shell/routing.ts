@@ -274,6 +274,23 @@ export function getLegacyPathRedirect(path: string): string | null {
     '/review': '/notifications',
     '/review/': '/notifications',
   };
+  // Each automation has its own page. A stored link to the list that names
+  // an automation (`?job=`) lands on that page in one step. A link that
+  // names only a run is placed by the list, which knows whether the
+  // automation it belongs to still exists.
+  if (
+    pathname === '/automations' ||
+    pathname === '/schedule' ||
+    pathname === '/sys/schedule'
+  ) {
+    const params = new URLSearchParams(search);
+    const job = params.get('job')?.trim();
+    if (job) {
+      params.delete('job');
+      const rest = params.toString();
+      return `/automations/${encodeURIComponent(job)}${rest ? `?${rest}` : ''}`;
+    }
+  }
   const exactRedirect = exactRedirects[pathname];
   if (exactRedirect) return preserveSearch(exactRedirect);
   return null;
@@ -465,6 +482,18 @@ export function resolveViewFromPath(
       return { type: 'not-found', path };
     }
   }
+  if (path.startsWith('/automations/')) {
+    const encodedName = path.slice('/automations/'.length);
+    // `/automations/` is the list; a name has no further segments.
+    if (!encodedName) return { type: 'schedule' };
+    if (encodedName.includes('/')) return { type: 'not-found', path };
+    try {
+      const name = decodeURIComponent(encodedName).trim();
+      return name ? { type: 'automation', name } : { type: 'not-found', path };
+    } catch {
+      return { type: 'not-found', path };
+    }
+  }
   if (path === '/tasks' || path.startsWith('/tasks/')) {
     const encodedTaskId = path.slice('/tasks/'.length);
     if (!encodedTaskId || encodedTaskId.includes('/')) {
@@ -635,6 +664,8 @@ export function getPathForView(view: NavigationView): string | null {
       return view.tab ? `/developer/${view.tab}` : '/developer';
     case 'schedule':
       return '/automations';
+    case 'automation':
+      return `/automations/${encodeURIComponent(view.name)}`;
     case 'agent-new':
       return '/agents/new';
     case 'agent-edit':
@@ -703,6 +734,8 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'agent-edit':
     case 'agent-new':
       return { type: 'agents' };
+    case 'automation':
+      return { type: 'schedule' };
     case 'connections-model-edit':
       return { type: 'connections-models' };
     case 'connections-engine-edit':

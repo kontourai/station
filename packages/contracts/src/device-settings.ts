@@ -455,6 +455,7 @@ export interface DeviceSettings {
   experimentalTrustEnabled?: boolean;
   /** Station routes (docs/design/station-routes.md): learn and show every route to a saved Station. */
   experimentalStationRoutesEnabled?: boolean;
+  experimentalStationUpdatesEnabled?: boolean;
   experimentalSheetGesturesEnabled?: boolean;
   experimentalInboxRowActionsEnabled?: boolean;
   /**
@@ -1228,13 +1229,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'experimentalStationUpdatesEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Station updates preview',
+    help: 'See saved Stations and browse app and server releases separately in Updates.',
+    description:
+      'Show saved Stations and separate release histories in Updates.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'experimentalSheetGesturesEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
-    label: 'Sheet gestures preview',
-    help: 'Opt in to phone sheet handles and swipe-to-reveal Snooze and Mark done in Chats.',
-    description:
-      'Drag phone sheets to resize or close them; swipe rows in Chats left for actions.',
+    // The key keeps its name: phone sheet handles graduated out of this
+    // preview, and swipe row actions are what remains behind it.
+    label: 'Swipe actions preview',
+    help: 'Swipe rows in Chats and notifications to reveal Snooze and Mark done.',
+    description: 'Swipe rows in Chats and notifications left for actions.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -1403,6 +1415,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',
   'experimentalStationRoutesEnabled',
+  'experimentalStationUpdatesEnabled',
   'experimentalSheetGesturesEnabled',
   'experimentalInboxRowActionsEnabled',
   'confirmConversationDelete',

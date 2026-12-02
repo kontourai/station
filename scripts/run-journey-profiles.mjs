@@ -33,6 +33,18 @@ export const JOURNEYS = [
     ],
   },
   {
+    spec: 'tests/task-first-home.spec.ts',
+    grep: 'profiles Home with mixed-age session history',
+    ids: [
+      'home-history-mixed-age',
+      'home-history-mobile-mixed-age',
+      'home-composer-typing-mixed-age',
+      'home-composer-typing-mobile-mixed-age',
+      'home-refresh-mixed-age',
+      'home-refresh-mobile-mixed-age',
+    ],
+  },
+  {
     spec: 'tests/transcript-load-stability.spec.ts',
     grep: 'the composer measuring itself never opens a gap under the newest message',
     ids: ['reply-composer'],
@@ -48,9 +60,23 @@ export function validateJourneyProfile(
   id,
   revision,
   expectedDirty,
-  { uiOnly = false, buildProvenanceSha256 = '' } = {},
+  {
+    uiOnly = false,
+    buildProvenanceSha256 = '',
+    traceMode = 'retain-on-failure',
+  } = {},
 ) {
   const errors = [];
+  if (
+    profile.traceMode !== traceMode ||
+    !['off', 'on', 'retain-on-failure'].includes(profile.traceMode)
+  )
+    errors.push('missing/mismatched trace mode');
+  if (
+    typeof profile.playwrightVersion !== 'string' ||
+    !profile.playwrightVersion.trim()
+  )
+    errors.push('missing Playwright version');
   if (expectedDirty !== undefined && profile.dirty !== expectedDirty)
     errors.push('workspace changed during profiling');
   if (
@@ -142,8 +168,8 @@ export function validateJourneyProfile(
       !Array.isArray(responsiveness.longTasks) ||
       responsiveness.longTasks.some(
         (entry) =>
-          !Number.isFinite(entry.duration) ||
-          entry.duration < 50 ||
+          !Number.isInteger(entry?.duration) ||
+          entry.duration < 49 ||
           !Number.isFinite(entry.startTime) ||
           entry.startTime < responsiveness.phaseStartMs ||
           entry.startTime + entry.duration > responsiveness.phaseEndMs,
@@ -204,10 +230,16 @@ export function summarizeJourneyProfiles(profiles) {
   return Object.fromEntries(
     [...new Set(profiles.map((profile) => profile.id))].map((id) => {
       const group = profiles.filter((profile) => profile.id === id);
+      const traceModes = [
+        ...new Set(group.map((profile) => profile.traceMode ?? 'unknown')),
+      ];
+      if (traceModes.length !== 1)
+        throw new Error(`${id}: cannot aggregate mixed tracing modes`);
       return [
         id,
         {
           samples: group.length,
+          traceMode: traceModes[0],
           elapsedMedianMs: median(group.map((p) => p.elapsedMs)),
           scriptMedianMs: median(group.map((p) => p.metricsMs.ScriptDuration)),
           layoutMedianMs: median(group.map((p) => p.metricsMs.LayoutDuration)),
@@ -242,6 +274,9 @@ export async function main(argv = process.argv.slice(2)) {
   const raw =
     argv.find((arg) => arg.startsWith('--samples='))?.slice(10) ?? '3';
   const samples = Number(raw);
+  const uiOnly = argv.includes('--ui-only');
+  const traceArgs = argv.filter((arg) => arg.startsWith('--trace='));
+  const traceMode = traceArgs[0]?.slice(8) ?? 'retain-on-failure';
   const selectedSpec = argv.find((arg) => arg.startsWith('--spec='))?.slice(7);
   const selectedGroup = argv
     .find((arg) => arg.startsWith('--group='))
@@ -258,17 +293,21 @@ export async function main(argv = process.argv.slice(2)) {
     journeys.length === 0 ||
     selectedSpec === '' ||
     selectedGroup === '' ||
+    traceArgs.length > 1 ||
+    (traceArgs.length > 0 && !uiOnly) ||
+    !['off', 'on', 'retain-on-failure'].includes(traceMode) ||
     argv.some(
       (arg) =>
         !arg.startsWith('--samples=') &&
         !arg.startsWith('--spec=') &&
         !arg.startsWith('--group=') &&
+        !arg.startsWith('--trace=') &&
         arg !== '--allow-dirty' &&
         arg !== '--ui-only',
     )
   )
     throw new Error(
-      'Usage: test:journeys:profile [--samples=1..10] [--spec=<registered spec>] [--group=<registered primary journey>] [--allow-dirty] [--ui-only]',
+      'Usage: test:journeys:profile [--samples=1..10] [--spec=<registered spec>] [--group=<registered primary journey>] [--allow-dirty] [--ui-only [--trace=off|on|retain-on-failure]]',
     );
   const git = (args) =>
     execFileSyncBounded('git', args, {
@@ -305,7 +344,6 @@ export async function main(argv = process.argv.slice(2)) {
     `${Date.now()}-${revision.slice(0, 9)}`,
   );
   mkdirSync(output, { recursive: true });
-  const uiOnly = argv.includes('--ui-only');
   if (uiOnly && !(await holdHeavyCheckSlotForProcess('test:journeys:profile')))
     throw new Error('UI profiling could not acquire a heavy-check slot');
   const lane = uiOnly
@@ -320,7 +358,7 @@ export async function main(argv = process.argv.slice(2)) {
       const directory = join(output, String(sample + 1));
       mkdirSync(directory);
       for (const journey of journeys) {
-        if (lane) await lane.run(journey, directory);
+        if (lane) await lane.run(journey, directory, { traceMode });
         else {
           const result = spawnSync(
             process.execPath,
@@ -352,6 +390,7 @@ export async function main(argv = process.argv.slice(2)) {
           const errors = validateJourneyProfile(profile, id, revision, dirty, {
             uiOnly,
             buildProvenanceSha256: lane?.buildProvenanceSha256,
+            traceMode,
           });
           if (errors.length) throw new Error(`${id}: ${errors.join('; ')}`);
           const rawCpu = JSON.parse(
@@ -385,6 +424,10 @@ export async function main(argv = process.argv.slice(2)) {
     sourceRevision: revision,
     dirty,
     diagnostic: true,
+    traceMode,
+    playwrightVersions: [
+      ...new Set(profiles.map((profile) => profile.playwrightVersion)),
+    ],
     lane: uiOnly ? 'fixture-backed-ui-only' : 'isolated-station-e2e',
     sourceDiffSha256,
     buildProvenanceSha256: lane?.buildProvenanceSha256,

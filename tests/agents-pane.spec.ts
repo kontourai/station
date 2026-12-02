@@ -59,10 +59,12 @@ const overlaps = (a: Box, b: Box) =>
  */
 async function expectActionsClearOfText(row: Locator) {
   const texts = row.locator(
-    '.child-work-row__title, .child-work-row__meta, .child-work-row__model, .child-work-activity, .child-work-row__provenance, .work-status-pill, .background-tasks-sheet__title, .background-tasks-sheet__meta',
+    '.child-work-row__title, .child-work-row__meta, .child-work-row__model, .child-work-activity, .child-work-row__provenance, .child-work-row__status, .work-status-pill, .background-tasks-sheet__title, .background-tasks-sheet__meta',
   );
+  // A row opens on a tap of the row itself; the only separate action is its
+  // Stop (a child-work row's, or a task row's footer).
   const actions = row.locator(
-    '.child-work-row__actions button, .background-tasks-sheet__task-footer button',
+    '.child-work-row__stop button, .background-tasks-sheet__task-footer button',
   );
   const textBoxes = (await texts.evaluateAll((nodes) =>
     nodes.map((node) => {
@@ -227,15 +229,15 @@ test.describe('Agents pane child work (#2459)', () => {
 
     await openDesktopBackgroundTasks(page);
 
-    const scopeChat = page.getByRole('button', {
+    const scopeChat = page.getByRole('tab', {
       name: 'This chat',
       exact: true,
     });
-    const scopeAll = page.getByRole('button', {
+    const scopeAll = page.getByRole('tab', {
       name: 'All chats',
       exact: true,
     });
-    await expect(scopeChat).toHaveAttribute('aria-pressed', 'true');
+    await expect(scopeChat).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Investigate flaky test')).toBeVisible();
     // Claude's subagent keeps exactly one Stop, with no duplicate. Since
     // #2533 its `subagentControl` cell is wired and the child-work row
@@ -245,15 +247,15 @@ test.describe('Agents pane child work (#2459)', () => {
     await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(1);
 
     await scopeAll.click();
-    await expect(scopeAll).toHaveAttribute('aria-pressed', 'true');
+    await expect(scopeAll).toHaveAttribute('aria-selected', 'true');
 
     // L1: with the Chat dock gone, the pane alone must keep the session read
     // model fresh. Hide Chat and prove it is not mounted.
-    await page.getByRole('button', { name: 'Hide Chat' }).first().click();
+    await page.getByRole('button', { name: 'Hide Chat', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Chat dock' })).toHaveCount(
       0,
     );
-    await expect(scopeAll).toHaveAttribute('aria-pressed', 'true');
+    await expect(scopeAll).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Nightly audit')).toHaveCount(0);
 
     // A CLI delegate starts now: the Station lists it, and its first turn
@@ -361,8 +363,8 @@ test.describe('Agents pane child work (#2459)', () => {
       .catch(() => undefined);
     if (!(await agentsPane.isVisible())) await openDesktopBackgroundTasks(page);
     await expect(
-      page.getByRole('button', { name: 'All chats', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      page.getByRole('tab', { name: 'All chats', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
   /**
    * The owner's 2026-11-16 screenshot: a ~380px Agents pane with many
@@ -391,8 +393,8 @@ test.describe('Agents pane child work (#2459)', () => {
       latestTool: 'Read',
       progress: 'Reading src-server/services/orchestration/event-store.ts',
       controls: { stop: 'provider-task-stop' },
-      // A transcript ref the contract accepts, so the row offers Open chat
-      // beside Stop, as in the screenshot.
+      // A transcript ref the contract accepts, so the row opens its chat on
+      // a tap and carries Stop beside it.
       transcript: {
         kind: 'claude-subagent',
         sessionId: '5f0c7e1a-2b3d-4c5e-8f90-1a2b3c4d5e6f',
@@ -505,15 +507,18 @@ test.describe('Agents pane child work (#2459)', () => {
             width,
           ),
         );
-      // Reachability: the subagent rows carry BOTH actions, as in the
-      // screenshot, so the check below meets the crowded case.
+      // Reachability: the subagent row opens on a tap and still carries its
+      // Stop, so the check below meets the crowded case.
+      const crowded = page.getByRole('listitem').filter({
+        hasText: 'Inventory event-row readers for retention and replay',
+      });
       await expect(
-        page
-          .getByRole('listitem')
-          .filter({
-            hasText: 'Inventory event-row readers for retention and replay',
-          })
-          .getByRole('button', { name: 'Open chat' }),
+        crowded.getByRole('button', {
+          name: 'Open Inventory event-row readers for retention and replay',
+        }),
+      ).toBeVisible();
+      await expect(
+        crowded.locator('.child-work-row__stop').getByRole('button'),
       ).toBeVisible();
       for (const title of [
         'Inventory event-row readers for retention and replay',
@@ -528,7 +533,7 @@ test.describe('Agents pane child work (#2459)', () => {
       });
     }
 
-    await page.getByRole('button', { name: 'All chats', exact: true }).click();
+    await page.getByRole('tab', { name: 'All chats', exact: true }).click();
     // This chat's group first, then the other chat's.
     await expect(page.locator('.agents-pane__group')).toHaveCount(2);
     await expect(
@@ -641,15 +646,13 @@ test.describe('Agents pane child work (#2459)', () => {
           await expect(row).toBeFocused();
           await page.keyboard.press('Enter');
           await expect(row).toBeHidden();
-          const sheet = page.getByRole('dialog', { name: 'Background tasks' });
+          // The sheet is the Agents pane itself, scoped to this chat.
+          const sheet = page.getByRole('dialog', { name: 'Agents' });
           await expect(sheet).toBeVisible();
           await expect(sheet.getByText('Investigate flaky test')).toBeVisible();
-          await expect(sheet.locator('footer')).toHaveText(
-            'Recent tasks only.',
-          );
           await expect(
-            page.getByRole('button', { name: 'This chat', exact: true }),
-          ).toHaveCount(0);
+            sheet.getByRole('tab', { name: 'This chat', exact: true }),
+          ).toHaveAttribute('aria-selected', 'true');
           await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             theme,

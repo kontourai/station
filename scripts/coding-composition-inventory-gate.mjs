@@ -48,6 +48,12 @@ const expectedDependencies = new Map(
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
+    // The Browse route tells only the operator in person which folders are Git
+    // repositories, with the same authority the slugless `/api/coding/repos`
+    // read needs (its comment names that route). `privileged-route`, like
+    // `coding.ts`: it gates a host-wide fact on that authority and renders
+    // and runs nothing.
+    'src-server/routes/projects/fs.ts': 'privileged-route',
     // #2062: the admission `POST /api/projects/:slug/layouts` applies before
     // writing, extracted so promote (`/api/me/layouts/:slug/promote`) derives
     // the same answer instead of carrying a second copy that drifts. The scan
@@ -201,7 +207,6 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/types.ts': 'private-contract',
     'src-ui/src/components/coding-layout/utils.ts': 'presentation',
     'src-ui/src/components/modals/NewChatModal.tsx': 'chat-handoff',
-    'src-ui/src/hooks/useNewProjectStarter.ts': 'distribution',
     // Selects a decorative icon by Layout type; it mounts no Coding pane.
     'src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx':
       'presentation',

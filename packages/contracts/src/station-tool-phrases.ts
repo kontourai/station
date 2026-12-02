@@ -102,6 +102,12 @@ const listed = (object: string) => entry(...LISTED, fixed(object));
 
 const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   // Devices
+  request_device_agent_access: entry(
+    'Requested',
+    'Requesting',
+    'Request',
+    fixed('agent device access'),
+  ),
   device_list: listed('devices'),
   device_open: entry('Opened', 'Opening', 'Open', fixed('a device')),
   device_screenshot: entry(
@@ -569,6 +575,12 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Checking',
     'Check',
     fixed('the workload budget'),
+  ),
+  storage_report: entry(
+    'Read',
+    'Reading',
+    'Read',
+    fixed('the database storage report'),
   ),
   get_troubleshoot_playbook: read(fixed('the troubleshooting guide')),
   draft_troubleshoot_report: entry(

@@ -2882,6 +2882,32 @@ describe('AgentConnectionView', () => {
     ).toBe('Limited');
   });
 
+  test('a slow command engine shows Slow to answer on its row and detail', async () => {
+    const opencode = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'degraded',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: { acpProbeStatus: 'slow' },
+      setup: { state: 'configured', detected: false, configured: true },
+    };
+    agentConnections = [...DEFAULT_AGENT_CONNECTIONS, opencode];
+    connectionQueryData = opencode;
+    const { container } = await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+    expect(
+      [...container.querySelectorAll('.resource-status__badge')].map(
+        (badge) => badge.textContent,
+      ),
+    ).toContain('Slow to answer');
+    expect(detailStatus(container).tile).toBe('Slow to answer');
+  });
+
   test('a policy-refused engine reads Not allowed in its row and its detail', async () => {
     managedPolicy.summary = {
       organization: 'Acme',

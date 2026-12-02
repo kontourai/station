@@ -56,20 +56,19 @@ without adding a model API key:
    engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Blank workspace** creates an empty
+4. Choose **New Project** on Home. **Start empty** creates an empty
    Station-managed directory when your workspace mode allows it. Choose
-   **From a repository** to acquire a Git checkout or, on the Station host,
-   choose **Use an existing folder** to reuse one. For Git acquisition, open
-   **Start from a Git repository**. Choose **Git URL** to paste an HTTPS or
-   SSH URL, or use the **GitHub** or **GitLab** tile to browse with a signed-in
-   account on the Station host. Choose **Acquire
-   repository**, then **Use this checkout**. Station suggests a name until
-   you edit it. Creation rechecks the acquisition and retains its source and
-   exact commit. Station recommends **Coding** when the folder is a Git
-   workspace. Choose **Create** to open the Project, then add documents or
-   connected tools in **Files & connections**.
+   **A folder** to use one already on the Station host: Station fills the name
+   from the folder and says when it is a Git repository, on which branch and how
+   many changes are uncommitted. Choose **Clone from Git** to clone a repository:
+   pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
+   browse with a signed-in account on the Station host. Station suggests a name
+   until you edit it. Choose **Create project**: a clone runs first, and if it
+   fails the form stays open with the reason and **Try again**. Creation
+   rechecks the clone and retains its source and exact commit. Then add
+   documents or connected tools in **Files & connections**.
    Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation and starter. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
@@ -85,7 +84,7 @@ connected engine**, enter a name, select **Codex**, and choose its model and Pro
 In **Tools**, choose **Station** to add read-only controls; expand the row to
 inspect the selection. Save with **Create agent**, then choose it in a new chat.
 Codex receives your instructions with the first message in each new chat, at
-the same priority as that message. (With the **Station orchestration instructions** Feature Preview on, an Agent that has Station controls also gets Station's own guidance on using them in that first message.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
+the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
 In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
@@ -235,13 +234,15 @@ remote tasks, and layouts are optional.
 
 ## Preferences across devices
 
-Open **Settings → General → Your account** to set the approval default for your
-new Codex, Claude or Muse chats. You can also use the chat's approval picker and
-choose **Save as my … default**. Full access requires an explicit
-confirmation. An Agent's own default takes precedence over your personal
-preference; an explicit chat choice takes precedence over both. Existing chats
-and unattended jobs keep their settings. Device grants and Station policy still
-control what may execute.
+Open **Settings → General → Your account** and use **New chats (all engines)**
+to set your default for engines that support Station approval modes. Set an
+engine override on the same page or use **Save as my … default** in the chat’s
+approval picker. Full access requires confirmation.
+
+New chats use the first applicable choice in this order. Chat choice → Agent
+default → Project default → your engine override → your all-engines default →
+Station default → engine settings. Existing chats and unattended jobs keep their
+settings. Device grants and Station policy still control what may execute.
 
 Appearance, chat display, answer delivery, diff preferences and model-picker
 choices follow the same signed-in person across devices connected to this
@@ -883,7 +884,8 @@ while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
 On a phone, the dock starts at **Chats** unless you open a specific
-conversation. A conversation opens full screen. **Restore chat size** in the
+conversation. An open conversation or initial draft stays visible when the
+layout changes. A conversation opens full screen. **Restore chat size** in the
 chat bar returns it to where it was before: the bar it opened from, or the size
 you had left it at. **Full screen chat** grows it back or opens it directly
 from the collapsed bar. Drag the bar to resize it: it rests at about half the
@@ -944,7 +946,7 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Sheet gestures preview** enabled in Settings → Advanced →
+**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
 Developer tools, swipe left to reveal labelled actions; the row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
@@ -1191,9 +1193,13 @@ Once the saved one is resolved, you can submit a new instruction if the
 subagent is still eligible. Some Codex
 subagents cannot accept direct instructions. Older Stations need an update to
 offer this control.
-When the engine transcript is open, sent instructions are collapsed in the
-Station list; open one to read its attributed copy. Unconfirmed instructions
-remain visible, and the engine's prompts remain available in its transcript.
+In the subagent's own chat (**Open chat**), each sent instruction is a message in
+its transcript, marked **Steer**, with the same delivery status. One the engine
+recorded sits at that prompt and appears once; one it has not recorded yet
+follows the latest messages. An instruction sent by someone else, or from
+another app, names its sender or app. **Show later instructions** at the end of
+the transcript reads instructions beyond the first ten. An unconfirmed
+instruction you sent is the last message, with **Check** and **Discard**.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap
@@ -1448,12 +1454,20 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-Choose **Open chat** on a subagent card or a background task to read its
+While agents run, the status above the composer says how many, with each
+engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
+as a sheet on a phone that you can drag up to full height. **This chat** lists
+the agents this chat started, running and finished, with their model, latest
+activity and time; **All chats** lists every chat's. Tap an agent to read it,
+or use its round stop button to stop it.
+
+Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading
-position. Escape returns one level. On a phone, the title names the subagent;
-use the back button or swipe from the left edge. The reader opens on the
+position. Escape returns one level. On a phone, the title names the subagent
+and the line under it names the parent chat; use the back button or swipe
+from the left edge. The reader opens on the
 latest messages; earlier ones load as you scroll up. A running child that
 accepts instructions has a message composer. When its active turn accepts
 images, use the paperclip or paste a screenshot, then choose **Send**.
@@ -1875,8 +1889,8 @@ failure notification, so Mark done on the page clears both.
 In the bell panel, tap a notification to open its destination. **Mark done**
 is visible on failed sessions. Use **⋯** to find **Snooze** and **Dismiss**
 where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones with the Sheet gestures preview,
-drag the handle to resize and swipe a row to reveal its available actions.
+with the Attention snooze preview. On phones, drag the panel's handle to resize
+it; with the Swipe actions preview, swipe a row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

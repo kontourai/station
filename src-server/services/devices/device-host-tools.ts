@@ -4,6 +4,7 @@ import { access } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { LiveSurfaceOrientation } from '@kontourai/station-contracts/live-surface';
+import { configuredAndroidSdkRoot } from './toolchain/device-platform-readiness.js';
 
 /**
  * Host executables the device services run DIRECTLY, never through a shell
@@ -61,10 +62,16 @@ export function standardFfmpegDirs(): string[] {
   return ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/opt/local/bin'];
 }
 
-/** Where the Android SDK's platform-tools usually live. */
+/**
+ * Where the Android SDK's platform-tools live: the Station setting alone
+ * when one is set (an explicit choice is not mixed with other SDKs), else the
+ * environment's SDK and Android Studio's default location.
+ */
 export function standardAdbDirs(
   env: NodeJS.ProcessEnv = process.env,
+  configured: string | undefined = configuredAndroidSdkRoot(),
 ): string[] {
+  if (configured) return [join(configured, 'platform-tools')];
   const roots = [env.ANDROID_HOME, env.ANDROID_SDK_ROOT].filter(
     (root): root is string => Boolean(root),
   );

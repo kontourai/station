@@ -44,6 +44,7 @@ import { NativeRelayEnrollmentService } from '../../services/identity/native-rel
 import { OperatorSessionService } from '../../services/identity/operator-sessions.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createRelayEnrollmentRuntime } from '../../services/identity/relay-enrollment-service.js';
+import { stationHomeRecoveryId } from '../../services/orchestration/stream-epoch-recovery.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import {
   createEngineMcpOAuthResolver,
@@ -1384,6 +1385,7 @@ export class StationRuntime {
    * orchestration store; Session-exit cleanup then records nothing.
    */
   private worktreeOutputSettlements?: WorktreeOutputSettlementService;
+  private readonly worktreeProvisioning = new WorktreeProvisioningService();
   private ptyAdapter!: IPtyAdapter;
   private readonly scopedTerminals: { sessions?: TerminalSessions<Request> } =
     {};
@@ -1443,7 +1445,6 @@ export class StationRuntime {
       }) ?? false
     );
   }
-  private stationInstructionsPreview?: FeaturePreviewSelector;
   private coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   /**
@@ -2017,6 +2018,9 @@ export class StationRuntime {
       this.orchestrationEventStore.bindUsageExportActivation(
         analyticsHomeExportActivation(projectHomeDir),
       );
+      this.orchestrationEventStore.bindStreamRecoveryId(
+        stationHomeRecoveryId(projectHomeDir),
+      );
       this.operationalEventPublisher =
         this.orchestrationEventStore.createOperationalEventPublisher({
           appended: ({ journalSequence, event }) => {
@@ -2126,12 +2130,6 @@ export class StationRuntime {
         label: 'OpenCode native engine',
         description:
           'Run new OpenCode chats as their own engine: OpenCode 2 over its own local server where Station verified its API, otherwise over ACP as today. Existing chats keep their engine.',
-      });
-      this.stationInstructionsPreview = this.featurePreviews.bind({
-        id: 'station-orchestration-instructions',
-        label: 'Station orchestration instructions',
-        description:
-          'Tell Agents on Claude, Codex and ACP engines when and how to use Station orchestration tools such as delegate_task. Adds a few thousand characters to the first turn or system prompt of each new Session.',
       });
       if (
         !isHostedTenantExecutionRequired() &&
@@ -2358,6 +2356,7 @@ export class StationRuntime {
         }),
         assignmentClaimService: this.taskDispatchAssignmentClaims,
         resolveProjectWorkspace: this.resolveTaskDispatchWorkspace,
+        worktreeProvisioning: this.worktreeProvisioning,
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
@@ -2389,13 +2388,12 @@ export class StationRuntime {
         conversationTitles.stop();
         unsubscribeTitles();
       };
-      const worktreeProvisioningService = new WorktreeProvisioningService();
       const settlementStore =
         this.orchestrationEventStore?.worktreeOutputSettlementStore();
       this.worktreeOutputSettlements = settlementStore
         ? new WorktreeOutputSettlementService({
             store: settlementStore,
-            worktrees: worktreeProvisioningService,
+            worktrees: this.worktreeProvisioning,
             pullRequestProviders: () =>
               listProviders('pullRequest').map((entry) => entry.provider),
             // A worktree is not settled while a turn runs in it, the rule
@@ -2504,7 +2502,7 @@ export class StationRuntime {
               finalizeWorktree: (exit) =>
                 this.worktreeOutputSettlements
                   ? this.worktreeOutputSettlements.finalizeSessionExit(exit)
-                  : worktreeProvisioningService.finalize(exit),
+                  : this.worktreeProvisioning.finalize(exit),
               warn: (message, fields) => this.logger.warn(message, fields),
             },
           ),
@@ -4861,11 +4859,6 @@ export class StationRuntime {
                   : undefined,
             );
           },
-          stationInstructionsEnabled: () =>
-            this.stationInstructionsPreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) ?? false,
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
           stationControlCallerRecords: () =>
@@ -5963,6 +5956,7 @@ export class StationRuntime {
       workItemObserver: this.workItemObserver,
       taskFollowUps: this.taskFollowUps,
       worktreeOutputSettlements: () => this.worktreeOutputSettlements,
+      worktreeProvisioning: this.worktreeProvisioning,
       ptyAdapter: this.ptyAdapter,
       scopedTerminals: this.scopedTerminals,
       actionOperations: this.actionOperations,
@@ -6020,6 +6014,7 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      timers: this.timers,
       coordinatorSessionPreview: this.coordinatorSessionPreview,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,

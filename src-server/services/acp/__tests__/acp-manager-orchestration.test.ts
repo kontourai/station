@@ -78,6 +78,24 @@ describe('acp-manager-orchestration helpers', () => {
     expect(emit).toHaveBeenCalledWith('agents:changed');
   });
 
+  test('the sweep refreshes clients when a slow engine becomes unavailable', async () => {
+    const emit = vi.fn();
+    const probe = {
+      deadlineMissStreak: 1,
+      probe: async () => {
+        probe.deadlineMissStreak++;
+        return false;
+      },
+    };
+    await runACPManagerProbes({
+      sessions: new Map(),
+      probes: new Map([['opencode', probe]]),
+      eventBus: { emit },
+      getAvailableConnectionCount: () => 0,
+    });
+    expect(emit).toHaveBeenCalledWith('agents:changed');
+  });
+
   test('station#3404: the sweep probes on the background path', async () => {
     // The sweep is the only caller nothing is waiting on, so it is the only
     // one that may take the enlarged first-contact budget. Asserted at the

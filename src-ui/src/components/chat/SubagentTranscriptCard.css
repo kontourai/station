@@ -101,7 +101,8 @@
 
 .subagent-card__status--stopped-unconfirmed,
 .subagent-card__status--unresolved,
-.subagent-card__status--interrupted {
+.subagent-card__status--interrupted,
+.subagent-card__status--cut-off {
   color: var(--k-caution);
 }
 

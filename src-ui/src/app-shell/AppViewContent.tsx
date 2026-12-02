@@ -129,6 +129,11 @@ const ScheduleView = lazy(() =>
     default: module.ScheduleView,
   })),
 );
+const AutomationPage = lazy(() =>
+  import('../views/schedule/AutomationPage').then((module) => ({
+    default: module.AutomationPage,
+  })),
+);
 const ConsoleBoardView = lazy(() =>
   import('../views/ConsoleBoardView').then((module) => ({
     default: module.ConsoleBoardView,
@@ -255,7 +260,7 @@ export function AppViewContent(props: AppViewContentProps) {
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
         <div
-          className={`route-transition${props.currentView.type === 'layout' ? ' route-transition--fill' : ''}`}
+          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' ? ' route-transition--fill' : ''}`}
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
@@ -486,6 +491,9 @@ function AppViewContentBody({
   }
   if (currentView.type === 'schedule') {
     return <ScheduleView />;
+  }
+  if (currentView.type === 'automation') {
+    return <AutomationPage name={currentView.name} />;
   }
   if (currentView.type === 'not-found') {
     return (

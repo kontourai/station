@@ -468,6 +468,26 @@ export const APP_SETTINGS_REGISTRY = [
     envFallback: 'STATION_MOBILE_DEVICE_HUB_URL',
   }),
   defineSetting({
+    key: 'androidSdkPath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Android SDK location',
+    help: 'Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of the Android SDK folder Station uses to list and start Android emulators on this machine. Leave empty to use ANDROID_HOME, then ANDROID_SDK_ROOT, then Android Studio’s default location. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '~/Android/Sdk',
+  }),
+  defineSetting({
+    key: 'javaHomePath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Java location',
+    help: 'Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of a Java installation folder (a JAVA_HOME) for Android’s SDK tools, which Station needs to list Android emulators. Leave empty to use JAVA_HOME, then a java on PATH, then Android Studio’s bundled Java, then system JDKs. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '/path/to/jdk',
+  }),
+  defineSetting({
     key: 'disableDefaultSkillRegistries',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -768,6 +788,26 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: 'connection-default',
   }),
   defineSetting({
+    key: 'projectParallelWriterPolicies',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Parallel writer policies',
+    help: 'Choose what happens when a delegated writer starts in a busy Project folder.',
+    description:
+      'Set the policy by Project slug. Station isolates a second writer by default and refuses when it cannot provision a worktree.',
+    defaultValue: {},
+  }),
+  defineSetting({
+    key: 'providerAllowanceReceipts',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider allowance choices',
+    help: 'Choose whether to show provider allowance on each engine account page.',
+    description:
+      'Controls which accounts may show allowance read from the provider’s undocumented endpoint after the operator accepts the notice.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'confinedNetwork',
     scope: 'station',
     descriptor: { kind: 'composite' },
@@ -1026,13 +1066,12 @@ const INTERNAL_FIELD_SET: ReadonlySet<string> = new Set(
 );
 
 /**
- * Settings that have their own route because a rule governs how they change:
- * the first-run record moves only forward, and a first-signed-in default for
- * new chats is written only while none exists. Every generic writer (the
- * config route and `station config set`, online or `--offline`) refuses them
- * and names the route, so neither rule can be skipped.
+ * Settings whose writes require a dedicated server check. Generic writers,
+ * including offline CLI writes, report the supported entry point.
  */
 export const ROUTE_WRITTEN_APP_CONFIG_KEYS = {
+  providerAllowanceReceipts:
+    'the operator’s engine account page (PUT /config/app)',
   firstRun: 'POST /config/first-run',
   newChatDefault: 'POST /config/new-chat-default',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;

@@ -21,6 +21,16 @@ const engineAccountsSchema = z
             .optional(),
           signInAllowed: z.boolean().optional(),
           namespace: z.string().optional(),
+          providerAllowance: z
+            .object({
+              accountKey: z.string().regex(/^[a-f0-9]{64}$/),
+              provider: z.enum(['Anthropic', 'OpenAI']),
+              notice: z.string(),
+              noticeRevision: z.string(),
+              enabled: z.boolean(),
+            })
+            .strict()
+            .optional(),
         })
         .strict(),
     ),
@@ -487,6 +497,35 @@ export function useEngineAccountAttemptQuery(
         : false,
   });
 }
+export function useProviderAllowanceMutation(scope: ApiRequestScope) {
+  return useMutation({
+    mutationFn: async ({
+      accountKey,
+      noticeRevision,
+    }: {
+      accountKey: string;
+      noticeRevision: string | null;
+    }) => {
+      const response = await mutateJson(
+        `${scope.apiBase}/config/app`,
+        'PUT',
+        { requestScope: scope },
+        { providerAllowanceReceipts: { [accountKey]: noticeRevision } },
+      );
+      const body: unknown = await response.json();
+      if (
+        !response.ok ||
+        !body ||
+        typeof body !== 'object' ||
+        !('success' in body) ||
+        body.success !== true
+      )
+        throw new Error('Provider allowance permission could not be saved.');
+    },
+    retry: false,
+  });
+}
+
 export function useEngineAccountLoginMutation(
   id: string,
   ref: string | null,

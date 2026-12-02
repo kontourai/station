@@ -622,6 +622,56 @@ describe('Config Routes', () => {
     );
   });
 
+  test('parallel writer policies are operator-owned and readable through app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    let kind: 'internal' | 'credential' = 'internal';
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind,
+        credential: 'test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as any, mockLogger));
+    const put = (policy: string) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectParallelWriterPolicies: { workspace: policy },
+        }),
+      });
+
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: {} },
+    });
+    expect((await put('share-with-warning')).status).toBe(403);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    kind = 'credential';
+    expect((await put('typo')).status).toBe(400);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect((await put('refuse')).status).toBe(200);
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: { workspace: 'refuse' } },
+    });
+
+    kind = 'internal';
+    const echoed = await json(await app.request('/app'));
+    const roundTrip = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...echoed.data, region: 'eu-west-1' }),
+    });
+    expect(roundTrip.status).toBe(200);
+    expect(await loader.loadAppConfig()).toMatchObject({
+      region: 'eu-west-1',
+      projectParallelWriterPolicies: { workspace: 'refuse' },
+    });
+  });
+
   test('PUT /app rejects injected legacy credential application authority', async () => {
     const loader = createMockConfigLoader();
     const app = createConfigRoutes(loader as any, mockLogger);
@@ -1747,6 +1797,28 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       }
     },
   );
+
+  test('the internal Station principal cannot set delegation grants on app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as never, mockLogger));
+    const response = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delegationGrants: [], region: 'us-west-2' }),
+    });
+    expect(response.status).toBe(403);
+    expect(loader.mutateAppConfig).not.toHaveBeenCalled();
+  });
 
   test('the internal Station principal cannot change telemetry destinations even with manage scope', async () => {
     const loader = createMockConfigLoader();
