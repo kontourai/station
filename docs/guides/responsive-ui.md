@@ -54,8 +54,9 @@ child that grows by its own state while the capped box keeps its size.
   `useIsMobile` query), so a consumer styles its sheet without a page-local
   media query. A consumer that wants the plain bottom sheet adds
   `responsive-sheet` to its overlay class (`index.css`): docked to the bottom
-  edge, edge to edge, with a rounded top. It keeps its own scrim, height cap,
-  border and content, and does not restate the geometry;
+  edge, edge to edge inside the side safe areas, with a rounded top. It keeps
+  its own scrim, height cap, border, bottom safe-area inset and content, and
+  does not restate the geometry;
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
 - the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).

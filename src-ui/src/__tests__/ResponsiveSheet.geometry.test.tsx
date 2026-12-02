@@ -84,10 +84,24 @@ describe.skipIf(!chromiumAvailable)(
       await browser?.close();
     });
 
-    async function measure(markup: string, overlay: string, sheet = true) {
-      const page = await browser.newPage({
-        viewport: { width: 390, height: 844 },
-      });
+    async function measure(
+      markup: string,
+      overlay: string,
+      {
+        sheet = true,
+        viewport = { width: 390, height: 844 },
+        after = '',
+        touch = false,
+      }: {
+        sheet?: boolean;
+        viewport?: { width: number; height: number };
+        /** CSS added after the stylesheets, as a device's safe areas are. */
+        after?: string;
+        /** A coarse pointer, which a landscape phone has. */
+        touch?: boolean;
+      } = {},
+    ) {
+      const page = await browser.newPage({ viewport, hasTouch: touch });
       try {
         await page.setContent(`<!doctype html>
 <html>
@@ -95,6 +109,7 @@ describe.skipIf(!chromiumAvailable)(
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>${css}</style>
     <style>.responsive-surface-panel { animation: none !important; }</style>
+    <style>${after}</style>
   </head>
   <body style="margin:0">${markup}</body>
 </html>`);
@@ -114,6 +129,7 @@ describe.skipIf(!chromiumAvailable)(
           return {
             left: box.left,
             right: box.right,
+            top: box.top,
             bottom: box.bottom,
             overlayBottom:
               panel.parentElement?.getBoundingClientRect().bottom ?? 0,
@@ -171,6 +187,57 @@ describe.skipIf(!chromiumAvailable)(
       );
       expect(result.bottom).toBeLessThan(result.overlayBottom);
     }, 120_000);
+
+    // The shared phone panel is `min(100%, 720px) !important`: a sheet shown
+    // between 721 and 768px, or on a landscape phone, would otherwise stand 720px
+    // wide with strips of page beside it.
+    test.each([
+      ['a 768px tablet', { width: 768, height: 1024 }, false],
+      ['a landscape phone', { width: 844, height: 390 }, true],
+    ])(
+      'the first-run sign-in sheet is edge to edge on %s',
+      async (_name, viewport, touch) => {
+        const result = await measure(
+          dialogMarkup('engine-sign-in-sheet__overlay responsive-sheet'),
+          '.engine-sign-in-sheet__overlay',
+          { viewport, touch },
+        );
+        expect(result.left).toBe(0);
+        expect(result.right).toBe(viewport.width);
+      },
+      120_000,
+    );
+
+    // A notch or a cutout: the sheet stays inside the side safe areas, and a
+    // tall one stays under the top one.
+    test.each([
+      [
+        'the first-run sign-in sheet',
+        'engine-sign-in-sheet__overlay',
+        () => dialogMarkup('engine-sign-in-sheet__overlay responsive-sheet'),
+      ],
+      [
+        'the channel switcher',
+        'room-channel-overlay',
+        () =>
+          popoverMarkup(
+            'room-channel-overlay responsive-sheet',
+            'room-channel-panel',
+          ),
+      ],
+    ])(
+      '%s stays inside the side and top safe areas',
+      async (_name, overlay, markup) => {
+        const result = await measure(markup(), `.${overlay}`, {
+          after:
+            ':root { --safe-left: 44px; --safe-right: 44px; --safe-top: 47px; }',
+        });
+        expect(result.left).toBe(44);
+        expect(result.right).toBe(346);
+        expect(result.top).toBeGreaterThanOrEqual(47);
+      },
+      120_000,
+    );
   },
 );
 
