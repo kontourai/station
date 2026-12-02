@@ -117,7 +117,7 @@ function which(name: string): string | undefined {
 
 const windows = process.platform === 'win32';
 const sh = which('sh');
-const coreutils = ['mktemp', 'rm', 'bash'].map(
+const coreutils = ['mktemp', 'rm', 'bash', 'sh'].map(
   (name) => [name, which(name)] as [string, string | undefined],
 );
 const haveTools = Boolean(sh) && coreutils.every(([, path]) => path);
@@ -126,8 +126,10 @@ describe.skipIf(!haveTools)(
   'the POSIX wrapper’s exit codes (stub curl, no network)',
   () => {
     /**
-     * On macOS and Linux the PATH holds the stub and copies of the three tools
-     * the wrapper uses, nothing else, so bash can be absent. Git for Windows'
+     * On macOS and Linux the PATH holds the stub and copies of the tools the
+     * wrapper uses, nothing else, so bash can be absent. The shell itself is
+     * one of them: `spawnSync('sh')` searches the PATH it is given, so without
+     * its own copy the spawn fails and the exit status reads null. Git for Windows'
      * tools need their runtime beside them, so there the stub goes first on the
      * ordinary PATH and "bash absent" is not tested.
      */

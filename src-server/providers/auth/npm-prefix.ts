@@ -17,7 +17,7 @@
  */
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 
 const MAX_CONFIG_BYTES = 64 * 1024;
 const CACHE_MS = 5_000;
@@ -64,10 +64,13 @@ function plainPath(
   // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the point.
   if (!value || value.includes('${') || /[\u0000-\u001f]/.test(value))
     return undefined;
+  // The platform is the target's, not the host's: a Windows path is judged by
+  // the Windows rules wherever this runs.
+  const windows = platform === 'win32';
   if (value === '~' || value.startsWith('~/') || value.startsWith('~\\'))
-    value = join(home, value.slice(1));
-  if (!isAbsolute(value)) return undefined;
-  return platform === 'win32' ? value : resolve(value);
+    value = (windows ? win32.join : join)(home, value.slice(1));
+  if (!(windows ? win32.isAbsolute : isAbsolute)(value)) return undefined;
+  return windows ? value : resolve(value);
 }
 
 /**

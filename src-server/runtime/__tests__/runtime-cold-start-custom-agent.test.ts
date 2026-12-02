@@ -1735,7 +1735,56 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('primes engine prerequisites once at boot, on a signal shutdown aborts (station#1586)', async () => {
+  it('primes nothing at boot when Claude Code was never added', async () => {
+    // The probe runs the program, so a cold boot warms it only for an engine
+    // the person added and left on. This home has no Claude Code connection.
+    home = await createSchemaHome('station-coldstart-no-prime-');
+    mkdirSync(join(home, 'config'), { recursive: true });
+    writeFileSync(
+      join(home, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: '',
+        invokeModel: '',
+        structureModel: '',
+        systemPrompt: 'You are {{AGENT_NAME}}.',
+        templateVariables: [],
+        region: 'eu-west-1',
+      }),
+    );
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    vi.spyOn(
+      runtime as unknown as { resolveBuiltinEngineBinding: () => unknown },
+      'resolveBuiltinEngineBinding',
+    ).mockResolvedValue(null);
+    vi.spyOn(OllamaLLMProvider.prototype, 'healthCheck').mockResolvedValue(
+      false,
+    );
+    vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
+    // The registry really holds no Claude Code connection, which is what makes
+    // the zero below mean "nothing to warm" and not "the check has not run".
+    const added = vi.spyOn(
+      runtime as unknown as { claudeIsAddedAndOn: () => Promise<boolean> },
+      'claudeIsAddedAndOn',
+    );
+
+    await expect(runtime.initialize()).resolves.toBeUndefined();
+    // The decision is asynchronous: wait for the boot's own, then repeat it,
+    // so an empty call list cannot be read before the check has finished.
+    await vi.waitFor(() => expect(added).toHaveBeenCalled());
+    await (
+      runtime as unknown as {
+        primeClaudePrerequisitesWhenAddedAndOn: () => Promise<void>;
+      }
+    ).primeClaudePrerequisitesWhenAddedAndOn();
+    await expect(added.mock.results.at(-1)?.value).resolves.toBe(false);
+    expect(enginePrerequisitePriming.calls).toEqual([]);
+  });
+
+  it('primes engine prerequisites once at boot when Claude Code is added and on, and a signal shutdown aborts (station#1586)', async () => {
     // The boot wiring itself: the priming module's own suite proves what one
     // prime does, and nothing proved that a real cold boot performs it. It
     // also pins the shutdown coupling — an unsignalled fire-and-forget is
@@ -1772,10 +1821,21 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       false,
     );
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
+    // Claude Code is in the registry and on. The registry read itself is the
+    // other case's business (and `station-runtime-prerequisite-priming.test.ts`
+    // covers it against fake registries); here it is the boot wiring that
+    // matters, so the answer is fixed.
+    vi.spyOn(
+      runtime as unknown as { claudeIsAddedAndOn: () => Promise<boolean> },
+      'claudeIsAddedAndOn',
+    ).mockResolvedValue(true);
 
     await expect(runtime.initialize()).resolves.toBeUndefined();
 
-    expect(enginePrerequisitePriming.calls).toHaveLength(1);
+    // The warm-up starts after an asynchronous registry check.
+    await vi.waitFor(() =>
+      expect(enginePrerequisitePriming.calls).toHaveLength(1),
+    );
     const [primed] = enginePrerequisitePriming.calls;
     // The adapter the runtime itself constructed and registered — priming a
     // different instance would warm a memo no session ever reads. Typed

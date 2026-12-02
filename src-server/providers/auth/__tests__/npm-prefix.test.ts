@@ -138,6 +138,25 @@ describe('readNpmPrefix', () => {
     );
   });
 
+  test('a Windows target is read by the Windows path rules on any host', () => {
+    // Spelled out, not taken from `process.platform`: this runs the `win32`
+    // branch on macOS and Linux too, where the host's own path module would
+    // call `C:\tools\npm` relative.
+    const winHome = 'C:\\Users\\fixture';
+    const read = (prefix: string) =>
+      readNpmPrefix({
+        env: { npm_config_prefix: prefix },
+        platform: 'win32',
+        home: winHome,
+        nodeExecutable: 'C:\\node\\node.exe',
+        readFile: () => undefined,
+      });
+    expect(read('C:\\tools\\npm')).toBe('C:\\tools\\npm');
+    expect(read('~\\.npm-global')).toBe('C:\\Users\\fixture\\.npm-global');
+    expect(read('tools\\npm')).toBeUndefined();
+    expect(read('C:tools')).toBeUndefined();
+  });
+
   test('the launcher folder is bin on macOS and Linux and the prefix itself on Windows', () => {
     expect(npmPrefixBinDirectory('/opt/p', 'linux')).toBe(
       join('/opt/p', 'bin'),
