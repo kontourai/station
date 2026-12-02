@@ -209,6 +209,7 @@ describe.skipIf(process.platform !== 'win32')(
             JSON.stringify({
               vendorCommand: recipe('claude', 'win32')?.command,
               codexCommand: recipe('codex', 'win32')?.command,
+              dir: temp('recipe-probe-'),
             }),
           ],
           { encoding: 'utf8', timeout: 300_000, windowsHide: true },

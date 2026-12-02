@@ -4,12 +4,12 @@
 // in a process of its own, because the stand-in server must keep answering
 // while PowerShell runs.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import http from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const { vendorCommand, codexCommand } = JSON.parse(process.argv[2]);
+// `dir` is a scratch folder the test owns and removes after the run.
+const { vendorCommand, codexCommand, dir } = JSON.parse(process.argv[2]);
 const system = process.env.SystemRoot ?? 'C:Windows';
 const powershell = join(
   system,
@@ -77,7 +77,6 @@ results.empty = await run(swap(`http://127.0.0.1:${port}/empty`));
 results.exit3 = await run(swap(`http://127.0.0.1:${port}/exit3`));
 results.ok = await run(swap(`http://127.0.0.1:${port}/ok`));
 
-const dir = mkdtempSync(join(tmpdir(), 'recipe-probe-'));
 writeFileSync(
   join(dir, 'npm.cmd'),
   '@echo off\r\necho npm failed\r\nexit /b 7\r\n',
