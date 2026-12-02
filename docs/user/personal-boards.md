@@ -40,7 +40,8 @@ remain available.
 
 Choose **New Board** in the command palette. Station creates an Untitled Board
 and opens it. With the sidebar expanded on a desktop, its name is ready to type
-in **Apps**; otherwise rename it from the row's **⋯** menu. **Apps** has no
+in **Apps**; on a phone or the collapsed rail, expand the sidebar and rename it
+from the row's **⋯** menu. **Apps** has no
 **+**: **Discover** finds apps to add. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
