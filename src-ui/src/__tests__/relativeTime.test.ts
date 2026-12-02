@@ -50,6 +50,7 @@ describe('relativeTime', () => {
     expect(absoluteTime(NOW)).toMatch(/Oct/);
     expect(absoluteTime(0)).toBe('');
     expect(absoluteTime(Number.NaN)).toBe('');
+    expect(absoluteTime(1e20)).toBe('Invalid Date');
   });
 
   it('the sentence form is for prose only and still never says a bare date', () => {
