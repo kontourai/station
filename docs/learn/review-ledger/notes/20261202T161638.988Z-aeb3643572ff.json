@@ -1,0 +1,7 @@
+{
+  "revision": "47c02b045b4d92278f03e766f59fa7a43ce4a996",
+
+  "notes": [
+    {"path":"docs/guides/private-runner-partition.md","note":"Weekly dependency bump (#5622 via #5802): 40 runtime/UI version moves plus Koffi 3.3.8 (lifecycle entry re-reviewed), Hono node-server override aligned to 2.1.11, Flow Agents 11.2.1 and playwright-core 1.65.1 pins. This document cites the changed manifests, lockfile or workspace file but states no version of any bumped package (checked by searching it for each package name beside a version number); its claims about package names, scripts and structure are unchanged.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]}
+  ]
+}
