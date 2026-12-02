@@ -78,28 +78,24 @@
   overflow-wrap: anywhere;
   font-family: var(--k-font-mono, monospace);
 }
-/* "Your message is kept" stands at the footer's start; Cancel stays at its end. */
+/* "Your message is kept" stands at the footer's start, level with the middle of
+   Cancel, which stays at its end. The footer stretches its children, so
+   without `align-self` the line sits at the top of the 44px row. */
 .engine-sign-in-sheet__kept {
+  align-self: center;
   margin-inline-end: auto;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
-/* A phone: the shared sheet geometry (the surface's data-sheet), docked to the
-   bottom edge with a full-width footer. The height is the shared dialog's own
+/* A phone: the shared bottom sheet (`responsive-sheet`, index.css), with a
+   full-width footer. The height is the shared dialog's own
    (`.station-dialog`), not a value of this sheet's. */
-.engine-sign-in-sheet__overlay[data-sheet] {
-  align-items: flex-end;
-  padding: 0;
-}
-.engine-sign-in-sheet__overlay[data-sheet] .station-dialog {
-  width: 100%;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
-}
 .engine-sign-in-sheet__overlay[data-sheet] .station-dialog__footer {
   flex-direction: column;
   align-items: stretch;
 }
 .engine-sign-in-sheet__overlay[data-sheet] .engine-sign-in-sheet__kept {
+  align-self: stretch;
   margin-inline-end: 0;
 }

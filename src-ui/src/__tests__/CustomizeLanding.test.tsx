@@ -60,9 +60,6 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
 vi.mock('../hooks/useActiveChatSessions', () => ({
   useLaunchChat: () => vi.fn(),
 }));
-vi.mock('../components/project-sidebar/quietSidebarPreview', () => ({
-  useQuietSidebarPreview: () => false,
-}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags.current,
 }));
@@ -87,11 +84,7 @@ afterEach(() => {
 });
 
 describe('the Customize landing links to Apps', () => {
-  test.each([
-    ['off', new Set<string>()],
-    ['on', new Set(['quiet-sidebar'])],
-  ])('with the sidebar preview %s', (_state, enabled) => {
-    flags.current = enabled;
+  test('a note beside the cards holds a plain link that opens Apps', () => {
     render(<CustomizeLanding />);
 
     const apps = screen.getByRole('link', { name: 'Apps' });

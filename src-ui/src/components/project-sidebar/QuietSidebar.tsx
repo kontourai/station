@@ -19,11 +19,10 @@ import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
 
 /**
- * The quiet sidebar's parts, behind the `quiet-sidebar` Feature Preview
- * (`docs/design/first-release-navigation.md`, `navigation-06` to
- * `navigation-11`). `ProjectSidebar` keeps the frame, the header, the Home
- * row and the Projects list, and mounts this chunk only while the preview is
- * on, so the sidebar's first paint carries none of it with the preview off.
+ * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
+ * `navigation-06` to `navigation-11`): New chat, Automations, Apps and the
+ * footer. `ProjectSidebar` keeps the frame, the header, the Home row and the
+ * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
   part: 'new-chat' | 'places' | 'apps' | 'footer';
@@ -184,7 +183,7 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarBoards {...props} quiet />;
+  if (part === 'apps') return <ProjectSidebarBoards {...props} />;
   if (part === 'footer') return <QuietFooter {...props} />;
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;

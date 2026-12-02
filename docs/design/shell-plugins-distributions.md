@@ -635,10 +635,12 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The Personal Boards `+` creates an "Untitled Board" and enters rename.
-    The section and its `+` remain visible when no Board exists
+  - The section stays visible when no Board exists, with its hint and Discover
     ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
-  - The palette offers "New Board".
+    (When this was verified it carried a `+` that created an "Untitled Board"
+    and entered rename; the quiet sidebar removed it.)
+  - The palette offers "New Board", which creates an "Untitled Board", opens it
+    and, on an expanded desktop sidebar, enters rename.
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).

@@ -14,7 +14,7 @@ import { MIN_TOUCH_TARGET_PX } from '../helpers/touch-target';
  * #2221 removed the phone-only Settings gear from `.app-toolbar`: on a phone
  * the header's `Toggle menu` opens the sidebar drawer, whose footer carries
  * the account control, and its menu's `Open settings` row reaches Settings
- * (`ProjectSidebarFooter`, `SidebarAccountControl`). Every tap is asserted
+ * (the quiet sidebar footer, `SidebarAccountControl`). Every tap is asserted
  * rather than only the destination, so a regression that shrinks a control
  * below the touch floor, or lets an overlay (a backdrop, say) sit on top
  * of it, fails here instead of reaching Settings by some other route.

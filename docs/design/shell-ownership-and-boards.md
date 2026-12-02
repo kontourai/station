@@ -32,12 +32,12 @@
 >
 > **Amended for the first release.** The
 > [first-release navigation design](first-release-navigation.md) replaces D3's
-> panel with a quiet sidebar, offered behind the `quiet-sidebar` Feature
-> Preview until it replaces this panel: New chat, then Home and Automations
-> above Projects, an Apps section with one row per Layout you own and Discover last, and
-> labelled Customize and Settings rows pinned to the bottom, and any Customize
-> item a person pins as a row of their own under Automations. See
-> [the quiet sidebar](#quiet-sidebar-first-release) under D3.
+> panel with a quiet sidebar, which is now the only sidebar: New chat, then
+> Home and Automations above Projects, an Apps section with one row per Layout
+> you own and Discover last, and labelled Customize and Settings rows pinned to
+> the bottom, and any Customize item a person pins as a row of their own under
+> Automations. The `quiet-sidebar` Feature Preview and the panel it replaced
+> are gone. See [the quiet sidebar](#quiet-sidebar-first-release) under D3.
 
 Status: **accepted direction, slices landed** (owner decisions
 2026-09-13, recorded from a design session). This record owns the reasoning
@@ -185,32 +185,31 @@ account control moved to the footer
 ([pane workspace plan](../plans/pane-workspace.md)); the phone's `⋯` menu keeps
 a Profile row while the drawer is closed.
 
-**Apps** follows Projects and remains visible when empty; its
-`+` creates the first Board and focuses its name. Confirming that first name
-gives the Board an address from it (`/boards/<name-slug>`, a Board created
-there and the `untitled-board` placeholder removed) and opens it; a rename
-afterwards never changes a Board's address (#4405). Loading and failed reads
-remain visible, with Retry on failure and creation disabled until the list
-is available. The collapsed rail has one dashboard button that opens the
-personal Board list and its create action. Escape returns focus to that
-button; selecting a Board dismisses the popup. Palette creation with the
-rail collapsed opens the new Board without focusing an invisible rename.
+**Apps** follows Projects and remains visible when empty. Loading and failed
+reads remain visible, with Retry on failure. It has no `+`: the command
+palette's **New Board** creates a Board and opens it, and focuses its name when
+the rail is expanded; with the rail collapsed it opens the new Board without
+focusing an invisible rename. The `+` this section once carried, the first-name
+address it gave a Board (#4405) and the collapsed rail's one dashboard button
+with its popup were retired with the old sidebar: the rail now shows each app
+as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 
-The default-off **Apps library** preview adds **Browse apps** to this section,
-including the collapsed popup and phone drawer. It presents the same personal
+The default-off **Apps library** preview adds **Browse apps** to this section's
+top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
 Board editor. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
 Persistent reordering and instance-shared Boards remain in #2997.
 
-The expanded footer places Schedule and Customize on the left, with an
-icon-only Updates control immediately before the account control on the right.
+The footer places labelled Customize and Settings rows at the bottom, with an
+icon-only Updates control and the account control beside Settings. (It once
+placed unlabelled Schedule and Customize icons on the left, and a collapsed
+rail put them behind **Sidebar utilities**; the quiet sidebar replaced both.)
 The account control shows the signed-in person's initials and opens My access,
-Profile, Ask Station for help and Open settings. Live work and the separate
-Settings gear no longer appear in the footer. The collapsed rail puts Schedule
-and Customize in **Sidebar utilities** and keeps Updates and the account control
-on the rail. Updates opens one panel with separate app and connected-server
+Profile, Ask Station for help and Open settings. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. The collapsed rail keeps every
+row as an icon, with Updates and the account control below them. Updates opens one panel with separate app and connected-server
 actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
@@ -245,9 +244,9 @@ backups retain their stored section values for compatibility.
   [`ConversationReader`](../../src-ui/src/components/conversation/ConversationReader.tsx),
   [`MutableSessionDetail`](../../src-ui/src/components/session-detail/MutableSessionDetail.tsx),
   and [`useSessionTranscriptEvents`](../../src-ui/src/hooks/orchestration/useSessionTranscriptEvents.ts).
-- **Apps** is the project-less section following Projects. The
-  `+` creates a personal Board, including when none exist. Instance-shared
-  Boards remain unbuilt; no shared group is shown without a backing list.
+- **Apps** is the project-less section following Projects. It lists one row
+  per personal Board, then Discover. Instance-shared Boards remain unbuilt; no
+  shared group is shown without a backing list.
 - **Projects** keep their model. Their live-work count reads the shared
   session classifier. The selected project's child rows name its actual
   Layout records; these are not a hard-coded list of built-in features.
@@ -258,10 +257,12 @@ backups retain their stored section values for compatibility.
 - **Chat is a Layout.** A configured Chat view opens the existing fullscreen
   chat workspace. Individual conversations and composer drafts remain in
   the chat dock (⌘D), which retains its own inbox.
-- **Footer**: Schedule and Customize on the left, Updates and the account
-  control on the right. Settings is available in the account menu and Customize.
-  Notifications remain in the header, and the command palette opens from its
-  keyboard shortcut or the header's **Search or jump to…** entry. Schedule and Customize do not occupy project-list rows.
+- **Footer**: labelled Customize and Settings rows, with Updates and the
+  account control beside Settings. Notifications remain in the header, and the
+  command palette opens from its keyboard shortcut or the header's **Search or
+  jump to…** entry. Customize and Settings do not occupy project-list rows;
+  Automations, once a footer icon, does sit above Projects (see the quiet
+  sidebar below).
 
 The original slice moved Agents, Connections, Guidance, Registry, Plugins,
 Schedule, and Developer behind the Settings gear and command palette, removing
@@ -273,9 +274,9 @@ settings-topic navigation; its gear remains available from management screens.
 
 #### Quiet sidebar (first release)
 
-With the `quiet-sidebar` Feature Preview on, the panel is the
-[first-release navigation design](first-release-navigation.md)'s quiet sidebar
-(`navigation-06`, `-07`, `-10`, `-11`):
+The panel is the [first-release navigation design](first-release-navigation.md)'s
+quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
+`quiet-sidebar` Feature Preview, and is now the only sidebar for everyone:
 
 - **New chat** leads the sidebar as an action, never a current row. It makes
   the dock's own New chat request and shows Chat when no dock is listening;
@@ -302,9 +303,7 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   pinned item's page only its pinned row is current, never also Customize. The rail keeps a pinned row as an icon, with no menu.
   The pins are an account preference of the signed-in person
   (`customizePins`), so they follow the person across devices and are not a
-  Station-wide setting. They show with the `quiet-sidebar` preview on and off:
-  a Pin that changed nothing on the sidebar a person has would be a control
-  that does nothing. When pins cannot be saved the Pin stays on the card,
+  Station-wide setting. When pins cannot be saved the Pin stays on the card,
   unavailable but focusable, and says why: "Pins are saved to your account,
   and this device isn't signed in to one." with no signed-in person; "Couldn't
   load your account preferences, so pins can't be changed right now." when
@@ -328,8 +327,8 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
 - **Customize and Settings** are labelled rows pinned to the bottom, with the
   account control beside Settings. Customize is current on its page and on
   every item it lists, except an item with its own pinned row: on that
-  item's page the pinned row is the one current row and Customize is not,
-  in both sidebars. Customize carries a dot when any of those items does
+  item's page the pinned row is the one current row and Customize is not.
+  Customize carries a dot when any of those items does
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
 - The **collapsed rail** keeps every row as an icon: New chat, Home,
@@ -339,15 +338,27 @@ With the `quiet-sidebar` Feature Preview on, the panel is the
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
-- The sidebar remembers, per Station, whether the preview was last on, so a
-  slow or failed previews read draws the sidebar that Station last showed.
-- With the `apps-library` preview also on, Discover is the only add path:
-  Browse apps is not shown.
+- Discover is the add path for apps. The default-off `apps-library` preview
+  still offers its launcher through **Browse apps** at the top of the expanded
+  Apps section and in the phone drawer, not on the rail, until the Apps
+  destination replaces that preview.
 - Its footer reads the Customize items' signals on every page, the reads the
   Customize page makes, because the dot shares that page's derivation.
 - An app row keeps today's Board menu (Rename, Move to project, Open in,
   Delete), and the palette keeps New Board, until the apps slices replace
   them.
+
+**One sidebar** (slice 1.12, #5412). The quiet sidebar replaced the old panel
+for everyone when the first release's Phase 1 was whole, and the old panel's own
+entries went with it: the footer's unlabelled Schedule and Customize icons and their **Sidebar
+utilities** popup, the Apps `+` with its **Boards across Projects.** line, and the
+rail's one Apps button with its popup. The reason is the design's own: a
+sidebar that could be either made every later change carry both, a Pin had to
+show on both, and the footer showed Automations and Customize as unlabelled
+icons, and the rail hid them behind a popup. Nothing else about where a destination lives changed.
+Every row still opens an address that worked before, so a bookmark or an older
+client keeps working. An older client that no longer finds the preview in the
+list draws its own old sidebar, which still opens Customize and Settings.
 
 This reverses one row of the rejected "global views band" below. That band
 listed Schedule above the places, and the first release puts Schedule, now

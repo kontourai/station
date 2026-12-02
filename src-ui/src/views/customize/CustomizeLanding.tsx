@@ -17,11 +17,9 @@ import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
-import { useQuietSidebarPreview } from '../../components/project-sidebar/quietSidebarPreview';
 import { StatusPill } from '../../components/StatusPill';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   useNavigation,
   useNavigationActions,
@@ -252,10 +250,6 @@ function CustomizeCard({
 
 /** "3 things need you": each problem, and what clears the sidebar dot. */
 function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
-  const { namespace } = useAuthorityPersistence();
-  // The dot is on the quiet sidebar's Customize row; the sidebar it replaces
-  // has none, so the sentence is only true with the preview on.
-  const sidebarDot = useQuietSidebarPreview(namespace);
   const title =
     problems.length === 1
       ? '1 thing needs you'
@@ -270,10 +264,8 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
       title={title}
       ariaLabel={title}
     >
-      {problems.map((problem) => problem.words).join(' · ')}.
-      {sidebarDot
-        ? ' The dot on Customize in the sidebar clears when these are fixed.'
-        : ''}
+      {problems.map((problem) => problem.words).join(' · ')}. The dot on
+      Customize in the sidebar clears when these are fixed.
     </PageCallout>
   );
 }

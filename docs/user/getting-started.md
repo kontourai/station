@@ -1006,19 +1006,23 @@ Sessions you dismissed on this browser before move to your hidden list once.
 **Settled** and **Third-party** show the last seven days; choose **Show older**
 for the rest. Search always finds everything.
 
-The workspace map lists Projects and their named Layouts, followed by your
-**Apps**. Its **+** creates a Board and lets you name it, even
-when the list is empty. Select a project to see its configured views as child rows.
-Use Up/Down inside the view list, or the header's Layout picker, to change
-views. The header's sidebar button collapses the desktop map to a project
-rail; clicking a project icon opens its views without navigating first.
-The dashboard icon below projects opens **Apps**, including your personal Boards and their add
-button. Escape closes either popup and returns focus to its icon.
-The footer puts live work beside your initials, which open a summary of your
-access with **My access**, **Profile**, **Ask Station for help** and **Open
-settings**; Automations, Customize and Settings sit on the row below. The collapsed rail stacks live work and your initials above
-Sidebar utilities. Conversations and composer drafts stay in the chat dock and
-its inbox (⌘D).
+The sidebar is quiet. **New chat** comes first. It starts the same chat the
+dock's own New chat does, and opens Chat when no dock is showing. **Home** and
+**Automations** sit above your Projects, with any item you pin from Customize
+under them. Below the Projects
+list, **Apps** has one row for each app you have, each with its own icon, and
+**Discover** last. A fresh install has only Discover and reads "Apps you add
+get their own screen here." **Customize** and **Settings** are labelled rows
+pinned to the bottom. **Customize** carries a dot when one of its items needs
+you. Your initials beside Settings open a summary of your access with **My
+access**, **Profile**, **Ask Station for help** and **Open settings**.
+The phone drawer has the same rows, with Customize and Settings at its bottom,
+and its New chat closes the drawer and puts focus in the chat's composer.
+Select a project to see its configured views as child rows. Use Up/Down inside
+the view list, or the header's Layout picker, to change views. The header's
+sidebar button collapses the desktop map to a rail of icons, one for each row
+above; clicking a project icon opens its views without navigating first.
+Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
 
 To keep a Customize item one click away, open **Customize** and press the pin on
 its card (**Pin Providers to sidebar**). The item becomes a row of its own in the

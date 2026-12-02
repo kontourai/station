@@ -1,0 +1,79 @@
+{
+  "revision": "269edb98159e21023fcd46f2e462ab4dce3c1189",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked against the new opt-in .responsive-sheet rule in index.css: it applies only to an overlay that carries the class (first-run sign-in sheets, the reaction picker, the channel switcher). The bottom-sheet sentence here describes the composer's setup owner, which does not carry it. No claim changed.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Checked against the new opt-in .responsive-sheet rule in index.css. It adds geometry only (docking and a rounded top) for the three consumers that carry the class and adds no animation or duration, so the motion claims are unchanged.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked against the new opt-in .responsive-sheet rule in index.css. The bottom-sheet sentence describes the Coding tool picker's shared Dialog, which does not carry the class. No claim changed.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked against the index.css change: one opt-in rule for sheet docking, unrelated to session replay. No claim changed.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked against the index.css change: one opt-in sheet rule, unrelated to Knowledge. No claim changed.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked against the index.css change: one opt-in sheet rule, unrelated to starter work. No claim changed.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked against the index.css change: one opt-in sheet rule. The walkthroughs name no sheet geometry. No claim changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against the index.css change: one opt-in sheet rule, unrelated to the smoke evidence. No claim changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked against the index.css change. The channel switcher and reaction picker now take their phone docking from the shared .responsive-sheet rule with the same values they restated before (bottom edge, edge to edge, rounded top). The acceptance claims name behaviour, not the stylesheet. No claim changed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked against the index.css change: one opt-in sheet rule, unrelated to the example. No claim changed.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked against the index.css change: it cites index.css only for the channel theme tokens, which this change does not touch.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked against the index.css change and the responsive ledgers: the page cites index.css for the entry stylesheet and theme tokens, none of which changed. The ledger edits only remove the retired footer row and reword the quiet sidebar's. No claim changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked against the index.css change and the responsive ledgers: the page cites index.css for legacy tokens, none of which changed. No claim changed.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked against the responsive ledger and index.css edits: the page makes no claim about the sidebar footer or sheet geometry. No claim changed.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/index.css"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked against CustomizeLanding.tsx: the only change is that the banner's sentence about the sidebar dot no longer waits on a preview. The page makes no claim about that sentence or the sidebar.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked against CustomizeLanding.tsx: the change is one sentence in the problems banner. The page's claims about skeletons and the page frame are unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked against CustomizeLanding.tsx: the change is one sentence in the problems banner, which the page does not describe. No claim changed.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against CustomizeLanding.tsx: the change is one sentence in the problems banner, which the page does not describe. No claim changed.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked against CustomizeLanding.tsx: the change is one sentence in the problems banner, which the example does not describe. No claim changed.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Customize landing paragraph against CustomizeLanding.tsx and the quiet sidebar: the banner still names each problem and says the dot on Customize clears when they are fixed, and now says so with no preview condition. The page already speaks of the quiet sidebar as the sidebar. No claim changed.","inputs":["docs/guides/connections.md","src-ui/src/index.css","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked against settings.md: the only change is the removed quiet-sidebar row. The page links to the Feature previews table and says enabling a preview grants no permission, both still true.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked against mobile-layout.spec.ts: only a comment naming the footer component changed. No coverage claim changed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/android/mobile-layout.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked against the registry and feature-previews guide: the page names the Feature previews catalogue only in general and lists no quiet-sidebar entry. No claim changed.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the noun-gate paragraph against noun-consistency-gate.mjs: it now also fails the shell naming a destination Connections, Registry or Plugins. Added one sentence saying so and its scope (destination registry, Customize frame, sidebar and Customize page files; capitalised label, title, name, aria-label or text node).","inputs":["docs/guides/ui-copy.md","scripts/noun-consistency-gate.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Promote or remove against the registry: the quiet-sidebar binding is gone and its settings row is removed. Added that this graduation keeps no transitional entry because an older client falls back to its own old sidebar, which still reaches every destination. Verified with docs:feature-previews:check.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked against index.css and the ledgers: added the opt-in .responsive-sheet class (docked to the bottom edge, edge to edge, rounded top; the consumer keeps scrim, height cap, border and content). The ledger edits only remove the retired footer rows. No other claim changed.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/__tests__/ProjectSidebarBoards.coarseGeometry.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.css","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the Customize entry against the quiet sidebar: Customize is a labelled row above Settings at the bottom of the sidebar, an icon on the rail and at the bottom of the phone drawer. Reworded the sentence that named the old footer button and the Sidebar utilities popup.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the footer paragraph against QuietSidebar.tsx: labelled Customize and Settings rows at the bottom, with Updates and the profile button beside Settings, Automations above Projects, and every row an icon on the collapsed rail. Reworded it; the Updates status wording and the Customize page claims are unchanged.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/components/project-sidebar/ProjectSidebarFooter.css","src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Amended with the agreed change and its reason: the quiet sidebar is the only sidebar, and the old footer icons, Sidebar utilities popup, Apps plus and collapsed Apps popup are retired. Updated the banner, the Apps and footer paragraphs, the Quiet sidebar section (dropped the preview conditions and the remembered-answer bullet) and the Footer bullet. The Apps library preview's Browse apps stays at the top of the expanded Apps section until the Apps destination replaces it. Checked each claim against ProjectSidebar.tsx, ProjectSidebarBoards.tsx and QuietSidebar.tsx.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the dated Boards bullet against ProjectSidebarBoards.tsx: the section no longer has a plus; it shows its hint and Discover, and the palette's New Board creates, opens and (expanded desktop) renames the Board. Amended the bullet to say so and kept the dated verification as history.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"A dated evidence packet for #4662. It describes the sidebar as it was on that date and makes no claim about the current one. Unchanged on purpose.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"A dated evidence packet for #4665 pinned to an earlier revision. It makes no claim about the current sidebar. Unchanged on purpose.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A dated implementation-evidence packet for the October workspace map, including its footer and Sidebar utilities popup as they were then. It records history and is superseded for the sidebar by shell-ownership-and-boards.md. Unchanged on purpose.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarFooter.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked against ProjectSidebar.tsx: the example sets the app name through the branding provider, which the sidebar header still reads. The removed preview branching does not touch branding. No claim changed.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sidebar paragraph against the running quiet sidebar and ProjectSidebar.tsx, QuietSidebar.tsx and ProjectSidebarBoards.tsx: New chat first, Home and Automations above Projects, Apps with one row per app and Discover last, the empty hint, labelled Customize (with its dot) and Settings pinned to the bottom, the account menu beside Settings, the phone drawer's New chat closing the drawer, and the rail keeping every row as an icon. Rewrote the paragraph that described the old Apps plus, dashboard icon and Sidebar utilities.","inputs":["docs/user/getting-started.md","src-ui/src/index.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked against ProjectSidebarBoards.tsx and the palette: Browse apps (Apps library preview) sits at the top of the expanded Apps section and in the phone drawer, not on the rail; the Apps section has no plus, and New Board in the command palette creates the Board. Rewrote both passages that named the plus and the collapsed Apps button.","inputs":["docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebarBoards.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Feature previews table against the registry: removed the quiet-sidebar row because the preview is no longer offered, and confirmed docs:feature-previews:check agrees (68 bound previews).","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

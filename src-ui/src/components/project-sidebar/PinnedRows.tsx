@@ -126,9 +126,7 @@ function PinnedRow({
  * above Projects. Each row is its item's own link with its own attention dot.
  * A row's `⋯` (or a right-click, or the keyboard's context-menu gesture) offers
  * Unpin from sidebar, Move up and Move down, so a pin is placed, moved and
- * removed without a mouse. It shows with the quiet sidebar and without it:
- * a Pin that did nothing on the sidebar a person actually has would be a
- * button that lies.
+ * removed without a mouse.
  */
 export default function PinnedRows({
   collapsed,

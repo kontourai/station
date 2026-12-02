@@ -1,0 +1,7 @@
+{
+  "revision": "8647ef3e21d2482e0391b49a0dedabe1934b60e2",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Apps paragraph against the user guide after its rename wording: the palette creates and opens the Board, and focuses its name only on an expanded desktop sidebar; on the rail it opens without an invisible rename. No claim here changed.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]}
+  ]
+}
