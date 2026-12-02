@@ -3088,6 +3088,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       .filter({ hasText: 'Running' })
       .click();
     await expect(inbox).toBeHidden();
+    await expect(composer).toHaveValue('Keep this draft');
     await composer.fill('Keep this draft, still responsive');
     await expect(composer).toHaveValue('Keep this draft, still responsive');
     expect(

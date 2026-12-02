@@ -1435,28 +1435,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       prefersReducedMotion()
     )
       return;
-    const incoming = mobileInboxShown
-      ? workspaceRowRef.current?.querySelector<HTMLElement>('.mobile-inbox')
-      : readerRef.current?.querySelector<HTMLElement>(
-          '.child-chat-pane, .chat-dock__conversation-surface',
-        );
-    if (!incoming?.animate) return;
-    const animation = incoming.animate(
-      [
+    let animation: Animation | undefined;
+    const frame = requestAnimationFrame(() => {
+      const incoming = mobileInboxShown
+        ? workspaceRowRef.current?.querySelector<HTMLElement>('.mobile-inbox')
+        : readerRef.current?.querySelector<HTMLElement>(
+            '.child-chat-pane, .chat-dock__conversation-surface',
+          );
+      if (!incoming?.animate) return;
+      animation = incoming.animate(
+        [
+          {
+            opacity: 0,
+            translate: mobileInboxShown
+              ? 'calc(-1 * var(--k-space-2)) 0'
+              : 'var(--k-space-2) 0',
+          },
+          { opacity: 1, translate: '0 0' },
+        ],
         {
-          opacity: 0,
-          translate: mobileInboxShown
-            ? 'calc(-1 * var(--k-space-2)) 0'
-            : 'var(--k-space-2) 0',
+          duration: motionTokenMs(getComputedStyle(incoming), '--motion-fast'),
+          easing: 'ease-out',
         },
-        { opacity: 1, translate: '0 0' },
-      ],
-      {
-        duration: motionTokenMs(getComputedStyle(incoming), '--motion-fast'),
-        easing: 'ease-out',
-      },
-    );
-    return () => animation.cancel();
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      animation?.cancel();
+    };
   }, [
     isMobile,
     isPaneOpen,
