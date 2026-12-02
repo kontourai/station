@@ -526,6 +526,8 @@ async function renderSignedOutDefault(options: {
   login?: 'device-code' | 'browser-code' | 'unavailable';
   /** What the accounts read says this caller may do; absent = an older server. */
   allowed?: boolean;
+  /** What the status check read; absent = signed out. */
+  authState?: 'unauthenticated' | 'unknown';
 }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -568,7 +570,7 @@ async function renderSignedOutDefault(options: {
               {
                 ref: null,
                 label: 'Default account',
-                authState: 'unauthenticated',
+                authState: options.authState ?? 'unauthenticated',
                 login: options.login ?? 'device-code',
                 ...(options.terminalSignIn === undefined
                   ? {}
@@ -591,7 +593,9 @@ async function renderSignedOutDefault(options: {
       <EngineAccountOverview connectionId="codex" engine="codex" />
     </QueryClientProvider>,
   );
-  await screen.findByText('Signed out');
+  await screen.findByText(
+    options.authState === 'unknown' ? 'Status unavailable' : 'Signed out',
+  );
 }
 
 test('a signed-out default account offers Sign in to a device that may sign engines in', async () => {
@@ -699,6 +703,28 @@ test('Station’s app home reads terminalSignIn: false and is signed in from her
   );
   expect(screen.queryByText(/folder of its own/)).toBeNull();
   expect(screen.queryByText(/choose Refresh/)).toBeNull();
+});
+
+test('Station’s app home whose status could not be read asks for a status check before signing in, with the Refresh that performs it', async () => {
+  // The same accounts read as above, but the login state was unreadable: the
+  // hint is for any connection that can sign in from here, app home included.
+  // Its button is Refresh; Sign in waits for a status that says signed out.
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'browser-code',
+    terminalSignIn: false,
+    authState: 'unknown',
+  });
+
+  expect(
+    await screen.findByText('Check account status before signing in.'),
+  ).toBeTruthy();
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  await waitFor(() =>
+    expect((refresh as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
 });
 
 test('Station’s app home on an engine too old to sign in keeps its disabled Sign in and says to update the engine', async () => {

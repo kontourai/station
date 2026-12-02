@@ -687,7 +687,7 @@ function AccountLogin({
           Sign in
         </Button>
       )}
-      {account.authState === 'unknown' && account.terminalSignIn !== false && (
+      {account.authState === 'unknown' && !whyUnavailable && (
         <small>Check account status before signing in.</small>
       )}
       {account.login === 'unavailable' &&
