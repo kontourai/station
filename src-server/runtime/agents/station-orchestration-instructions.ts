@@ -342,7 +342,7 @@ export function composeStationInstructions(
   push(orchestrationSection(has));
   if (has('list_engine_setup')) {
     const lines = [
-      'For engine setup, call `list_engine_setup`; reuse its id/setupPath and saved connection. Only the Station operator can start an installer, from the setup page; never say one ran unless setup shows it.',
+      'For engine setup, call `list_engine_setup`; reuse its id/setupPath and saved connection. Only the operator starts installs; relay setup state.',
       has('open_engine_setup')
         ? 'Use `open_engine_setup` for that id; check navigation or give setupPath.'
         : 'Give setupPath to the person.',
