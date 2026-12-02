@@ -34,6 +34,7 @@ import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   seedActiveChats,
+  waitForMockOrchestrationSse,
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
@@ -792,7 +793,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   await page.setViewportSize({ width: 390, height: 844 });
   await installJourneyProfile(page);
   await mockChatShell(page);
-  await installMockOrchestrationSse(page);
+  await installMockOrchestrationSse(page, { generalEvents: true });
   const threadId = 'thread-long-transcript';
   const turns = buildLongSessionTurns({ threadId });
   turns[9_997]?.splice(
@@ -910,6 +911,15 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   await page.waitForFunction(
     () => (window as any).__mockOrchestrationSse?.count?.() === 1,
   );
+  const recoveryStatus = page.locator(
+    '[data-chat-status-pill="reconnecting"], [data-chat-status-pill="catching-up"], [data-chat-status-pill="blocked"], [data-chat-status-pill="restored"]',
+  );
+  await emitMockOrchestrationEvent(page, 'ping', undefined);
+  await expect(
+    page.locator('[data-chat-status-pill="catching-up"]'),
+  ).toBeVisible();
+  await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
+  await expect(recoveryStatus).toHaveCount(0);
   const messageRows = transcript.locator('.message-row');
   const countHintedMessageRows = () =>
     messageRows.evaluateAll(
@@ -1180,11 +1190,17 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   await jumpToTail.focus();
   await page.keyboard.press('Enter');
 
+  await expect(recoveryStatus).toHaveCount(0);
   await profileJourney(
     page,
     testInfo,
     'long-transcript-stream',
-    { corpusTurns: turns.length, loadedWindows: requestedWindows.length },
+    {
+      corpusTurns: turns.length,
+      loadedWindows: requestedWindows.length,
+      caughtUpMarkers: 1,
+      keepaliveFrames: 1,
+    },
     async () => {
       await emitMockOrchestrationEvent(page, 'orchestration:event', {
         event: {
@@ -1200,6 +1216,9 @@ test('virtualizes a long real transcript while preserving reader controls on mob
       await expect(
         transcript.getByText('Live question', { exact: true }),
       ).toHaveCount(1);
+      await expect(
+        page.locator('[data-chat-status-pill="working"]'),
+      ).toBeVisible();
       liveTurnPersisted = true;
       await emitMockOrchestrationEvent(page, 'orchestration:event', {
         event: {
@@ -3010,9 +3029,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.addInitScript(() => {
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (keyframes, options) {
-        if (this.matches('.mobile-inbox, .chat-dock__reader'))
+        const animation = animate.call(this, keyframes, options);
+        const isInbox = this.matches('section[aria-label="Chats"]');
+        const content = isInbox
+          ? this
+          : this.querySelector('textarea[placeholder*="Type a message"]');
+        if (content) {
+          const view = isInbox ? 'inbox' : 'reader';
+          const initialLeft = content.getBoundingClientRect().left;
           performance.mark('mobile-reader-transition');
-        return animate.call(this, keyframes, options);
+          void animation.finished.then(
+            () =>
+              performance.mark('mobile-reader-transition-complete', {
+                detail: {
+                  view,
+                  displacement:
+                    initialLeft - content.getBoundingClientRect().left,
+                },
+              }),
+            () => performance.mark('mobile-reader-transition-cancelled'),
+          );
+        }
+        return animation;
       };
     });
     await seedMobileTaskSwitcher(page);
@@ -3024,15 +3062,33 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(composer).toBeVisible();
     await composer.fill('Keep this draft');
     const retainedComposer = await composer.elementHandle();
+    await page.evaluate(() => {
+      performance.clearMarks('mobile-reader-transition');
+      performance.clearMarks('mobile-reader-transition-complete');
+    });
+    const renderedDisplacement = (view: 'inbox' | 'reader') =>
+      page.evaluate((expectedView) => {
+        const completed = performance
+          .getEntriesByName('mobile-reader-transition-complete')
+          .filter(
+            (entry): entry is PerformanceMark =>
+              entry instanceof PerformanceMark &&
+              entry.detail.view === expectedView,
+          );
+        return completed.at(-1)?.detail.displacement;
+      }, view);
     await page.goBack();
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
     await expect(inbox).toBeVisible();
     expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
+    if (reducedMotion === 'no-preference')
+      await expect.poll(() => renderedDisplacement('inbox')).toBeLessThan(-1);
     await inbox
       .getByRole('button', { name: /^Station Chat.*Default/i })
       .filter({ hasText: 'Running' })
       .click();
     await expect(inbox).toBeHidden();
+    await expect(composer).toHaveValue('Keep this draft');
     await composer.fill('Keep this draft, still responsive');
     await expect(composer).toHaveValue('Keep this draft, still responsive');
     expect(
@@ -3043,7 +3099,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       () => performance.getEntriesByName('mobile-reader-transition').length,
     );
     if (reducedMotion === 'reduce') expect(transitions).toBe(0);
-    else expect(transitions).toBeGreaterThan(0);
+    else
+      await expect
+        .poll(() => renderedDisplacement('reader'))
+        .toBeGreaterThan(1);
     await page.goBack();
     await expect(inbox).toBeVisible();
   });
@@ -5218,6 +5277,7 @@ test('profiles switching between authoritative conversations', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await installJourneyProfile(page);
   await seedMobileTaskSwitcher(page);
+  await installMockOrchestrationSse(page, { generalEvents: true });
   await page.goto('/?dock=open&chat=conv-running');
   await dismissSetupLauncher(page);
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
@@ -5238,11 +5298,21 @@ test('profiles switching between authoritative conversations', async ({
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Working through the current task.');
+  await waitForMockOrchestrationSse(page);
+  const recoveryStatus = page.locator(
+    '[data-chat-status-pill="reconnecting"], [data-chat-status-pill="catching-up"], [data-chat-status-pill="blocked"], [data-chat-status-pill="restored"]',
+  );
+  await emitMockOrchestrationEvent(page, 'ping', undefined);
+  await expect(
+    page.locator('[data-chat-status-pill="catching-up"]'),
+  ).toBeVisible();
+  await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
+  await expect(recoveryStatus).toHaveCount(0);
   await profileJourney(
     page,
     testInfo,
     'conversation-switch',
-    { conversations: 2 },
+    { conversations: 2, caughtUpMarkers: 1, keepaliveFrames: 1 },
     async () => {
       for (const state of ['Waiting on you', 'Running', 'Waiting on you']) {
         await switcher.click();
@@ -5261,6 +5331,7 @@ test('profiles switching between authoritative conversations', async ({
             ? 'Working through the current task.'
             : 'Review needed before continuing.',
         );
+        await expect(recoveryStatus).toHaveCount(0);
         if (state === 'Waiting on you') {
           await expect(textarea).toBeEnabled();
           await closeRunSetup(page);
@@ -5271,6 +5342,7 @@ test('profiles switching between authoritative conversations', async ({
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chat'))
         .toBe('conv-review');
+      await expect(recoveryStatus).toHaveCount(0);
     },
   );
 });

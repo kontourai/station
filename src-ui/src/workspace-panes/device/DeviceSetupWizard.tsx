@@ -1,4 +1,5 @@
 import type {
+  DeviceFfmpegState,
   DevicePlatformReadiness,
   DeviceToolchainStatus,
   DeviceToolState,
@@ -169,6 +170,56 @@ function hubReady(status: DeviceToolchainStatus): boolean {
   );
 }
 
+function megabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+/**
+ * Offer Station's pinned ffmpeg for Android screens. Clicking Install is the
+ * consent, stated beside it as for the device helper. Where Station cannot
+ * offer one, the caller shows the install-it-yourself message instead.
+ */
+function FfmpegInstall({
+  ffmpeg,
+  pending,
+  onRun,
+}: {
+  ffmpeg: Exclude<
+    DeviceFfmpegState,
+    { state: 'ready' } | { state: 'unavailable' }
+  >;
+  pending: boolean;
+  onRun: (action: DeviceToolchainAction) => void;
+}) {
+  if (ffmpeg.state === 'installing')
+    return (
+      <span role="status">
+        Installing ffmpeg… {megabytes(ffmpeg.receivedBytes)} of{' '}
+        {megabytes(ffmpeg.totalBytes)}
+      </span>
+    );
+  return (
+    <span className="device-setup__ffmpeg">
+      <span>
+        {ffmpeg.state === 'failed'
+          ? `ffmpeg did not install: ${ffmpeg.detail}`
+          : 'Android screens need ffmpeg, which was not found.'}
+      </span>
+      <span>
+        Clicking Install is your consent to download ffmpeg {ffmpeg.version} (
+        {megabytes(ffmpeg.bytes)}) into Station’s own folder, not system-wide.
+      </span>
+      <Button
+        size="sm"
+        pending={pending}
+        onClick={() => onRun({ kind: 'install-ffmpeg', consent: true })}
+      >
+        {ffmpeg.state === 'failed' ? 'Retry install' : 'Install ffmpeg'}
+      </Button>
+    </span>
+  );
+}
+
 function StatusLine({
   line,
   pending,
@@ -327,7 +378,21 @@ export default function DeviceSetupWizard({
                 <strong>
                   {platform.platform === 'ios' ? 'iOS' : 'Android'}
                 </strong>
-                <span>{PLATFORM_COPY[platform.platform][platform.reason]}</span>
+                {platform.platform === 'android' &&
+                platform.reason === 'ffmpeg-missing' &&
+                data.ffmpeg &&
+                data.ffmpeg.state !== 'unavailable' &&
+                data.ffmpeg.state !== 'ready' ? (
+                  <FfmpegInstall
+                    ffmpeg={data.ffmpeg}
+                    pending={action.isPending}
+                    onRun={run}
+                  />
+                ) : (
+                  <span>
+                    {PLATFORM_COPY[platform.platform][platform.reason]}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
