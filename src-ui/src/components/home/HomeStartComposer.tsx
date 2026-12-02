@@ -198,11 +198,18 @@ export function reloadHeldHomeDraftsForTests() {
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
+  chooseEngineFirst = false,
   lede,
   projectSlug,
 }: {
   compact?: boolean;
   firstSession?: boolean;
+  /**
+   * Nothing is installed and no engine can run: the cards above this composer
+   * ask for that choice (and hold the page's heading), so Start waits and says
+   * so beside itself.
+   */
+  chooseEngineFirst?: boolean;
   /** What Station found, in one sentence under the first-run heading. */
   lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
@@ -392,8 +399,9 @@ export function HomeStartComposer({
       target ? start.modelChoiceFor(target)?.environmentId : undefined,
       viewModel.selectedProject?.defaultEnvironment,
     );
+  // Asking for an engine comes first: there is no engine here to sign in to.
   const signInCandidate =
-    firstSession && firstRun
+    firstSession && firstRun && !chooseEngineFirst
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -590,6 +598,7 @@ export function HomeStartComposer({
     agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
   const canStart =
     Boolean(prompt.trim()) &&
+    !chooseEngineFirst &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -817,15 +826,20 @@ export function HomeStartComposer({
     if (target) start.chooseAgent(target.slug);
   }, [chosen?.token]);
 
-  const firstHeading = firstSession
-    ? 'Start your first conversation'
-    : undefined;
+  const firstHeading =
+    firstSession && !chooseEngineFirst
+      ? 'Start your first conversation'
+      : undefined;
   const startSurface = (
     <div hidden={!projectSlug && dockHoldsComposer}>
       <StartComposer
         compact={compact}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
+        hideHeading={chooseEngineFirst}
+        startBlockedReason={
+          chooseEngineFirst ? 'Choose an engine above to start' : undefined
+        }
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         hideLocation={firstSession && !stationChoosable}
