@@ -227,6 +227,8 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // The account overview names the host from the scope it reads accounts on.
+  useDevicePresentation: () => devicePresentation,
   splitACPArgs: (value: string) => value.split(' ').filter(Boolean),
   joinACPArgs: (args: string[]) => args.join(' '),
   useCreateACPConnectionMutation: () => ({
