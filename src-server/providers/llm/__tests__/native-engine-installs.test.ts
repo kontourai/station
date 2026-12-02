@@ -95,6 +95,9 @@ function stubBin(mode: string) {
     `for last; do :; done
 case "${mode}" in
   http) exit 22 ;;
+  nonet) exit 6 ;;
+  refused) exit 7 ;;
+  slow) exit 28 ;;
   empty) : > "$last"; exit 0 ;;
   html) printf '<html>captive portal</html>\\n' > "$last"; exit 0 ;;
   exit4) printf 'exit 4\\n' > "$last"; exit 0 ;;
@@ -149,6 +152,11 @@ describe.skipIf(!haveTools)(
 
     test.each([
       ['an HTTP error from curl', 'http', 22],
+      // What real curl gives with no network (a container with none, a dead
+      // resolver), recorded from real installs: 6 can't resolve, 7 refused, 28 timed out.
+      ['curl unable to resolve the host (no network)', 'nonet', 6],
+      ['curl refused a connection', 'refused', 7],
+      ['curl timed out', 'slow', 28],
       ['an empty download', 'empty', 1],
       ['a captive portal’s HTML page', 'html', 2],
       ['a script that exits 4', 'exit4', 4],
@@ -159,6 +167,15 @@ describe.skipIf(!haveTools)(
 
     test.skipIf(windows)('a missing bash exits 127', () => {
       expect(run('ok', false)).toBe(127);
+    });
+
+    test('the pass-through code is the one the classifier reads as no network', () => {
+      expect(
+        classifyInstallFailure({
+          exitCode: run('nonet'),
+          output: 'curl: (6) Could not resolve host: claude.ai\n',
+        }),
+      ).toMatchObject({ kind: 'network', exitCode: 6 });
     });
 
     test('a missing bash reads as a missing program', () => {
