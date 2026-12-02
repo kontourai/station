@@ -1,3 +1,9 @@
+import { lazy, Suspense, useState } from 'react';
+import { agentRunnability } from '../../components/agent-runnability';
+import {
+  EngineChoice,
+  type NativeInstallEngine,
+} from '../../components/home/EngineChoice';
 import {
   FoundEngines,
   useFoundEngines,
@@ -23,6 +29,14 @@ import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
 export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
+
+// The installer's terminal is far larger than Home: the dialog that holds it
+// loads only when someone starts an install.
+const HomeInstallDialog = lazy(() =>
+  import('../../components/home/HomeInstallDialog').then((module) => ({
+    default: module.HomeInstallDialog,
+  })),
+);
 
 export interface HomeSurfaceProps {
   /** The shared Home model. This renders it; it does not own it. */
@@ -87,6 +101,21 @@ export function HomeSurface({
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
   const found = useFoundEngines(model.firstSession);
+  // Nothing installed, and nothing else that can run chats (Station's own
+  // engine with a provider can): the one choice is made before anything is
+  // typed. A Station whose own engine already runs keeps the ordinary Home.
+  const choosingEngine =
+    model.firstSession &&
+    found.nothingInstalled &&
+    !model.agents.some((agent) => agentRunnability(agent).runnable);
+  const [installing, setInstalling] = useState<NativeInstallEngine | null>(
+    null,
+  );
+  const [checking, setChecking] = useState(false);
+  const checkAgain = () => {
+    setChecking(true);
+    void found.recheck().finally(() => setChecking(false));
+  };
 
   // The skeleton stands where the cards will stand. It used to sit under the
   // start form, which put a 150px placeholder above the work it had nothing
@@ -96,6 +125,9 @@ export function HomeSurface({
       found={found}
       onAddProject={() => onNavigate({ type: 'project-new' })}
       onConnectElse={() => onNavigate({ type: 'connections-engines' })}
+      nothingInstalled={
+        choosingEngine ? { onCheckAgain: checkAgain, checking } : undefined
+      }
     />
   ) : model.actionsLoading ? (
     <SkeletonBlock count={1} label="Finding available ways to help" />
@@ -209,6 +241,15 @@ export function HomeSurface({
       {!model.firstSession && (
         <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>
       )}
+      {choosingEngine && (
+        <EngineChoice
+          hostName={found.hostName}
+          onInstall={setInstalling}
+          onConnectProvider={() =>
+            onNavigate({ type: 'connections-model-edit', id: 'new' })
+          }
+        />
+      )}
       {/* A plain wrapper: the form is the one "Start work" landmark. A
           section named the same nested a second landmark with one name. */}
       <div
@@ -217,6 +258,7 @@ export function HomeSurface({
         <HomeStartComposer
           compact={hasWork}
           firstSession={model.firstSession}
+          chooseEngineFirst={choosingEngine}
           lede={found.lede}
         />
       </div>
@@ -245,6 +287,18 @@ export function HomeSurface({
   return (
     <FirstRunStartProvider found={found} enabled={model.firstSession}>
       {page}
+      {/* Closes by itself once the engine is found: the choice is made and
+          the page moves on to its sign-in. */}
+      {choosingEngine && installing && (
+        <Suspense fallback={null}>
+          <HomeInstallDialog
+            engine={installing}
+            hostName={found.hostName}
+            onClose={() => setInstalling(null)}
+            onFinished={() => void found.recheck()}
+          />
+        </Suspense>
+      )}
     </FirstRunStartProvider>
   );
 }

@@ -1,0 +1,77 @@
+/* First run with nothing installed: three engine cards, nothing picked. */
+.engine-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin-bottom: var(--k-space-5);
+}
+.engine-choice__heading {
+  margin: 0;
+  font-size: var(--k-text-2xl);
+  line-height: var(--k-leading-tight);
+  text-align: center;
+}
+.engine-choice__lede {
+  margin: 0;
+  color: var(--k-text-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.engine-choice__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--k-space-4);
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.engine-choice__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.engine-choice__head {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+.engine-choice__icon {
+  display: inline-flex;
+}
+.engine-choice__name {
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--k-text);
+}
+.engine-choice__blurb,
+.engine-choice__line {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.engine-choice__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+}
+.engine-choice__line > svg {
+  flex: none;
+  margin-top: var(--k-space-1);
+}
+/* The action sits at the foot of every card, whatever the text above it. */
+.engine-choice__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  margin-top: auto;
+}
+.engine-choice__card > .engine-install-hint {
+  margin-top: auto;
+}

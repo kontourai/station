@@ -10,6 +10,7 @@ import { Fragment, useRef, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
@@ -38,7 +39,8 @@ import './HomeSlotNarrow.css';
 /** What Station found, read once for the lede and the list beside it. */
 export function useFoundEngines(enabled = true) {
   const connections = useEngineConnectionsQuery({ enabled });
-  const { data: status } = useSystemStatus();
+  const systemStatus = useSystemStatus();
+  const status = systemStatus.data;
   const presentation = useDevicePresentation();
   const hostName = presentation?.hostName || 'this computer';
   const rows = connections.data
@@ -52,7 +54,21 @@ export function useFoundEngines(enabled = true) {
     hostName,
     loading: connections.isLoading,
     error: connections.isError,
+    // Nothing is installed only when both reads answered: the connections are
+    // what Station already added, and the status is where an engine that is
+    // installed but not yet added shows up. Either one missing would read an
+    // engine that is there as an engine that is not.
+    nothingInstalled:
+      enabled &&
+      connections.isSuccess &&
+      systemStatus.isSuccess &&
+      rows.length === 0,
     refetch: () => void connections.refetch(),
+    /** Look for the programs again, then read what Station knows once more. */
+    recheck: async () => {
+      await recheckACPConnectionRegistry().catch(() => undefined);
+      await Promise.all([connections.refetch(), systemStatus.refetch()]);
+    },
     lede: foundEnginesLede(rows, hostName),
   };
 }
@@ -175,10 +191,16 @@ export function FoundEngines({
   found,
   onAddProject,
   onConnectElse,
+  nothingInstalled,
 }: {
   found: ReturnType<typeof useFoundEngines>;
   onAddProject: () => void;
   onConnectElse: () => void;
+  /**
+   * Nothing is installed and the engine cards above ask for a choice: the links
+   * are the two ways out of that choice, not the usual three.
+   */
+  nothingInstalled?: { onCheckAgain: () => void; checking: boolean };
 }) {
   const config = useConfig();
   const agents = useAgents();
@@ -208,22 +230,37 @@ export function FoundEngines({
   // there to carry the tag yet, and when it fails Station does not know
   // whether the default can start, so it says nothing it cannot back.
   const sayDefault =
-    !found.loading && !found.error && !defaultHasRow && sentence !== null;
+    !nothingInstalled &&
+    !found.loading &&
+    !found.error &&
+    !defaultHasRow &&
+    sentence !== null;
   // The plain ways on, in order. "Change default" is offered by the same rule
   // as Customize's "Change": a default is stored and something can be chosen.
-  const links = [
-    ...(choice.canChange
-      ? [
-          {
-            label: 'Change default',
-            onSelect: () => setChangingDefault((open) => !open),
-            expanded: changingDefault,
-          },
-        ]
-      : []),
-    { label: 'Add a project', onSelect: onAddProject },
-    { label: 'Connect something else', onSelect: onConnectElse },
-  ];
+  const links = nothingInstalled
+    ? [
+        {
+          label: nothingInstalled.checking
+            ? 'Checking…'
+            : 'Already installed one? Check again',
+          onSelect: nothingInstalled.onCheckAgain,
+          disabled: nothingInstalled.checking,
+        },
+        { label: 'See every engine Station supports', onSelect: onConnectElse },
+      ]
+    : [
+        ...(choice.canChange
+          ? [
+              {
+                label: 'Change default',
+                onSelect: () => setChangingDefault((open) => !open),
+                expanded: changingDefault,
+              },
+            ]
+          : []),
+        { label: 'Add a project', onSelect: onAddProject },
+        { label: 'Connect something else', onSelect: onConnectElse },
+      ];
   return (
     <section
       className="home-found"
@@ -286,6 +323,7 @@ export function FoundEngines({
             <Button
               variant="link"
               onClick={link.onSelect}
+              disabled={'disabled' in link ? link.disabled : undefined}
               {...('expanded' in link
                 ? { 'aria-expanded': link.expanded, ref: changeDefault }
                 : {})}

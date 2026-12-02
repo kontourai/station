@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -24,6 +25,11 @@ const sdk = vi.hoisted(() => ({
   connectionsErrorKeepsRows: false,
   refetch: vi.fn(),
   detected: [] as unknown[],
+  /** Whether the status read has answered, and its refetch. */
+  statusAnswered: true,
+  statusRefetch: vi.fn(async () => ({})),
+  /** Station's look for the programs again. */
+  recheckRegistry: vi.fn(async () => undefined),
   add: vi.fn(),
   usageWindows: undefined as
     | Array<{
@@ -80,6 +86,7 @@ vi.mock('@kontourai/station-sdk', async () => {
           : sdk.connections,
       isLoading: sdk.connectionsLoading,
       isError: sdk.connectionsError,
+      isSuccess: !sdk.connectionsLoading && !sdk.connectionsError,
       refetch: sdk.refetch,
     }),
     useConnectAndMaterializeEngineMutation: () => ({ mutate: sdk.add }),
@@ -112,7 +119,14 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
-  useSystemStatus: () => ({ data: { externalEngines: sdk.detected } }),
+  useSystemStatus: () => ({
+    data: sdk.statusAnswered ? { externalEngines: sdk.detected } : undefined,
+    isSuccess: sdk.statusAnswered,
+    refetch: sdk.statusRefetch,
+  }),
+}));
+vi.mock('../../../hooks/useACPConnections', () => ({
+  recheckACPConnectionRegistry: () => sdk.recheckRegistry(),
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({
@@ -235,12 +249,41 @@ function Harness({
   );
 }
 
+function Nothing({
+  onConnectElse = vi.fn(),
+  onCheckAgain = vi.fn(),
+  checking = false,
+}: {
+  onConnectElse?: () => void;
+  onCheckAgain?: () => void;
+  checking?: boolean;
+}) {
+  const found = useFoundEngines();
+  return (
+    <FirstRunStartProvider found={found} enabled>
+      <p data-testid="nothing">{String(found.nothingInstalled)}</p>
+      <button type="button" onClick={() => void found.recheck()}>
+        recheck
+      </button>
+      <FoundEngines
+        found={found}
+        onAddProject={vi.fn()}
+        onConnectElse={onConnectElse}
+        nothingInstalled={{ onCheckAgain, checking }}
+      />
+    </FirstRunStartProvider>
+  );
+}
+
 beforeEach(() => {
   sdk.connections = [];
   sdk.connectionsLoading = false;
   sdk.connectionsError = false;
   sdk.connectionsErrorKeepsRows = false;
   sdk.detected = [];
+  sdk.statusAnswered = true;
+  sdk.statusRefetch.mockClear();
+  sdk.recheckRegistry.mockClear();
   sdk.usageWindows = undefined;
   sdk.usageEngines = [];
   sdk.config = undefined;
@@ -877,5 +920,105 @@ describe('Home — Change default', () => {
     sdk.agents = [];
     render(<Harness />);
     expect(screen.queryByRole('button', { name: 'Change default' })).toBeNull();
+  });
+});
+
+describe('Home — nothing installed', () => {
+  const verdict = () => screen.getByTestId('nothing').textContent;
+
+  test('is nothing only once both reads have answered and found no engine', () => {
+    render(<Nothing />);
+    expect(verdict()).toBe('true');
+    cleanup();
+
+    // The status has not answered: an engine that is installed but not added
+    // would show up only there.
+    sdk.statusAnswered = false;
+    render(<Nothing />);
+    expect(verdict()).toBe('false');
+    cleanup();
+
+    sdk.statusAnswered = true;
+    sdk.connectionsLoading = true;
+    render(<Nothing />);
+    expect(verdict()).toBe('false');
+    cleanup();
+
+    sdk.connectionsLoading = false;
+    sdk.connectionsError = true;
+    render(<Nothing />);
+    expect(verdict()).toBe('false');
+  });
+
+  test('is not nothing when Station has an engine, or finds one it can add', () => {
+    sdk.connections = [OPENCODE_UNCHECKED];
+    render(<Nothing />);
+    expect(verdict()).toBe('false');
+    cleanup();
+
+    sdk.connections = [];
+    sdk.detected = [
+      {
+        engineId: 'goose',
+        name: 'Goose',
+        registryEntryId: 'goose',
+        detected: true,
+        ready: false,
+        source: null,
+        reason: 'not_connected',
+      },
+    ];
+    render(<Nothing />);
+    expect(verdict()).toBe('false');
+  });
+
+  test('the links are the two ways out of the choice, and nothing else is offered', () => {
+    const onConnectElse = vi.fn();
+    const onCheckAgain = vi.fn();
+    render(
+      <Nothing onConnectElse={onConnectElse} onCheckAgain={onCheckAgain} />,
+    );
+    const links = within(
+      screen.getByRole('navigation', { name: 'Next steps' }),
+    ).getAllByRole('button');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Already installed one? Check again',
+      'See every engine Station supports',
+    ]);
+    fireEvent.click(links[0]);
+    expect(onCheckAgain).toHaveBeenCalledTimes(1);
+    fireEvent.click(links[1]);
+    expect(onConnectElse).toHaveBeenCalledTimes(1);
+  });
+
+  test('while Station looks again the first link says so and cannot be pressed twice', () => {
+    const onCheckAgain = vi.fn();
+    render(<Nothing onCheckAgain={onCheckAgain} checking />);
+    const checking = screen.getByRole('button', {
+      name: 'Checking…',
+    }) as HTMLButtonElement;
+    expect(checking.disabled).toBe(true);
+    fireEvent.click(checking);
+    expect(onCheckAgain).not.toHaveBeenCalled();
+  });
+
+  test('looking again asks Station to look for the programs, then reads both answers once more', async () => {
+    render(<Nothing />);
+    fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
+    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
+    expect(sdk.recheckRegistry).toHaveBeenCalledTimes(1);
+    expect(sdk.refetch).toHaveBeenCalledTimes(1);
+    // The look comes first: reading before it would read what Station had.
+    expect(sdk.recheckRegistry.mock.invocationCallOrder[0]).toBeLessThan(
+      sdk.statusRefetch.mock.invocationCallOrder[0],
+    );
+  });
+
+  test('a look that is refused (a device that may not ask) still reads what Station knows', async () => {
+    sdk.recheckRegistry.mockRejectedValueOnce(new Error('refused'));
+    render(<Nothing />);
+    fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
+    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
+    expect(sdk.refetch).toHaveBeenCalledTimes(1);
   });
 });
