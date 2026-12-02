@@ -1,5 +1,122 @@
 [
   {
+    "timestampUtc": "2026-12-02T01:18:52Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261202",
+    "sha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+    "artifactBuiltAt": "2026-12-02T00:28:23.371Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46778458563",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46778458563)"
+    ],
+    "changelog": {
+      "previousSha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+      "groups": {
+        "feat": [
+          "[#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings"
+        ],
+        "fix": [
+          "[#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints",
+          "[#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions",
+          "[#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies"
+        ],
+        "other": [
+          "[#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children",
+          "[#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary",
+          "[#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
+    "timestampUtc": "2026-12-02T01:18:52Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261202",
+    "sha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+    "artifactBuiltAt": "2026-12-02T00:28:18.021Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46778458563",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46778458563)"
+    ],
+    "changelog": {
+      "previousSha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+      "groups": {
+        "feat": [
+          "[#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings"
+        ],
+        "fix": [
+          "[#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints",
+          "[#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions",
+          "[#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies"
+        ],
+        "other": [
+          "[#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children",
+          "[#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary",
+          "[#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
+    "timestampUtc": "2026-12-02T00:32:59Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261202.46778458563",
+    "sha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46778458563",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261202.46778458563 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+      "groups": {
+        "feat": [
+          "[#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings"
+        ],
+        "fix": [
+          "[#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints",
+          "[#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions",
+          "[#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies"
+        ],
+        "other": [
+          "[#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children",
+          "[#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary",
+          "[#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
     "timestampUtc": "2026-12-01T05:58:25Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261201",
