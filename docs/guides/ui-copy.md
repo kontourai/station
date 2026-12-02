@@ -92,7 +92,11 @@ retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
 enforces it. Single words that design also retires (Connections, Plugins,
 Layout, Basis, Settle) are not listed, because they keep legitimate uses the
-gate cannot tell apart.
+gate cannot tell apart. The shell is the exception for three of them: the
+destination registry, the Customize frame and every file of the sidebar and the
+Customize page may not name a destination, row, tab or button Connections,
+Registry or Plugins (a capitalised label, title, name, `aria-label` or text
+node; ids and routes are not read).
 
 The gate reads only `.tsx` files under `src-ui/src` and
 `packages/sdk/src/components`, plus the two settings registries in
