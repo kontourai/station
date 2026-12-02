@@ -600,7 +600,7 @@ test('a folded heading is the caption’s size and colour', async () => {
     'utf8',
   );
   expect(css).toMatch(
-    /\.engine-install-output__toggle\s*\{[^}]*font-size:\s*var\(--k-text-sm\);[^}]*color:\s*var\(--text-secondary\);/,
+    /\.engine-install-output__toggle\s*\{[^}]*font-size:\s*var\(--k-text-sm\);[^}]*color:\s*color-mix\(in srgb, var\(--k-text\) 50%, var\(--k-text-muted\)\);/,
   );
 });
 

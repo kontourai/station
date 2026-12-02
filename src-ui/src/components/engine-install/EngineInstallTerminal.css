@@ -14,5 +14,6 @@
    same colour. */
 .engine-install-output__toggle {
   font-size: var(--k-text-sm);
-  color: var(--text-secondary);
+  /* The value of the caption's --text-secondary, from the canonical tokens. */
+  color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
 }
