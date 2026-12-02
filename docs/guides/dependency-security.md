@@ -941,7 +941,7 @@ findings that have a compatible release; none adds or renews an exception.
 | `node-forge` | Seven high Forge advisories plus moderate/low production findings | 1.4.0 → 1.4.3 | Override floor, managed patch removed | SAP connectivity → `jks-js` |
 | `follow-redirects` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p) (high) | 1.16.1 → 1.16.2 | `axios>follow-redirects` pin | SAP Cloud SDK → Axios |
 | `qs` | [GHSA-6pq8-jhm2-2vcw](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw) | 6.16.0 → 6.16.1 | Override floor `^6.16.1` | Both body-parser lines |
-| `@hono/node-server` | [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w) | 1.19.15 → 2.1.7 | `@voltagent/server-hono` child override | VoltAgent Hono provider |
+| `@hono/node-server` | [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w) | 1.19.15 → 2.1.11 | `@voltagent/server-hono` child override | VoltAgent Hono provider |
 | `glob` / `minimatch` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | 13.0.6 / 10.2.5 → 14.0.4 / 11.0.6 | `cacache@21` floor 21.0.2; `cacache@20>glob` override | Sigstore signing → `make-fetch-happen` |
 
 The follow-redirects threat is a caller-declared credential header reaching a
@@ -954,8 +954,10 @@ but the `serveStatic` double-decoding advisory (GHSA-rmxm) has no 1.x fix, so
 the 1.x line cannot clear both. VoltAgent's Hono package declares `^1.14.0`
 but uses only `serve()`; Station's own provider binds with the root 2.x copy.
 Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
-nested copy now resolves to the same 2.1.7 that Station already loads. A probe
-through VoltAgent's resolution context served a Hono app on 2.1.7.
+nested copy now resolves to the same 2.1.11 that Station already loads. A probe
+through VoltAgent's resolution context served a Hono app on 2.1.11 (first
+qualified on 2.1.7). The child override follows the root pin, so one copy is
+installed.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5
