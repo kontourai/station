@@ -113,6 +113,7 @@
   margin: 0;
 }
 .usage-telemetry-disclosure__choices--cards label {
+  --choice-tile-accent: var(--k-brand);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);

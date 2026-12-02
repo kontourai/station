@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import '../../components/ChoiceTile.css';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -198,7 +199,7 @@ function Question<Value extends string>({
         aria-labelledby={labelId}
       >
         {options.map((option) => (
-          <label className="about-you__option" key={option.value}>
+          <label className="about-you__option choice-tile" key={option.value}>
             <input
               type="radio"
               name={name}

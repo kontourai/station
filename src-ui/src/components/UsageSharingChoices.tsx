@@ -7,6 +7,7 @@ import type {
 } from '@kontourai/station-contracts/product-telemetry';
 import { type Ref, useId } from 'react';
 import { Button } from './Button';
+import './ChoiceTile.css';
 import { PageCallout } from './PageCallout';
 import './UsageTelemetryDisclosure.css';
 
@@ -369,7 +370,7 @@ export function UsageSharingChoices({
           ? (['lite', 'off', 'full'] as const)
           : (['off', 'lite', 'full'] as const)
         ).map((tier) => (
-          <label key={tier}>
+          <label key={tier} className="choice-tile">
             <input
               ref={tier === (value ?? 'off') ? initialChoiceRef : undefined}
               type="radio"

@@ -38,6 +38,10 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import {
+  HIT_TARGET_AUDIT,
+  type HitTargetAudit,
+} from '../../../../../tests/helpers/hit-target-audit';
 import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
 import {
@@ -853,6 +857,36 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       await pg.close();
     }
   });
+
+  test.each([320, 360, 390, 412])(
+    'on a %ipx window a card row’s ⋯ action is a 44px target in both directions, by the Gallery’s own audit',
+    async (width) => {
+      const pg = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+        await settle(pg);
+        const audit = (await pg.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        // The anti-inert guard: the audit saw the rows' ⋯ actions at all.
+        const actions = await pg
+          .locator(
+            '[data-testid="inbox-row"]:not(.inbox-row--slim) .inbox-row__action',
+          )
+          .count();
+        expect(actions).toBeGreaterThanOrEqual(4);
+        // Slim rows (Snoozed, Earlier) are 30px lines by design.
+        const small = audit.smallTargets.filter(
+          (target) =>
+            target.anchor.includes('chat-dock-inbox__row-action') &&
+            !/^(snoozed|earlier)/.test(
+              target.name.replace(/^Actions for /, ''),
+            ),
+        );
+        expect(small).toEqual([]);
+      } finally {
+        await pg.close();
+      }
+    },
+  );
 
   test('hit-testing just outside a hovered row never lands on that row’s actions', async () => {
     const pg = await browser.newPage({
