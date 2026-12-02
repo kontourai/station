@@ -97,9 +97,10 @@ vi.mock('../terminalSessionStore', () => ({
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost', connectionId: 'direct-1' }),
 }));
+const phone = vi.hoisted(() => ({ on: false }));
 vi.mock('../../../hooks/useIsMobile', async (original) => ({
   ...(await original<typeof import('../../../hooks/useIsMobile')>()),
-  useIsMobile: () => false,
+  useIsMobile: () => phone.on,
 }));
 
 type ViewSessionLike = {
@@ -183,6 +184,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  phone.on = false;
   cleanup();
   activeChatsStore.removeChat('chat-a');
   chatDraftsStore.clear('chat-a');
@@ -619,6 +621,28 @@ test('a watch-only view of an exited shell offers no restart', async () => {
     'The shell has exited.',
   );
   expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+test('a read-only pane whose page already says how it ended shows no "shell has exited" card', async () => {
+  renderTerminal({ readOnly: true, quietEnd: true });
+  const { session } = await connectTerminal();
+  act(() => session.emit({ status: 'exited' }));
+  expect(screen.queryByText('The shell has exited.')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+test('a read-only pane on a phone shows no key bar, and a pane that can be typed into still does', async () => {
+  phone.on = true;
+  renderTerminal({ readOnly: true });
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(false);
+  cleanup();
+  view.props = [];
+  FakeSession.instances = [];
+  renderTerminal();
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(true);
 });
 
 // A watch-only pane dropped its session for reads as well as writes, so Add

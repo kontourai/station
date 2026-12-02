@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -457,6 +459,20 @@ test('an engine that installed but will not start says so and offers Check again
       /Station found Google Antigravity on Studio Mac, but it didn’t start/,
     ),
   ).toBeTruthy();
+  // The cause is the bold title; the remedy is the quiet body below it.
+  const notice = screen.getByRole('status', {
+    name: 'Installed but not starting',
+  });
+  expect(
+    within(notice).getByText(
+      'Station found Google Antigravity on Studio Mac, but it didn’t start when Station checked it.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(notice).getByText(
+      'Check again, or reinstall it from its install guide.',
+    ),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   expect(finished).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Install guide' }));
@@ -560,4 +576,77 @@ test('a program name outside the closed list never reaches the page', async () =
     ),
   ).toBeTruthy();
   expect(document.body.textContent).not.toContain('ghp_');
+});
+
+test('a folded heading is the caption’s size and colour', async () => {
+  serve({ completedTerminal: true });
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      installNeeded={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  const toggle = await screen.findByRole('button', {
+    name: 'What the installer printed',
+  });
+  // The class carries the caption's size and colour (EngineInstallTerminal.css).
+  expect(toggle.className).toContain('engine-install-output__toggle');
+  const css = readFileSync(
+    join(
+      import.meta.dirname,
+      '../components/engine-install/EngineInstallTerminal.css',
+    ),
+    'utf8',
+  );
+  expect(css).toMatch(
+    /\.engine-install-output__toggle\s*\{[^}]*font-size:\s*var\(--k-text-sm\);[^}]*color:\s*var\(--text-secondary\);/,
+  );
+});
+
+test('folded output that was not kept offers no toggle, only the line that says so', async () => {
+  serve({ completedTerminal: true, output: 'unavailable' });
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      installNeeded={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  expect(
+    await screen.findByText('Station didn’t keep what the installer printed.'),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'What the installer printed' }),
+  ).toBeNull();
+  expect(screen.queryByTestId('terminal')).toBeNull();
+});
+
+test('folded output that was cut off says so only while the section is open', async () => {
+  serve({ completedTerminal: true, output: 'truncated' });
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      installNeeded={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  const toggle = await screen.findByRole('button', {
+    name: 'What the installer printed',
+  });
+  expect(screen.queryByText('Earlier output wasn’t kept.')).toBeNull();
+  fireEvent.click(toggle);
+  expect(await screen.findByText('Earlier output wasn’t kept.')).toBeTruthy();
+  expect(screen.getByTestId('terminal')).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(screen.queryByText('Earlier output wasn’t kept.')).toBeNull();
+});
+
+test('the installer pane asks for a quiet end, so no "shell has exited" card sits over its output', async () => {
+  serve({ existingTerminal: true });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  const props = JSON.parse(
+    (await screen.findByTestId('terminal')).getAttribute('data-props') ?? '{}',
+  );
+  expect(props).toMatchObject({ readOnly: true, quietEnd: true });
 });

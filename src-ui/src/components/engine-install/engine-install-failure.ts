@@ -59,14 +59,14 @@ export function describeInstallFailure({
     case 'permissions':
       return {
         title: `${lead}: the installer couldn’t write to its install folder`,
-        body: `Station leaves folder permissions alone. Install into a folder this account owns (for npm, set its prefix), then try again.`,
+        body: `The account Station runs as on ${hostName} can’t write there. Install into a folder that account owns (for npm, set its prefix), then try again.`,
       };
     case 'script-blocked':
       return {
         title: failure.tool
           ? `${lead}: PowerShell on ${hostName} won’t run ${failure.tool}’s script`
           : `${lead}: PowerShell on ${hostName} won’t run a script the installer needs`,
-        body: `Windows on ${hostName} blocks PowerShell scripts, and Station leaves that alone. Use the install guide, or choose another engine.`,
+        body: `Windows on ${hostName} is set to block PowerShell scripts, and Station leaves that setting alone. Use the install guide, or choose another engine.`,
         installGuide: true,
       };
     case 'stopped':

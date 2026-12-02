@@ -372,8 +372,10 @@ function InstalledButFailing({
         role="status"
         icon={<WarningGlyph />}
         ariaLabel="Installed but not starting"
-        title={`Station found ${engineName} on ${hostName}, but it didn’t start when Station checked it. Check again, or reinstall it from its install guide.`}
-      />
+        title={`Station found ${engineName} on ${hostName}, but it didn’t start when Station checked it.`}
+      >
+        Check again, or reinstall it from its install guide.
+      </PageCallout>
       <ActionRow
         overflowLabel="More install options"
         primary={
@@ -421,9 +423,16 @@ function InstallerOutput({
     exitCode === null || exitCode === 0
       ? label
       : `${label} · exit code ${exitCode}`;
+  const notDirect = 'Station didn’t keep what the installer printed.';
+  if (collapsed && output === 'unavailable')
+    return (
+      <div className="engine-install-output">
+        <p className="editor-help">{notDirect}</p>
+      </div>
+    );
   const notice =
     output === 'unavailable'
-      ? 'Station didn’t keep what the installer printed.'
+      ? notDirect
       : output === 'truncated'
         ? 'Earlier output wasn’t kept.'
         : null;
@@ -431,6 +440,7 @@ function InstallerOutput({
     <div className="engine-install-output">
       {collapsed ? (
         <DisclosureToggle
+          className="engine-install-output__toggle"
           expanded={open}
           onToggle={() => setOpen((value) => !value)}
           controls="engine-install-output-pane"
@@ -440,7 +450,10 @@ function InstallerOutput({
       ) : (
         <p className="editor-help">{heading}</p>
       )}
-      {notice ? <p className="editor-help">{notice}</p> : null}
+      {/* Folded, the notice describes the pane, so it shows with the pane. */}
+      {notice && (!collapsed || open) ? (
+        <p className="editor-help">{notice}</p>
+      ) : null}
       {open && output !== 'unavailable' ? (
         <div
           className="engine-sign-in__terminal"
@@ -456,6 +469,7 @@ function InstallerOutput({
             workingDir="~"
             attachOnly
             readOnly
+            quietEnd
             isActive
           />
         </div>

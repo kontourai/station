@@ -41,7 +41,7 @@ describe('describeInstallFailure', () => {
       'Codex wasn’t installed: the installer couldn’t write to its install folder',
     );
     expect(permissions.body).toBe(
-      'Station leaves folder permissions alone. Install into a folder this account owns (for npm, set its prefix), then try again.',
+      'The account Station runs as on Studio Mac can’t write there. Install into a folder that account owns (for npm, set its prefix), then try again.',
     );
     // Nothing here tells a person to loosen a system folder.
     expect(permissions.body).not.toMatch(/write access|chmod|sudo|chown/i);
@@ -53,7 +53,9 @@ describe('describeInstallFailure', () => {
       'Codex wasn’t installed: PowerShell on Studio Mac won’t run npm’s script',
     );
     expect(blocked.installGuide).toBe(true);
-    expect(blocked.body).toContain('Station leaves that alone');
+    expect(blocked.body).toBe(
+      'Windows on Studio Mac is set to block PowerShell scripts, and Station leaves that setting alone. Use the install guide, or choose another engine.',
+    );
     expect(blocked.body).not.toMatch(/Set-ExecutionPolicy|Bypass/i);
     expect(words({ kind: 'script-blocked', exitCode: 1 }).title).toContain(
       'won’t run a script the installer needs',

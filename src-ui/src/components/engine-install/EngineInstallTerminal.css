@@ -9,3 +9,10 @@
 .engine-install-failure > .editor-help {
   margin: 0;
 }
+
+/* The folded heading is the same label as the failure caption: same size,
+   same colour. */
+.engine-install-output__toggle {
+  font-size: var(--k-text-sm);
+  color: var(--text-secondary);
+}
