@@ -1,0 +1,9 @@
+{
+  "revision": "825ffb3cf25bf220a10665650a281499403b42b2",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Read the passage linking the API reference's terminal socket operator transport section: my api.md edit added one sentence under the usage-telemetry config route and did not touch the terminal socket section, so the link and claim hold.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the passages linking the API reference (the S3 sources section and the call-Station row): the api.md edit is one sentence in the usage-telemetry config section, so neither link target nor the row's claim changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}
