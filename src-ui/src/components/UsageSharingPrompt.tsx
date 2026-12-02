@@ -62,11 +62,12 @@ interface CardDestination {
  * The host could not put an earlier sharing choice back, so it sends nothing
  * until that is done (`telemetry_consent_recovery_pending`).
  */
+const SHARING_RECOVERY_PENDING_WORDS =
+  'Your sharing choice could not be saved or fully undone, so Station sends nothing until it is undone. Try again, or restart Station.';
+
 class SharingRecoveryPendingError extends Error {
   constructor() {
-    super(
-      'Your sharing choice could not be saved or fully undone, so Station sends nothing until it is undone. Try again, or restart Station.',
-    );
+    super(SHARING_RECOVERY_PENDING_WORDS);
     this.name = 'SharingRecoveryPendingError';
   }
 }
@@ -473,7 +474,7 @@ export function UsageSharingPrompt({
             ? 'These choices were not on screen, so nothing was saved. Scroll to them and try again.'
             : save.isError
               ? save.error instanceof SharingRecoveryPendingError
-                ? save.error.message
+                ? SHARING_RECOVERY_PENDING_WORDS
                 : card && bundled
                   ? 'Your sharing choice could not be saved, and nothing was changed. Try again.'
                   : 'Your sharing choice could not be saved. Try again.'
