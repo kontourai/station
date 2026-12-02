@@ -1085,8 +1085,8 @@ test.describe('Connections CRUD', () => {
     const back = page.getByRole('button', { name: '← Back to list' });
     await expect(back).toBeFocused();
     await page.goBack();
-    // A link row outside a split pane hands no opener to return focus to, so
-    // only the way back is asserted for it.
+    // The row's own focus return is the `test.fixme` below; this journey keeps
+    // the way back and the Add chain, which do run.
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(row).toBeVisible();
 
@@ -1120,6 +1120,33 @@ test.describe('Connections CRUD', () => {
     await expect(
       page.getByRole('link', { name: /Local Ollama/ }),
     ).toBeVisible();
+  });
+
+  // The Providers list used to be a split pane that returned focus to the row
+  // it opened. Since 2.11 the overview is a flow page and its rows are links
+  // that no longer hand an opener to the frame's return-focus handoff
+  // (`SplitPaneReturnFocusProvider`, which only the frame's Add action feeds),
+  // and the overview remounts on Back, so the old row element is gone. The
+  // Automations list (5.14) has no focus return after Back either, so there is
+  // no flow-page mechanism to reuse: restoring it needs shared work (remember
+  // the opened row's id across the overview's remount and refocus its link).
+  // Tracked with #5818. This is the assertion that mechanism must satisfy.
+  test.fixme('Back from a provider returns focus to its row on the overview (flow-page focus return, #5818)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installVisualViewportFixture(page);
+    await page.goto('/customize/providers');
+
+    const row = page.getByRole('link', { name: /Local Ollama/ });
+    await row.focus();
+    await row.press('Enter');
+    await expect(
+      page.getByRole('button', { name: '← Back to list' }),
+    ).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/customize\/providers$/);
+    await expect(row).toBeFocused();
   });
 
   test('keeps the catalog behind explicit Add and checks a detected provider in one pane', async ({
