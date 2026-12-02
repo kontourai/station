@@ -68,6 +68,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
+  'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
 ]);
 
