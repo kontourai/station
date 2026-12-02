@@ -1492,7 +1492,7 @@ built-in descriptor with that binding's delegation arguments; every other
 credential callback is still refused (ADR 0013, narrowed by the
 [engine credential provider decision](../decisions/engine-credential-provider.md)).
 
-An engine installer (Claude Code, Codex and the built-in recipes) is a
+An engine installer (the built-in recipes, Claude Code and Codex) is a
 reviewed command run on the host as the account Station runs as. Only the
 Station operator can start, watch or stop one, from the host's own browser or
 from one of the operator's own paired devices; an agent, an internal caller, an
@@ -1501,7 +1501,7 @@ the credential each request carries, not who is at the keyboard, so a program
 that holds the operator's credential can do the same. The terminal it runs in
 lives under the reserved `.engine-install` scope, where `operate` is denied at
 the session service, so a client can read what the installer prints but not
-type into it. The Claude Code and Codex installers start with a replacement
+type into it. Every installer starts with a replacement
 environment (an allow-list per operating system, an empty npm user and global
 config, the public registry and only the person's npm `prefix` carried over),
 so Station's keys and the tokens in the operator's shell never reach them. The

@@ -23,11 +23,16 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    says why above the terminal: a missing `npm` or Node.js, another program
    the installer could not find (named only when it is on a short list of
    known programs, since the text is the installer's own), no network, no
-   permission to write to its install folder, or, for output it does not
-   recognise, "the installer stopped (exit N)". Only whole lines are read, and
-   npm's own warnings are set aside when it printed an error. The next steps are **Try again**, **Get Node.js** (for a missing
-   `npm` or Node.js) and **Choose another engine**, and the terminal keeps the
-   raw output. The cause comes from the install-terminal read's `failure`
+   permission to write to its install folder, Windows blocking a PowerShell
+   script the installer needs, or, for output it does not recognise, "the
+   installer stopped (exit N)". Only whole lines are read, and npm's own
+   warnings are set aside when it printed an error. The next steps are
+   **Try again**, **Get Node.js** (for a missing `npm` or Node.js) and
+   **Choose another engine**; for a blocked script they are **Install guide**,
+   **Choose another engine** and, under the menu, **Try again**, since Station
+   leaves the Windows setting alone. The terminal keeps the raw output, and says
+   when earlier output was not kept. After a good install the output stays on
+   the page, folded, and read only. The cause comes from the install-terminal read's `failure`
    field (`EngineInstallFailure`); a host that does not send it keeps the plain
    "Installation ended" line.
 2. Choose **Connect**. If sign-in is required, open the sign-in panel and use
@@ -50,10 +55,12 @@ Closing setup leaves the chat intact. Only the Station operator can start, watch
 permission to run and view terminals; that notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
-paths. The Claude Code and Codex installers start with a clean environment, so
-they don’t see Station’s keys or the tokens in your shell. They still run as the
-account Station runs as, with that account’s access to your files. Installer requests are
-serialized per engine, carry a durable operation id in the terminal record,
+paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+keys or the tokens in your shell, and npm reads empty user and global config
+with the public registry; only your npm `prefix` carries over. An installer
+still runs as the account Station runs as, with that account’s access to your
+files. Installer requests are serialized per engine, and npm installs run one at a
+time across engines, carry a durable operation id in the terminal record,
 and reuse that record after a lost response. Stop names the exact attempt.
 The terminal host enforces a 15-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer

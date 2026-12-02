@@ -7,7 +7,7 @@ operation id and finite lifetime. They run under the reserved `.engine-install`
 scope. Anyone may be allowed to watch one, but `TerminalSessions` denies
 `operate` for that scope at the service seam, so no client can type into an
 installer, and only the Station operator in person is admitted to attach.
-Claude Code and Codex installers start with a replacement environment
+Every installer starts with a replacement environment
 (`ShellLaunch.environment: 'replace'`) built from a per-system allow-list, at
 both the in-process and the supervised shell host. Protocol 1.4 adds
 workload-host capability negotiation and deadline enforcement while the core is

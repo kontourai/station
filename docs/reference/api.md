@@ -3551,8 +3551,8 @@ cannot perform them, and launch repair requires command authority.
 
 Installation uses only Station’s own reviewed recipes (built-in engines, Claude
 Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
-without that capability refuses before launch. Installers for Claude Code and
-Codex run one npm install at a time and start with a clean environment. These routes have their own owner/permission refusals; they do not
+without that capability refuses before launch. Every installer starts with a clean
+environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
 [SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,
