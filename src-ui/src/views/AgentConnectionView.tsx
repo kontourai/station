@@ -28,6 +28,7 @@ import {
   useEngineConnectionsQuery,
   useImportAppHomeSnapshotMutation,
   useImportCredentialProfileSnapshotMutation,
+  useModelConnectionsQuery,
   useReconnectACPConnectionMutation,
   useSaveAgentConnectionMutation,
   useSetCredentialProfileEnrollmentMutation,
@@ -35,16 +36,10 @@ import {
   useSkillsQuery,
   useSmokeAgentConnectionMutation,
   useTestAgentConnectionMutation,
+  useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
@@ -62,6 +57,7 @@ import {
   managedEnvironmentLocked,
 } from '../components/ManagedEngineNotice';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { StatusPill } from '../components/StatusPill';
 import {
   describeReadFailure,
   Empty,
@@ -98,9 +94,10 @@ import {
 } from './connections-hub/connection-health';
 import { EngineAccountOverview } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
-import { EngineProxySettings } from './EngineProxySettings';
+import { EngineRunsThrough } from './engines/EngineRunsThrough';
+import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
-import { blockingPrerequisite } from './provider-settings/providerCatalog';
+import type { ProviderConnection } from './provider-settings/types';
 import './PluginManagementView.css';
 import './page-layout.css';
 import './editor-layout.css';
@@ -349,6 +346,38 @@ export function AgentConnectionView({
     ? (acpBridgeConnections.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
+  const updateAcp = useUpdateACPConnectionMutation();
+  /**
+   * Saves the form. An ACP engine's Enabled switch belongs to the ACP
+   * settings owner: the generic connection save refuses to change it on a
+   * registered engine ("already bound to a different runtime"). So the switch
+   * is changed there first, the answer's effective switch is checked against
+   * what was asked, and only then are the other settings saved.
+   */
+  function saveForm() {
+    if (!form) return;
+    const wanted = form.enabled;
+    if (selectedAcpConnection && runtime && wanted !== runtime.enabled) {
+      updateAcp.mutate(
+        { id: form.id, updates: { enabled: wanted } },
+        {
+          onSuccess: (updated) => {
+            if (updated?.enabled !== wanted) {
+              setError(
+                `Station could not turn ${form.name} ${wanted ? 'on' : 'off'}. It is still ${updated?.enabled === false ? 'off' : 'on'}.`,
+              );
+              return;
+            }
+            saveMutation.mutate({ connection: form, isNew: false });
+          },
+          onError: (mutationError: Error) =>
+            setError(describeStationFailure(mutationError).body),
+        },
+      );
+      return;
+    }
+    saveMutation.mutate({ connection: form, isNew: false });
+  }
   // #4520: what the machine's managed policy says about each engine row.
   const managedStateFor = useManagedEngineStateFor();
   const selectedManagedState = form ? managedStateFor(form) : null;
@@ -427,21 +456,26 @@ export function AgentConnectionView({
         policyDisallowed: selectedManagedState?.disallowed === true,
       })
     : null;
+  // The word and tone the Engines list shows for this engine, so the page's
+  // status and the engine's row cannot disagree.
+  const { data: providerList = [] } = useModelConnectionsQuery();
+  const pageStatus = form
+    ? describeEngine(
+        form,
+        providerList as ProviderConnection[],
+        selectedManagedState?.disallowed === true,
+      ).status
+    : null;
+  // "Retry check" repairs a check that failed. A ready engine is checked with
+  // Check connection and an off one by the sign-in panel's own Check again, so
+  // each engine is offered one check, not two; a policy refusal has no repair.
+  const offersRetryCheck =
+    health !== null &&
+    health.verdict !== 'ready' &&
+    health.verdict !== 'off' &&
+    !selectedManagedState?.disallowed;
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const devicePresentation = useDevicePresentation();
-  // The SAME derivation the presentation used, not a second copy of it.
-  const blocker = form ? blockingPrerequisite(form.prerequisites) : undefined;
-  /*
-   * Each step is a fact, not a decoration. "Choose" is complete because this
-   * page only ever shows an engine that has been added. "Connect" is complete
-   * when nothing required is still unmet -- Station can launch it. "Ready" is
-   * the connection verdict, the same one the Status tile and the row read.
-   */
-  const engineSetupSteps = [
-    { label: 'Choose', complete: true },
-    { label: 'Connect', complete: !blocker },
-    { label: 'Ready', complete: health?.verdict === 'ready' },
-  ];
   const visibleModels = runtimeCatalogVisibleModels(form);
   const reportedModelCount = visibleModels.length;
   // Off and nothing listed: the list is empty because Station did not ask.
@@ -484,6 +518,13 @@ export function AgentConnectionView({
         <div className="editor-layout">
           <DetailHeader
             title={form.name}
+            titleAccessory={
+              pageStatus && (
+                <StatusPill tone={pageStatus.tone}>
+                  {pageStatus.label}
+                </StatusPill>
+              )
+            }
             icon={
               <BrandIcon
                 name={form.name}
@@ -501,20 +542,18 @@ export function AgentConnectionView({
             {/* Retry check is the repair for a failed check. A Ready engine
                 is checked with Check connection below, so it gets one
                 check action, not two; a policy refusal has no repair. */}
-            {selectedAcpConnectionId &&
-              health?.verdict !== 'ready' &&
-              !selectedManagedState?.disallowed && (
-                <button
-                  type="button"
-                  className="editor-btn"
-                  disabled={reconnectMutation.isPending}
-                  onClick={() =>
-                    reconnectMutation.mutate(selectedAcpConnectionId)
-                  }
-                >
-                  {reconnectMutation.isPending ? 'Checking…' : 'Retry check'}
-                </button>
-              )}
+            {offersRetryCheck && selectedAcpConnectionId && (
+              <button
+                type="button"
+                className="editor-btn"
+                disabled={reconnectMutation.isPending}
+                onClick={() =>
+                  reconnectMutation.mutate(selectedAcpConnectionId)
+                }
+              >
+                {reconnectMutation.isPending ? 'Checking…' : 'Retry check'}
+              </button>
+            )}
             {selectedAcpConnection &&
               selectedAcpConnection.source !== 'plugin' &&
               !selectedManagedState?.pin?.locked && (
@@ -532,49 +571,7 @@ export function AgentConnectionView({
               )}
           </DetailHeader>
           <div className="agent-editor__section">
-            {/*
-             * Three static spans used to sit here with the first hardcoded
-             * complete, so the rail read "Choose" forever and a fully working
-             * engine displayed exactly what a broken one did. Each step is now
-             * the fact it names. The sibling model-connection form fixed the
-             * identical markup under RT-18; this is that fix, applied to the
-             * page it was never applied to.
-             */}
-            <nav
-              className="provider-detail__progress"
-              aria-label="Engine setup"
-            >
-              {engineSetupSteps.map((step, index) => (
-                <Fragment key={step.label}>
-                  {index > 0 && <span aria-hidden="true">→</span>}
-                  <span
-                    className={`provider-detail__progress-step${
-                      step.complete
-                        ? ' provider-detail__progress-step--complete'
-                        : ''
-                    }`}
-                    // Announced, not left to a colour and a private class
-                    // name. Exactly one step carries it: the first incomplete.
-                    aria-current={
-                      !step.complete &&
-                      engineSetupSteps
-                        .slice(0, index)
-                        .every((earlier) => earlier.complete)
-                        ? 'step'
-                        : undefined
-                    }
-                  >
-                    {step.label}
-                  </span>
-                </Fragment>
-              ))}
-            </nav>
-
             <div className="provider-detail__summary" aria-live="polite">
-              <div>
-                <span className="provider-detail__summary-label">Status</span>
-                <strong>{health?.label}</strong>
-              </div>
               <div>
                 <span className="provider-detail__summary-label">Models</span>
                 <strong>
@@ -598,13 +595,19 @@ export function AgentConnectionView({
 
             <ManagedEngineNotice state={selectedManagedState} />
             {(form.type === 'claude' || form.type === 'codex') && (
-              <EngineProxySettings
+              <EngineRunsThrough
                 managedLocked={managedEnvironmentLocked(selectedManagedState)}
                 connection={form}
-                onChange={(config) => setField('config', config)}
-                onManageModels={() =>
-                  onNavigate({ type: 'connections-models' })
+                engineName={form.name}
+                engine={form.type}
+                savedProxyId={
+                  typeof runtime?.config.proxyConnectionId === 'string'
+                    ? runtime.config.proxyConnectionId
+                    : ''
                 }
+                saving={saveMutation.isPending}
+                onChange={(config) => setField('config', config)}
+                onSave={saveForm}
               />
             )}
             {!form.config.proxyConnectionId &&
@@ -630,6 +633,7 @@ export function AgentConnectionView({
                 // A turned-off engine's page runs nothing and starts no
                 // sign-in; its "Check again" runs the check.
                 engineOn={engineOn}
+                repairedByPage={offersRetryCheck}
                 onSignedIn={() =>
                   reconnectMutation.mutate(selectedAcpConnectionId)
                 }
@@ -661,6 +665,7 @@ export function AgentConnectionView({
             {/* #4520: a policy-disallowed engine is explained by the managed
                 notice; "turn this on" would offer a fix the policy refuses. */}
             {health?.verdict !== 'ready' &&
+              health?.verdict !== 'off' &&
               !selectedManagedState?.disallowed && (
                 <ConnectionReadinessNotice
                   readiness={health?.label ?? ''}
@@ -1072,12 +1077,16 @@ export function AgentConnectionView({
                 <button
                   type="button"
                   className="editor-btn"
-                  onClick={() =>
-                    saveMutation.mutate({ connection: form, isNew: false })
+                  onClick={saveForm}
+                  disabled={
+                    saveMutation.isPending ||
+                    updateAcp.isPending ||
+                    resetMutation.isPending
                   }
-                  disabled={saveMutation.isPending || resetMutation.isPending}
                 >
-                  {saveMutation.isPending ? 'Saving…' : 'Save'}
+                  {saveMutation.isPending || updateAcp.isPending
+                    ? 'Saving…'
+                    : 'Save'}
                 </button>
                 <button
                   type="button"

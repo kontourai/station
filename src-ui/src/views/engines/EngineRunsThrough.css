@@ -1,0 +1,53 @@
+/* The card the page's other sections share (the Providers page's panel). */
+.engine-runs-through {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  min-width: 0;
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.engine-runs-through__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.engine-runs-through__description {
+  color: var(--k-text-muted);
+  font-weight: 400;
+}
+
+/* The two selects and Save share a row and wrap whole when it is narrow. */
+.engine-runs-through__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+}
+.engine-runs-through__controls > :is(div, label) {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.engine-runs-through__note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* A link on its own line owns its 44px of height; its width stays the words'. */
+.engine-runs-through__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-sm);
+}

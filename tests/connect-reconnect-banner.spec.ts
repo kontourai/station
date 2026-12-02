@@ -1503,7 +1503,7 @@ test.describe('compatibility-aware reconnect', () => {
               account.getByText('This Station · this engine · all accounts'),
             ).toBeVisible();
             await page
-              .getByRole('button', {
+              .getByRole('link', {
                 name: 'Manage proxies in Providers',
                 exact: true,
               })

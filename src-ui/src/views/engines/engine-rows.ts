@@ -243,6 +243,22 @@ function savedEngineRow(
 }
 
 /**
+ * One added engine as the Engines page lists it: its group, the status the row
+ * and the engine's own page both show, and what it runs through. The engine's
+ * page reads this too, so its status can never differ from its row.
+ */
+export function describeEngine(
+  connection: AgentConnectionView,
+  providers: readonly ProviderConnection[],
+  policyDisallowed = false,
+): EngineRowModel {
+  const health = deriveConnectionHealth(engineHealthInput(connection), {
+    policyDisallowed,
+  });
+  return savedEngineRow(connection, health, providers);
+}
+
+/**
  * Every row of the Engines page, grouped. Engines Station has added are placed
  * by their derived health; engines it only found on the computer are
  * suggestions until the person adds them.
@@ -267,10 +283,7 @@ export function buildEngineRows({
   const rows: EngineRowModel[] = [];
   for (const connection of connections) {
     if (connection.setup?.state === 'available') continue;
-    const health = deriveConnectionHealth(engineHealthInput(connection), {
-      policyDisallowed: isDisallowed(connection),
-    });
-    const row = savedEngineRow(connection, health, providers);
+    const row = describeEngine(connection, providers, isDisallowed(connection));
     if (row.attention && row.attention.retry === null)
       row.attention.retry = isAcp(connection) ? 'acp' : 'connection';
     rows.push(row);

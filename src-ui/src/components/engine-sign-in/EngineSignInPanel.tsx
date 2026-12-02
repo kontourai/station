@@ -245,6 +245,7 @@ export function EngineSignInPanel({
   connectionId,
   onSignedIn,
   engineOn = true,
+  repairedByPage = false,
 }: {
   connectionId: string;
   /** After a sign-in finishes, e.g. to check the engine again. */
@@ -256,6 +257,11 @@ export function EngineSignInPanel({
    * person's "Check again" runs it.
    */
   engineOn?: boolean;
+  /**
+   * The page already offers the check that repairs this engine ("Retry
+   * check"), so this panel does not offer a second one beside it.
+   */
+  repairedByPage?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   if (!scope) return null;
@@ -266,6 +272,7 @@ export function EngineSignInPanel({
       scope={scope}
       onSignedIn={onSignedIn}
       engineOn={engineOn}
+      repairedByPage={repairedByPage}
     />
   );
 }
@@ -275,11 +282,13 @@ function ScopedEngineSignInPanel({
   scope,
   onSignedIn,
   engineOn,
+  repairedByPage,
 }: {
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onSignedIn?: () => void;
   engineOn: boolean;
+  repairedByPage: boolean;
 }) {
   const presentation = useDevicePresentation();
   const { navigate } = useNavigationActions();
@@ -383,13 +392,15 @@ function ScopedEngineSignInPanel({
         <strong data-state={data.status.state}>
           {STATE_LABEL[data.status.state]}
         </strong>
-        <Button
-          size="sm"
-          pending={check.isPending}
-          onClick={() => check.mutate()}
-        >
-          Check again
-        </Button>
+        {!repairedByPage && (
+          <Button
+            size="sm"
+            pending={check.isPending}
+            onClick={() => check.mutate()}
+          >
+            Check again
+          </Button>
+        )}
       </div>
       <small>{statusDetail(data, !engineOn)}</small>
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
@@ -495,8 +506,8 @@ function ScopedEngineSignInPanel({
       )}
       {data.methodsError && (
         <small role="alert">
-          {data.engineName} did not list its sign-in options:{' '}
-          {data.methodsError}
+          {data.engineName} didn't list its sign-in options. Choose Check again
+          to ask once more.
         </small>
       )}
       {methods.length === 0 && data.signInHint && (

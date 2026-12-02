@@ -130,6 +130,11 @@ function museMissingBinaryConnection() {
   };
 }
 let connectionQueryData: unknown = null;
+/** What the accounts read answers; null is no accounts. */
+let accountsFixture: unknown = null;
+const updateAcp = vi.fn();
+/** What the ACP settings owner answers to a change; the effective switch. */
+let updateAcpAnswer: unknown = null;
 /** Each engine-record read the view asked for, and whether it was enabled. */
 let connectionReads: [unknown, boolean | undefined][] = [];
 let appHomeProfileQueryData: unknown = null;
@@ -241,6 +246,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useUpdateACPConnectionMutation: () => ({
     mutateAsync: vi.fn(),
+    mutate: (
+      variables: unknown,
+      options?: { onSuccess?: (data: unknown) => void },
+    ) => {
+      updateAcp(variables);
+      options?.onSuccess?.(updateAcpAnswer);
+    },
     isPending: false,
   }),
   useCheckACPConnectionMutation: () => ({
@@ -468,6 +480,8 @@ describe('AgentConnectionView', () => {
               allowed: { signIn: true, terminal: false },
             },
           });
+        if (path.endsWith('/accounts') && accountsFixture)
+          return reply({ success: true, data: accountsFixture });
         if (path.endsWith('/accounts'))
           return reply({
             success: true,
@@ -521,6 +535,9 @@ describe('AgentConnectionView', () => {
     reconnectMutate.mockReset();
     reconnectMutationError = null;
     connectionQueryData = null;
+    accountsFixture = null;
+    updateAcp.mockReset();
+    updateAcpAnswer = null;
     appHomeProfileQueryData = null;
     credentialRecoveryQueryData = null;
     credentialRecoveryQueryError = null;
@@ -1301,39 +1318,27 @@ describe('AgentConnectionView', () => {
   });
 
   /*
-   * The rail used to be three static spans with the first hardcoded complete,
-   * so it rendered identically for a working engine and a broken one. These
-   * two cases differ ONLY in the engine's state, so they fail if the rail goes
-   * back to being decoration.
+   * An existing engine's page has no setup wizard (Choose, Connect, Ready):
+   * its state is one pill beside its name, the one its row on the Engines page
+   * shows. These two cases differ only in the engine's state.
    */
-  test('the setup rail stops at Connect while a prerequisite blocks the engine', async () => {
+  test('a blocked engine says so in one pill beside its name, with no setup steps', async () => {
     connectionQueryData = museMissingBinaryConnection();
 
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    const steps = [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ];
-    expect(steps.map((step) => step.textContent)).toEqual([
-      'Choose',
-      'Connect',
-      'Ready',
-    ]);
-    const complete = steps.map((step) =>
-      step.classList.contains('provider-detail__progress-step--complete'),
-    );
-    expect(complete).toEqual([true, false, false]);
-    // Exactly one step is announced as current, and it is the first incomplete.
-    const current = steps.filter(
-      (step) => step.getAttribute('aria-current') === 'step',
-    );
-    expect(current).toHaveLength(1);
-    expect(current[0]?.textContent).toBe('Connect');
+    expect(
+      screen.queryByRole('navigation', { name: 'Engine setup' }),
+    ).toBeNull();
+    expect(container.querySelector('.provider-detail__progress')).toBeNull();
+    const pills = container.querySelectorAll('.detail-header .status-pill');
+    expect(pills).toHaveLength(1);
+    expect(pills[0].textContent).toBe('Setup required');
   });
 
-  test('a ready engine completes every step and announces none as current', async () => {
+  test('a ready engine with no sign-in check is not called signed in', async () => {
     connectionQueryData = {
       ...museMissingBinaryConnection(),
       status: 'ready',
@@ -1353,17 +1358,9 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    const steps = [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ];
     expect(
-      steps.map((step) =>
-        step.classList.contains('provider-detail__progress-step--complete'),
-      ),
-    ).toEqual([true, true, true]);
-    expect(
-      steps.filter((step) => step.getAttribute('aria-current') === 'step'),
-    ).toHaveLength(0);
+      container.querySelector('.detail-header .status-pill')?.textContent,
+    ).toBe('Not checked');
   });
 
   // #3162: the public registry's listings are their own group, never mixed
@@ -2029,6 +2026,164 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
   });
 
+  describe('the ACP Enabled switch', () => {
+    const opencode = () => ({
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: { engineId: 'acp' },
+      setup: { state: 'ready', detected: true, configured: true },
+    });
+
+    async function open() {
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+    }
+
+    async function turnOff() {
+      await open();
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    }
+
+    test('turning a registered engine off is saved through the ACP settings owner, then the rest is saved', async () => {
+      updateAcpAnswer = { ...opencode(), enabled: false };
+      await turnOff();
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false },
+      });
+      expect(save).toHaveBeenCalledWith({
+        connection: expect.objectContaining({ id: 'opencode', enabled: false }),
+        isNew: false,
+      });
+    });
+
+    test('an answer that is still on is reported, and the generic save is not made', async () => {
+      updateAcpAnswer = opencode();
+      await turnOff();
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(save).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(
+          'Station could not turn OpenCode off. It is still on.',
+        ),
+      ).toBeTruthy();
+    });
+
+    test('a change that leaves the switch alone never calls the ACP settings owner', async () => {
+      await open();
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My OpenCode' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).not.toHaveBeenCalled();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Runs through', () => {
+    const claude = () => ({
+      id: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      name: 'Claude Code',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    });
+
+    async function open() {
+      connectionQueryData = claude();
+      agentConnections = [claude()];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'personal',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      credentialRecoveryQueryData = {
+        profiles: [],
+        group: { profileRefs: [], enrolledProfileRefs: [] },
+        policy: { automatic: false },
+        application: { capability: 'restart_resume' },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      return await screen.findByRole('region', { name: /^Runs through/ });
+    }
+
+    test('says that a change affects every chat on the engine, before anything is changed', async () => {
+      const panel = await open();
+      expect(
+        within(panel).getByText(
+          'Changing this affects every Claude Code chat on this Station, including ones already open.',
+        ),
+      ).toBeTruthy();
+      // Nothing to save until something changes here.
+      expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+
+    test('choosing another account asks first, then applies that account', async () => {
+      const panel = await open();
+      fireEvent.change(
+        await within(panel).findByRole('combobox', { name: 'Account' }),
+        { target: { value: 'work' } },
+      );
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+      expect(screen.getByText('Switch to this account')).toBeTruthy();
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+      expect(applyMutate).toHaveBeenCalledWith(
+        { id: 'claude', ref: 'work', confirmed: true },
+        expect.anything(),
+      );
+    });
+
+    test('names the way back to Providers as a link, not a button', async () => {
+      const panel = await open();
+      const link = within(panel).getByRole('link', {
+        name: 'Manage proxies in Providers',
+      });
+      expect(link.getAttribute('href')).toBe('/customize/providers');
+      expect(
+        within(panel).queryByRole('button', {
+          name: 'Manage proxies in Providers',
+        }),
+      ).toBeNull();
+    });
+  });
+
   test('selecting a different engine re-seeds the form even after an edit', async () => {
     connectionQueryData = museMissingBinaryConnection();
 
@@ -2692,14 +2847,9 @@ describe('AgentConnectionView', () => {
     },
   );
 
-  /** The detail's Status tile and Ready step. */
+  /** The pill beside the engine's name. */
   const detailStatus = (container: HTMLElement) => ({
-    tile: [...container.querySelectorAll('.provider-detail__summary > div')]
-      .find((tile) => tile.textContent?.startsWith('Status'))
-      ?.querySelector('strong')?.textContent,
-    readyStep: [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ].find((step) => step.textContent === 'Ready'),
+    tile: container.querySelector('.detail-header .status-pill')?.textContent,
   });
 
   // The detail read the resolver directly, which put "Ready" on a degraded
@@ -2722,11 +2872,7 @@ describe('AgentConnectionView', () => {
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
-    const { tile, readyStep } = detailStatus(container);
-    expect(tile).toBe('Limited');
-    expect(
-      readyStep?.classList.contains('provider-detail__progress-step--complete'),
-    ).toBe(false);
+    expect(detailStatus(container).tile).toBe('Limited');
     expect(
       container.querySelector('.provider-detail__notice strong')?.textContent,
     ).toBe('Limited');
@@ -2862,7 +3008,7 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
     <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
   );
   expect(screen.getByRole('combobox', { name: 'Default model' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Connect through' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
   expect(
@@ -2872,7 +3018,12 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(
+    within(screen.getByRole('region', { name: /^Runs through/ })).getByRole(
+      'button',
+      { name: 'Save' },
+    ),
+  );
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       connection: expect.objectContaining({

@@ -36,7 +36,13 @@
   gap: 0.3rem;
   font-size: var(--k-text-sm);
 }
-.engine-account-overview input,
+/* A checkbox keeps its own size and sits beside its words, not above them. */
+.engine-account-overview label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.engine-account-overview input:not([type="checkbox"]),
 .engine-account-overview select {
   min-height: 44px;
   max-width: 100%;
@@ -47,7 +53,7 @@
   padding: 0.4rem 0.65rem;
   font: inherit;
 }
-.engine-account-overview input:focus-visible,
+.engine-account-overview input:not([type="checkbox"]):focus-visible,
 .engine-account-overview select:focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
