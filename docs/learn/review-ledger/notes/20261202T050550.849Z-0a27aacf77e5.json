@@ -1,0 +1,9 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Fix round 2 scoped the lookup mock to its own test. No citing page describes it.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Fix round 2 scoped the lookup mock to its own test. No citing page describes it.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}
