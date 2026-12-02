@@ -98,7 +98,10 @@ describe.skipIf(!chromiumAvailable)(
           if (!footer || !kept || !cancel)
             throw new Error('the sheet footer did not render');
           const f = footer.getBoundingClientRect();
-          const k = kept.getBoundingClientRect();
+          // The words, not the box: the footer stretches the box to the row's height.
+          const range = document.createRange();
+          range.selectNodeContents(kept);
+          const k = range.getBoundingClientRect();
           const c = cancel.getBoundingClientRect();
           return {
             keptMiddle: k.top + k.height / 2,
