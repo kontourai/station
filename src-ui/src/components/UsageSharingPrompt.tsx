@@ -47,8 +47,8 @@ interface CardDestination {
   choice: TelemetryTier;
   /** Detailed has a current acknowledgement here, so it sends Detailed. */
   confirmed: boolean;
-  /** It holds a receipt for the current anonymous-counts notice. */
-  hasNotice: boolean;
+  /** Anonymous counts may go there: a confirmed choice (an older host: a notice). */
+  mayCount: boolean;
 }
 
 /**
@@ -93,8 +93,8 @@ function usageSharingCardLede(state: {
     return differ
       ? 'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.'
       : 'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.';
-  const noNotice = !state.destinations.some(
-    (destination) => destination.hasNotice,
+  const noneMayCount = !state.destinations.some(
+    (destination) => destination.mayCount,
   );
   switch (state.choice) {
     case undefined:
@@ -102,7 +102,7 @@ function usageSharingCardLede(state: {
     case 'off':
       return `Station is set not to send usage.${tail}`;
     case 'lite':
-      return noNotice
+      return noneMayCount
         ? `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${tail}`
         : `Station is set to send anonymous usage counts.${tail}`;
     case 'full': {
@@ -114,10 +114,10 @@ function usageSharingCardLede(state: {
       );
       if (!waiting) return `Station is set to send detailed usage.${tail}`;
       if (!sending)
-        return noNotice
+        return noneMayCount
           ? `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${tail}`
           : `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${tail}`;
-      return waiting.hasNotice
+      return waiting.mayCount
         ? `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, so only anonymous usage counts are set to go there.${tail}`
         : `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, and nothing is sent there until you save a choice.${tail}`;
     }
@@ -193,7 +193,7 @@ export function UsageSharingPrompt({
         confirmed: state.tier === 'full',
         // A host that records confirmations sends on the strength of the
         // saved choice alone; an older one on the strength of the notice.
-        hasNotice:
+        mayCount:
           state.confirmationTier !== undefined ||
           (status.data?.bundledConsent !== true &&
             status.data?.liteNotices?.[id]?.inventoryRevision ===

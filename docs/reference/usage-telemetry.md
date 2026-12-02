@@ -15,13 +15,16 @@ send then rests on that confirmation for the saved choice. The
 and writes no choice, so until a choice is confirmed, here or in Settings →
 Privacy & sharing, anonymous counts stay paused, and the card says so.
 A start from a terminal prints how to confirm a choice; printing it confirms
-nothing. All the browser keeps is that the card was closed. The card is shown
+nothing. All the browser keeps is that the card was closed, and when. While the
+choice is unconfirmed, the card comes back once, on the first Home visit at least
+seven days later; closed again, it stays closed until the wording changes. The card is shown
 once on a new Station's Home, even when the notice was already printed to the
 log (the card is still shown), and on any other Home only while a choice is
-outstanding for the current wording. A direct action in the dialog that other
-surfaces open (the recovery gate) applies its named choice to both
-destinations; its initial keyboard focus goes to the selected radio, or the
-first radio when none is selected, applied after the launch dialog closes when
+outstanding for the current wording. No screen opens the two-action sharing
+dialog on this tree (Home's card replaced it); the component remains until it is
+removed, and a direct action in it applies its named choice to both
+destinations, with initial keyboard focus on the selected radio, or the first
+radio when none is selected, applied after the launch dialog closes when
 startup is still covering the app. Settings → Privacy & sharing uses the same
 labels:
 
@@ -65,7 +68,7 @@ its ten-second send interval, records nothing and does not enable daily counts:
 a daily count needs a confirmation receipt for the saved choice, which only a
 saved choice writes (Save choice, Settings, `station telemetry confirm`, or an
 explicit `STATION_TELEMETRY_TIER`).
-In the dialog that other surfaces open (the recovery gate), Lite is preselected
+In the two-action sharing dialog component (no screen opens it today), Lite is preselected
 and **Share anonymous counts** confirms it; choosing **Don't share** changes the
 button to **Turn off**, which saves Off. Detailed sharing has its own
 confirmation. **Not now**, close, Escape and backdrop dismissal defer the

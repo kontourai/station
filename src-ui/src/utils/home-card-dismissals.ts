@@ -14,6 +14,13 @@ import { isRecord } from './isRecord';
  */
 export type HomeCardId =
   | 'usage-sharing'
+  /**
+   * The usage-sharing card was closed once while its choice was unconfirmed:
+   * it may come back one time. Holds the time of the close and the wording
+   * revision it was closed for (`<ms>@<revision>`); the final close writes
+   * `usage-sharing` instead.
+   */
+  | 'usage-sharing-later'
   | 'codex-import'
   | 'apps-tip'
   /**
@@ -87,6 +94,7 @@ function read(namespace: string | null): Dismissals {
     if (isRecord(parsed))
       for (const id of [
         'usage-sharing',
+        'usage-sharing-later',
         'codex-import',
         'apps-tip',
         'home-visited',
@@ -143,6 +151,24 @@ export function useHomeCardDismissals(namespace: string | null) {
   return {
     /** Whether `id` was closed (for `revision`, where it has one). */
     isDismissed: (id: HomeCardId, revision = '') => entries[id] === revision,
+    /**
+     * When the usage-sharing card was closed for its one return, if it was
+     * closed for this wording revision (epoch milliseconds).
+     */
+    returnScheduledAt: (revision: string): number | undefined => {
+      const value = entries['usage-sharing-later'];
+      if (value === undefined) return undefined;
+      const split = value.indexOf('@');
+      const closedAt = Number(value.slice(0, split));
+      return split > 0 &&
+        Number.isFinite(closedAt) &&
+        value.slice(split + 1) === revision
+        ? closedAt
+        : undefined;
+    },
+    /** Close the usage-sharing card now and let it return once, later. */
+    scheduleReturn: (revision: string, now: number) =>
+      dismiss(namespace, 'usage-sharing-later', `${now}@${revision}`),
     dismiss: useCallback(
       (id: HomeCardId, revision = '') => dismiss(namespace, id, revision),
       [namespace],

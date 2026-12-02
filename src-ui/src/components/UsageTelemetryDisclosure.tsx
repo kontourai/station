@@ -336,6 +336,8 @@ export interface UsageTelemetryDisclosureState {
   /** The query has answered — with an inventory or with a failure. */
   settled: boolean;
   pendingChoice: boolean;
+  /** Do Not Track is on: nothing is sent, whatever is chosen. */
+  dntActive: boolean;
   /** The choice can open automatically because the person has not snoozed it. */
   outstanding: boolean;
   /**
@@ -559,6 +561,7 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       !managedOff &&
       !inactiveWithoutEndpoint,
     pendingChoice,
+    dntActive,
     outstanding: pendingChoice && !snoozed,
   };
 }

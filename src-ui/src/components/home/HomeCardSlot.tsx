@@ -6,6 +6,7 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
+import { USAGE_TELEMETRY_SNOOZE_DURATION_MS } from '../UsageTelemetryDisclosure';
 import { Button } from '../Button';
 import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
 import { CodexPromptImportDialog } from '../setup/CodexPromptImportDialog';
@@ -20,7 +21,9 @@ import { HomeCard } from './HomeCard';
  * Home's one card under the composer, and never more than one. In order:
  * the usage-sharing choice, the offer to import Codex prompts (only when
  * Station finds them), then the tip about apps. Closing a card shows the
- * next one; a card that was closed does not come back.
+ * next one; a card that was closed does not come back, except the
+ * usage-sharing card, which returns once a week later while its choice is
+ * unconfirmed.
  *
  * On a fresh Home every card is in play. A Home that already has work or a
  * project is asked only for a usage-sharing choice Station still needs, the
@@ -41,7 +44,11 @@ export function HomeCardSlot({
   onNavigate: (view: NavigationView) => void;
 }) {
   const { namespace } = useAuthorityPersistence();
-  const { isDismissed, dismiss } = useHomeCardDismissals(namespace);
+  const { isDismissed, dismiss, returnScheduledAt, scheduleReturn } =
+    useHomeCardDismissals(namespace);
+  // When this visit began. The returned card is judged against it once, so the
+  // clock crossing the week mid-visit never puts a card on a Home being used.
+  const [visitStartedAt] = useState(() => Date.now());
   const usage = useUsageTelemetryDisclosureState();
   // A bounded check of the host's Codex prompts folder, which only the
   // operator may ask. For anyone else the read is refused and nothing shows.
@@ -66,14 +73,28 @@ export function HomeCardSlot({
   if (!usage.settled) return null;
 
   const revision = usage.dismissalRevision ?? '';
-  if (
-    usage.askable &&
-    (usage.outstanding || fresh) &&
-    !isDismissed('usage-sharing', revision)
-  )
+  // Closed once while the choice was unconfirmed: the card returns one time,
+  // on the first visit at least a week later, only while it is still
+  // unconfirmed and Do Not Track is off. Closed again, or closed when it could
+  // not matter (confirmed, or Do Not Track), it stays closed for this wording.
+  const closedAt = returnScheduledAt(revision);
+  const returned = closedAt !== undefined;
+  const returnDue =
+    returned &&
+    visitStartedAt - closedAt >= USAGE_TELEMETRY_SNOOZE_DURATION_MS &&
+    usage.pendingChoice &&
+    !usage.dntActive;
+  const showUsageCard = returned ? returnDue : usage.outstanding || fresh;
+  if (usage.askable && showUsageCard && !isDismissed('usage-sharing', revision))
     return (
       <UsageSharingCard
         usage={usage}
+        onClose={() => {
+          if (!returned && usage.pendingChoice && !usage.dntActive) {
+            scheduleReturn(revision, Date.now());
+            setSettledThisVisit(true);
+          } else settle('usage-sharing', revision);
+        }}
         onSettled={() => settle('usage-sharing', revision)}
       />
     );
@@ -105,9 +126,13 @@ export function HomeCardSlot({
  */
 function UsageSharingCard({
   usage,
+  onClose,
   onSettled,
 }: {
   usage: UsageTelemetryDisclosureState;
+  /** The × beside the title: decides nothing, and may let the card return once. */
+  onClose: () => void;
+  /** A choice was saved. */
   onSettled: () => void;
 }) {
   const { data } = usage;
@@ -116,7 +141,7 @@ function UsageSharingCard({
     <UsageSharingPrompt
       card
       data={data}
-      onClose={onSettled}
+      onClose={onClose}
       onDecided={onSettled}
     />
   );

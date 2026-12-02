@@ -494,10 +494,15 @@ test('closing usage sharing records no notice, writes no choice and sends nothin
     // want of a confirmed choice.
     await deliver(host);
     expect(host.sent, 'a closed card let counts leave').toHaveLength(0);
-    // What the browser keeps is only that the card was closed.
+    // What the browser keeps is only that the card was closed, and when: it
+    // may return once, so this close is not yet final.
     expect(
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
-    ).toEqual({ 'usage-sharing': expect.any(String), 'home-visited': '' });
+    ).toEqual({
+      'usage-sharing-later': expect.stringMatching(/^[0-9]+@/),
+      'home-visited': '',
+    });
+    expect(screen.queryByRole('button', { name: 'Review choices' })).toBeNull();
   } finally {
     await finish(host, view);
   }
@@ -927,6 +932,12 @@ test('positive control: the same Anonymous save landing records the notices and 
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
     await screen.findByTestId('codex-import-offer');
+    // The saved choice is itself the confirmation, recorded as the card's own.
+    const confirmations = (await host.service.telemetryStatus())
+      .liteConfirmations;
+    expect(Object.keys(confirmations).sort()).toEqual(['kontour', 'operator']);
+    for (const receipt of Object.values(confirmations))
+      expect(receipt).toMatchObject({ tier: 'lite', via: 'onboarding' });
     await deliver(host);
     expect(sentTo(host, 'receiver.test').length).toBeGreaterThan(0);
   } finally {
@@ -1236,5 +1247,257 @@ test('a choice whose rollback failed says nothing is sent until it is undone, ke
   } finally {
     vi.restoreAllMocks();
     await finish(host, view);
+  }
+});
+
+// ---- The closed usage card returns once ------------------------------------
+
+const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const T0 = Date.UTC(2026, 10, 20, 10);
+const REVIEW = { name: 'Review choices' } as const;
+
+/** The usage card is judged on the clock, so the tests move only `Date`. */
+function atTime(ms: number) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(ms));
+}
+
+/** Every state below has no standing reminder: Home has only the one card. */
+function expectNoStandingReminder() {
+  expect(screen.queryByRole('button', REVIEW)).toBeNull();
+}
+
+async function dispose(host: Host) {
+  vi.useRealTimers();
+  host.client.clear();
+  host.loader.dispose();
+  await host.service.shutdown();
+}
+
+/** Open Home, close the usage card, and leave. */
+async function closeUsageCard(host: Host, props: { fresh: boolean }) {
+  const { view } = mount(host, props);
+  await screen.findByTestId('usage-sharing-card');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByTestId('usage-sharing-card')).toBeNull(),
+  );
+  expectNoStandingReminder();
+  view.unmount();
+}
+
+/** Open Home once more and say which cards are on it once it has settled. */
+async function visit(host: Host, props: { fresh: boolean }) {
+  const { view } = mount(host, props);
+  try {
+    await waitFor(() => expect(host.client.isFetching()).toBe(0));
+    // The slot answers a moment after its reads do.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expectNoStandingReminder();
+    return shown();
+  } finally {
+    view.unmount();
+  }
+}
+
+test.each([
+  ['a first Home', { fresh: true }, ['codex-import-offer']],
+  ['a Home that already has work', { fresh: false }, []],
+] as const)(
+  'a closed usage card returns once, a week later, on %s',
+  async (_where, props, other) => {
+    const host = await hostFixture();
+    atTime(T0);
+    try {
+      await closeUsageCard(host, props);
+
+      atTime(T0 + 7 * DAY - MINUTE);
+      expect(await visit(host, props)).toEqual(other);
+
+      // A week on, the card is back, first in the slot and alone.
+      atTime(T0 + 7 * DAY);
+      const back = mount(host, props);
+      await screen.findByTestId('usage-sharing-card');
+      expect(shown()).toEqual(['usage-sharing-card']);
+      expectNoStandingReminder();
+      // It is the same card: the same first line and Save choice, and no
+      // reference to having been closed.
+      expect(lede(screen.getByTestId('usage-sharing-card'))).toBe(
+        `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${TAIL}`,
+      );
+      expect(screen.getByRole('button', { name: 'Save choice' })).toBeTruthy();
+      expect(screen.getByTestId('usage-sharing-card').textContent).not.toMatch(
+        /closed|again|reminder|days?\b/i,
+      );
+      // Closing it records nothing, both times.
+      bridge.request.mockClear();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('usage-sharing-card')).toBeNull(),
+      );
+      back.view.unmount();
+      expect(
+        calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
+      ).toHaveLength(0);
+      expect(calls('/lite-notices')).toHaveLength(0);
+      expect((await host.service.telemetryStatus()).liteConfirmations).toEqual(
+        {},
+      );
+
+      // Closed a second time it is closed for good.
+      atTime(T0 + 30 * DAY);
+      expect(await visit(host, props)).toEqual(other);
+    } finally {
+      await dispose(host);
+    }
+  },
+);
+
+test('the returned card comes only while the choice is unconfirmed', async () => {
+  const host = await hostFixture();
+  atTime(T0);
+  try {
+    await closeUsageCard(host, { fresh: true });
+
+    // The person confirms in Settings (or a terminal) in the meantime.
+    const updated = await host.loader.updateAppConfig({
+      telemetryTier: CONFIRMED,
+    });
+    bridge.config = updated;
+    host.service.reconfigure(updated);
+    await host.service.refreshLiteConfirmations({
+      via: 'settings',
+      publishers: ['kontour', 'operator'],
+    });
+    host.client.clear();
+
+    atTime(T0 + 7 * DAY);
+    // Not even a first Home brings it back.
+    expect(await visit(host, { fresh: true })).toEqual(['codex-import-offer']);
+  } finally {
+    await dispose(host);
+  }
+});
+
+test('under Do Not Track a close is final: nothing is sent, so asking again changes nothing', async () => {
+  const host = await hostFixture({ doNotTrack: true });
+  atTime(T0);
+  try {
+    await closeUsageCard(host, { fresh: true });
+    expect(
+      JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
+    ).not.toHaveProperty('usage-sharing-later');
+    atTime(T0 + 7 * DAY);
+    expect(await visit(host, { fresh: true })).toEqual(['codex-import-offer']);
+  } finally {
+    await dispose(host);
+  }
+});
+
+test('a close when the choice is already confirmed is final', async () => {
+  const host = await hostFixture({ choices: CONFIRMED });
+  atTime(T0);
+  try {
+    await closeUsageCard(host, { fresh: true });
+    expect(
+      JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
+    ).not.toHaveProperty('usage-sharing-later');
+    atTime(T0 + 7 * DAY);
+    expect(await visit(host, { fresh: true })).toEqual(['codex-import-offer']);
+  } finally {
+    await dispose(host);
+  }
+});
+
+test('changed wording starts a new cycle, with its own single return', async () => {
+  const first = await hostFixture();
+  atTime(T0);
+  let second: Host | undefined;
+  try {
+    await closeUsageCard(first, { fresh: true });
+    atTime(T0 + 7 * DAY);
+    const back = mount(first, { fresh: true });
+    await screen.findByTestId('usage-sharing-card');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('usage-sharing-card')).toBeNull(),
+    );
+    back.view.unmount();
+    // Closed twice for this wording.
+    atTime(T0 + 20 * DAY);
+    expect(await visit(first, { fresh: true })).toEqual(['codex-import-offer']);
+    await dispose(first);
+
+    // Kontour now has an address: the wording is different, so the card is
+    // shown again on a Home that had closed it for good, and returns once.
+    second = await hostFixture({ authorEndpoint: 'lite' });
+    atTime(T0 + 21 * DAY);
+    await closeUsageCard(second, { fresh: true });
+    atTime(T0 + 28 * DAY);
+    const again = mount(second, { fresh: true });
+    await screen.findByTestId('usage-sharing-card');
+    expectNoStandingReminder();
+    again.view.unmount();
+  } finally {
+    if (second) await dispose(second);
+  }
+});
+
+test('the card never appears in the middle of a visit when the week passes', async () => {
+  const host = await hostFixture();
+  atTime(T0);
+  try {
+    await closeUsageCard(host, { fresh: true });
+    atTime(T0 + 6 * DAY);
+    const { view } = mount(host, { fresh: true });
+    try {
+      await screen.findByTestId('codex-import-offer');
+      // The week passes while Home stays open, and everything is read again.
+      atTime(T0 + 8 * DAY);
+      await host.client.invalidateQueries();
+      await waitFor(() => expect(host.client.isFetching()).toBe(0));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByTestId('usage-sharing-card')).toBeNull();
+      expectNoStandingReminder();
+    } finally {
+      view.unmount();
+    }
+  } finally {
+    await dispose(host);
+  }
+});
+
+test('the first line on a current host counts a confirmed choice, never a recorded notice', async () => {
+  // A notice recorded before anything was confirmed: a legacy receipt.
+  const legacy = await hostFixture();
+  const { liteInventoryRevision } = await legacy.service.telemetryStatus();
+  for (const publisher of ['kontour', 'operator'] as const)
+    await legacy.service.recordLiteNotice(publisher, liteInventoryRevision);
+  const first = mount(legacy);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${TAIL}`,
+    );
+  } finally {
+    await finish(legacy, first.view);
+  }
+
+  const confirmed = await hostFixture({ choices: CONFIRMED });
+  const second = mount(confirmed);
+  try {
+    const card = await screen.findByTestId('usage-sharing-card');
+    expect(lede(card)).toBe(
+      `Station is set to send anonymous usage counts.${TAIL}`,
+    );
+  } finally {
+    await finish(confirmed, second.view);
   }
 });
