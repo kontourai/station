@@ -141,7 +141,7 @@ application controls remain under **Advanced**.
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every
-account that is signed out; a signed-in account says nothing about it. An
+account that is not signed in; a signed-in account says nothing about it. An
 engine's own sign-in panel says the same sentence, then how the Station's
 operator can allow it, with **Device access**. Codex displays a code:
 open the OpenAI page, enter the code, and approve access. Claude opens its

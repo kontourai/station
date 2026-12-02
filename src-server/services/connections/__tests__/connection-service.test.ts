@@ -1992,6 +1992,53 @@ describe('ConnectionService', () => {
     });
   });
 
+  test('an authentication failure through a saved proxy sends the person to Providers, not Models', async () => {
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () =>
+        [
+          {
+            provider: 'codex',
+            metadata: {
+              displayName: 'Codex Runtime',
+              description: 'Codex app-server runtime.',
+              capabilities: ['agent-runtime'],
+              runtimeId: 'codex',
+              builtin: true,
+              executionClass: 'connected',
+            },
+            getPrerequisites: vi.fn().mockResolvedValue([]),
+          },
+        ] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () =>
+        ({
+          defaultModel: 'gpt-5.5',
+          agentConnections: {
+            codex: { config: { proxyConnectionId: 'home-proxy' } },
+          },
+        }) as any,
+      vi.fn(async (updates: any) => updates),
+      {
+        getFailure: vi.fn(() => ({
+          observedAt: '2026-07-13T12:00:00.000Z',
+          expiresAt: '2026-07-13T12:01:00.000Z',
+        })),
+      },
+    );
+
+    const [connection] = await service.listRuntimeConnections();
+    expect(connection.config.readinessReason).toBe(
+      'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.',
+    );
+  });
+
   test('saves and deletes providers through ProviderService', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [

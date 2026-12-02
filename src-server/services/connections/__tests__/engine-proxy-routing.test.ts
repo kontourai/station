@@ -72,6 +72,21 @@ describe('saved engine proxy routing', () => {
       ).toThrow();
     },
   );
+  test('names Providers, the destination, when the selected proxy is missing or has no key', () => {
+    expect(() =>
+      engineProxyLaunch('codex', { proxyConnectionId: proxy.id }, [
+        { ...proxy, enabled: false },
+      ]),
+    ).toThrow('Choose an available proxy connection under Providers.');
+    expect(() =>
+      engineProxyLaunch('codex', { proxyConnectionId: proxy.id }, [
+        {
+          ...proxy,
+          config: { baseUrl: 'https://proxy.example/v1', apiKey: '' },
+        },
+      ]),
+    ).toThrow('Add a key to the selected proxy connection under Providers.');
+  });
   test('reads the current saved credential on each launch', () => {
     expect(
       resolveEngineProxy({ proxyConnectionId: proxy.id }, [

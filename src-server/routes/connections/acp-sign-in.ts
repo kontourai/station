@@ -209,7 +209,7 @@ const SIGN_IN_NOT_GRANTED = {
   success: false as const,
   code: 'engine-login-not-granted' as const,
   error:
-    "This device is not allowed to sign engines in. The Station's operator can allow it from this device's access settings.",
+    "Sign-in access is disabled for this device. The Station's operator can allow it from this device's access settings.",
 };
 
 const TERMINAL_NOT_GRANTED = {

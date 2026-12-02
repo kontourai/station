@@ -251,6 +251,12 @@ describe.runIf(posix)('engine sign-in route authority', () => {
       methodId: 'pi_terminal_login',
     });
     expect(start.status).toBe(403);
+    // One sentence for the refusal, the one the panel's own line says; the
+    // retired first sentence would read twice beside it.
+    expect(start.body.code).toBe('engine-login-not-granted');
+    expect(start.body.error).toBe(
+      "Sign-in access is disabled for this device. The Station's operator can allow it from this device's access settings.",
+    );
     // An engine-run sign-in needs no terminal grant, so only engine:login
     // stands between this device and it: nothing may have started.
     const agent = await f.call(
