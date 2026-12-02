@@ -78,8 +78,11 @@
   overflow-wrap: anywhere;
   font-family: var(--k-font-mono, monospace);
 }
-/* "Your message is kept" stands at the footer's start; Cancel stays at its end. */
+/* "Your message is kept" stands at the footer's start, level with the middle of
+   Cancel, which stays at its end. The footer stretches its children, so
+   without `align-self` the line sits at the top of the 44px row. */
 .engine-sign-in-sheet__kept {
+  align-self: center;
   margin-inline-end: auto;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -101,5 +104,6 @@
   align-items: stretch;
 }
 .engine-sign-in-sheet__overlay[data-sheet] .engine-sign-in-sheet__kept {
+  align-self: stretch;
   margin-inline-end: 0;
 }
