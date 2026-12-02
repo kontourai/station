@@ -30,8 +30,8 @@ type SubjectKind = 'engine' | 'provider';
 
 /**
  * Every readiness label, keyed by the resolver's own type so a new label is a
- * typecheck failure here. `null` is a label that never raises a problem
- * (resting, off on purpose, or still being retried).
+ * typecheck failure here. `null` is a label whose problem, if it raises one,
+ * reads "{name} needs you".
  */
 const PROBLEM_WORDS: Record<
   ProviderReadiness,
@@ -49,11 +49,11 @@ const PROBLEM_WORDS: Record<
     kind === 'engine' ? `${name} couldn't start` : `${name} can't be reached`,
   Limited: (name) => `${name} is limited`,
   Ready: null,
-  // Added by the slow-check change after this table was written; each had no
-  // entry, which read as no problem line, and `null` keeps exactly that. A
-  // check still waiting on a slow engine is not a failure Station recorded.
-  [ACP_SLOW_LABEL]: null,
-  Unavailable: null,
+  // Added with the slow-check change. Both raise attention through
+  // `connection-health.ts` (Unavailable is failing; a slow engine is
+  // degraded), so each needs its own words, not the generic "needs you".
+  [ACP_SLOW_LABEL]: (name) => `${name} is slow to answer`,
+  Unavailable: (name) => `${name} failed its last check`,
   'Found, not connected': null,
   'Saved — not verified': null,
   'Reachable — no model catalog': null,

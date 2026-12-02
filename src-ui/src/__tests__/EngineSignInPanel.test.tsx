@@ -320,6 +320,23 @@ test('an engine that is turned off or not added is never checked on mount, and "
   );
 });
 
+test('a device without sign-in access gets the one refusal sentence, the way to allow it, and no enabled Sign in', async () => {
+  serve({ ...baseView, allowed: { signIn: false, terminal: false } });
+  renderPanel();
+  await screen.findByText('Not checked');
+  expect(
+    screen.getByText(
+      /^Sign-in access is disabled for this device\. The Station's operator can allow it from this device's access settings\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/not allowed to sign engines in/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Device access' })).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
+
 test('a turned-off engine with cached sign-in methods and a key field starts nothing', async () => {
   const calls = serve({
     ...baseView,

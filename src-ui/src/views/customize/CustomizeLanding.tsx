@@ -264,8 +264,7 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
       title={title}
       ariaLabel={title}
     >
-      {problems.map((problem) => problem.words).join(' · ')}. The dot on
-      Customize in the sidebar clears when these are fixed.
+      {`${problems.map((problem) => problem.words).join(' · ')}. The dot on Customize in the sidebar clears when ${problems.length === 1 ? 'it is' : 'these are'} fixed.`}
     </PageCallout>
   );
 }

@@ -398,8 +398,8 @@ function ScopedEngineSignInPanel({
       )}
       {!signInAllowed && (
         <small>
-          This device is not allowed to sign engines in. The Station's operator
-          can allow it from this device's access settings.
+          Sign-in access is disabled for this device. The Station's operator can
+          allow it from this device's access settings.
           <Button
             size="sm"
             onClick={() => navigate('/settings?view=devices&highlight=pairing')}

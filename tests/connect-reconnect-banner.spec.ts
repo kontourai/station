@@ -1450,7 +1450,7 @@ test.describe('compatibility-aware reconnect', () => {
             ).toBeVisible();
             await page
               .getByRole('button', {
-                name: 'Manage proxies in Models',
+                name: 'Manage proxies in Providers',
                 exact: true,
               })
               .tap();

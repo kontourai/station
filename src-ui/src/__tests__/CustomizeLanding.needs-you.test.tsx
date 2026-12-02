@@ -557,13 +557,17 @@ describe('recorded readiness failures', () => {
     ).toBeTruthy();
   });
 
-  test('one problem reads as one thing', () => {
+  test('one problem reads as one thing, and the dot clears when it is fixed', () => {
     state.models = [];
     state.tools = [];
     render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', { name: '1 thing needs you' });
     expect(
-      screen.getByRole('region', { name: '1 thing needs you' }),
+      within(banner).getByText(
+        /The dot on Customize in the sidebar clears when it is fixed\./,
+      ),
     ).toBeTruthy();
+    expect(within(banner).queryByText(/when these are fixed/)).toBeNull();
   });
 });
 

@@ -699,7 +699,9 @@ test('a connection that keeps its sign-in in a folder of its own says so rather 
   expect(screen.queryByText(/keeps its sign-in/)).toBeNull();
   // The way forward is the sentence above, not a second line asking for a status check.
   expect(
-    screen.queryByText('Check account status before signing in.'),
+    screen.queryByText(
+      'Choose Refresh to check the account status before signing in.',
+    ),
   ).toBeNull();
 });
 
@@ -776,7 +778,9 @@ test('Station’s app home whose status could not be read asks for a status chec
   });
 
   expect(
-    await screen.findByText('Check account status before signing in.'),
+    await screen.findByText(
+      'Choose Refresh to check the account status before signing in.',
+    ),
   ).toBeTruthy();
   const refresh = screen.getByRole('button', { name: 'Refresh' });
   await waitFor(() =>
@@ -826,11 +830,51 @@ test('a caller who may read accounts but whom the read says may not sign in is t
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });
 
+test('a signed-in account on a device without sign-in access says nothing about sign-in access, while a signed-out one still does', async () => {
+  await renderDefaultAccount({
+    defaultAllowed: true,
+    profiles: [
+      { ref: 'work', signInAllowed: false, authState: 'authenticated' },
+      { ref: 'spare', signInAllowed: false },
+    ],
+  });
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+  const account = screen.getByRole('combobox', { name: 'Account' });
+  fireEvent.change(account, { target: { value: 'work' } });
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull(),
+  );
+  expect(
+    screen.queryByText('Sign-in access is disabled for this device.'),
+  ).toBeNull();
+  fireEvent.change(account, { target: { value: 'spare' } });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+});
+
+test('an engine too old to sign in with an unreadable status says only to update it, not also to choose Refresh', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+    authState: 'unknown',
+  });
+  expect(
+    await screen.findByText('Update the engine to enable sign-in.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Choose Refresh to check/)).toBeNull();
+});
+
 /** A default account signing in through the routes, recording what is asked of them. */
 async function renderDefaultAccount(options: {
   /** A login already running on the account that this view did not start. */
   foreignLogin?: boolean;
-  profiles?: Array<{ ref: string; signInAllowed: boolean }>;
+  profiles?: Array<{
+    ref: string;
+    signInAllowed: boolean;
+    authState?: 'authenticated' | 'unauthenticated';
+  }>;
   defaultAllowed?: boolean;
 }) {
   const client = new QueryClient({
@@ -885,7 +929,7 @@ async function renderDefaultAccount(options: {
               ...(options.profiles ?? []).map((p) => ({
                 ref: p.ref,
                 label: p.ref,
-                authState: 'unauthenticated',
+                authState: p.authState ?? 'unauthenticated',
                 login: 'browser-code',
                 signInAllowed: p.signInAllowed,
               })),

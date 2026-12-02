@@ -103,7 +103,9 @@ test('accounts of an off engine: no Sign in button, "Turn this engine on to sign
   expect(screen.queryByText('Status unavailable')).toBeNull();
   expect(screen.queryByText('Update the engine to enable sign-in.')).toBeNull();
   expect(
-    screen.queryByText('Check account status before signing in.'),
+    screen.queryByText(
+      'Choose Refresh to check the account status before signing in.',
+    ),
   ).toBeNull();
 });
 

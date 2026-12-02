@@ -618,8 +618,9 @@ function AccountLogin({
       return 'pending';
     },
   });
-  if (!allowed && account.ref === null && account.authState === 'authenticated')
-    return null;
+  // A signed-in account offers no sign-in, so a line about sign-in access
+  // would describe nothing the person can do.
+  if (!allowed && account.authState === 'authenticated') return null;
   if (!allowed)
     return (
       <small>
@@ -786,9 +787,14 @@ function AccountLogin({
             Sign in
           </Button>
         )}
-      {engineOn && account.authState === 'unknown' && !whyUnavailable && (
-        <small>Check account status before signing in.</small>
-      )}
+      {engineOn &&
+        account.authState === 'unknown' &&
+        account.login !== 'unavailable' &&
+        !whyUnavailable && (
+          <small>
+            Choose Refresh to check the account status before signing in.
+          </small>
+        )}
       {engineOn &&
         account.login === 'unavailable' &&
         account.authState !== 'authenticated' &&
