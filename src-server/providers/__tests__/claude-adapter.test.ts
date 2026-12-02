@@ -13279,7 +13279,9 @@ echo '{"loggedIn":true}'
         // lookup that completed.
         // Both outcomes are for this one call, so a later suite never sees
         // a lookup that rejects or a prerequisite list it did not ask for.
-        mockFindCliBinaryAsync.mockRejectedValueOnce(new Error('lookup failed'));
+        mockFindCliBinaryAsync.mockRejectedValueOnce(
+          new Error('lookup failed'),
+        );
         mockBuildCliRuntimePrerequisites.mockResolvedValueOnce([
           {
             id: 'claude-cli',
