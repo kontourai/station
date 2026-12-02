@@ -349,6 +349,17 @@ export function ChatStatusPill({
     >
       <LiveStatusGlyph kind={current.glyph} />
       <span className="chat-status-pill__label">{current.label}</span>
+      {/* The button is named by the words it shows, then where it goes
+          (Label in Name); an `aria-label` here left the count and the clock out. */}
+      {opensAgents &&
+        current.action !== 'reveal-approval' &&
+        current.action !== 'repair' &&
+        current.action !== 'resync' && (
+          <>
+            {' '}
+            <span className="sr-only">— open Agents</span>
+          </>
+        )}
       {hasCheckBack && current.kind === 'waiting' && (
         <span className="chat-status-pill__clock">{checkBack?.nextTime}</span>
       )}
@@ -422,7 +433,7 @@ export function ChatStatusPill({
                       : current.action === 'resync'
                         ? `${current.label} — resync this conversation`
                         : opensAgents
-                          ? `${current.label} — open Agents`
+                          ? undefined
                           : hasCheckBack && current.kind === 'waiting'
                             ? `Waiting · ${checkBack?.nextTime}`
                             : current.label

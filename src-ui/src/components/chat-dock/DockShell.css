@@ -1,0 +1,15 @@
+/*
+ * The side panel's content starts past its resize strip. The strip is
+ * `.chat-dock__resize-handle--horizontal` (index.css, 6px wide, on the panel's
+ * inner edge) and is a touch target of its own, so a tab or row at the panel's
+ * edge was a second target under it. A maximized panel has no strip.
+ */
+@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  .app__main > [data-region="right"]:not(.is-maximized) {
+    padding-left: calc(var(--k-space-1) * 3 / 2);
+  }
+
+  .app__main > [data-region="left"]:not(.is-maximized) {
+    padding-right: calc(var(--k-space-1) * 3 / 2);
+  }
+}

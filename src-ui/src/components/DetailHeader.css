@@ -280,6 +280,20 @@
     background: var(--bg-primary);
   }
 
+  /* End the route's scrollport at the bar, as the collapsed chat bar's rule in
+     index.css does, so a control scrolls clear of it instead of under it, where
+     its target would overlap Cancel and Save. The second selector outranks that
+     rule's margin when the bar is up too. */
+  .app__main > .main-content > .content-view:has(.detail-header__mobile-footer),
+  .app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
+    > .main-content
+    > .content-view:has(.detail-header__mobile-footer) {
+    margin-bottom: calc(
+      var(--dock-bottom-clearance) +
+      var(--detail-header-mobile-footer-height)
+    );
+  }
+
   /* Standing mobile rule: every tap target on a touched surface is >= 44px. */
   .detail-header__mobile-footer > button,
   .detail-header__mobile-footer > a {
