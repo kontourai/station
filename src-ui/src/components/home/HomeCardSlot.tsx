@@ -6,12 +6,12 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
-import { USAGE_TELEMETRY_SNOOZE_DURATION_MS } from '../UsageTelemetryDisclosure';
 import { Button } from '../Button';
 import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
 import { CodexPromptImportDialog } from '../setup/CodexPromptImportDialog';
 import { UsageSharingPrompt } from '../UsageSharingPrompt';
 import {
+  USAGE_TELEMETRY_SNOOZE_DURATION_MS,
   type UsageTelemetryDisclosureState,
   useUsageTelemetryDisclosureState,
 } from '../UsageTelemetryDisclosure';
