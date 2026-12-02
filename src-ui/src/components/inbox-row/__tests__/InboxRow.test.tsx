@@ -682,10 +682,10 @@ describe('two sizes and two chromes', () => {
         firstChoiceDate.toDateString() === new Date(NOW).toDateString()
           ? ''
           : 'tomorrow ';
-      const firstChoiceTime = firstChoiceDate.toLocaleTimeString(
-        undefined,
-        { hour: 'numeric', minute: '2-digit' },
-      );
+      const firstChoiceTime = firstChoiceDate.toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
       try {
         renderRow(rowFor(), { chrome, hoverCard: true, onSnoozeWake: vi.fn() });
         expect(buildChoices).not.toHaveBeenCalled();
