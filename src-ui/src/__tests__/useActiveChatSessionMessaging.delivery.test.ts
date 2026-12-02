@@ -167,6 +167,8 @@ function receipt(providerTurnId = 'provider-turn-1') {
 describe('useSendMessage: durable before the request', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps an implementation: a case's cache must not reach the next.
+    getQueryDataMock.mockReset();
     memoryStorage();
     activeChatsStore.initChat(chat, {
       agentSlug: 'codex',
@@ -732,6 +734,13 @@ describe('useSendMessage: durable before the request', () => {
         { slug: 'codex', execution: { agentConnectionId: connectionId } },
       ],
     });
+    /** What the cache holds per key: the Agent catalog, an empty ACP list, else a miss. */
+    const showCatalog = (connectionId: string) =>
+      getQueryDataMock.mockImplementation((key: readonly unknown[]) => {
+        if (key[0] === 'agents') return catalog(connectionId);
+        if (key[0] === 'acp-connections') return [];
+        return undefined;
+      });
 
     /** The queue's replay transport, as `useOutboundQueueFlush` composes it. */
     async function replay(
@@ -786,7 +795,7 @@ describe('useSendMessage: durable before the request', () => {
     }
 
     it('keeps what it was shown in its durable row', async () => {
-      getQueryDataMock.mockReturnValue(catalog('codex'));
+      showCatalog('codex');
       activeChatsStore.updateChat(chat, {
         projectSlug: undefined,
         expectedCredential: shown,
@@ -815,7 +824,7 @@ describe('useSendMessage: durable before the request', () => {
     });
 
     it('is replayed after Station never received it with the same engine and account, even once the chat and the catalog have moved on', async () => {
-      getQueryDataMock.mockReturnValue(catalog('codex'));
+      showCatalog('codex');
       activeChatsStore.updateChat(chat, {
         projectSlug: undefined,
         expectedCredential: shown,
@@ -838,7 +847,7 @@ describe('useSendMessage: durable before the request', () => {
       // Meanwhile the chat forgot its expectation and the Agent's catalog now
       // shows another engine: neither may rewrite what the first send was shown.
       activeChatsStore.updateChat(chat, { expectedCredential: undefined });
-      getQueryDataMock.mockReturnValue(catalog('claude'));
+      showCatalog('claude');
       sendExecutionMessageMock.mockResolvedValueOnce(receipt());
 
       await act(async () => {
@@ -859,7 +868,7 @@ describe('useSendMessage: durable before the request', () => {
     });
 
     it('is refused on replay after the account changed: the draft is kept, the row stays, and nothing starts', async () => {
-      getQueryDataMock.mockReturnValue(catalog('codex'));
+      showCatalog('codex');
       activeChatsStore.updateChat(chat, {
         projectSlug: undefined,
         expectedCredential: shown,
