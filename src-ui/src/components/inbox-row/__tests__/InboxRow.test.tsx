@@ -677,7 +677,12 @@ describe('two sizes and two chromes', () => {
     '%s chrome builds snooze choices only when its actions open',
     (chrome) => {
       const buildChoices = vi.spyOn(snoozePresets, 'snoozeChoices');
-      const firstChoiceTime = new Date(NOW + 60 * 60_000).toLocaleTimeString(
+      const firstChoiceDate = new Date(NOW + 60 * 60_000);
+      const firstChoiceDay =
+        firstChoiceDate.toDateString() === new Date(NOW).toDateString()
+          ? ''
+          : 'tomorrow ';
+      const firstChoiceTime = firstChoiceDate.toLocaleTimeString(
         undefined,
         { hour: 'numeric', minute: '2-digit' },
       );
@@ -694,7 +699,7 @@ describe('two sizes and two chromes', () => {
         );
         expect(
           screen.getByRole('menuitem', { name: /^In 1 hour,/ }).textContent,
-        ).toBe(`In 1 hour, ${firstChoiceTime}`);
+        ).toBe(`In 1 hour, ${firstChoiceDay}${firstChoiceTime}`);
         expect(buildChoices).toHaveBeenCalledWith(NOW);
       } finally {
         buildChoices.mockRestore();
