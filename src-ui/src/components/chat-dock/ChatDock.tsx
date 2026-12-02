@@ -275,6 +275,7 @@ import {
   useSessionInventoryHostRegistration,
 } from './sessionInventoryOccurrence';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
+import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
 import { useChatDockOverlays, type WorkingParent } from './useChatDockOverlays';
 import { useChatDockViewModel } from './useChatDockViewModel';
@@ -696,34 +697,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
      */
     onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
-  // The bound start's verdict is delivered once, from the send's admission or
-  // from the send being dropped before it was made.
-  const boundSendRef = useRef<{
-    sessionId: string;
-    report: (result: 'verified' | 'refused') => void;
-    sent: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (pendingGoalSend?.onBoundSend) {
-      if (boundSendRef.current?.sessionId !== pendingGoalSend.sessionId)
-        boundSendRef.current = {
-          sessionId: pendingGoalSend.sessionId,
-          report: pendingGoalSend.onBoundSend,
-          sent: false,
-        };
-      return;
-    }
-    // The send was dropped (its authority moved, another chat took the dock,
-    // its files did not stage) before it was made: the start did not go.
-    if (
-      !pendingGoalSend &&
-      boundSendRef.current &&
-      !boundSendRef.current.sent
-    ) {
-      boundSendRef.current.report('refused');
-      boundSendRef.current = null;
-    }
-  }, [pendingGoalSend]);
+  const boundSend = useBoundSendOwnership(pendingGoalSend);
   const { captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
@@ -2011,14 +1985,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     if (chatInput.sendBlockedReason) return;
     setPendingGoalSend(null);
-    const bound = boundSendRef.current;
+    // This pending send's own callback, taken with it: it answers for this send
+    // and no other.
+    const bound = boundSend.take(pendingGoalSend);
     if (chatInput.input !== pendingGoalSend.prompt) {
       // The composer no longer holds the held message: nothing is sent.
-      if (bound && !bound.sent) bound.report('refused');
-      boundSendRef.current = null;
+      bound?.('refused');
       return;
     }
-    if (bound) bound.sent = true;
     const send = (onAdmission: (status: FirstSendAdmission) => void) =>
       new Promise<boolean>((resolve) => {
         void chatInput
@@ -2033,7 +2007,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           // attachment that did not upload) was not admitted.
           .finally(() => resolve(false));
       });
-    if (bound) void sendBoundFirstMessage(send, bound.report);
+    if (bound) void sendBoundFirstMessage(send, bound);
     else
       void chatInput.handleSend(
         pendingGoalSend.prompt,
@@ -2052,6 +2026,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     chatInput.selectAttachmentFiles,
     chatInput.attachmentStages,
     chatInput.attachmentError,
+    boundSend,
   ]);
 
   // The enriched catalog row for the chat the dock is showing, resolved once

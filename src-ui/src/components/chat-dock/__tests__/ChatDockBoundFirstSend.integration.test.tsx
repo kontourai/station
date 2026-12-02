@@ -53,6 +53,7 @@ import {
   resetRecordNewChatDefaultForTests,
 } from '../../../hooks/useRecordNewChatDefault';
 import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
+import { dispatchNewChatIntent } from '../../../lib/newChatIntent';
 import {
   _resetOutboundQueueStorage,
   _setOutboundQueueStorage,
@@ -478,6 +479,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 const firstSend = vi.hoisted(() => ({
   answer: 'admitted' as 'admitted' | 'refused' | 'unanswered',
   bodies: [] as Array<Record<string, any>>,
+  /** The held start carries a file whose upload never finishes. */
+  heldFile: false,
 }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => {
   const actual =
@@ -502,6 +505,13 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => {
         resolution: {},
       };
     },
+    // A staged file's upload that never finishes keeps the held start waiting.
+    uploadAttachmentStage: (
+      ...args: Parameters<typeof actual.uploadAttachmentStage>
+    ) =>
+      firstSend.heldFile
+        ? new Promise<never>(() => undefined)
+        : actual.uploadAttachmentStage(...args),
     getTurnDelivery: async () => {
       throw new TypeError('Failed to fetch');
     },
@@ -563,11 +573,18 @@ vi.mock('../../modals/NewChatModal', async () => {
   return {
     NewChatModal: (props: Record<string, any>) => {
       useMountEffect(() => {
-        if (!props.startWithDefault || !props.startBinding) return;
+        if (!props.startWithDefault) return;
+        // A held start names its Agent in its binding; an ordinary start from
+        // Home picks the Agent its selection names.
+        const slug =
+          props.startBinding?.agentSlug ?? props.startSelection?.agentSlug;
         const agent = props.agents.find(
-          (entry: { slug: string }) =>
-            entry.slug === props.startBinding.agentSlug,
+          (entry: { slug: string }) => entry.slug === slug,
         );
+        const files =
+          props.startBinding && firstSend.heldFile
+            ? [new File(['held'], 'held.txt', { type: 'text/plain' })]
+            : undefined;
         if (agent)
           props.onSelect(
             agent,
@@ -583,6 +600,10 @@ vi.mock('../../modals/NewChatModal', async () => {
             undefined,
             undefined,
             true,
+            undefined,
+            undefined,
+            undefined,
+            files,
           );
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -694,6 +715,7 @@ beforeEach(() => {
   resetEngineState();
   firstSend.bodies.length = 0;
   firstSend.answer = 'admitted';
+  firstSend.heldFile = false;
   memoryOutbox();
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -734,6 +756,52 @@ async function signInAndStart() {
     timeout: 15_000,
   });
 }
+
+describe('the verdict belongs to the send that was dispatched', () => {
+  test('an ordinary start from Home that replaces a held start still staging its file never verifies the held start', async () => {
+    firstSend.answer = 'admitted';
+    firstSend.heldFile = true;
+    renderHomeAndDock();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign in and start' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /Sign in to Claude Code/,
+    });
+    fireEvent.change(
+      await within(sheet).findByLabelText(/Code from Claude Code/),
+      { target: { value: 'AUTH#STATE' } },
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Finish sign-in' }),
+    );
+    // A's start is held in the dock while its file stages: nothing was sent.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 1500)));
+    expect(firstSend.bodies).toEqual([]);
+
+    // An ordinary message started from Home in the same dock replaces it.
+    act(() => {
+      dispatchNewChatIntent({
+        startWithDefault: true,
+        initialPrompt: 'An ordinary message',
+        selection: { context: '__global__', agentSlug: 'claude' },
+      });
+    });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 2500)));
+
+    // A's start was replaced before it was dispatched, so it answers refused
+    // and no default is recorded. Whatever was sent, the held message and its
+    // account were not.
+    for (const body of firstSend.bodies) {
+      expect(body.message).not.toBe(DRAFT);
+      expect(body.target?.expectedCredential).toBeUndefined();
+    }
+    expect(engine.state.recorded).toEqual([]);
+    expect(engine.state.config?.newChatDefault).toBeUndefined();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+  });
+});
 
 describe('the first-run default follows the dock’s first send', () => {
   test('an admitted first send records the engine as the default, for the account that was signed in to', async () => {
