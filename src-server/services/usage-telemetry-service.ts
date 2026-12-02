@@ -1,13 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import {
-  chmod,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
-import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
@@ -483,48 +474,6 @@ export class UsageTelemetryService {
     }
     return this.hasCurrentDisclosureReceipt;
   }
-  private receiptPath(publisher: 'kontour' | 'operator'): string {
-    return join(
-      this.options.homeDir,
-      'config',
-      publisher === 'kontour'
-        ? 'usage-telemetry-disclosure-kontour.json'
-        : 'usage-telemetry-disclosure.json',
-    );
-  }
-  /**
-   * A receipt file's bytes exactly as they stand (base64), or null when there
-   * is none. A read that fails for any other reason fails the choice: a file
-   * that cannot be read cannot be put back.
-   */
-  private async readReceiptBytes(
-    publisher: 'kontour' | 'operator',
-  ): Promise<string | null> {
-    try {
-      return (await readFile(this.receiptPath(publisher))).toString('base64');
-    } catch (error: any) {
-      if (error?.code === 'ENOENT') return null;
-      throw error;
-    }
-  }
-  private async writeReceiptBytes(
-    publisher: 'kontour' | 'operator',
-    bytes: string | null,
-  ): Promise<void> {
-    const path = this.receiptPath(publisher);
-    if (bytes === null) {
-      await rm(path, { force: true });
-      return;
-    }
-    const temporary = `${path}.${process.pid}.${randomUUID()}.restore`;
-    try {
-      await writeFile(temporary, Buffer.from(bytes, 'base64'), { mode: 0o600 });
-      await rename(temporary, path);
-    } finally {
-      await rm(temporary, { force: true });
-    }
-    await chmod(path, 0o600);
-  }
   /**
    * Puts back what a journal's choice wrote, in both stores: every record that
    * still holds what the choice wrote, and the tier in the config where it
@@ -535,9 +484,14 @@ export class UsageTelemetryService {
   private async undoJournal(journal: PendingConsentJournal): Promise<void> {
     for (const record of journal.records) {
       if (record.kind !== 'receipt') continue;
-      const current = await this.readReceiptBytes(record.publisher);
+      const current = await this.publishers.local.readReceiptBytes(
+        record.publisher,
+      );
       if (current !== record.intended) continue;
-      await this.writeReceiptBytes(record.publisher, record.before);
+      await this.publishers.local.writeReceiptBytes(
+        record.publisher,
+        record.before,
+      );
     }
     const notices = journal.records.filter(
       (record): record is Extract<PendingConsentRecord, { kind: 'notice' }> =>
@@ -849,7 +803,9 @@ export class UsageTelemetryService {
         records.push({
           kind: 'receipt',
           publisher: receipt.publisher,
-          before: await this.readReceiptBytes(receipt.publisher),
+          before: await this.publishers.local.readReceiptBytes(
+            receipt.publisher,
+          ),
           intended: this.receiptDocument(
             receipt.publisher,
             at,
@@ -877,12 +833,12 @@ export class UsageTelemetryService {
           throw new TelemetryConsentRecoveryPendingError();
         throw error;
       }
-      const configDir = join(this.options.homeDir, 'config');
       for (const record of records) {
         if (record.kind !== 'receipt') continue;
-        await mkdir(configDir, { recursive: true, mode: 0o700 });
-        await chmod(configDir, 0o700);
-        await this.writeReceiptBytes(record.publisher, record.intended);
+        await this.publishers.local.writeReceiptBytes(
+          record.publisher,
+          record.intended,
+        );
         // A changed inventory stops emission: otherwise new fields could leave
         // before disclosure.
         await this.loadDisclosureReceipt();

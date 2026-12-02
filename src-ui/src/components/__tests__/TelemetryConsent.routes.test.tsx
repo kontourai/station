@@ -1212,9 +1212,6 @@ test.each(['close', 'escape', 'backdrop'] as const)(
       expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
       expect((await loader.loadAppConfig()).telemetryTier).toEqual({});
       expect(
-        screen.getByRole('button', { name: 'Review choices' }),
-      ).toBeTruthy();
-      expect(
         calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
       ).toHaveLength(0);
     } finally {

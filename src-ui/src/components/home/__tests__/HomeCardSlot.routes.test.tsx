@@ -128,6 +128,8 @@ import { SHARING_LABELS } from '../../UsageSharingChoices';
 import { HomeCardSlot } from '../HomeCardSlot';
 
 const makeTempDir = trackTempDirs();
+/** A choice the person has confirmed: saved, so a send rests on it. */
+const CONFIRMED = { operator: 'lite', kontour: 'lite' } as const;
 const STORAGE_KEY = JSON.stringify([
   'station.home-cards.dismissed.v1',
   'station-under-test',
@@ -135,13 +137,10 @@ const STORAGE_KEY = JSON.stringify([
 
 async function hostFixture(
   options: {
+    /** What the person saved; absent is a host where nothing is saved yet. */
     choices?: AppConfig['telemetryTier'];
     /** Serve the caller as a paired device holding this pairing scope. */
     callerScope?: string;
-    /** A notice already shown on the host, as a terminal start records it. */
-    noticeAlreadyShown?: boolean;
-    /** Only these publishers hold a receipt for the current notice. */
-    noticeFor?: Array<'kontour' | 'operator'>;
     /** Kontour has a destination: Lite-only, as an official build has, or Detailed-capable. */
     authorEndpoint?: 'lite' | 'full';
     /** The additional destination has no address (default: it has one). */
@@ -160,7 +159,7 @@ async function hostFixture(
   const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
   await loader.loadAppConfig();
   bridge.config = await loader.updateAppConfig({
-    telemetryTier: options.choices ?? { operator: 'lite', kontour: 'lite' },
+    ...(options.choices ? { telemetryTier: options.choices } : {}),
     ...(options.noOperatorEndpoint
       ? {}
       : { productTelemetryEndpoint: 'https://receiver.test/events' }),
@@ -183,13 +182,6 @@ async function hostFixture(
       return new Response(null, { status: 204 });
     },
   });
-  const noticeFor =
-    options.noticeFor ??
-    (options.noticeAlreadyShown ? (['kontour', 'operator'] as const) : []);
-  for (const publisher of noticeFor) {
-    const { liteInventoryRevision } = await service.telemetryStatus();
-    await service.recordLiteNotice(publisher, liteInventoryRevision);
-  }
   if (options.confirmDetailed)
     await service.acknowledgeDisclosure(
       (await service.disclosure()).inventoryRevision,
@@ -229,7 +221,15 @@ async function hostFixture(
         undefined,
         undefined,
         undefined,
-        (updated: AppConfig) => service.reconfigure(updated),
+        async (
+          updated: AppConfig,
+          confirmation?: Parameters<typeof service.refreshLiteConfirmations>[0],
+        ) => {
+          service.reconfigure(updated);
+          // As the runtime does: a saved choice is what a send rests on.
+          if (confirmation)
+            await service.refreshLiteConfirmations(confirmation);
+        },
         (publisher: 'kontour' | 'operator', reason: 'privacy' | 'skip') =>
           service.recordTierLowering(publisher, reason),
         () => service.canSaveAuthorFull(),
@@ -300,6 +300,12 @@ async function deliver(host: Host) {
     const base = Date.UTC(2026, 10, 20, 10);
     vi.setSystemTime(new Date(base));
     await host.service.stationStarted();
+    // A day with no observed use sends nothing, whatever is confirmed.
+    await host.service.track('client_connected', {
+      surface: 'web',
+      device_class: 'other',
+      version: 'custom',
+    });
     await host.service.flush();
     vi.setSystemTime(new Date(base + 86_400_000));
     await host.service.flushDaily();
@@ -312,8 +318,10 @@ const sentTo = (host: Host, part: string) =>
 
 const CARDS = ['usage-sharing-card', 'codex-import-offer', 'apps-tip'] as const;
 const shown = () => CARDS.filter((id) => screen.queryByTestId(id));
+// The path decides, not the query: a choice is confirmed with `?telemetryConfirmation=`.
+const pathOf = (url: unknown) => new URL(String(url)).pathname;
 const calls = (suffix: string) =>
-  bridge.request.mock.calls.filter(([url]) => String(url).endsWith(suffix));
+  bridge.request.mock.calls.filter(([url]) => pathOf(url).endsWith(suffix));
 const available = (codexPrompts: boolean) => {
   imports.result = {
     data: [{ id: 'codex-prompts', available: codexPrompts }],
@@ -475,23 +483,17 @@ test('closing usage sharing records no notice, writes no choice and sends nothin
     expect(
       calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
     ).toHaveLength(0);
-    // Nothing changed on it: no notice, so no count may leave, and the
-    // setting is the one that was there.
+    // Nothing changed on it: no notice, nothing saved and nothing confirmed,
+    // so no count may leave.
     expect((await host.service.telemetryStatus()).liteNotices).toEqual({});
-    expect((await host.loader.loadAppConfig()).telemetryTier).toEqual({
-      kontour: 'lite',
-      operator: 'lite',
-    });
+    expect((await host.loader.loadAppConfig()).telemetryTier).toBeUndefined();
+    expect((await host.service.telemetryStatus()).liteConfirmations).toEqual(
+      {},
+    );
     // A count is due and the host is asked to send it: it holds it back for
-    // want of a notice, which the ledger records as the reason.
+    // want of a confirmed choice.
     await deliver(host);
     expect(host.sent, 'a closed card let counts leave').toHaveLength(0);
-    expect(
-      (await host.service.outbox('operator')).some(
-        (entry: { tier: string; reason: string }) =>
-          entry.tier === 'lite' && entry.reason === 'notice',
-      ),
-    ).toBe(true);
     // What the browser keeps is only that the card was closed.
     expect(
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
@@ -548,13 +550,13 @@ test.each([
     `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${TAIL}`,
   ],
   [
-    'Anonymous with a notice recorded (a start from a terminal)',
-    { noticeAlreadyShown: true },
+    'Anonymous, confirmed (saved, or confirmed from a terminal)',
+    { choices: CONFIRMED },
     `Station is set to send anonymous usage counts.${TAIL}`,
   ],
   [
-    'Anonymous when only one publisher holds a receipt',
-    { noticeFor: ['kontour'], authorEndpoint: 'lite' },
+    'Anonymous when only one destination is confirmed',
+    { choices: { kontour: 'lite' }, authorEndpoint: 'lite' },
     `Station is set to send anonymous usage counts.${TAIL}`,
   ],
   [
@@ -571,16 +573,8 @@ test.each([
     `Station is set to send detailed usage.${TAIL}`,
   ],
   [
-    'Detailed not yet confirmed, no notice',
+    'Detailed not yet confirmed',
     { choices: { operator: 'full', kontour: 'full' } },
-    `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${TAIL}`,
-  ],
-  [
-    'Detailed not yet confirmed, notice recorded',
-    {
-      choices: { operator: 'full', kontour: 'full' },
-      noticeAlreadyShown: true,
-    },
     `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${TAIL}`,
   ],
 ] as const)(
@@ -605,7 +599,8 @@ test.each([
 );
 
 test('a notice printed to the log does not count as seen: a first visit still shows the card', async () => {
-  const host = await hostFixture({ noticeAlreadyShown: true });
+  // A terminal start prints how to confirm and records nothing.
+  const host = await hostFixture();
   const { view } = mount(host);
   try {
     await screen.findByTestId('usage-sharing-card');
@@ -618,7 +613,7 @@ test('a notice printed to the log does not count as seen: a first visit still sh
 });
 
 test('a Home that already has work is asked only what Station still needs', async () => {
-  const noticed = await hostFixture({ noticeAlreadyShown: true });
+  const noticed = await hostFixture({ choices: CONFIRMED });
   const first = mount(noticed, { fresh: false });
   try {
     await waitFor(() => expect(noticed.client.isFetching()).toBe(0));
@@ -655,7 +650,7 @@ test('a paired device that cannot choose is not asked, and sees the next card', 
 });
 
 test('the Codex offer names the computer, opens the import and is made once', async () => {
-  const host = await hostFixture({ noticeAlreadyShown: true });
+  const host = await hostFixture({ choices: CONFIRMED });
   const { view } = mount(host);
   try {
     // Usage sharing is settled first, so the offer is the card on screen.
@@ -689,7 +684,7 @@ test('the Codex offer names the computer, opens the import and is made once', as
 
 test('Discover apps opens Apps › Discover and ends the tip', async () => {
   available(false);
-  const host = await hostFixture({ noticeAlreadyShown: true });
+  const host = await hostFixture({ choices: CONFIRMED });
   const { view, onNavigate } = mount(host);
   try {
     await screen.findByTestId('usage-sharing-card');
@@ -748,40 +743,13 @@ const TAIL2 =
   ' Choose once; you can change it in Settings → Privacy & sharing.';
 const DETAILED = { operator: 'full', kontour: 'full' } as const;
 
-test('Detailed confirmed for Kontour only, with no notice for the other destination: it says so, names both, and only Kontour sends', async () => {
+test('Detailed confirmed for Kontour only: it says so, names both, and the other destination sends anonymous counts', async () => {
+  // Saved Detailed with no acknowledgement for the additional destination is
+  // confirmed as anonymous counts there, and Detailed goes to Kontour.
   const host = await hostFixture({
     choices: DETAILED,
     authorEndpoint: 'full',
     confirmKontour: true,
-  });
-  const { view } = mount(host);
-  try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    expect(lede(card)).toBe(
-      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, and nothing is sent there until you save a choice.${TAIL2}`,
-    );
-    await deliver(host);
-    expect(
-      sentTo(host, 'telemetry.example.test').length,
-      'Detailed did not go to the confirmed destination',
-    ).toBe(1);
-    expect(sentTo(host, 'receiver.test')).toEqual([]);
-    expect(
-      (await host.service.outbox('operator')).some(
-        (entry: { reason: string }) => entry.reason === 'notice',
-      ),
-    ).toBe(true);
-  } finally {
-    await finish(host, view);
-  }
-});
-
-test('the same with a current notice for the other destination: it sends anonymous counts there', async () => {
-  const host = await hostFixture({
-    choices: DETAILED,
-    authorEndpoint: 'full',
-    confirmKontour: true,
-    noticeFor: ['operator'],
   });
   const { view } = mount(host);
   try {
@@ -790,7 +758,20 @@ test('the same with a current notice for the other destination: it sends anonymo
       `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, so only anonymous usage counts are set to go there.${TAIL2}`,
     );
     await deliver(host);
-    expect(sentTo(host, 'telemetry.example.test').length).toBe(1);
+    // Kontour is confirmed for Detailed events, and for its anonymous count.
+    const toKontour = sentTo(host, 'telemetry.example.test');
+    expect(
+      toKontour.filter(
+        ({ body }) => (body as { event?: string }).event !== 'station_daily',
+      ).length,
+      'Detailed did not go to the confirmed destination',
+    ).toBe(1);
+    expect(
+      sentTo(host, 'receiver.test').filter(
+        ({ body }) => (body as { event?: string }).event !== 'station_daily',
+      ),
+      'Detailed went to a destination that has not acknowledged it',
+    ).toEqual([]);
     expect(
       sentTo(host, 'receiver.test').length,
       'the other destination did not get its anonymous counts',
@@ -800,29 +781,11 @@ test('the same with a current notice for the other destination: it sends anonymo
   }
 });
 
-test('only the destination that is waiting decides: a notice held by Kontour alone changes nothing', async () => {
+test('a choice confirmed only by a destination that has no address is ignored', async () => {
   const host = await hostFixture({
-    choices: DETAILED,
-    authorEndpoint: 'full',
-    confirmKontour: true,
-    noticeFor: ['kontour'],
-  });
-  const { view } = mount(host);
-  try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    expect(lede(card)).toBe(
-      `Station is set to send detailed usage to Kontour. Detailed usage for the additional destination is not yet confirmed, and nothing is sent there until you save a choice.${TAIL2}`,
-    );
-  } finally {
-    await finish(host, view);
-  }
-});
-
-test('a receipt held only by a destination that has no address is not a notice', async () => {
-  const host = await hostFixture({
+    choices: { operator: 'lite' },
     authorEndpoint: 'lite',
     noOperatorEndpoint: true,
-    noticeFor: ['operator'],
   });
   const { view } = mount(host);
   try {
@@ -835,14 +798,13 @@ test('a receipt held only by a destination that has no address is not a notice',
   }
 });
 
-test('Detailed confirmed for Kontour while the other destination lost its address (receipts kept) reads as confirmed Detailed', async () => {
+test('Detailed confirmed for Kontour while the other destination lost its address reads as confirmed Detailed', async () => {
   const host = await hostFixture({
     choices: DETAILED,
     authorEndpoint: 'full',
     confirmKontour: true,
     confirmDetailed: true,
     noOperatorEndpoint: true,
-    noticeFor: ['operator'],
   });
   const { view } = mount(host);
   try {
@@ -1132,7 +1094,7 @@ test('a host that says it took the choice but ignored its receipts does not reti
     );
     const real = bridge.request.getMockImplementation()!;
     bridge.request.mockImplementation((url: string, init?: RequestInit) =>
-      String(url).endsWith('/config/app') && init?.method === 'PUT'
+      pathOf(url).endsWith('/config/app') && init?.method === 'PUT'
         ? Promise.resolve(
             new Response(
               JSON.stringify({

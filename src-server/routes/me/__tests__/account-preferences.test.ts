@@ -345,7 +345,8 @@ describe('account preference HTTP persistence', () => {
       const other = (await (await f.call(undefined, header)).json()) as {
         data: { values: Record<string, unknown> };
       };
-      expect(other.data.values).toEqual({});
+      // Another person has set nothing; the pin list is always present.
+      expect(other.data.values).toEqual({ customizePins: [] });
     }
     const reset = await f.call({
       interactiveApprovalDefault: null,

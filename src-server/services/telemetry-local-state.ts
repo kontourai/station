@@ -8,6 +8,7 @@ import {
   readFile,
   rename,
   rm,
+  writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -442,6 +443,45 @@ export class TelemetryLocalState {
         ? 'usage-telemetry-disclosure-kontour.json'
         : 'usage-telemetry-disclosure.json';
     return join(this.homeDir, 'config', filename);
+  }
+  /**
+   * A receipt file's bytes exactly as they stand (base64), or null when there
+   * is none. A read that fails for any other reason fails the choice: a file
+   * that cannot be read cannot be put back.
+   */
+  async readReceiptBytes(
+    publisher: 'kontour' | 'operator',
+  ): Promise<string | null> {
+    try {
+      return (await readFile(this.disclosurePath(publisher))).toString(
+        'base64',
+      );
+    } catch (error: any) {
+      if (error?.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  /** Writes back exactly these bytes (base64), or removes the file for null. */
+  async writeReceiptBytes(
+    publisher: 'kontour' | 'operator',
+    bytes: string | null,
+  ): Promise<void> {
+    const path = this.disclosurePath(publisher);
+    if (bytes === null) {
+      await rm(path, { force: true });
+      return;
+    }
+    const configDir = join(this.homeDir, 'config');
+    await mkdir(configDir, { recursive: true, mode: 0o700 });
+    await chmod(configDir, 0o700);
+    const temporary = `${path}.${process.pid}.${randomUUID()}.restore`;
+    try {
+      await writeFile(temporary, Buffer.from(bytes, 'base64'), { mode: 0o600 });
+      await rename(temporary, path);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+    await chmod(path, 0o600);
   }
   async readDisclosure(publisher: 'kontour' | 'operator'): Promise<unknown> {
     return JSON.parse(await readFile(this.disclosurePath(publisher), 'utf8'));

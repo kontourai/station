@@ -40,10 +40,13 @@ afterEach(() => {
  * holds.
  */
 async function host(
-  choices: {
-    operator: 'off' | 'lite' | 'full';
-    kontour: 'off' | 'lite' | 'full';
-  },
+  /** What the person saved; `undefined` is a host with no saved choice. */
+  choices:
+    | {
+        operator: 'off' | 'lite' | 'full';
+        kontour: 'off' | 'lite' | 'full';
+      }
+    | undefined,
   options: {
     kontourEndpoint?: boolean;
     dailyFacts?: ConstructorParameters<
@@ -58,7 +61,7 @@ async function host(
   const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
   await loader.loadAppConfig();
   const config = await loader.updateAppConfig({
-    telemetryTier: choices,
+    ...(choices ? { telemetryTier: choices } : {}),
     productTelemetryEndpoint: 'https://receiver.test/events',
   });
   const sent: Array<{ url: string; body: unknown }> = [];
@@ -91,9 +94,17 @@ async function host(
         undefined,
         undefined,
         undefined,
-        (updated) => {
+        async (updated, confirmation) => {
           service.reconfigure(updated);
           options.onAppConfigPersisted?.(updated);
+          // As the runtime does: a saved choice is what a send rests on, and
+          // a confirmation that cannot be written is logged, not a failed save.
+          if (confirmation)
+            try {
+              await service.refreshLiteConfirmations(confirmation);
+            } catch (error) {
+              logger.warn('Usage sharing confirmation unavailable.', { error });
+            }
         },
         undefined,
         () => service.canSaveAuthorFull(),
@@ -110,16 +121,38 @@ async function host(
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+  /**
+   * Start the host and count a day of use: a day with no observed use sends
+   * nothing, whatever is confirmed.
+   */
+  const started = async () => {
+    await service.stationStarted();
+    await service.track('client_connected', {
+      surface: 'web',
+      device_class: 'other',
+      version: 'custom',
+    });
+  };
   /** Count one day, then ask the host to send it the next morning (day 0 is Nov 20). */
   const sendYesterday = async (day = 0) => {
     const base = Date.UTC(2026, 10, 20 + day, 10);
     vi.setSystemTime(new Date(base));
-    await service.stationStarted();
+    await started();
     vi.setSystemTime(new Date(base + 86_400_000));
     await service.flushDaily();
     vi.setSystemTime(new Date(base));
   };
-  return { home, loader, service, put, sent, sendYesterday, logger, config };
+  return {
+    home,
+    loader,
+    service,
+    put,
+    sent,
+    started,
+    sendYesterday,
+    logger,
+    config,
+  };
 }
 
 type Host = Awaited<ReturnType<typeof host>>;
@@ -147,9 +180,9 @@ const liteChoice = (revision: string) => ({
 });
 
 test('a failed preference write leaves no Lite notice, changes no preference and sends nothing', async () => {
-  // Anonymous is the saved choice and nothing is recorded yet, so the only
-  // thing between this host and a send is the notice.
-  const h = await host({ operator: 'lite', kontour: 'lite' });
+  // Anonymous is the default and nothing is saved yet, so the only thing
+  // between this host and a send is a confirmed choice.
+  const h = await host(undefined);
   try {
     vi.spyOn(h.loader, 'mutateAppConfig').mockRejectedValueOnce(
       new Error('disk full'),
@@ -158,15 +191,13 @@ test('a failed preference write leaves no Lite notice, changes no preference and
     expect(failed.status).toBeGreaterThanOrEqual(400);
     // Nothing the person chose is left behind.
     expect((await h.service.telemetryStatus()).liteNotices).toEqual({});
-    expect(await tiers(h)).toEqual({ operator: 'lite', kontour: 'lite' });
+    expect(await tiers(h)).toBeUndefined();
     await h.sendYesterday();
     expect(h.sent, 'a failed choice let counts leave').toEqual([]);
     expect(
-      (await h.service.outbox('operator')).some(
-        (entry) => entry.tier === 'lite' && entry.reason === 'notice',
-      ),
-      'the due count was not held back for want of a notice',
-    ).toBe(true);
+      (await h.service.telemetryStatus()).liteConfirmations,
+      'a failed choice left a confirmation that could send',
+    ).toEqual({});
   } finally {
     await finish(h);
   }
@@ -304,7 +335,7 @@ test('receipts are refused without a choice, from an agent-shaped request body, 
 test('delivery is held from the first receipt until the choice lands, then goes out', async () => {
   const h = await host({ operator: 'lite', kontour: 'lite' });
   try {
-    await h.service.stationStarted();
+    await h.started();
     const base = Date.UTC(2026, 10, 20, 10);
     const operation = await h.service.beginConsent({
       acknowledgements: [],
@@ -494,7 +525,7 @@ test('a valid old receipt is restored with its exact bytes, whitespace included'
 test('a choice that fails before anything is staged releases the queue, and what was there still delivers', async () => {
   const h = await host({ operator: 'lite', kontour: 'off' });
   try {
-    await h.service.stationStarted();
+    await h.started();
     const revision = await lite(h);
     await h.service.recordLiteNotice('operator', revision);
     const before = readFileSync(dailyFile(h));
@@ -506,7 +537,7 @@ test('a choice that fails before anything is staged releases the queue, and what
       writeFileSync(dailyFile(h), before);
     }
     expect(failed.status).toBeGreaterThanOrEqual(400);
-    // The notice that was there before still allows the due count.
+    // What was confirmed before still allows the due count.
     vi.setSystemTime(DAY_AFTER);
     await h.service.flushDaily();
     expect(h.sent.length, 'the hold was left on after a failed start').toBe(1);
@@ -744,9 +775,9 @@ function freshOn(h: Host, appConfig = h.config) {
 }
 
 test('probe 1: a second save while the first one is still not undone is refused and changes nothing', async () => {
-  const h = await host({ operator: 'lite', kontour: 'off' });
+  const h = await host({ operator: 'off', kontour: 'off' });
   try {
-    await h.service.stationStarted();
+    await h.started();
     const revision = await lite(h);
     const storage = vi.spyOn(TelemetryLocalState.prototype, 'daily');
     vi.spyOn(h.loader, 'mutateAppConfig').mockImplementationOnce(async () => {
@@ -895,7 +926,7 @@ test('probe 3: a journal that is valid JSON with an invalid entry is not trusted
 test('probe 4: a choice that cannot be staged or undone says recovery is pending', async () => {
   const h = await host({ operator: 'lite', kontour: 'off' });
   try {
-    await h.service.stationStarted();
+    await h.started();
     const revision = await lite(h);
     const daily = TelemetryLocalState.prototype.daily;
     // Once the journal stands, the daily state refuses every write: staging
@@ -1158,9 +1189,7 @@ test('a separate receipt writer waits for a choice that is being applied, in any
     await operation.commit();
     await Promise.all([waiting, startup]);
     expect(acquired).toBe(true);
-    expect(
-      JSON.parse(readFileSync(dailyFile(h), 'utf8')).notices.kontour,
-    ).toBeDefined();
+    expect(noticed, 'the startup notice never ran after the choice').toBe(true);
   } finally {
     vi.restoreAllMocks();
     await finish(h);
