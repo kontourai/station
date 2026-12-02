@@ -220,7 +220,12 @@ cancellation, and overflow returns `busy`. The 15-minute deadline includes waiti
 [Runtime composition](../../src-server/runtime/bootstrap/local-media-runtime.ts)
 binds the default-off Walkthroughs and Local speech previews. Both media-tools
 routes require either switch; transcription requires Local speech. Existing
-device decoding uses already-present tools independently of these switches. The
+device decoding uses already-present tools independently of these switches.
+Device setup is a second consent path for ffmpeg alone, independent of the
+previews: the operator-only, person-only `POST
+/api/mobile-devices/toolchain/ffmpeg` passes the literal consent to the same
+acquisition's download operation with only the ffmpeg component
+([device toolchain service](../../src-server/services/devices/toolchain/device-toolchain-service.ts)). The
 [guide](../guides/local-speech.md) owns platform choices and limits; the adjacent
 service and route tests own executable evidence. The UI reconciles the
 Station (local) registration with the live Local speech preview and selected

@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-02T01:18:52Z | nightly-desktop | 0.2.0-nightly.20261202 | `41a8c20` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
+| 2026-12-02T01:18:52Z | nightly-android | 0.2.0-nightly.20261202 | `41a8c20` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
+| 2026-12-02T00:32:59Z | nightly-npm | 0.12.0-nightly.20261202.46778458563 | `41a8c20` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
 | 2026-12-01T05:58:25Z | nightly-desktop | 0.2.0-nightly.20261201 | `90d2b25` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46580649288) |
 | 2026-12-01T05:58:25Z | nightly-android | 0.2.0-nightly.20261201 | `90d2b25` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46580649288) |
 | 2026-12-01T05:15:53Z | nightly-npm | 0.12.0-nightly.20261201.46580649288 | `90d2b25` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46580649288) |
@@ -593,6 +596,99 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-02T01:18:52Z · nightly-desktop · 0.2.0-nightly.20261202
+
+- Ship SHA: `41a8c202a3cf4518504e0da415bfd4c0781be3e1`
+- Artifact built at: `2026-12-02T00:28:23.371Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 46778458563)
+
+### Changelog
+
+Commits since `90d2b25` ([full sha](https://github.com/kontourai/station/commit/90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0)):
+
+**Features**
+
+- [#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings
+
+**Fixes**
+
+- [#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints
+- [#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions
+- [#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision
+
+**Docs**
+
+- [#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies
+
+**Other**
+
+- [#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children
+- [#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary
+- [#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures
+
+## 2026-12-02T01:18:52Z · nightly-android · 0.2.0-nightly.20261202
+
+- Ship SHA: `41a8c202a3cf4518504e0da415bfd4c0781be3e1`
+- Artifact built at: `2026-12-02T00:28:18.021Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 46778458563)
+
+### Changelog
+
+Commits since `90d2b25` ([full sha](https://github.com/kontourai/station/commit/90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0)):
+
+**Features**
+
+- [#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings
+
+**Fixes**
+
+- [#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints
+- [#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions
+- [#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision
+
+**Docs**
+
+- [#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies
+
+**Other**
+
+- [#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children
+- [#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary
+- [#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures
+
+## 2026-12-02T00:32:59Z · nightly-npm · 0.12.0-nightly.20261202.46778458563
+
+- Ship SHA: `41a8c202a3cf4518504e0da415bfd4c0781be3e1`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261202.46778458563 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `90d2b25` ([full sha](https://github.com/kontourai/station/commit/90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0)):
+
+**Features**
+
+- [#5794](https://github.com/kontourai/station/pull/5794) feat(station-control): read a conversation from its newest message; flag incomplete inbox listings
+
+**Fixes**
+
+- [#5798](https://github.com/kontourai/station/pull/5798) fix(ui): release settled transcript entry layer hints
+- [#5797](https://github.com/kontourai/station/pull/5797) fix(chat): surface queue recovery actions
+- [#5792](https://github.com/kontourai/station/pull/5792) fix(ui): stop the approval toast re-offering an unconfirmed decision
+
+**Docs**
+
+- [#5790](https://github.com/kontourai/station/pull/5790) docs: clarify static and interactive HTML replies
+
+**Other**
+
+- [#5795](https://github.com/kontourai/station/pull/5795) perf(orchestration): read cascade facts only for owned children
+- [#5791](https://github.com/kontourai/station/pull/5791) perf(flow): read a Session's Flow binding without building its summary
+- [#5788](https://github.com/kontourai/station/pull/5788) test(chat): qualify constrained composer browser fixtures
 
 ## 2026-12-01T05:58:25Z · nightly-desktop · 0.2.0-nightly.20261201
 

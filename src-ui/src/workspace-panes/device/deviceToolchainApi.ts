@@ -54,6 +54,7 @@ function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
   return (
     status.hub.state === 'installing' ||
     status.agentDevice.state === 'installing' ||
+    status.ffmpeg?.state === 'installing' ||
     status.hubProcess.state === 'starting' ||
     status.hubProcess.state === 'restarting'
   );
@@ -104,7 +105,9 @@ export type DeviceToolchainAction =
   | { kind: 'agent-access'; enabled: true; consent: true }
   | { kind: 'agent-access'; enabled: false }
   | { kind: 'update'; tool: DeviceToolId }
-  | { kind: 'start-hub' };
+  | { kind: 'start-hub' }
+  /** Download Station's pinned ffmpeg; the click is the consent. */
+  | { kind: 'install-ffmpeg'; consent: true };
 
 function actionRequest(action: DeviceToolchainAction): {
   path: string;
@@ -129,6 +132,8 @@ function actionRequest(action: DeviceToolchainAction): {
       return { path: 'toolchain/update', body: { tool: action.tool } };
     case 'start-hub':
       return { path: 'toolchain/hub/start', body: {} };
+    case 'install-ffmpeg':
+      return { path: 'toolchain/ffmpeg', body: { consent: true } };
   }
 }
 

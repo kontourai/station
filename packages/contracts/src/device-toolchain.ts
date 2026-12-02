@@ -118,6 +118,20 @@ export interface DeviceToolchainVersions {
   tools: DeviceToolVersionReport[];
 }
 
+/**
+ * ffmpeg for Android screenshots and video. Station can download a pinned
+ * copy into its own home (no system install, no elevated privileges) only
+ * with the operator's literal consent; `unavailable` means it cannot offer
+ * one here (no pinned build for this platform), so the person installs
+ * ffmpeg themselves.
+ */
+export type DeviceFfmpegState =
+  | { state: 'ready' }
+  | { state: 'installable'; version: string; bytes: number }
+  | { state: 'installing'; receivedBytes: number; totalBytes: number }
+  | { state: 'failed'; version: string; bytes: number; detail: string }
+  | { state: 'unavailable' };
+
 export interface DeviceToolchainStatus {
   /** Always Station: these installs live under the Station home. */
   managedBy: 'station';
@@ -136,6 +150,8 @@ export interface DeviceToolchainStatus {
   /** The operator's agent-access choice. Off keeps manual device controls. */
   agentAccess: boolean;
   platforms: DevicePlatformReadiness[];
+  /** Operator reads only; absent where Station cannot report it. */
+  ffmpeg?: DeviceFfmpegState;
 }
 
 export const DEVICE_SETUP_SETTINGS_PATH =

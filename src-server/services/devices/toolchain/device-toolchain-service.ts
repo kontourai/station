@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
+  DeviceFfmpegState,
   DeviceHubSource,
   DevicePlatformReadiness,
   DeviceToolchainStatus,
@@ -20,6 +21,10 @@ import type {
   DeviceToolId,
 } from '@kontourai/station-contracts/device-toolchain';
 import { createLogger } from '../../../utils/logger.js';
+import type {
+  MediaToolStatus,
+  MediaToolsAcquisition,
+} from '../../media-tools/media-tools-acquisition.js';
 import { isValidMobileDeviceId } from '../../mobile-device/mobile-device-host.js';
 import { type DeviceCaller, mayPerformDeviceAction } from '../device-shares.js';
 import type { DeviceHubConnection } from './device-hub-connection.js';
@@ -36,6 +41,8 @@ const PLATFORM_PROBE_TTL_MS = 30_000;
 /** Status is polled while installs run; `xcrun` need not be. */
 function cachedPlatformProbe(
   hasFfmpeg?: () => Promise<boolean>,
+  /** Bumped when ffmpeg is installed, so readiness is re-read at once. */
+  generation: () => number = () => 0,
 ): () => Promise<DevicePlatformReadiness[]> {
   let cached:
     | {
@@ -47,7 +54,7 @@ function cachedPlatformProbe(
   return () => {
     const now = Date.now();
     // A saved Android SDK location is answered on the next read, not 30s on.
-    const sdk = `${configuredAndroidSdkRoot() ?? ''}\n${configuredJavaHome() ?? ''}`;
+    const sdk = `${configuredAndroidSdkRoot() ?? ''}\n${configuredJavaHome() ?? ''}\n${generation()}`;
     if (
       !cached ||
       cached.sdk !== sdk ||
@@ -85,6 +92,14 @@ export class DeviceActionRefusedError extends Error {
   }
 }
 
+/** No ffmpeg install can be offered here (no pinned build for the platform). */
+export class DeviceFfmpegUnavailableError extends Error {
+  constructor() {
+    super('Station cannot install ffmpeg on this platform.');
+    this.name = 'DeviceFfmpegUnavailableError';
+  }
+}
+
 /** An update or install that needs a prior consent that was never given. */
 export class DeviceToolNotConsentedError extends Error {
   constructor(readonly tool: DeviceToolId) {
@@ -105,6 +120,11 @@ export interface DeviceToolchainServiceOptions {
    * decoder. Never downloads. Absent: ffmpeg is neither checked nor passed.
    */
   resolveFfmpeg?: () => Promise<string | null>;
+  /**
+   * Station's pinned ffmpeg download (media tools). Absent: setup cannot
+   * offer an install and tells the person to install ffmpeg themselves.
+   */
+  ffmpegDownloads?: Pick<MediaToolsAcquisition, 'status' | 'startDownload'>;
 }
 
 export class DeviceToolchainService {
@@ -113,6 +133,11 @@ export class DeviceToolchainService {
   readonly #setupPath: string;
   readonly #configured: boolean;
   readonly #probePlatforms: () => Promise<DevicePlatformReadiness[]>;
+  readonly #resolveFfmpeg: (() => Promise<string | null>) | undefined;
+  readonly #ffmpegDownloads:
+    | Pick<MediaToolsAcquisition, 'status' | 'startDownload'>
+    | undefined;
+  #ffmpegGeneration = 0;
   /** Unknown until the device sessions exist: treated as busy. */
   #hubIdle: () => boolean = () => false;
 
@@ -146,12 +171,15 @@ export class DeviceToolchainService {
         },
       });
     const resolveFfmpeg = options.resolveFfmpeg;
+    this.#resolveFfmpeg = resolveFfmpeg;
+    this.#ffmpegDownloads = options.ffmpegDownloads;
     this.#probePlatforms =
       options.probePlatforms ??
       cachedPlatformProbe(
         resolveFfmpeg
           ? async () => (await resolveFfmpeg()) !== null
           : undefined,
+        () => this.#ffmpegGeneration,
       );
     // Staging directories an interrupted install left behind.
     this.toolchain.removeStaleStaging();
@@ -227,7 +255,70 @@ export class DeviceToolchainService {
       hubEnabled: setup.hubEnabled,
       agentAccess: setup.agentAccess,
       platforms: await this.#probePlatforms(),
+      ...(this.#resolveFfmpeg ? { ffmpeg: await this.ffmpegState() } : {}),
     };
+  }
+
+  /** Whether ffmpeg is here, can be installed, is installing, or failed. */
+  async ffmpegState(): Promise<DeviceFfmpegState> {
+    try {
+      if (this.#resolveFfmpeg && (await this.#resolveFfmpeg()) !== null)
+        return { state: 'ready' };
+    } catch {
+      // Unknown: fall through to what the download side reports.
+    }
+    if (!this.#ffmpegDownloads) return { state: 'unavailable' };
+    let row: MediaToolStatus | undefined;
+    try {
+      row = (await this.#ffmpegDownloads.status()).components.find(
+        (component) => component.component === 'ffmpeg',
+      );
+    } catch {
+      return { state: 'unavailable' };
+    }
+    if (!row || row.resolution.status === 'unsupported-platform')
+      return { state: 'unavailable' };
+    if (row.resolution.status === 'ready') return { state: 'ready' };
+    if (row.failure)
+      return {
+        state: 'failed',
+        version: row.version,
+        bytes: row.bytes,
+        detail: row.failure,
+      };
+    if (row.progress)
+      return {
+        state: 'installing',
+        receivedBytes: row.progress.receivedBytes,
+        totalBytes: row.progress.totalBytes,
+      };
+    return { state: 'installable', version: row.version, bytes: row.bytes };
+  }
+
+  /**
+   * Download Station's pinned ffmpeg into the Station home. `consent` must be
+   * the literal `true`; nothing is installed system-wide.
+   */
+  async installFfmpeg(request: {
+    consent: true;
+  }): Promise<{ completion: Promise<void> }> {
+    if (request?.consent !== true) throw new DeviceToolConsentRequiredError();
+    const state = await this.ffmpegState();
+    if (state.state === 'ready') return { completion: Promise.resolve() };
+    if (state.state === 'unavailable' || !this.#ffmpegDownloads)
+      throw new DeviceFfmpegUnavailableError();
+    const { completion } = await this.#ffmpegDownloads.startDownload({
+      consent: true,
+      components: ['ffmpeg'],
+    });
+    const settled = completion.finally(() => {
+      // Readiness re-reads ffmpeg now; an idle hub picks it up on next use.
+      this.#ffmpegGeneration += 1;
+    });
+    settled.catch((error: unknown) =>
+      logger.warn('ffmpeg install failed', { error: String(error) }),
+    );
+    return { completion: settled };
   }
 
   /** Read-only: starts and installs nothing. */

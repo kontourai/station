@@ -50,6 +50,7 @@ import {
 } from '../services/devices/toolchain/device-hub-connection.js';
 import { DeviceToolConsentRequiredError } from '../services/devices/toolchain/device-toolchain.js';
 import {
+  DeviceFfmpegUnavailableError,
   type DeviceToolchainService,
   DeviceToolNotConsentedError,
 } from '../services/devices/toolchain/device-toolchain-service.js';
@@ -80,6 +81,7 @@ export interface DeviceToolchainRoutesDeps {
     | 'update'
     | 'startHub'
     | 'ensureHub'
+    | 'installFfmpeg'
   >;
   accessProposals?: DeviceAccessProposals;
   accessProposalsEnabled?: () => boolean;
@@ -130,8 +132,10 @@ function redactStatus(
   if (caller.kind === 'operator') return { ...status, canManage: true };
   const tool = (state: DeviceToolState): DeviceToolState =>
     state.state === 'failed' ? { ...state, detail: '' } : state;
+  // ffmpeg install state is the operator's to act on, like platform probes.
+  const { ffmpeg: _ffmpeg, ...shared } = status;
   return {
-    ...status,
+    ...shared,
     canManage: false,
     hub: tool(status.hub),
     agentDevice: tool(status.agentDevice),
@@ -411,6 +415,28 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
       { success: true, data: await deps.service.status() },
       body.enabled ? 202 : 200,
     );
+  });
+
+  // Download Station's pinned ffmpeg (Android screenshots and video) into the
+  // Station home. The operator's literal consent, from a person: the same
+  // gate as installing the device helper. Nothing installs system-wide.
+  app.post('/toolchain/ffmpeg', async (c) => {
+    if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
+    const body = await readJsonObject(c.req.raw, ['consent']);
+    if (!body) return c.json(invalid, 400);
+    if (body.consent !== true) return c.json(consentRequired, 400);
+    if (isNonPersonCaller(c.req.raw)) return c.json(personRequired, 403);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    try {
+      await deps.service.installFfmpeg({ consent: true });
+    } catch (error) {
+      if (error instanceof DeviceFfmpegUnavailableError)
+        return c.json({ success: false, code: 'ffmpeg-unavailable' }, 409);
+      if (error instanceof DeviceToolConsentRequiredError)
+        return c.json(consentRequired, 400);
+      throw error;
+    }
+    return c.json({ success: true, data: await deps.service.status() }, 202);
   });
 
   app.post('/toolchain/update', async (c) => {

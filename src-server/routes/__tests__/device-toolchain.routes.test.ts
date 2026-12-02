@@ -31,6 +31,7 @@ import {
 } from '../../services/devices/device-shares.js';
 import { createDeviceHubConnection } from '../../services/devices/toolchain/device-hub-connection.js';
 import { DeviceToolConsentRequiredError } from '../../services/devices/toolchain/device-toolchain.js';
+import { DeviceFfmpegUnavailableError } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { createDeviceToolchainRoutes } from '../device-toolchain.js';
 
 const SHARED = '6E8C08FA-3A81-4347-90B9-AD41B7FAE876';
@@ -64,6 +65,7 @@ const STATUS: DeviceToolchainStatus = {
 
 function harness(
   options: {
+    ffmpegUnavailable?: boolean;
     hubRunning?: boolean;
     status?: DeviceToolchainStatus;
     upstreamContentType?: string;
@@ -176,6 +178,11 @@ function harness(
     ensureHub: vi.fn(async () =>
       options.hubRunning === false ? undefined : connection,
     ),
+    installFfmpeg: vi.fn(async (request: { consent: true }) => {
+      if (request?.consent !== true) throw new DeviceToolConsentRequiredError();
+      if (options.ffmpegUnavailable) throw new DeviceFfmpegUnavailableError();
+      return { completion: Promise.resolve() };
+    }),
   };
   const bearer = (request: Request) =>
     request.headers.get('authorization')?.replace(/^Bearer /, '');
@@ -624,6 +631,96 @@ describe('device toolchain routes: consent', () => {
       ).status,
     ).toBe(400);
     expect(h.service.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('device toolchain routes: installing ffmpeg', () => {
+  test('needs the literal consent from the operator, and installs nothing without it', async () => {
+    const h = harness();
+    for (const body of [{}, { consent: 'true' }, { consent: 1 }]) {
+      const response = await h.request(
+        'POST',
+        '/toolchain/ffmpeg',
+        'operator',
+        body,
+      );
+      expect(response.status).toBe(400);
+      expect(await readJson(response)).toEqual({
+        success: false,
+        code: 'consent-required',
+      });
+    }
+    expect(
+      (
+        await h.request('POST', '/toolchain/ffmpeg', 'operator', {
+          consent: true,
+          extra: 1,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await h.request('POST', '/toolchain/ffmpeg', 'admin-alpha', {
+          consent: true,
+        })
+      ).status,
+    ).toBe(403);
+    expect(h.service.installFfmpeg).not.toHaveBeenCalled();
+    const accepted = await h.request('POST', '/toolchain/ffmpeg', 'operator', {
+      consent: true,
+    });
+    expect(accepted.status).toBe(202);
+    expect(h.service.installFfmpeg).toHaveBeenCalledWith({ consent: true });
+  });
+
+  test("Station's agent callers cannot install it, even as the operator", async () => {
+    const h = harness();
+    const response = await h.request(
+      'POST',
+      '/toolchain/ffmpeg',
+      'operator',
+      { consent: true },
+      { 'x-test-station-agent': '1' },
+    );
+    expect(response.status).toBe(403);
+    expect(await readJson(response)).toEqual({
+      success: false,
+      code: 'person-approval-required',
+    });
+    expect(h.service.installFfmpeg).not.toHaveBeenCalled();
+  });
+
+  test('a platform Station cannot install ffmpeg on answers ffmpeg-unavailable', async () => {
+    const h = harness({ ffmpegUnavailable: true });
+    const response = await h.request('POST', '/toolchain/ffmpeg', 'operator', {
+      consent: true,
+    });
+    expect(response.status).toBe(409);
+    expect(await readJson(response)).toEqual({
+      success: false,
+      code: 'ffmpeg-unavailable',
+    });
+  });
+
+  test('only the operator reads the ffmpeg install state', async () => {
+    const h = harness({
+      status: {
+        ...STATUS,
+        ffmpeg: { state: 'installable', version: '8.0', bytes: 31_000_000 },
+      },
+    });
+    const operator = (await readJson(
+      await h.request('GET', '/toolchain', 'operator'),
+    )) as { data: DeviceToolchainStatus };
+    expect(operator.data.ffmpeg).toEqual({
+      state: 'installable',
+      version: '8.0',
+      bytes: 31_000_000,
+    });
+    const admin = (await readJson(
+      await h.request('GET', '/toolchain?projectSlug=alpha', 'admin-alpha'),
+    )) as { data: DeviceToolchainStatus };
+    expect(admin.data).not.toHaveProperty('ffmpeg');
   });
 });
 
