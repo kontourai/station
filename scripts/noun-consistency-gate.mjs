@@ -449,6 +449,78 @@ export const ACTIVE_RETIRED_USER_TERMS = Object.freeze(
 );
 
 /**
+ * Registry, Plugins and Connections are no longer destinations
+ * (first-release-navigation.md, "Feature calls"; slices 1.2 and 1.4): the
+ * quiet sidebar and the Customize page are the only shell, and installable
+ * things are Apps. The phrases above catch copy that sends a reader to one of
+ * them. This catches the other way back in: a destination, row, tab or button
+ * in the shell NAMED by the bare word. The bare word cannot be banned
+ * everywhere (the phone header's Station menu row is still labelled
+ * Connections, and the developer word "plugin" has a legitimate sense), so the
+ * check is scoped to the shell: the destination registry, every file of the
+ * sidebar and every file of the Customize page. It reads capitalised names only, in a naming position (`label`,
+ * `title`, `name`, `aria-label`, a JSX text node), so an id such as
+ * `'registry'` or a route does not trip it.
+ */
+export const RETIRED_DESTINATION_NAMES = Object.freeze([
+  'Connections',
+  'Registry',
+  'Plugins',
+]);
+
+const DESTINATION_NAME_GROUP = RETIRED_DESTINATION_NAMES.join('|');
+const DESTINATION_NAME_PATTERNS = Object.freeze([
+  // `label: () => 'Plugins'`, `title: "Registry"`, `aria-label="Connections"`,
+  // `accessibleLabel={'Plugins'}`.
+  new RegExp(
+    `\\b(?:label|title|name|aria-label|accessibleLabel)\\s*[:=]\\s*\\{?\\s*(?:\\(\\)\\s*=>\\s*)?(['"\`])(?:${DESTINATION_NAME_GROUP})\\1`,
+    'g',
+  ),
+  // `<span>Plugins</span>`.
+  new RegExp(`>\\s*(?:${DESTINATION_NAME_GROUP})\\s*<`, 'g'),
+]);
+
+/**
+ * The shell's own files: the destination registry, the Customize page's frame,
+ * and every non-test source file of the sidebar and of the Customize page.
+ * Listed once, here, and read by `main` and the tests.
+ */
+export const SHELL_DESTINATION_ROOTS = [
+  'src-ui/src/components/project-sidebar',
+  'src-ui/src/views/customize',
+];
+export const SHELL_DESTINATION_REGISTRY_FILE =
+  'src-ui/src/app-shell/destination-registry.ts';
+const SHELL_DESTINATION_FRAME_FILES = [
+  SHELL_DESTINATION_REGISTRY_FILE,
+  'src-ui/src/app-shell/CustomizeShell.tsx',
+];
+
+export function listShellDestinationFiles() {
+  return [
+    ...SHELL_DESTINATION_FRAME_FILES,
+    ...SHELL_DESTINATION_ROOTS.flatMap((root) =>
+      listTrackedFilesUnder(root, ['.ts', '.tsx']),
+    ).filter((file) => !isTestSource(file)),
+  ];
+}
+
+/** Each place a shell file names something with a retired destination word. */
+export function scanShellDestinationNames(file, rawContent) {
+  const content = stripComments(rawContent);
+  const findings = [];
+  for (const pattern of DESTINATION_NAME_PATTERNS) {
+    for (const match of content.matchAll(pattern))
+      findings.push({
+        file,
+        line: lineNumberAt(content, match.index),
+        snippet: normalizeSnippet(match[0]),
+      });
+  }
+  return findings;
+}
+
+/**
  * Every stale-noun pattern, global, for one scan: the fixed families above
  * plus the given retired user terms. Each is a fresh RegExp so exec loops
  * never share `lastIndex`.
@@ -1207,9 +1279,12 @@ export function runGate({
   allowlist,
   copySourceFiles = [],
   literalCopyFiles = [],
+  shellFiles = [],
   retiredTerms = ACTIVE_RETIRED_USER_TERMS,
 }) {
   const scanned = [];
+  for (const file of shellFiles)
+    scanned.push(...scanShellDestinationNames(file, readFile(file)));
   for (const file of files) {
     const content = readFile(file);
     scanned.push(...scanFileContent(file, content, retiredTerms));
@@ -1257,6 +1332,7 @@ function main() {
   const allowlist = JSON.parse(readFileSync(allowlistPath, 'utf8'));
 
   const files = listTrackedTsxFiles();
+  const shellFiles = listShellDestinationFiles();
 
   // Fail closed BEFORE scanning: a gate that under-enumerates its scope and
   // then reports clean is worse than a gate that does not run (station#1559).
@@ -1267,6 +1343,17 @@ function main() {
     pinned: PINNED_SCOPE_INVENTORY,
     files: [...files, ...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
   });
+  // The shell's files are a scope of their own: an enumeration that found the
+  // registry or no sidebar file would report clean over nothing.
+  for (const file of [
+    ...SHELL_DESTINATION_FRAME_FILES,
+    'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+    'src-ui/src/views/customize/CustomizeLanding.tsx',
+  ])
+    if (!shellFiles.includes(file))
+      throw new Error(
+        `noun-consistency gate: the shell scope lost ${file}; update listShellDestinationFiles.`,
+      );
   // A listed literal source that no longer exists is a scope that shrank.
   for (const file of LITERAL_COPY_FILES)
     if (!existsSync(file))
@@ -1280,6 +1367,7 @@ function main() {
     allowlist,
     copySourceFiles: COPY_SOURCE_FILES,
     literalCopyFiles: LITERAL_COPY_FILES,
+    shellFiles,
   });
 
   console.log(
@@ -1315,6 +1403,9 @@ function main() {
     for (const { term, use } of ACTIVE_RETIRED_USER_TERMS)
       console.error(`  "${term}" is retired; say "${use}".`);
     console.error(
+      `  ${RETIRED_DESTINATION_NAMES.join(', ')} are no longer destinations; the shell names Customize, one of its items, or Apps.`,
+    );
+    console.error(
       '\nUse the current vocabulary (Skill, Command, Model, Engine) instead, or add a' +
         '\nreasoned scripts/noun-consistency-allowlist.json entry if this is a' +
         '\ngenuinely different concept (see scripts/noun-consistency-gate.mjs header).',
@@ -1345,6 +1436,7 @@ function main() {
       files,
       extraFiles: [...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
     });
+    const shellNote = `${shellFiles.length} shell files checked for ${RETIRED_DESTINATION_NAMES.join(', ')} as destination names`;
     const allowlistNote =
       allowlist.length === 0
         ? 'no allowlist entries'
@@ -1352,7 +1444,7 @@ function main() {
     console.log(
       `OK: no un-allowlisted stale-noun matches. Scanned ${scope} — ` +
         `${files.length + COPY_SOURCE_FILES.length + LITERAL_COPY_FILES.length} files total, ` +
-        `${allowlistNote}.`,
+        `${shellNote}, ${allowlistNote}.`,
     );
     process.exit(0);
   }
