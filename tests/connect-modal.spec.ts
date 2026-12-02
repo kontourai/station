@@ -235,6 +235,27 @@ async function receiverFixture(
         json: { success: true, data: starterTaskStatus },
       });
     }
+    if (request.method() === 'GET' && path === '/acp/registry') {
+      // The engine catalogue the selected Station offers; this receiver
+      // registers and lists no engine (its `/acp/connections` answer is the
+      // connections the test declares).
+      return route.fulfill({ json: { success: true, data: [] } });
+    }
+    if (request.method() === 'GET' && path === '/api/setup-imports/sources') {
+      // Home asks which setup imports this Station can offer. The receiver has
+      // no Codex prompts folder, so the one source is there but unavailable,
+      // exactly as the route answers on a Station without one.
+      return route.fulfill({
+        json: {
+          success: true,
+          data: [{ id: 'codex-prompts', available: false }],
+        },
+      });
+    }
+    if (request.method() === 'GET' && path === '/integrations') {
+      // The tool servers this Station has connected; the receiver has none.
+      return route.fulfill({ json: { success: true, data: [] } });
+    }
     if (request.method() === 'GET' && path === '/events') {
       // This fixture owns no EventBus; it proves no live SSE delivery.
       return route.abort();
