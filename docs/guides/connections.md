@@ -75,7 +75,8 @@ check retains the last observed presence or reports it as unknown.
 
 The Customize landing shows one card per item with what is there (the Engines card names what can
 run, Station's own engine as "Station ready" among them), and a banner on top.
-The banner is "N things need you", naming each problem; or "Ready to go. Nothing needs you." with
+The banner is "N things need you", naming each problem and saying the sidebar
+dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
 can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**.
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
@@ -140,7 +141,9 @@ application controls remain under **Advanced**.
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every
-account. Codex displays a code:
+account that is signed out; a signed-in account says nothing about it. An
+engine's own sign-in panel says the same sentence, then how the Station's
+operator can allow it, with **Device access**. Codex displays a code:
 open the OpenAI page, enter the code, and approve access. Claude opens its
 subscription sign-in page: finish there, paste the returned code into Station,
 and select **Finish sign-in**. Station reports completion only after the engine
