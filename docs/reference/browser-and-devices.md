@@ -679,6 +679,18 @@ as `SERVE_EMU_FFMPEG`. Without one, Android readiness reports
 `ffmpeg-missing`: an emulator lists and boots but shows no screen. A running
 idle helper restarts on its next use when an `ffmpeg` appears.
 
+Device setup offers **Install ffmpeg** when Station has a pinned build for the
+platform (`DeviceToolchainStatus.ffmpeg`: `installable`, `installing`,
+`failed` or `ready`; operator reads only). It names the version and download
+size, and the click is the consent. `POST
+/api/mobile-devices/toolchain/ffmpeg` requires the operator, refuses Station's
+own agent callers (`person-approval-required`) and needs the literal
+`{"consent": true}`. It downloads only the ffmpeg component through media tools
+into the Station home, with no system-wide install and no elevated privileges,
+and answers `ffmpeg-unavailable` (409) where no build exists. There, `ffmpeg`
+is `unavailable` and setup keeps the install-it-yourself message. Readiness
+re-reads ffmpeg when the download settles.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
