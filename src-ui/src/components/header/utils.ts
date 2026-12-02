@@ -15,6 +15,14 @@ interface HeaderBreadcrumb {
   section?: string;
   /** The view a section crumb navigates "up" to when clicked. */
   sectionRoot?: NavigationView;
+  /**
+   * The Customize item the page belongs to ("Engines"), after the section. It
+   * links to the item's list from a page under it, and is plain text on the
+   * list itself.
+   */
+  item?: { label: string; view?: NavigationView };
+  /** A page under the item that has a name of its own ("Add engine"). */
+  leaf?: string;
 }
 
 export function getHelpPrompts(view?: NavigationView): HeaderHelpPrompt[] {
@@ -140,6 +148,55 @@ function sectionRootView(view: NavigationView): NavigationView {
   return view;
 }
 
+/**
+ * The Customize item a view belongs to, and the view of its list when the page
+ * is under it. The list itself has no view: it is where the person is.
+ */
+function customizeItem(
+  view: NavigationView,
+): Pick<HeaderBreadcrumb, 'item' | 'leaf'> {
+  switch (view.type) {
+    case 'connections-engines':
+      return { item: { label: 'Engines' } };
+    case 'connections-engine-edit':
+      return view.id === 'new'
+        ? {
+            item: {
+              label: 'Engines',
+              view: { type: 'connections-engines' },
+            },
+            leaf: 'Add engine',
+          }
+        : {
+            item: {
+              label: 'Engines',
+              view: { type: 'connections-engines' },
+            },
+          };
+    case 'connections-engine-new':
+      return {
+        item: { label: 'Engines', view: { type: 'connections-engines' } },
+        leaf: 'Add engine',
+      };
+    case 'connections-models':
+      return { item: { label: 'Providers' } };
+    case 'connections-model-edit':
+      return {
+        item: { label: 'Providers', view: { type: 'connections-models' } },
+      };
+    case 'connections-tools':
+      return { item: { label: 'Tools' } };
+    case 'connections-tool-edit':
+      return {
+        item: { label: 'Tools', view: { type: 'connections-tools' } },
+      };
+    case 'connections-knowledge':
+      return { item: { label: 'Knowledge' } };
+    default:
+      return {};
+  }
+}
+
 export function getHeaderBreadcrumb(
   view?: NavigationView,
 ): HeaderBreadcrumb | null {
@@ -162,7 +219,13 @@ export function getHeaderBreadcrumb(
       return { projectSlug: view.slug };
     default: {
       const section = sectionLabel(view);
-      return section ? { section, sectionRoot: sectionRootView(view) } : null;
+      return section
+        ? {
+            section,
+            sectionRoot: sectionRootView(view),
+            ...customizeItem(view),
+          }
+        : null;
     }
   }
 }

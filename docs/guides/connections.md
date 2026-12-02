@@ -19,10 +19,8 @@ See the [application walkthrough](../learn/walkthroughs.md#connections) for a ca
 
 ## Integration capability status
 
-Turn on **Chat apps** in **Settings → Advanced → Feature previews**, then open
-any connection item in **Customize** and find **Integration status**. This section is visible only to the
-Station operator. Expand it to see each integration's actions, and hover over
-or choose a chip for its probe reason. **Refresh** checks again.
+The status is read from the API. Customize does not show an **Integration status** strip in the first
+release: it is a preview, and the page that will show it is not built.
 
 **Works** requires a computed probe; **Unverified** means the observation did
 not establish that the action will succeed. **Failed** includes the failure;
@@ -972,6 +970,15 @@ When editing a Station agent, choose your Ollama model from the agent's model pi
 Codex, Claude Code, OpenCode, Kiro, and similar agent apps are Engines. Use
 **Customize → Engines → Add engine** to add one.
 
+**Customize → Engines** groups what Station has by what can run now. **What can run now**
+lists an engine only once Station checked it: a verified sign-in (Claude Code, Codex and any
+engine with its own sign-in check), or, for Station's own engine, a provider that passed its
+check. An engine that is installed but has no sign-in check is under **Installed, sign-in not
+checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
+observed reason with **Retry check** and **See why**. **Off** holds engines you turned off or your
+organization does not allow. **Found on this computer** lists engines Station detected but you
+have not added, with **Add**. A line under the first group says what new chats start on.
+
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.
 
@@ -1147,7 +1154,7 @@ A configured command-backed engine that is not ready offers **Retry check** on i
 engine page, except one the managed policy refuses (**Not allowed**), which has
 no repair; a Ready engine offers **Check connection** instead.
 An engine whose first check never succeeded is saved but has no Agent yet; it
-is listed on the Engines page and at the top of Add engine as **Not connected
+is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page offers **Retry check**, **Remove**, and, for a custom
 engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what

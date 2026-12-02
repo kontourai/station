@@ -1,0 +1,12 @@
+/* The link owns its 44px of height as a real box; its width stays the words'. */
+.page-back-link__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-sm);
+}
+.page-back-link__link svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
