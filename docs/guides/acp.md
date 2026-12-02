@@ -15,8 +15,8 @@ tools, use Customize › Engines or update the host.
 
 The tool opens the existing engine-specific pane. Complete the steps there:
 
-1. If the CLI is missing, choose **Install … on Station** and review the exact
-   installer command. A terminal shows its progress on the Station computer;
+1. If the CLI is missing, choose **Install … on** followed by the Station
+   computer’s name, and review the exact installer command. A terminal shows its progress on the Station computer;
    **Stop installation** ends that attempt. Successful completion re-checks
    detection; an exit alone does not claim that the CLI is installed.
    When an installer ends badly, Station reads the end of what it printed and

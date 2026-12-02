@@ -1009,8 +1009,8 @@ it; **Check again** does. The same holds for a sign-in that finished earlier: it
 page runs no check and reconnects nothing until the engine is turned on. Its
 **Sign-in** panel keeps what it knows but disables **Sign in** and saving a key,
 and says "Turn this engine on to sign in or save a key."; an installer offers no
-install ("Turn this engine on to install it on the Station computer.") while
-what the last one printed stays readable. Looking up a turned-off engine's
+install ("Turn this engine on to install it on" followed by the Station
+computer’s name) while what the last one printed stays readable. Looking up a turned-off engine's
 program on disk starts no login shell of its own: it searches the `PATH`
 Station already holds, including a login-shell `PATH` an earlier lookup
 captured.

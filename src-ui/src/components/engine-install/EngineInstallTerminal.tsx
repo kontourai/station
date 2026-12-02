@@ -17,6 +17,7 @@ import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
 import { describeInstallFailure } from './engine-install-failure';
 import '../engine-sign-in/EngineSignInPanel.css';
+import './EngineInstallHint.css';
 import './EngineInstallTerminal.css';
 
 export function EngineInstallTerminal({
@@ -26,10 +27,20 @@ export function EngineInstallTerminal({
   installedButFailing = false,
   engineOn = true,
   onRunningChange,
+  inDialog = false,
+  onChooseAnother,
 }: {
   id: string;
   onFinished: () => void;
   installNeeded?: boolean;
+  /**
+   * Shown inside a dialog the person opened to install this engine: the exact
+   * command is on screen and one press of Install starts it (no second
+   * confirmation), and "Choose another engine" closes the dialog
+   * (`onChooseAnother`) instead of leaving the page.
+   */
+  inDialog?: boolean;
+  onChooseAnother?: () => void;
   /**
    * False for an engine that is turned off: what the installer printed stays
    * readable and a running install can be stopped, but no install starts.
@@ -53,6 +64,8 @@ export function EngineInstallTerminal({
       installedButFailing={installedButFailing}
       engineOn={engineOn}
       onRunningChange={onRunningChange}
+      inDialog={inDialog}
+      onChooseAnother={onChooseAnother}
     />
   ) : null;
 }
@@ -64,11 +77,15 @@ function ScopedInstaller({
   installedButFailing,
   engineOn,
   onRunningChange,
+  inDialog,
+  onChooseAnother,
 }: {
   id: string;
   installNeeded: boolean;
   installedButFailing: boolean;
   engineOn: boolean;
+  inDialog: boolean;
+  onChooseAnother?: (() => void) | undefined;
   onRunningChange?: (running: boolean) => void;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onFinished: () => void;
@@ -150,8 +167,11 @@ function ScopedInstaller({
   const failure =
     !running && terminal?.exitCode !== 0 ? view.failure : undefined;
   const explained = Boolean(failure) && view.allowed;
-  const chooseAnother = () => navigate('/customize/engines');
-  const review = () => {
+  const chooseAnother =
+    onChooseAnother ?? (() => navigate('/customize/engines'));
+  // One operation per attempt: a request that was lost is repeated with the
+  // same id, and only an attempt that has ended gets a new one.
+  const operation = () => {
     if (
       !request.current ||
       (terminal &&
@@ -159,18 +179,19 @@ function ScopedInstaller({
         (terminal.status === 'exited' || terminal.status === 'failed'))
     )
       request.current = randomCorrelationId();
-    setConfirmation({
-      command: view.command,
-      operationId: request.current,
-    });
+    return { command: view.command, operationId: request.current };
   };
+  const review = () => setConfirmation(operation());
+  // In a dialog the person opened to install, the command is on screen and one
+  // press starts it: the host still checks it is exactly the reviewed command.
+  const reviewedHere = inDialog && !terminal && view.allowed && engineOn;
 
   return (
     <div className="editor-field">
       <ConfirmModal
         isOpen={confirmation !== null}
         title={`Install ${view.name}`}
-        message={`Downloads and runs this installer on the Station computer:\n\n${confirmation?.command ?? ''}`}
+        message={`Downloads and runs this installer on ${hostName}:\n\n${confirmation?.command ?? ''}`}
         confirmLabel="Install"
         cancelLabel="Cancel"
         onCancel={() => setConfirmation(null)}
@@ -209,10 +230,15 @@ function ScopedInstaller({
       ) : (
         <>
           <p className="editor-help">
-            {engineOn || running
-              ? 'Review and run this installer on the Station computer.'
-              : 'Turn this engine on to install it on the Station computer.'}
+            {reviewedHere
+              ? `Station will download and run this installer on ${hostName}:`
+              : engineOn || running
+                ? `Review and run this installer on ${hostName}.`
+                : `Turn this engine on to install it on ${hostName}.`}
           </p>
+          {reviewedHere ? (
+            <code className="engine-install-hint__command">{view.command}</code>
+          ) : null}
           {running && view.canStop ? (
             <Button
               pending={stop.isPending}
@@ -227,10 +253,16 @@ function ScopedInstaller({
               Stop installation
             </Button>
           ) : view.allowed && !running && !explained && engineOn ? (
-            <Button pending={start.isPending} onClick={review}>
+            <Button
+              {...(reviewedHere ? { variant: 'primary' as const } : {})}
+              pending={start.isPending}
+              onClick={reviewedHere ? () => start.mutate(operation()) : review}
+            >
               {terminal
                 ? 'Retry installation'
-                : `Install ${view.name} on Station`}
+                : reviewedHere
+                  ? 'Install'
+                  : `Install ${view.name} on ${hostName}`}
             </Button>
           ) : null}
           {terminal ? (
@@ -457,12 +489,9 @@ function InstallerOutput({
       ? label
       : `${label} · exit code ${exitCode}`;
   const notDirect = 'Station didn’t keep what the installer printed.';
-  if (collapsed && output === 'unavailable')
-    return (
-      <div className="engine-install-output">
-        <p className="editor-help">{notDirect}</p>
-      </div>
-    );
+  // After a good install nothing was asked about the output, so output Station
+  // did not keep says nothing: there is no pane to open and no line to read.
+  if (collapsed && output === 'unavailable') return null;
   const notice =
     output === 'unavailable'
       ? notDirect

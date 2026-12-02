@@ -11,8 +11,9 @@
 }
 
 /* The folded heading is the same label as the failure caption: same size,
-   same colour. */
-.engine-install-output__toggle {
+   same colour. Both classes, so it outranks `.disclosure-toggle`'s own
+   `font: inherit` whichever stylesheet loads first. */
+.disclosure-toggle.engine-install-output__toggle {
   font-size: var(--k-text-sm);
   /* The value of the caption's --text-secondary, from the canonical tokens. */
   color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));

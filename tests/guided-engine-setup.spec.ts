@@ -184,7 +184,7 @@ for (const width of [390, 1440]) {
         page.getByRole('heading', { name: 'Connect Google Antigravity' }),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: 'Install Google Antigravity on Station' })
+        .getByRole('button', { name: /^Install Google Antigravity on / })
         .click();
       const review = page.getByRole('dialog', {
         name: 'Install Google Antigravity',

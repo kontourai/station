@@ -14,6 +14,7 @@ import {
 import { afterEach, expect, test, vi } from 'vitest';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { HomeInstallDialog } from '../components/home/HomeInstallDialog';
 
 const owner = {
   apiBase: 'https://engine-setup.test',
@@ -21,8 +22,9 @@ const owner = {
   isCurrent: () => true,
 };
 let scope: typeof owner | undefined = owner;
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -43,6 +45,7 @@ const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
   openExternalLink.mockClear();
+  navigate.mockClear();
   for (const client of clients) client.clear();
   clients.length = 0;
   setClientCredentialResolver(undefined);
@@ -67,7 +70,10 @@ function serve({
   existingTerminal = false,
   completedTerminal = false,
   failedInstaller,
+  endsWith,
 }: {
+  /** Once an install has been started, the installer exits with this code. */
+  endsWith?: number;
   failedInstaller?: { exitCode: number; failure?: Record<string, unknown> };
   repairNeeded?: boolean;
   loseInstallResponse?: boolean;
@@ -96,6 +102,7 @@ function serve({
         }
       : null;
   let selected = false;
+  let started = false;
   setClientCredentialResolver(() => ({
     origin: owner.apiBase,
     requestAuthority: scope,
@@ -120,6 +127,9 @@ function serve({
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
       if (path.endsWith('/install-terminal')) {
+        if (method === 'POST') started = true;
+        if (method === 'GET' && started && endsWith !== undefined && terminal)
+          terminal = { ...terminal, status: 'exited', exitCode: endsWith };
         if (method === 'POST')
           terminal = {
             projectSlug: '.engine-install',
@@ -185,7 +195,7 @@ test('installation requires review of the exact command and attaches only to the
   const calls = serve();
   mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
   const install = await screen.findByRole('button', {
-    name: 'Install Google Antigravity on Station',
+    name: 'Install Google Antigravity on Studio Mac',
   });
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
   fireEvent.click(install);
@@ -269,7 +279,7 @@ test('a lost installer response is reconciled by reading status without sending 
   mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Install Google Antigravity on Station',
+      name: 'Install Google Antigravity on Studio Mac',
     }),
   );
   fireEvent.click(
@@ -298,7 +308,7 @@ test('a fresh pane discovers a running installer and offers Stop', async () => {
   ).toBe(true);
   expect(
     screen.queryByRole('button', {
-      name: 'Install Google Antigravity on Station',
+      name: 'Install Google Antigravity on Studio Mac',
     }),
   ).toBeNull();
 });
@@ -312,12 +322,10 @@ test('a turned-off engine whose registered binary went missing offers no install
       onFinished={vi.fn()}
     />,
   );
-  await screen.findByText(
-    'Turn this engine on to install it on the Station computer.',
-  );
+  await screen.findByText('Turn this engine on to install it on Studio Mac.');
   expect(
     screen.queryByRole('button', {
-      name: 'Install Google Antigravity on Station',
+      name: 'Install Google Antigravity on Studio Mac',
     }),
   ).toBeNull();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
@@ -375,7 +383,7 @@ test('an installed engine keeps what its installer printed, folded away and read
   expect(screen.queryByTestId('terminal')).toBeNull();
   expect(
     screen.queryByRole('button', {
-      name: 'Install Google Antigravity on Station',
+      name: 'Install Google Antigravity on Studio Mac',
     }),
   ).toBeNull();
   fireEvent.click(toggle);
@@ -642,27 +650,35 @@ test('a folded heading is the caption’s size and colour', async () => {
     ),
     'utf8',
   );
+  // Written with both classes, so it outranks `.disclosure-toggle`'s own
+  // `font: inherit` whichever stylesheet loads first.
   expect(css).toMatch(
-    /\.engine-install-output__toggle\s*\{[^}]*font-size:\s*var\(--k-text-sm\);[^}]*color:\s*color-mix\(in srgb, var\(--k-text\) 50%, var\(--k-text-muted\)\);/,
+    /\.disclosure-toggle\.engine-install-output__toggle\s*\{[^}]*font-size:\s*var\(--k-text-sm\);[^}]*color:\s*color-mix\(in srgb, var\(--k-text\) 50%, var\(--k-text-muted\)\);/,
   );
 });
 
-test('folded output that was not kept offers no toggle, only the line that says so', async () => {
+test('after a good install, output that was not kept shows nothing at all', async () => {
   serve({ completedTerminal: true, output: 'unavailable' });
-  mount(
+  const view = mount(
     <EngineInstallTerminal
       id="antigravity"
       installNeeded={false}
       onFinished={vi.fn()}
     />,
   );
-  expect(
-    await screen.findByText('Station didn’t keep what the installer printed.'),
-  ).toBeTruthy();
+  // The page asked the host, and the host answered: only then is "nothing" a
+  // result rather than a render that has not happened yet.
+  await waitFor(() =>
+    expect(view.container.querySelector('.editor-field')).not.toBeNull(),
+  );
   expect(
     screen.queryByRole('button', { name: 'What the installer printed' }),
   ).toBeNull();
+  expect(
+    screen.queryByText(/Station didn’t keep what the installer printed/),
+  ).toBeNull();
   expect(screen.queryByTestId('terminal')).toBeNull();
+  expect(view.container.querySelector('.engine-install-output')).toBeNull();
 });
 
 test('folded output that was cut off says so only while the section is open', async () => {
@@ -692,4 +708,114 @@ test('the installer pane asks for a quiet end, so no "shell has exited" card sit
     (await screen.findByTestId('terminal')).getAttribute('data-props') ?? '{}',
   );
   expect(props).toMatchObject({ readOnly: true, quietEnd: true });
+});
+
+function homeDialog(
+  overrides: Partial<React.ComponentProps<typeof HomeInstallDialog>> = {},
+) {
+  const onClose = vi.fn();
+  const onFinished = vi.fn();
+  const view = mount(
+    <HomeInstallDialog
+      engine={{ id: 'antigravity', name: 'Google Antigravity' }}
+      hostName="Studio Mac"
+      onClose={onClose}
+      onFinished={onFinished}
+      {...overrides}
+    />,
+  );
+  return { ...view, onClose, onFinished };
+}
+
+test('an install started from Home opens in a dialog on the same installer, and starts with one press', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  const calls = serve();
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(
+    within(dialog).getByText(
+      'Runs the official install command on Studio Mac.',
+    ),
+  ).toBeTruthy();
+  // The exact command is on screen, and nothing has run.
+  expect(await within(dialog).findByText('reviewed-installer')).toBeTruthy();
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  // One press starts it: no second confirmation dialog opens over this one.
+  expect(await screen.findByTestId('terminal')).toBeTruthy();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  const started = calls.find((call) => call.method === 'POST');
+  expect(started?.path).toBe('/acp/registry/antigravity/install-terminal');
+  expect(JSON.parse(started?.body ?? '{}')).toEqual({
+    command: 'reviewed-installer',
+    operationId: expect.any(String),
+  });
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test('a failed install from Home gives its reason and steps in the dialog, and choosing another engine closes it instead of leaving Home', async () => {
+  serve({
+    docsUrl: 'https://example.test/guide',
+    failedInstaller: {
+      exitCode: 127,
+      failure: { kind: 'missing-tool', tool: 'npm', exitCode: 127 },
+    },
+  });
+  const { onClose } = homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(await within(dialog).findByRole('alert')).toBeTruthy();
+  expect(within(dialog).getByTestId('terminal')).toBeTruthy();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Choose another engine' }),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test('through the dialog, the host’s operator-only refusal leaves no installer, no Retry and no dialog', async () => {
+  const calls = serve({ operatorOnly: true });
+  const { onClose } = homeDialog();
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  // The same installer route the engine page asks, and nothing else.
+  expect(
+    calls.every(
+      (call) => call.path === '/acp/registry/antigravity/install-terminal',
+    ),
+  ).toBe(true);
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  expect(screen.queryByText("Couldn't load installer")).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+});
+
+test('an install started in the dialog that ends well tells Home to look for the program again', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  serve({ endsWith: 0 });
+  const { onFinished } = homeDialog();
+  expect(onFinished).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+});
+
+test('a dialog opened on an install that is already running shows Stop, and Stop reaches the same route', async () => {
+  const calls = serve({ existingTerminal: true });
+  const { onFinished } = homeDialog();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Stop installation' }),
+  );
+  await waitFor(() =>
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
+  );
+  expect(calls.find((call) => call.method === 'DELETE')?.path).toBe(
+    '/acp/registry/antigravity/install-terminal',
+  );
+  expect(onFinished).not.toHaveBeenCalled();
 });
