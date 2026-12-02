@@ -1306,6 +1306,7 @@ export {
   useSkillQuery,
   useSkillsQuery,
   useSmokeAgentConnectionMutation,
+  useCheckModelConnectionMutation,
   useSmokeModelConnectionMutation,
   useSshEnvironmentsQuery,
   useStartIntegrationOAuthMutation,

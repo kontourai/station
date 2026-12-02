@@ -1129,6 +1129,7 @@ export {
   useSetCredentialProfileEnrollmentMutation,
   useSetCredentialRecoveryAutomaticPolicyMutation,
   useSmokeAgentConnectionMutation,
+  useCheckModelConnectionMutation,
   useSmokeModelConnectionMutation,
   useTestAgentConnectionMutation,
   useTestModelConnectionMutation,

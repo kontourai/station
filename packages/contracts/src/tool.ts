@@ -838,6 +838,27 @@ export interface ConnectionCheckEvidence {
 }
 
 /**
+ * What checking a provider that is not saved yet observed
+ * (`POST /api/connections/check`). Nothing about it is stored: a person keeps
+ * the settings only after `passed`, so a refused key never replaces a saved one
+ * and a refused new provider is never created.
+ */
+export interface ConnectionPreSaveCheck {
+  status: Exclude<ConnectionCheckEvidence['status'], 'not-checked'>;
+  /** The provider's own refusal or failure, redacted against what was sent. */
+  reason?: string;
+  checkedAt: string;
+  /** The models its live catalogue listed; empty when it listed none. */
+  models: Array<{ id: string; name: string }>;
+  /**
+   * `sent`: one short message was answered. `failed`: it was refused or
+   * errored. `not-sent`: there was no model to send it to, or the catalogue
+   * already answered.
+   */
+  testMessage: 'sent' | 'failed' | 'not-sent';
+}
+
+/**
  * How many consecutive unreachable observations a connection with a prior
  * pass is allowed before its unreachability gates readiness.
  *

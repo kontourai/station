@@ -40,6 +40,7 @@ import {
   CONNECTION_UNREACHABLE_GRACE_OBSERVATIONS,
   type ConnectionCheckEvidence,
   type ConnectionConfig,
+  type ConnectionPreSaveCheck,
   type ConnectionReadinessEvidence,
   type ConnectionSmokeFailureReason,
   type ConnectionStatus,
@@ -580,6 +581,10 @@ type ModelCheckStatus = Exclude<
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
   reason?: string;
+  /** The models a live catalogue listed, when the check read one. */
+  models?: Array<{ id: string; name: string }>;
+  /** Whether the one-token chat request ran and how it came out. */
+  testMessage?: 'sent' | 'failed';
 };
 
 /** One bound check receipt: what a real request with this exact config saw. */
@@ -3347,6 +3352,67 @@ export class ConnectionService {
   }
 
   /**
+   * Check a provider that is not saved, or a saved one with settings the
+   * person has not kept yet (a replaced key), and answer what the check saw.
+   *
+   * Nothing is stored: no connection, no check receipt, no inventory change.
+   * The caller keeps the settings only after a `passed` answer, which is what
+   * lets a rejected key leave the saved provider as it was. It makes the same
+   * requests an explicit Test Connection makes, so it carries the same cost
+   * note: a provider with no model catalogue gets one minimal chat request.
+   */
+  async checkBeforeSave(
+    candidate: ProviderConnectionConfig,
+  ): Promise<ConnectionPreSaveCheck> {
+    const checkedAt = new Date().toISOString();
+    const llmProvider = createLLMProvider(candidate);
+    if (!llmProvider) {
+      return {
+        status: 'failed',
+        reason:
+          'Station cannot reach this provider with these settings. Check the address and the key.',
+        checkedAt,
+        models: [],
+        testMessage: 'not-sent',
+      };
+    }
+    const outcome = await this.probeModelConnection(llmProvider, candidate);
+    let { status, reason, testMessage } = outcome;
+    // A catalogue that listed models proves the address and the key were
+    // accepted; a short message to the model the person chose proves it can
+    // answer. Only a model they named is used: the first listed one may be an
+    // embedding model, and a refusal from that would blame a working key.
+    if (
+      status === 'passed' &&
+      !testMessage &&
+      typeof candidate.config.defaultModel === 'string' &&
+      candidate.config.defaultModel.trim()
+    ) {
+      const chat = await this.probeChatCompletion(llmProvider, candidate);
+      testMessage =
+        chat.status === 'passed'
+          ? 'sent'
+          : chat.status === 'failed'
+            ? 'failed'
+            : undefined;
+      if (chat.status === 'failed') {
+        status = 'failed';
+        reason = this.redactProviderReason(
+          chat.reason ?? 'The test message did not succeed.',
+          candidate,
+        );
+      }
+    }
+    return {
+      status,
+      ...(reason ? { reason } : {}),
+      checkedAt,
+      models: outcome.models ?? [],
+      testMessage: testMessage ?? 'not-sent',
+    };
+  }
+
+  /**
    * What an explicit Test Connection actually observed, classified.
    *
    * The catalogue answer alone cannot decide this. `listModels` flattens an
@@ -3368,7 +3434,13 @@ export class ConnectionService {
         ? await provider.listModelCatalog()
         : { source: 'live' as const, models: await provider.listModels() };
       if (catalog.source === 'live' && catalog.models.length > 0) {
-        return { status: 'passed' };
+        return {
+          status: 'passed',
+          models: catalog.models.map((model) => ({
+            id: model.id,
+            name: model.name || model.id,
+          })),
+        };
       }
       // Only an ANSWER can be `catalog-unavailable`: a live (if empty)
       // catalogue, or a route that reported it has none. An `unavailable`
@@ -3405,10 +3477,12 @@ export class ConnectionService {
     }
 
     const chat = await this.probeChatCompletion(provider, connection);
-    if (chat.status === 'passed') return { status: 'passed' };
+    if (chat.status === 'passed')
+      return { status: 'passed', testMessage: 'sent' };
     if (chat.status === 'failed') {
       return {
         status: 'failed',
+        testMessage: 'failed',
         reason: this.redactProviderReason(
           chat.reason ?? 'The minimal chat request did not succeed.',
           connection,

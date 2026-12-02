@@ -4555,6 +4555,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/api/connections/:id' },
     { method: 'POST', path: '/api/connections/:id/smoke' },
     { method: 'POST', path: '/api/connections/:id/test' },
+    // Check a provider before it is kept. It takes a connection as the create
+    // route does and sends its key to its address, exactly what a save followed
+    // by Test Connection does, so it needs the same `orchestration:operate`
+    // tier as `POST /api/connections` and stores nothing. A stricter tier would
+    // close the add flow to a device that may already create the connection.
+    { method: 'POST', path: '/api/connections/check' },
     { method: 'DELETE', path: '/api/connections/agent/:id/app-home' },
     { method: 'GET', path: '/api/connections/agent/:id/app-home' },
     { method: 'POST', path: '/api/connections/agent/:id/app-home/import' },

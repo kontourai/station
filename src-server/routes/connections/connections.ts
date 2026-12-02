@@ -392,6 +392,59 @@ export function createConnectionRoutes(
     }
   });
 
+  /**
+   * Check a provider before it is kept. The body is a connection as the create
+   * route takes it. When `id` names a saved provider, the secrets that provider
+   * holds fill in what the client did not send (a replaced key sends only the
+   * new one). Nothing is saved or recorded: the person keeps the settings with
+   * the create or update route, after a `passed` answer.
+   *
+   * Same authority as saving a provider (`orchestration:operate`, the
+   * connections family's change tier): it sends the key it was given to the
+   * address it was given, which is what a save followed by a test does.
+   */
+  app.post('/check', validateWrite, async (c) => {
+    try {
+      const body = getBody(c) as ConnectionConfig;
+      if (body.kind !== 'model') {
+        return c.json(
+          {
+            success: false,
+            error: 'Only a provider can be checked before it is saved.',
+          },
+          400,
+        );
+      }
+      const existing = body.id
+        ? await connectionService.getConnection(body.id, {
+            includePrerequisites: false,
+            includeModelCatalog: false,
+            includeCommands: false,
+          })
+        : undefined;
+      const candidate = restoreConnectionSecrets(
+        { ...body, id: body.id || 'unsaved-check' },
+        existing,
+      );
+      const data = await connectionService.checkBeforeSave({
+        id: candidate.id,
+        type: candidate.type,
+        name: candidate.name,
+        config: candidate.config,
+        enabled: true,
+        capabilities: candidate.capabilities.filter(
+          (capability): capability is 'llm' | 'embedding' | 'vectordb' =>
+            capability === 'llm' ||
+            capability === 'embedding' ||
+            capability === 'vectordb',
+        ),
+      });
+      return c.json({ success: true, data });
+    } catch (error: unknown) {
+      return c.json({ success: false, error: errorMessage(error) }, 400);
+    }
+  });
+
   app.post('/:id/test', async (c) => {
     try {
       const data = await connectionService.testConnection(param(c, 'id'));

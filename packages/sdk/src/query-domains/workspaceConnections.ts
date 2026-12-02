@@ -8,6 +8,7 @@ import {
 import type {
   AgentConnectionView,
   ConnectionConfig,
+  ConnectionPreSaveCheck,
   ConnectionReadinessEvidence,
   ModelConnectionConfig,
   ModelOption,
@@ -774,6 +775,38 @@ export function useTestModelConnectionMutation(
     onError: (error, id) => {
       options?.onError?.(error as Error, id);
     },
+  });
+}
+
+/**
+ * Check a provider before keeping it. Nothing is saved or recorded: the caller
+ * keeps the settings with the save mutation after a `passed` answer, so a
+ * refused key never replaces a saved one and a refused provider is never
+ * created. Pass the saved provider's `id` to check a replaced key against it.
+ */
+export function useCheckModelConnectionMutation(
+  options?: MutationOptions<ConnectionPreSaveCheck, ModelConnectionConfig>,
+) {
+  return useMutation({
+    mutationFn: async (connection: ModelConnectionConfig) => {
+      const apiBase = await _getApiBase();
+      const response = await authenticatedFetch(
+        `${apiBase}/api/connections/check`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(connection),
+        },
+      );
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(apiErrorMessage(result, 'Provider check failed'));
+      }
+      return result.data as ConnectionPreSaveCheck;
+    },
+    onSuccess: (data, connection) => options?.onSuccess?.(data, connection),
+    onError: (error, connection) =>
+      options?.onError?.(error as Error, connection),
   });
 }
 
