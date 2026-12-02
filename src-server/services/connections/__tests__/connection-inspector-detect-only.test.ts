@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { engineIdForAdapter } from '../../../providers/adapter-identity.js';
 import { setProviderAdapterRegistrationProvenance } from '../../../providers/adapter-shape.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
@@ -29,12 +29,13 @@ vi.mock('../../acp/acp-engine-descriptors.js', async (importOriginal) => ({
  * inspector over a fake executor that records every program it is asked to run.
  */
 describe('ConnectionInspector detects an engine without starting it', () => {
+  const makeTempDir = trackTempDirs();
   let configDir: string;
 
   beforeEach(() => {
     // The Claude sign-in read looks in its config folder; keep it in a folder
     // of this test so nothing outside it is read.
-    configDir = mkdtempSync(join(tmpdir(), 'station-detect-only-'));
+    configDir = makeTempDir('station-detect-only-');
     vi.stubEnv('CLAUDE_CONFIG_DIR', configDir);
     for (const key of [
       'ANTHROPIC_API_KEY',
@@ -47,7 +48,6 @@ describe('ConnectionInspector detects an engine without starting it', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    rmSync(configDir, { recursive: true, force: true });
   });
 
   const started: string[] = [];

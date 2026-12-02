@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentConnectionFixture } from '../../../../tests/helpers/connection-fixtures.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { credentialProfileAppHomeDir } from '../../../providers/app-home/credential-profile-registry.js';
 import { createAppHomeRoutes } from '../app-home.js';
 
@@ -14,19 +14,18 @@ import { createAppHomeRoutes } from '../app-home.js';
  * nothing is run. A turned-on engine is asked.
  */
 describe('App home account reads for a turned-off engine', () => {
+  const makeTempDir = trackTempDirs();
   let codexHome: string;
   let stationHome: string;
 
   beforeEach(() => {
-    codexHome = mkdtempSync(join(tmpdir(), 'station-off-codex-home-'));
-    stationHome = mkdtempSync(join(tmpdir(), 'station-off-station-home-'));
+    codexHome = makeTempDir('station-off-codex-home-');
+    stationHome = makeTempDir('station-off-station-home-');
     vi.stubEnv('CODEX_HOME', codexHome);
     vi.stubEnv('STATION_HOME', stationHome);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
-    rmSync(codexHome, { recursive: true, force: true });
-    rmSync(stationHome, { recursive: true, force: true });
   });
 
   const recovery = {
