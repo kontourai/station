@@ -88,7 +88,9 @@ function serve(
   return calls;
 }
 
-function renderPanel(props: { autoCheck?: boolean } = {}) {
+function renderPanel(
+  props: { engineOn?: boolean; onSignedIn?: () => void } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -305,7 +307,7 @@ test('an engine that is turned off or not added is never checked on mount, and "
           }
         : undefined,
   );
-  renderPanel({ autoCheck: false });
+  renderPanel({ engineOn: false });
   expect(await screen.findByText('Sign-in')).toBeTruthy();
   // The mount effect has had its chance: nothing was posted.
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -316,6 +318,73 @@ test('an engine that is turned off or not added is never checked on mount, and "
       calls.filter((call) => call.path.endsWith('/sign-in/check')),
     ).toHaveLength(1),
   );
+});
+
+test('a turned-off engine with cached sign-in methods and a key field starts nothing', async () => {
+  const calls = serve({
+    ...baseView,
+    credentials: [{ name: 'FACTORY_API_KEY', configured: false }],
+  });
+  renderPanel({ engineOn: false });
+  expect(await screen.findByText('Not checked')).toBeTruthy();
+  const signIn = screen.getByRole('button', {
+    name: 'Sign in',
+  }) as HTMLButtonElement;
+  expect(signIn.disabled).toBe(true);
+  expect(
+    (screen.getByLabelText('FACTORY_API_KEY') as HTMLInputElement).disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText('Turn this engine on to sign in or save a key.'),
+  ).toBeTruthy();
+  fireEvent.click(signIn);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.method !== 'GET')).toBe(false);
+});
+
+test('a sign-in that finished earlier runs no check and no reconnect while the engine is off, and runs both once it is turned on', async () => {
+  const calls = serve(baseView, (call) =>
+    call.path.endsWith('/sign-in/attempt') && call.method === 'GET'
+      ? {
+          attempt: {
+            id: 'earlier',
+            methodId: 'pi_terminal_login',
+            kind: 'terminal',
+            state: 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        }
+      : undefined,
+  );
+  const onSignedIn = vi.fn();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const tree = (engineOn: boolean) => (
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel
+        connectionId="pi"
+        engineOn={engineOn}
+        onSignedIn={onSignedIn}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree(false));
+  // The earlier attempt is on screen, so the effect has had its chance.
+  expect(await screen.findByText('pi finished signing in.')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+    false,
+  );
+  expect(onSignedIn).not.toHaveBeenCalled();
+
+  rerender(tree(true));
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+  expect(onSignedIn).toHaveBeenCalledTimes(1);
 });
 
 const recorded = (observedAt: string) => ({
@@ -334,7 +403,7 @@ test('an off engine with no recorded status says it is off and that Station has 
     engineName: 'Review engine',
     status: { state: 'unknown', source: 'none', checkable: true },
   });
-  renderPanel({ autoCheck: false });
+  renderPanel({ engineOn: false });
   expect(await screen.findByText('Not checked')).toBeTruthy();
   expect(
     screen.getByText(
@@ -367,7 +436,7 @@ test('an engine that is on and unread still says Station could not tell', async 
 test('a recorded status keeps the last known state when the engine is off, with a date when it is not from today', async () => {
   const old = new Date(Date.now() - 3 * 86_400_000);
   serve(recorded(old.toISOString()));
-  renderPanel({ autoCheck: false });
+  renderPanel({ engineOn: false });
   const day = old.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
@@ -381,7 +450,7 @@ test('a recorded status keeps the last known state when the engine is off, with 
 
 test('a recorded status from today carries the time and no date', async () => {
   serve(recorded(new Date().toISOString()));
-  renderPanel({ autoCheck: false });
+  renderPanel({ engineOn: false });
   const text = (await screen.findByText(/own status check said so at /))
     .textContent;
   expect(text).not.toMatch(/said so on /);

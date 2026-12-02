@@ -303,6 +303,49 @@ test('a fresh pane discovers a running installer and offers Stop', async () => {
   ).toBeNull();
 });
 
+test('a turned-off engine whose registered binary went missing offers no install, and still shows what the last installer printed', async () => {
+  const calls = serve();
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      engineOn={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  await screen.findByText(
+    'Turn this engine on to install it on the Station computer.',
+  );
+  expect(
+    screen.queryByRole('button', {
+      name: 'Install Google Antigravity on Station',
+    }),
+  ).toBeNull();
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  cleanup();
+
+  // An earlier failed attempt keeps its output but offers no retry.
+  serve({
+    failedInstaller: {
+      exitCode: 3,
+      failure: { kind: 'stopped', exitCode: 3 },
+    },
+  });
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      engineOn={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  await screen.findByTestId('terminal');
+  for (const name of [
+    'Retry installation',
+    'Try again',
+    'Choose another engine',
+  ])
+    expect(screen.queryByRole('button', { name })).toBeNull();
+});
+
 test('returning to a completed installer does not restart engine checks', async () => {
   serve({ completedTerminal: true });
   const finished = vi.fn();

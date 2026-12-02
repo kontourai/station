@@ -24,11 +24,17 @@ export function EngineInstallTerminal({
   onFinished,
   installNeeded = true,
   installedButFailing = false,
+  engineOn = true,
   onRunningChange,
 }: {
   id: string;
   onFinished: () => void;
   installNeeded?: boolean;
+  /**
+   * False for an engine that is turned off: what the installer printed stays
+   * readable and a running install can be stopped, but no install starts.
+   */
+  engineOn?: boolean;
   /**
    * The installer finished, and Station finds the program but it will not
    * start when checked: say that, not "installed".
@@ -45,6 +51,7 @@ export function EngineInstallTerminal({
       onFinished={onFinished}
       installNeeded={installNeeded}
       installedButFailing={installedButFailing}
+      engineOn={engineOn}
       onRunningChange={onRunningChange}
     />
   ) : null;
@@ -55,11 +62,13 @@ function ScopedInstaller({
   onFinished,
   installNeeded,
   installedButFailing,
+  engineOn,
   onRunningChange,
 }: {
   id: string;
   installNeeded: boolean;
   installedButFailing: boolean;
+  engineOn: boolean;
   onRunningChange?: (running: boolean) => void;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onFinished: () => void;
@@ -200,7 +209,9 @@ function ScopedInstaller({
       ) : (
         <>
           <p className="editor-help">
-            Review and run this installer on the Station computer.
+            {engineOn || running
+              ? 'Review and run this installer on the Station computer.'
+              : 'Turn this engine on to install it on the Station computer.'}
           </p>
           {running && view.canStop ? (
             <Button
@@ -215,7 +226,7 @@ function ScopedInstaller({
             >
               Stop installation
             </Button>
-          ) : view.allowed && !running && !explained ? (
+          ) : view.allowed && !running && !explained && engineOn ? (
             <Button pending={start.isPending} onClick={review}>
               {terminal
                 ? 'Retry installation'
@@ -231,7 +242,7 @@ function ScopedInstaller({
                   hostName={hostName}
                   docsUrl={view.docsUrl}
                   actions={
-                    view.allowed
+                    view.allowed && engineOn
                       ? { pending: start.isPending, review, chooseAnother }
                       : undefined
                   }

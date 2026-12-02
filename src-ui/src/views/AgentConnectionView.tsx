@@ -791,9 +791,9 @@ export function AgentConnectionView({
             {selectedAcpConnectionId && (
               <EngineSignInPanel
                 connectionId={selectedAcpConnectionId}
-                // Opening a turned-off engine's page runs nothing; its
-                // "Check again" does.
-                autoCheck={engineOn}
+                // A turned-off engine's page runs nothing and starts no
+                // sign-in; its "Check again" runs the check.
+                engineOn={engineOn}
                 onSignedIn={() =>
                   reconnectMutation.mutate(selectedAcpConnectionId)
                 }
@@ -813,6 +813,7 @@ export function AgentConnectionView({
                   selectedAcpConnection.installerDetected !== true &&
                   selectedAcpConnection.status !== 'available'
                 }
+                engineOn={engineOn}
                 onFinished={() => {
                   void refetchRuntimes();
                 }}
