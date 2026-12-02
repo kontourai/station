@@ -277,9 +277,27 @@ export function ProviderPage({
       : undefined;
 
   const description = useMemo(() => keyFacts(provider), [provider]);
+  const name = provider.name || provider.type;
   const detail = useMemo(
-    () => ({ title: provider.name || provider.type, subtitle: description }),
-    [provider.name, provider.type, description],
+    () => ({
+      title: (
+        <span className="provider-page__title">
+          <span className="provider-page__tile" aria-hidden="true">
+            <BrandIcon
+              name={name}
+              id={provider.type}
+              identiconSeed={`provider:${provider.id}`}
+              size={24}
+            />
+          </span>
+          {name}
+          <StatusPill tone={tone}>{health.label}</StatusPill>
+          {tag && <Tag>{tag}</Tag>}
+        </span>
+      ),
+      subtitle: description,
+    }),
+    [name, provider.type, provider.id, description, tone, health.label, tag],
   );
   useCustomizeDetailHeader(detail);
 
@@ -304,18 +322,6 @@ export function ProviderPage({
           overflowLabel="More provider actions"
         />
       </PageFrameActions>
-      <div className="provider-page__identity">
-        <span className="provider-page__tile" aria-hidden="true">
-          <BrandIcon
-            name={provider.name}
-            id={provider.type}
-            identiconSeed={`provider:${provider.id}`}
-            size={24}
-          />
-        </span>
-        <StatusPill tone={tone}>{health.label}</StatusPill>
-        {tag && <Tag>{tag}</Tag>}
-      </div>
       <div className="provider-page__columns">
         <div className="provider-page__main">
           {attention && (

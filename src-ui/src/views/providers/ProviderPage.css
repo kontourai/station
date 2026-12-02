@@ -7,19 +7,20 @@
   min-width: 0;
 }
 
-.provider-page__identity {
-  display: flex;
+/* The page title: the mark, the name, then its state and tag on the same line. */
+.provider-page__title {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-2);
+  gap: var(--k-space-2) var(--k-space-3);
 }
 
 .provider-page__tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -141,11 +142,13 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
+/* Beside the field when there is room; on its own full line when there is not. */
 .provider-key-fix__row > input {
-  flex: 1 1 14rem;
+  flex: 999 1 14rem;
   min-inline-size: 0;
 }
 .provider-key-fix__row > button {
+  flex: 1 1 auto;
   min-block-size: var(--touch-target-min, 0px);
 }
 

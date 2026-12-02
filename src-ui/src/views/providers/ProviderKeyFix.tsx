@@ -4,7 +4,6 @@ import {
   useSaveModelConnectionMutation,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
-import { Field, Input } from '@kontourai/ui/react';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -14,7 +13,9 @@ import { finalizeConnectionConfig } from '../provider-settings/utils';
 /** A provider's own words are quoted only while they stay one short line. */
 function shortReason(reason: string | undefined): string {
   const line = reason?.trim() ?? '';
-  return line && line.length <= 120 && !/[\n{}]/.test(line) ? ` ${line}` : '';
+  return line && line.length <= 120 && !/[\n{}]/.test(line)
+    ? ` The provider said: "${line}".`
+    : '';
 }
 
 /**
@@ -46,6 +47,7 @@ export function ProviderKeyFix({
   label?: string;
 }) {
   const fieldId = useId();
+  const errorId = useId();
   const [key, setKey] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
   const check = useCheckModelConnectionMutation();
@@ -91,20 +93,20 @@ export function ProviderKeyFix({
 
   return (
     <form className="provider-key-fix" onSubmit={submit}>
-      <Field
-        label="New key"
-        htmlFor={fieldId}
-        hint="The key is stored on this Station and never shown in chats."
-        error={refusal ?? undefined}
-      >
+      <div className="editor-field">
+        <label className="editor-label" htmlFor={fieldId}>
+          New key
+        </label>
         <div className="provider-key-fix__row">
-          <Input
+          <input
             id={fieldId}
+            className="editor-input"
             type="password"
             autoComplete="off"
             spellCheck={false}
             value={key}
-            invalid={Boolean(refusal)}
+            aria-invalid={refusal ? true : undefined}
+            aria-describedby={refusal ? errorId : undefined}
             disabled={busy}
             placeholder="Paste the new key"
             onChange={(event) => setKey(event.target.value)}
@@ -118,7 +120,16 @@ export function ProviderKeyFix({
             {label}
           </Button>
         </div>
-      </Field>
+        {refusal ? (
+          <div id={errorId} className="editor-error" role="alert">
+            {refusal}
+          </div>
+        ) : (
+          <div className="editor-field-hint">
+            The key is stored on this Station and never shown in chats.
+          </div>
+        )}
+      </div>
     </form>
   );
 }
