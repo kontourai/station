@@ -395,3 +395,51 @@ describe('Tabs', () => {
     }
   });
 });
+
+test('fill marks a panel’s own switcher; without it the strip keeps the page style', () => {
+  const { rerender } = render(
+    <Tabs
+      id="t"
+      activation="automatic"
+      aria-label="Test tabs"
+      items={ITEMS}
+      activeKey="a"
+      onSelect={vi.fn()}
+      fill
+    />,
+  );
+  const tablist = screen.getByRole('tablist');
+  expect(tablist.classList.contains('page__tabs--fill')).toBe(true);
+  expect(tablist.classList.contains('page__tabs')).toBe(true);
+  rerender(
+    <Tabs
+      id="t"
+      activation="automatic"
+      aria-label="Test tabs"
+      items={ITEMS}
+      activeKey="a"
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('tablist').classList.contains('page__tabs--fill'),
+  ).toBe(false);
+});
+
+test('a worded count renders in the badge', () => {
+  render(
+    <Tabs
+      id="t"
+      activation="automatic"
+      aria-label="Test tabs"
+      items={[{ key: 'all', label: 'All', count: '20 of 40' }]}
+      activeKey="all"
+      onSelect={vi.fn()}
+    />,
+  );
+  // Found by index, as for a numeric count: a name lookup would assert the
+  // accessible-name library's whitespace normalization, not the badge.
+  const tab = screen.getAllByRole('tab')[0];
+  expect(tab.textContent).toBe('All 20 of 40');
+  expect(tab.querySelector('.page__tab-count')?.textContent).toBe(' 20 of 40');
+});

@@ -910,6 +910,15 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   await page.waitForFunction(
     () => (window as any).__mockOrchestrationSse?.count?.() === 1,
   );
+  const messageRows = transcript.locator('.message-row');
+  const countHintedMessageRows = () =>
+    messageRows.evaluateAll(
+      (rows) =>
+        rows.filter((row) => getComputedStyle(row).willChange !== 'auto')
+          .length,
+    );
+  await expect.poll(() => messageRows.count()).toBeGreaterThan(1);
+  await expect.poll(countHintedMessageRows).toBe(0);
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   await closeRunSetup(page);
   await composer.fill('Live question');
@@ -1266,8 +1275,8 @@ test('virtualizes a long real transcript while preserving reader controls on mob
       expect(terminalOrder).toEqual([...terminalOrder].sort((a, b) => a - b));
     },
   );
-  await loadEarlier.click();
-  await expect.poll(() => requestedWindows.length).toBe(13);
+  await expect.poll(countHintedMessageRows).toBe(0);
+  await pressEarlier(13);
   expect(new URL(requestedWindows[12]).searchParams.get('cursor')).toBe(
     'older-turns-210',
   );
@@ -2191,17 +2200,45 @@ test('switches between mobile tasks and restores the exact active chat context',
   await page.setViewportSize({ width: 390, height: 844 });
   await installJourneyProfile(page);
   await seedMobileTaskSwitcher(page);
+  await page.route(
+    '**/agents/station/conversations/delegated-review/messages',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: [
+                {
+                  role: 'user',
+                  parts: [
+                    { type: 'text', text: 'Transcript fixture 0: prompt.' },
+                  ],
+                },
+                {
+                  role: 'assistant',
+                  parts: [{ type: 'text', text: 'Delegated review is ready.' }],
+                },
+              ],
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
   await dismissSetupLauncher(page);
 
-  const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
   const triggerBox = await switcher.boundingBox();
 
   await switcher.click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
   await expect(menu).toBeVisible();
+  await menu.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
+  });
   await expect(page.getByText(/credential|connect an account/i)).toHaveCount(0);
   // Match the conversation and its Project. The same title appears in two
   // lanes, so the visible status distinguishes the rows.
@@ -2287,6 +2324,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   await expect
     .poll(() => new URL(page.url()).searchParams.get('chat'))
     .toBe('delegated-review');
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByText('Delegated review is ready.', { exact: true }),
+  ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
   expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
   expect(new URL(page.url()).searchParams.get('maximize')).toBeNull();
@@ -2355,6 +2397,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   const compactDialog = page.getByRole('region', {
     name: 'Chats',
     exact: true,
+  });
+  await compactDialog.evaluate(async (element) => {
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    );
   });
   const compactBox = await compactDialog.boundingBox();
   expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -3828,7 +3875,7 @@ for (const viewport of [
       }),
     ).toBeVisible();
     await expect(
-      mobileHeader.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+      mobileHeader.getByRole('button', { name: 'Chats', exact: true }),
     ).toBeVisible();
     for (const control of await mobileHeader.getByRole('button').all()) {
       const box = await control.boundingBox();
@@ -3846,7 +3893,7 @@ for (const viewport of [
     // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Agent & model']) {
+    for (const name of ['New chat', 'Chats', 'Chat settings']) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -3866,13 +3913,15 @@ for (const viewport of [
     );
     await moreActions.click();
     await mobileActions
-      .getByRole('menuitem', { name: 'Agent & model' })
+      .getByRole('menuitem', { name: 'Chat settings', exact: true })
       .click();
-    await expect(
-      page.getByText('Agent & model', { exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('Agent & model', { exact: true })).toBeHidden();
+    const settings = page.getByRole('dialog', {
+      name: 'Chat settings',
+      exact: true,
+    });
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     const selectedModel = await runSetupControl(page, (panel) =>
@@ -5175,6 +5224,20 @@ test('profiles switching between authoritative conversations', async ({
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
   await expect(switcher).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const chats: { conversationId?: string; currentSessionId?: string }[] =
+          JSON.parse(sessionStorage.getItem('activeChats') ?? '[]');
+        return chats.find((chat) => chat.conversationId === 'conv-running')
+          ?.currentSessionId;
+      }),
+    )
+    .toBe('conv-running');
+  await expect(textarea).toBeEnabled();
+  await expect(
+    page.getByRole('log', { name: 'Conversation transcript' }),
+  ).toContainText('Working through the current task.');
   await profileJourney(
     page,
     testInfo,
@@ -5188,6 +5251,16 @@ test('profiles switching between authoritative conversations', async ({
           .filter({ hasText: state })
           .click();
         await expect(menu).toBeHidden();
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe(state === 'Running' ? 'conv-running' : 'conv-review');
+        await expect(
+          page.getByRole('log', { name: 'Conversation transcript' }),
+        ).toContainText(
+          state === 'Running'
+            ? 'Working through the current task.'
+            : 'Review needed before continuing.',
+        );
         if (state === 'Waiting on you') {
           await expect(textarea).toBeEnabled();
           await closeRunSetup(page);
@@ -5445,7 +5518,7 @@ for (const width of [320, 431]) {
 // line and the draft. The controls row used to paint over the draft (0px
 // visible at 375x667). The draft keeps a two-line floor and nothing overlaps
 // it; the banner and the transcript give way instead.
-test('a refused send keeps a two-line draft clear of every row in a 375x667 half dock', async ({
+test('a refused send keeps a two-line draft clear of every row in a 375x667 half dock above the keyboard', async ({
   page,
 }, testInfo) => {
   test.setTimeout(45_000);
@@ -5491,10 +5564,11 @@ test('a refused send keeps a two-line draft clear of every row in a 375x667 half
   // with no visible reason would read as a dead button. (`getByText` also
   // matches the hidden transcript copy, hence the visibility assertion.)
   const failureLine = page.locator('.chat-input__send-failure');
-  await expect(failureLine).toBeVisible();
   await expect(failureLine).toHaveText(
     "This engine can't take these attachments",
   );
+  await setVisualViewport(page, 465);
+  await expect(failureLine).toBeVisible();
   await expect(page.locator('.chat-messages')).toBeHidden();
   await expect(page.locator('.chat-input__attachment-error')).toHaveCount(0);
   await expect(page.locator('.chat-input__attachment-notice')).toHaveCount(0);
@@ -5562,7 +5636,11 @@ test('a refused send keeps a two-line draft clear of every row in a 375x667 half
         debug,
         visibleContent: box.height - chrome,
         twoLines: 2 * line,
-        inViewport: box.top >= 0 && box.bottom <= innerHeight,
+        inViewport:
+          box.top >= (window.visualViewport?.offsetTop ?? 0) &&
+          box.bottom <=
+            (window.visualViewport?.offsetTop ?? 0) +
+              (window.visualViewport?.height ?? innerHeight),
         overlapping: others
           .filter((other) => other.overlaps)
           .map((o) => o.name),

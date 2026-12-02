@@ -30,7 +30,10 @@ function resolveDelegationPolicy(
       ...DEFAULT_CHILD_BLOCKED_TOOLS,
       ...(spec?.delegation?.blockedTools ?? []),
     ],
-    denyApprovals: spec?.delegation?.denyApprovals ?? true,
+    // Owner decision (2026-11-28): a delegated child's approval requests
+    // reach a person like its parent's do. Only an Agent whose policy says
+    // `denyApprovals: true` has its children's requests denied.
+    denyApprovals: spec?.delegation?.denyApprovals ?? false,
   };
 }
 

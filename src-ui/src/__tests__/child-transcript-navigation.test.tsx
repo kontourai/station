@@ -17,7 +17,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { createRef } from 'react';
+import { createRef, useContext } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createUiModuleGraph } from '../../../scripts/lib/ui-module-graph.mjs';
 import {
@@ -29,6 +29,7 @@ import { ChatDockHeader } from '../components/chat-dock/ChatDockHeader';
 import { ChildChatNavigation } from '../components/chat-dock/ChildChatNavigation';
 import type { ChildChatController } from '../components/chat-dock/ChildChatNavigationContext';
 import {
+  ChildChatPresentationContext,
   childChatTarget,
   useChildChatNavigation,
 } from '../components/chat-dock/ChildChatNavigationContext';
@@ -685,7 +686,14 @@ test('mid-run user records stay in the run as muted notices, and a result with n
     'An entry too large to show was left out.',
   ]);
   // The orphan result is a tool row; the reply's prose holds only the answer.
-  expect(within(transcript).getByText(/Tool result/)).toBeTruthy();
+  const summary = await waitFor(() => {
+    const button = transcript.querySelector('.tool-call-batch__summary');
+    if (!button) throw new Error('Expected the tool activity summary');
+    return button;
+  });
+  fireEvent.click(summary);
+  const activity = await screen.findByRole('dialog');
+  expect(await within(activity).findByText(/Tool result/)).toBeTruthy();
   const prose = [
     ...transcript.querySelectorAll(
       '[data-message-role="assistant"] .markdown-content, [data-message-role="assistant"] p:not(.message-notice)',
@@ -787,4 +795,42 @@ test('against a Station from before page ranges, later messages load on request'
     await screen.findByRole('button', { name: 'Show later messages' }),
   );
   expect(history.fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+});
+
+/** The dock's outlet: it shows the stack's pane where the chat body was. */
+function DockOutlet() {
+  return <>{useContext(ChildChatPresentationContext)?.pane}</>;
+}
+
+test.each([
+  ['in the dock, the header breadcrumb is the way back: no origin row', true],
+  ['outside the dock, the pane keeps its "Subagent of" row', false],
+] as const)('%s', async (_label, dockOutlet) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PreviewProvider>
+        <ConversationConnectionProvider value={connection}>
+          <ChildChatNavigation
+            rootKey="parent"
+            title="Parent chat"
+            dockOutlet={dockOutlet}
+          >
+            <Nested />
+            {dockOutlet && <DockOutlet />}
+          </ChildChatNavigation>
+        </ConversationConnectionProvider>
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
+  await waitFor(() =>
+    expect(document.querySelector('.child-chat-pane__reader')).not.toBeNull(),
+  );
+  const origin = document.querySelector<HTMLElement>(
+    '.child-chat-pane__origin',
+  );
+  expect(origin?.hidden).toBe(dockOutlet);
+  expect(
+    Boolean(screen.queryByRole('button', { name: /Subagent of Parent chat/ })),
+  ).toBe(!dockOutlet);
 });

@@ -89,7 +89,13 @@ export type DevicePlatformReadinessReason =
   | 'xcode-missing'
   | 'android-sdk-missing'
   | 'adb-missing'
-  | 'emulator-missing';
+  | 'emulator-missing'
+  /** The SDK's Command-line Tools (avdmanager) are not installed. */
+  | 'android-cmdline-tools-missing'
+  /** No Java runtime for the SDK tools was found. */
+  | 'java-missing'
+  /** No ffmpeg for Android screenshots and video was found. */
+  | 'ffmpeg-missing';
 
 export interface DevicePlatformReadiness {
   platform: 'ios' | 'android';
@@ -130,4 +136,14 @@ export interface DeviceToolchainStatus {
   /** The operator's agent-access choice. Off keeps manual device controls. */
   agentAccess: boolean;
   platforms: DevicePlatformReadiness[];
+}
+
+export const DEVICE_SETUP_SETTINGS_PATH =
+  '/settings?view=advanced&highlight=device-setup';
+
+export interface DeviceAccessProposal {
+  id: string;
+  state: 'pending' | 'approved' | 'declined' | 'expired';
+  version: string;
+  expiresAt: number;
 }

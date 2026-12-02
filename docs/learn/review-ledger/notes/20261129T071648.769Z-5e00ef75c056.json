@@ -1,0 +1,7 @@
+{
+  "revision": "e08f8a30062eded5c380833b8ac4402928903ed9",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked: api.md gained a Browse Directories paragraph about an optional entry field; the terminal design makes no claim about directory browsing, so nothing here changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

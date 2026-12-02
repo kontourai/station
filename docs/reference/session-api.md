@@ -698,7 +698,7 @@ DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
 
 `GET` lists the conversation's held messages (`ConversationInboxEntry`:
 `state` is `queued`, `sending`, `sent`, `unconfirmed`, `refused` or
-`cancelled`, with `position` among those still waiting, and for a `refused`
+`cancelled`, with `position` among the follow-ups still waiting, and for a `refused`
 or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
 own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
@@ -782,6 +782,25 @@ HTTP409 `inbox_stale_head` and `currentHead`, without a write.
   notes older than seven days (`inboxSettledRetentionMs`). Steer replay fences
   remain until conversation deletion.
 
+When the inbox read includes `data.queueControls: true`, the same POST
+supports these actions on the caller's still-waiting follow-ups:
+
+- `{kind: 'edit', key, previous, message}` replaces the text if the previously
+  read text still matches. It preserves the key, attachments and position.
+- `{kind: 'move', key, neighbor, direction}` swaps two adjacent entries from
+  the same sender if the observed order still matches. Direction is `up` or
+  `down`.
+- `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
+  `key`, the waiting entry's key for `source`, and the inbox read's opaque
+  `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the
+  turn streams. Station withdraws the source and admits an attachment-free
+  steer in the same transaction. The source key stays retired so an older
+  client retry cannot restore the follow-up. A changed turn or unavailable
+  steering leaves the source queued.
+
+Edit and move return 200, while accepted promotion returns 202 with the steer
+entry. An entry already claimed for placement cannot be edited or moved.
+
 A handoff occurs at most once per durable claim. A crash between claim and
 acknowledgement leaves `unconfirmed`: the UI says **May have been sent** and
 never automatically replays it. **Review and resend** restores text into an
@@ -796,8 +815,12 @@ with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
 restores the draft. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
-Offline steering can retain an already observed, authority-scoped head; without
-one the text stays in the composer.
+New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
+`expectedHead`. It identifies the running turn and stays valid while that turn
+streams; a different turn refuses it. A null value means there is no running
+turn to steer. Older hosts expose only `currentHead`. Offline steering can
+retain an already observed, authority-scoped head; without one the text stays
+in the composer.
 
 ### State the engine you expect
 
@@ -1192,9 +1215,9 @@ not offered. The inbox offers it as the
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
 as a confined, automation-dispatched one, and changes neither its
-confinement nor its approval mode. An OpenCode Session (native or over ACP)
-and an ACP Session offer it on a request whose `request.opened` payload
-carries `sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
+Sessions offer it when the `request.opened` payload carries
+`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
 a question, a Station authority change) are excluded. ACP requires an
 allow-once option and rejects an `all` answer without one, leaving the request
 open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
@@ -1206,7 +1229,7 @@ rejections and staged policy, and never for a request addressed to a
 person, an OpenCode configuration edit Station gives a person, or a
 delegated child that may not grant approvals. A change of approval mode
 drops it, and a reply still in flight across that change grants nothing.
-An engine that does not declare the scope (Claude, Codex and the others)
+An engine that does not declare the scope
 takes the answer as the plain per-tool `acceptForSession`, which is
 narrower. The inbox offers it as the `acceptForSessionAll` action.
 
@@ -1888,8 +1911,10 @@ In the [chat UI](../../src-ui/src/hooks/orchestration/queueDrain.ts), an interme
 error page during a queued send leaves the message in the queue; the page does
 not establish a Station refusal. An uncertain
 [Agent change](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx)
-also retains its request. Use **Check status** or the
-offered retry for that request rather than starting another handoff.
+also retains its request. The dialog automatically checks status on a bounded
+background schedule (and on visibility or online recovery), falling back to
+**Check status** or the offered retry for that request rather than starting
+another handoff.
 These endpoints establish recorded receipt state, not permission to retry:
 
 ```
@@ -2381,7 +2406,9 @@ GET /api/orchestration/events?threadId=X   # filtered to one session
 A connect without a usable cursor takes the snapshot path. A valid numeric
 `Last-Event-ID` can instead replay the authorized gap and catch up without an
 initial snapshot. Retain the server's SSE `id` and stream epoch; send the epoch
-back as `X-Station-Stream-Epoch`. A changed epoch, invalid/ahead cursor or gap
+back as `X-Station-Stream-Epoch`. The epoch stays the same across ordinary
+restarts and changes when a supported home restore brings back an older event
+store. A changed epoch, invalid/ahead cursor or gap
 outside the replay budget requires snapshot recovery. The
 `orchestration:caughtUp` marker carries the safe resume cursor (and epoch when
 available) after the replay/snapshot boundary, before buffered live delivery.

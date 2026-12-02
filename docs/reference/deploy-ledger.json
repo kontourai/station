@@ -1,5 +1,991 @@
 [
   {
+    "timestampUtc": "2026-12-01T05:58:25Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261201",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": "2026-12-01T05:14:13.239Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46580649288)"
+    ],
+    "changelog": {
+      "previousSha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself",
+          "[#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring",
+          "[#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates",
+          "[#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity",
+          "[#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup",
+          "[#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount",
+          "[#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts",
+          "[#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts",
+          "[#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout",
+          "[#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs",
+          "[#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing",
+          "[#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads",
+          "[#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock",
+          "[#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll",
+          "[#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-01T05:58:25Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261201",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": "2026-12-01T05:13:07.223Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46580649288)"
+    ],
+    "changelog": {
+      "previousSha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself",
+          "[#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring",
+          "[#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates",
+          "[#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity",
+          "[#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup",
+          "[#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount",
+          "[#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts",
+          "[#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts",
+          "[#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout",
+          "[#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs",
+          "[#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing",
+          "[#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads",
+          "[#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock",
+          "[#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll",
+          "[#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-01T05:15:53Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261201.46580649288",
+    "sha": "90d2b25bf1dd44a80d7e0125e4e2a4ea7881f1f0",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46580649288",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261201.46580649288 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "f3b7752a27c4fcb12cd5df59272b7f24e548efc8",
+      "groups": {
+        "feat": [
+          "[#5785](https://github.com/kontourai/station/pull/5785) feat(chat): read Cut off for every engine and on every surface",
+          "[#5778](https://github.com/kontourai/station/pull/5778) feat(automations): give each automation its own page, including when it paused itself"
+        ],
+        "fix": [
+          "[#5787](https://github.com/kontourai/station/pull/5787) fix(profiling): accept native Chromium long-task granularity"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
+    "timestampUtc": "2026-11-30T14:36:49Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261130.46439454913",
+    "sha": "f3b7752a27c4fcb12cd5df59272b7f24e548efc8",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46439454913",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261130.46439454913 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+      "groups": {
+        "feat": [
+          "[#5768](https://github.com/kontourai/station/pull/5768) feat(projects): ask one question in New Project, and read no global Git config while acquiring",
+          "[#5767](https://github.com/kontourai/station/pull/5767) feat(updates): preview app and saved Station updates",
+          "[#5762](https://github.com/kontourai/station/pull/5762) feat(ui): add a dialog interaction story"
+        ],
+        "fix": [
+          "[#5764](https://github.com/kontourai/station/pull/5764) fix(desktop): use native Windows process identity at startup",
+          "[#5763](https://github.com/kontourai/station/pull/5763) fix(ui): preserve dock menu focus during resting draft mount",
+          "[#5754](https://github.com/kontourai/station/pull/5754) fix(orchestration): keep idle sessions from showing as running after delegated starts",
+          "[#5757](https://github.com/kontourai/station/pull/5757) fix(ui): keep compact drafts fitted across mobile layouts",
+          "[#5753](https://github.com/kontourai/station/pull/5753) fix(ui): stabilize delayed-font Home layout",
+          "[#5751](https://github.com/kontourai/station/pull/5751) fix(chat): open a linked session instead of the dock's own New chat draft; update Agents and child transcript E2E specs",
+          "[#5750](https://github.com/kontourai/station/pull/5750) fix(devices): give the device hub Station's ffmpeg; report it missing"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5772](https://github.com/kontourai/station/pull/5772) perf(ui): retain composer observers while typing",
+          "[#5769](https://github.com/kontourai/station/pull/5769) test(ui): qualify mixed-age Home performance workloads",
+          "[#5765](https://github.com/kontourai/station/pull/5765) test(ui): qualify provider choices in the visible chat dock",
+          "[#5761](https://github.com/kontourai/station/pull/5761) perf(attention): stop replaying every Session on each inbox poll",
+          "[#5760](https://github.com/kontourai/station/pull/5760) perf(ui): match shortcut chords before live eligibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 15
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T21:49:57Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261129.1",
+    "sha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+    "artifactBuiltAt": "2026-11-29T21:00:08.473Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46309154092",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46309154092)"
+    ],
+    "changelog": {
+      "previousSha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+      "groups": {
+        "feat": [
+          "[#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state",
+          "[#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation",
+          "[#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff",
+          "[#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database",
+          "[#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice",
+          "[#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding",
+          "[#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree",
+          "[#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle",
+          "[#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases"
+        ],
+        "fix": [
+          "[#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted",
+          "[#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf",
+          "[#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install",
+          "[#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper",
+          "[#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark",
+          "[#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable",
+          "[#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 16
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T21:49:57Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261129.1",
+    "sha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+    "artifactBuiltAt": "2026-11-29T21:00:07.147Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46309154092",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46309154092)"
+    ],
+    "changelog": {
+      "previousSha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+      "groups": {
+        "feat": [
+          "[#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state",
+          "[#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation",
+          "[#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff",
+          "[#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database",
+          "[#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice",
+          "[#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding",
+          "[#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree",
+          "[#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle",
+          "[#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases"
+        ],
+        "fix": [
+          "[#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted",
+          "[#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf",
+          "[#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install",
+          "[#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper",
+          "[#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark",
+          "[#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable",
+          "[#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 16
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T21:02:47Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261129.46309154092",
+    "sha": "26f1fa185f0f1aa58052db931319d1fefaf671fa",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46309154092",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261129.46309154092 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+      "groups": {
+        "feat": [
+          "[#5748](https://github.com/kontourai/station/pull/5748) feat(tools): filter conversations by inbox work state",
+          "[#5696](https://github.com/kontourai/station/pull/5696) feat(ui): replace abrupt Check status buttons with quiet background reconciliation",
+          "[#5745](https://github.com/kontourai/station/pull/5745) feat(browser): improve dev UI attachment and chat handoff",
+          "[#5741](https://github.com/kontourai/station/pull/5741) feat(storage): archive settled conversations out of the hot database",
+          "[#5714](https://github.com/kontourai/station/pull/5714) feat(telemetry): send nothing until the person confirms a choice",
+          "[#5597](https://github.com/kontourai/station/pull/5597) feat(delegation): add scoped grants and confined coding",
+          "[#5735](https://github.com/kontourai/station/pull/5735) feat(isolation): give a second delegated writer its own worktree",
+          "[#5734](https://github.com/kontourai/station/pull/5734) feat(workload): idle engines die first and oversized idle engines recycle",
+          "[#5727](https://github.com/kontourai/station/pull/5727) feat(diagnostics): report the size and growth of Station's databases"
+        ],
+        "fix": [
+          "[#5747](https://github.com/kontourai/station/pull/5747) fix(devices): offer Android AVDs that have never fully booted",
+          "[#5749](https://github.com/kontourai/station/pull/5749) fix(inbox): keep pinned conversations on the settled shelf",
+          "[#5746](https://github.com/kontourai/station/pull/5746) fix(devices): find Java for Android's SDK tools on any install",
+          "[#5743](https://github.com/kontourai/station/pull/5743) fix(runtime): name what held the event loop, and make the workload monitor cheaper",
+          "[#5744](https://github.com/kontourai/station/pull/5744) fix(agents): open a subagent or delegate on a tap; background commands show a terminal, not an engine mark",
+          "[#5742](https://github.com/kontourai/station/pull/5742) fix(engines): show a slow engine check before calling the engine unavailable",
+          "[#5737](https://github.com/kontourai/station/pull/5737) fix(ui): fill standalone workspace pane frames"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 16
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T13:30:57Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261129",
+    "sha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+    "artifactBuiltAt": "2026-11-29T12:43:09.130Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46263211167",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46263211167)"
+    ],
+    "changelog": {
+      "previousSha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+      "groups": {
+        "feat": [
+          "[#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts",
+          "[#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers",
+          "[#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview",
+          "[#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions",
+          "[#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live",
+          "[#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval"
+        ],
+        "fix": [
+          "[#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access",
+          "[#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview",
+          "[#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree",
+          "[#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps",
+          "[#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide",
+          "[#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests",
+          "[#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK",
+          "[#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership",
+          "[#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode",
+          "[#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals",
+          "[#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins",
+          "[#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys",
+          "[#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity"
+        ]
+      },
+      "note": null,
+      "commitCount": 20
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T13:30:57Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261129",
+    "sha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+    "artifactBuiltAt": "2026-11-29T12:42:32.772Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46263211167",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46263211167)"
+    ],
+    "changelog": {
+      "previousSha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+      "groups": {
+        "feat": [
+          "[#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts",
+          "[#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers",
+          "[#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview",
+          "[#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions",
+          "[#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live",
+          "[#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval"
+        ],
+        "fix": [
+          "[#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access",
+          "[#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview",
+          "[#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree",
+          "[#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps",
+          "[#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide",
+          "[#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests",
+          "[#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK",
+          "[#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership",
+          "[#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode",
+          "[#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals",
+          "[#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins",
+          "[#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys",
+          "[#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity"
+        ]
+      },
+      "note": null,
+      "commitCount": 20
+    }
+  },
+  {
+    "timestampUtc": "2026-11-29T12:46:07Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261129.46263211167",
+    "sha": "1c3aa76b6471e7d063e1be7c5064d28c36d2dc1b",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46263211167",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261129.46263211167 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+      "groups": {
+        "feat": [
+          "[#5732](https://github.com/kontourai/station/pull/5732) feat(delegation): wake the parent when a delegated child exits, stalls, or never starts",
+          "[#5720](https://github.com/kontourai/station/pull/5720) feat(providers): write down and test what Station will not do with providers",
+          "[#5717](https://github.com/kontourai/station/pull/5717) feat(agents): show Station's added instructions in the thread and retire the preview",
+          "[#5731](https://github.com/kontourai/station/pull/5731) feat(delegation): Station-engine delegate approvals, Agent delegation setting, inline subagent instructions",
+          "[#5729](https://github.com/kontourai/station/pull/5729) feat(devices): an Android SDK location setting that applies live",
+          "[#5718](https://github.com/kontourai/station/pull/5718) feat(agents): one Agents list from the status pill; delegated chats inherit approval"
+        ],
+        "fix": [
+          "[#4760](https://github.com/kontourai/station/pull/4760) fix: recover automation history reads and keyboard access",
+          "[#5736](https://github.com/kontourai/station/pull/5736) fix(ui): keep file line jumps inside the preview",
+          "[#5711](https://github.com/kontourai/station/pull/5711) fix(isolation): fail closed when a worktree-mode start has no worktree",
+          "[#5730](https://github.com/kontourai/station/pull/5730) fix(ui): preserve transcript tail across viewport clamps",
+          "[#5728](https://github.com/kontourai/station/pull/5728) fix(ui): settle composer layout before scroll glide",
+          "[#5725](https://github.com/kontourai/station/pull/5725) fix(connect): distinguish Station reconnects from slow requests",
+          "[#5719](https://github.com/kontourai/station/pull/5719) fix(devices): give the device hub the default Android SDK",
+          "[#5724](https://github.com/kontourai/station/pull/5724) fix(chat): preserve explicit return-to-tail and resize ownership",
+          "[#5723](https://github.com/kontourai/station/pull/5723) fix(profiling): control and record browser observer mode",
+          "[#5722](https://github.com/kontourai/station/pull/5722) fix(delegation): report engine-start capacity refusals",
+          "[#5710](https://github.com/kontourai/station/pull/5710) fix(ci): refresh reviewed GitHub Actions pins",
+          "[#5713](https://github.com/kontourai/station/pull/5713) fix(devices): refuse agent callers installing device tools"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5733](https://github.com/kontourai/station/pull/5733) test(ui): restore mobile keyboard and context journeys",
+          "[#5716](https://github.com/kontourai/station/pull/5716) test(ui): restore transcript scroll audit fidelity"
+        ]
+      },
+      "note": null,
+      "commitCount": 20
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T22:47:40Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261128.1",
+    "sha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+    "artifactBuiltAt": "2026-11-28T21:59:10.545Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46193843251",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46193843251)"
+    ],
+    "changelog": {
+      "previousSha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+      "groups": {
+        "feat": [
+          "[#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat",
+          "[#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines",
+          "[#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle",
+          "[#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf"
+        ],
+        "fix": [
+          "[#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display",
+          "[#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback",
+          "[#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable",
+          "[#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles",
+          "[#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles",
+          "[#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates",
+          "[#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls",
+          "[#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read"
+        ]
+      },
+      "note": null,
+      "commitCount": 13
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T22:47:40Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261128.1",
+    "sha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+    "artifactBuiltAt": "2026-11-28T21:58:14.756Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46193843251",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46193843251)"
+    ],
+    "changelog": {
+      "previousSha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+      "groups": {
+        "feat": [
+          "[#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat",
+          "[#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines",
+          "[#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle",
+          "[#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf"
+        ],
+        "fix": [
+          "[#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display",
+          "[#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback",
+          "[#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable",
+          "[#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles",
+          "[#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles",
+          "[#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates",
+          "[#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls",
+          "[#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read"
+        ]
+      },
+      "note": null,
+      "commitCount": 13
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T21:59:35Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261128.46193843251",
+    "sha": "15baff68ce6345bf55675a11f8c6705a2eb1f734",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46193843251",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261128.46193843251 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+      "groups": {
+        "feat": [
+          "[#5699](https://github.com/kontourai/station/pull/5699) feat(devices): request agent device access in chat",
+          "[#5695](https://github.com/kontourai/station/pull/5695) feat(chat): account-wide approval default across all supported engines",
+          "[#5693](https://github.com/kontourai/station/pull/5693) feat(chat): account default send mode and redesigned mode toggle",
+          "[#5687](https://github.com/kontourai/station/pull/5687) feat(inbox): add row context menu, ID copy, details peek, and pinned shelf"
+        ],
+        "fix": [
+          "[#5698](https://github.com/kontourai/station/pull/5698) fix(chat): refresh approvals and align tool and engine display",
+          "[#5697](https://github.com/kontourai/station/pull/5697) fix(ui): show pending queue and steer feedback",
+          "[#5692](https://github.com/kontourai/station/pull/5692) fix(desktop): restore the saved Station when local ownership is unavailable",
+          "[#5691](https://github.com/kontourai/station/pull/5691) fix(ui): keep draft focus on composer controls"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5694](https://github.com/kontourai/station/pull/5694) test(perf): retain runner host context in UI journey profiles",
+          "[#5690](https://github.com/kontourai/station/pull/5690) test(ui): capture thresholded browser input latency in journey profiles",
+          "[#5689](https://github.com/kontourai/station/pull/5689) perf(ui): stabilize message actions during composer updates",
+          "[#5688](https://github.com/kontourai/station/pull/5688) test(ui): wait for reader movement independently of mobile controls",
+          "[#5686](https://github.com/kontourai/station/pull/5686) test(ui): declare unavailable workspace inventory read"
+        ]
+      },
+      "note": null,
+      "commitCount": 13
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T10:08:15Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261128",
+    "sha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+    "artifactBuiltAt": "2026-11-28T09:23:12.345Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46129760254",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46129760254)"
+    ],
+    "changelog": {
+      "previousSha": "14470641affbaf208d22df143b9d4fa94bf35716",
+      "groups": {
+        "feat": [
+          "[#5684](https://github.com/kontourai/station/pull/5684) feat(approvals): support Allow everything for this session in Claude and Codex",
+          "[#5613](https://github.com/kontourai/station/pull/5613) feat(orchestration): wake Sessions on child and pull request events",
+          "[#4655](https://github.com/kontourai/station/pull/4655) feat(tasks): resume ended GitHub Tasks for the in-person operator",
+          "[#5659](https://github.com/kontourai/station/pull/5659) feat(desktop): add preview-gated Windows Nearby discovery",
+          "[#5539](https://github.com/kontourai/station/pull/5539) feat: Customize as a page, Apps in place of Plugins and Registry, and the quiet sidebar preview"
+        ],
+        "fix": [
+          "[#5681](https://github.com/kontourai/station/pull/5681) fix(desktop): preserve Windows runtime when update drive is full",
+          "[#5682](https://github.com/kontourai/station/pull/5682) fix(ui): stop hidden composer sizing feedback loop",
+          "[#5678](https://github.com/kontourai/station/pull/5678) fix(orchestration): open conversations during handoff reservation",
+          "[#5675](https://github.com/kontourai/station/pull/5675) fix(agents): honor Station's bound engine readiness",
+          "[#5680](https://github.com/kontourai/station/pull/5680) fix(server): honor session-wide chat approval for log reads",
+          "[#5671](https://github.com/kontourai/station/pull/5671) fix(cli): enforce native Windows state and log privacy",
+          "[#5668](https://github.com/kontourai/station/pull/5668) fix(terminal): retain bounded Windows taskkill failure evidence",
+          "[#5669](https://github.com/kontourai/station/pull/5669) fix(shared): enforce native Windows lifecycle journal privacy",
+          "[#5667](https://github.com/kontourai/station/pull/5667) fix(infra): retain Windows orphan census failure diagnostics",
+          "[#5666](https://github.com/kontourai/station/pull/5666) fix(ui): honor Reduced startup motion and admission",
+          "[#5654](https://github.com/kontourai/station/pull/5654) fix(cli): verify Windows UI readiness with handle-bound ACL checks (#5644)",
+          "[#5663](https://github.com/kontourai/station/pull/5663) fix(ci): retain bounded Windows guard compiler evidence",
+          "[#5652](https://github.com/kontourai/station/pull/5652) fix(deps): retain installer descendants through guard settlement",
+          "[#5657](https://github.com/kontourai/station/pull/5657) fix(chat): keep steering bound to the running turn during streaming",
+          "[#5656](https://github.com/kontourai/station/pull/5656) fix(cli): model native Windows packaged upgrade fixtures"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5665](https://github.com/kontourai/station/pull/5665) docs: clarify Windows readiness shell prerequisites"
+        ],
+        "other": [
+          "[#5685](https://github.com/kontourai/station/pull/5685) test(perf): baseline explicit Inbox refresh at both widths",
+          "[#5677](https://github.com/kontourai/station/pull/5677) test(cli): make dev-home service Node fixture host-independent",
+          "[#5679](https://github.com/kontourai/station/pull/5679) test(shared): use native Windows flush and ACL refusal fixtures",
+          "[#5674](https://github.com/kontourai/station/pull/5674) test(perf): measure Home refresh and cached failure recovery",
+          "[#5639](https://github.com/kontourai/station/pull/5639) test(infra): preserve Windows orphan-sweep failure context",
+          "[#5670](https://github.com/kontourai/station/pull/5670) test(perf): require readable chat destinations and isolated paging",
+          "[#5651](https://github.com/kontourai/station/pull/5651) test(cli): verify portable archive stop guidance as shell arguments",
+          "[#5662](https://github.com/kontourai/station/pull/5662) test(perf): isolate composer typing profiles",
+          "[#5661](https://github.com/kontourai/station/pull/5661) test(cli): honor native state durability and log refusal contracts",
+          "[#5658](https://github.com/kontourai/station/pull/5658) perf(ui): defer closed Inbox action construction"
+        ]
+      },
+      "note": null,
+      "commitCount": 31
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T10:08:15Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261128",
+    "sha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+    "artifactBuiltAt": "2026-11-28T09:22:51.156Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46129760254",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46129760254)"
+    ],
+    "changelog": {
+      "previousSha": "14470641affbaf208d22df143b9d4fa94bf35716",
+      "groups": {
+        "feat": [
+          "[#5684](https://github.com/kontourai/station/pull/5684) feat(approvals): support Allow everything for this session in Claude and Codex",
+          "[#5613](https://github.com/kontourai/station/pull/5613) feat(orchestration): wake Sessions on child and pull request events",
+          "[#4655](https://github.com/kontourai/station/pull/4655) feat(tasks): resume ended GitHub Tasks for the in-person operator",
+          "[#5659](https://github.com/kontourai/station/pull/5659) feat(desktop): add preview-gated Windows Nearby discovery",
+          "[#5539](https://github.com/kontourai/station/pull/5539) feat: Customize as a page, Apps in place of Plugins and Registry, and the quiet sidebar preview"
+        ],
+        "fix": [
+          "[#5681](https://github.com/kontourai/station/pull/5681) fix(desktop): preserve Windows runtime when update drive is full",
+          "[#5682](https://github.com/kontourai/station/pull/5682) fix(ui): stop hidden composer sizing feedback loop",
+          "[#5678](https://github.com/kontourai/station/pull/5678) fix(orchestration): open conversations during handoff reservation",
+          "[#5675](https://github.com/kontourai/station/pull/5675) fix(agents): honor Station's bound engine readiness",
+          "[#5680](https://github.com/kontourai/station/pull/5680) fix(server): honor session-wide chat approval for log reads",
+          "[#5671](https://github.com/kontourai/station/pull/5671) fix(cli): enforce native Windows state and log privacy",
+          "[#5668](https://github.com/kontourai/station/pull/5668) fix(terminal): retain bounded Windows taskkill failure evidence",
+          "[#5669](https://github.com/kontourai/station/pull/5669) fix(shared): enforce native Windows lifecycle journal privacy",
+          "[#5667](https://github.com/kontourai/station/pull/5667) fix(infra): retain Windows orphan census failure diagnostics",
+          "[#5666](https://github.com/kontourai/station/pull/5666) fix(ui): honor Reduced startup motion and admission",
+          "[#5654](https://github.com/kontourai/station/pull/5654) fix(cli): verify Windows UI readiness with handle-bound ACL checks (#5644)",
+          "[#5663](https://github.com/kontourai/station/pull/5663) fix(ci): retain bounded Windows guard compiler evidence",
+          "[#5652](https://github.com/kontourai/station/pull/5652) fix(deps): retain installer descendants through guard settlement",
+          "[#5657](https://github.com/kontourai/station/pull/5657) fix(chat): keep steering bound to the running turn during streaming",
+          "[#5656](https://github.com/kontourai/station/pull/5656) fix(cli): model native Windows packaged upgrade fixtures"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5665](https://github.com/kontourai/station/pull/5665) docs: clarify Windows readiness shell prerequisites"
+        ],
+        "other": [
+          "[#5685](https://github.com/kontourai/station/pull/5685) test(perf): baseline explicit Inbox refresh at both widths",
+          "[#5677](https://github.com/kontourai/station/pull/5677) test(cli): make dev-home service Node fixture host-independent",
+          "[#5679](https://github.com/kontourai/station/pull/5679) test(shared): use native Windows flush and ACL refusal fixtures",
+          "[#5674](https://github.com/kontourai/station/pull/5674) test(perf): measure Home refresh and cached failure recovery",
+          "[#5639](https://github.com/kontourai/station/pull/5639) test(infra): preserve Windows orphan-sweep failure context",
+          "[#5670](https://github.com/kontourai/station/pull/5670) test(perf): require readable chat destinations and isolated paging",
+          "[#5651](https://github.com/kontourai/station/pull/5651) test(cli): verify portable archive stop guidance as shell arguments",
+          "[#5662](https://github.com/kontourai/station/pull/5662) test(perf): isolate composer typing profiles",
+          "[#5661](https://github.com/kontourai/station/pull/5661) test(cli): honor native state durability and log refusal contracts",
+          "[#5658](https://github.com/kontourai/station/pull/5658) perf(ui): defer closed Inbox action construction"
+        ]
+      },
+      "note": null,
+      "commitCount": 31
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T09:24:32Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261128.46129760254",
+    "sha": "2ce2a5adb41e92c41ef1d40c994ffa288f6e12ee",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46129760254",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261128.46129760254 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "14470641affbaf208d22df143b9d4fa94bf35716",
+      "groups": {
+        "feat": [
+          "[#5684](https://github.com/kontourai/station/pull/5684) feat(approvals): support Allow everything for this session in Claude and Codex",
+          "[#5613](https://github.com/kontourai/station/pull/5613) feat(orchestration): wake Sessions on child and pull request events",
+          "[#4655](https://github.com/kontourai/station/pull/4655) feat(tasks): resume ended GitHub Tasks for the in-person operator",
+          "[#5659](https://github.com/kontourai/station/pull/5659) feat(desktop): add preview-gated Windows Nearby discovery",
+          "[#5539](https://github.com/kontourai/station/pull/5539) feat: Customize as a page, Apps in place of Plugins and Registry, and the quiet sidebar preview"
+        ],
+        "fix": [
+          "[#5681](https://github.com/kontourai/station/pull/5681) fix(desktop): preserve Windows runtime when update drive is full",
+          "[#5682](https://github.com/kontourai/station/pull/5682) fix(ui): stop hidden composer sizing feedback loop",
+          "[#5678](https://github.com/kontourai/station/pull/5678) fix(orchestration): open conversations during handoff reservation",
+          "[#5675](https://github.com/kontourai/station/pull/5675) fix(agents): honor Station's bound engine readiness",
+          "[#5680](https://github.com/kontourai/station/pull/5680) fix(server): honor session-wide chat approval for log reads",
+          "[#5671](https://github.com/kontourai/station/pull/5671) fix(cli): enforce native Windows state and log privacy",
+          "[#5668](https://github.com/kontourai/station/pull/5668) fix(terminal): retain bounded Windows taskkill failure evidence",
+          "[#5669](https://github.com/kontourai/station/pull/5669) fix(shared): enforce native Windows lifecycle journal privacy",
+          "[#5667](https://github.com/kontourai/station/pull/5667) fix(infra): retain Windows orphan census failure diagnostics",
+          "[#5666](https://github.com/kontourai/station/pull/5666) fix(ui): honor Reduced startup motion and admission",
+          "[#5654](https://github.com/kontourai/station/pull/5654) fix(cli): verify Windows UI readiness with handle-bound ACL checks (#5644)",
+          "[#5663](https://github.com/kontourai/station/pull/5663) fix(ci): retain bounded Windows guard compiler evidence",
+          "[#5652](https://github.com/kontourai/station/pull/5652) fix(deps): retain installer descendants through guard settlement",
+          "[#5657](https://github.com/kontourai/station/pull/5657) fix(chat): keep steering bound to the running turn during streaming",
+          "[#5656](https://github.com/kontourai/station/pull/5656) fix(cli): model native Windows packaged upgrade fixtures"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5665](https://github.com/kontourai/station/pull/5665) docs: clarify Windows readiness shell prerequisites"
+        ],
+        "other": [
+          "[#5685](https://github.com/kontourai/station/pull/5685) test(perf): baseline explicit Inbox refresh at both widths",
+          "[#5677](https://github.com/kontourai/station/pull/5677) test(cli): make dev-home service Node fixture host-independent",
+          "[#5679](https://github.com/kontourai/station/pull/5679) test(shared): use native Windows flush and ACL refusal fixtures",
+          "[#5674](https://github.com/kontourai/station/pull/5674) test(perf): measure Home refresh and cached failure recovery",
+          "[#5639](https://github.com/kontourai/station/pull/5639) test(infra): preserve Windows orphan-sweep failure context",
+          "[#5670](https://github.com/kontourai/station/pull/5670) test(perf): require readable chat destinations and isolated paging",
+          "[#5651](https://github.com/kontourai/station/pull/5651) test(cli): verify portable archive stop guidance as shell arguments",
+          "[#5662](https://github.com/kontourai/station/pull/5662) test(perf): isolate composer typing profiles",
+          "[#5661](https://github.com/kontourai/station/pull/5661) test(cli): honor native state durability and log refusal contracts",
+          "[#5658](https://github.com/kontourai/station/pull/5658) perf(ui): defer closed Inbox action construction"
+        ]
+      },
+      "note": null,
+      "commitCount": 31
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T00:07:22Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261127.2",
+    "sha": "14470641affbaf208d22df143b9d4fa94bf35716",
+    "artifactBuiltAt": "2026-11-27T23:11:55.969Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46079688159",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46079688159)"
+    ],
+    "changelog": {
+      "previousSha": "5b580071865b98550e88fcdcd613043131ca109c",
+      "groups": {
+        "feat": [
+          "[#5649](https://github.com/kontourai/station/pull/5649) feat(ui): improve notification sheet actions and context",
+          "[#5648](https://github.com/kontourai/station/pull/5648) feat(chat): make the redesigned Queue and Steer controls the default",
+          "[#5645](https://github.com/kontourai/station/pull/5645) feat(ui): make image previews a swipeable gallery"
+        ],
+        "fix": [
+          "[#5653](https://github.com/kontourai/station/pull/5653) fix(chat): improve mobile turn navigation",
+          "[#5560](https://github.com/kontourai/station/pull/5560) fix(release): expose the Mac Store signing keychain to codesign",
+          "[#5640](https://github.com/kontourai/station/pull/5640) fix(ci): recover original-run Nightly CLI provenance receipts",
+          "[#5630](https://github.com/kontourai/station/pull/5630) fix(supervisor): observe initial Windows handoff quiet windows"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5650](https://github.com/kontourai/station/pull/5650) test(supervisor): wait for rollback passes after the quiet window",
+          "[#5642](https://github.com/kontourai/station/pull/5642) test(cli): model encoded Windows service trust requests (#5626)",
+          "[#5646](https://github.com/kontourai/station/pull/5646) perf(ui): reduce Home session row construction overhead",
+          "[#5641](https://github.com/kontourai/station/pull/5641) test(cli): repair portable service upgrade guidance fixtures",
+          "[#5638](https://github.com/kontourai/station/pull/5638) test(cli): repair Windows running-service lifecycle fixtures (#5626)",
+          "[#5636](https://github.com/kontourai/station/pull/5636) test: isolate connected-agent confinement fixtures from ambient roots"
+        ]
+      },
+      "note": null,
+      "commitCount": 13
+    }
+  },
+  {
+    "timestampUtc": "2026-11-28T00:07:22Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261127.2",
+    "sha": "14470641affbaf208d22df143b9d4fa94bf35716",
+    "artifactBuiltAt": "2026-11-27T23:13:39.574Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46079688159",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46079688159)"
+    ],
+    "changelog": {
+      "previousSha": "5b580071865b98550e88fcdcd613043131ca109c",
+      "groups": {
+        "feat": [
+          "[#5649](https://github.com/kontourai/station/pull/5649) feat(ui): improve notification sheet actions and context",
+          "[#5648](https://github.com/kontourai/station/pull/5648) feat(chat): make the redesigned Queue and Steer controls the default",
+          "[#5645](https://github.com/kontourai/station/pull/5645) feat(ui): make image previews a swipeable gallery"
+        ],
+        "fix": [
+          "[#5653](https://github.com/kontourai/station/pull/5653) fix(chat): improve mobile turn navigation",
+          "[#5560](https://github.com/kontourai/station/pull/5560) fix(release): expose the Mac Store signing keychain to codesign",
+          "[#5640](https://github.com/kontourai/station/pull/5640) fix(ci): recover original-run Nightly CLI provenance receipts",
+          "[#5630](https://github.com/kontourai/station/pull/5630) fix(supervisor): observe initial Windows handoff quiet windows"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5650](https://github.com/kontourai/station/pull/5650) test(supervisor): wait for rollback passes after the quiet window",
+          "[#5642](https://github.com/kontourai/station/pull/5642) test(cli): model encoded Windows service trust requests (#5626)",
+          "[#5646](https://github.com/kontourai/station/pull/5646) perf(ui): reduce Home session row construction overhead",
+          "[#5641](https://github.com/kontourai/station/pull/5641) test(cli): repair portable service upgrade guidance fixtures",
+          "[#5638](https://github.com/kontourai/station/pull/5638) test(cli): repair Windows running-service lifecycle fixtures (#5626)",
+          "[#5636](https://github.com/kontourai/station/pull/5636) test: isolate connected-agent confinement fixtures from ambient roots"
+        ]
+      },
+      "note": null,
+      "commitCount": 13
+    }
+  },
+  {
+    "timestampUtc": "2026-11-27T23:10:51Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261127.46079688159",
+    "sha": "14470641affbaf208d22df143b9d4fa94bf35716",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46079688159",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261127.46079688159 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "3dba664548727f58bfa9cf5ecabd12b3c80444e8",
+      "groups": {
+        "feat": [
+          "[#5649](https://github.com/kontourai/station/pull/5649) feat(ui): improve notification sheet actions and context",
+          "[#5648](https://github.com/kontourai/station/pull/5648) feat(chat): make the redesigned Queue and Steer controls the default",
+          "[#5645](https://github.com/kontourai/station/pull/5645) feat(ui): make image previews a swipeable gallery",
+          "[#5619](https://github.com/kontourai/station/pull/5619) feat: browse third-party history on demand"
+        ],
+        "fix": [
+          "[#5653](https://github.com/kontourai/station/pull/5653) fix(chat): improve mobile turn navigation",
+          "[#5560](https://github.com/kontourai/station/pull/5560) fix(release): expose the Mac Store signing keychain to codesign",
+          "[#5640](https://github.com/kontourai/station/pull/5640) fix(ci): recover original-run Nightly CLI provenance receipts",
+          "[#5630](https://github.com/kontourai/station/pull/5630) fix(supervisor): observe initial Windows handoff quiet windows",
+          "[#5629](https://github.com/kontourai/station/pull/5629) fix(runtime): retain loopback control for concrete interface binds",
+          "[#5623](https://github.com/kontourai/station/pull/5623) fix(diagnostics): approve server log reads in chat",
+          "[#5620](https://github.com/kontourai/station/pull/5620) fix(connect): preserve native controller authority during nearby pairing",
+          "[#5616](https://github.com/kontourai/station/pull/5616) fix(ui): preserve chat navigation intent and baseline responsiveness"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5650](https://github.com/kontourai/station/pull/5650) test(supervisor): wait for rollback passes after the quiet window",
+          "[#5642](https://github.com/kontourai/station/pull/5642) test(cli): model encoded Windows service trust requests (#5626)",
+          "[#5646](https://github.com/kontourai/station/pull/5646) perf(ui): reduce Home session row construction overhead",
+          "[#5641](https://github.com/kontourai/station/pull/5641) test(cli): repair portable service upgrade guidance fixtures",
+          "[#5638](https://github.com/kontourai/station/pull/5638) test(cli): repair Windows running-service lifecycle fixtures (#5626)",
+          "[#5636](https://github.com/kontourai/station/pull/5636) test: isolate connected-agent confinement fixtures from ambient roots",
+          "[#5631](https://github.com/kontourai/station/pull/5631) test(cli): make trusted installer fixture modes explicit (#5625)",
+          "[#5624](https://github.com/kontourai/station/pull/5624) test(native): repair Windows hostile-plugin containment proof",
+          "[#5621](https://github.com/kontourai/station/pull/5621) perf(ui): skip empty relationship joins in Home and Inbox"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
+    "timestampUtc": "2026-11-27T15:10:44Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261127.1",
+    "sha": "5b580071865b98550e88fcdcd613043131ca109c",
+    "artifactBuiltAt": "2026-11-27T14:28:55.580Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46015301036",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46015301036)"
+    ],
+    "changelog": {
+      "previousSha": "3dba664548727f58bfa9cf5ecabd12b3c80444e8",
+      "groups": {
+        "feat": [
+          "[#5619](https://github.com/kontourai/station/pull/5619) feat: browse third-party history on demand"
+        ],
+        "fix": [
+          "[#5629](https://github.com/kontourai/station/pull/5629) fix(runtime): retain loopback control for concrete interface binds",
+          "[#5623](https://github.com/kontourai/station/pull/5623) fix(diagnostics): approve server log reads in chat",
+          "[#5620](https://github.com/kontourai/station/pull/5620) fix(connect): preserve native controller authority during nearby pairing",
+          "[#5616](https://github.com/kontourai/station/pull/5616) fix(ui): preserve chat navigation intent and baseline responsiveness"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5631](https://github.com/kontourai/station/pull/5631) test(cli): make trusted installer fixture modes explicit (#5625)",
+          "[#5624](https://github.com/kontourai/station/pull/5624) test(native): repair Windows hostile-plugin containment proof",
+          "[#5621](https://github.com/kontourai/station/pull/5621) perf(ui): skip empty relationship joins in Home and Inbox"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
+    "timestampUtc": "2026-11-27T15:10:44Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261127.1",
+    "sha": "5b580071865b98550e88fcdcd613043131ca109c",
+    "artifactBuiltAt": "2026-11-27T14:27:38.833Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46015301036",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46015301036)"
+    ],
+    "changelog": {
+      "previousSha": "3dba664548727f58bfa9cf5ecabd12b3c80444e8",
+      "groups": {
+        "feat": [
+          "[#5619](https://github.com/kontourai/station/pull/5619) feat: browse third-party history on demand"
+        ],
+        "fix": [
+          "[#5629](https://github.com/kontourai/station/pull/5629) fix(runtime): retain loopback control for concrete interface binds",
+          "[#5623](https://github.com/kontourai/station/pull/5623) fix(diagnostics): approve server log reads in chat",
+          "[#5620](https://github.com/kontourai/station/pull/5620) fix(connect): preserve native controller authority during nearby pairing",
+          "[#5616](https://github.com/kontourai/station/pull/5616) fix(ui): preserve chat navigation intent and baseline responsiveness"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5631](https://github.com/kontourai/station/pull/5631) test(cli): make trusted installer fixture modes explicit (#5625)",
+          "[#5624](https://github.com/kontourai/station/pull/5624) test(native): repair Windows hostile-plugin containment proof",
+          "[#5621](https://github.com/kontourai/station/pull/5621) perf(ui): skip empty relationship joins in Home and Inbox"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
     "timestampUtc": "2026-11-27T06:53:56Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261127",

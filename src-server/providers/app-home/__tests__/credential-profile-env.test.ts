@@ -84,6 +84,7 @@ describe('credential profile env resolver (#2966)', () => {
         CODEX_HOME: credentialProfileAppHomeDir('codex', 'proxy', homeDir),
       },
     });
+    await expect(resolve(null)).resolves.toEqual({ profileRef: null });
   });
 
   test('a tampered persisted overlay fails closed with the typed error, no partial overlay, and no profile home', async () => {
@@ -168,6 +169,9 @@ describe('credential profile env resolver (#2966)', () => {
 
     await expect(resolve()).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
+    await expect(resolve(null)).rejects.toBeInstanceOf(
+      CredentialProfileEnvUnavailableError,
+    );
   });
 
   test('an invalid overlay routes alike with nothing, not even another invalid overlay', () => {

@@ -891,6 +891,11 @@ function connectOrchestrationEventStream(
               station?.requestScope.authorityKey,
             );
             if (client) workObservation(client, station).resetStreamEpoch();
+            // Sequences recorded on delegate cards belong to the old store.
+            backgroundTasksStore.setStreamEpoch(
+              station ?? apiBase,
+              caughtUp.epoch,
+            );
             settleSemanticDeliveryBuffer(apiBase, true);
             streamEpochs.set(apiBase, caughtUp.epoch);
             appliedCursors.delete(apiBase);
@@ -959,6 +964,13 @@ function connectOrchestrationEventStream(
             );
             if (client) workObservation(client, station).resetStreamEpoch();
           }
+          // Cards compare host sequences only within one epoch: name it before
+          // the snapshot (or any live event after it) is applied.
+          if (payload.epoch)
+            backgroundTasksStore.setStreamEpoch(
+              station ?? apiBase,
+              payload.epoch,
+            );
           if (payload.epoch) streamEpochs.set(apiBase, payload.epoch);
           cursor.adopt(raw.id);
           if (parseStreamSequence(raw.id) !== undefined)

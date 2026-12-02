@@ -25,9 +25,45 @@ row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
 for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
-**Delete**; if one of them fails, the page says so. Select the name to see its
-instructions and run history, or select a run in **Next 7 days** to go to its
-automation.
+**Delete**; if one of them fails, the page says so. Select the name, or a run
+in **Next 7 days**, to open the automation's own page.
+
+## An automation's page
+
+Each automation has a page at `/automations/<name>`. Its name carries the
+status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
+**Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
+**Duplicate** and **Delete** behind **⋯**.
+
+- **When** says the schedule in its own zone ("Weekdays at 8:00 AM, Denver
+  time") and lists the next five runs. A paused automation says it has no runs
+  while paused and when it would resume.
+- **What it does** shows the instructions exactly as written.
+- **Runs** has a strip of the last 16 finished runs and a log of the newest
+  five, with **Show more** for the rest: when, how it ended, how long it took,
+  and for a run that did not work, the reason on one line. A skipped run says
+  "It was more than 6 hours late." under "Skipped". Station records the
+  lateness, not why, so the page does not say Station was off. **Open in chat** opens the
+  chat the run was sent to (for a Project schedule, **Open task** opens the
+  Task a run that worked started). It opens the chat, not that run's message.
+  A link to one run opens its page with that run selected; if the history does
+  not list that run, the card says "That run is no longer available." above the
+  history. Focus goes to the run only if you have not used the page since it opened
+  (no click, no key press, and focus is still where the page left it), so a
+  slow read never takes it back.
+- **Who runs it** names the agent, its engine and model, where results go, and
+  that it "Asks first, like any chat". An engine that is signed out reads
+  **Not signed in** (from Station's sign-in record for it) and one that was
+  turned off reads **Turned off**; for any other cause the agent's own reason
+  appears under the engine. Two lines state what Station does on its own: it
+  pauses the automation after 5 runs in a row that didn't work, and skips a
+  run that would start more than 6 hours late.
+
+**Delete** says "It won't run again. Its chat and past results stay where
+they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
+can. Deleting removes only the automation. Its chat and the messages in it
+are not touched, so the results stay there. The list of its runs is no longer
+shown once it is deleted.
 
 A filter appears once you have more than 15 automations. If the scheduler is
 stopped, or has stopped checking for due runs on time, the page says so above
@@ -136,6 +172,15 @@ continuation create a card. Nothing is created unless you confirm it, so
 read each card before confirming. The fix is tracked in
 [#4882](https://github.com/kontourai/station/issues/4882).
 
+## Run history
+
+An automation's name in the list is a link to its page, where the **Runs**
+card holds its history. With the keyboard, focus the name and press Enter. While
+Station reads the history, the card shows a loading indicator. If the read
+fails, it says **Run history unavailable**, above any runs it already has;
+choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
+means the read succeeded but found no runs.
+
 ## Failures, missed runs and turning off
 
 - A run that fails is listed as failed and notifies you. The notice is generic;
@@ -143,8 +188,15 @@ read each card before confirming. The fix is tracked in
 - After **5 runs in a row that didn't work** (failed, or ended with an
   outcome Station cannot tell), Station pauses the automation and notifies you
   once. Its row reads **Paused** with the flag **Paused itself after 5 runs
-  that didn't work** until you resume it. A run that retried counts once.
-  A successful run resets the count, and so does resuming the automation.
+  that didn't work** until you resume it. Its page opens with a notice that
+  says so and quotes the reason the runs shared (when they all ended the same
+  way: "All 5 ended the same way: …"). When they ended in different ways it
+  says that, and when Station has no reason to give it says each run lists what
+  was recorded. When the engine is signed out the step is **Sign in to
+  {engine}**; when the agent itself cannot run for another reason it offers
+  that repair, such as enabling its engine, in Customize. **Resume** sits where
+  **Pause** was. A run that retried counts once. A successful run resets the count, and
+  so does resuming the automation.
 - If Station was not running when a chat automation was due and it is more
   than **6 hours** late, that run is recorded as missed instead of running
   late.

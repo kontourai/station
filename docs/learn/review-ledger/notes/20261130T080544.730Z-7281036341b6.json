@@ -1,0 +1,9 @@
+{
+  "revision": "183fe9d168718074719c11ea0881b17308e382c6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's Automations row against the history spec: its strict scheduler fixture now refuses unmodeled requests at the scheduler API's own mount instead of any path containing /scheduler/, so a dev server's source modules are not refused. The journeys and assertions the row describes are unchanged. The rest of the page was not re-read.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage of the API reference that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. The component's deep-link focus moved into a shared hook that applies it only while focus is unclaimed; neither that nor its history failure notice touches the route or the output contract. The rest of the page was not re-read.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

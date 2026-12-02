@@ -37,6 +37,8 @@ import type {
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
+import { toolRequestNeedsPerson } from '@kontourai/station-shared/tool-request-preview';
+import { codexInitialize } from '../../provider-handshakes.js';
 import type {
   PreToolPolicyDecision,
   StagedPreToolPolicyEvaluator,
@@ -255,7 +257,7 @@ interface CodexAdapterOptions {
    * byte-identical global env (Ambiguity C).
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -1037,6 +1039,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // #2880: Codex's `serverRequest/resolved` acknowledges the request closed.
     approvalAcknowledgement: CODEX_APPROVAL_ACKNOWLEDGEMENT,
     displayName: 'Codex',
+    sessionGrantScopes: ['all'] as const,
     description: 'Codex app-server runtime over the local Codex CLI.',
     capabilities: [
       'agent-runtime',
@@ -1306,16 +1309,21 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async readQuotaSnapshot(options: {
     connectionId: string;
-    credentialProfileRef?: string;
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult> {
     // Resolve the credential namespace before consulting cache: the same
     // connection can legitimately address a profile or global Codex account.
-    const appHomeEnv = (
-      await this.resolveAppHomeEnv(options.credentialProfileRef)
-    )?.env;
+    const account = await this.resolveAppHomeEnv(options.credentialProfileRef);
+    if (
+      options.credentialProfileRef !== undefined &&
+      account?.profileRef !== options.credentialProfileRef
+    ) {
+      return { kind: 'unavailable', reason: 'not-reported' };
+    }
+    const appHomeEnv = account?.env;
     const { accountScope, cacheKey } = quotaCacheIdentity({
       connectionId: options.connectionId,
-      credentialProfileRef: options.credentialProfileRef,
+      credentialProfileRef: account?.profileRef ?? undefined,
       accountScope: appHomeEnv ? 'profile' : 'global',
     });
     const cacheTtlMs = this.options.quotaCacheTtlMs ?? CODEX_QUOTA_CACHE_TTL_MS;
@@ -1406,13 +1414,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           this.options.quotaTimeoutMs ?? CODEX_QUOTA_TIMEOUT_MS,
         ),
       );
-      await Promise.race([
-        send('initialize', {
-          clientInfo: { name: 'station', title: 'Station', version: '0.1.0' },
-          capabilities: { experimentalApi: false },
-        }),
-        timeout,
-      ]);
+      await Promise.race([send('initialize', codexInitialize()), timeout]);
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -1789,16 +1791,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     };
 
     try {
-      await sendRequest('initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: false,
-        },
-      });
+      await sendRequest('initialize', codexInitialize());
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -2062,14 +2055,12 @@ export class CodexAdapter implements ProviderAdapterShape {
     transport.registerSession(record);
     transport.handleProcess(record);
     try {
-      await this.boundedProviderRequest(transport, record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: { experimentalApi: false },
-      });
+      await this.boundedProviderRequest(
+        transport,
+        record,
+        'initialize',
+        codexInitialize(),
+      );
       transport.sendNotification(record, 'initialized');
       return await operation({ transport, record, sourceHome });
     } finally {
@@ -2421,7 +2412,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     const spawnArgs = [
       ...connectionLaunch.args,
       ...(toolServers.configArgs ?? []),
-      ...codexConfinementConfigArgs(input.confinement),
+      ...codexConfinementConfigArgs(
+        input.confinement,
+        input.confinementPlan?.delegatedCodexGit,
+      ),
     ];
     // Only a session start gets the per-session TMPDIR; quota, model and
     // maintenance probes keep the shared engine-spawn directory.
@@ -2455,6 +2449,12 @@ export class CodexAdapter implements ProviderAdapterShape {
     record.childModelAcceptsImages = (modelId) =>
       this.modelCatalogCache?.value.models.find((model) => model.id === modelId)
         ?.capabilities?.imageInput !== false;
+    const delegation = input.metadata?.delegation;
+    record.denyApprovals =
+      typeof delegation === 'object' &&
+      delegation !== null &&
+      'denyApprovals' in delegation &&
+      delegation.denyApprovals === true;
     record.preparedResumeBindingKey = resumeBindingKey;
     // Where Codex writes this session's thread rollouts, children included:
     // a child's transcript ref names it, never a file path.
@@ -2578,16 +2578,11 @@ export class CodexAdapter implements ProviderAdapterShape {
         input.metadata,
         toolServers.report?.undelivered ?? [],
       );
-      await this.transport.sendRequest(record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: !!boundTools,
-        },
-      });
+      await this.transport.sendRequest(
+        record,
+        'initialize',
+        codexInitialize(!!boundTools),
+      );
       this.transport.sendNotification(record, 'initialized');
       const authoredSelection = await this.authoredMcpConfig(
         record,
@@ -2839,6 +2834,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         permittedRoots: [
           ...(sessionTmpDir ? [sessionTmpDir] : []),
           engineSpawnTmpDirPath(),
+          ...(plan?.delegatedCodexGit?.writableDirectories ?? []),
         ],
         // #3800: Station relies on its profile wherever it sent no mode.
         ...(sandboxRequest && !sandboxWire
@@ -3453,7 +3449,7 @@ export class CodexAdapter implements ProviderAdapterShape {
    * claim or commit a candidate that was never applied.
    */
   private async resolveAppHomeEnv(
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
   ): Promise<ResolvedAppHome | undefined> {
     try {
       return await this.options.getAppHomeEnv?.(credentialProfileRef);
@@ -3589,11 +3585,14 @@ export class CodexAdapter implements ProviderAdapterShape {
       };
       // The mode this turn really runs at: Station's own bound-tool approvals
       // read it, so full access asks nothing there either.
-      if (postured)
-        record.appliedApprovalMode = mapCodexKnobsToApprovalMode({
+      if (postured) {
+        const mode = mapCodexKnobsToApprovalMode({
           approvalPolicy: postured.knobs.approvalPolicy,
           sandbox: postured.plan.applied,
         });
+        if (record.appliedApprovalMode !== mode) record.allGranted = false;
+        record.appliedApprovalMode = mode;
+      }
 
       this.transport.publish({
         eventId: crypto.randomUUID(),
@@ -4153,13 +4152,22 @@ export class CodexAdapter implements ProviderAdapterShape {
     )
       return true;
     if (delegation?.denyApprovals) return false;
+    const allOffered =
+      decision.behavior === 'defer' && !toolRequestNeedsPerson(name);
+    if (allOffered && record.allGranted) return true;
     record.boundToolApprovals ??= new Map();
     const pending = record.boundToolApprovals;
     if (pending.size >= 16 || record.cancelledBoundTurns?.has(turnId))
       return false;
     const requestId = crypto.randomUUID();
     return new Promise((resolve) => {
-      pending.set(requestId, { resolve, turnId, rpcKey, toolName: name });
+      pending.set(requestId, {
+        resolve,
+        turnId,
+        rpcKey,
+        toolName: name,
+        allOffered,
+      });
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: 'codex',
@@ -4173,7 +4181,11 @@ export class CodexAdapter implements ProviderAdapterShape {
         ...(decision.behavior === 'ask' && decision.guardianReason
           ? { guardianReason: decision.guardianReason }
           : {}),
-        payload: { toolName: name, toolInput: args },
+        payload: {
+          toolName: name,
+          toolInput: args,
+          ...(allOffered ? { sessionGrantAll: true } : {}),
+        },
       });
     });
   }
@@ -4242,8 +4254,13 @@ export class CodexAdapter implements ProviderAdapterShape {
         throw new Error('This Codex approval request is not open.');
       }
       record.boundToolApprovals!.delete(requestId);
-      if (decision === 'acceptForSession')
-        record.approvedTools.add(bound.toolName);
+      if (decision === 'acceptForSession') {
+        if (context?.sessionGrantScope !== 'all') {
+          record.approvedTools.add(bound.toolName);
+        } else if (bound.allOffered) {
+          record.allGranted = true;
+        }
+      }
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: 'codex',
@@ -4294,11 +4311,14 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (context?.inputContent !== undefined)
       throw new Error('This request does not accept question answers.');
     record.pendingApprovals.delete(requestId);
+    const allScoped =
+      decision === 'acceptForSession' && context?.sessionGrantScope === 'all';
     const outcome = resolveApprovalOutcome(
       pending.method,
       pending.payload,
-      decision,
+      allScoped ? 'accept' : decision,
     );
+    if (allScoped && pending.allOffered) record.allGranted = true;
     // Tool-level session grant (mirrors claude-adapter `approvedTools`): on
     // top of the decision `resolveApprovalOutcome` sends Codex, Station
     // remembers the tool itself so a later, different call of it does not
@@ -4307,6 +4327,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // the wire even for `acceptForSession`, and must not mint a grant.
     if (
       decision === 'acceptForSession' &&
+      !allScoped &&
       pending.toolName &&
       resolveSessionGrantAutoApproval(pending.method, pending.payload) !== null
     ) {
@@ -4348,6 +4369,13 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async listSessions(): Promise<ProviderSession[]> {
     return this.transport.listSessions().map((record) => record.session);
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return (
+      this.transport.getSession(threadId)?.threadSandbox?.policy?.type ===
+      'readOnly'
+    );
   }
 
   async hasSession(threadId: string): Promise<boolean> {

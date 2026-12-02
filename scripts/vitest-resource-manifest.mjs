@@ -151,6 +151,10 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The real report subprocess reads fixture databases while the writer is live.
+  'src-server/services/infra/__tests__/storage-report.test.ts',
+  'packages/shared/src/__tests__/fs-windows-compat.test.ts',
+  'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
   'src-server/services/evidence/__tests__/task-code-review-module.test.ts',
   // Real launcher exit/stderr protocol with in-memory ChildProcess/streams
   // and substituted spawnOwnedChild; no child launch or wall-clock assertion.
@@ -163,6 +167,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // prove the persistence protection reads the effective core.hooksPath from
   // git and runs no repository-named program; no wall-clock assertion.
   'src-server/services/plugins/__tests__/untrusted-persistence-protection.test.ts',
+  // Short-lived Git children prove delegated worktree placement uses the pinned commit.
+  'src-server/tools/__tests__/station-control-delegation.binding-regression.test.ts',
   // #4828 on the OpenCode native transport: short-lived `git init` and
   // `git config` children build a repository whose core.hooksPath the
   // fixture replay's persistence decline reads; no wall-clock assertion.
@@ -463,6 +469,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4517: runs offline `station config set` and `station registry` as CLI
   // children on private homes with an injected managed policy.
   'packages/cli/src/__tests__/managed-settings-offline.test.ts',
+  // #5401: runs offline `station config set` as a CLI child on private homes.
+  'packages/cli/src/__tests__/config-route-written-offline.test.ts',
   // #4522: runs `station upgrade` as a CLI child in a private directory.
   'packages/cli/src/__tests__/upgrade-managed-policy.process.test.ts',
   // #4516: runs `mkfifo` once to create a FIFO fixture in a private temp dir.
@@ -861,6 +869,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/js-yaml3-argparse2-compatibility.test.ts',
   // Offline Git children validate encrypted workspace transport against real repositories.
   'packages/shared/src/__tests__/workspace-package.test.ts',
+  // Spawns one real Node child per case to prove a child receives the env Station normalized.
+  'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
+  'src-server/routes/projects/__tests__/fs.routes.test.ts',
+  // Real git children prove the hardened launcher drops inherited configuration in every spelling.
+  'src-server/utils/__tests__/git-exec.test.ts',
   'packages/cli/src/__tests__/cloud.test.ts',
   'packages/cli/src/__tests__/cloud-project-import.test.ts',
   'packages/cli/src/__tests__/cloud-project-import-durability.test.ts',
@@ -1437,6 +1451,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2238: starts real Station children against one SQLite claims
   // store to prove construction preserves live ownership.
   'src-server/routes/chat/__tests__/chat-turn-dedup.test.ts',
+  // Owns SQLite compaction and a SIGKILL-injected retention transaction in child processes.
+  'src-server/services/orchestration/__tests__/conversation-retention.test.ts',
   // #3581: runs the real `/chat` stream as an owner process over SQLite,
   // SIGKILLs it before or after its agent call, and retries the same client
   // turn from a reopened store. Single-shot children; no wall-clock bound.
@@ -1909,9 +1925,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // holds its toggles' width in an over-full phone toolbar. jsdom computes no
   // layout, and a rule-text check cannot see a cascade override.
   'src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx',
-  // Same shape: launches a real Chromium to measure the setup-import
-  // stepper's heading action at the 640px breakpoint.
-  'src-ui/src/components/setup/__tests__/ExistingSetupImportStepper.test.tsx',
   // #765 C1 and the collapsed bottom dock: both render the real region host in
   // jsdom, then launch a real Chromium to lay that DOM out against index.css —
   // whether the dock body scrolls inside the shell, and whether a collapsed

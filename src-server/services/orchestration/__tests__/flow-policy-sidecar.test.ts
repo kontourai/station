@@ -101,6 +101,7 @@ function makeDeps(overrides: Partial<FlowPolicySidecarDeps> = {}) {
     workflowSidecarService: () => undefined,
     publishEvent: vi.fn(),
     readSession: vi.fn(async () => null),
+    readSessionEventPayloads: vi.fn(async () => null),
     runtimeKindFor: () => 'connected',
     engineExecutionForAdapter: () => 'external',
     latestEventPayloadByMethod: vi.fn(() => undefined),

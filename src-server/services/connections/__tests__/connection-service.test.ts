@@ -884,6 +884,23 @@ describe('ConnectionService', () => {
       connectionId: 'codex',
       credentialProfileRef: 'profile-a',
     });
+    await expect(
+      service.readQuotaSnapshot('codex', null),
+    ).resolves.toMatchObject({
+      kind: 'snapshot',
+    });
+    expect(readQuotaSnapshot).toHaveBeenLastCalledWith({
+      connectionId: 'codex',
+      credentialProfileRef: null,
+    });
+    const reads = readQuotaSnapshot.mock.calls.length;
+    await expect(
+      service.readQuotaSnapshot('codex', 'deleted-profile'),
+    ).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'not-reported',
+    });
+    expect(readQuotaSnapshot).toHaveBeenCalledTimes(reads);
     await expect(service.readQuotaSnapshot('codex')).resolves.toEqual({
       kind: 'snapshot',
       snapshot: expect.objectContaining({ connectionId: 'codex' }),

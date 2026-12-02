@@ -1,0 +1,7 @@
+{
+  "revision": "e08f8a30062eded5c380833b8ac4402928903ed9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: ProjectPage.tsx only lost a write to a layout recency list that nothing read. The page's claims about the Project picker, Create project and drafts are unchanged, and New Project now offers no layout.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

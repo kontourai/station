@@ -35,6 +35,14 @@ Selection enters host approval and identity verification before access or a
 saved connection, with exact-origin unencrypted consent for HTTP. Browsers do
 not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
+Windows uses the native DNS-SD provider only after the selected, already-authorized
+Station admits preparation and browsing under the separate, default-off
+`desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
+an advertisement never supplies credential authority. Disabling or unavailable
+admission starts no scan, while QR and address entry remain available. The
+foreground browse and shutdown are bounded; unconfirmed shutdown blocks another
+scan until restart. This does not discover multicast peers across a tailnet or
+change the existing explicit pairing and selected-controller boundaries.
 
 For temporary [native alternate-route admission](../design/station-routes.md#native-host-authorized-alternate-origins),
 the authenticated canonical anchor's owned HTTPS app-origin advertisement is
@@ -2429,8 +2437,12 @@ machine", and the difference is the residue, stated without softening:
   secret and operator credential files. API redaction defends paired
   principals **without** terminal/agent authority (a phone using Developer →
   Logs or a scoped grant that cannot spawn a shell). Agent `read_logs` calls
-  are denied unless an operator grants their verified bound session; the grant
-  is not available to caller-less or weaker-assurance channels.
+  require a verified bound session and operator authorization. The operator
+  can grant access through the existing API. When the personal Station preview
+  is on, the owner can approve one query or grant subsequent reads in the same
+  session from the active chat. Chat-approved reads always use redacted output.
+  Station clears the in-memory grant when the session ends or resets.
+  Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.
 

@@ -9,6 +9,21 @@
       "route": "/settings?view=account-preferences&highlight=account-preference-sync"
     },
     {
+      "id": "chat-default-send-mode",
+      "label": "Default send mode",
+      "help": "Choose how messages are sent during a running turn.",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=chat-default-send-mode"
+    },
+    {
+      "id": "personal-all-engines-approval",
+      "label": "New chats (all engines)",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-all-engines-approval"
+    },
+    {
       "id": "personal-codex-approval",
       "label": "New Codex chats",
       "scope": "account",
@@ -28,6 +43,27 @@
       "scope": "account",
       "section": "account-preferences",
       "route": "/settings?view=account-preferences&highlight=personal-muse-approval"
+    },
+    {
+      "id": "personal-opencode-approval",
+      "label": "New OpenCode chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-opencode-approval"
+    },
+    {
+      "id": "personal-acp-approval",
+      "label": "New custom engine chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-acp-approval"
+    },
+    {
+      "id": "personal-antigravity-approval",
+      "label": "New Antigravity chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-antigravity-approval"
     },
     {
       "id": "desktop-app-updates",
@@ -159,13 +195,31 @@
       "configKey": "experimentalStationRoutesEnabled"
     },
     {
+      "id": "experimental-station-updates",
+      "label": "Station updates preview",
+      "help": "See saved Stations and browse app and server releases separately in Updates.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-station-updates",
+      "configKey": "experimentalStationUpdatesEnabled"
+    },
+    {
       "id": "experimental-sheet-gestures",
-      "label": "Sheet gestures preview",
-      "help": "Opt in to phone sheet handles and swipe-to-reveal Snooze and Mark done in Chats.",
+      "label": "Swipe actions preview",
+      "help": "Swipe rows in Chats and notifications to reveal Snooze and Mark done.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-sheet-gestures",
       "configKey": "experimentalSheetGesturesEnabled"
+    },
+    {
+      "id": "experimental-inbox-row-actions",
+      "label": "Inbox row actions preview",
+      "help": "Try pinning rows, copying IDs and opening details from the Inbox.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-inbox-row-actions",
+      "configKey": "experimentalInboxRowActionsEnabled"
     },
     {
       "id": "shared-answers",
@@ -314,9 +368,27 @@
       "configKey": "mobileDeviceHubUrl"
     },
     {
+      "id": "android-sdk-location",
+      "label": "Android SDK location",
+      "help": "Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=android-sdk-location",
+      "configKey": "androidSdkPath"
+    },
+    {
+      "id": "java-location",
+      "label": "Java location",
+      "help": "Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=java-location",
+      "configKey": "javaHomePath"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
-      "help": "After a restart, the Registry page loads its catalog of agents, skills, and plugins from here.",
+      "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",
       "scope": "station",
       "section": "sources",
       "route": "/settings?view=sources&highlight=registry-url",

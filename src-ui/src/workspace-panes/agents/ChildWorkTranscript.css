@@ -5,3 +5,10 @@
   flex-direction: column;
   gap: var(--k-space-1);
 }
+
+/* An instruction's sender line sits in the person's filled bubble: the
+   muted text colour disappears on the accent, so it takes the bubble's own
+   foreground, as Load full content does. */
+.child-work-transcript .message.user .message-notice {
+  color: inherit;
+}

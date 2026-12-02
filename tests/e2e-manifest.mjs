@@ -437,6 +437,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/project-layout-render-storm.spec.ts',
     'tests/orchestration-chat-flow.spec.ts',
     'tests/inline-browser-activity.spec.ts',
+    'tests/browser-pane-standalone.spec.ts',
     'tests/mcp-elicitation-form.spec.ts',
     'tests/mobile-request-sheet.spec.ts',
     'tests/approval-spilled-content.spec.ts',
@@ -1309,7 +1310,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#3902: the chat dock is shell chrome, so the shell's route outlet reserves what the dock actually occupies — its published height PLUS the device safe area and the visible-viewport inset it re-anchors to. At 390x844 with a 34px bottom inset the shell used to stop reserving 34px above the rendered bar, and --layer-dock took every tap in that band; the witness is /connections/models/new, where the last provider tile's centre hit-tested to the dock's resize handle. Sets --safe-bottom explicitly because headless Chromium's env(safe-area-inset-bottom) is always 0 and the spec would otherwise pass on the broken build.",
+      "station#3902: the chat dock is shell chrome, so the shell's route outlet reserves what the dock actually occupies — its published height PLUS the device safe area and the visible-viewport inset it re-anchors to. At 390x844 with a 34px bottom inset the shell used to stop reserving 34px above the rendered bar, and --layer-dock took every tap in that band; the witness is /customize/providers/new, where the last provider tile's centre hit-tested to the dock's resize handle. Sets --safe-bottom explicitly because headless Chromium's env(safe-area-inset-bottom) is always 0 and the spec would otherwise pass on the broken build.",
     exceptions: [],
   },
   {
@@ -1487,7 +1488,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "Connections IA lane for the five-section frame (connection-sections.ts + ConnectionsSectionFrame.tsx): the /connections resolver and legacy-path (/connections/providers, /connections/acp) redirects into their owning section, every section's own H1 + Connections eyebrow + exactly one add action (desktop and 390x844, plus a no-horizontal-scroll proof per section at 390), the Models Add-provider-then-Test-Connection journey rendering the server's own failure sentence (never the mock object), the Tools built-in-vs-user-server distinction (Built in tag with no Delete vs a real Delete control), and the Engines list's vocabulary - an engine named by its own name rather than its type slug, and its catalogue read as a sentence rather than an enum (station#3739).",
+      "Customize page lane (connection-sections.ts, CustomizeSectionFrame.tsx, views/customize/): the page opened from the sidebar, each of its six items opened from its list and walked back with Back, old Connections addresses (/connections, /connections/models, /connections/providers, /connections/acp and the rest) landing on their Customize item, every item's own H1 + Customize eyebrow back to the list + exactly one add action, Computers keeping its own address outside Customize (desktop and 390x844, where the landing is the list, plus a no-horizontal-scroll proof per item at 390), the Providers Add-provider-then-Test-Connection journey rendering the server's own failure sentence (never the mock object), the Tools built-in-vs-user-server distinction (Built in tag with no Delete vs a real Delete control), and the Engines list's vocabulary - an engine named by its own name rather than its type slug, and its catalogue read as a sentence rather than an enum (station#3739).",
     exceptions: [],
   },
   {
@@ -1740,6 +1741,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real conversation rendering with scoped browser-session fixtures: preview-off fallback, browser/tool grouping, Float and Bring back, settled history, and phone/desktop captures in both themes. The unavailable stream fixture does not qualify frame delivery.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/browser-pane-standalone.spec.ts',
+    bucket: 'product',
+    surface: 'Browser / Standalone layout',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Full-shell standalone pane width in both themes and desktop/mobile widths, with catalog recovery, non-Browser inner scrolling and ordinary flow-page outer scrolling controls. Closed Browser sessions do not qualify frame delivery.',
     exceptions: [],
   },
   {
@@ -2421,6 +2432,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#223: the root route (`/`) restore-flash fix (`resolveHomeSurface`) — a restorable `lastProject`/`lastProjectLayout` pair, the no-persisted-restore-target/projects-exist priority-2 fallthrough, and a stale/deleted `lastProject` all resolve without ever mounting `.new-project-modal__overlay` under a simulated slow `/api/projects`/`/api/projects/:slug/layouts` load, and without pushing an intermediate `/projects/new` history entry. The zero-project cold start (the modal's legitimate mount) is covered by `tests/onboarding-setup-banner.spec.ts`, not duplicated here.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-font-swap.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
     exceptions: [],
   },
   {

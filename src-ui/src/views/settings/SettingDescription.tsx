@@ -36,6 +36,10 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Display interactive MCP tool interfaces in sandboxed chat frames.',
   mobileDeviceHubUrl:
     'Local device helper address. Applies after restarting Station.',
+  androidSdkPath:
+    'Android SDK folder for emulators. Applies without restarting Station.',
+  javaHomePath:
+    'Java for Android’s SDK tools. Applies without restarting Station.',
   disableDefaultSkillRegistries:
     'Use only your skill registries after restarting Station.',
   surfaceTrustFromVeritasEvidence:

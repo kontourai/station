@@ -499,12 +499,13 @@ async function assertReducedMotion(
 }
 
 /**
- * The Connections hub's shared tab bar (`ConnectionSectionFrame` via
- * `useConnectionSectionSignals`) renders a live count badge on every tab,
- * including Tools (`useIntegrationsQuery`, `GET /integrations`), Knowledge
- * (`useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`), and
- * Computers (`useComputerRows` -> `useSshEnvironmentsQuery`,
- * `GET /api/environments/ssh`). None of the three is mocked (unlike
+ * The Customize list (`views/customize/CustomizeNav.tsx`, via
+ * `useConnectionSectionSignals`) renders a live count on its items, including
+ * Tools (`useIntegrationsQuery`, `GET /integrations`), the Knowledge dot
+ * (`useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`), and Skills
+ * (`useSkillsQuery`, `GET /api/system/skills`). Before this list replaced the
+ * Connections section rail, the same race was measured on Computers
+ * (`GET /api/environments/ssh`), which the list no longer counts. None of the three is mocked (unlike
  * Models/Engines/sessions/action-operations above): each settles to a real,
  * deterministic value on a fresh temp-home (measured: Tools 2, Knowledge 1,
  * Computers 1 — matching what `connections-tools`/`connections-knowledge`
@@ -558,16 +559,17 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
       );
       return undefined;
     });
-  const sshEnvironmentsSettled = page
+  // The Customize list also counts Skills, which nothing above waits for.
+  const skillsSettled = page
     .waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
-        new URL(response.url()).pathname.endsWith('/api/environments/ssh'),
+        new URL(response.url()).pathname.endsWith('/api/system/skills'),
       { timeout: 15_000 },
     )
     .catch(() => {
       console.warn(
-        '[screenshots.spec] armConnectionsHubBadgeSettle: no GET */api/environments/ssh ' +
+        '[screenshots.spec] armConnectionsHubBadgeSettle: no GET */api/system/skills ' +
           'response observed within 15s — the badge-settle guard did not fire ' +
           '(endpoint renamed/moved?). Proceeding without it.',
       );
@@ -577,7 +579,7 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
     await Promise.all([
       integrationsSettled,
       knowledgeStatusSettled,
-      sshEnvironmentsSettled,
+      skillsSettled,
     ]);
   };
 }
@@ -869,7 +871,7 @@ function onboardingSetupBannerSettleHooks(): {
         recommendation: {
           code: 'unconfigured',
           type: 'connections',
-          actionLabel: 'Open Connections',
+          actionLabel: 'Open Customize',
           title: 'No usable AI path is configured yet',
           detail:
             'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
@@ -2040,24 +2042,27 @@ function telemetryConsentScreens(): Screen[] {
           expect(typeof statusSnapshot.data.liteInventoryRevision).toBe(
             'string',
           );
-          const choices = {
-            kontour: mode === 'dialog-mixed' ? 'off' : 'lite',
-            operator: 'lite',
-          } as const;
+          const choices = dialogVisible
+            ? mode === 'dialog-mixed'
+              ? { kontour: 'off' as const }
+              : {}
+            : { kontour: 'lite' as const, operator: 'lite' as const };
           const publishers = {
             kontour: {
-              tier: dnt ? 'off' : choices.kontour,
-              reason: dnt ? 'DNT' : 'user',
+              tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
+              reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
               userChoice: choices.kontour,
+              confirmationTier: choices.kontour,
               fullAvailable: false,
-              source: 'config',
+              source: choices.kontour ? 'config' : 'default',
             },
             operator: {
               tier: dnt ? 'off' : 'lite',
-              reason: dnt ? 'DNT' : 'user',
-              userChoice: 'lite',
+              reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
+              userChoice: choices.operator,
+              confirmationTier: choices.operator,
               fullAvailable: true,
-              source: 'config',
+              source: choices.operator ? 'config' : 'default',
             },
           };
           routes.push(
@@ -2092,7 +2097,7 @@ function telemetryConsentScreens(): Screen[] {
               async (route) => {
                 const body = structuredClone(statusSnapshot);
                 body.data.publishers = publishers;
-                body.data.liteNotices = dialogVisible
+                body.data.liteConfirmations = dialogVisible
                   ? {}
                   : Object.fromEntries(
                       ['kontour', 'operator'].map((publisher) => [
@@ -2100,17 +2105,13 @@ function telemetryConsentScreens(): Screen[] {
                         {
                           publisher,
                           inventoryRevision: body.data.liteInventoryRevision,
-                          shownAt: '2026-10-19T00:00:00Z',
+                          tier: 'lite',
+                          confirmedAt: '2026-10-19T00:00:00Z',
+                          via: 'settings',
                         },
                       ]),
                     );
                 await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/lite-notices$/,
-              async (route) => {
-                await route.fulfill({ json: { success: true } });
               },
             ],
             [
@@ -2241,24 +2242,23 @@ function telemetryConsentScreens(): Screen[] {
               await first.press('Enter');
               for (const radio of await dialog.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
-              await expect(
-                dialog.getByRole('button', {
-                  name: 'Save choice',
-                  exact: true,
-                }),
-              ).toBeDisabled();
-              await expect(
-                dialog.getByRole('button', { name: 'Not now', exact: true }),
-              ).toBeInViewport();
-              return;
             }
-            for (const name of ['Not now', 'Save choice']) {
+            // Two actions: Not now, and a confirm button named for the
+            // selected choice (Lite, Detailed, or Turn off for Don't share).
+            for (const name of [
+              'Not now',
+              /^(?:Share anonymous counts|Share detailed usage|Turn off)$/,
+            ]) {
               const button = dialog.getByRole('button', {
                 name,
-                exact: true,
+                ...(typeof name === 'string' ? { exact: true } : {}),
               });
               await expect(button).toBeInViewport();
-              await button.click({ trial: true });
+              // Mixed choices select nothing, so the confirm button waits
+              // for a choice; every other prompt can confirm at once.
+              if (mode === 'dialog-mixed' && typeof name !== 'string')
+                await expect(button).toBeDisabled();
+              else await button.click({ trial: true });
             }
             return;
           }
@@ -4206,7 +4206,7 @@ function projectRepositorySourceScreens(): Screen[] {
                   ).toBeVisible();
                   await expect(
                     section.getByRole('button', {
-                      name: 'Git URL',
+                      name: 'URL',
                       exact: true,
                     }),
                   ).toBeVisible();
@@ -5597,11 +5597,11 @@ async function createGalleryProjectFromChat(
     await save.getByRole('button', { name: 'Review new Project' }).click();
 
     const form = page.getByRole('dialog', { name: 'New Project' });
-    const name = form.getByRole('textbox', { name: 'Project name' });
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
     await expect(name).toHaveValue(title);
     await name.fill('Quarterly research');
     await expect(
-      form.getByRole('radio', { name: /^Blank workspace/ }),
+      form.getByRole('radio', { name: /^Start empty/ }),
     ).toBeChecked();
     await form.getByText('More options', { exact: true }).click();
     await form.getByRole('textbox', { name: /^Description/ }).clear();
@@ -5612,7 +5612,7 @@ async function createGalleryProjectFromChat(
           response.request().method() === 'POST' &&
           new URL(response.url()).pathname === '/api/projects',
       ),
-      form.getByRole('button', { name: 'Create', exact: true }).click(),
+      form.getByRole('button', { name: 'Create project', exact: true }).click(),
     ]);
     expect(created.ok()).toBe(true);
     const { slug } = (await created.json()).data as { slug: string };
@@ -6151,6 +6151,232 @@ function childChatScreens(): Screen[] {
             (element) => element.scrollWidth > element.clientWidth + 1,
           );
           expect(overflow, 'the actual dock fits the viewport').toBe(false);
+        },
+        cleanup: async () => {
+          for (const cleanup of cleanups.reverse()) await cleanup();
+        },
+      } satisfies Screen;
+    }),
+  );
+}
+
+/**
+ * The chat's Agents list, opened from the composer's status pill: the Agents
+ * pane beside the chat at 1440px, the same pane in the phone sheet at 390px.
+ * Three running engine subagents and one finished, reported only in the
+ * session read model, which the pill and the pane both read.
+ */
+function agentsSheetScreens(): Screen[] {
+  const parent = 'gallery-agents-parent';
+  const title = 'Recover epic progress from Claude sessions';
+  const startedAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  const child = (
+    childId: string,
+    childTitle: string,
+    status: 'running' | 'completed',
+    startedMinutes: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    producer: 'engine-subagent',
+    reporterThreadId: parent,
+    childId,
+    status,
+    title: childTitle,
+    workKind: 'agent',
+    kindLabel: 'general-purpose',
+    model: { id: 'claude-sonnet-5-5', source: 'subagent-reply' },
+    backgrounded: true,
+    startedAt: startedAgo(startedMinutes),
+    transcript: {
+      kind: 'claude-subagent',
+      sessionId: parent,
+      agentId: childId,
+    },
+    ...extra,
+  });
+  const running = [
+    child('slice-1-7', 'Slice 1.7 Found on Home (implement)', 'running', 52, {
+      progress: 'Running focused tests for HomeView',
+      latestTool: 'Bash',
+      controls: { stop: 'provider-task-stop' },
+    }),
+    child(
+      'slice-1-3',
+      'Slice 1.3 Customize landing (implement)',
+      'running',
+      23,
+      {
+        progress: 'Editing CustomizeLanding.tsx',
+        latestTool: 'Edit',
+        controls: { stop: 'provider-task-stop' },
+      },
+    ),
+    child('design-review', 'Design review of 1.3', 'running', 4, {
+      model: { id: 'claude-opus-5-5', source: 'subagent-reply' },
+      latestTool: 'Read',
+      controls: { stop: 'provider-task-stop' },
+    }),
+  ];
+  const settled = [
+    child('slice-1-2', 'Slice 1.2 Inbox rows (review)', 'completed', 95, {
+      endedAt: startedAgo(61),
+      usage: { totalTokens: 184_220, toolCalls: 63 },
+    }),
+  ];
+  const summary = {
+    threadId: parent,
+    conversationId: parent,
+    provider: 'claude',
+    status: 'idle',
+    lifecycleState: 'idle',
+    controlMode: 'station-owned',
+    isLoaded: true,
+    isPersisted: true,
+    answerability: { answerable: true },
+    title,
+    displayTitle: title,
+    createdAt: '2026-07-19T10:00:00Z',
+    updatedAt: '2026-07-19T10:05:00Z',
+    childWork: {
+      children: {
+        observability: 'reported',
+        running,
+        settled,
+        observedAt: '2026-07-19T10:05:00Z',
+      },
+    },
+  };
+  return [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme) => {
+      let cleanups: (() => Promise<void>)[] = [];
+      return {
+        name: `agents-sheet-${theme}-${viewport.width}`,
+        title: `Agents from the status pill — ${theme}, ${viewport.width}px`,
+        path: `/?dock=open&chat=${parent}&galleryTheme=${theme}`,
+        viewport,
+        beforeGoto: async (page: Page) => {
+          await clearDockGalleryStorage(page);
+          await page.addInitScript(
+            ({ theme, parent }) => {
+              const params = new URLSearchParams(location.search);
+              if (
+                params.get('chat') !== parent ||
+                params.get('galleryTheme') !== theme
+              )
+                return;
+              const key = 'station-device-settings-v1';
+              const envelope = JSON.parse(
+                localStorage.getItem(key) ?? '{"version":2,"values":{}}',
+              );
+              envelope.values = { ...envelope.values, theme };
+              localStorage.setItem(key, JSON.stringify(envelope));
+              // Opens on This chat whatever an earlier screen chose.
+              localStorage.removeItem('station.agents-pane.scope');
+            },
+            { theme, parent },
+          );
+          await seedActiveChatSession(page, {
+            conversationId: parent,
+            agentSlug: 'demo-agent',
+            title,
+          });
+          await mockRuntimeConversation(page, {
+            id: parent,
+            agentSlug: 'demo-agent',
+            title,
+            provider: 'claude',
+            model: 'test-model',
+            canContinue: true,
+            turns: () =>
+              buildLongSessionTurns({
+                threadId: parent,
+                provider: 'claude',
+                turnCount: 1,
+                replyText: () =>
+                  'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+              }),
+          });
+          const json = (data: unknown) => (route: Route) =>
+            route.request().method() === 'GET'
+              ? route.fulfill({ json: { success: true, data } })
+              : rejectUnexpectedFixtureRequest(route);
+          cleanups = [
+            await withRoute(page, '**/api/me/preferences', (route) => {
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: { schemaVersion: 1, values: { theme } },
+                },
+              });
+            }),
+            await withRoute(
+              page,
+              '**/api/orchestration/sessions/read-model',
+              json([summary]),
+            ),
+            await withRoute(
+              page,
+              `**/api/orchestration/sessions/${parent}`,
+              json({ session: summary, events: [] }),
+            ),
+          ];
+        },
+        afterGoto: async (page: Page) => {
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          const dock = page.locator('#chat-dock');
+          if (viewport.width < 600)
+            await dock
+              .getByRole('button', { name: 'Full screen chat', exact: true })
+              .click();
+          const pill = dock.getByRole('button', {
+            name: '3 agents running — open Agents',
+          });
+          await expect(pill).toBeVisible({ timeout: 20000 });
+          await pill.click();
+          // One list wherever the chat is read: the phone sheet hosts the
+          // same pane the desktop dock shows beside the chat.
+          const list =
+            viewport.width < 600
+              ? page.getByRole('dialog', { name: 'Agents' })
+              : page.locator('.agents-pane');
+          await expect(list).toBeVisible();
+          await expect(
+            list.getByRole('tab', { name: 'This chat' }),
+          ).toHaveAttribute('aria-selected', 'true');
+          await expect(list.locator('.child-work-row')).toHaveCount(4);
+          const stop = list.getByRole('button', {
+            name: 'Stop Slice 1.7 Found on Home (implement)',
+          });
+          const stopBox = (await stop.boundingBox())!;
+          expect(stopBox.width).toBeGreaterThanOrEqual(40);
+          expect(stopBox.height).toBeGreaterThanOrEqual(40);
+          const open = list.getByRole('button', {
+            name: 'Open Slice 1.7 Found on Home (implement)',
+          });
+          const openBox = (await open.boundingBox())!;
+          expect(openBox.height).toBeGreaterThanOrEqual(44);
+          // Inside the visible viewport, with nothing scrolling sideways.
+          const box = (await list.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(-0.5);
+          expect(box.y).toBeGreaterThanOrEqual(-0.5);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
+          expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
+          expect(
+            await list.evaluate(
+              (element) => element.scrollWidth > element.clientWidth + 1,
+            ),
+            'the Agents list fits its width',
+          ).toBe(false);
+          await page.mouse.move(0, 0);
         },
         cleanup: async () => {
           for (const cleanup of cleanups.reverse()) await cleanup();
@@ -6861,39 +7087,45 @@ const SCREENS: Screen[] = [
     path: '/guidance?tab=skills',
     viewport: DESKTOP,
   },
-  { name: 'registry', title: 'Registry', path: '/registry', viewport: DESKTOP },
+  // The plugin catalogue moved to Apps › Discover; the name is kept.
+  {
+    name: 'registry',
+    title: 'Apps › Discover',
+    path: '/apps/discover',
+    viewport: DESKTOP,
+  },
   {
     name: 'connections',
-    title: 'Connections',
-    path: '/connections',
+    title: 'Customize',
+    path: '/customize',
     viewport: DESKTOP,
     ...connectionsHubBadgeSettleHooks(),
   },
   {
     name: 'connections-models',
-    title: 'Connections — Models',
-    path: '/connections/providers',
+    title: 'Customize — Providers',
+    path: '/customize/providers',
     viewport: DESKTOP,
     ...connectionsHubBadgeSettleHooks(),
   },
   {
     name: 'connections-agent-apps',
-    title: 'Connections — Engines',
-    path: '/connections/engines',
+    title: 'Customize — Engines',
+    path: '/customize/engines',
     viewport: DESKTOP,
     ...connectionsHubBadgeSettleHooks(),
   },
   {
     name: 'connections-tools',
-    title: 'Connections — Tools',
-    path: '/connections/tools',
+    title: 'Customize — Tools',
+    path: '/customize/tools',
     viewport: DESKTOP,
     ...connectionsHubBadgeSettleHooks(),
   },
   {
     name: 'connections-knowledge',
-    title: 'Connections — Knowledge',
-    path: '/connections/knowledge',
+    title: 'Customize — Knowledge',
+    path: '/customize/knowledge',
     viewport: DESKTOP,
     ...connectionsHubBadgeSettleHooks(),
   },
@@ -6904,7 +7136,13 @@ const SCREENS: Screen[] = [
   // Flow reviews, review evidence) this spec does not stub, so pointing the
   // same entry at it would photograph an empty state under a name that claims
   // otherwise. A real capture is new work with its own fixtures.
-  { name: 'plugins', title: 'Plugins', path: '/plugins', viewport: DESKTOP },
+  // Installed plugins moved to Apps › Library; the name is kept.
+  {
+    name: 'plugins',
+    title: 'Apps › Library',
+    path: '/apps/library',
+    viewport: DESKTOP,
+  },
   (() => {
     let cleanup: () => Promise<void> = async () => {};
     return {
@@ -7569,61 +7807,15 @@ const SCREENS: Screen[] = [
   })(),
   {
     name: 'overlay-new-project-layout-control',
-    title: 'Overlay — New Project scrolled to layout choices',
+    title: 'Overlay — New Project with More options open',
     path: '/',
     viewport: DESKTOP,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
       await page.locator('[data-new-project-trigger]').click();
       await expect(newProjectOverlay(page)).toBeVisible();
-      await page.getByText('More options', { exact: true }).click();
-      await page.mouse.move(700, 650);
-      await page.mouse.wheel(0, 700);
-      const starter = page.getByRole('button', {
-        name: /Start without a layout/,
-      });
-      await starter.click();
-      await expect(starter).toHaveAttribute('aria-pressed', 'true');
-      // Where the wheel scroll and the click's scroll-into-view stop varies
-      // run to run, and with it which controls are on screen (the identity
-      // icon's visible initials flickered in and out of axe's view). Pin the
-      // modal's scroller to its exact end, where the layout choices sit, and
-      // then wait for it to settle.
-      await starter.evaluate((element) => {
-        for (
-          let node = element.parentElement;
-          node;
-          node = node.parentElement
-        ) {
-          const { overflowY } = getComputedStyle(node);
-          if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            node.scrollHeight > node.clientHeight
-          ) {
-            node.scrollTop = node.scrollHeight;
-            return;
-          }
-        }
-        // On a tall viewport the open form can fit without scrolling.
-      });
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () =>
-                new Promise<boolean>((settled) => {
-                  const positions = () =>
-                    Array.from(document.querySelectorAll('*'))
-                      .filter((el) => el.scrollTop > 0)
-                      .map((el) => el.scrollTop)
-                      .join(',');
-                  const before = positions();
-                  setTimeout(() => settled(positions() === before), 200);
-                }),
-            ),
-          { timeout: 10_000 },
-        )
-        .toBe(true);
+      await page.getByText('More options').click();
+      await expect(page.getByLabel('Runs on')).toBeVisible();
     },
   },
   {
@@ -7703,7 +7895,9 @@ const SCREENS: Screen[] = [
           // Deliberately never confirmed: this screen captures the OPEN confirm
           // dialog, not the deletion it would perform.
           await expect(
-            page.getByRole('alertdialog', { name: 'Delete automation' }),
+            page.getByRole('alertdialog', {
+              name: 'Delete “gallery-demo-job”?',
+            }),
           ).toBeVisible({ timeout: 10_000 });
           await expect(page.locator('.station-dialog__overlay')).toBeVisible();
         } finally {
@@ -8459,8 +8653,8 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'mobile-connections',
-    title: 'Mobile — Connections',
-    path: '/connections',
+    title: 'Mobile — Customize',
+    path: '/customize',
     viewport: MOBILE,
     ...connectionsHubBadgeSettleHooks(),
   },
@@ -8524,6 +8718,7 @@ const SCREENS: Screen[] = [
   })(),
   ...inventoryDrilldownScreens(),
   ...childChatScreens(),
+  ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),

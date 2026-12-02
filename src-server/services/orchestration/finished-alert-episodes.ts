@@ -139,6 +139,8 @@ export interface PersistedFinishedAlertFinish {
   turnId: string;
   outcome: 'done' | 'replied';
   onActivityCard: boolean;
+  /** The episode's latest turn stopped at the output limit. Absent when it did not. */
+  cutOff?: true;
   /** The episode's last terminal event (the card's entry key). */
   terminalEventId?: string;
 }
@@ -202,6 +204,7 @@ function parsePersistedFinishedAlertEpisode(
   if (row.state !== 'held' && row.state !== 'writing') return undefined;
   if (row.outcome !== 'done' && row.outcome !== 'replied') return undefined;
   if (typeof row.onActivityCard !== 'boolean') return undefined;
+  if (row.cutOff !== undefined && row.cutOff !== true) return undefined;
   if (row.terminalEventId !== undefined && !isId(row.terminalEventId))
     return undefined;
   const finish: PersistedFinishedAlertFinish = {
@@ -209,6 +212,7 @@ function parsePersistedFinishedAlertEpisode(
     turnId: row.turnId,
     outcome: row.outcome,
     onActivityCard: row.onActivityCard,
+    ...(row.cutOff === true ? { cutOff: true as const } : {}),
     ...(row.terminalEventId !== undefined
       ? { terminalEventId: row.terminalEventId }
       : {}),

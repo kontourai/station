@@ -15,6 +15,7 @@ export function developerFeatures(
     | 'experimentalTrustEnabled'
     | 'experimentalSheetGesturesEnabled'
     | 'experimentalStationRoutesEnabled'
+    | 'experimentalStationUpdatesEnabled'
   >,
 ) {
   return {
@@ -33,5 +34,8 @@ export function developerFeatures(
     stationRoutes:
       settings.developerToolsEnabled &&
       settings.experimentalStationRoutesEnabled === true,
+    stationUpdates:
+      settings.developerToolsEnabled &&
+      settings.experimentalStationUpdatesEnabled === true,
   };
 }

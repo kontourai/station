@@ -20,7 +20,8 @@ has no subscriber), #802 (layout removal discoverability).
 
 The first visible increment shipped through #1354: `/settings` explains the
 Station, Defaults, and This-device scopes up front; provider, developer-service,
-and computer setup has one canonical home in Connections; host detection is
+and computer setup has one canonical home (Customize for providers and developer
+services, the Computers page for computers); host detection is
 clearly labeled as describing the Station host; Agent defaults remain behind
 progressive disclosure; and keyboard shortcuts use the versioned device-settings
 record. The [keyboard shortcuts editor](../guides/keyboard-shortcuts.md) explains
@@ -97,8 +98,9 @@ and compact switch sit beneath them.
 ## Experimental project tools
 
 Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
-Trust, Sheet gestures and Station routes preview switches. All five default off on each device; enabling
-Developer tools alone enables none of them. Disabling it withdraws previews
+Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
+preview switches. Each starts off on this device and needs its own opt-in.
+Disabling Developer tools withdraws previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
 and chat remain available. Pane discovery omits disabled previews, and restored
 or direct Flow console renderers show an off state before reading Flow data.
@@ -137,12 +139,12 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Customize → Appearance → Answer width** offers Comfortable, Wide (default)
+**Appearance → Answer width** offers Comfortable, Wide (default)
 and Full width. It changes assistant answers only; phone answers use the
 available width. The shared device-setting key `chatAnswerWidth` supplies the
 legacy/default value and participates in account preferences.
 
-**Customize → Appearance → Display** offers Density (Comfortable, the 13px
+**Appearance → Display** offers Density (Comfortable, the 13px
 default, or Compact, the earlier 12px sizes) and Motion (System, the default,
 or Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
@@ -183,9 +185,12 @@ use **Reset** beside the control to remove the account value and use the registr
 including both fields of Answer delivery. Approval defaults offer **Use inherited
 default**, which resumes the Agent → Station → engine chain.
 
-Each supported engine has an optional personal approval default for new
-interactive chats. Resolution is explicit chat choice → Agent default → personal
-engine preference → Station default → engine configuration. The first human
+An optional personal all-engines approval default applies to every engine with a
+Station approval knob (including OpenCode and Station-handled ACP request
+engines), and supported engines can each carry an optional per-engine override.
+Resolution is explicit chat choice → Agent default → Project default → personal
+engine override → personal all-engines default → Station default → engine
+configuration. The first human
 send carries the selected personal preference through the existing recorded
 approval decision path, including durable outbox replay. Inherited queued defaults retain their account
 namespace and are retired when that account changes; explicit chat picks remain
@@ -423,10 +428,11 @@ Settings gear no longer appear in the footer. A collapsed workspace map puts
 Automations and Customize in its Sidebar utilities popup, while Updates and the
 profile button remain on the rail. The obsolete Open chats/Drafts section
 toggles no longer appear in Appearance; existing device values remain compatible.
-Customize opens Agents, Skills, Connections, Plugins, Appearance and Settings
-at their existing routes. Developer joins that chooser, before Settings, when
-enabled. Settings stays reachable from the profile menu, Customize, its keyboard
-shortcut and the command palette. The Appearance page owns the mode (System, the
+Customize opens the Customize page (`/customize`), whose list is Agents and
+Skills, Engines and Providers, and Tools and Knowledge (first-release slice
+1.2). Plugins, Appearance, Developer and Settings are no longer in it; each
+keeps its route and its command-palette entry. Settings stays reachable from
+the profile menu, its keyboard shortcut and the command palette. The Appearance page owns the mode (System, the
 default, which follows the device, or Light or Dark), density, motion, the
 color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
@@ -439,7 +445,7 @@ Theme and Accent color rows that link to the page. The footer replaces its
 command-palette chip and duplicate notification bell; the header bell and
 command-palette shortcut remain available.
 The Settings rail and phone picker stay within Settings; from management screens
-Settings remains reachable through the account menu and Customize. Long permission and checkpoint
+Settings remains reachable through the account menu. Long permission and checkpoint
 explanations keep their full text under Details, with a short consequence visible
 on the row. Registry remains reachable from Plugins and the command palette.
 
@@ -578,6 +584,11 @@ Registry-derived surfaces and checks intended to detect drift:
   explicitly listed as `internal` (e.g. `mcpUiFrameOrigin`), every device
   setting is either registered or explicitly grandfathered — CI fails on drift.
 
+`providerAllowanceReceipts` is a composite Station setting. The operator
+accepts the provider allowance notice per account on the engine account page,
+which saves that choice through `PUT /config/app`. The generic Settings editor
+does not expose this setting.
+
 Write path: **all writers go through the live route** — UI, and `station config
 set` when a Station is reachable (falling back to direct file write only with an
 explicit `--offline` flag), closing #175. `GET /config/app` gains per-field
@@ -649,8 +660,10 @@ Station restart. The Veritas evidence switch is read from live configuration
 when Trust bundles or Task answer support are requested, so it applies after
 configuration activation without a restart.
 
-Settings export/import excludes `firstRun`: it records this home's first-run
-decision rather than a preference and cannot be written through `PUT /config/app`.
+Settings export/import excludes `firstRun` and `newChatDefault`: the first
+records this home's first-run decision rather than a preference, the second
+names this Station's own Agents, and neither can be written through
+`PUT /config/app`.
 Imports also ignore it in older settings files; other registered configuration
 and device preferences retain their existing transfer behavior.
 

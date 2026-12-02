@@ -19,6 +19,8 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useStationProbes } from '../../hooks/useStationProbes';
+import { copyToClipboard } from '../../lib/clipboard';
 import {
   describeStationRow,
   forgetStationProbe,
@@ -26,7 +28,6 @@ import {
   matchesStationFilter,
   needsAccess,
   orderStations,
-  probeStation,
   readRecentStations,
   type StationProbe,
 } from '../../lib/stationSwitcher';
@@ -39,13 +40,6 @@ import './HeaderMenu.css';
 
 /** Below this many Stations a filter field is more clutter than help. */
 const FILTER_THRESHOLD = 5;
-/**
- * How often the open menu re-reads "checked … ago" against the clock and
- * checks the other Stations again, so a row does not keep saying a Station is
- * ready after it stopped answering.
- */
-const AGE_TICK_MS = 15_000;
-
 function errorText(error: unknown): string {
   return describeStationFailure(error).body;
 }
@@ -122,12 +116,7 @@ export function StationSwitcherMenu({
   const [armedId, setArmedId] = useState<string | null>(null);
   const [bulkArmed, setBulkArmed] = useState(false);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
-  const [probes, setProbes] = useState<Record<string, StationProbe>>({});
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), AGE_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  const { probeFor, now } = useStationProbes(connections, activeConnectionId);
   // Read once per opening: the order must not shuffle under the pointer.
   const [recent] = useState(readRecentStations);
   const promptId = useId();
@@ -191,30 +180,9 @@ export function StationSwitcherMenu({
     if (previous) previous.focus();
     else if (coarse) menuRef.current?.focus();
   }, [menuRef]);
-  useEffect(() => {
-    let live = true;
-    const probeAll = () => {
-      for (const connection of connections) {
-        if (connection.id === activeConnectionId || !isProbeable(connection))
-          continue;
-        void probeStation(connection.url).then((result) => {
-          if (!live) return;
-          setProbes((current) => ({ ...current, [connection.id]: result }));
-          setNow(Date.now());
-        });
-      }
-    };
-    probeAll();
-    const timer = window.setInterval(probeAll, AGE_TICK_MS);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [connections, activeConnectionId]);
-
   const notReady = (connection: SavedConnection) =>
     connection.id !== activeConnectionId &&
-    (isUnavailable(connection) || probedNotReady(probes[connection.id]));
+    (isUnavailable(connection) || probedNotReady(probeFor(connection)));
 
   const select = (connection: SavedConnection) => {
     if (switchingRef.current || notReady(connection)) return;
@@ -297,7 +265,7 @@ export function StationSwitcherMenu({
   const unreachable = ordered.filter(
     (connection) =>
       canForget(connection) &&
-      probes[connection.id]?.reachability === 'unreachable',
+      probeFor(connection)?.reachability === 'unreachable',
   );
 
   const onRowKeyDown = (
@@ -356,7 +324,7 @@ export function StationSwitcherMenu({
             }
           : undefined,
       probeable: isProbeable(connection),
-      probe: probes[connection.id],
+      probe: probeFor(connection),
     });
 
   return createPortal(
@@ -417,7 +385,7 @@ export function StationSwitcherMenu({
               // Greyed out while its last check says choosing it would fail;
               // the open menu checks again, so it comes back once it answers.
               const unavailable = notReady(connection);
-              const probed = probes[connection.id]?.reachability;
+              const probed = probeFor(connection)?.reachability;
               const { label, detail } = rowStatus(connection);
               // A fresh probe outranks a saved network failure it may have
               // outlived, but not a refusal: an anonymous handshake answering
@@ -565,6 +533,38 @@ export function StationSwitcherMenu({
             </button>
           )}
           <div role="none" className="station-switcher__footer">
+            {activeReason && (
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-row"
+                onClick={async () => {
+                  const copied = await copyToClipboard(
+                    JSON.stringify(
+                      {
+                        status: activeStatus,
+                        reason: activeReason,
+                        checkedAt:
+                          activeCheckedAt === null
+                            ? null
+                            : new Date(activeCheckedAt).toISOString(),
+                      },
+                      null,
+                      2,
+                    ),
+                  );
+                  if (copied) {
+                    toastStore.upsert({
+                      message: 'Connection diagnostics copied.',
+                    });
+                  } else {
+                    showError('Could not copy connection diagnostics.');
+                  }
+                }}
+              >
+                Copy diagnostics
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

@@ -576,8 +576,8 @@ describes admission, context and retry behavior.
 
 The React-free `/client` entry exports
 `readConversation(apiBase, conversationId, query?, options?)` for compact,
-paginated conversation history. `query` accepts `cursor`, `aroundMessageId` and
-`limit`. Its `ConversationReadPage` contract preserves message Session/model
+paginated conversation history. `query` accepts `cursor`, `aroundMessageId`,
+`from` (`'start'` or `'end'`, the newest page first) and `limit`. Its `ConversationReadPage` contract preserves message Session/model
 attribution and optional versioned continuity provenance. Provider handoffs
 remain one Conversation with linked execution Sessions; explicit fork ancestry
 is separate. Missing or unavailable provenance means unknown. Parent references
@@ -631,6 +631,11 @@ using `refetchType: 'all'`. Credential-usage queries are excluded.
 The first snapshot uses cached server status as its baseline when available;
 an absent or evicted baseline conservatively refreshes those queries. Invalid payloads and expired
 authority have no effect. All status fields are compared.
+
+ACP connection and probe status can report `slow` after one deadline miss
+while the engine was still running. `deadlineMissStreak` counts consecutive
+misses. `lastProbeDurationMs` measures the latest check before process cleanup
+and is absent until a check has run.
 
 An ACP connection can report `stationApprovalRequests: true` when the host
 supports applying chat approval modes to the engine's ACP permission requests.
@@ -837,6 +842,26 @@ lists; independent room-request mutations also invalidate Task lists. Runtime
 must mount the dedicated relationship factory with current authority adapters
 before these APIs are available.
 
+
+### Resuming an ended Task
+
+`@kontourai/station-sdk/task-resume` exports `taskResumeHostSupport(apiBase)`,
+`readTaskResumeView(taskId, options)` and `resumeTask(taskId, request,
+options)` for `GET` and `POST /api/tasks/:taskId/resume` (#4554). Both calls ask
+the host's handshake first: a host without the `taskResume` flag (older, or a
+hosted deployment) throws `TaskResumeError` with `code: 'unsupported'` and a
+message that names updating Station as one remedy, and no resume request is
+sent. A host refusal throws `TaskResumeError` with its `task_resume_*` code.
+Only the Station operator in person can resume; the host decides who is asking.
+If the capability handshake cannot be read, the client refuses with
+`task_resume_unavailable` before sending a resume request.
+Retry an uncertain resume with the same `resumeId` and inputs: the host answers
+the stored record with `replayed: true` and the Task as it is now. Resuming
+starts nothing; dispatch the Task separately.
+The root `dispatchTask({ taskId, dispatch?, apiBase?, requestScope? })` and
+`useDispatchTaskMutation` accept the captured request scope. A dispatch following
+resume confirmation passes the same scope as resume: a changed account or
+connection refuses dispatch rather than adopting the new ambient credential.
 
 ## Shared Project room
 
@@ -1508,7 +1533,7 @@ See [operator passkeys](../guides/operator-passkeys.md#change-device-access-from
 
 #### `useConnectionsQuery()`
 
-Returns the merged Connections list used by the Connections hub. The result includes both model and runtime rows from `GET /api/connections`.
+Returns the merged connections list that Customize's connection items read. The result includes both model and runtime rows from `GET /api/connections`.
 
 #### `useModelConnectionsQuery()`
 
@@ -1531,7 +1556,7 @@ Rows can expose model-catalog metadata on `runtimeCatalog`, including:
 - `builtInModels` — Station's bounded built-in entries when live enumeration is unavailable
 - `reason`, `fetchedAt`, and `truncated` — catalog status and completeness metadata
 
-Current callers include `ConnectionsHub`, `AgentConnectionView`, `EnginePicker`
+Current callers include `AgentConnectionView`, `EnginePicker`
 and `AgentEditorForm`. Built-in candidates are not proof that an engine currently
 offers a model; preserve the catalog source and availability when presenting them.
 
@@ -2194,6 +2219,15 @@ shape and rules). An error answer rejects rather than resolving as no branding.
 
 Fetches app configuration.
 
+### `useNewChatDefaultCapability()` and `useRecordNewChatDefaultMutation()`
+
+`useNewChatDefaultCapability()` reads whether the host advertises
+`newChatDefault`; `null` means its handshake could not be read.
+`useRecordNewChatDefaultMutation()` posts `{ agent, reason }` to
+[`POST /config/new-chat-default`](api.md#default-for-new-chats) and refreshes
+the config read. It resolves `{ recorded, newChatDefault }`: `recorded: false`
+is the host keeping the default that already stood (its 409), not a failure.
+
 ### `useStatsQuery(agentSlug, conversationId, config?)`
 
 Fetches conversation stats. Disabled when either param is undefined. The
@@ -2347,6 +2381,10 @@ the thread-default environment picker preserves — but no longer newly
 offers — paired-Station selections. The separate `paired-station-chats` preview
 starts a fresh foreground conversation with an explicitly selected receiver
 Project; it does not interpret a source workspace as portable execution authority.
+
+Delegated task snapshots and inventory items can report `stalled` while the
+serving Station's turn watchdog observes silence. The task remains active
+and interruptible. A later read reports `running` after activity resumes.
 
 ### `delegateTask(apiBase, input, options?)` with files
 
@@ -2670,7 +2708,21 @@ read used by Diff accepts it. It counts toward the 24-repository limit.
 `location` is a `ReposLocation`, `{ projectSlug?, workingDir }`. The existing
 Project read policy governs the named folder. Only the operator in person
 can discover repositories in a prospective folder. The query requires a
-`workingDir`. A `success: false` envelope currently becomes an empty result.
+`workingDir`. A `success: false` envelope becomes an empty result marked
+`answered: false`, and `folderMissing: true` when the server said the folder
+does not exist (`409 folder-missing`), so "no repositories" can be told from
+"could not read". For that prospective-folder read, and only there, a folder
+that is a repository root also carries `workspaceStatus`
+(`{ branch, uncommittedChanges }`, from git itself); a Project read and a
+folder git could not read do not. All three fields are optional.
+
+`useFileSystemBrowseQuery` entries (`GET /api/fs/browse`) carry an optional
+`isGitRepository`, true only for a folder whose `.git` is a real directory
+holding `HEAD` or a worktree's `gitdir:` file naming an existing git directory (a symlink is never followed).
+Only the operator in person, the authority New Project's own form needs, is
+told; every other caller, including a read-only paired credential, gets the
+listing without it. Absent means unknown, never "not a repository", and a
+listing wider than 500 folders marks only its first 500.
 
 ### `useGitCheckoutMutation(location)`
 
@@ -2800,7 +2852,9 @@ request authority remain distinct. `interruptOrchestrationTurn` and
 `resolveOrchestrationRequest` accept `requestScope`;
 `dispatchOrchestrationCommand` accepts it in its fourth options argument.
 The runtime-event-content hooks accept `apiBase` and `requestScope` in their
-input. `useChildWorkTranscriptTailQuery` reads a child transcript the way a
+input. Increment `useApprovalContentQuery`’s optional `refreshVersion` when
+Station asks the client to reload the binding after an approval attempt.
+`useChildWorkTranscriptTailQuery` reads a child transcript the way a
 chat reads: the latest messages first (`tail`), older ones through
 `fetchPreviousPage`, and, while `running`, only the messages past its last
 `endOffset` every two seconds; `refreshLatest` reads past that cursor now and
@@ -3921,7 +3975,7 @@ Durably withdraws plugin permissions and returns the effective `granted` set
 plus runtime `reconciliation` truth. `completed` means the affected runtime
 generation retired; `winding-down` names an owned continuation; `superseded`
 means a newer grant/install generation won; and `incomplete` names stages that
-need another idempotent revoke attempt. Station's Plugins surface uses that
+need another idempotent revoke attempt. Station's Apps › Library uses that
 same mutation for its **Check cleanup** and **Retry cleanup** actions; retrying
 preserves the complete pending lifecycle-permission vector.
 
@@ -5767,6 +5821,17 @@ absent carriers remain unknown, including legacy metadata without a declaration.
 Display notes have a separate 50-note capacity
 and seven-day retention, pruned on submission. See [inbox kinds and crash outcomes](session-api.md#submit-steer-follow-up-or-display-input).
 
+The queue uses `updateConversationQueue(apiBase,
+conversationId, action)` to edit or move queued follow-ups from the same
+sender or steer an attachment-free queued follow-up. The inbox read reports
+this capability to `listConversationInbox` callers through `onQueueControls`.
+An edit names the original
+message and replacement text and keeps the queue position. A move names the observed
+neighbor and direction. A steer names the source, a fresh UUID, the original
+message and the running turn token from `onQueueControls`. Station cancels the source and accepts the
+steer in one transaction. If the queue or conversation has changed, refresh
+before acting again.
+
 `ProjectTaskRoomProtocolError` remains a plain `Error` subclass. Its
 HTTP/envelope failure form carries `status`, `code`, `details` and
 `retryAfterMs`; its payload-validation form carries only the protocol message.
@@ -6101,7 +6166,7 @@ own these stages.
 A row also carries `activationInFlight: true` while this server is still
 activating the plugin: it settles on its own, so offer no recovery and read the
 list again until the flag is gone, for no longer than the activation deadline
-plus a margin (the Plugins view stops at 15 seconds). Absence preserves compatibility
+plus a margin (Apps › Library stops at 15 seconds). Absence preserves compatibility
 with older servers; it is not a new readiness proof. Keep pending rows visible,
 but do not load their bundles or enable their actions. The server sets
 `hasBundle: false` until readiness is established. Project Pane availability
@@ -6788,6 +6853,9 @@ view lists `social` only for a browser on that computer and otherwise carries
 `socialSignIn: 'needs-browser-on-host'`. Responses are parsed
 strictly against `@kontourai/station-contracts/engine-sign-in`, and every
 caller supplies a captured `ApiRequestScope`.
+When an attempt turns `succeeded`, a Station-run sign-in turns `completed`, or
+a check answers `authenticated`, these hooks re-read engine readiness (Agents,
+the picker catalog and the connection reads), as the engine status event does.
 
 ## Guided engine setup queries
 
@@ -7487,3 +7555,20 @@ Native app Nightlies use the cohort’s `desktop-v<version>` changelog releases;
 use `v<version>`. History includes versioned entries from the latest 100
 GitHub releases, with `STATION_RELEASE_HISTORY_URL` for older entries. Release
 prose never authorizes an update.
+
+## Database storage report
+
+The Settings diagnostics client uses `useStorageReportQuery(apiBase, enabled)`
+from `@kontourai/station-sdk/storage-report`. Enable the query only when the
+operator opens the report and the answering Station offers the enabled
+preview. The shared data shape lives in
+`@kontourai/station-contracts/system-status`. See the
+[API reference](api.md#database-storage-report).
+
+## Engine account allowance
+
+The engine accounts query exposes the provider allowance notice and receipt
+state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
+single account's accepted notice revision or withdraws it with `null`. It uses
+the captured host authority and the server requires the operator to make this
+choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).

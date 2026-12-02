@@ -367,9 +367,9 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'string' },
     label: 'Registry URL',
-    help: 'After a restart, the Registry page loads its catalog of agents, skills, and plugins from here.',
+    help: 'After a restart, Apps › Discover and the agent and skill catalogues load from here.',
     description:
-      'Where the Registry page loads its catalog of agents, skills, and plugins after the next Station restart. Leave empty for the default catalog.',
+      'Where Apps › Discover and the agent and skill catalogues load their entries after the next Station restart. Leave empty for the default catalog.',
   }),
   defineSetting({
     key: 'registryTrust',
@@ -466,6 +466,26 @@ export const APP_SETTINGS_REGISTRY = [
       'HTTP address of the local device helper Station uses to list and capture simulators and emulators after the next Station restart. Loopback addresses on a high port only — http://127.0.0.1:<port>, and not port 3000 or 3141. Leave empty when no helper runs on this machine.',
     placeholder: 'http://127.0.0.1:<port>',
     envFallback: 'STATION_MOBILE_DEVICE_HUB_URL',
+  }),
+  defineSetting({
+    key: 'androidSdkPath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Android SDK location',
+    help: 'Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of the Android SDK folder Station uses to list and start Android emulators on this machine. Leave empty to use ANDROID_HOME, then ANDROID_SDK_ROOT, then Android Studio’s default location. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '~/Android/Sdk',
+  }),
+  defineSetting({
+    key: 'javaHomePath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Java location',
+    help: 'Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of a Java installation folder (a JAVA_HOME) for Android’s SDK tools, which Station needs to list Android emulators. Leave empty to use JAVA_HOME, then a java on PATH, then Android Studio’s bundled Java, then system JDKs. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '/path/to/jdk',
   }),
   defineSetting({
     key: 'disableDefaultSkillRegistries',
@@ -768,6 +788,26 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: 'connection-default',
   }),
   defineSetting({
+    key: 'projectParallelWriterPolicies',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Parallel writer policies',
+    help: 'Choose what happens when a delegated writer starts in a busy Project folder.',
+    description:
+      'Set the policy by Project slug. Station isolates a second writer by default and refuses when it cannot provision a worktree.',
+    defaultValue: {},
+  }),
+  defineSetting({
+    key: 'providerAllowanceReceipts',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider allowance choices',
+    help: 'Choose whether to show provider allowance on each engine account page.',
+    description:
+      'Controls which accounts may show allowance read from the provider’s undocumented endpoint after the operator accepts the notice.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'confinedNetwork',
     scope: 'station',
     descriptor: { kind: 'composite' },
@@ -932,6 +972,19 @@ export const APP_SETTINGS_REGISTRY = [
     // "this home predates the field", which is a different state from
     // `pending` — see `AppConfig.firstRun`.
   }),
+  defineSetting({
+    key: 'newChatDefault',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Default for new chats',
+    help: 'The agent a new chat starts with when nothing closer names one.',
+    description:
+      'The agent new chats on this Station start with, and whether Station chose the first engine signed in or a person chose it. Written only through POST /config/new-chat-default; absent means Station has not chosen one yet.',
+    // Stored, and used when a new chat starts; no page shows or changes it
+    // yet, and it is not a Settings row. The generic config write refuses
+    // it, so the "recorded once" rule cannot be skipped.
+    userFacing: false,
+  }),
 ] as const satisfies readonly SettingDefinition[];
 
 /** Persisted settings that are eligible for registry-driven UI rendering. */
@@ -1006,6 +1059,31 @@ const REGISTRY_BY_KEY: ReadonlyMap<string, SettingDefinition> = new Map(
 const INTERNAL_FIELD_SET: ReadonlySet<string> = new Set(
   INTERNAL_APP_CONFIG_FIELDS,
 );
+
+/**
+ * Settings whose writes require a dedicated server check. Generic writers,
+ * including offline CLI writes, report the supported entry point.
+ */
+export const ROUTE_WRITTEN_APP_CONFIG_KEYS = {
+  providerAllowanceReceipts:
+    'the operator’s engine account page (PUT /config/app)',
+  firstRun: 'POST /config/first-run',
+  newChatDefault: 'POST /config/new-chat-default',
+} as const satisfies Partial<Record<keyof AppConfig, string>>;
+
+/** The refusal for a generic write naming a route-written key, if any. */
+export function routeWrittenKeyRefusal(
+  updates: Record<string, unknown>,
+): string | undefined {
+  // `in` rather than `Object.hasOwn`: SDK consumers compile contracts for
+  // ES2020. `updates` is a parsed request body or a CLI-built literal.
+  const key = Object.keys(ROUTE_WRITTEN_APP_CONFIG_KEYS).find(
+    (candidate) => candidate in updates,
+  ) as keyof typeof ROUTE_WRITTEN_APP_CONFIG_KEYS | undefined;
+  return key
+    ? `${key} is written through ${ROUTE_WRITTEN_APP_CONFIG_KEYS[key]}; no settings were saved.`
+    : undefined;
+}
 
 export interface SanitizeAppConfigUpdateResult {
   accepted: Partial<AppConfig>;

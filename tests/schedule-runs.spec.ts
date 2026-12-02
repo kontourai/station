@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { installE2EMockedStationConnection } from './helpers/current-station-contract';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { STATUS_READY } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const runId = 'schedule:built-in:daily-report:log-1';
@@ -10,14 +13,57 @@ const outputRef = {
   kind: 'text',
 };
 
+/**
+ * Wait for the Chat dock to finish loading before pressing a control on the
+ * page. While the dock's module loads, the shell reserves a taller dock
+ * (RegionShells.tsx's "Loading Chat" skeleton, 178px) and then collapses it to
+ * 54px, which grows the page's scroll viewport and moves the content under the
+ * pointer (measured: a list row's link 99px, an Output button 124px, between
+ * pointer-down and pointer-up; on this page and on Settings, Customize and the
+ * Automations list alike). A press that straddles that move lands on whatever
+ * is now under the pointer. The skeleton is part of the dock region, so wait
+ * for the region to exist (it is the Suspense boundary's host) and then for
+ * its exact skeleton to be gone: a skeleton that appears late is still waited
+ * out, because the region is what has to be there first.
+ */
+async function waitForDockToSettle(page: import('@playwright/test').Page) {
+  const dock = page.getByRole('region', { name: 'Dock', exact: true });
+  await expect(dock).toBeAttached();
+  await expect(dock.getByLabel('Loading Chat', { exact: true })).toHaveCount(0);
+}
+
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
 ) {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
-    await route.fallback();
+    await rejectUnexpectedFixtureRequest(route);
   });
+  // Unmodeled scheduler API requests are refused. Anchored at the API's own
+  // mount (the origin root), so a dev server's source modules under
+  // /src/components/scheduler/ are not mistaken for API traffic.
+  await page.route(
+    (url) => url.pathname.startsWith('/scheduler/'),
+    rejectUnexpectedFixtureRequest,
+  );
+  await installE2EMockedStationConnection(page);
+  await page.route('**/api/system/status', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'application/json',
+          body: STATUS_READY,
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/scheduler/events', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'text/event-stream',
+          body: ': no scheduler events in this history fixture\n\n',
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
   const job = {
     name: 'daily-report',
     provider: 'built-in',
@@ -68,6 +114,19 @@ async function mockScheduleRunsApi(
       contentType: 'application/json',
       body: JSON.stringify({ success: true, data: [job] }),
     }),
+  );
+  // The automation page's next runs: the schedule preview's answer for its
+  // rule (a GET, as the page reads it).
+  await page.route('**/scheduler/jobs/preview-schedule**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            data: ['2026-04-26T15:00:00.000Z', '2026-04-27T15:00:00.000Z'],
+          }),
+        })
+      : rejectUnexpectedFixtureRequest(route),
   );
   // The Next 7 days strip's week forecasts: nothing due in these weeks.
   await page.route('**/scheduler/jobs?*', (route) =>
@@ -141,61 +200,138 @@ async function mockScheduleRunsApi(
 }
 
 test.describe('Schedule run history', () => {
-  test('shows run history and reads output through the runs API', async ({
+  test('opens the automation page and reads output through the runs API', async ({
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/automations');
 
-    await expect(
-      page.getByRole('heading', { name: 'Automations', exact: true, level: 1 }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
-    const row = page.getByTestId('job-row-daily-report');
-    // The list's own facts: the rule as a sentence, the next run, the run
-    // strip and the state word.
-    await expect(row).toContainText(/Every day at 9:00 AM/);
-    await expect(row).toContainText(/Next: /);
-    await expect(
-      row.getByRole('img', { name: 'One run: 1 worked' }),
-    ).toBeVisible();
-    await expect(row.locator('.automations-row__status')).toHaveText('Active');
+      await expect(
+        page.getByRole('heading', {
+          name: 'Automations',
+          exact: true,
+          level: 1,
+        }),
+      ).toBeVisible({
+        timeout: 15_000,
+      });
+      const row = page.getByTestId('job-row-daily-report');
+      // The list's own facts: the rule as a sentence, the next run, the run
+      // strip and the state word.
+      await expect(row).toContainText(/Every day at 9:00 AM/);
+      await expect(row).toContainText(/Next: /);
+      await expect(
+        row.getByRole('img', { name: 'One run: 1 worked' }),
+      ).toBeVisible();
+      await expect(row.locator('.automations-row__status')).toHaveText(
+        'Active',
+      );
 
-    const name = row.getByRole('button', { name: 'daily-report', exact: true });
-    await expect(name).toHaveAttribute('aria-expanded', 'false');
-    // The name is the row's disclosure: Enter and Space toggle it.
-    await name.press('Enter');
-    await expect(name).toHaveAttribute('aria-expanded', 'true');
-    await name.press('Space');
-    await expect(name).toHaveAttribute('aria-expanded', 'false');
-    await name.click();
-    await expect(name).toHaveAttribute('aria-expanded', 'true');
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
-    await expect(runs).toBeVisible();
-    await runs.getByRole('button', { name: 'Output' }).click();
-    await expect(
-      page.getByRole('dialog', { name: 'daily-report — Run Output' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Daily report output from opaque run ref'),
-    ).toBeVisible();
+      // The name is a link to the automation's own page. It is reached by
+      // Tab, is at least 44px each way, and its centre hits the link itself.
+      await waitForDockToSettle(page);
+      const name = row.getByRole('link', { name: 'daily-report', exact: true });
+      for (
+        let step = 0;
+        step < 40 &&
+        !(await name.evaluate(
+          (link) => link === link.ownerDocument.activeElement,
+        ));
+        step += 1
+      ) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(name).toBeFocused();
+      const box = await name.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) throw new Error('Automation name link has no box');
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(
+        await name.evaluate((link) => {
+          const bounds = link.getBoundingClientRect();
+          const hit = link.ownerDocument.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return hit === link || (hit !== null && link.contains(hit));
+        }),
+      ).toBe(true);
+      // Enter follows it to the automation's page…
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/automations\/daily-report$/);
+      await expect(page.getByText('Generate the daily report')).toBeVisible();
+      // …and so does a pointer click at its centre, from the list again.
+      await page.goBack();
+      await expect(name).toBeVisible();
+      const again = await name.boundingBox();
+      if (!again) throw new Error('Automation name link has no box');
+      await page.mouse.click(
+        again.x + again.width / 2,
+        again.y + again.height / 2,
+      );
+      await expect(page).toHaveURL(/\/automations\/daily-report$/);
+      const runs = page.getByRole('table');
+      await expect(runs).toBeVisible();
+      await waitForDockToSettle(page);
+      await runs.getByRole('button', { name: 'Output' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'daily-report — Run Output' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Daily report output from opaque run ref'),
+      ).toBeVisible();
+    }
   });
 
   test('deep-links to the exact run and opens its output', async ({ page }) => {
     await mockScheduleRunsApi(page);
     await page.goto(`/schedule?run=${encodeURIComponent(runId)}`);
 
-    // The link opens that automation's row and its run history.
-    await expect(
-      page
-        .getByTestId('job-row-daily-report')
-        .getByRole('button', { name: 'daily-report', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
+    // The link lands on that automation's page, with the run focused.
+    await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
+    const runs = page.getByRole('table');
     await expect(runs).toBeVisible();
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
+    await waitForDockToSettle(page);
+    await focusedRun.getByRole('button', { name: 'Output' }).click();
+    await expect(
+      page.getByText('Daily report output from opaque run ref'),
+    ).toBeVisible();
+  });
+
+  test('a qualified run link opens the automation page and one Back returns to where it was followed from', async ({
+    page,
+  }) => {
+    await mockScheduleRunsApi(page);
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    // The shape a starter-work receipt links to: the list's URL with a
+    // qualified run id, which names the automation's page.
+    await page.goto(`/automations?run=${encodeURIComponent(runId)}`);
+    await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
+    await expect(page.getByRole('table')).toBeVisible();
+    // The redirect replaced the qualified entry: Back leaves, and stays left
+    // (a pushed entry would be redirected forward again).
+    await page.goBack();
+    await expect(page).toHaveURL(/\/automations$/);
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await expect(page).toHaveURL(/\/automations$/);
+  });
+
+  test('focuses the run named by the log id a scheduler toast carries', async ({
+    page,
+  }) => {
+    await mockScheduleRunsApi(page);
+    await page.goto('/automations/daily-report?run=log-1');
+    const focusedRun = page
+      .getByRole('table')
+      .locator(`[data-run-id="${runId}"]`);
+    await expect(focusedRun).toBeFocused();
+    await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
       page.getByText('Daily report output from opaque run ref'),
@@ -216,10 +352,10 @@ test.describe('Schedule run history', () => {
     await expect(
       row.getByRole('img', { name: 'One run: 1 failed' }),
     ).toBeVisible();
-    await row
-      .getByRole('button', { name: 'daily-report', exact: true })
-      .click();
-    const runs = page.getByRole('region', { name: 'Runs of daily-report' });
+    await waitForDockToSettle(page);
+    await row.getByRole('link', { name: 'daily-report', exact: true }).click();
+    await expect(page).toHaveURL(/\/automations\/daily-report$/);
+    const runs = page.getByRole('table');
     // The cell is named by its own contents: an aria-label of just "Failed"
     // would override them and hide the reason from assistive technology.
     const statusCell = runs.getByRole('cell', {

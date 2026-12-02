@@ -375,6 +375,11 @@ interface NativeTurn {
    */
   displacedUnwithdrawn?: { readonly turnId: string };
   outputText: string;
+  /**
+   * How the turn's latest model step ended (`session.step.ended`'s `finish`).
+   * A turn whose last step ended `length` stopped at the output limit.
+   */
+  lastStepFinish?: string;
   stepModel?: Extract<
     EventBody,
     { method: 'token-usage.updated' }
@@ -1728,11 +1733,18 @@ export class OpenCodeNativeSession {
   /** The execution ended during the gap: its outcome is history's idle entry. */
   private settleFromHistory(turn: NativeTurn, messages: unknown): void {
     let outcome: string | undefined;
+    // How the turn's last model step ended, as history keeps it: the live
+    // step frame may have fallen in the gap.
+    let lastFinish = turn.lastStepFinish;
     const bound = this.historyBound(turn);
     for (const item of ownArray(messages) ?? []) {
       const message = ownRecord(item);
-      if (message && bound(message) === 'in' && message.type === 'idle')
-        outcome = readString(message.outcome);
+      if (!message || bound(message) !== 'in') continue;
+      if (message.type === 'idle') outcome = readString(message.outcome);
+      else if (message.type === 'assistant') {
+        const finish = readString(message.finish);
+        if (finish) lastFinish = finish;
+      }
     }
     this.closeOpenTools(turn);
     // OpenCode says the session runs nothing: the execution Station stopped ended.
@@ -1742,7 +1754,12 @@ export class OpenCodeNativeSession {
     else
       this.settle(turn, {
         method: 'turn.completed',
-        finishReason: outcome === 'succeeded' ? 'stop' : 'other',
+        finishReason:
+          outcome !== 'succeeded'
+            ? 'other'
+            : lastFinish === 'length'
+              ? 'max-tokens'
+              : 'stop',
       });
   }
 
@@ -1772,7 +1789,12 @@ export class OpenCodeNativeSession {
         return;
       case 'session.execution.succeeded':
         this.onExecutionEnded((turn) =>
-          this.settle(turn, { method: 'turn.completed', finishReason: 'stop' }),
+          this.settle(turn, {
+            method: 'turn.completed',
+            // The engine's own word for a reply it cut short is `length`.
+            finishReason:
+              turn.lastStepFinish === 'length' ? 'max-tokens' : 'stop',
+          }),
         );
         return;
       case 'session.execution.failed':
@@ -2245,6 +2267,9 @@ export class OpenCodeNativeSession {
   private onStepEnded(turn: NativeTurn, data: Record<string, unknown>): void {
     const stepModel = turn.stepModel;
     delete turn.stepModel;
+    const finish = readString(data.finish);
+    if (finish) turn.lastStepFinish = finish;
+    else delete turn.lastStepFinish;
     const usage = openCodeStepUsage(data);
     if (!usage) return;
     this.publishForTurn(turn, {
@@ -3390,7 +3415,7 @@ export class OpenCodeNativeSession {
     requested:
       | {
           method: 'turn.completed';
-          finishReason: 'stop' | 'cancelled' | 'other';
+          finishReason: 'stop' | 'max-tokens' | 'cancelled' | 'other';
         }
       | { method: 'turn.aborted'; reason: string }
       // Ends in a `runtime.error` with this message.

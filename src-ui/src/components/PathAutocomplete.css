@@ -136,6 +136,14 @@
   text-transform: uppercase;
 }
 
+/* The Git tag is a word, not a code: sentence case in the UI font, outlined. */
+.path-autocomplete__badge--git {
+  border: 1px solid var(--border-primary);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .path-autocomplete__path {
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -146,6 +154,12 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A narrow field cuts a long path from its start, so the folder name at
+     the end stays in view (`…codemarketing-site`). */
+  .path-autocomplete__path {
+    direction: rtl;
+    text-align: left;
+  }
   .path-autocomplete__dropdown {
     position: static;
     margin-top: 0.35rem;
@@ -160,4 +174,18 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* A Browse button with words in it sizes to them and takes the height of its
+   input (36px, 44px on a phone, where the rule above sets the floor). */
+.path-autocomplete__browse-btn--labelled {
+  color: var(--k-text);
+  background: var(--bg-primary);
+  /* Beside the secondary buttons, so the same border and type size. */
+  border-color: var(--k-line-strong);
+  inline-size: auto;
+  block-size: auto;
+  align-self: stretch;
+  padding-inline: var(--k-space-4);
+  font-size: var(--k-text-md);
 }

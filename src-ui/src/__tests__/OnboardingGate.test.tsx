@@ -515,7 +515,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
     recommendation: {
       code: 'unconfigured',
       type: 'connections',
-      actionLabel: 'Open Connections',
+      actionLabel: 'Open Customize',
       title: 'No usable AI path is configured yet',
       detail:
         'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
@@ -630,10 +630,26 @@ describe('OnboardingGate', () => {
                         ? 'disclosure'
                         : 'user',
                     userChoice: configData.telemetryTier.operator,
+                    // A saved choice is the server's confirmation basis.
+                    confirmationTier: configData.telemetryTier.operator,
                   },
                   kontour: {
-                    tier: dnt ? 'off' : 'lite',
-                    reason: dnt ? 'DNT' : 'default',
+                    tier: dnt
+                      ? 'off'
+                      : configData.telemetryTier.kontour === 'off'
+                        ? 'off'
+                        : 'lite',
+                    reason: dnt
+                      ? 'DNT'
+                      : configData.telemetryTier.kontour
+                        ? 'user'
+                        : 'default',
+                    ...(configData.telemetryTier.kontour
+                      ? {
+                          userChoice: configData.telemetryTier.kontour,
+                          confirmationTier: configData.telemetryTier.kontour,
+                        }
+                      : {}),
                   },
                 } satisfies Record<
                   'operator' | 'kontour',
@@ -672,6 +688,11 @@ describe('OnboardingGate', () => {
           </RecoveryQueryBoundary>,
         );
       const label = SHARING_LABELS[tier];
+      const confirmLabel = {
+        off: 'Turn off',
+        lite: 'Share anonymous counts',
+        full: 'Share detailed usage',
+      }[tier];
       const disclosureReads = () =>
         reads.mock.calls.filter(([url]) => String(url).includes('/disclosure'))
           .length;
@@ -682,13 +703,16 @@ describe('OnboardingGate', () => {
       fireEvent.click(await screen.findByRole('radio', { name: label }));
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Save choice',
+          name: confirmLabel,
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(configData.telemetryTier.operator).toBe(tier);
       expect(writes.mock.calls.map(([url, method]) => [url, method])).toEqual([
-        ['http://localhost:3242/config/app', 'PUT'],
+        [
+          'http://localhost:3242/config/app?telemetryConfirmation=onboarding',
+          'PUT',
+        ],
       ]);
       view.unmount();
       // Reload from the bytes the real Save wrote, with all page state reset.
@@ -800,7 +824,7 @@ describe('OnboardingGate', () => {
       target: 'ios',
     };
     bootstrapRecoveryError =
-      'Station couldn’t reconnect to your saved Station. Open Connections to pair this device again.';
+      'Station couldn’t reconnect to your saved Station. Open the Station menu to pair this device again.';
     render(
       <OnboardingGate>
         <div>App</div>
@@ -957,7 +981,7 @@ describe('OnboardingGate', () => {
   });
 
   test('does not cover visible provider actions on the 390px connections route', () => {
-    currentPathname = '/connections/providers';
+    currentPathname = '/customize/providers';
     const onAddProvider = vi.fn();
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -984,9 +1008,9 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
 
-    fireEvent.click(screen.getByText('Open Connections'));
+    fireEvent.click(screen.getByText('Open Providers'));
 
-    expect(navigate).toHaveBeenCalledWith('/connections/models');
+    expect(navigate).toHaveBeenCalledWith('/customize/providers');
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
     expect(screen.queryByText('Connection manager')).toBeNull();
   });
@@ -995,14 +1019,14 @@ describe('OnboardingGate', () => {
   // navigated to Connections to do the setup, so it vanished for good — while
   // Connections still read "chat: setup needed" and its own copy promised it
   // "disappears automatically once chat is ready".
-  test('navigating to Connections defers the launcher without recording a dismissal', () => {
+  test('navigating to Customize defers the launcher without recording a dismissal', () => {
     render(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
 
-    fireEvent.click(screen.getByText('Open Connections'));
+    fireEvent.click(screen.getByText('Open Providers'));
 
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
     expect(deviceSettingsStore.get('onboardingSetupDismissed')).toBe(false);
@@ -1026,17 +1050,17 @@ describe('OnboardingGate', () => {
   // archive#794: a deferral covers the trip into Connections. Leaving that
   // area without finishing setup must bring the launcher back, or the same
   // "gone while chat is still unready" complaint returns, session-scoped.
-  test('re-arms the launcher when the user leaves the Connections area', async () => {
+  test('re-arms the launcher when the user leaves the Customize area', async () => {
     const { rerender } = render(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
 
-    fireEvent.click(screen.getByText('Open Connections'));
+    fireEvent.click(screen.getByText('Open Providers'));
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
 
-    currentPathname = '/connections/providers';
+    currentPathname = '/customize/providers';
     rerender(
       <OnboardingGate>
         <div>App</div>
@@ -1382,7 +1406,7 @@ describe('OnboardingGate', () => {
 
     fireEvent.click(screen.getByText('All connections'));
 
-    expect(navigate).toHaveBeenCalledWith('/connections');
+    expect(navigate).toHaveBeenCalledWith('/customize');
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
   });
 

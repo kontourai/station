@@ -286,8 +286,10 @@ export interface NativeStationProfileRepository {
   authorizeDefaultProfile(
     forgetRememberedSelection?: boolean,
   ): Promise<boolean>;
-  /** Re-authorizes this client's saved choice, falling back to the shared default. */
-  authorizeRememberedProfile(): Promise<boolean>;
+  /** Re-authorizes this client's saved choice, optionally using the shared default. */
+  authorizeRememberedProfile(options?: {
+    fallbackToDefault?: boolean;
+  }): Promise<boolean>;
   /**
    * Whether the hydrated store holds any saved Station. Lets boot paths
    * that only make sense with a Station to watch (notification priming)
@@ -1250,10 +1252,14 @@ export class NativeStationProfileStorage
       : false;
   }
 
-  async authorizeRememberedProfile(): Promise<boolean> {
-    return this.explicitProcessSelection
-      ? this.authorizeActiveConnection(this.explicitProcessSelection)
-      : this.authorizeDefaultProfile();
+  async authorizeRememberedProfile({
+    fallbackToDefault = true,
+  }: {
+    fallbackToDefault?: boolean;
+  } = {}): Promise<boolean> {
+    if (this.explicitProcessSelection)
+      return this.authorizeActiveConnection(this.explicitProcessSelection);
+    return fallbackToDefault ? this.authorizeDefaultProfile() : false;
   }
 
   hasSavedProfiles(): boolean {
@@ -1635,32 +1641,8 @@ export class NativeStationProfileStorage
 
       this.replaceProfileStore(nextStore);
       const connectionId = profileConnectionId(updatedProfile);
-      const exactOrigin = normalizedPairingEndpoint(
-        updatedProfile.endpoint,
-        updatedProfile.developmentHttpOrigin,
-      );
-      const result = await this.bridge.invoke<unknown>(
-        'station_profile_authorize_active',
-        { profileName: updatedProfile.name },
-      );
-      const binding = parseNativeProfileAuthorizationReceipt(
-        result,
-        exactOrigin,
-      );
-      if (!binding)
-        throw new Error(
-          'native Station authorization did not return a binding',
-        );
-      if (!updatedProfile.credentialRef)
-        throw new Error('paired Station has no native credential reference');
-      this.activeRequestBinding = {
-        connectionId,
-        credentialRef: updatedProfile.credentialRef,
-        ...(updatedProfile.environmentId
-          ? { environmentId: updatedProfile.environmentId }
-          : {}),
-        ...binding,
-      };
+      if (this.values.get(ACTIVE_KEY) === connectionId)
+        await this.authorizeActiveConnection(connectionId);
       // Desktop's temporary ConnectionStore entry is deliberately replaced by
       // the shared saved Station projection above. Return its real service identity
       // so the caller cannot continue reconciling or selecting the discarded

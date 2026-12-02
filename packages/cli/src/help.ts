@@ -374,9 +374,12 @@ const VERBS: Record<string, VerbSpec> = {
   open: {
     group: 'Stations',
     summary: 'Open an authorized browser session for a running local Station',
-    usage: ['station open [--home=<directory>] [--instance=<name>] [--print]'],
+    usage: [
+      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
+    ],
     detail: [
       'Uses the selected local Station home and one-time browser authorization. Never starts or stops a backend.',
+      '--dev-ui-port signs in through an already running IPv4 loopback dev UI after validating its proxy target and exact allowed origin.',
       '--print prints the one-time sign-in link instead of launching a browser, for a browser this command cannot open (a simulator, another profile).',
       'Each link is single use, and a new one replaces any earlier unspent link, including the one `station start` printed.',
     ],
@@ -522,13 +525,14 @@ const VERBS: Record<string, VerbSpec> = {
       'Read or change per-publisher telemetry tiers; manage telemetry producer tokens',
     usage: [
       'station telemetry status',
+      'station telemetry confirm [--tier lite|off]',
       'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
       'station telemetry producers revoke <name>',
     ],
-    actions: ['status', 'set', 'producers'],
+    actions: ['status', 'confirm', 'set', 'producers'],
     targets: true,
     group: 'Configuration',
     detail: [
@@ -684,6 +688,7 @@ const VERBS: Record<string, VerbSpec> = {
       'any denials configured for that Agent, as separate groups.',
       '',
       'create/update read JSON from --data=<json>, --file=<path>, or stdin.',
+      'Set tools.stationInstructions to false to turn off Station guidance for an Agent.',
     ],
   },
   chat: {
@@ -755,7 +760,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station sessions inspect <agent> <sessionId> <eventId> [--json]',
       'station sessions wait <sessionId> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<s>] [--json]',
       'station sessions digest <sessionId> [--turn-limit=<n>] [--cursor=<c>] [--json]',
-      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>] [--limit=<n>] [--json]',
+      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>|--from=start|end] [--limit=<n>] [--json]',
       'station sessions search <query...> [--continuation=<c>] [--json]',
     ],
     actions: [
@@ -1433,6 +1438,15 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Manage voice session status and lifecycle',
     targets: true,
     actions: ['status', 'agent', 'create-session', 'delete-session'],
+  },
+  storage: {
+    group: 'Lifecycle',
+    summary: 'Report Station database sizes and growth as JSON',
+    usage: ['station storage'],
+    targets: true,
+    detail: [
+      'Requires operator access and the Database storage report preview.',
+    ],
   },
   doctor: {
     group: 'Setup',

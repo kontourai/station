@@ -252,6 +252,8 @@
 }
 
 .automations-row__name {
+  min-height: 44px;
+  min-width: 44px;
   display: block;
   max-width: 100%;
   padding: 0;
@@ -261,6 +263,7 @@
   font: inherit;
   font-weight: 600;
   text-align: left;
+  text-decoration: none;
   overflow-wrap: anywhere;
   cursor: pointer;
 }

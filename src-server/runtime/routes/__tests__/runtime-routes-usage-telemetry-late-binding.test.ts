@@ -158,8 +158,8 @@ const NO_CAPABILITIES = {
   recordNotice: false,
   lower: false,
   raise: false,
-  // Not caller-specific: the write baseline for destinations with no choice.
-  defaults: { kontour: 'lite', operator: 'lite' },
+  // Destinations without a confirmed choice compare against Off.
+  defaults: { kontour: 'off', operator: 'off' },
 };
 
 function loopbackEnv() {

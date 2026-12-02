@@ -644,6 +644,41 @@ integrity records live in the toolchain source; a setup response is not proof
 that every platform prerequisite is ready. Disabling the managed helper stops
 it and withdraws that choice while retaining its installed files.
 
+**Android SDK location** (`androidSdkPath`) names the Android SDK folder for
+the readiness check, `adb` lookups and the managed helper's launch
+environment. Each reads it from live configuration when it runs, so a saved
+change needs no restart. It takes precedence over `ANDROID_HOME`, then
+`ANDROID_SDK_ROOT`, then Android Studio's default location. A configured
+folder that does not exist reports the SDK missing rather than falling back
+to another SDK. A running managed helper restarts with the new SDK on its
+next use only while no device session is open.
+
+The helper lists Android emulators with `avdmanager` from the SDK's
+Command-line Tools (`cmdline-tools/latest`), a Java program. Without it, or
+without Java, it lists no Android device at all, so Android readiness reports
+`android-cmdline-tools-missing` or `java-missing` instead of ready. **Java
+location** (`javaHomePath`) chooses the runtime and applies the same way as
+the SDK setting. Without it Station uses `JAVA_HOME`, then a `java` on `PATH`,
+then Android Studio's bundled runtime in its standard install locations on
+Linux, macOS and Windows, then system JDKs (`/usr/lib/jvm`,
+`/Library/Java/JavaVirtualMachines`). The managed helper gets that runtime as
+`JAVA_HOME` with its `bin` first on `PATH`; an environment that already
+provides Java passes through unchanged. SSH device hosts fall back to Android
+Studio's bundled runtime the same way.
+
+The helper lists an AVD only once it has fully booted at least once, so on
+the local host Station also lists AVDs itself with `emulator -list-avds`,
+which needs no Java. An AVD the helper leaves out appears as a stopped device
+with the Android version from its own files, and **Start** boots it through
+the helper by name. After its first full boot, the helper lists it itself.
+
+The helper takes every Android screenshot and video frame with `ffmpeg`.
+Station hands it the `ffmpeg` its media tools resolve, a host install or a
+pinned copy the operator consented to download (resolution never downloads),
+as `SERVE_EMU_FFMPEG`. Without one, Android readiness reports
+`ffmpeg-missing`: an emulator lists and boots but shows no screen. A running
+idle helper restarts on its next use when an `ffmpeg` appears.
+
 An explicitly configured **Device helper URL** overrides the managed helper.
 The setting resolves stored Station configuration before the
 `STATION_MOBILE_DEVICE_HUB_URL` environment fallback. For an independently
@@ -731,6 +766,18 @@ call rechecks this authority and requires the operator to enable agent device
 access in **Settings → Advanced → Browser & devices**. Disabling that opt-in also revokes existing surface grants. The in-process device grant targets one host/device
 and cannot be supplied in tool arguments. See the
 [device Agent control decision](../decisions/device-agent-control.md).
+
+When device tools return `agent-access-disabled`, they point to
+`request_device_agent_access` and the Settings link for Device setup. On
+personal hosts with the **Device access requests in chat** preview enabled,
+a bound Session can use that tool to create an operator decision in its
+chat. Approval enables access and starts installing the displayed
+`agent-device` version from npm. Use the proposal ID to check for
+`approved`, `declined`, or `expired`. Requests expire after ten minutes
+and are cleared on Station restart. An already-enabled Station returns
+`already-enabled` without creating a request. A Session with a restricted
+network can submit or check the proposal. Device control still requires an
+unrestricted Session.
 
 `device_list` lists accessible local and configured SSH-host devices and sessions opened by this
 conversation. `device_open` starts a stopped device asynchronously (a `starting`

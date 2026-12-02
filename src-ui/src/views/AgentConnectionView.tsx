@@ -49,6 +49,7 @@ import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
+import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
 import { DetailHeader } from '../components/DetailHeader';
@@ -113,7 +114,7 @@ interface AgentConnectionViewProps {
   selectedRuntimeId?: EngineConnectionId | string;
   /**
    * With the add route: the catalogue entry to open on its confirm step
-   * (`/connections/engines/new/<id>`; `custom` opens the custom form).
+   * (`/customize/engines/new/<id>`; `custom` opens the custom form).
    */
   addChoiceId?: string;
   /** Agents, for an engine's connection details. */
@@ -153,7 +154,7 @@ export function AgentConnectionView({
   const [error, setError] = useState<string | null>(null);
   /**
    * The section frame owns this section's single add action (design P3), and
-   * it navigates to `/connections/engines/new` rather than reaching into this
+   * it navigates to `/customize/engines/new` rather than reaching into this
    * component's state. `new` is not a connection id: it selects nothing, and
    * opens the add flow in the detail pane.
    */
@@ -453,19 +454,26 @@ export function AgentConnectionView({
             !search ||
             connection.name.toLowerCase().includes(search.toLowerCase()),
         )
-        .map(({ connection }) => ({
-          id: connection.id,
-          name: connection.name,
-          subtitle: 'Not connected yet',
-          icon: (
-            <ConnectionIcon
-              icon={connection.icon}
-              name={connection.name}
-              id={connection.id}
-              size={22}
-            />
-          ),
-        })),
+        .map(({ connection }) => {
+          const item = {
+            id: connection.id,
+            name: connection.name,
+            icon: (
+              <ConnectionIcon
+                icon={connection.icon}
+                name={connection.name}
+                id={connection.id}
+                size={22}
+              />
+            ),
+          };
+          return connection.status === 'slow'
+            ? resourceRow({
+                ...item,
+                status: { label: ACP_SLOW_LABEL, tone: 'caution' },
+              })
+            : { ...item, subtitle: 'Not connected yet' };
+        }),
     ],
     [
       addedEngines,
@@ -579,19 +587,19 @@ export function AgentConnectionView({
       listClassName="entrance-stagger"
       label={
         selectedRuntimeId
-          ? 'Connections / Engines / Detail'
-          : 'Connections / Engines'
+          ? 'Customize / Engines / Detail'
+          : 'Customize / Engines'
       }
       breadcrumbLinks={
         selectedRuntimeId
           ? {
-              connections: () => guardedNavigate({ type: 'connections' }),
+              customize: () => guardedNavigate({ type: 'customize' }),
               engines: () =>
                 guardedNavigate({
                   type: 'connections-engines',
                 } as NavigationView),
             }
-          : { connections: () => guardedNavigate({ type: 'connections' }) }
+          : { customize: () => guardedNavigate({ type: 'customize' }) }
       }
       title="Engines"
       subtitle="Connect installed engines for chats and delegated work"
@@ -903,7 +911,7 @@ export function AgentConnectionView({
                     checked={form.enabled}
                     onChange={(checked) => setField('enabled', checked)}
                   >
-                    Expose this engine in Connections and agent setup
+                    Expose this engine in Customize and agent setup
                   </Checkbox>
                 </div>
 
@@ -1331,7 +1339,8 @@ function ClaudeSkillsMaterializationField({
         </p>
         {skills.length === 0 ? (
           <p className="editor-help">
-            No skills installed yet — install one from the Registry.
+            No skills installed yet. Browse skills in Customize › Skills to add
+            one.
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

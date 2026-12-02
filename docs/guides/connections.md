@@ -2,8 +2,14 @@
 
 Connections power Station's chats and agents. A **Model connection** is a hosted service or
 local model server that Station's engine runs inference on; an **Engine** is an agent app such
-as Codex or Claude Code that runs its own loop. They appear under **Connections** on the
-**Models** and **Engines** tabs, each with one clear readiness label and one next action.
+as Codex or Claude Code that runs its own loop. They appear on the **Customize** page
+(`/customize`) under **Providers** and **Engines**, each with one clear readiness label and one
+next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
+its own; its old addresses open the matching Customize item. Computers keeps its address,
+`/connections/computers`, until the Station page replaces it; pairing and other Stations are in
+the Station menu at the top right. The Customize landing also links to Apps (`/apps`),
+which finds screens built for one job and manages the ones you added; Apps is not a Customize
+item.
 
 For the precise vocabulary used below, see [docs/glossary.md](../glossary.md).
 
@@ -14,7 +20,7 @@ See the [application walkthrough](../learn/walkthroughs.md#connections) for a ca
 ## Integration capability status
 
 Turn on **Chat apps** in **Settings → Advanced → Feature previews**, then open
-**Connections → Integration status**. This section is visible only to the
+any connection item in **Customize** and find **Integration status**. This section is visible only to the
 Station operator. Expand it to see each integration's actions, and hover over
 or choose a chip for its probe reason. **Refresh** checks again.
 
@@ -38,8 +44,8 @@ members or choose a person's account by fallback. See [the S3 source guide](know
 ## Read the connection list
 
 Each Model and Engine row shows one readiness badge beside its name; the line
-under the name holds facts, not the state. An engine whose first add failed is
-listed as **Not connected yet** instead. Model connections distinguish saved
+under the name describes the connection. An engine whose first add failed is
+listed as **Not connected yet** or **Slow to answer**. Model connections distinguish saved
 settings from a check that actually reached the provider:
 
 - **Ready** — the current readiness evidence permits selection; it does not prove every model or tool capability.
@@ -50,6 +56,8 @@ settings from a check that actually reached the provider:
 - **Unreachable — retrying** or **Cannot reach provider** — the latest reachability check failed; the former retains a recent pass within the retry grace period.
 - **Found, not connected** — Station observed a service-specific setup signal; connect it to Station.
 - **Setup required** — finish the remaining setup.
+- **Slow to answer** — the engine was still running when its check ran out of time. Station checks again automatically.
+- **Unavailable** — the engine failed a check or missed two deadlines in a row. A successful check clears the streak.
 - **Limited** — reduced capabilities; review the details. An engine in this state does not run agents until it reports ready again.
 - **Disabled** — configured but turned off.
 - **Not allowed** — the managed policy does not allow this engine. It is its own state, not **Disabled**, because there is nothing to turn on.
@@ -61,27 +69,25 @@ the check to finish and retry. The current list describes the latest observation
 Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
 
-If the Engine inventory cannot finish in time, try Connections again shortly.
+If the Engine inventory cannot finish in time, try **Customize → Engines** again shortly.
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
-A section tab carries an attention mark when an engine
+An item in the Customize list carries an attention mark when an engine
 cannot run agents for a reason you can fix, a model connection
 is turned off, is missing a required key or sign-in, was refused by its last
 check, or cannot be reached after retrying; a tool server's last check
 failed; or Knowledge has no vector store. Engines the managed policy refuses,
-saved-but-untested model connections, Knowledge without an embedding model, and
-computers that are not connected carry no mark. Opening `/connections` shows a loading state until these lists load, or
-for up to 1.5 seconds, then opens the first section that needs
-attention, or Models when none does. The rows, the engine page, the marks and
-that redirect share one [readiness
+saved-but-untested model connections, and Knowledge without an embedding model
+carry no mark, and Agents and Skills never do. The rows, the engine page and
+the marks share one [readiness
 derivation](../../src-ui/src/views/connections-hub/connection-health.ts).
 
 Select the action on the row. Station keeps transport, process, and connection-kind details
 out of the overview; they remain available only where setup or diagnosis needs them.
 
 For an unavailable ACP engine such as OpenCode, open
-**Connections → Engines → the affected engine** and choose **Retry check** to
+**Customize → Engines → the affected engine** and choose **Retry check** to
 retry its startup handshake. Engine repair actions
 in Agents and New Chat open that connection directly. A past successful chat
 check does not hide a concrete failure observed in the engine's current state.
@@ -103,7 +109,7 @@ and [connection form](../../src-ui/src/views/provider-settings/ProviderConnectio
 
 ## Sign an engine profile in from a device
 
-Open **Connections → Engines → Codex**, **Claude** or **Muse**. The account picker shows
+Open **Customize → Engines → Codex**, **Claude** or **Muse**. The account picker shows
 saved accounts and marks the account currently in use. Picking an account changes
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
@@ -150,81 +156,23 @@ the connection's configured home and environment and is managed by the host CLI;
 Station does not replace it through this page. A paired device needs **Start
 engine sign-in** (`engine:login`), granted under **Change access**. That grant
 permits existing profile names and login status, not account creation, manual
-commands or token-backed allowance reads. These require credential-management
+commands or account allowance reads. These require credential-management
 access. Refused starts retain their reason; after a transport failure, check
 status before starting again because the server may still be running the login.
 
-**Allowance** shows the selected account's provider-reported limits and reset
-times. Failed or unrecognized readings say unavailable, never zero. **Refresh**
-requests a new reading. While the account page is visible, it refreshes every minute; it does not poll in the background. Claude credentials
-are read from the selected macOS Keychain namespace first, with a credential
-file fallback when that namespace has no usable entry. A stale legacy file does
-not override the current secure-store login. Tokens remain on the server.
+**Allowance** shows limits reported by the Codex or Muse engine for the
+selected account, or **Limits unknown** if the engine supplies no quota windows
+or Station has no official reading. Selecting the default account leaves the
+active profile in use for runs. Existing allowance history is shown where
+available. See
+[Provider honesty](../decisions/provider-honesty.md).
 
-Codex window labels use the provider's reported duration. A primary window is
-not necessarily five hours; absent durations are labeled primary or secondary.
-Reset countdowns tick locally, with the absolute reset time beside them.
-Passing a reset time does not clear the captured quota; refresh for a new reading. Individual reserve/model windows retain their own availability verdict.
-
-**Account & credits** expands account identity, credit balances, approximate
-local/cloud message ranges, reset credits and model availability when Codex
-returns them. Claude extra usage shows enabled/user-disabled state, prior credit
-enablement, utilization, currency/decimal metadata and amounts
-in provider units; Station does not assume those amounts are dollars.
-Claude provider spending uses explicit minor-unit/currency/exponent data for
-formatted amounts and exposes provider severity and credit/settings capability
-flags. **Weekly usage breakdown** and **Provider limit details** retain the
-provider's dated breakdown and active/group/model/surface annotations.
-Unavailable fields remain **Not reported**. An unavailable quota percentage does
-not discard readable account/credit details.
-
-**Data captured** lists the reading's source, **Stored in** (secure store or
-credential file), **History**, **Fields Station didn't recognize**,
-**Excluded fields** and **Complete** (No when the response was too large to
-check). Only field names leave the server for unrecognized values, and the panel
-ends with “Values and credentials are never shown.” This bounded check excludes
-null/empty fields, value validation, credential stores and other endpoints;
-**None** does not establish complete provider coverage. The full quota response remains a live projection. **Allowance history** retains
-only window labels, percentages, durations, reset times and observation timestamps.
-It saves a 30-day window of the latest observation per UTC hour, at most 720 observations
-and 32 windows per observation, under this Station's `analytics/engine-allowance/`.
-The window is pruned on capture; closed or deleted profiles are not automatically
-purged. Each profile file is bounded, while the number of files follows the
-profiles/config homes observed. Identity values, credits, spending, raw responses and credentials are not stored
-in that history. History is partitioned by engine, connection, profile and config
-home. A changed reported account identity clears that profile's history; when a
-provider does not report identity, observations describe the credential profile
-and cannot detect an external sign-in to a different account in the same home.
-Unknown readings remain gaps. No history is backfilled or captured while the
-page is closed. A failed history write leaves live limits readable and shows
-that history is unavailable. **View observations** exposes timestamps and resets,
-with older rows loaded on request. History keeps a reused window ID separate
-when its label or duration changes, so different allowance periods are not blended. Usage receipts are persisted separately.
-
-The current projection inventory is:
-
-| Source fields | Capture and display | Storage / limits |
-| --- | --- | --- |
-| Codex `email`, `account_id`, `user_id`, `plan_type` | Account identity and plan | Live, credential-management access |
-| Codex rate limits, additional limits, code-review limits, chat-pass windows | Percentage, duration, absolute/relative reset, availability; additional model/feature identity | Live plus bounded hourly allowance history; null windows omitted, unknown durations not guessed |
-| Codex `credits` | Availability, unlimited flag, balance, overage verdict and message ranges | Live; credit units are not currency |
-| Codex `model_usage` | Model availability, availability time, whether credits enable it | Live; at most 32 models projected |
-| Codex `rate_limit_reset_credits` | Available and applicable counts | Live |
-| Codex `spend_control.reached` | Account exhaustion verdict | Live; individual spend-limit policy, promo and limit-reached type deliberately excluded |
-| Claude `five_hour`, `seven_day`, model/OAuth/Cowork weekly windows and scoped `limits` | Percentage, reset and provider exhaustion verdict | Live plus bounded hourly allowance history; not all accounts return each window |
-| Claude `extra_usage` | Enabled/user-disabled state, prior credit enablement, used amount, monthly limit, utilization, spend-limit verdict and declared units | Live; raw amounts stay in provider units |
-| Claude `spend` | Declared-currency amounts, severity, enabled state, capability flags and provider disclaimer | Live; explicit minor units/exponent required for currency formatting; no purchase or setting mutation |
-| Claude `limits`, `seven_day_breakdown`, `member_dashboard_available` | Active/group/model/surface annotations, dated weekly percentage breakdown and dashboard availability | Live; detail/breakdown arrays capped at 32; shape audit marks truncation |
-| Station usage rollup | Input/output/cache tokens, receipts, reported/estimated costs, pricing sources/snapshots, coverage/freshness/observed turns | Persisted receipts; selected profile or all engine accounts on this Station, not provider-wide billing |
-| Non-null unrecognized response leaves | Unmapped paths, never their values | No raw-response storage; audit capped at depth 8, 2048 visited nodes, 256 leaves, 64 keys/object and 32 items/array |
-
-On 2026-10-01 a read-only Codex account probe confirmed the weekly-primary,
-reserve, model availability, credit, chat-pass and reset-credit response shapes.
-The legacy Claude credential file returned 401, while its selected macOS
-secure-store credential returned 200. After correcting credential-source
-precedence, both readers reported no unmapped non-null field paths or audit
-truncation for those account responses. Claude spending, breakdown, active-limit
-and extra-usage shapes are live-observed as well as fixture-validated. Other plans and provider endpoints remain outside this observation.
+The operator can turn on **Show allowance from Anthropic** for a Claude
+account or **Show allowance from OpenAI** for a Codex account. The switch
+starts off for each account. Read the notice beside it before enabling it.
+Station uses that account's saved sign-in to read an undocumented provider
+endpoint, which the provider may change or block. Turning the switch off
+returns the account to official engine readings.
 
 **Activity** initially shows 7 or 30 days of all engine runs on this Station, so
 older activity remains visible. **Activity for** switches
@@ -273,7 +221,7 @@ official companion profile and installed-release acceptance remain unfinished.
 
 ## Invite a device to a relay Station
 
-Under **Connections → Computers**, the **Devices** list and its **Invite device**
+Under **Computers** (`/connections/computers`), the **Devices** list and its **Invite device**
 action appear when the selected
 Station has a configured connector and the caller can manage relay access. A
 Station operator can explicitly promote a paired Device with **Manage remote
@@ -433,6 +381,12 @@ type to filter; Enter switches to the first match. The current Station's row
 uses the name the chip shows. Holding the phone's chip shows the full name
 without switching or opening the chooser. On a phone the chooser offers
 **Connect another device** where a computer offers **Pair phone**.
+
+For the current Station, one or two missed health checks show yellow
+**Reconnecting**. A third consecutive timeout or unreachable check turns the
+chip red. The current row shows the reason, check time, and last recorded
+connection. **Copy diagnostics** copies the status, reason, and check time.
+Pairing and identity problems show their remedy as soon as Station detects them.
 
 Opening the chooser checks each other Station's public handshake, from this
 device, without credentials, and checks again every 15 seconds while it stays
@@ -741,8 +695,8 @@ replacement must advance the generation and use a different key; cancelling
 the review keeps the existing approval. A revoked key likewise needs a newer
 generation and different key before trust can be restored.
 
-In the browser, open **Connections → Computers → Broker routes → Advanced:
-broker setup** to start the **Station signing key** step. This disclosure stays
+In the browser, open Computers (`/connections/computers`), then **Broker routes → Advanced:
+broker setup**, to start the **Station signing key** step. This disclosure stays
 closed for ordinary direct-address and pairing use; saved route actions remain
 outside it. A fresh browser with no Device cookie can reach the same
 setup from **Connect to a Station → Use a broker invitation**. The operator can run
@@ -863,13 +817,13 @@ lookup fails or times out.
 If Station finds Ollama at `http://localhost:11434`, it can show it as a detected suggestion.
 Detection is read-only: it does not create a connection or read credentials.
 
-If Ollama was not running when you opened Connections, start it and return to add or verify the
+If Ollama was not running when you opened Customize, start it and return to add or verify the
 connection in the next section.
 
 ### 4. Add or verify an Ollama connection in the UI
 
-1. Open the **Connections** view.
-2. On the **Models** tab, find **Ollama**. If it says **Setup required**, select **Set up**. If it is absent, select **Add model connection** and choose Ollama. Its default server URL is `http://localhost:11434`.
+1. Open **Customize**.
+2. Under **Providers**, find **Ollama**. If it says **Setup required**, select **Set up**. If it is absent, select **Add model connection** and choose Ollama. Its default server URL is `http://localhost:11434`.
 3. The connection lists the models Ollama has pulled. If a model you expect is missing, run `ollama pull <model>` and refresh.
 
 ### 5. Pick a model
@@ -881,7 +835,7 @@ When editing a Station agent, choose your Ollama model from the agent's model pi
 ## Add an engine
 
 Codex, Claude Code, OpenCode, Kiro, and similar agent apps are Engines. Use
-**Connections → Engines → Add engine** to add one.
+**Customize → Engines → Add engine** to add one.
 
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.
@@ -962,7 +916,7 @@ Add engine opens a focused page with a searchable catalogue: saved engines that 
 Station supports, the built-in command engines (**Found, not connected** or
 **Not installed**), and a custom command. Search by name or command (for example, **Antigravity** or `agy`).
 Setup stays on this page; **Done** returns to Engines with the new engine selected.
-A deep link to one entry (`/connections/engines/new/<id>`, or `custom`)
+A deep link to one entry (`/customize/engines/new/<id>`, or `custom`)
 opens on that entry's first step.
 
 1. Choose an engine. An engine that is **Not installed** offers only its
@@ -979,9 +933,10 @@ opens on that entry's first step.
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
    **Retry check** (or add it again) if it was not ready by then.
-4. Read the readiness result and its detail. If it is not Ready, the result
-   names the phase that failed and its reason. Use **Retry check** after fixing
-   the cause, or **Edit setup** for a custom engine. On a saved engine that
+4. Read the readiness result and its detail. If it says **Slow to answer**,
+   wait for the next background check or choose **Retry check**. A failed check
+   gives the phase and reason. Use **Retry check** after fixing the cause, or
+   **Edit setup** for a custom engine. On a saved engine that
    isn't connected yet, **Troubleshoot** asks the Station Assistant about the
    failure. The engine's Agent is added only once its check succeeds.
 5. When it is **Ready**, **Start a chat with** the engine opens New chat with
@@ -1257,7 +1212,7 @@ A saved `kiro` connection keeps its own arguments.
    **Not connected yet** card say "Kiro (KAS, no CLI) isn't installed yet".
    Installing needs permission to operate Station on a paired device.
    Until you sign in, a chat on this engine is held with **Sign in to Kiro
-   (KAS, no CLI) from its sign-in panel in Connections**, and the engines
+   (KAS, no CLI) from its sign-in panel in Customize › Engines**, and the engines
    list shows it as **Sign in required** even though the engine answers its
    handshake. If Station cannot read that readiness, the row says it could
    not verify the engine; other engines still list. Station's readiness reads the installed
@@ -1625,14 +1580,11 @@ own config-home key, then Station's engine temp directory
 ([resolver](../../src-server/providers/app-home/credential-profile-env.ts)). The profile is the
 one an Agent pins, the one credential recovery is trying, or else the
 connection's active profile. The overlay reaches Claude Code, Codex and Muse
-session starts and Codex quota reads for that profile. Muse has no connection
-`env` layer, and its profile's config-home key is `XDG_CONFIG_HOME`. It is not applied to model
+session starts and Codex's engine-reported quota probe for that profile. Muse
+has no connection `env` layer, and its profile's config-home key is `XDG_CONFIG_HOME`. It is not applied to model
 discovery, adopted sessions and source-home resumes (except a Codex
 conversation found in a profile's own home, which continues with that
-profile's overlay), login readiness checks,
-login/enrolment into the profile, or the per-profile usage read
-(`GET /api/connections/agent/<engine>/credential-usage`), which reads the
-profile home directly.
+profile's overlay), login readiness checks, or login/enrolment into the profile.
 
 If a saved overlay is invalid (for example after hand-editing
 `config/app.json`), or the connection's active profile cannot otherwise be
@@ -1751,7 +1703,7 @@ anything there that should stay private.
 
 Many hosted and self-hosted inference servers expose an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). Station connects to these as an **OpenAI-compatible** Model connection.
 
-1. On **Connections → Models**, select **Add model connection** and choose a named service such as **LiteLLM** or **OpenRouter**, or choose **Other OpenAI-compatible**.
+1. On **Customize → Providers**, select **Add model connection** and choose a named service such as **LiteLLM** or **OpenRouter**, or choose **Other OpenAI-compatible**.
 2. Confirm the **server URL** for the service's API root (for example, the URL that serves `/chat/completions` and `/models`). The server URL is required: **Create** and **Save** stay unavailable while it is blank, and the server refuses such a save, so a connection with no address is never created. The one exception is a saved connection that is turned off: with **Enabled** cleared, **Save** works without a server URL, so a connection saved before this rule can be turned off. Turning it on again needs the server URL.
 3. Provide an **API key** if the endpoint requires one. Endpoints that need no auth can leave it blank.
 4. Verify the connection, then pick a model when editing a Station agent.
@@ -1831,31 +1783,66 @@ binding and model. It does not edit the saved Agent.
 
 ## Start a Project from a repository
 
-In **New Project**, select **From a repository** and open **Start from a Git
-repository**. Enter the explicit HTTPS or SSH repository URL, and optionally choose a branch or tag and a
-repository-relative subdirectory such as `apps/web`. Choose
-**Acquire repository**, then **Use this checkout** to put the working copy into
-the Project draft. Station uses the repository name for an untouched name field.
-Create the Project and select its starter through the usual form. At creation,
-Station rechecks the checkout's origin, commit and unchanged files, then retains
-the acquisition source and exact commit on the Project. If files changed, Station
-preserves them and asks you to reacquire or deliberately choose the folder.
+In **New Project**, choose **Clone from Git**. Under **Clone from**, pick
+**URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
+**GitLab** to choose from the repositories your signed-in account lists. Under
+**More options**, optionally choose a branch or tag and a repository-relative
+subfolder such as `apps/web`. Station uses the repository name for an untouched
+name field. **Create project** clones the repository, then makes the Project in
+the clone; there is no separate acquire step. A URL that is plainly not an
+HTTPS or SSH address, an `scp`-style `user@host:path` address or an absolute
+local path is caught on the form with "That doesn't look like a Git URL" before
+any request. At creation, Station rechecks the checkout's origin, commit and
+unchanged files, then retains the acquisition source and exact commit on the
+Project. If files changed, Station preserves them and asks you to reacquire or
+deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported.
-If Station refuses the source or the clone fails, the form stays open with the
-reason under the URL. Correct the source and choose **Acquire repository**
-again; each attempt is a new acquisition.
+If Station refuses the source or the clone fails, the form stays open beside
+the URL with **Try again**, **Use a folder instead** (only where a folder can be
+chosen) and **Details** (the operation id and the server's record), and the
+footer says nothing was created once the Station has confirmed it. A refusal
+(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
+one fixed sentence that cannot say why, so the form reads "Station couldn't clone
+this repository." and does not guess. A request the Station never answered is
+not called nothing-created: Try again asks the same operation again, and an
+operation the Station has no record of starts a fresh attempt.
+Two git operations keep the account's own configuration, because they are the only
+ones that reach the network or compare against what the clone recorded: the
+**clone** (it needs the account's credential helpers, ssh and proxy settings) and
+the **first remote read** after it, which verifies the clone's origin. Every other
+git step reads no user configuration: running `git config` to inspect the
+checkout, resolving its commit, checking it out, and, when a retained checkout
+is reused, finding its repository, inspecting its configuration, resolving its
+commit, rebuilding a clean index to compare and listing its remotes. Those run
+with `GIT_CONFIG_GLOBAL` set to the empty string (Git's "no global config file")
+and `GIT_CONFIG_NOSYSTEM=1`, so a `.gitconfig` in the account's home, its
+includes and its filters are never read; the checkout's own configuration and
+the command line still are. The names are matched the way the host matches them:
+on Windows a lowercase `git_config_global` or `git_config_parameters` in
+Station's environment is dropped like its upper-case spelling, so the child sees
+the one explicit value. The legacy `GIT_CONFIG` variable, which makes
+`git config` read one named file instead of the repository's own configuration,
+is dropped for every git the acquisition launcher runs, the clone included. Other
+git callers keep their own environment handling: the install-provenance helper
+in `packages/shared/src/git.ts` removes only `GIT_DIR` and `GIT_WORK_TREE` and is
+outside this rule. `GIT_CONFIG_GLOBAL` is set to the empty string, and not to a
+file, because a file would be an input that anything running as Station's own
+account could change, and not to the null device because Git for Windows cannot
+open that as a config file, which made every such step fail on Windows. This needs a Git new enough
+to know `GIT_CONFIG_GLOBAL` (2.32 or newer); it was qualified on Git for Windows
+2.53.
 Station verifies the clone's origin, resolves its commit and checks it out in
 detached state. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
 
-The **GitHub** and **GitLab** tiles in New Project and **Sources → Add a repository** list accessible public/private
+The **GitHub** and **GitLab** choices under **Clone from** in New Project and **Sources → Add a repository** list accessible public/private
 repositories through this host's signed-in `gh` or `glab` account. A page holds
-at most 30 entries and shows the observed account, visibility and default branch.
+at most 30 entries and shows each repository's visibility and default branch.
 Choose HTTPS or SSH explicitly; selection fills editable URL/ref fields using
 the provider's returned clone transport. It does not clone automatically or
 establish that the host's separate Git credentials can access that repository.
@@ -2035,7 +2022,7 @@ and account. Portable preparation and reproducible recipes remain owned by
 
 ## Integrations from MCP subregistries
 
-**Registry → Integrations** lists Station's curated MCP servers under
+**Browse tool servers** (from Customize › Tools) lists Station's curated MCP servers under
 **Station curated**. Each card shows what Station checked:
 
 - **Station qualified**: Station checked the endpoint and sign-in, and
@@ -2050,7 +2037,7 @@ and account. Portable preparation and reproducible recipes remain owned by
 The detail shows the sign-in mode, any vendor launch stage, and under
 **Details** the server name, version, endpoint and check date. **Add** stores
 the server turned off. Turn it on and choose **Connect your account** under
-**Connections → Tools**; each person signs in with their own account. The
+**Customize → Tools**; each person signs in with their own account. The
 [design note](../design/mcp-subregistry-curation.md) lists the curated
 servers, the bounds and the evidence.
 
@@ -2093,12 +2080,12 @@ its saved trust settings and receipts.
 
 Older saved trust settings that allow more than Station's defaults, and
 whose owner Station cannot confirm, are not applied. The server stays off and
-shows **Needs your review** in **Connections → Tools**. Choose **Keep these
+shows **Needs your review** in **Customize → Tools**. Choose **Keep these
 settings** or **Use Station defaults**; either records a receipt with your
 name.
 
 Enable **Content trust settings** under **Settings → Advanced → Feature previews**,
-then open a server in **Connections → Tools** to change its classification,
+then open a server in **Customize → Tools** to change its classification,
 default, individual tool permissions, and read-only hints. The panel shows
 the recorded change history. For a writable integration, you can also save
 `contentTrust: "untrusted"` through the operator-gated `PUT /api/integrations/:id`
@@ -2180,7 +2167,7 @@ operating-system level is tracked in
 
 ## Check a tool server’s event types
 
-Open a saved, enabled HTTP tool server in **Connections → Tools** and choose
+Open a saved, enabled HTTP tool server in **Customize → Tools** and choose
 **Check events**. The Station operator can use this action on a connection
 with a shared account. Station checks the server using that connection and
 lists the event types it advertises. Choose **Read events** beside an event type
@@ -2201,7 +2188,7 @@ Obtain the outside-agent MCP endpoint from the remote workspace's connection
 settings, for example `https://workspace.example/mcp`. The server must support
 OAuth and the Station host must be able to reach that address.
 
-1. In Station's **Connections → Tools**, add a remote MCP integration with
+1. In Station's **Customize → Tools**, add a remote MCP integration with
    connection type **HTTP** (Streamable HTTP) and that URL. Save the integration.
 2. Choose **Sign in → Open sign-in page** (or **Connect your account** for a
    source configured for personal accounts). Station discovers the
@@ -2239,7 +2226,7 @@ Before launching Claude Code or Codex, Station checks that each known OAuth
 integration has a usable account. A missing token or an OAuth grant/client rejection
 during a required refresh refuses launch with **needs sign-in** and the deterministic
 `mcp_sign_in_required` code. No engine session has started for that refusal.
-The chat offers **Sign in to tool**, which opens **Connections → Tools**.
+The chat offers **Sign in to tool**, which opens **Customize → Tools**.
 When a server issues an access token without a refresh token, Station uses it
 until it expires or the server rejects it, then asks you to sign in again.
 
@@ -2257,7 +2244,7 @@ on overflow); remote protocol-negotiation error bodies are limited to 64 KiB.
 Both limits refuse oversized bodies rather than truncating them.
 Remote HTTP 4xx/5xx errors retain their status with sanitized JSON-RPC error
 text, except upstream 401: Station refreshes once, then returns HTTP 403 with
-“Open Connections → Tools” needs-sign-in guidance if authorization is missing
+“Open Customize › Tools” needs-sign-in guidance if authorization is missing
 or rejected again. That response has no `WWW-Authenticate` and does not invite
 the engine to discover OAuth on Station. Transient refresh unavailability
 returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401.
@@ -2517,7 +2504,7 @@ remote-server sign-in or tool call.
 
 ## Developer services and computers
 
-Connections has one clear home for each relationship:
+Each relationship has one clear home:
 
 - **Computers** combines saved Station and SSH relationships. Its rows distinguish
   authorization from observed reachability. **Add computer** asks whether to
@@ -2608,8 +2595,9 @@ and the HTTP-scope rationale in
 
 ## Simplified setup program
 
-Connections owns Models, Engines, Tools, Knowledge, and Computers. Settings
-explains where settings live and routes setup to those owners. The
+Customize owns Engines, Providers, Tools and Knowledge; Computers keeps its own
+page until the Station page replaces it. Settings explains where settings live
+and routes setup to those owners. The
 [shortcut editor](keyboard-shortcuts.md) remains a separate Settings task.
 The original setup work was tracked in #1349–#1354; this historical sequence
 does not define today's navigation or establish live provider compatibility.
@@ -2618,15 +2606,19 @@ does not define today's navigation or establish live provider compatibility.
 
 ## Route aliases
 
-The Connections, Guidance and Tool-server URLs have a single canonical route per concept; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
+The Customize, Guidance and Tool-server URLs have a single canonical route per concept; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
 
 | Concept | Canonical route | Aliases (still work) |
 |---|---|---|
-| Model connections | `/connections/models` | `/connections/providers`, `/manage/providers` |
-| Engines, including custom local commands | `/connections/engines` | `/connections/acp`, `/connections/agent-apps`, `/connections/agents` |
+| Customize | `/customize` | `/connections`, `/customize/` |
+| Model connections (the Providers item) | `/customize/providers` | `/connections/models`, `/connections/providers`, `/manage/providers` |
+| Engines, including custom local commands | `/customize/engines` | `/connections/engines`, `/connections/acp`, `/connections/agent-apps`, `/connections/agents` |
+| Knowledge | `/customize/knowledge` | `/connections/knowledge`, `/developer/storage` |
+| Computers (not a Customize item) | `/connections/computers` | `/connections/environments` |
 | Skills | `/guidance?tab=skills` | `/skills`, and the retired `/playbooks`, `/prompts`, `/manage/prompts` |
-| Tool servers | `/connections/tools` | `/integrations`, `/tools`, `/manage/integrations` |
-| Registry | `/registry` (optionally `/registry/:tab` for `agents`\|`skills`\|`integrations`\|`plugins`\|`layouts`\|`kits`) | — |
+| Tool servers | `/customize/tools` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations` |
+| Apps | `/apps/discover`, `/apps/library` | `/registry`, `/registry/plugins` and any other `/registry/<segment>…` that is not a catalogue page (Discover), `/plugins`, `/manage/plugins` (Library), each in one step |
+| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add Layout), Browse kits (no entry) | `/registry/agents` (Agents) |
 
 The connection section registry and `getPathForView` emit canonical routes.
 Navigation ingestion also normalizes the listed aliases, including old deep
@@ -2639,6 +2631,30 @@ expiry timer. Longer finite deadlines are checked in bounded timer intervals,
 so browser timer overflow cannot close a valid link early.
 
 ## Make this host discoverable on the LAN
+
+On Windows, browsing is separately gated by **Desktop Nearby discovery**
+(`desktop-nearby`) in **Settings → Advanced → Feature previews** on the
+currently selected, already-authorized Station. It defaults to off. The native
+host checks that Station's authenticated admission route before preparation and
+again before opening multicast sockets; an older host, missing authorization,
+unreadable preview state or disabled preview leaves QR and address entry
+available. Disabling prevents the next scan; an already admitted scan remains
+bounded to a five-second browse window. Shutdown confirmation can take another
+1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
+This is not the `dynamic-route-publications` preview:
+that switch controls publishing an HTTPS hint, not Windows browsing.
+
+The Windows browser uses `mdns-sd` 0.22.0 on private/link-local IPv4 interfaces,
+returns at most 32 untrusted hints, and requires confirmed browser shutdown before
+another foreground request. macOS and Linux desktop browsing are not enabled by this
+Windows slice. Neither multicast browsing nor advertisement implies discovery
+across a Tailscale network.
+
+The Windows [native browser](../../src-desktop/plugins/station-discovery/src/windows.rs)
+uses the existing [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
+and shared candidate registry. [Selected-controller admission](../../src-desktop/src/desktop_discovery.rs)
+checks the existing [Feature Preview registry](../../src-server/routes/system/feature-previews.ts);
+it does not reuse an advertisement as credential authority.
 
 On Android 17 and later, Station asks for local-network access before it starts
 browsing. Answer the system permission prompt, return to Station, and choose

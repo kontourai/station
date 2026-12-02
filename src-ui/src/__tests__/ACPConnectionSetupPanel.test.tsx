@@ -341,6 +341,32 @@ describe('ACPConnectionSetupPanel', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
+  test('a slow engine result says Station will check again and offers Retry check', async () => {
+    render(
+      <ACPConnectionSetupPanel
+        entry={kiro}
+        onAdd={vi.fn()}
+        onInstallRegistryEntry={vi.fn().mockResolvedValue({
+          ...failedFirstAddResponse,
+          status: 'slow',
+          lastError: {
+            phase: 'session creation',
+            message: "Kiro CLI didn't answer within a minute.",
+          },
+        })}
+        onDone={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
+    await screen.findByText('Slow to answer');
+    expect(screen.getByRole('status').textContent).toContain(
+      'Station will check again automatically.',
+    );
+    expect(screen.queryByText('Setup required')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+  });
+
   // CI-R8 — the result panel said only "This provider needs more setup before
   // it can run work" and offered two buttons that both walk away. The probe's
   // own failure is on the connection; the panel now reads it.

@@ -563,10 +563,20 @@ npm run test:tauri-shell -- --build --lane=plugin-host-security
 
 [`scripts/run-tauri-shell-e2e.mjs`](../../scripts/run-tauri-shell-e2e.mjs)
 selects [`tests/tauri-shell/plugin-host-security.e2e.ts`](../../tests/tauri-shell/plugin-host-security.e2e.ts).
-Its isolated fixture checks that the host has Tauri internals while a hostile
-cross-origin plugin frame has no own bridge and cannot reach the parent's
-bridge, storage or DOM. It also checks blocked network/API destinations and
-navigation containment. The default sweep runs this lane and `device-pane`;
+Its isolated fixture waits for the bundled server, navigates the WebView and
+awaits hydration of its seeded default remote Station. It does not reselect
+that Station while startup is already activating it. The fixture releases the
+hostile bundle only after its diagnostic observers are installed. The hostile plugin
+cannot reach the parent's bridge, storage or DOM. Where the child has no
+callable native bridge, the fixture observes its absence. WebView2 can inject
+Tauri internals into child frames; there the fixture invokes a read-only native
+command and requires an actual CSP violation for its native fetch transport,
+not merely an unanswered promise. This does not independently qualify Tauri's
+fallback message transport or every native command's origin authorization.
+The fixture also checks blocked network/API destinations and navigation
+containment. Unrelated, explicitly named services return unavailable errors;
+unknown requests fail the proof instead of receiving empty success responses.
+The default sweep runs this lane and `device-pane`;
 the key-approval and grant-lifecycle lanes are explicit opt-ins. Harness
 availability is source evidence, not an executed platform result. Record the
 exact binary, revision, host and completed lane result when running it.
@@ -807,10 +817,48 @@ privileges cannot hide the regression. This is helper evidence; native GUI
 startup and in-app installation/relaunch remain separate checks.
 
 On Windows the ACL and profile-lock helpers run without allocating a console.
+The desktop package stages the native process identity helper and its SHA-256
+under `dist-server/third-party/windows`, relative to `station-node.exe`. The
+shared process identity resolver verifies those bytes before using the helper;
+it never discovers it through PATH or the working directory. Packaging checks
+that its timestamp matches the PowerShell authority at microsecond precision.
+Portable installs retain their separate `runtime/` layout.
+
+When the native helper is unavailable, probes of the bridge's live desktop
+parent use the shared bounded cold-start schedule. Only the three identity
+bridge operations have a 35-second Windows watchdog to accommodate that schedule;
+other bridge operations keep their 10-second watchdog. Foreign lock owners
+keep the short probe budget and remain fenced when their identity is unavailable.
+An identity failure does not establish that the backend stopped or that user
+data needs resetting. Check the desktop log and service record before repair.
+
 During packaged-shell verification, capture child process names and parent
 PIDs along with visible-window events. Exercise a fresh profile and a second
 launch with a profile lock. Capture process identities without command-line
 arguments, which can contain credentials.
+
+## Windows update disk-space refusal
+
+For in-app `/UPDATE` installs, the NSIS preinstall hook checks free space on the actual installation volume
+before clearing the previous runtime. It requires the bundler's expanded
+payload estimate plus 512 MiB of working space, without crediting files it
+will remove. A failed space query or insufficient space exits with code 3
+and leaves runtime files untouched. This is a preflight, not transactional
+rollback: a later disk, permission, or extraction failure can still interrupt
+installation. Preserve the installer dialog and compare the executable and
+Windows registration versions before treating an interrupted update as usable.
+
+The Windows Nightly builder runs `scripts/verify-windows-installer-space.ps1`
+after NSIS is available. Its isolated native installers compile the actual
+hook, refuse a payload larger than the volume's available space while keeping
+the previous runtime sentinel byte-identical, and accept a small payload that
+replaces that runtime. The proof directory retains scripts, installers, and a
+receipt bound to the hook hash. This proves the hook's refusal and success
+branches, not the signed release artifact or in-app update/relaunch journey.
+Those still require an installed old-to-new update with retained connection
+and credential state, a usable window, and matching release identity.
+
+## Desktop log locations
 
 The desktop host writes its own log through `tauri-plugin-log`. The configured
 application identifier selects the shell log directory, so each release channel
@@ -966,6 +1014,31 @@ frames, microphone capture, and persistence still require runtime acceptance.
 
 
 ## Nearby Station discovery
+
+Windows registers the same `station-discovery` IPC provider and shared candidate
+panel. Its Rust browser uses `mdns-sd` 0.22.0, with private/link-local IPv4
+interfaces, a five-second foreground scan, exact scan-ID cancellation, bounded
+results and confirmed daemon shutdown. The native host obtains `desktop-nearby`
+preview admission only from the selected host-authorized Station's exact origin;
+redirects are disabled and its credential never goes to an advertisement.
+Both `prepare` and `discover` fail closed while the default-off preview is
+disabled or unavailable. Each operation rechecks it; turning it off does not
+retroactively extend or authorize another scan. HTTPS TXT publication remains a
+different preview and untrusted hints never authorize pairing or selection.
+
+Owners: [Windows browser and lifecycle](../../src-desktop/plugins/station-discovery/src/windows.rs),
+[selected-controller admission](../../src-desktop/src/desktop_discovery.rs), and
+[manual Windows shell journey](../../tests/tauri-shell/native-nearby-discovery.e2e.ts).
+The journey uses an owned same-interface multicast advertisement separately
+from the remote host's supported Tailscale HTTPS ingress; a tailnet peer is not
+evidence of multicast reachability. Its [remote fixture](../../tests/tauri-shell/nearby-remote-host.ts)
+preserves existing Serve mappings and requires explicit operator approval.
+Send `{"action":"observe"}` first, then approve only its observed request with
+`{"action":"approve","requestId":"<observed requestId>"}`. The fixture restores
+its owned HTTPS listener on `stop`, stdin closure, SIGINT or SIGTERM; retain its
+exit status to distinguish completed cleanup from interruption.
+This journey is an execution procedure, not a qualification receipt; record its
+actual artifact, revision, interaction results and cleanup outcome separately.
 
 The mobile `station-discovery` plugin uses iOS NWBrowser/NetService and Android
 NsdManager for `_station._tcp.local.` services with TXT `v=1` and `transport`.

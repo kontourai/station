@@ -52,7 +52,14 @@ const accountPreferenceFixture = vi.hoisted(() => ({
     | undefined,
   data: {
     schemaVersion: 1,
-    values: { interactiveApprovalModes: {} as Record<string, string> },
+    values: {
+      interactiveApprovalModes: {} as Record<string, string>,
+      interactiveApprovalDefault: undefined as
+        | 'ask'
+        | 'auto'
+        | 'never'
+        | undefined,
+    },
   },
 }));
 // #4518: the managed approval ceiling the connected Station reports.
@@ -1332,6 +1339,57 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         accountPreferenceFixture.data.values.interactiveApprovalModes = {};
       }
     });
+
+    it.each([
+      {
+        command: '/opt/bin/opencode',
+        stationApprovalRequests: undefined,
+        override: { opencode: 'ask' },
+        expected: 'ask',
+      },
+      {
+        command: 'kiro-cli',
+        stationApprovalRequests: true,
+        override: undefined,
+        expected: 'auto',
+      },
+      {
+        command: 'kiro-cli',
+        stationApprovalRequests: undefined,
+        override: undefined,
+        expected: undefined,
+      },
+    ] as const)(
+      'carries the effective account default for $command ($expected)',
+      async ({ command, override, stationApprovalRequests, expected }) => {
+        accountPreferenceFixture.data.values.interactiveApprovalDefault =
+          'auto';
+        accountPreferenceFixture.data.values.interactiveApprovalModes =
+          override ?? {};
+        cachedAgentCatalog = {
+          agents: [
+            { slug: 'codex', execution: { agentConnectionId: 'custom-acp' } },
+          ],
+        };
+        sessionCache.setQueryData(
+          ['acp-connections'],
+          [{ id: 'custom-acp', command, stationApprovalRequests }],
+        );
+        activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+        try {
+          const body = await bodyAfterSend();
+          if (expected)
+            expect(body).toMatchObject({ personalApprovalDefault: expected });
+          else expect(body).not.toHaveProperty('personalApprovalDefault');
+          expect(body).not.toHaveProperty('setApprovalMode');
+        } finally {
+          accountPreferenceFixture.data.values.interactiveApprovalDefault =
+            undefined;
+          accountPreferenceFixture.data.values.interactiveApprovalModes = {};
+          sessionCache.removeQueries({ queryKey: ['acp-connections'] });
+        }
+      },
+    );
 
     it('a Station that answered "no Project layer here" (404) gets the default as the pick it always was', async () => {
       const requestScope = {
@@ -3202,6 +3260,38 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       error: 'Try again in a moment.',
     });
   });
+
+  it.each(['idle', 'sending'] as const)(
+    'preserves an explicit steer draft when the conversation is %s and cannot steer',
+    async (status) => {
+      activeChatsStore.updateChat(sessionId, {
+        status,
+        orchestrationProvider: 'muse',
+        input: 'change direction',
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'muse',
+            sessionId,
+            'change direction',
+            undefined,
+            undefined,
+            undefined,
+            { requireSteer: true },
+          ),
+        ).toBe(false);
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+      expect(submitConversationSteerMock).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe(
+        'change direction',
+      );
+    },
+  );
 
   it('queues a mid-turn message when the bound adapter cannot steer', async () => {
     activeChatsStore.updateChat(sessionId, {

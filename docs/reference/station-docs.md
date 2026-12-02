@@ -48,7 +48,7 @@ Knowledge records. It requires caller authority; see [Knowledge agent tools](../
 
 `station-control` is the separate built-in server for Station operations, such
 as creating Agents, running jobs, changing settings, and validating a local
-plugin folder. Installing a plugin through Station's agent tools is refused: a person approves its preview on the Plugins page or with `station plugin install <source>` (see the `plugin-authoring` topic).
+plugin folder. Installing a plugin through Station's agent tools is refused: a person approves its preview in Apps › Library or with `station plugin install <source>` (see the `plugin-authoring` topic).
 Control calls need an instance credential and remain subject to caller
 identity, Session ownership, authorization, and approval policy. Delivering a
 tool server does not grant full access or operator authority.
@@ -131,14 +131,21 @@ The runtime-owned Station Agent is a role, not a synonym for Station's engine;
 its selected execution engine determines the available delivery mechanisms.
 People see it as **Station Assistant** (#4388); its id stays `station`.
 
+On Linux with workload enforcement enabled, engines and their commands share
+a hard memory ceiling. Station makes idle engines more likely to be selected
+for an out-of-memory kill. It can also park a Session with an oversized idle
+engine and start a fresh engine when the Session resumes. See
+[Linux service workload budgets](../guides/development.md#linux-service-workload-budgets).
+
 Each engine has a capability matrix for system prompts, tool servers, skills,
 commands, and model selection. Requested authored content without a supported
 delivery channel is reported as undelivered on the ordinary saved-binding path;
 an absent request is not a failed delivery. Explicit `askBeforeUse` tool rules
-are an exception: unsupported engines refuse the saved Agent as well. Station's own orchestration guidance
-(Feature Preview `station-orchestration-instructions`) is separate from authored content: it is composed from the
-Station tools the Session is offered and sent on the system-prompt append (Claude with an authored prompt) or
-the first message, and it has its own receipt rather than appearing as undelivered Agent content. An explicit conversation engine
+are an exception: unsupported engines refuse the saved Agent as well. Station composes its own guidance from the Station tools the Session is offered.
+It appends to the system prompt on Claude with an authored prompt or rides the
+first message on supported engines. The first turn shows the guidance and
+delivery status. An Agent can opt out with `tools.stationInstructions: false`.
+Explicit user instructions take precedence over this guidance. An explicit conversation engine
 override must preserve required profile delivery and refuses unsupported or
 undelivered content instead of starting a reduced profile. See
 [execution overrides](session-api.md#preserve-an-agent-profile-with-an-execution-override).
@@ -185,7 +192,7 @@ them. This guidance installs nothing, enables nothing and grants no new access;
 ordinary authored agents and direct CLI aliases retain their own configuration.
 
 
-Its Station tools cannot install a plugin. An install is approved by a person who has read its preview — its permissions and the parts that run in Station’s own page — on the Plugins page or with `station plugin install <source>`. Asked to install one, the assistant points to that review. It proposes instead: `propose_plugin_install`, `update_plugin` and `remove_plugin` leave an ask that a person completes from Plugins.
+Its Station tools cannot install a plugin. An install is approved by a person who has read its preview — its permissions and the parts that run in Station’s own page — in Apps › Library or with `station plugin install <source>`. Asked to install one, the assistant points to that review. It proposes instead: `propose_plugin_install`, `update_plugin` and `remove_plugin` leave an ask that a person completes from Apps › Library.
 
 That capability comes entirely from the `station-control` MCP tool server. `station-control` calls Station's own API, so it needs a credential for this running instance. A credential can only be handed to an engine over a channel that has been reviewed as not crossing the secret boundary.
 
@@ -575,7 +582,7 @@ layout and commands rather than treating a dependency list as a complete build.
 
 VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
-INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Plugins, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Plugins → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
+INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 
 COMMON MISTAKES:
 - Destructuring useSendToChat. It returns the function itself: write `const sendToChat = useSendToChat(agent.slug); sendToChat("Summarize this");`, never `const { sendToChat } = useSendToChat(...)`. Take the slug from useAgents() rather than guessing one; an unknown slug does nothing.

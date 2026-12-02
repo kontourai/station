@@ -50,6 +50,7 @@ import {
   getStationControlCaller,
   jsonToolResult,
 } from './station-control-shared.js';
+import { registerStorageTools } from './station-control-storage-tools.js';
 import { registerTaskBriefTools } from './station-control-task-brief-tools.js';
 import { registerTaskMemoryTools } from './station-control-task-memory-tools.js';
 import { registerTaskThreadTools } from './station-control-task-thread-tools.js';
@@ -463,6 +464,7 @@ export function createSelectedStationControlMcpServer(
   registerHtmlReplyTools(registry);
   // #4470: the Station Assistant's troubleshooting playbook and report draft.
   registerTroubleshootTools(registry);
+  registerStorageTools(registry);
   registerDeclarePullRequestTools(registry);
   // Epic #4003: the caller's own Task brief.
   registerTaskBriefTools(registry);

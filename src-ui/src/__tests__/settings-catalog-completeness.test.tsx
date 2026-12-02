@@ -4,10 +4,12 @@ import {
   DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
 } from '@kontourai/station-contracts/device-settings';
+import { DEVICE_SETUP_SETTINGS_PATH } from '@kontourai/station-contracts/device-toolchain';
 import type {
   TelemetryChoiceCapabilities,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -59,6 +61,7 @@ vi.mock('@kontourai/station-connect', () => ({
   describeDeviceGrant: () => 'full device access',
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
+let storagePreviewEnabled = false;
 const systemStatusRead = vi.hoisted(() => vi.fn());
 // Host options' workload status. The ordinary case has no cleanup backlog,
 // so the abandoned-workloads block renders nothing unless a test sets one.
@@ -119,7 +122,10 @@ vi.mock('@kontourai/station-sdk', async () => {
     // #4402: "New Muse chats" renders only with a Muse engine; the catalog
     // lists it, so this Station has one and every row renders.
     useEngineConnectionsQuery: () => ({
-      data: [{ id: 'muse', config: { engineId: 'muse' } }],
+      data: ['muse', 'opencode', 'acp', 'antigravity'].map((id) => ({
+        id,
+        config: { engineId: id },
+      })),
     }),
     useModelConnectionsQuery: () => ({ data: modelConnections }),
     useModelsQuery: () => ({ data: [] }),
@@ -303,6 +309,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        ...(storagePreviewEnabled
+          ? [
+              {
+                id: 'storage-report',
+                label: 'Database storage report',
+                description: 'Show database sizes.',
+                enabled: true,
+              },
+            ]
+          : []),
       ],
       refetch: vi.fn(),
     }),
@@ -345,10 +361,11 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+let deviceSetupScope: { apiBase: string; authorityKey: string } | null = null;
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   // This catalog fixture has no request-scoped account administration authority.
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
 const INITIAL_CONFIG = { logLevel: 'info', templateVariables: [] };
@@ -637,6 +654,7 @@ const saveRetry = () =>
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
+    storagePreviewEnabled = false;
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -711,6 +729,63 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('Diagnostics opens a database storage report and shows the store warning', async () => {
+    storagePreviewEnabled = true;
+    window.history.replaceState({}, '', '/settings?view=diagnostics');
+    const report: StorageReport = {
+      sampledAt: 1795000000000,
+      inventoryComplete: true,
+      stores: [
+        {
+          path: 'data/orchestration.sqlite',
+          fileBytes: 3 * 1024 ** 3,
+          walBytes: 4096,
+          growth1DayBytes: 1024 ** 3,
+          growth7DaysBytes: null,
+          warnings: ['size', 'daily_growth'],
+          pages: { count: 786432, size: 4096, freelistCount: 0 },
+          largestTables: [
+            { name: 'orchestration_events', bytes: 4096, rows: 14 },
+          ],
+        },
+      ],
+      largestSessions: [{ sessionId: 'fixture-session', estimatedBytes: 1024 }],
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).pathname !== '/api/diagnostics/storage')
+        throw new Error(`Unexpected Diagnostics request ${url}`);
+      return Response.json({ success: true, data: report });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await renderSettings();
+      const open = await screen.findByRole('button', {
+        name: 'Storage report',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(open);
+
+      const store = await screen.findByText(
+        /orchestration\.sqlite.*Storage warning/,
+      );
+      fireEvent.click(store);
+      expect(screen.getByText('Database and log exceed 2 GiB.')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Storage grew by more than 500 MiB since yesterday’s sample.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/orchestration_events.*14 rows/)).toBeTruthy();
+      fireEvent.click(
+        screen.getByText('Largest Sessions by stored event size'),
+      );
+      expect(screen.getByText(/fixture-session/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
@@ -1718,6 +1793,34 @@ describe('settings catalog completeness', () => {
     ).toBe(true);
   });
 
+  test('the device setup link scrolls to the row with Open device setup', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    deviceSetupScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'device-setup',
+    };
+    try {
+      window.history.replaceState({}, '', DEVICE_SETUP_SETTINGS_PATH);
+      const { SettingsView } = await import('../views/SettingsView');
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SettingsView onBack={vi.fn()} />
+        </QueryClientProvider>,
+      );
+      const button = await screen.findByRole('button', {
+        name: 'Open device setup',
+      });
+      const row = button.closest('#device-setup');
+      expect(row).not.toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(row));
+      expect(scroll.mock.instances).toContain(row);
+      expect(window.location.search).toBe('?view=browser-devices');
+    } finally {
+      deviceSetupScope = null;
+    }
+  });
+
   test('the desktop-only update row deep-links and pulses when desktop', async () => {
     isDesktop = true;
     Object.defineProperty(window, 'matchMedia', {
@@ -2639,102 +2742,52 @@ describe('settings catalog completeness', () => {
     expect(persisted).toEqual({ kontour: 'lite', operator: 'off' });
   });
 
-  test.each([true, false])(
-    'viewing Privacy records nothing; Save records only a visible combined notice (visible %s)',
-    async (noticeVisible) => {
+  test.each([
+    { label: 'Operator telemetry', publisher: 'operator' },
+    { label: 'fixture telemetry', publisher: 'publisher:fixture' },
+  ])(
+    'viewing Privacy writes nothing; Save submits only the changed choice for $publisher',
+    async ({ label, publisher }) => {
       window.history.replaceState({}, '', '/settings?view=telemetry');
       configSnapshot = {
         config: {
           ...INITIAL_CONFIG,
           telemetryTier: {
-            kontour: 'lite',
-            operator: 'lite',
+            kontour: 'off',
+            operator: 'off',
             'publisher:fixture': 'off',
           },
         },
         dataUpdatedAt: 1,
       };
-      const original = vi.mocked(authenticatedFetch).getMockImplementation()!;
-      vi.mocked(authenticatedFetch).mockImplementation(async (...args) =>
-        String(args[0]).endsWith('/lite-notices')
-          ? new Response(JSON.stringify({ success: true }), { status: 200 })
-          : original(...args),
-      );
-      const rect = vi
-        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-        .mockImplementation(function (this: HTMLElement) {
-          const clipped =
-            !noticeVisible &&
-            (this.getAttribute('aria-label') === 'Usage sharing choices' ||
-              (this.classList.contains('telemetry-publisher') &&
-                !this.textContent?.includes('fixture telemetry')));
-          return {
-            top: clipped ? -400 : 100,
-            bottom: clipped ? -200 : 300,
-            height: 200,
-            left: 0,
-            right: 390,
-            width: 390,
-            x: 0,
-            y: 100,
-            toJSON: () => ({}),
-          };
-        });
-      const view = await renderSettings();
-      const notices = () =>
+      await renderSettings();
+      fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
+      const choice = screen.getByRole('combobox', {
+        name: label,
+      });
+      const telemetryPosts = () =>
         vi
           .mocked(authenticatedFetch)
-          .mock.calls.filter(([url]) => String(url).endsWith('/lite-notices'));
-      try {
-        fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
-        await act(async () => {
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          .mock.calls.filter(
+            ([url, init]) =>
+              String(url).includes('/api/usage-telemetry/') &&
+              init?.method === 'POST',
           );
-        });
-        expect(notices()).toHaveLength(0);
-        if (noticeVisible) {
-          for (const name of ['Kontour telemetry', 'Operator telemetry']) {
-            fireEvent.change(screen.getByRole('combobox', { name }), {
-              target: { value: 'off' },
-            });
-            fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-          }
-        } else {
-          fireEvent.change(
-            screen.getByRole('combobox', { name: 'fixture telemetry' }),
-            {
-              target: { value: 'lite' },
-            },
-          );
-        }
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        await waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
-        );
-        expect(notices()).toHaveLength(noticeVisible ? 2 : 0);
-        expect(updateConfig.mock.calls.map(([patch]) => patch)).toEqual(
-          noticeVisible
-            ? [
-                { telemetryTier: { kontour: 'off' } },
-                { telemetryTier: { operator: 'off' } },
-              ]
-            : [{ telemetryTier: { 'publisher:fixture': 'lite' } }],
-        );
-        if (noticeVisible) {
-          const firstNotice = vi
-            .mocked(authenticatedFetch)
-            .mock.calls.findIndex(([url]) =>
-              String(url).endsWith('/lite-notices'),
-            );
-          expect(updateConfig.mock.invocationCallOrder.at(-1)).toBeLessThan(
-            vi.mocked(authenticatedFetch).mock.invocationCallOrder[firstNotice],
-          );
-        }
-      } finally {
-        view.unmount();
-        rect.mockRestore();
-      }
+      expect((choice as HTMLSelectElement).value).toBe('off');
+      expect(updateConfig).not.toHaveBeenCalled();
+      expect(telemetryPosts()).toEqual([]);
+
+      fireEvent.change(choice, { target: { value: 'lite' } });
+      expect(updateConfig).not.toHaveBeenCalled();
+      expect(telemetryPosts()).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
+      );
+      expect(updateConfig.mock.calls).toEqual([
+        [{ telemetryTier: { [publisher]: 'lite' } }],
+      ]);
+      expect(telemetryPosts()).toEqual([]);
     },
   );
 

@@ -387,9 +387,20 @@ export interface SchedulerJob {
    * Present while Station keeps the job turned off because its last
    * `failures` runs failed (`AUTOMATION_RUN_POLICY.fatigueFailureThreshold`),
    * from `at` until a person turns it back on. Absent on a job a person
-   * turned off. Read-only.
+   * turned off. `reason` is the failure those runs shared, as each recorded
+   * it: absent when they failed for different reasons, and on a pause stored
+   * by an older Station. `reasonsDiffered` is whether those runs each
+   * recorded a reason and the reasons were not all the same (true), or
+   * agreed, or one recorded none (false); absent on a pause stored by an
+   * older Station, where it is unknown. Both are additive and optional.
+   * Read-only.
    */
-  pausedItself?: Readonly<{ failures: number; at: string }>;
+  pausedItself?: Readonly<{
+    failures: number;
+    at: string;
+    reason?: string;
+    reasonsDiffered?: boolean;
+  }>;
   enabled: boolean;
   /** Accepted for compatibility and ignored: Station sends no start notice. */
   notifyStart?: boolean;

@@ -49,8 +49,23 @@ function fixture() {
   }
   const first = nodeInstallation('User Node A');
   const second = nodeInstallation('User Node B');
+  // Hermetic: the host's own Android SDK (an ANDROID_HOME, or one at the
+  // default location under HOME) would change the hub's environment.
+  const {
+    ANDROID_HOME: _home,
+    ANDROID_SDK_ROOT: _root,
+    JAVA_HOME: _java,
+    ...host
+  } = process.env;
+  // Hermetic Java too: a JAVA_HOME with java keeps the hub from adding a
+  // host JDK (CI runners keep several) to the PATH these tests observe.
+  const javaHome = join(home, 'jdk');
+  mkdirSync(join(javaHome, 'bin'), { recursive: true });
+  writeFileSync(join(javaHome, 'bin', 'java'), '');
   const env = {
-    ...process.env,
+    ...host,
+    HOME: home,
+    JAVA_HOME: javaHome,
     PATH: [first.bin, second.bin].join(delimiter),
     STATION_API_KEY: 'fixture-secret',
   };

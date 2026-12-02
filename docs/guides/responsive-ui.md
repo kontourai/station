@@ -35,6 +35,11 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
+The `Dialog` body is a keyboard stop only while its content overflows it, so a
+short confirmation tabs through its own controls and a long body can still be
+scrolled from the keyboard. It follows the content as it changes, including a
+child that grows by its own state while the capped box keeps its size.
+
 `ResponsiveDialogSurface` currently owns:
 
 - a portal to `document.body`, avoiding the dock's stacking context;
@@ -50,8 +55,12 @@ by themselves produce a complete visual dialog.
   media query;
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
-- the phone-sheet drag handle, behind the Sheet gestures device preview
-  (see [Sheet drag handle](#sheet-drag-handle)).
+- the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
+
+Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
+press leaves the draft textarea focused, the surface opens without moving focus
+and Escape dismisses it from the draft. A keyboard-focused trigger opens the
+modal surface with its usual focus management.
 
 A consumer may keep its content mounted with `open={false}` to preserve a
 pending decision. The closed surface is hidden, is not a `dialog` (no role, no
@@ -94,7 +103,7 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-With the Sheet gestures developer preview on, a phone-width surface renders a
+A phone-width surface renders a
 drag handle centred over its panel's top edge
 ([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
 snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
@@ -536,7 +545,7 @@ Android device.
 
 ### Chat list swipe actions
 
-The Sheet gestures device preview also enables a left swipe on touch inbox rows
+The Swipe actions device preview enables a left swipe on touch inbox rows
 in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the

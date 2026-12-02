@@ -129,13 +129,11 @@ test.describe('core journey accessibility gate', () => {
       ready: (page: Page) => page.getByPlaceholder('Search agents…'),
     },
     {
-      name: 'connections',
-      path: '/connections',
-      // `ConnectionsHub` resolves this entry route to a section. The shared
-      // rail is the stable surface that proves that resolution completed,
-      // rather than auditing the otherwise-empty resolver frame.
-      ready: (page: Page) =>
-        page.getByRole('tablist', { name: 'Connection sections' }),
+      name: 'customize',
+      path: '/customize',
+      // The landing's own item list, which renders once the route's chunk has
+      // resolved, rather than the shell chrome that is there either way.
+      ready: (page: Page) => page.locator('.customize-landing'),
     },
     {
       name: 'guidance',
@@ -444,7 +442,7 @@ test.describe('core journey accessibility gate', () => {
     await mockCoreApp(page);
     await page.goto(`/projects/${project.slug}`);
     await page.getByRole('button', { name: 'New Project' }).click();
-    const name = page.getByPlaceholder('My Project');
+    const name = page.locator('#new-project-name');
     const close = page.getByRole('button', { name: 'Close new project' });
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)
@@ -453,7 +451,10 @@ test.describe('core journey accessibility gate', () => {
       .poll(async () => (await close.boundingBox())?.width ?? 0)
       .toBe(44);
     await name.fill('Contrast proof');
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
 
     // `.editor-btn` animates `color` and `background-color`, so a measurement
     // taken right after the `data-theme` flip reads the PREVIOUS theme's

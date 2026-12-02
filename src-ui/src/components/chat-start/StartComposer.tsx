@@ -233,11 +233,6 @@ function clearFittedSize(element: HTMLTextAreaElement) {
   element.style.removeProperty('overflow-y');
 }
 
-/**
- * Size a compact text box to its content, up to `COMPACT_MAX_LINES`, then
- * scroll. Done here rather than with `field-sizing: content`, which the
- * desktop app's WebKit does not support. The 44px floor is CSS min-height.
- */
 function fitCompactTextarea(element: HTMLTextAreaElement) {
   element.style.height = 'auto';
   const content = element.scrollHeight;
@@ -358,16 +353,49 @@ export function StartComposer({
   });
   const ownTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fieldRef = textareaRef ?? ownTextareaRef;
-  // Typed, restored or cleared: the compact box fits what it now holds.
+  const nativeContentSizing =
+    globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: prompt is the trigger; the element is read from the ref.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
+    if (nativeContentSizing) {
+      if (compact && field.style.height) clearFittedSize(field);
+      return;
+    }
     if (compact) fitCompactTextarea(field);
-    // Home flips one instance between compact and full as work comes and
-    // goes; the full composer sizes from CSS, so drop what compact set.
-    else clearFittedSize(field);
-  }, [compact, prompt]);
+  }, [compact, prompt, nativeContentSizing]);
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    if (!compact) {
+      clearFittedSize(field);
+      return;
+    }
+    if (nativeContentSizing) clearFittedSize(field);
+    let disposed = false;
+    const refit = () => {
+      if (disposed) return;
+      if (nativeContentSizing) {
+        if (field.style.height) clearFittedSize(field);
+      } else fitCompactTextarea(field);
+    };
+    let width: number | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      refit();
+    });
+    observer.observe(field);
+    const fonts = field.ownerDocument.fonts;
+    fonts?.addEventListener('loadingdone', refit);
+    void fonts?.ready.then(refit);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      fonts?.removeEventListener('loadingdone', refit);
+    };
+  }, [compact, fieldRef, nativeContentSizing]);
   const agentText =
     onOpenModel && agent.status === 'ready'
       ? (agent.agent?.name ?? 'Choose agent')

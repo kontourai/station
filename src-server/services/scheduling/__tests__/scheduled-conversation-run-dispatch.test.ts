@@ -100,6 +100,15 @@ function createAcpEngine(): ConformanceEngine {
     adapter,
     inputs: () => child?.promptContents ?? [],
     complete: () => child?.resolvePrompt('end_turn'),
+    // The engine's reply, as the chat records it.
+    say: (text: string) =>
+      child?.client.sessionUpdate({
+        sessionId: child.sessionId!,
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text },
+        },
+      } as never),
     cleanup: async () => {
       child?.resolvePrompt('cancelled');
       await adapter.stopAll();
@@ -378,6 +387,51 @@ describe.each([
       engine.complete();
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
     });
+
+    test.runIf(engineName === 'acp')(
+      'deleting the automation leaves its chat, the run it sent there and the reply untouched',
+      async () => {
+        await startChat();
+        const scheduler = startScheduler();
+        await addAutomation(scheduler);
+        const run = scheduler.runJob(JOB);
+        await waitFor(prompts, (seen) => seen.length === 1, 'the run');
+        await (
+          engine as unknown as { say: (text: string) => Promise<void> }
+        ).say('The digest: two merged, one failing check.');
+        engine.complete();
+        await expect(run).resolves.toMatchObject({ outcome: 'completed' });
+        // The chat's own record of the reply, before and after the delete.
+        const replyText = () =>
+          store
+            .listEvents(THREAD)
+            .map((row) => row.payload as { method?: string; delta?: string })
+            .filter((event) => event.method === 'content.text-delta')
+            .map((event) => event.delta)
+            .join('');
+        expect(replyText()).toContain('two merged, one failing check');
+        const before = store.listEvents(THREAD).map((row) => row.sequence);
+        expect(methods()).toEqual(
+          expect.arrayContaining(['turn.started', 'turn.completed']),
+        );
+
+        await scheduler.removeJob(JOB);
+
+        expect(await scheduler.listJobs()).toHaveLength(0);
+        // Every event of the chat is still there, including the run's turn.
+        expect(store.listEvents(THREAD).map((row) => row.sequence)).toEqual(
+          before,
+        );
+        expect(methods()).toEqual(
+          expect.arrayContaining(['turn.started', 'turn.completed']),
+        );
+        expect(store.conversationForSession(THREAD)).toBeDefined();
+        // The message text is still readable from the chat.
+        expect(replyText()).toContain(
+          'The digest: two merged, one failing check.',
+        );
+      },
+    );
 
     // The reported bug: a job an agent proposed from a non-Station-engine chat,
     // once approved, failed at run time with "Agent not found". The proposal
