@@ -43,7 +43,7 @@ import {
   undoLatestAction,
 } from '../../undo/UndoableActionShortcut';
 import { inboxRowChips } from '../inbox-row-chips';
-import { snoozeChoices } from '../snooze-presets';
+import * as snoozePresets from '../snooze-presets';
 
 // The details sheet's on-demand reads (git, pull requests, basis) need a
 // connection scope; with none they stay disabled, which is all these tests
@@ -674,12 +674,16 @@ describe('two sizes and two chromes', () => {
   });
 
   it.each(['hover', 'touch'] as const)(
-    '%s chrome leaves snooze times unformatted until its actions open',
+    '%s chrome builds snooze choices only when its actions open',
     (chrome) => {
-      const formattedTime = vi.spyOn(Date.prototype, 'toLocaleTimeString');
+      const buildChoices = vi.spyOn(snoozePresets, 'snoozeChoices');
+      const firstChoiceTime = new Date(NOW + 60 * 60_000).toLocaleTimeString(
+        undefined,
+        { hour: 'numeric', minute: '2-digit' },
+      );
       try {
         renderRow(rowFor(), { chrome, hoverCard: true, onSnoozeWake: vi.fn() });
-        expect(formattedTime).not.toHaveBeenCalled();
+        expect(buildChoices).not.toHaveBeenCalled();
         fireEvent.click(
           screen.getByRole('button', {
             name:
@@ -689,11 +693,11 @@ describe('two sizes and two chromes', () => {
           }),
         );
         expect(
-          screen.getByRole('menuitem', { name: /^In 1 hour,/ }),
-        ).toBeTruthy();
-        expect(formattedTime).toHaveBeenCalled();
+          screen.getByRole('menuitem', { name: /^In 1 hour,/ }).textContent,
+        ).toBe(`In 1 hour, ${firstChoiceTime}`);
+        expect(buildChoices).toHaveBeenCalledWith(NOW);
       } finally {
-        formattedTime.mockRestore();
+        buildChoices.mockRestore();
       }
     },
   );
@@ -724,10 +728,10 @@ describe('two sizes and two chromes', () => {
     ).toEqual([
       'Open chat',
       'Mark done',
-      ...snoozeChoices(NOW).map((choice) => choice.label),
+      ...snoozePresets.snoozeChoices(NOW).map((choice) => choice.label),
     ]);
     // Each snooze choice says the time it ends.
-    const [first] = snoozeChoices(NOW);
+    const [first] = snoozePresets.snoozeChoices(NOW);
     expect(
       within(menu).getByRole('menuitem', {
         name: new RegExp(`^${first.label},`),
@@ -847,7 +851,7 @@ describe('shared inbox actions', () => {
       {},
       { timeout: 8000 },
     );
-    const [first] = snoozeChoices(NOW);
+    const [first] = snoozePresets.snoozeChoices(NOW);
     fireEvent.click(
       within(actions).getByRole('button', {
         name: new RegExp(`^${first.label},`),
@@ -1364,7 +1368,9 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
       ),
     ).toEqual([
       ['Open chat'],
-      snoozeChoices(NOW).map((choice) => `${choice.label}, ${choice.hint}`),
+      snoozePresets
+        .snoozeChoices(NOW)
+        .map((choice) => `${choice.label}, ${choice.hint}`),
       ['Discard draft'],
     ]);
     expect(
@@ -1383,7 +1389,7 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
     expect(discard.className).toContain('action-overflow__row--danger');
     // A preset goes through the sheet: closes it, hands over the trigger.
     const details = screen.getByRole('button', { name: /^Details for/ });
-    const last = snoozeChoices(NOW).at(-1)!;
+    const last = snoozePresets.snoozeChoices(NOW).at(-1)!;
     fireEvent.click(
       within(menu).getByRole('button', { name: new RegExp(`^${last.label},`) }),
     );
