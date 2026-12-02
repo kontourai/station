@@ -583,8 +583,8 @@ The header loads its [Help controller](../../src-ui/src/components/header/HelpMe
 when Help first opens, then retains its launcher while a prompt is sending,
 even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
-with focus entry and click-away dismissal. A chunk-load error offers Retry
-and Reload without replacing the workspace.
+with focus entry and click-away dismissal. A chunk-load error leaves the
+workspace visible and offers an in-place Retry or a full-page Reload.
 
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.
