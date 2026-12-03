@@ -9,6 +9,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { isManagedLock, ManagedSettingBadge } from './SettingRowStatus';
+import './StationNameControl.css';
 
 /** The longest name the Station accepts (`stationName` in the registry). */
 const STATION_NAME_MAX_LENGTH = 64;

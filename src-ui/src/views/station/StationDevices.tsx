@@ -404,7 +404,7 @@ function DeviceEntry({
       <tr>
         <td>{nameCell}</td>
         {showPerson ? <td>{personCell}</td> : null}
-        <td>{lastUsed}</td>
+        <td className="station-devices__last-used">{lastUsed}</td>
         <td>
           {accessText}
           {capNote && !editing ? (
@@ -606,7 +606,9 @@ export function StationDevices() {
           <tr>
             <th scope="col">Device</th>
             {showPerson ? <th scope="col">Person</th> : null}
-            <th scope="col">Last used</th>
+            <th scope="col" className="station-devices__last-used">
+              Last used
+            </th>
             <th scope="col">Access</th>
             <th scope="col">
               <span className="sr-only">Change access</span>
@@ -647,6 +649,8 @@ export function StationDevices() {
         }
         confirmLabel="Remove"
         variant="danger"
+        // The same bottom sheet "Confirm it's you" uses on a phone.
+        overlayClassName="responsive-sheet"
         pending={busy !== null}
         onConfirm={() => confirmRemove && void remove(confirmRemove)}
         onCancel={() => setConfirmRemove(null)}

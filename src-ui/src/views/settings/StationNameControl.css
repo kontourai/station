@@ -1,0 +1,12 @@
+/* The Station name editor: loaded with the control, wherever it is shown. */
+.station-name-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  max-width: 28rem;
+}
+
+.station-name-control__actions {
+  display: flex;
+  gap: var(--k-space-2);
+}

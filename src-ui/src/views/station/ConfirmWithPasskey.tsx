@@ -40,7 +40,9 @@ export function ConfirmWithPasskey({
         {stationName} opens a page where you confirm with your passkey. Nothing
         is applied until you do.
       </p>
-      <p role="status">Waiting for your confirmation…</p>
+      <p role="status" className="station-passkey__status">
+        Waiting for your confirmation…
+      </p>
     </Dialog>
   );
 }

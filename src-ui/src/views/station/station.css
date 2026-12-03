@@ -76,8 +76,20 @@
 }
 
 .station-request__error {
-  color: var(--k-danger);
+  color: var(--k-negative);
   font-size: var(--k-text-sm);
+}
+
+/* The wait under "Confirm it's you" reads as its own line, not a third line of the sentence. */
+.station-passkey__status {
+  margin-top: var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* Last used is a short phrase: it stays on one line while Access has room. */
+.station-devices__last-used {
+  white-space: nowrap;
 }
 
 .station-request__actions {
@@ -136,7 +148,7 @@
 }
 
 .station-details__bad {
-  color: var(--k-danger);
+  color: var(--k-negative);
 }
 
 .station-devices__stack {
@@ -191,7 +203,7 @@
 
 .station-devices__error {
   margin: 0;
-  color: var(--k-danger);
+  color: var(--k-negative);
   font-size: var(--k-text-sm);
 }
 
@@ -229,7 +241,7 @@
 }
 
 .station-device-name__field > input {
-  flex: 1 1 12rem;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -285,19 +297,6 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--k-space-2);
-}
-
-/* The Station name editor. */
-.station-name-control {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-3);
-  max-width: 28rem;
-}
-
-.station-name-control__actions {
-  display: flex;
   gap: var(--k-space-2);
 }
 

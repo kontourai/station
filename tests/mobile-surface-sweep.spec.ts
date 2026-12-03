@@ -206,6 +206,24 @@ test.describe('Mobile surface sweep at 390x844', () => {
       }),
     ).toBeVisible();
     await assertNoHorizontalScroll(page, '/station/devices');
+    // Removing a device asks first, in the shared bottom sheet rather than a
+    // dialog floating mid-screen. Nothing is confirmed: the sheet is cancelled.
+    await page
+      .getByRole('button', { name: /^Change access for / })
+      .first()
+      .tap();
+    await page.getByRole('button', { name: 'Remove device' }).tap();
+    const removal = page.getByRole('alertdialog');
+    await expect(removal).toBeVisible();
+    await expect(
+      page.locator('.responsive-sheet').filter({ has: removal }),
+    ).toHaveCount(1);
+    const sheet = await removal.boundingBox();
+    const viewportHeight = page.viewportSize()?.height ?? 0;
+    expect(sheet).not.toBeNull();
+    expect(viewportHeight - (sheet!.y + sheet!.height)).toBeLessThanOrEqual(2);
+    await removal.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(removal).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL((url) => url.pathname === '/station');
   });

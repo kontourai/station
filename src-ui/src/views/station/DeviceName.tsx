@@ -48,9 +48,11 @@ export function DeviceName({
         <span className="station-device-name__line">
           <strong>{device.name}</strong>
           {thisDevice ? <Tag>This device</Tag> : null}
+        </span>
+        <span className="station-device-name__meta">
+          {connectedLabel} ·{' '}
           <Button
-            size="sm"
-            variant="ghost"
+            variant="link"
             aria-label={`Rename ${device.name}`}
             disabled={busy}
             onClick={() => {
@@ -61,7 +63,6 @@ export function DeviceName({
             Rename
           </Button>
         </span>
-        <span className="station-device-name__meta">{connectedLabel}</span>
       </div>
     );
   const trimmed = draft.trim();

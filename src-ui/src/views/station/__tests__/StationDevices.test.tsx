@@ -189,8 +189,8 @@ describe('Devices with access', () => {
 
   it('says when each device connected as a short date, never an issued stamp', () => {
     renderDevices();
-    expect(screen.getByText('Connected Nov 18')).toBeTruthy();
-    expect(screen.getByText('Connected Oct 3')).toBeTruthy();
+    expect(screen.getByText(/^Connected Nov 18\b/)).toBeTruthy();
+    expect(screen.getByText(/^Connected Oct 3\b/)).toBeTruthy();
     expect(screen.queryByText(/Issued/)).toBeNull();
   });
 
@@ -406,6 +406,20 @@ describe('Devices with access', () => {
         'https://studio.example.test:3141/api/pairing/devices/d1',
       );
       expect(init).toMatchObject({ method: 'DELETE' });
+    });
+
+    it('docks the Remove confirmation as the shared bottom sheet on a phone, as “Confirm it’s you” is', async () => {
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Remove device' }));
+
+      const confirm = await screen.findByRole('alertdialog');
+
+      expect(confirm.closest('.responsive-sheet')).not.toBeNull();
     });
 
     it('warns that removing this browser signs it out', async () => {
