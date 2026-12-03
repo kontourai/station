@@ -586,8 +586,8 @@ The mounted route owners are `runtime-routes.ts:3219` (`/agents`), `:3251`
 credential with authority to author command-backed integrations; the integration
 management middleware and command-choice gate are not bypassed by a probe.
 `validate()` parses JSON and applies the named schema
-(`src-server/routes/schemas/schema-validation.ts:67`). GET/DELETE leaves use
-`param()` (`:114`) plus the named service's ownership/existence checks; they have
+(`src-server/routes/schemas/schema-validation.ts:76`). GET/DELETE leaves use
+`param()` (`:140`) plus the named service's ownership/existence checks; they have
 no body schema. The probe sends no PUT requests.
 
 | Probe request | Real route owner | Validation / submitted body |

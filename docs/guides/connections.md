@@ -138,7 +138,7 @@ a region and one of default AWS credentials, a named AWS profile or a Bedrock AP
 provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
 anything uses it. The check is the `POST /api/connections/check` route: only the Station
 operator can run it, it uses only the key you typed (never a saved one), it refuses link-local
-and cloud metadata addresses and does not follow a redirect, and it stores nothing. A Station
+and cloud metadata addresses and does not follow a redirect, and it stores nothing. If the provider's model list only repeats the key you typed, Station hides the list, does not call the check passed, and asks for a default model to finish. A save that fails after the check says "nothing was saved" only when the Station itself said it stored nothing; any other failure is read against the saved providers first. A Station
 too old to have the route says it needs updating; it does not save the provider unchecked.
 
 **Test connection** first requests the model catalog. If no usable catalog is
