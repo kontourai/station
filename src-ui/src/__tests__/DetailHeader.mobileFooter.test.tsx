@@ -94,7 +94,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="content-view">{children}</div>
       </main>
       <DetailFooterSlot />
-      <div className="chat-dock" tabIndex={0} />
+      <button type="button" className="chat-dock" />
     </div>
   );
 }
