@@ -146,6 +146,7 @@ function ConnectionRow({
   busy,
   renderConnectionDetails,
   label,
+  presentation = 'dialog',
 }: {
   connection: SavedConnection;
   detailsTriggerRef: Ref<HTMLButtonElement>;
@@ -156,6 +157,8 @@ function ConnectionRow({
   renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
   /** The name to show in place of the stored label; see `connectionLabel`. */
   label?: string;
+  /** On the page, a row says how to use it without being opened first. */
+  presentation?: 'dialog' | 'page';
   activeConnectionId?: string;
   pendingConnectionId?: string;
   onCancelPendingApproval?: () => void;
@@ -515,6 +518,26 @@ function ConnectionRow({
           </>
         ) : (
           <>
+            {/* The row's one main action, in view: Switch when the Station
+                answered, Retry when it did not. The rest stay in the menu. */}
+            {presentation === 'page' &&
+              connection.id !== activeConnectionId &&
+              !isLocalServerDown &&
+              !isPendingApproval && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (dotStatus === 'error') onCheck(connection);
+                    else onSelect(connection);
+                  }}
+                  disabled={busy || dotStatus === 'connecting'}
+                  aria-label={`${dotStatus === 'error' ? 'Retry' : 'Switch to'} ${display}`}
+                  className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline station-connect-row__main-action"
+                >
+                  {dotStatus === 'error' ? 'Retry' : 'Switch'}
+                </button>
+              )}
             {onMakeDefaultProfile && isSharedStationProfile && (
               <button
                 type="button"
@@ -865,6 +888,7 @@ export function ConnectionListPanel({
               busy={editPending}
               renderConnectionDetails={renderConnectionDetails}
               label={connectionLabel?.(connection)}
+              presentation={presentation}
               onRestartInjectedConnection={onRestartInjectedConnection}
               localStationOwnerId={localStationOwnerId}
               getStatus={getStatus}

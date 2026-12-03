@@ -1,30 +1,45 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({
-  name: 'Studio Mac',
-  configReadable: true,
-  devices: [] as unknown[],
-  statusError: false,
-  connections: [
-    { id: 'a', name: 'Default', url: 'https://studio.example.test' },
-    { id: 'b', name: 'Build Box', url: 'https://build.example.test' },
-    { id: 'c', name: 'Home Server', url: 'http://192.168.1.40:7420' },
-  ],
-  counts: {
-    devices: 2,
-    pending: 0,
-    people: 2,
-    otherStations: 1,
-    saved: 3,
-  },
-}));
+const state = vi.hoisted(() => {
+  const connection = (id: string, name: string, url: string) => ({
+    id,
+    name,
+    url,
+    endpoints: [{ id: `${id}-e`, url, kind: 'manual' }],
+    selectedEndpointId: `${id}-e`,
+  });
+  return {
+    name: 'Studio Mac',
+    configReadable: true,
+    devices: [] as unknown[],
+    statusError: false,
+    active: 0,
+    thisDeviceId: undefined as string | undefined,
+    version: '0.2.0' as string | undefined,
+    connections: [
+      connection('a', 'Default', 'https://studio.example.test'),
+      connection('b', 'Build Box', 'https://build.example.test'),
+      connection('c', 'Home Server', 'http://192.168.1.40:7420'),
+      connection('d', 'Laptop', 'http://127.0.0.1:3141'),
+      connection('e', 'Tailnet Mac', 'http://100.101.102.103:3141'),
+    ],
+    counts: {
+      devices: 2,
+      pending: 0,
+      people: 2,
+      otherStations: 1,
+      saved: 3,
+    },
+  };
+});
 
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
-    activeConnection: state.connections[0],
+    activeConnection: state.connections[state.active],
     connections: state.connections,
   }),
 }));
@@ -34,8 +49,19 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useSystemStatusForApiBaseQuery: () => ({
     isError: state.statusError,
+    dataUpdatedAt: Date.now() - 4 * 60_000,
     data: { build: { shortSha: 'abc1234', channel: 'stable' } },
   }),
+}));
+vi.mock('../../../lib/stationSwitcher', () => ({
+  probeStation: async () => ({
+    reachability: 'online',
+    checkedAt: Date.now(),
+    serverVersion: state.version,
+  }),
+}));
+vi.mock('../useThisDevice', () => ({
+  useThisDeviceId: () => state.thisDeviceId,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test' }),
@@ -66,16 +92,27 @@ vi.mock('../../settings/StationNameControl', () => ({
 
 import { StationOverview } from '../StationOverview';
 
+function renderOverview(phone = false) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StationOverview phone={phone} />
+    </QueryClientProvider>,
+  );
+}
+
 beforeEach(() => {
   state.name = 'Studio Mac';
   state.configReadable = true;
   state.statusError = false;
+  state.active = 0;
+  state.thisDeviceId = undefined;
+  state.version = '0.2.0';
   state.devices = [];
 });
 
 describe('the Station page overview', () => {
   it('keeps the Station’s scope and this browser’s scope under their own headings and notes', () => {
-    render(<StationOverview phone={false} />);
+    renderOverview();
     const station = screen.getByRole('region', { name: /^This Station/ });
     const device = screen.getByRole('region', { name: /^On this device/ });
     expect(
@@ -96,7 +133,7 @@ describe('the Station page overview', () => {
   });
 
   it('says how many Stations this browser saved, and that forgetting one leaves the Station as it was', () => {
-    render(<StationOverview phone={false} />);
+    renderOverview();
     expect(
       screen.getByText(
         '3 saved. Forgetting one removes it from this device only.',
@@ -104,7 +141,7 @@ describe('the Station page overview', () => {
     ).toBeTruthy();
   });
 
-  it('lists the first devices with access and points at the rest', () => {
+  it('lists the first devices with access, each row a link to the Devices page, and points at the rest', () => {
     state.devices = [1, 2, 3, 4].map((n) => ({
       id: `d${n}`,
       name: `Device ${n}`,
@@ -114,17 +151,37 @@ describe('the Station page overview', () => {
       revokedAt: null,
       lastUsedAt: Date.now() - n * 60_000,
     }));
-    render(<StationOverview phone={false} />);
+    renderOverview();
     expect(screen.getByText('Device 1')).toBeTruthy();
     expect(screen.getByText('Device 3')).toBeTruthy();
     expect(screen.queryByText('Device 4')).toBeNull();
     expect(
       screen.getByRole('link', { name: 'All 4 devices with access' }),
     ).toBeTruthy();
+    // No row repeats a bare "Manage": the row itself is the way in.
+    expect(screen.queryByRole('link', { name: /^Manage/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Device 1' }).getAttribute('href'),
+    ).toBe('/station/devices');
+  });
+
+  it('marks this browser’s own device in the list', () => {
+    state.thisDeviceId = 'd2';
+    state.devices = [1, 2].map((n) => ({
+      id: `d${n}`,
+      name: `Device ${n}`,
+      scope: 'orchestration:read',
+      createdAt: Date.now(),
+      activityTracking: 'tracked-since-issued',
+      revokedAt: null,
+      lastUsedAt: Date.now() - n * 60_000,
+    }));
+    renderOverview();
+    expect(screen.getAllByText('This device')).toHaveLength(1);
   });
 
   it('offers Rename on the page, starting from the name every device shows', () => {
-    render(<StationOverview phone={false} />);
+    renderOverview();
     expect(screen.queryByTestId('name-editor')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     expect(screen.getByTestId('name-editor').textContent).toBe('Studio Mac');
@@ -134,20 +191,86 @@ describe('the Station page overview', () => {
 
   it('omits Rename where this device cannot read the Station’s settings', () => {
     state.configReadable = false;
-    render(<StationOverview phone={false} />);
+    renderOverview();
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
 
   it('says the Station answered, or that it did not', () => {
-    const { rerender } = render(<StationOverview phone={false} />);
+    const { rerender } = renderOverview();
     expect(screen.getByText('Connected')).toBeTruthy();
     state.statusError = true;
-    rerender(<StationOverview phone={false} />);
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <StationOverview phone={false} />
+      </QueryClientProvider>,
+    );
     expect(screen.getByText('Can’t connect')).toBeTruthy();
   });
 
-  it('on a phone is a section list grouped by scope, each row a way into its section', () => {
-    render(<StationOverview phone />);
+  describe('how the Station is reached', () => {
+    it.each([
+      [0, 'Reached at studio.example.test.'],
+      [3, 'Reached on this computer.'],
+      [4, 'Reached over Tailscale.'],
+      [2, 'Reached on your local network.'],
+    ])('connection %i: %s', (active, sentence) => {
+      state.active = active;
+      renderOverview();
+      const line = screen
+        .getByText(/The Station you are using now\./)
+        .closest('p') as HTMLElement;
+      expect(line.textContent).toContain(
+        `The Station you are using now. ${sentence}`,
+      );
+      // The raw address belongs to Details, not to the sentence.
+      expect(line.textContent).not.toContain('http');
+    });
+
+    it('keeps Rename inside the same sentence, as a link-styled button', () => {
+      renderOverview();
+      const line = screen
+        .getByText(/The Station you are using now\./)
+        .closest('p') as HTMLElement;
+      expect(within(line).getByRole('button', { name: 'Rename' })).toBeTruthy();
+    });
+  });
+
+  describe('the details', () => {
+    it('lists the address, version, build and health in one card', () => {
+      renderOverview();
+      return screen.findByText('0.2.0').then(() => {
+        const details = screen.getByRole('region', { name: /^Details/ });
+        expect(
+          within(details).getByText('https://studio.example.test'),
+        ).toBeTruthy();
+        expect(within(details).getByText('Address')).toBeTruthy();
+        expect(within(details).getByText('Version')).toBeTruthy();
+        expect(within(details).getByText('0.2.0')).toBeTruthy();
+        expect(within(details).getByText('abc1234 · stable')).toBeTruthy();
+        expect(within(details).getByText('Health')).toBeTruthy();
+        expect(within(details).getByText(/^Checked /)).toBeTruthy();
+      });
+    });
+
+    it('says "Can’t reach it" in place of a time when the Station does not answer', () => {
+      state.statusError = true;
+      renderOverview();
+      const details = screen.getByRole('region', { name: /^Details/ });
+      expect(within(details).getByText('Can’t reach it')).toBeTruthy();
+      expect(within(details).queryByText(/^Checked /)).toBeNull();
+    });
+
+    it('leaves the version out when the Station does not report one', async () => {
+      state.version = undefined;
+      renderOverview();
+      const details = screen.getByRole('region', { name: /^Details/ });
+      await Promise.resolve();
+      expect(within(details).queryByText('Version')).toBeNull();
+    });
+  });
+
+  it('on a phone is a section list grouped by scope, each row a way into its section with its description', () => {
+    renderOverview(true);
     const station = screen.getByRole('region', { name: /^This Station/ });
     const device = screen.getByRole('region', { name: /^On this device/ });
     expect(
@@ -164,5 +287,15 @@ describe('the Station page overview', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/station/saved']);
+    expect(within(station).getByText('2 with access')).toBeTruthy();
+    expect(
+      within(station).getByText(
+        'A person’s role caps what their devices can do.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(station).getByText('A separate consent from opening a Station.'),
+    ).toBeTruthy();
+    expect(within(device).getByText('3 saved on this device.')).toBeTruthy();
   });
 });

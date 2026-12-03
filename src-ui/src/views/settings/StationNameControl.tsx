@@ -3,9 +3,9 @@ import {
   useConfigQuery,
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
-import { Field } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { isManagedLock, ManagedSettingBadge } from './SettingRowStatus';
@@ -38,10 +38,9 @@ export function StationNameControl({
   const queryClient = useQueryClient();
   const managed = useConfigProvenanceQuery().data?.stationName;
   const [draft, setDraft] = useState<string>();
-  const input = useRef<HTMLInputElement>(null);
   // Opened by Rename: the person starts typing without finding the field.
   useEffect(() => {
-    if (autoFocus) input.current?.focus();
+    if (autoFocus) document.getElementById('station-name')?.focus();
   }, [autoFocus]);
   const value = draft ?? currentName;
   const trimmed = value.trim();
@@ -73,13 +72,12 @@ export function StationNameControl({
         htmlFor="station-name"
         hint="Every device sees this name for this Station. Only this Station’s local operator can change it."
       >
-        <input
+        <Input
           id="station-name"
           type="text"
           value={value}
           maxLength={STATION_NAME_MAX_LENGTH}
-          ref={input}
-          aria-invalid={draft !== undefined && invalid}
+          invalid={draft !== undefined && invalid}
           disabled={config.isError || update.isPending || locked}
           onChange={(event) => setDraft(event.target.value)}
         />

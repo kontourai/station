@@ -36,8 +36,6 @@ import {
   SecretOnce,
   sameScope,
 } from './PersonalTokens';
-import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
 import './PeopleSection.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -95,36 +93,20 @@ function matchesFilter(person: StationPerson, needle: string): boolean {
 }
 
 /**
- * People's frame: Settings' section card, or, on the Station page (`embedded`),
- * the page's own column under the page's heading.
+ * People's frame: the Station page's own column under the page's heading.
+ * (People left Settings: it is a Station page section.)
  */
-function PeopleFrame({
-  embedded,
-  children,
-}: {
-  embedded: boolean;
-  children: ReactNode;
-}) {
-  if (embedded)
-    return (
-      <div id="section-people" tabIndex={-1} className="station-people">
-        {children}
-      </div>
-    );
+function PeopleFrame({ children }: { children: ReactNode }) {
   return (
-    <SettingsSection icon="◐" title="People" id="section-people">
+    <div id="section-people" tabIndex={-1} className="station-people">
       {children}
-    </SettingsSection>
+    </div>
   );
 }
 
-export function PeopleReadRefusal({
-  embedded = false,
-}: {
-  embedded?: boolean;
-}) {
+function PeopleReadRefusal() {
   return (
-    <PeopleFrame embedded={embedded}>
+    <PeopleFrame>
       <Empty
         variant="compact"
         label="Ask the Station operator to review who can connect."
@@ -135,10 +117,8 @@ export function PeopleReadRefusal({
 
 export function PeopleSection({
   showReadRefusal = false,
-  embedded = false,
 }: {
   showReadRefusal?: boolean;
-  embedded?: boolean;
 } = {}) {
   useDecisionSurface('people-roles');
   const people = useStationPeopleQuery();
@@ -187,7 +167,7 @@ export function PeopleSection({
     return showReadRefusal &&
       people.error instanceof StationAccessError &&
       people.error.status === 403 ? (
-      <PeopleReadRefusal embedded={embedded} />
+      <PeopleReadRefusal />
     ) : null;
   // The heading is a claim that the caller administers people; it waits for
   // the server's answer rather than appearing and being taken back.
@@ -218,13 +198,9 @@ export function PeopleSection({
   }
 
   return (
-    <PeopleFrame embedded={embedded}>
-      <div {...settingsRow('people')} tabIndex={-1} className="people">
+    <PeopleFrame>
+      <div tabIndex={-1} className="people">
         <div className="people__intro">
-          <p>
-            A person’s group caps what every device tied to them may do, and
-            their access tokens never exceed it. The operator is never capped.
-          </p>
           <details className="people__groups-help">
             <summary>What each group allows</summary>
             <dl>

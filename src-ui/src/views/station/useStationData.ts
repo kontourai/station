@@ -37,7 +37,9 @@ export function useStationCounts() {
   const pending = usePendingDeviceRequests();
   return {
     devices: devices.data ? devicesWithAccess(devices.data).length : null,
-    pending: pending.length,
+    // Only the requests this viewer can decide: the Station withholds the
+    // rest, and the page lists none of them.
+    pending: pending.filter((request) => request.viewerCanDecide).length,
     people: people.data ? people.data.length : null,
     otherStations: peers.data ? peers.data.length : null,
     saved: connections.length,

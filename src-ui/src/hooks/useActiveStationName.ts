@@ -68,8 +68,26 @@ export function useCachedStationStatus(): CachedStationStatus | undefined {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-/** The active saved Station's display name, or `undefined` without one. */
-export function useActiveStationName(): string | undefined {
+/**
+ * The name the Station reports for itself (its operator's, else its
+ * computer's): the one name every device sees. `undefined` until it answers.
+ */
+function reportedStationName(
+  status: CachedStationStatus | undefined,
+): string | undefined {
+  const presentation = status?.devicePresentation;
+  const name =
+    presentation?.stationName?.trim() || presentation?.hostName?.trim();
+  // `resolveHostName` answers "the host" when the machine reports no name.
+  return name && name !== 'the host' ? name : undefined;
+}
+
+/**
+ * What THIS device calls the active saved Station: the label it saved, with
+ * the seeded "Default" and a generated local name read as the Station's own.
+ * It is a browser-local label, and it stays on the browser-local entry.
+ */
+function useActiveSavedLabel(): string | undefined {
   const { activeConnection } = useConnections();
   const status = useCachedStationStatus();
   const generatedLocalName =
@@ -93,10 +111,23 @@ export function useActiveStationName(): string | undefined {
 }
 
 /**
+ * The name of the Station this device is using now: the name that Station
+ * reports for itself, whether it is a remote one, this computer's own or the
+ * origin a browser was served from. A label this browser saved for the entry
+ * never replaces it; the label is only what the entry reads until the Station
+ * has answered, and what every other saved entry is called.
+ */
+export function useActiveStationName(): string | undefined {
+  const reported = reportedStationName(useCachedStationStatus());
+  const saved = useActiveSavedLabel();
+  return reported ?? saved;
+}
+
+/**
  * The name the active Station's operator gave it, else its computer's name:
- * what the Station page titles itself and what Rename starts from. Unlike
- * {@link useActiveStationName} it ignores this device's own label for the
- * saved entry, so it is the name every device sees.
+ * what the Station page titles itself and what Rename starts from. It never
+ * falls back to this device's own label for the saved entry, so it is the
+ * name every device sees or nothing.
  */
 export function useThisStationName(): string | undefined {
   const presentation = useCachedStationStatus()?.devicePresentation;
@@ -104,16 +135,17 @@ export function useThisStationName(): string | undefined {
 }
 
 /**
- * The name the Stations lists show for a saved Station: the active Station's
- * own name where the stored label is the seeded "Default", so the chip, the
- * Station page and the manager all say one name. Every other entry shows the
- * name this device saved it under.
+ * The name the Stations lists show for a saved Station: this device's own
+ * label for each entry. Only the seeded "Default" (or a generated local name)
+ * of the active entry reads as the Station's own name, so the chip, the
+ * Station page and the manager say one name; a name this browser gave an
+ * entry stays that entry's label.
  */
 export function useConnectionLabel(): (
   connection: SavedConnection,
 ) => string | undefined {
   const { activeConnection } = useConnections();
-  const activeName = useActiveStationName();
+  const activeName = useActiveSavedLabel();
   const activeId = activeConnection?.id;
   return useCallback(
     (connection: SavedConnection) =>

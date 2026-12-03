@@ -2,6 +2,7 @@ import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 
 /**
  * A refusal this module words itself (a confirmation that was denied,
@@ -70,17 +71,12 @@ export function useDeviceAdmin() {
         );
       // The confirmation page must be the Station's own HTTPS consent origin,
       // never another host: this link is where a passkey is presented.
-      const url = new URL(reviewUrl);
-      const base = new URL(apiBase);
-      if (
-        url.protocol !== 'https:' ||
-        url.origin === base.origin ||
-        url.hostname !== base.hostname
-      )
+      const reviewHref = consentReviewUrl(apiBase, reviewUrl);
+      if (!reviewHref)
         throw new DeviceAdminError(
           'The Station sent an invalid confirmation address.',
         );
-      setReview({ reviewUrl: url.href });
+      setReview({ reviewUrl: reviewHref });
       try {
         for (;;) {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));

@@ -22,8 +22,6 @@ export type SettingsSectionId =
   | 'browser-devices'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
-  // #3557: people with devices tied to them, their Station group and tokens.
-  | 'people'
   | 'host-runtime'
   | 'sources'
   | 'telemetry'
@@ -88,6 +86,12 @@ export interface SettingsCatalogEntry {
     | 'developer'
     | 'experimental-trust'
     | 'experimental-station-routes';
+  /**
+   * Also shown only with Developer tools on, whatever `conditional` says. For
+   * a target that needs two facts at once (the operator, and the developer
+   * switch), which one `conditional` cannot say.
+   */
+  requiresDeveloperTools?: true;
 }
 
 /**
@@ -131,9 +135,6 @@ export const SETTINGS_SECTIONS = [
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
   { id: 'device-hosts', title: 'Device hosts', group: 'this-station' },
-  // #3557: operator-only, like device hosts: the groups and every person's
-  // tokens live on this Station, and only its operator changes them.
-  { id: 'people', title: 'People', group: 'this-station' },
   { id: 'host-runtime', title: 'Host options', group: 'this-station' },
   // #2182: where this Station gets agents, skills, plugins and layouts from.
   { id: 'sources', title: 'Sources', group: 'this-station' },
@@ -424,17 +425,12 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-hosts',
     title: 'Device hosts',
     section: 'device-hosts',
-    // SSH is hidden for the first release: shown only with Developer tools on.
-    // The routes behind it still refuse anyone but the operator.
-    conditional: 'developer',
-    keywords: ['ssh remote simulator emulator'],
-  },
-  {
-    id: 'people',
-    title: 'People',
-    section: 'people',
-    keywords: ['groups admin member tokens access people personal'],
+    // The operator's own tool, and hidden for the first release: shown only to
+    // the operator and only with Developer tools on. The routes behind it
+    // still refuse anyone else.
     conditional: 'operator',
+    requiresDeveloperTools: true,
+    keywords: ['ssh remote simulator emulator'],
   },
   {
     id: 'host-runtime',
@@ -985,9 +981,19 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['featureSettings'],
   },
   {
-    id: 'mobile-pairing',
-    title: 'Device pairing',
+    // Devices with access, people and other Stations moved to the Station page;
+    // this row is the way there, and what a search for any of them finds.
+    id: 'station-page',
+    title: 'Station',
     section: 'pairing',
+    keywords: [
+      'people',
+      'pairing',
+      'pair device',
+      'devices',
+      'connect a device',
+      'other stations',
+    ],
     // #3557: a person's own access tokens render in this section.
     searchKeywords: ['access tokens', 'personal access tokens'],
     configKeys: [],
@@ -1115,7 +1121,6 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
-  'mobile-pairing': 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
   'about-you': 'station',
@@ -1311,7 +1316,7 @@ export function matchingSettingsRows(
   if (!needle) return [];
   return SETTINGS_CATALOG.filter((entry) => {
     if (
-      entry.conditional === 'developer' &&
+      (entry.conditional === 'developer' || entry.requiresDeveloperTools) &&
       options.developerToolsEnabled !== true
     )
       return false;
@@ -1378,7 +1383,7 @@ export function settingsPaletteCommands(options: {
   // that finds nothing. A cosmetic no-op carrying no plugin data.
   return SETTINGS_CATALOG.filter(
     (entry) =>
-      (entry.conditional !== 'developer' ||
+      (!(entry.conditional === 'developer' || entry.requiresDeveloperTools) ||
         options.developerToolsEnabled === true) &&
       (entry.conditional !== 'experimental-trust' ||
         options.experimentalTrustEnabled === true) &&

@@ -486,12 +486,9 @@ test.describe('compatibility-aware reconnect', () => {
             // landing (the page eyebrow, when there is one), then the item.
             const openCustomizeItem = async (title: string) => {
               // Every page this walk starts an item from carries the eyebrow
-              // (Customize items) or is Computers, whose landing link is the
-              // way in; a missing eyebrow fails here rather than being
-              // papered over with a reload.
-              if (new URL(page.url()).pathname === '/connections/computers') {
-                await page.goto('/customize');
-              } else if (new URL(page.url()).pathname !== '/customize') {
+              // (Customize items); a missing eyebrow fails here rather than
+              // being papered over with a reload.
+              if (new URL(page.url()).pathname !== '/customize') {
                 await page
                   .locator('.page__label')
                   .getByRole('link', { name: 'Customize', exact: true })
@@ -502,13 +499,7 @@ test.describe('compatibility-aware reconnect', () => {
               );
               await page
                 .locator('.customize-landing')
-                .getByRole('link', {
-                  name:
-                    title === 'Computers'
-                      ? 'Computers'
-                      : new RegExp(`^${title}\\b`),
-                  exact: title === 'Computers',
-                })
+                .getByRole('link', { name: new RegExp(`^${title}\\b`) })
                 .tap();
             };
 
@@ -537,16 +528,10 @@ test.describe('compatibility-aware reconnect', () => {
                 add: 'Add knowledge source',
                 target: '/settings?view=knowledge',
               },
-              {
-                title: 'Computers',
-                path: '/connections/computers',
-                add: 'Add computer',
-              },
             ];
             for (const section of sections) {
               await test.step(section.title, async () => {
-                // Computers is not a Customize item: the landing links to it
-                // until the Station page exists. Same walk: up, then in.
+                // Same walk for each: up to the landing, then in.
                 await openCustomizeItem(section.title);
                 await expect(page).toHaveURL(
                   (url) => url.pathname === section.path,

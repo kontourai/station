@@ -17,8 +17,9 @@
 >
 > Connections is no longer a destination (first-release slice 1.2): **Engines, Providers,
 > Tools and Knowledge** are items on the Customize page, owned by `connection-sections.ts`,
-> and old `/connections` addresses open the matching item. Computers keeps
-> `/connections/computers` until the Station page replaces it. Resting states (such as a
+> and old `/connections` addresses open the matching item. Devices with access,
+> people and other Stations moved to the Station page (`/station`); Computers is no
+> longer listed, and `/connections/computers` still opens for the relay invites that name it. Resting states (such as a
 > saved, untested model connection or an engine the managed policy refuses) do not mark an
 > item. The earlier unified Providers overview and its delivery tables
 > below are historical interface direction. Model setup uses the Models detail pane;

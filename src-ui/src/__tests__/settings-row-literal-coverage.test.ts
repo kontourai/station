@@ -80,11 +80,8 @@ const DYNAMIC_ROW_RENDERERS: Readonly<
     reason:
       'The rows are per-preview and server-derived; the one catalog entry is the section anchor, written as a literal data-catalog-id rather than through settingsRow.',
   },
-  // `mobile-pairing` used to be exempt here for the same reason as the three
-  // below. #2182 gave pairing its own section, and a section with ONE row
-  // names that row's id at the mount instead of looping a table of them —
-  // so the exemption stopped being true and the guard said so. Removed
-  // rather than repointed.
+  // (`mobile-pairing` left the catalog: a phone's "Connect phone" is an
+  // action, not a setting, and pairing a device is on the Station page.)
   'voice-pill': {
     file: 'src-ui/src/views/settings/VoiceFeaturesSection.tsx',
     reason:

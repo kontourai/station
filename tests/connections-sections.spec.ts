@@ -118,8 +118,8 @@ const SECTIONS: ReadonlyArray<{
     addLabel: 'Add knowledge source',
     addPath: '/settings?view=knowledge',
   },
-  // Not a Customize item: devices move to the Station page, and until it
-  // exists this address keeps today's Computers screen.
+  // Not a Customize item and no longer listed anywhere: devices are on the
+  // Station page. The address still opens its screen (relay invites name it).
   {
     path: '/connections/computers',
     title: 'Computers',
@@ -422,17 +422,23 @@ test.describe('Customize page', () => {
     }
   });
 
-  test('Computers is reachable from the landing and from its old section address', async ({
+  test('the landing leads to the Station page, not Computers, which stays reachable at its own address', async ({
     page,
   }) => {
     await page.goto('/customize');
-    await page
-      .locator('.customize-landing')
-      .getByRole('link', { name: 'Computers', exact: true })
-      .click();
-    await expect(page).toHaveURL(
-      (url) => url.pathname === '/connections/computers',
-    );
+    const landing = page.locator('.customize-landing');
+    await expect(
+      landing.getByRole('link', { name: 'Computers', exact: true }),
+    ).toHaveCount(0);
+    await landing.getByRole('link', { name: 'Station', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/station');
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Station' })
+        .getByRole('link', { name: /^Devices with access\b/ }),
+    ).toBeVisible();
+    // The old addresses still open the screen the relay invites name.
+    await page.goto('/connections/computers');
     await expect(
       page.getByRole('heading', { name: 'Computers', level: 1, exact: true }),
     ).toBeVisible();

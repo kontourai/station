@@ -1,6 +1,9 @@
 import {
+  CONNECTION_ROUTE_LABELS,
+  connectionRouteKind,
   describeDeviceActivity,
   describeDeviceScope,
+  type SavedConnection,
   useConnections,
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
@@ -8,9 +11,9 @@ import {
   useConfigQuery,
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { InlineLink } from '../../components/InlineLink';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -19,31 +22,83 @@ import { Tag } from '../../components/Tag';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { probeStation } from '../../lib/stationSwitcher';
+import { relativeTimeAgo } from '../../utils/relativeTime';
 import { StationNameControl } from '../settings/StationNameControl';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { stationSectionCount } from './StationNav';
 import { STATION_SECTIONS, stationSectionPath } from './station-sections';
 import { useDevicesWithAccess, useStationCounts } from './useStationData';
+import { useThisDeviceId } from './useThisDevice';
 
 /** The few devices the overview lists before pointing at the full table. */
 const OVERVIEW_DEVICE_LIMIT = 3;
 
-function DeviceSummaryRow({ device }: { device: PairedDevice }) {
+/** How the Station you are using is reached, in a few words. */
+function reachSentence(connection: SavedConnection | null | undefined): string {
+  if (!connection) return '';
+  const endpoint =
+    connection.endpoints.find(
+      (candidate) => candidate.id === connection.selectedEndpointId,
+    ) ?? connection.endpoints[0];
+  const kind = connectionRouteKind(
+    endpoint ?? { url: connection.url, kind: 'manual' },
+  );
+  switch (kind) {
+    case 'local':
+      return 'Reached on this computer.';
+    case 'tailscale':
+    case 'tailscale-https':
+      return 'Reached over Tailscale.';
+    case 'lan':
+      return 'Reached on your local network.';
+    default: {
+      try {
+        return `Reached at ${new URL(connection.url).host}.`;
+      } catch {
+        return `Reached over ${CONNECTION_ROUTE_LABELS[kind]}.`;
+      }
+    }
+  }
+}
+
+function DeviceSummaryRow({
+  device,
+  thisDevice,
+}: {
+  device: PairedDevice;
+  thisDevice: boolean;
+}) {
   const activity = describeDeviceActivity(device, Date.now());
   return (
     <PageRow
       label={device.name}
-      description={`${activity.lastUsedLabel} · ${describeDeviceScope(device.scope)}`}
-      control={
-        <InlineLink
-          to={stationSectionPath('devices')}
-          label={`Manage ${device.name}`}
-        >
-          Manage
-        </InlineLink>
-      }
+      tag={thisDevice ? <Tag>This device</Tag> : undefined}
+      description={`${activity.lastUsedLabel} · ${describeDeviceScope(device.effectiveScope ?? device.scope)}`}
+      to={stationSectionPath('devices')}
     />
   );
+}
+
+/** What each section row says under its name, the same on a phone and beside it. */
+function sectionDescription(
+  counts: ReturnType<typeof useStationCounts>,
+  section: (typeof STATION_SECTIONS)[number]['id'],
+): string | undefined {
+  switch (section) {
+    case 'devices':
+      return counts.devices === null
+        ? 'Connect a phone or computer, and it appears here once you approve it.'
+        : `${counts.devices} with access`;
+    case 'people':
+      return 'A person’s role caps what their devices can do.';
+    case 'stations':
+      return 'A separate consent from opening a Station.';
+    case 'saved':
+      return `${counts.saved} saved on this device.`;
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -55,16 +110,25 @@ function DeviceSummaryRow({ device }: { device: PairedDevice }) {
  */
 export function StationOverview({ phone }: { phone: boolean }) {
   const name = useThisStationName() ?? 'This Station';
-  const { activeConnection, connections } = useConnections();
+  const { activeConnection } = useConnections();
   const { apiBase } = useApiBase();
   const status = useSystemStatusForApiBaseQuery(apiBase);
   const config = useConfigQuery();
   const counts = useStationCounts();
   const { devices } = useDevicesWithAccess();
+  const thisDeviceId = useThisDeviceId();
   const [renaming, setRenaming] = useState(false);
   // Rename needs a saved name and an operator's write; a device that cannot
   // read the Station's settings has no Rename to offer.
   const canRename = config.isSuccess;
+  const address = activeConnection?.url ?? apiBase;
+  const handshake = useQuery({
+    queryKey: ['station-handshake-version', address],
+    queryFn: () => probeStation(address),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const version = handshake.data?.serverVersion;
   const build = status.data?.build;
   return (
     <div className="station-overview">
@@ -72,13 +136,12 @@ export function StationOverview({ phone }: { phone: boolean }) {
         <p className="station-identity__line">
           <StatusPill tone={status.isError ? 'negative' : 'positive'}>
             {status.isError ? 'Can’t connect' : 'Connected'}
-          </StatusPill>
+          </StatusPill>{' '}
           <span className="station-identity__reach">
-            The Station you are using now.
-            {activeConnection ? ` Reached at ${activeConnection.url}.` : ''}
-          </span>
+            The Station you are using now. {reachSentence(activeConnection)}
+          </span>{' '}
           {canRename && !renaming ? (
-            <Button size="sm" variant="link" onClick={() => setRenaming(true)}>
+            <Button variant="link" onClick={() => setRenaming(true)}>
               Rename
             </Button>
           ) : null}
@@ -117,6 +180,7 @@ export function StationOverview({ phone }: { phone: boolean }) {
                       <PageRow
                         key={entry.id}
                         label={entry.label}
+                        description={sectionDescription(counts, entry.id)}
                         to={entry.path}
                         tag={count === null ? undefined : <Tag>{count}</Tag>}
                       />
@@ -138,7 +202,11 @@ export function StationOverview({ phone }: { phone: boolean }) {
                 {devices && devices.length > 0 ? (
                   <>
                     {devices.slice(0, OVERVIEW_DEVICE_LIMIT).map((device) => (
-                      <DeviceSummaryRow key={device.id} device={device} />
+                      <DeviceSummaryRow
+                        key={device.id}
+                        device={device}
+                        thisDevice={device.id === thisDeviceId}
+                      />
                     ))}
                     {devices.length > OVERVIEW_DEVICE_LIMIT ? (
                       <PageRow
@@ -156,7 +224,7 @@ export function StationOverview({ phone }: { phone: boolean }) {
                 )}
                 <PageRow
                   label="People"
-                  description="A person’s role caps what their devices can do."
+                  description={sectionDescription(counts, 'people')}
                   to={stationSectionPath('people')}
                   tag={
                     counts.people === null ? undefined : (
@@ -166,7 +234,7 @@ export function StationOverview({ phone }: { phone: boolean }) {
                 />
                 <PageRow
                   label="Other Stations"
-                  description="A separate consent from opening a Station."
+                  description={sectionDescription(counts, 'stations')}
                   to={stationSectionPath('stations')}
                   tag={
                     counts.otherStations === null ? undefined : (
@@ -185,17 +253,17 @@ export function StationOverview({ phone }: { phone: boolean }) {
               <PageGroupList>
                 <PageRow
                   label="Stations you can open"
-                  description={`${connections.length} saved. Forgetting one removes it from this device only.`}
+                  description={`${counts.saved} saved. Forgetting one removes it from this device only.`}
                   to={stationSectionPath('saved')}
                 />
               </PageGroupList>
             </PageGroup>
             <PageGroup label="Details">
               <PageGroupList>
-                <PageRow
-                  label="Address"
-                  description={activeConnection?.url ?? apiBase}
-                />
+                <PageRow label="Address" description={<code>{address}</code>} />
+                {version ? (
+                  <PageRow label="Version" description={version} />
+                ) : null}
                 {build?.shortSha ? (
                   <PageRow
                     label="Build"
@@ -204,6 +272,20 @@ export function StationOverview({ phone }: { phone: boolean }) {
                       .join(' · ')}
                   />
                 ) : null}
+                <PageRow
+                  label="Health"
+                  description={
+                    status.isError ? (
+                      <span className="station-details__bad">
+                        Can’t reach it
+                      </span>
+                    ) : status.dataUpdatedAt ? (
+                      `Checked ${relativeTimeAgo(status.dataUpdatedAt, Date.now())}`
+                    ) : (
+                      'Checking…'
+                    )
+                  }
+                />
               </PageGroupList>
             </PageGroup>
           </div>

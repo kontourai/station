@@ -3,6 +3,7 @@ import { lazy, type ReactNode, Suspense } from 'react';
 import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
 import type { PendingPairingExchange } from '../core/devicePairing';
 import type { SavedConnection } from '../core/types';
+import type { OpenStationChoices } from './connection-manager-modal/OpenStationForm';
 import type {
   ConnectionManagerActiveHealth,
   ConnectionManagerPanel,
@@ -199,6 +200,15 @@ export type ConnectionManagerPageProps = Omit<
   ConnectionManagerModalProps,
   'isOpen' | 'onClose' | 'initialPanel'
 > & {
+  /**
+   * Offer the form's second choice (let the Station this page belongs to send
+   * work to the new one). The host owns the steps that follow: it receives the
+   * address and both choices.
+   */
+  peerSetup?: {
+    controllerName: string;
+    onSetUp: (choices: OpenStationChoices) => void;
+  };
   /**
    * The focused steps that need the dialog's approval hand-off (a code, a QR
    * scan, an access request, nearby discovery, pairing a device) open there.

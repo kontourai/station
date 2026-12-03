@@ -5,11 +5,11 @@ import {
   describeDeviceActivity,
   describeDeviceScope,
   type ScopeBaseChoice,
-  scopeChoiceTokens,
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_PRESETS,
+  PAIRING_SCOPES,
   type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
@@ -18,19 +18,21 @@ import {
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { useStationPeopleQuery } from '@kontourai/station-sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ConfirmWithPasskey } from './ConfirmWithPasskey';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { useDevicesWithAccess } from './useStationData';
+import { useThisDeviceId } from './useThisDevice';
 
 /** The four choices the editor offers; the labels and meanings are the Station's. */
 const ACCESS_OPTIONS: ReadonlyArray<{
@@ -61,7 +63,7 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   },
 ];
 
-/** The person's own words for a device's holder: "You", or their name. */
+/** The person a device is tied to, when the Station says so. */
 function holderOf(
   device: PairedDevice,
   people: readonly StationPerson[] | undefined,
@@ -71,14 +73,83 @@ function holderOf(
   );
 }
 
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/** "Connected today", "Connected yesterday" or "Connected Nov 18" (+ year). */
+function connectedLabel(device: PairedDevice, now: number): string {
+  const at = new Date(device.issuedAt ?? device.createdAt);
+  const today = new Date(now);
+  const startOf = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((startOf(today) - startOf(at)) / 86_400_000);
+  if (days === 0) return 'Connected today';
+  if (days === 1) return 'Connected yesterday';
+  const day = `${MONTHS[at.getMonth()]} ${at.getDate()}`;
+  return at.getFullYear() === today.getFullYear()
+    ? `Connected ${day}`
+    : `Connected ${day}, ${at.getFullYear()}`;
+}
+
+/**
+ * The scope an edit of the base level writes. The editor owns the base choice
+ * (what a device may drive); everything else the device holds is outside it,
+ * and an edit never removes what it did not show: home control, device
+ * administration, the default grant's `access:manage` and the rest are kept.
+ */
+function scopeAfterEdit(
+  held: readonly PairingScope[],
+  choice: ScopeBaseChoice | null,
+): PairingScope[] {
+  if (choice === null) return [...held];
+  // Participating in shared Projects is exactly read and operate, by its own
+  // definition: it is the one choice that replaces what the device holds.
+  if (choice === COLLABORATOR_MANAGEMENT_CHOICE)
+    return [...PAIRING_SCOPE_PRESETS.delegation];
+  const base: readonly PairingScope[] = PAIRING_SCOPE_PRESETS[choice];
+  return PAIRING_SCOPES.filter(
+    (token) => base.includes(token) || unseenTokens(held).includes(token),
+  );
+}
+
+/** What a device holds beyond the base level the editor chooses. */
+function unseenTokens(held: readonly PairingScope[]): PairingScope[] {
+  const owned: readonly PairingScope[] = PAIRING_SCOPE_PRESETS.standard;
+  return held.filter((token) => !owned.includes(token));
+}
+
+function sameTokens(
+  a: readonly PairingScope[],
+  b: readonly PairingScope[],
+): boolean {
+  return a.length === b.length && a.every((token) => b.includes(token));
+}
+
 function AccessEditor({
   device,
+  capNote,
   busy,
+  error,
   onSave,
   onRemove,
 }: {
   device: PairedDevice;
+  /** The person's role capping this device, when it does. */
+  capNote: string | null;
   busy: boolean;
+  error: string | null;
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRemove: () => void;
 }) {
@@ -87,25 +158,20 @@ function AccessEditor({
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
     closestBasePreset(device.scope),
   );
-  // Whatever else the device was granted (home control, device
-  // administration and the rest) is kept: this editor chooses the base level,
-  // and removing a permission it does not show would be a silent change.
-  const kept = useMemo(
-    () =>
-      new Set(
-        (parsePairingScope(device.scope) ?? []).filter(
-          (token) =>
-            !PAIRING_SCOPE_PRESETS.standard.includes(
-              token as (typeof PAIRING_SCOPE_PRESETS.standard)[number],
-            ),
-        ),
-      ),
-    [device.scope],
-  );
-  const tokens =
-    choice === null ? [] : scopeChoiceTokens(choice, new Set(kept));
+  const held = parsePairingScope(openedScope) ?? [];
+  const tokens = scopeAfterEdit(held, choice);
+  const unchanged = sameTokens(tokens, held);
+  const replacesOthers =
+    choice === COLLABORATOR_MANAGEMENT_CHOICE && unseenTokens(held).length > 0;
   return (
     <div className="station-access-editor">
+      {capNote ? <p className="station-devices__note">{capNote}</p> : null}
+      {replacesOthers ? (
+        <p className="station-devices__note">
+          Participating in shared Projects is exactly read and operate. It
+          removes the other permissions this browser holds.
+        </p>
+      ) : null}
       <fieldset
         className="station-access-editor__options"
         disabled={busy}
@@ -114,17 +180,16 @@ function AccessEditor({
         {ACCESS_OPTIONS.map((option) => {
           const needsAccount =
             option.choice === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound;
-          const disabled = needsAccount;
           return (
             <label
               key={option.choice}
-              className={`station-access-option${disabled ? ' station-access-option--disabled' : ''}`}
+              className={`station-access-option${needsAccount ? ' station-access-option--disabled' : ''}`}
             >
               <input
                 type="radio"
                 name={`access-${device.id}`}
                 checked={choice === option.choice}
-                disabled={disabled}
+                disabled={needsAccount}
                 onChange={() => setChoice(option.choice)}
               />
               <span>
@@ -139,14 +204,24 @@ function AccessEditor({
           );
         })}
       </fieldset>
+      {error ? (
+        <p role="alert" className="station-devices__error">
+          {error}
+        </p>
+      ) : null}
       <div className="station-access-editor__actions">
-        <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
+        <Button
+          size="sm"
+          variant="danger-outline"
+          disabled={busy}
+          onClick={onRemove}
+        >
           Remove device
         </Button>
         <Button
           size="sm"
           variant="primary"
-          disabled={busy || tokens.length === 0}
+          disabled={busy || unchanged}
           onClick={() => onSave(tokens, openedScope)}
         >
           Save access
@@ -157,11 +232,21 @@ function AccessEditor({
 }
 
 /** What a refused or failed change says, by what the Station answered. */
-function changeFailure(status: number, deviceName: string, what: string) {
-  if (status === 401) return `Sign in as operator to ${what} with a passkey.`;
+function changeFailure(
+  status: number,
+  code: string | undefined,
+  deviceName: string,
+  attempted: string,
+  rename: string,
+) {
+  if (status === 401) return 'Sign in again to change device access.';
   if (status === 403)
-    return `Changing ${what === 'remove this device' ? 'devices' : 'device access'} needs Manage device access and a principal this Station’s account policy allows. Only the Station operator can grant that.`;
+    return 'Only the Station’s operator, or a device allowed to manage device access, can change this.';
   if (status === 404) return `“${deviceName}” is no longer on this Station.`;
+  if (code === 'device_name_taken')
+    return `Another device is already called “${rename}”. Choose a different name.`;
+  if (code === 'invalid_request' && attempted === 'rename')
+    return 'A device name needs 1 to 64 characters, with no hidden characters.';
   if (status === 409)
     return `“${deviceName}” was changed somewhere else while this was open. Nothing was applied; reopen it to see its current access.`;
   return `This Station refused the change (HTTP ${status}). “${deviceName}” keeps its current access.`;
@@ -174,81 +259,143 @@ function changeFailure(status: number, deviceName: string, what: string) {
 function DeviceEntry({
   device,
   person,
+  showPerson,
   now,
   mobile,
+  columns,
+  thisDevice,
   editing,
+  renaming,
   busy,
+  problem,
   onToggleEdit,
+  onStartRename,
+  onCancelRename,
   onSave,
   onRename,
   onRemove,
 }: {
   device: PairedDevice;
   person: StationPerson | undefined;
+  /** Whether the Station let this device read People at all. */
+  showPerson: boolean;
   now: number;
   mobile: boolean;
+  columns: number;
+  thisDevice: boolean;
   editing: boolean;
+  renaming: boolean;
   busy: boolean;
+  problem: string | null;
   onToggleEdit: () => void;
+  onStartRename: () => void;
+  onCancelRename: () => void;
   onSave: (scope: PairingScope[], expectedScope: string) => void;
-  onRename: (name: string) => Promise<boolean | undefined | void>;
+  onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
 }) {
   const activity = describeDeviceActivity(device, now);
   const lastUsed = activity.lastUsedLabel.replace(/^Last used /, '');
-  const effective = person?.devices.find(
-    (tied) => tied.id === device.id,
-  )?.effectiveScope;
-  const capNote =
-    person && effective !== undefined && effective !== device.scope
-      ? `${person.displayName}’s ${STATION_GROUP_LABELS[person.group].label} role caps this device to ${describeDeviceScope(effective)}.`
-      : null;
+  // What the device may use now, from the Station's own answer: its granted
+  // scope capped by its person's role. The granted scope stays what an edit is
+  // checked against.
+  const effective =
+    device.effectiveScope ??
+    person?.devices.find((tied) => tied.id === device.id)?.effectiveScope;
+  // Held below what it was granted: what it may use is a strict part of it.
+  const grantedTokens = parsePairingScope(device.scope) ?? [];
+  const effectiveTokens = parsePairingScope(effective ?? '') ?? [];
+  const capped =
+    effective !== undefined &&
+    effectiveTokens.length < grantedTokens.length &&
+    effectiveTokens.every((token) => grantedTokens.includes(token));
+  const capNote = capped
+    ? `${
+        person
+          ? `${person.displayName}’s ${STATION_GROUP_LABELS[person.group].label} role`
+          : 'A person’s role'
+      } caps this device to ${describeDeviceScope(effective)}. It was granted ${describeDeviceScope(device.scope)}.`
+    : null;
+  const nameProblem = renaming ? problem : null;
+  const editorProblem = !renaming && editing ? problem : null;
+  const rowProblem = !renaming && !editing ? problem : null;
   const nameCell = (
     <DeviceName
       device={device}
-      pairedLabel={activity.pairedLabel}
+      connectedLabel={connectedLabel(device, now)}
+      thisDevice={thisDevice}
       busy={busy}
+      renaming={renaming}
+      error={nameProblem}
+      onStartRename={onStartRename}
+      onCancelRename={onCancelRename}
       onRename={onRename}
     />
   );
-  const accessButton = (
+  const accessText = describeDeviceScope(effective ?? device.scope);
+  const changeAccess = (
     <Button
       size="sm"
+      variant="ghost"
       aria-expanded={editing}
       aria-label={`Change access for ${device.name}`}
       disabled={busy}
       onClick={onToggleEdit}
     >
-      {describeDeviceScope(device.scope)}
+      Change access
     </Button>
   );
   const editor = editing ? (
     <AccessEditor
       device={device}
+      capNote={capNote}
       busy={busy}
+      error={editorProblem}
       onSave={onSave}
       onRemove={onRemove}
     />
+  ) : null;
+  const personCell = person ? (
+    person.displayName
+  ) : (
+    <span
+      className="station-devices__none"
+      role="img"
+      aria-label="No person linked"
+    >
+      —
+    </span>
+  );
+  const problemNote = rowProblem ? (
+    <p role="alert" className="station-devices__error">
+      {rowProblem}
+    </p>
   ) : null;
   if (mobile)
     return (
       <li className="station-device-card">
         {nameCell}
         <dl className="station-device-card__facts">
-          <div>
-            <dt>Person</dt>
-            <dd>{person?.displayName ?? 'You'}</dd>
-          </div>
+          {showPerson ? (
+            <div>
+              <dt>Person</dt>
+              <dd>{personCell}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Last used</dt>
             <dd>{lastUsed}</dd>
           </div>
           <div>
             <dt>Access</dt>
-            <dd>{accessButton}</dd>
+            <dd>{accessText}</dd>
           </div>
         </dl>
-        {capNote ? <p className="station-devices__note">{capNote}</p> : null}
+        {capNote && !editing ? (
+          <p className="station-devices__note">{capNote}</p>
+        ) : null}
+        {problemNote}
+        <div className="station-device-card__action">{changeAccess}</div>
         {editor}
       </li>
     );
@@ -256,18 +403,24 @@ function DeviceEntry({
     <>
       <tr>
         <td>{nameCell}</td>
-        <td>{person?.displayName ?? 'You'}</td>
+        {showPerson ? <td>{personCell}</td> : null}
         <td>{lastUsed}</td>
         <td>
-          {accessButton}
-          {capNote ? (
+          {accessText}
+          {capNote && !editing ? (
             <span className="station-devices__note">{capNote}</span>
           ) : null}
         </td>
+        <td className="station-devices__actions">{changeAccess}</td>
       </tr>
       {editor ? (
         <tr className="station-devices__editor-row">
-          <td colSpan={4}>{editor}</td>
+          <td colSpan={columns}>{editor}</td>
+        </tr>
+      ) : null}
+      {problemNote ? (
+        <tr className="station-devices__problem-row">
+          <td colSpan={columns}>{problemNote}</td>
         </tr>
       ) : null}
     </>
@@ -280,35 +433,62 @@ function DeviceEntry({
  * removing all go to the Station's existing routes with their existing
  * guards; an operator session confirms each one with a passkey
  * ("Confirm it's you"). People caps what a person's device may be given.
+ * A refusal or a cancelled confirmation shows beside the device it concerns.
  */
 export function StationDevices() {
   const isMobile = useIsMobile();
   const { query, devices } = useDevicesWithAccess();
   const people = useStationPeopleQuery();
   const admin = useDeviceAdmin();
+  const stationName = useThisStationName() ?? 'This Station';
+  const thisDeviceId = useThisDeviceId();
   const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<PairedDevice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Record<string, string>>({});
   const now = Date.now();
+  // The Person column exists only when the Station let this device read
+  // People: without it there is nobody to name, and a guess would be a claim.
+  const showPerson = people.data !== undefined;
+
+  const setProblem = (id: string, message: string | null) =>
+    setProblems((current) => {
+      const { [id]: _dropped, ...rest } = current;
+      return message === null ? rest : { ...rest, [id]: message };
+    });
 
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
-    what: string,
+    what: 'rename' | 'access' | 'remove',
+    attemptedName = '',
   ): Promise<boolean> {
-    setProblem(null);
+    setProblem(device.id, null);
     setBusy(device.id);
     try {
       const response = await work();
       if (!response.ok) {
-        setProblem(changeFailure(response.status, device.name, what));
+        const body: { error?: unknown } | null = await response
+          .json()
+          .catch(() => null);
+        setProblem(
+          device.id,
+          changeFailure(
+            response.status,
+            typeof body?.error === 'string' ? body.error : undefined,
+            device.name,
+            what,
+            attemptedName,
+          ),
+        );
         return false;
       }
       await admin.refresh();
       return true;
     } catch (error) {
       setProblem(
+        device.id,
         error instanceof DeviceAdminError
           ? error.message
           : describeStationFailure(error).body,
@@ -332,7 +512,7 @@ export function StationDevices() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ scope, expectedScope: expected }),
         }),
-      'change device access',
+      'access',
     ).then((done) => done && setEditing(null));
 
   const rename = (device: PairedDevice, name: string) =>
@@ -344,7 +524,8 @@ export function StationDevices() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name }),
         }),
-      'rename this device',
+      'rename',
+      name,
     );
 
   const remove = (device: PairedDevice) =>
@@ -354,12 +535,10 @@ export function StationDevices() {
         admin.request(`/api/pairing/devices/${device.id}`, {
           method: 'DELETE',
         }),
-      'remove this device',
+      'remove',
     ).then((done) => {
-      if (done) {
-        setConfirmRemove(null);
-        setEditing(null);
-      }
+      setConfirmRemove(null);
+      if (done) setEditing(null);
     });
 
   let body: React.ReactNode;
@@ -387,18 +566,33 @@ export function StationDevices() {
       />
     );
   else {
+    const columns = showPerson ? 5 : 4;
     const entries = devices.map((device) => (
       <DeviceEntry
         key={device.id}
         device={device}
         person={holderOf(device, people.data)}
+        showPerson={showPerson}
         now={now}
         mobile={isMobile}
+        columns={columns}
+        thisDevice={device.id === thisDeviceId}
         editing={editing === device.id}
+        renaming={renaming === device.id}
         busy={busy === device.id}
-        onToggleEdit={() =>
-          setEditing(editing === device.id ? null : device.id)
-        }
+        problem={problems[device.id] ?? null}
+        onToggleEdit={() => {
+          setProblem(device.id, null);
+          setEditing(editing === device.id ? null : device.id);
+        }}
+        onStartRename={() => {
+          setProblem(device.id, null);
+          setRenaming(device.id);
+        }}
+        onCancelRename={() => {
+          setProblem(device.id, null);
+          setRenaming(null);
+        }}
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
         onRemove={() => setConfirmRemove(device)}
@@ -411,9 +605,12 @@ export function StationDevices() {
         <thead>
           <tr>
             <th scope="col">Device</th>
-            <th scope="col">Person</th>
+            {showPerson ? <th scope="col">Person</th> : null}
             <th scope="col">Last used</th>
             <th scope="col">Access</th>
+            <th scope="col">
+              <span className="sr-only">Change access</span>
+            </th>
           </tr>
         </thead>
         <tbody>{entries}</tbody>
@@ -421,6 +618,8 @@ export function StationDevices() {
     );
   }
 
+  const removingThisDevice =
+    confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
     <div className="station-section">
       <PageCreateAction
@@ -436,17 +635,14 @@ export function StationDevices() {
           passkey.
         </p>
       ) : null}
-      {problem ? (
-        <p role="alert" className="station-devices__error">
-          {problem}
-        </p>
-      ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}
-        title="Remove this device?"
+        title={confirmRemove ? `Remove ${confirmRemove.name}?` : 'Remove?'}
         message={
           confirmRemove
-            ? `${confirmRemove.name} loses access to this Station immediately. It can connect again later.`
+            ? removingThisDevice
+              ? `This browser loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
+              : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
             : ''
         }
         confirmLabel="Remove"
@@ -455,24 +651,13 @@ export function StationDevices() {
         onConfirm={() => confirmRemove && void remove(confirmRemove)}
         onCancel={() => setConfirmRemove(null)}
       />
-      <Dialog
-        open={admin.review !== null}
-        title="Confirm it’s you"
-        closeLabel="Cancel confirmation"
-        onClose={admin.cancelReview}
-        footer={<Button onClick={admin.cancelReview}>Cancel</Button>}
-      >
-        <p>
-          Confirm with your passkey to finish. Nothing is applied until you do.
-        </p>
-        {admin.review ? (
-          <p>
-            <a href={admin.review.reviewUrl} target="_blank" rel="noreferrer">
-              Open the confirmation
-            </a>
-          </p>
-        ) : null}
-      </Dialog>
+      {admin.review ? (
+        <ConfirmWithPasskey
+          stationName={stationName}
+          reviewUrl={admin.review.reviewUrl}
+          onCancel={admin.cancelReview}
+        />
+      ) : null}
     </div>
   );
 }

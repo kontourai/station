@@ -6,10 +6,12 @@ An **Engine** is an agent app such as Codex or Claude Code that runs its own loo
 (`/customize`) under **Providers** and **Engines**, each with one clear readiness label and one
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
 its own; its old addresses open the matching Customize item. The **Station** page (`/station`) holds
-the devices with access, the people who use the Station and other Stations; it is opened from
-the Station menu at the top right and from the Customize landing. Computers has no entry any
-more (SSH computers and broker routes are hidden for the first release); its address,
-`/connections/computers`, still opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
+the devices with access, the people who use the Station, other Stations and the Stations this
+browser saved; it is opened from the Customize landing, from **Settings → Devices** and from the
+command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
+broker routes are hidden for the first release), but two screens still link to its address,
+`/connections/computers`: the Project page's relay sign-in prompt and an open remote chat. The
+address also opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
 which finds screens built for one job and manages the ones you added; Apps is not a Customize
 item.
 

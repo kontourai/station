@@ -89,6 +89,7 @@ import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -565,19 +566,8 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
         transaction?: { reviewUrl?: string };
       })
     | null;
-  const safeConsentUrl = (value: string | undefined) => {
-    try {
-      const url = new URL(value ?? '');
-      const app = new URL(apiBase);
-      return url.protocol === 'https:' &&
-        url.hostname === app.hostname &&
-        url.origin !== app.origin
-        ? url.href
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const safeConsentUrl = (value: string | undefined) =>
+    consentReviewUrl(apiBase, value);
   const signInUrl = safeConsentUrl(error?.signInUrl);
   const reviewUrl =
     error?.status === 202

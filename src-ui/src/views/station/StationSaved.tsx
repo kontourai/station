@@ -7,8 +7,12 @@ import { authenticatedFetch } from '@kontourai/station-sdk';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
 import { PairingEndpointSuggestions } from '../../components/PairingEndpointSuggestions';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { useConnectionLabel } from '../../hooks/useActiveStationName';
+import {
+  useConnectionLabel,
+  useThisStationName,
+} from '../../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -38,10 +42,33 @@ export function StationSaved() {
   });
   const remoteClientsLimit = useManagedRemoteClientsLimit();
   const connectionLabel = useConnectionLabel();
+  // Letting this Station send work to a Station being opened is a separate
+  // consent the Connect a Station dialog owns. It is offered only where this
+  // device can set it up: this Station is known, and this device reaches it.
+  const thisStation = useThisStationName();
+  const requestScope = useHostRequestAuthorityScope();
+  const peerSetup =
+    requestScope && thisStation
+      ? {
+          controllerName: thisStation,
+          onSetUp: (choices: {
+            address: string;
+            deviceSelected: boolean;
+            peerSelected: boolean;
+          }) =>
+            openConnectionsModal({
+              mode: 'connect-station',
+              address: choices.address,
+              deviceSelected: choices.deviceSelected,
+              peerSelected: choices.peerSelected,
+            }),
+        }
+      : undefined;
   return (
     <div className="station-section station-saved">
       <ConnectionManagerPage
         connectionLabel={connectionLabel}
+        peerSetup={peerSetup}
         checkHealth={checkServerHealthDetailed}
         activeHealth={
           activeConnection

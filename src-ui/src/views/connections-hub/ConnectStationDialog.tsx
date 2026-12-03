@@ -258,6 +258,18 @@ export function ConnectStationDialog({
         setDeviceSelected(false);
         setPeerSelected(true);
       }
+      // The choices as they were ticked where the address was typed. The
+      // gates above (a current Station, an invitation's own kind) still win.
+      if (intent.address !== undefined && input.address === intent.address) {
+        const isController =
+          controller.id &&
+          (controller.environmentId === result.environmentId ||
+            new URL(controller.apiBase).origin === result.apiBase);
+        if (intent.deviceSelected !== undefined && !isController)
+          setDeviceSelected(intent.deviceSelected);
+        if (intent.peerSelected !== undefined)
+          setPeerSelected(intent.peerSelected);
+      }
       setError(undefined);
       try {
         const saved = sessionStorage.getItem(reservationKey(result));
@@ -286,6 +298,9 @@ export function ConnectStationDialog({
       }
     },
   });
+  // Handed an address (the Station page's form), the dialog identifies it at
+  // once and opens at its consent step, instead of asking for it again.
+  const handedAddress = useRef(false);
   const identifyStation = (input: IdentifyStationInput) => {
     if (identificationInFlight.current) return;
     identificationInFlight.current = true;
@@ -365,6 +380,14 @@ export function ConnectStationDialog({
       },
     });
   };
+
+  useEffect(() => {
+    const handed = intent.address?.trim();
+    if (!isOpen || !handed || handedAddress.current) return;
+    handedAddress.current = true;
+    setAddress(handed);
+    identifyStation({ address: intent.address as string });
+  });
 
   const canContinue =
     !identify.isPending &&

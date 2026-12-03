@@ -93,10 +93,10 @@ On a phone: A full-height sheet.
 
 On a phone: A sticky "Request access" button.
 
-1. **The Stations this browser can open: switch, edit, make CLI default, forget, retry.** All are existing actions from the manager. _(layout; slice 2.1)_
+1. **The Stations this browser can open: switch, edit, make CLI default, forget, retry.** All are existing actions from the manager. Amended while building: the page uses the same saved-Station rows as the connect dialog, in one list, with Switch or Retry on each row and the other actions in its menu; the render's columns are not used. _(layout; slice 2.1)_
 2. **"Forgetting one removes it from this device; the Station itself is not changed."** This is today's copy, made prominent. _(copy; slice 2.1)_
 3. **"Find nearby".** This is the existing Nearby Stations, now a page action. _(layout; slice 2.1)_
-4. **"Open another Station" inline: address, name and two checkboxes, plus "Enter a code" and "Scan a QR code" steps.** The checkboxes are "Use X from this device" and "Let X send work to Y". It uses the existing two-checkbox dialog. _(layout; slice 2.1)_
+4. **"Open another Station" inline: address, name and two checkboxes, plus "Enter a code" and "Scan a QR code" steps.** The checkboxes are "Use X from this device" and "Let X send work to Y". It uses the existing two-checkbox dialog. Built as an inline form: the second consent hands off to the Connect a Station dialog at its consent step, which owns operator checks and the approval wait. _(layout; slice 2.1)_
 
 ### `station-21` Station menu on a phone
 

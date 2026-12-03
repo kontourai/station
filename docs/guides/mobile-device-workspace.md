@@ -33,8 +33,9 @@ Limits, refusal codes, the single-frame API and evidence live in the
    keeps the reason across restarts; a tool that is turned on but missing
    shows **Install**.
 
-To use another machine as a device host, add it under **Settings →
-Advanced → Device hosts**. See
+To use another machine as a device host, turn on **Developer tools**
+(Settings → Advanced), then add it under **Settings → Advanced → Device
+hosts**; the section is for the operator and is hidden otherwise. See
 [host setup details](../reference/browser-and-devices.md#configure-a-device-host).
 
 ## View, control and end a session

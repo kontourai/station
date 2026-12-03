@@ -1,5 +1,7 @@
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
+import { PageRow } from '../../components/PageRow';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -8,6 +10,7 @@ import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClient
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { STATION_PATH } from '../station/station-sections';
 import { SettingsToggle } from './feature-toggle';
 import { LanDiscoveryControl } from './LanDiscoveryControl';
 import { OwnAccessTokensPanel } from './OwnAccessTokensPanel';
@@ -33,27 +36,28 @@ export function PairingSection() {
       // #3557: the section's one action, compact on its header line. It
       // carries the catalog row, so a deep link lands on (and focuses) it.
       action={
-        <Button
-          {...settingsRow('mobile-pairing')}
-          // The catalog title ("Device pairing") is not this control's
-          // description; its name is its label.
-          title={undefined}
-          size="sm"
-          className="settings__header-action"
-          disabled={managedRefusal !== undefined}
-          aria-describedby={
-            managedRefusal ? 'pairing-managed-refusal' : undefined
-          }
-          onClick={() =>
-            openConnectionsModal({
-              mode: canInviteDevice ? 'pair-host' : 'pair-device',
-            })
-          }
-        >
-          {canInviteDevice ? '+ Pair device' : 'Connect phone'}
-        </Button>
+        canInviteDevice ? undefined : (
+          <Button
+            id="connect-phone"
+            size="sm"
+            className="settings__header-action"
+            onClick={() => openConnectionsModal({ mode: 'pair-device' })}
+          >
+            Connect phone
+          </Button>
+        )
       }
     >
+      {/* Devices, people and other Stations live on the Station page; this is
+          the way there. */}
+      <PageRow
+        {...settingsRow('station-page')}
+        label="Station"
+        description="Devices with access, people and other Stations are on the Station page."
+        control={
+          <InlineLink to={STATION_PATH}>Open the Station page</InlineLink>
+        }
+      />
       {canInviteDevice && !managedRefusal && <LanDiscoveryControl />}
       {isMobile && (
         <div {...settingsRow('open-last-station')} tabIndex={-1}>
@@ -91,11 +95,9 @@ export function PairingSection() {
           className="settings__section-note"
           id="pairing-managed-refusal"
         />
-      ) : (
+      ) : canInviteDevice ? null : (
         <p className="settings__section-note">
-          {canInviteDevice
-            ? 'Invite a phone or another device to the selected Station.'
-            : 'Scan a pairing code to connect this phone to another Station.'}
+          Scan a pairing code to connect this phone to another Station.
         </p>
       )}
       {/* #3557: a person's own tokens, beside the device they act from. It

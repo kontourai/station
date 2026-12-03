@@ -336,7 +336,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'text-to-speech': 'device',
   'message-context': 'temporary',
   'voice-pill': 'device',
-  'mobile-pairing': 'informational',
   'lan-discovery': 'station',
   'station-name': 'station',
   'station-routes': 'station',

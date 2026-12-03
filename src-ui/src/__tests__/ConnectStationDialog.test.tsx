@@ -165,14 +165,18 @@ const pending: PeerEnrollment = {
   status: 'pending',
   expiresAt: Date.now() + 60_000,
 };
-function mount(peerOnly = true, store?: ConnectionStore) {
+function mount(
+  peerOnly = true,
+  store?: ConnectionStore,
+  intent: Record<string, unknown> = {},
+) {
   if (store) wire.useConnections.mockImplementation(wire.actualUseConnections!);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const props = {
     isOpen: true,
-    intent: { peerOnly },
+    intent: { peerOnly, ...intent },
     onClose: vi.fn(),
     onReopen: vi.fn(),
     onApprovalPending: vi.fn(),
@@ -413,6 +417,35 @@ describe('Connect Station grant composition', () => {
     await screen.findByText(/Peer access approved/);
     expect(wire.start).toHaveBeenCalledOnce();
     expect(wire.select).not.toHaveBeenCalled();
+  });
+
+  test('opened with an address from the Station page, identifies it at once and stops at the consent step with both choices as ticked', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      deviceSelected: false,
+      peerSelected: true,
+    });
+    await screen.findByText('remote-station');
+    // It was not asked for again.
+    expect(screen.queryByLabelText('Station address')).toBeNull();
+    expect(wire.compatibility).toHaveBeenCalledOnce();
+    expect(wire.compatibility).toHaveBeenCalledWith(
+      'https://destination.test',
+      expect.any(AbortSignal),
+    );
+    const device = screen.getByLabelText(
+      'Use https://destination.test from this device',
+    ) as HTMLInputElement;
+    const peer = screen.getByLabelText(
+      'Let Kontour send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(device.checked).toBe(false);
+    expect(peer.checked).toBe(true);
+    // Nothing was requested on the person's behalf: the dialog's own step, and
+    // its own gate, come next.
+    expect(wire.start).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
   });
 
   test('without randomUUID, a lost start response retains one request reference across reopening and never issues another start automatically', async () => {

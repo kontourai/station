@@ -90,7 +90,6 @@ import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow'
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
-import { PeopleReadRefusal, PeopleSection } from './settings/PeopleSection';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
 import {
   buildProjectOverrideUpdate,
@@ -413,11 +412,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   );
   const sectionVisible = (section: string) =>
     visibleSections.has(section as never);
-  const peopleSelected = activeSection === 'people' && !searchQuery.trim();
-  const peopleDeniedByEntryGate =
-    peopleSelected &&
-    !sectionVisible('people') &&
-    isPluginVisibilityForbidden(pluginVisibilityDirectory.error);
   /** Whether the current view selects any section in this scope group. */
   const groupVisible = (group: SettingsNavGroup) =>
     SETTINGS_SECTIONS.some(
@@ -1203,7 +1197,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             )}
 
             {/* ── Station scope ── */}
-            {(groupVisible('this-station') || peopleDeniedByEntryGate) && (
+            {groupVisible('this-station') && (
               <section
                 aria-label="This Station settings"
                 className="settings__scope-group"
@@ -1257,10 +1251,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               plugin visibility); the panel itself is lazy-loaded. */}
                 {sectionVisible('device-hosts') && developerToolsEnabled && (
                   <DeviceHostsSection />
-                )}
-                {peopleDeniedByEntryGate && <PeopleReadRefusal />}
-                {sectionVisible('people') && (
-                  <PeopleSection showReadRefusal={peopleSelected} />
                 )}
                 {sectionVisible('host-runtime') && (
                   <EnvironmentStatus apiBase={currentApiBase}>

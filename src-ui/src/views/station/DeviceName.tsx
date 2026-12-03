@@ -1,6 +1,8 @@
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { Input } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { Tag } from '../../components/Tag';
 
 /** The longest device name the Station accepts. */
 const DEVICE_NAME_MAX_LENGTH = 64;
@@ -10,72 +12,112 @@ const DEVICE_NAME_MAX_LENGTH = 64;
  * names a device by its browser and system when it connects, and only its
  * operator (or a device allowed to manage access) can change that name; the
  * Station refuses a name another device already has.
+ *
+ * The draft stays open, as typed, until the Station accepts it: a refused
+ * name (taken, malformed, not allowed) says why under the field and keeps what
+ * was written.
  */
 export function DeviceName({
   device,
-  pairedLabel,
+  connectedLabel,
+  thisDevice,
   busy,
+  renaming,
+  error,
+  onStartRename,
+  onCancelRename,
   onRename,
 }: {
   device: PairedDevice;
-  pairedLabel: string;
+  connectedLabel: string;
+  /** This browser's own device: marked, so nobody removes it by mistake. */
+  thisDevice: boolean;
   busy: boolean;
-  onRename: (name: string) => Promise<boolean | undefined | void>;
+  renaming: boolean;
+  /** Why the last rename was not applied, shown under the field. */
+  error: string | null;
+  onStartRename: () => void;
+  onCancelRename: () => void;
+  /** Resolves true once the Station applied the name. */
+  onRename: (name: string) => Promise<boolean>;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  if (draft === null)
+  const [draft, setDraft] = useState(device.name);
+  if (!renaming)
     return (
       <div className="station-device-name">
         <span className="station-device-name__line">
           <strong>{device.name}</strong>
+          {thisDevice ? <Tag>This device</Tag> : null}
           <Button
             size="sm"
             variant="ghost"
             aria-label={`Rename ${device.name}`}
             disabled={busy}
-            onClick={() => setDraft(device.name)}
+            onClick={() => {
+              setDraft(device.name);
+              onStartRename();
+            }}
           >
             Rename
           </Button>
         </span>
-        <span className="station-device-name__meta">{pairedLabel}</span>
+        <span className="station-device-name__meta">{connectedLabel}</span>
       </div>
     );
   const trimmed = draft.trim();
+  const inputId = `device-name-${device.id}`;
   return (
     <form
       className="station-device-name station-device-name--editing"
       onSubmit={(event) => {
         event.preventDefault();
         if (trimmed === '' || busy) return;
-        if (trimmed === device.name) return setDraft(null);
-        void Promise.resolve(onRename(trimmed)).then(() => setDraft(null));
+        if (trimmed === device.name) return onCancelRename();
+        void onRename(trimmed).then((applied) => {
+          if (applied) onCancelRename();
+        });
       }}
     >
-      <input
-        type="text"
-        value={draft}
-        maxLength={DEVICE_NAME_MAX_LENGTH}
-        aria-label={`New name for ${device.name}`}
-        disabled={busy}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      <Button
-        type="submit"
-        size="sm"
-        variant="primary"
-        disabled={busy || trimmed === ''}
-      >
-        Save
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        disabled={busy}
-        onClick={() => setDraft(null)}
-      >
-        Cancel
-      </Button>
+      <label htmlFor={inputId} className="station-device-name__label">
+        New name for {device.name}
+      </label>
+      <div className="station-device-name__field">
+        <Input
+          id={inputId}
+          type="text"
+          value={draft}
+          maxLength={DEVICE_NAME_MAX_LENGTH}
+          invalid={error !== null}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="primary"
+          disabled={busy || trimmed === ''}
+        >
+          Save
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy}
+          onClick={onCancelRename}
+        >
+          Cancel
+        </Button>
+      </div>
+      {error ? (
+        <p
+          id={`${inputId}-error`}
+          role="alert"
+          className="station-devices__error"
+        >
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }

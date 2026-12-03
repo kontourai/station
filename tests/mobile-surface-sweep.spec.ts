@@ -42,6 +42,7 @@ const ROUTES: readonly string[] = [
   '/registry/agents',
   '/automations',
   '/settings',
+  '/station',
 ];
 
 /**
@@ -182,6 +183,31 @@ test.describe('Mobile surface sweep at 390x844', () => {
       });
       await assertNoHorizontalScroll(page, route);
     }
+  });
+
+  test('the Station page pushes to a section and Back returns to its overview', async ({
+    page,
+  }) => {
+    await page.goto('/station');
+    await expect(
+      page.getByRole('link', { name: /^Devices with access\b/ }),
+    ).toBeVisible({ timeout: 30_000 });
+    await assertNoHorizontalScroll(page, '/station');
+    await page
+      .getByRole('link', { name: /^Devices with access\b/ })
+      .first()
+      .tap();
+    await expect(page).toHaveURL((url) => url.pathname === '/station/devices');
+    await expect(
+      page.getByRole('heading', {
+        name: 'Devices with access',
+        level: 1,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await assertNoHorizontalScroll(page, '/station/devices');
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/station');
   });
 
   test('the project layout chips scroll in one row inside the drawer and keep the 44px floor', async ({

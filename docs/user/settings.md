@@ -479,8 +479,10 @@ Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
   some, and nothing is shared until you choose it. Shared servers appear as
   buttons on an empty Browser.
 - **Open device setup** opens the device setup wizard: the device helper,
-  sharing devices with Projects, and agent device access. On your Station,
-  `/settings?view=advanced&highlight=device-setup` scrolls to this row.
+  sharing devices with Projects, and agent device access. It is hidden for the
+  first release and shows only with **Developer tools** turned on (Advanced).
+  With it on, `/settings?view=advanced&highlight=device-setup` scrolls to
+  this row.
 
 With **Device access requests in chat** enabled in Feature previews, an agent
 can call `request_device_agent_access` to ask for access. In chat, the Station

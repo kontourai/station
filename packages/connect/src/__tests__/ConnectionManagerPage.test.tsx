@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionStore } from '../core/ConnectionStore';
 import type { SavedConnection, StorageAdapter } from '../core/types';
@@ -46,6 +47,7 @@ afterEach(() => {
 function renderPage(
   onOpenStep = vi.fn(),
   connectionLabel?: (connection: SavedConnection) => string | undefined,
+  extra: Partial<ComponentProps<typeof ConnectionManagerPage>> = {},
 ) {
   vi.stubGlobal(
     'fetch',
@@ -58,11 +60,18 @@ function renderPage(
         onOpenStep={onOpenStep}
         hasLocalStation
         connectionLabel={connectionLabel}
+        {...extra}
       />
     </ConnectionsProvider>,
   );
   return { ...view, onOpenStep };
 }
+
+/** A Station that answers its public handshake as a Station would. */
+const STATION_HANDSHAKE = {
+  environmentId: 'env-build-box',
+  authentication: { scheme: 'bearer', protocolVersion: 1 },
+};
 
 describe('the manager panels on a page', () => {
   it('lists the saved Stations in the page itself: no dialog, no overlay, no title bar', async () => {
@@ -150,5 +159,255 @@ describe('the manager panels on a page', () => {
     expect(
       screen.getByRole('button', { name: 'View details for Studio Mac' }),
     ).toBeTruthy();
+  });
+});
+
+describe('the saved Stations on the page', () => {
+  it('checks every saved Station when it opens, once, with the same check the menu runs', async () => {
+    const checkHealth = vi.fn(async (_url: string) => true);
+    renderPage(undefined, undefined, { checkHealth });
+    await waitFor(() => expect(checkHealth).toHaveBeenCalledTimes(2));
+    expect(checkHealth.mock.calls.map(([url]) => url).sort()).toEqual([
+      'https://build.example.test',
+      'https://studio.example.test',
+    ]);
+    // Opening the list again is not another round of checks.
+    await Promise.resolve();
+    expect(checkHealth).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts a visible Retry on a Station that did not answer and Switch on one that did', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('build.example.test')
+          ? Response.json(STATION_HANDSHAKE)
+          : Response.json({ requests: [] }),
+      ),
+    );
+    const checkHealth = vi.fn(async (url: string) =>
+      url.includes('build.example.test'),
+    );
+    render(
+      <ConnectionsProvider store={seededStore()}>
+        <ConnectionManagerPage
+          checkHealth={checkHealth}
+          onOpenStep={vi.fn()}
+          hasLocalStation
+        />
+      </ConnectionsProvider>,
+    );
+    // Without opening any row: the answer for the Station that answered.
+    expect(
+      await screen.findByRole('button', { name: 'Switch to Build Box' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Switch to Build Box' }).textContent,
+    ).toBe('Switch');
+  });
+
+  it('retries a Station that did not answer with the same check', async () => {
+    const checkHealth = vi.fn(async (_url: string) => false);
+    renderPage(undefined, undefined, { checkHealth });
+    const retry = await screen.findByRole('button', {
+      name: 'Retry Build Box',
+    });
+    expect(retry.textContent).toBe('Retry');
+    await waitFor(() => expect(checkHealth).toHaveBeenCalledTimes(2));
+    fireEvent.click(retry);
+    await waitFor(() => expect(checkHealth).toHaveBeenCalledTimes(3));
+    expect(checkHealth.mock.calls.at(-1)?.[0]).toBe(
+      'https://build.example.test',
+    );
+  });
+
+  it('has no main action on the current Station: it is already the one in use', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'View details for Build Box' });
+    expect(
+      screen.queryByRole('button', { name: /Switch to Default/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Retry Default/ })).toBeNull();
+  });
+
+  it('the dialog keeps its rows as they were, with no extra button on each', async () => {
+    render(
+      <ConnectionsProvider store={seededStore()}>
+        <ConnectionManagerModal
+          isOpen
+          onClose={vi.fn()}
+          checkHealth={vi.fn(async () => false)}
+          hasLocalStation
+        />
+      </ConnectionsProvider>,
+    );
+    await screen.findByRole('dialog');
+    expect(
+      screen.queryByRole('button', { name: 'Retry Build Box' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Switch to Build Box' }),
+    ).toBeNull();
+  });
+});
+
+describe('opening another Station from the page: what to allow', () => {
+  const peerSetup = (onSetUp = vi.fn()) => ({
+    controllerName: 'Studio Mac',
+    onSetUp,
+  });
+
+  async function openForm(
+    extra: Partial<ComponentProps<typeof ConnectionManagerPage>> = {},
+  ) {
+    const view = renderPage(undefined, undefined, extra);
+    const form = await screen.findByRole('region', {
+      name: 'Open another Station',
+    });
+    return { ...view, form };
+  }
+  const address = (form: HTMLElement) =>
+    within(form).getByLabelText('Address') as HTMLInputElement;
+
+  it('offers both choices, in words that name the Station, with only "use it from this device" ticked', async () => {
+    const { form } = await openForm({ peerSetup: peerSetup() });
+    fireEvent.change(address(form), {
+      target: { value: 'notes-box.example.net' },
+    });
+    const group = within(form).getByRole('group', {
+      name: 'What should be allowed?',
+    });
+    const use = within(group).getByRole('checkbox', {
+      name: /Use notes-box\.example\.net from this device/,
+    }) as HTMLInputElement;
+    const send = within(group).getByRole('checkbox', {
+      name: /Let notes-box\.example\.net send work to Studio Mac/,
+    }) as HTMLInputElement;
+    expect(use.checked).toBe(true);
+    expect(send.checked).toBe(false);
+    expect(
+      within(group).getByText(
+        'Saves it here. notes-box.example.net approves this browser first.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(group).getByText(
+        'A separate consent, kept on Studio Mac. You can turn it on later under Other Stations.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names the Station by the name typed for it, and by "it" while there is nothing to call it', async () => {
+    const { form } = await openForm({ peerSetup: peerSetup() });
+    expect(
+      within(form).getByRole('checkbox', { name: /Use it from this device/ }),
+    ).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText('Name on this device'), {
+      target: { value: 'Notes box' },
+    });
+    expect(
+      within(form).getByRole('checkbox', {
+        name: /Let Notes box send work to Studio Mac/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('leaves the second choice out, not disabled, where this device cannot set it up', async () => {
+    const { form } = await openForm();
+    expect(within(form).getAllByRole('checkbox')).toHaveLength(1);
+    expect(within(form).queryByText(/send work to/)).toBeNull();
+  });
+
+  it('keeps Request access off until the address is valid and a choice is ticked', async () => {
+    const { form } = await openForm({ peerSetup: peerSetup() });
+    const request = within(form).getByRole('button', {
+      name: 'Request access',
+    });
+    expect(request).toHaveProperty('disabled', true);
+    fireEvent.change(address(form), { target: { value: 'not a url' } });
+    expect(request).toHaveProperty('disabled', true);
+    fireEvent.change(address(form), {
+      target: { value: 'https://notes-box.example.net' },
+    });
+    expect(request).toHaveProperty('disabled', false);
+    fireEvent.click(
+      within(form).getByRole('checkbox', { name: /Use .* from this device/ }),
+    );
+    expect(request).toHaveProperty('disabled', true);
+    fireEvent.click(
+      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+    );
+    expect(request).toHaveProperty('disabled', false);
+  });
+
+  it('hands the address and both choices to the dialog when the second consent is ticked, and saves nothing itself', async () => {
+    const onSetUp = vi.fn();
+    const { form } = await openForm({ peerSetup: peerSetup(onSetUp) });
+    fireEvent.change(address(form), {
+      target: { value: 'https://notes-box.example.net' },
+    });
+    fireEvent.click(
+      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+    );
+    fireEvent.click(
+      within(form).getByRole('button', { name: 'Request access' }),
+    );
+    expect(onSetUp).toHaveBeenCalledWith({
+      address: 'https://notes-box.example.net',
+      name: '',
+      deviceSelected: true,
+      peerSelected: true,
+    });
+    // Nothing was saved or switched to: the dialog owns what follows.
+    expect(
+      screen.queryByRole('button', {
+        name: 'View details for notes-box.example.net',
+      }),
+    ).toBeNull();
+  });
+
+  it('hands over only the second consent when the first is cleared', async () => {
+    const onSetUp = vi.fn();
+    const { form } = await openForm({ peerSetup: peerSetup(onSetUp) });
+    fireEvent.change(address(form), {
+      target: { value: 'https://notes-box.example.net' },
+    });
+    fireEvent.click(
+      within(form).getByRole('checkbox', { name: /Use .* from this device/ }),
+    );
+    fireEvent.click(
+      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+    );
+    fireEvent.click(
+      within(form).getByRole('button', { name: 'Request access' }),
+    );
+    expect(onSetUp).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceSelected: false, peerSelected: true }),
+    );
+  });
+
+  it('with only the first choice, saves the Station here and asks it for access, as before', async () => {
+    const onSetUp = vi.fn();
+    const checkCompatibility = vi.fn(async () => ({
+      verdict: 'compatible',
+      blocking: false,
+      reason: 'ok',
+    }));
+    const { form } = await openForm({
+      peerSetup: peerSetup(onSetUp),
+      checkCompatibility: checkCompatibility as never,
+    });
+    fireEvent.change(address(form), {
+      target: { value: 'https://notes-box.example.net' },
+    });
+    fireEvent.click(
+      within(form).getByRole('button', { name: 'Request access' }),
+    );
+    await waitFor(() =>
+      expect(checkCompatibility).toHaveBeenCalledWith(
+        'https://notes-box.example.net',
+      ),
+    );
+    expect(onSetUp).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   devices: [] as unknown[],
   people: [] as unknown[],
+  peopleReadable: true,
+  thisDeviceId: undefined as string | undefined,
   fetch: vi.fn(),
   isMobile: false,
 }));
@@ -24,15 +26,38 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useStationPeopleQuery: () => ({ data: state.people }),
+  useStationPeopleQuery: () => ({
+    data: state.peopleReadable ? state.people : undefined,
+  }),
   authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
-  useConfirmDevicePairingRequestMutation: () => ({ mutate: vi.fn() }),
-  useDenyDevicePairingRequestMutation: () => ({ mutate: vi.fn() }),
+  useConfirmDevicePairingRequestMutation: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+  }),
+  useDenyDevicePairingRequestMutation: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+  }),
   StationStepUpRequiredError: class extends Error {},
   DevicePairingRequestActionError: class extends Error {},
 }));
+vi.mock('@kontourai/station-sdk/authority-observation', () => ({
+  getAuthorityObservation: async () => ({
+    grant: state.thisDeviceId
+      ? { kind: 'device', deviceId: state.thisDeviceId, grantedScopes: [] }
+      : { kind: 'operator' },
+  }),
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://studio.example.test:3141',
+    authorityKey: 'a',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useThisStationName: () => 'Studio Mac',
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({
   useIsMobile: () => state.isMobile,
@@ -44,7 +69,10 @@ vi.mock('../../../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { PAIRING_SCOPE_PRESETS } from '@kontourai/station-contracts/environment-security';
+import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
+  PAIRING_SCOPE_PRESETS,
+} from '@kontourai/station-contracts/environment-security';
 import { StationDevices } from '../StationDevices';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
@@ -56,7 +84,7 @@ function device(overrides: Record<string, unknown>) {
     name: 'Windows · Chrome',
     scope: STANDARD,
     kind: 'device',
-    createdAt: Date.now() - 86_400_000,
+    createdAt: new Date(2026, 10, 18, 12).getTime(),
     activityTracking: 'tracked-since-issued',
     lastSeenFrom: null,
     usageCount: 3,
@@ -67,7 +95,7 @@ function device(overrides: Record<string, unknown>) {
   };
 }
 
-function person(group: 'admin' | 'member', deviceId = 'd1') {
+function person(group: 'admin' | 'member', deviceId = 'd1', scope = STANDARD) {
   return {
     principalId: 'p1',
     displayName: 'Sam',
@@ -75,9 +103,7 @@ function person(group: 'admin' | 'member', deviceId = 'd1') {
     assigned: true,
     tokens: [],
     canHoldTokens: false,
-    devices: [
-      { id: deviceId, name: 'x', scope: STANDARD, effectiveScope: STANDARD },
-    ],
+    devices: [{ id: deviceId, name: 'x', scope, effectiveScope: scope }],
   };
 }
 
@@ -94,16 +120,44 @@ const ok = (body: unknown = {}) =>
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
+const refused = (status: number, body: unknown = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+const stepUp = (id: string) =>
+  new Response(
+    JSON.stringify({
+      status: 'step_up_required',
+      transaction: {
+        id,
+        reviewUrl: `https://studio.example.test/review/${id}`,
+        expiresAt: Date.now() + 60_000,
+      },
+    }),
+    { status: 202 },
+  );
+
+function startRename(name: string, to: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Rename ${name}` }));
+  fireEvent.change(screen.getByLabelText(`New name for ${name}`), {
+    target: { value: to },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.isMobile = false;
+  state.peopleReadable = true;
+  state.thisDeviceId = undefined;
   state.devices = [
     device({}),
     device({
       id: 'd2',
       name: 'Phone · Safari',
       scope: READ_ONLY,
+      createdAt: new Date(2026, 9, 3, 12).getTime(),
       lastUsedAt: Date.now() - 3 * 86_400_000,
     }),
   ];
@@ -113,27 +167,42 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
-  it('lists each device by its readable name with its person, last use and access', () => {
-    state.people = [person('member', 'd2')];
+  it('lists each device by name with its person, last use and access as text, and a visible Change access', () => {
+    state.people = [person('member', 'd2', READ_ONLY)];
     renderDevices();
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
     // Header, two devices.
     expect(rows).toHaveLength(3);
     expect(within(rows[1]!).getByText('Windows · Chrome')).toBeTruthy();
-    expect(within(rows[1]!).getByText('You')).toBeTruthy();
     expect(within(rows[2]!).getByText('Phone · Safari')).toBeTruthy();
     expect(within(rows[2]!).getByText('Sam')).toBeTruthy();
+    // Access reads as text; the control that edits it is its own button.
     expect(within(rows[2]!).getByText('Read-only')).toBeTruthy();
     expect(within(rows[1]!).getByText('Standard')).toBeTruthy();
+    const change = within(rows[2]!).getByRole('button', {
+      name: 'Change access for Phone · Safari',
+    });
+    expect(change.textContent).toBe('Change access');
+    expect(change.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('stacks the same facts as cards on a phone', () => {
+  it('says when each device connected as a short date, never an issued stamp', () => {
+    renderDevices();
+    expect(screen.getByText('Connected Nov 18')).toBeTruthy();
+    expect(screen.getByText('Connected Oct 3')).toBeTruthy();
+    expect(screen.queryByText(/Issued/)).toBeNull();
+  });
+
+  it('stacks the same facts as cards on a phone, each ending in Change access', () => {
     state.isMobile = true;
     renderDevices();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByText('Last used')).toHaveLength(2);
     expect(screen.getByText('Windows · Chrome')).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: /^Change access for / }),
+    ).toHaveLength(2);
   });
 
   it('never lists a revoked device as one with access', () => {
@@ -146,34 +215,45 @@ describe('Devices with access', () => {
     expect(screen.queryByText('Old laptop')).toBeNull();
   });
 
+  describe('who a device belongs to is only said when the Station said it', () => {
+    it('has no Person column at all when this device may not read People, and never says "You"', () => {
+      state.peopleReadable = false;
+      renderDevices();
+      expect(screen.queryByRole('columnheader', { name: 'Person' })).toBeNull();
+      expect(screen.queryByText('You')).toBeNull();
+    });
+
+    it('shows a dash with a label for a device tied to nobody, never "You"', () => {
+      state.people = [person('member', 'd2')];
+      renderDevices();
+      const rows = within(screen.getByRole('table')).getAllByRole('row');
+      const untied = within(rows[1]!).getByLabelText('No person linked');
+      expect(untied.textContent).toBe('—');
+      expect(screen.queryByText('You')).toBeNull();
+    });
+
+    it('marks this browser’s own device, from the Station’s own answer about its credential', async () => {
+      state.thisDeviceId = 'd2';
+      renderDevices();
+      const rows = within(screen.getByRole('table')).getAllByRole('row');
+      await waitFor(() =>
+        expect(within(rows[2]!).getByText('This device')).toBeTruthy(),
+      );
+      expect(within(rows[1]!).queryByText('This device')).toBeNull();
+    });
+  });
+
   describe('every change goes to the existing route and waits for the passkey step-up', () => {
     it('renames through POST /name and applies nothing until the step-up is approved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       state.fetch
         // The rename itself: the Station asks for a passkey first.
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              status: 'step_up_required',
-              transaction: {
-                id: 'tx1',
-                reviewUrl: 'https://studio.example.test/review/tx1',
-                expiresAt: Date.now() + 60_000,
-              },
-            }),
-            { status: 202 },
-          ),
-        )
+        .mockResolvedValueOnce(stepUp('tx1'))
         // The transaction is still pending, then approved.
         .mockResolvedValueOnce(ok({ status: 'pending' }))
         .mockResolvedValueOnce(ok({ status: 'approved', effect: {} }));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
-      );
-      const input = screen.getByLabelText('New name for Windows · Chrome');
-      fireEvent.change(input, { target: { value: 'Work laptop' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      startRename('Windows · Chrome', 'Work laptop');
 
       // The rename request went to the name route with the new name only.
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
@@ -184,15 +264,27 @@ describe('Devices with access', () => {
       expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
       expect(JSON.parse(init.body)).toEqual({ name: 'Work laptop' });
 
-      // "Confirm it's you" is offered, with the Station's own confirmation link.
+      // "Confirm it's you" is offered with one button that opens the
+      // Station's own confirmation page, never a raw link.
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
       const dialog = await screen.findByRole('dialog', {
         name: 'Confirm it’s you',
       });
+      expect(within(dialog).queryByRole('link')).toBeNull();
       expect(
-        within(dialog)
-          .getByRole('link', { name: 'Open the confirmation' })
-          .getAttribute('href'),
-      ).toBe('https://studio.example.test/review/tx1');
+        within(dialog).getByText(/Studio Mac opens a page where you confirm/),
+      ).toBeTruthy();
+      expect(within(dialog).getByRole('status').textContent).toBe(
+        'Waiting for your confirmation…',
+      );
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Confirm with passkey' }),
+      );
+      expect(open).toHaveBeenCalledWith(
+        'https://studio.example.test/review/tx1',
+        '_blank',
+        'noopener',
+      );
 
       // Only after the Station reports it approved does the page finish.
       await act(async () => {
@@ -214,37 +306,30 @@ describe('Devices with access', () => {
       );
     });
 
-    it('says nothing was applied when the passkey check is denied', async () => {
+    it('says "Cancelled. Nothing was applied." next to the device, not at the bottom of the page', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       state.fetch
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              status: 'step_up_required',
-              transaction: {
-                id: 'tx2',
-                reviewUrl: 'https://studio.example.test/review/tx2',
-                expiresAt: Date.now() + 60_000,
-              },
-            }),
-            { status: 202 },
-          ),
-        )
+        .mockResolvedValueOnce(stepUp('tx2'))
         .mockResolvedValueOnce(ok({ status: 'denied' }));
       renderDevices();
+      // Opened on the second device, so the sentence has to find that one.
       fireEvent.click(
-        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
+        screen.getByRole('button', {
+          name: 'Change access for Phone · Safari',
+        }),
       );
-      fireEvent.change(screen.getByLabelText('New name for Windows · Chrome'), {
-        target: { value: 'Work laptop' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('radio', { name: /Standard/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_600);
       });
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        'Nothing was applied',
-      );
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('Nothing was applied');
+      // In the editor of the device it concerns.
+      const editor = screen
+        .getByRole('group', { name: 'Access for Phone · Safari' })
+        .closest('.station-access-editor') as HTMLElement;
+      expect(editor.contains(alert)).toBe(true);
     });
 
     it('refuses a confirmation link that is not on the Station’s own host', async () => {
@@ -262,13 +347,7 @@ describe('Devices with access', () => {
         ),
       );
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
-      );
-      fireEvent.change(screen.getByLabelText('New name for Windows · Chrome'), {
-        target: { value: 'Work laptop' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      startRename('Windows · Chrome', 'Work laptop');
       expect((await screen.findByRole('alert')).textContent).toContain(
         'invalid confirmation',
       );
@@ -298,7 +377,7 @@ describe('Devices with access', () => {
       });
     });
 
-    it('removes through the existing revoke route, only after a confirmation', async () => {
+    it('removes through the existing revoke route, only after a confirmation that names the device', async () => {
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
       fireEvent.click(
@@ -310,6 +389,16 @@ describe('Devices with access', () => {
       // Nothing is sent until the person confirms.
       expect(state.fetch).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('alertdialog');
+      expect(
+        within(confirm).getByRole('heading', {
+          name: 'Remove Windows · Chrome?',
+        }),
+      ).toBeTruthy();
+      expect(
+        within(confirm).getByText(
+          'Windows · Chrome loses access to Studio Mac immediately. It can connect again later.',
+        ),
+      ).toBeTruthy();
       fireEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
       const [url, init] = state.fetch.mock.calls[0]!;
@@ -319,42 +408,198 @@ describe('Devices with access', () => {
       expect(init).toMatchObject({ method: 'DELETE' });
     });
 
-    it('shows the Station’s refusal for a caller without device administration', async () => {
-      state.fetch.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    it('warns that removing this browser signs it out', async () => {
+      state.thisDeviceId = 'd1';
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
+      await waitFor(() =>
+        expect(screen.getAllByText('This device')).toHaveLength(1),
       );
-      fireEvent.change(screen.getByLabelText('New name for Windows · Chrome'), {
-        target: { value: 'Work laptop' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        'Only the Station operator can grant',
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Remove device' }));
+      const confirm = await screen.findByRole('alertdialog');
+      expect(
+        within(confirm).getByText(
+          'This browser loses access to Studio Mac immediately. To use it here again you will need a new sign-in link or code.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('says who may change it, in the Station’s own words, when the caller is refused', async () => {
+      state.fetch.mockResolvedValueOnce(refused(403));
+      renderDevices();
+      startRename('Windows · Chrome', 'Work laptop');
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Only the Station’s operator, or a device allowed to manage device access, can change this.',
+      );
+    });
+
+    it('asks to sign in again on a 401', async () => {
+      state.fetch.mockResolvedValueOnce(refused(401));
+      renderDevices();
+      startRename('Windows · Chrome', 'Work laptop');
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Sign in again to change device access.',
       );
     });
   });
 
-  describe('access is capped by the person’s role', () => {
-    it('says when a role holds a device below what it was granted', () => {
-      state.devices = [device({ scope: STANDARD })];
-      state.people = [
-        {
-          ...person('member'),
-          devices: [
-            {
-              id: 'd1',
-              name: 'x',
-              scope: STANDARD,
-              effectiveScope: READ_ONLY,
-            },
-          ],
-        },
+  describe('renaming', () => {
+    it('keeps what was typed and says so, under the field, when the name is taken', async () => {
+      state.fetch.mockResolvedValueOnce(
+        refused(409, { error: 'device_name_taken' }),
+      );
+      renderDevices();
+      startRename('Windows · Chrome', 'Phone · Safari');
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe(
+        'Another device is already called “Phone · Safari”. Choose a different name.',
+      );
+      const field = screen.getByLabelText(
+        'New name for Windows · Chrome',
+      ) as HTMLInputElement;
+      // The draft is still open, as typed, beside the sentence about it.
+      expect(field.value).toBe('Phone · Safari');
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(field.closest('form')?.contains(alert)).toBe(true);
+    });
+
+    it('says what a valid name needs when the Station refuses the text', async () => {
+      state.fetch.mockResolvedValueOnce(
+        refused(400, { error: 'invalid_request' }),
+      );
+      renderDevices();
+      startRename('Windows · Chrome', 'Bad\u200Bname');
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'A device name needs 1 to 64 characters, with no hidden characters.',
+      );
+    });
+
+    it('closes the draft only once the Station has applied the name', async () => {
+      state.fetch.mockResolvedValueOnce(ok({}));
+      renderDevices();
+      startRename('Windows · Chrome', 'Work laptop');
+      await waitFor(() =>
+        expect(
+          screen.queryByLabelText('New name for Windows · Chrome'),
+        ).toBeNull(),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  describe('changing access never takes away what the editor does not show', () => {
+    const LAUNCHER_DEFAULT = DEFAULT_GRANT_PAIRING_SCOPE;
+
+    it('leaves Save off for an unchanged selection, and keeps access:manage when the base level changes', async () => {
+      state.devices = [
+        device({ id: 'host', name: 'This browser', scope: LAUNCHER_DEFAULT }),
       ];
+      state.fetch.mockResolvedValueOnce(ok({}));
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for This browser' }),
+      );
+      const save = screen.getByRole('button', { name: 'Save access' });
+      // Nothing changed, so there is nothing to send.
+      expect((save as HTMLButtonElement).disabled).toBe(true);
+
+      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
+      expect((save as HTMLButtonElement).disabled).toBe(false);
+      // Choosing it back is no change either.
+      fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
+      expect((save as HTMLButtonElement).disabled).toBe(true);
+
+      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
+      fireEvent.click(save);
+      await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      const body = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
+        scope: string[];
+        expectedScope: string;
+      };
+      expect(body.scope).toEqual(['orchestration:read', 'access:manage']);
+      expect(body.expectedScope).toBe(LAUNCHER_DEFAULT);
+    });
+
+    it('keeps device administration and home control through a base-level edit', async () => {
+      const held = `${STANDARD} access:devices home:control`;
+      state.devices = [
+        device({ id: 'admin', name: 'Admin phone', scope: held }),
+      ];
+      state.fetch.mockResolvedValueOnce(ok({}));
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Admin phone' }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /Delegation/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      const { scope } = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
+        scope: string[];
+      };
+      expect(scope).toEqual([
+        'orchestration:read',
+        'orchestration:operate',
+        'access:devices',
+        'home:control',
+      ]);
+    });
+  });
+
+  describe('access is shown as the Station applies it, and its limits are visible', () => {
+    it('shows what the device may use now, and says so when a role holds it below what it was granted', () => {
+      state.devices = [device({ scope: STANDARD, effectiveScope: READ_ONLY })];
+      state.people = [person('member')];
+      renderDevices();
+      const row = within(screen.getByRole('table')).getAllByRole('row')[1]!;
+      // The access the row reads is the effective one, not the granted one.
+      expect(within(row).getAllByText('Read-only').length).toBeGreaterThan(0);
+      expect(
+        within(row).getByText(
+          /Sam’s Member role caps this device to Read-only\. It was granted Standard\./,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('states the cap without a person when People cannot be read', () => {
+      state.peopleReadable = false;
+      state.devices = [device({ scope: STANDARD, effectiveScope: READ_ONLY })];
       renderDevices();
       expect(
-        screen.getByText(/Member role caps this device to Read-only/),
+        screen.getByText(/A person’s role caps this device to Read-only/),
       ).toBeTruthy();
+    });
+
+    it('repeats the cap in the editor, and edits against the granted scope', async () => {
+      state.devices = [device({ scope: STANDARD, effectiveScope: READ_ONLY })];
+      state.people = [person('member')];
+      state.fetch.mockResolvedValueOnce(ok({}));
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      const editor = document.querySelector(
+        '.station-access-editor',
+      ) as HTMLElement;
+      expect(editor.textContent).toContain(
+        'role caps this device to Read-only',
+      );
+      fireEvent.click(
+        within(editor).getByRole('radio', { name: /Delegation/ }),
+      );
+      fireEvent.click(
+        within(editor).getByRole('button', { name: 'Save access' }),
+      );
+      await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(state.fetch.mock.calls[0]![1].body).expectedScope).toBe(
+        STANDARD,
+      );
     });
 
     it('offers Participate only to a browser signed in to an account', () => {

@@ -38,6 +38,10 @@ import type { ConnectionManagerModalProps } from './ConnectionManagerModal';
 import { useConnections } from './ConnectionsContext';
 import { ConnectionListPanel } from './connection-manager-modal/ConnectionListPanel';
 import { ManualAddPanel } from './connection-manager-modal/ManualAddPanel';
+import {
+  type OpenStationChoices,
+  OpenStationForm,
+} from './connection-manager-modal/OpenStationForm';
 import { PairedDevicesPanel } from './connection-manager-modal/PairedDevicesPanel';
 import {
   type ConnectionManagerPanel,
@@ -79,6 +83,16 @@ type ConnectionManagerModalContentProps = Omit<
    * device) open there instead of replacing the page.
    */
   onOpenStep?: (panel: ConnectionManagerPanel) => void;
+  /**
+   * On a page, the second consent the inline form offers (let the Station this
+   * page belongs to send work to the new one) is the host's to set up: it is
+   * handed the address and both choices, and owns the approval steps. Absent,
+   * the form offers only "use it from this device".
+   */
+  peerSetup?: {
+    controllerName: string;
+    onSetUp: (choices: OpenStationChoices) => void;
+  };
   /** See `ConnectionListPanel`'s `connectionLabel`. */
   connectionLabel?: (connection: SavedConnection) => string | undefined;
 };
@@ -115,6 +129,7 @@ export function ConnectionManagerModalContent({
   pairingRefusal,
   presentation = 'dialog',
   onOpenStep,
+  peerSetup,
   connectionLabel,
 }: ConnectionManagerModalContentProps) {
   const isPage = presentation === 'page';
@@ -194,6 +209,8 @@ export function ConnectionManagerModalContent({
   const restorePairingCodeFocusRef = useRef(false);
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [openDeviceSelected, setOpenDeviceSelected] = useState(true);
+  const [openPeerSelected, setOpenPeerSelected] = useState(false);
   const [editOriginal, setEditOriginal] = useState<SavedConnection | null>(
     null,
   );
@@ -397,7 +414,7 @@ export function ConnectionManagerModalContent({
   }, []);
 
   const checkOne = useCallback(
-    async (conn: SavedConnection) => {
+    async (conn: SavedConnection, options?: { quiet?: boolean }) => {
       const setHealthIfMounted = (
         update: (
           m: Record<string, boolean | null>,
@@ -468,7 +485,9 @@ export function ConnectionManagerModalContent({
           throw new Error('public_handshake_rejected');
         }
       } catch {
-        if (mountedRef.current) {
+        // An automatic check of every saved Station does not raise an alert
+        // for each one that is down: its row says so.
+        if (mountedRef.current && !options?.quiet) {
           setSelectionError(
             `Could not verify ${conn.name || conn.url} as a Station. Check its address and Station version, then try again.`,
           );
@@ -521,6 +540,19 @@ export function ConnectionManagerModalContent({
       recordEndpointSuccess,
     ],
   );
+
+  // The page answers "can I use it?" for every saved Station the moment it
+  // opens, with the same check the Station menu runs, so a row never says
+  // "Not checked" for a Station the menu already knows is unreachable. The
+  // current Station is then kept current by the host's own poll.
+  const checkedOnOpen = useRef(false);
+  useEffect(() => {
+    if (!isPage || checkedOnOpen.current || connections.length === 0) return;
+    checkedOnOpen.current = true;
+    for (const connection of connections) {
+      if (!connection.injected) void checkOne(connection, { quiet: true });
+    }
+  }, [isPage, connections, checkOne]);
 
   const confirmEndpoint = useCallback(
     async (conn: SavedConnection) => {
@@ -1008,12 +1040,22 @@ export function ConnectionManagerModalContent({
           aria-labelledby="station-connect-open-title"
         >
           <h3 id="station-connect-open-title">Open another Station</h3>
-          <ManualAddPanel
+          <OpenStationForm
             name={newName}
             url={newUrl}
             onNameChange={setNewName}
             onUrlChange={setNewUrl}
-            onAdd={() => {
+            checking={compatChecking}
+            deviceSelected={openDeviceSelected}
+            peerSelected={openPeerSelected}
+            onDeviceSelectedChange={setOpenDeviceSelected}
+            onPeerSelectedChange={setOpenPeerSelected}
+            peerSetup={
+              peerSetup
+                ? { controllerName: peerSetup.controllerName }
+                : undefined
+            }
+            onRequestAccess={() => {
               void handleAdd().catch((error) => {
                 setSelectionError(
                   `Could not switch Stations: ${
@@ -1022,34 +1064,10 @@ export function ConnectionManagerModalContent({
                 );
               });
             }}
-            checking={compatChecking}
-            onCancel={() => setNewUrl('')}
-            autoFocus={false}
-            addLabel="Request access"
-            visibleLabels
+            onSetUp={(choices) => peerSetup?.onSetUp(choices)}
+            onEnterCode={() => go('pair-code')}
+            onScanCode={hasCameraApi() ? () => go('pair-device') : undefined}
           />
-          <p className="station-connect-open__steps">
-            Or connect with a code:{' '}
-            <button
-              type="button"
-              className="station-connect-link"
-              onClick={() => go('pair-code')}
-            >
-              Enter a code
-            </button>
-            {hasCameraApi() && (
-              <>
-                {' · '}
-                <button
-                  type="button"
-                  className="station-connect-link"
-                  onClick={() => go('pair-device')}
-                >
-                  Scan a QR code
-                </button>
-              </>
-            )}
-          </p>
         </section>
       )}
 

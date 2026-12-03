@@ -19,14 +19,10 @@
 .station-identity {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-3);
+  gap: var(--k-space-2);
 }
 
 .station-identity__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-3);
   margin: 0;
   color: var(--k-text-muted);
 }
@@ -92,7 +88,9 @@
 /* Devices with access. */
 .station-devices__table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -118,6 +116,27 @@
 
 .station-devices__editor-row td {
   background: var(--k-panel-raised);
+}
+
+.station-devices__actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.station-devices__none {
+  color: var(--k-text-muted);
+}
+
+.station-device-card__action {
+  display: flex;
+}
+
+.station-device-card__action > * {
+  flex: 1;
+}
+
+.station-details__bad {
+  color: var(--k-danger);
 }
 
 .station-devices__stack {
@@ -183,10 +202,26 @@
 }
 
 .station-device-name--editing {
-  flex-direction: row;
+  align-items: stretch;
+  gap: var(--k-space-2);
+}
+
+.station-device-name__label {
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+}
+
+.station-device-name__field {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
+}
+
+.station-device-name__field > input {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .station-device-name__line {
@@ -210,7 +245,7 @@
 
 .station-access-editor__options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--k-space-3);
   margin: 0;
   padding: 0;
@@ -240,6 +275,7 @@
 .station-access-editor__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--k-space-2);
 }
 
