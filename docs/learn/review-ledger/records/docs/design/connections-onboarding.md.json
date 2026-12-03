@@ -62,8 +62,6 @@
 
     "src-ui/src/views/AgentConnectionView.tsx",
 
-    "src-ui/src/views/EngineProxySettings.tsx",
-
     "src-ui/src/views/connections-hub/connection-sections.ts",
 
     "src-ui/src/views/provider-settings/providerCatalog.tsx",
@@ -88,7 +86,9 @@
 
     "src-ui/src/views/customize/CustomizeLanding.tsx",
 
-    "src-ui/src/components/home/FoundEngines.tsx"
+    "src-ui/src/components/home/FoundEngines.tsx",
+
+    "src-ui/src/views/engines/EngineRunsThrough.tsx"
   ],
 
   "checks": [
