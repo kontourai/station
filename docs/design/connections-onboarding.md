@@ -104,8 +104,8 @@ Consequences:
 
 ## Connect an engine through a saved proxy
 
-In **Customize → Engines**, Claude Code and Codex offer **Connect through**. Choose
-**Your account** or an enabled OpenAI-compatible connection already saved under **Providers**.
+In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choose
+the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
 overrides. Station never edits the user's global CLI configuration. A managed policy that

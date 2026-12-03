@@ -1031,7 +1031,7 @@ describe('the default account signs in through the account-login routes', () => 
   );
 
   test.each([
-    ['claude', 'a Connect through route', { proxyConnectionId: 'proxy' }],
+    ['claude', 'a Runs through route', { proxyConnectionId: 'proxy' }],
     [
       'claude',
       'an explicit ANTHROPIC_API_KEY',
@@ -1047,7 +1047,7 @@ describe('the default account signs in through the account-login routes', () => 
       'an explicit CLAUDE_CODE_OAUTH_TOKEN',
       { env: { CLAUDE_CODE_OAUTH_TOKEN: 'tok' } },
     ],
-    ['codex', 'a Connect through route', { proxyConnectionId: 'proxy' }],
+    ['codex', 'a Runs through route', { proxyConnectionId: 'proxy' }],
     [
       'codex',
       'an explicit CODEX_ACCESS_TOKEN',
@@ -1145,9 +1145,9 @@ describe('the default account signs in through the account-login routes', () => 
           'own-folder':
             'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.',
           'connect-through':
-            'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.',
+            'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose the engine’s own account under Runs through to sign in here.',
           'connection-key':
-            'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.',
+            'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose the engine’s own account under Runs through to sign in here.',
         }[reason],
       );
     },

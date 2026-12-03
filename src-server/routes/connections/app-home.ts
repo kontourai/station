@@ -249,9 +249,9 @@ type DefaultAccountTarget =
 const OWN_SIGN_IN_REASON =
   'This connection keeps its sign-in in a folder of its own. Sign in with the engine’s own command on the computer Station runs on.';
 const CONNECT_THROUGH_REASON =
-  'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.';
+  'This connection goes through a saved proxy, so its chats don’t use the engine’s own sign-in. Choose the engine’s own account under Runs through to sign in here.';
 const CONNECTION_KEY_REASON =
-  'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose Your account under Connect through to sign in here.';
+  'This connection’s custom settings give the engine a key of its own, so its chats don’t use the engine’s own sign-in. Choose the engine’s own account under Runs through to sign in here.';
 
 /**
  * Where an engine's default account keeps its credential, from the connection's
@@ -268,7 +268,7 @@ export function defaultAccountTarget(
 ): DefaultAccountTarget {
   const home = defaultAccountHome(id, config);
   // The default account is signed in to only where a launch would use it: a
-  // **Connect through** route or an explicit credential in the connection's
+  // **Runs through** route or an explicit credential in the connection's
   // environment authenticates the session instead, so a sign-in to the CLI
   // account would not be the credential the chat runs on. That is decided
   // first, from the launch credential itself, so a connection that also keeps

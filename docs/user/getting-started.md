@@ -886,8 +886,8 @@ folder of its own (including a separate credential store) is not signed in from 
 sign in the way that connection was set up, instead of offering a command that
 would sign in another account. One that goes through a saved proxy, or whose custom
 settings give the engine a key of its own, is not signed in from here either, because its
-chats do not use the engine's own sign-in; the sheet says which and points to **Your
-account** under **Connect through**. A device that may not sign engines in is told so
+chats do not use the engine's own sign-in; the sheet says which and points to the engine's own
+account under **Runs through**. A device that may not sign engines in is told so
 in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.

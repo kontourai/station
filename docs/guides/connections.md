@@ -209,7 +209,7 @@ the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
 chat reads it. A connection's saved environment is never an input; a connection
 that keeps a config home of its own, or moves Claude Code's credential store with
-`CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, nor is one whose chats run on a Runs through proxy key or an
+`CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, nor is one whose chats run on a proxy's key (chosen under **Runs through**) or an
 explicit credential in its environment (the engine's own account is not what they use;
 the sheet says which, and points to the engine's own sign-in (for example **Claude subscription**) under **Runs through**;
 when a connection has both a config home of its own and such a key, the sheet gives
@@ -1520,7 +1520,7 @@ Changing settings alone does not rewrite a session's recorded route; a relaunch
 records the route it actually uses. Chat and work lists show **via <proxy name>**.
 
 The following environment/config-home options remain available for custom setups.
-Choosing **Your account** or a saved proxy in the UI explicitly replaces those
+Choosing the engine's own sign-in or a saved proxy in the UI explicitly replaces those
 custom connection settings.
 
 A Claude Code or Codex Engine connection can be configured to use a local

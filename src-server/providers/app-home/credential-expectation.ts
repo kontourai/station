@@ -29,7 +29,7 @@ export interface CredentialSelection {
   namespace?: string;
   /**
    * Present only when what authenticates a launch is not the engine's CLI
-   * login: a Connect through proxy key, or an explicit credential in the
+   * login: a Runs through proxy key, or an explicit credential in the
    * connection's environment. A sign-in to the default account is not what such
    * a launch runs on.
    */
