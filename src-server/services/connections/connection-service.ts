@@ -2264,24 +2264,51 @@ export class ConnectionService {
       // Refuse unusable settings before the write begins, so the refusal is
       // one that stored nothing.
       const config = sanitizeRuntimeConfig(settingsId, connection.config);
+      // The settings go first: an engine the person turned off must never be
+      // registered on its default (on) settings, so a settings write that
+      // fails registers nothing.
+      let previousSettings:
+        | NonNullable<AppConfig['agentConnections']>[string]
+        | undefined;
+      let hadPreviousSettings = false;
+      let hadSettingsMap = false;
       options.onWriteBegin?.();
+      await this.mutateRuntimeConnections((agentConnections, stored) => {
+        hadSettingsMap = stored;
+        hadPreviousSettings = settingsId in agentConnections;
+        previousSettings = agentConnections[settingsId];
+        return {
+          ...agentConnections,
+          [settingsId]: {
+            ...(agentConnections[settingsId] ?? {}),
+            name: connection.name,
+            enabled: connection.enabled,
+            config,
+          },
+        };
+      });
       // An identity that is already registered is never registered again: the
       // registration is the identity's, and a second one under another source
-      // is the collision above. The registration comes first, so a refusal
-      // here has written nothing and there is nothing to take back (the
-      // settings file is not read for writing, so its bytes stay as they
-      // were). A settings write that then fails leaves a registered engine on
-      // its defaults, and saving again repeats it.
-      if (registering) await this.agentRegistry?.register(registering.id);
-      await this.mutateRuntimeConnections((agentConnections) => ({
-        ...agentConnections,
-        [settingsId]: {
-          ...(agentConnections[settingsId] ?? {}),
-          name: connection.name,
-          enabled: connection.enabled,
-          config,
-        },
-      }));
+      // is the collision above. Settings and registration move together: a
+      // registration that still fails here puts the settings back.
+      if (registering) {
+        try {
+          await this.agentRegistry?.register(registering.id);
+        } catch (error) {
+          await this.mutateRuntimeConnections((agentConnections) => {
+            const restored = { ...agentConnections };
+            if (hadPreviousSettings && previousSettings) {
+              restored[settingsId] = previousSettings;
+            } else {
+              delete restored[settingsId];
+            }
+            return hadSettingsMap || Object.keys(restored).length > 0
+              ? restored
+              : undefined;
+          });
+          throw error;
+        }
+      }
       this.invalidateUnobservedMutation();
       configOps.add(1, {
         op: 'update_runtime_connection',
@@ -2426,19 +2453,31 @@ export class ConnectionService {
     configOps.add(1, { op: 'reset_runtime_connection', id });
   }
 
+  /**
+   * `mutate` is also told whether the stored settings had a map at all, and
+   * may return `undefined` to leave none, so a rollback can restore the file
+   * as it was rather than as an empty map.
+   */
   private async mutateRuntimeConnections(
     mutate: (
       current: NonNullable<AppConfig['agentConnections']>,
-    ) => NonNullable<AppConfig['agentConnections']>,
+      stored: boolean,
+    ) => AppConfig['agentConnections'],
   ): Promise<AppConfig> {
     if (this.mutateAppConfig) {
       return this.mutateAppConfig((current) => ({
-        agentConnections: mutate(current.agentConnections ?? {}),
+        agentConnections: mutate(
+          current.agentConnections ?? {},
+          current.agentConnections !== undefined,
+        ),
       }));
     }
     const current = await this.getAppConfig();
     return this.updateAppConfig({
-      agentConnections: mutate(current.agentConnections ?? {}),
+      agentConnections: mutate(
+        current.agentConnections ?? {},
+        current.agentConnections !== undefined,
+      ),
     });
   }
 

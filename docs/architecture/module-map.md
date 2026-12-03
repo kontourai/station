@@ -3084,10 +3084,12 @@ what was last recorded (a turned-off Codex reads `auth.json`). The connection
 save path reads the connection without inspection, so turning one off starts
 nothing before or after the save. It reads the registry binding and every other
 refusal before it writes anything, asks the registry whether the identity can
-ever be registered (a retired id, an Agent that owns it), and registers a native
-engine before it writes the settings, so a refusal at either step has written
-nothing and there is nothing to take back. It never registers an
-already-registered identity again. A command-backed connection the person added
+ever be registered (a retired id, an Agent that owns it) before saving the
+settings, and puts the settings back if a native engine's registration still
+refuses at write time, so the two stores move together. The settings are written
+first on purpose: an engine the person turned off is never registered on its
+default (on) settings, so a settings write that fails registers nothing. It
+never registers an already-registered identity again. A command-backed connection the person added
 is not saved by this path at all: the save refuses it before reading anything for
 writing (`EngineRouteRequiredError`, 400 `use_engine_route`), because its name,
 switch and default model are the ACP route's (`PUT /acp/connections/:id`), which

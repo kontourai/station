@@ -3684,8 +3684,10 @@ connection is a separate act: the ACP route's reconnect, not a settings save.
 
 For a native engine, a PUT whose identity cannot be registered (the retired
 `default` id, an Agent that owns the id, a registry conflict) is refused with
-400, and the registration step runs before the settings are written, so a
-refusal leaves the settings file untouched.
+400 before anything is written. The settings are written before the engine is
+registered, so an engine saved as turned off is never registered on its default
+(on) settings: a settings write that fails registers nothing, and a registration
+that is still refused at write time puts the settings back.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
