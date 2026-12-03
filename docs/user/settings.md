@@ -569,8 +569,9 @@ servers have no license list.
 
 ## People and setup access
 
-Open **Settings → People** to see who can connect. If your Device has limited
-access, the section directs you to the Station operator. Importing Codex
+Open **People** on the Station page (**Settings → Devices → Open the Station
+page**) to see who can connect. If your Device has limited access, the page
+directs you to the Station operator. Importing Codex
 prompts from **Skills** also requires permission. Ask the Station operator for
 setup import access.
 

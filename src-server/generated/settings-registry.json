@@ -281,13 +281,6 @@
       "route": "/settings?view=device-hosts&highlight=device-hosts"
     },
     {
-      "id": "people",
-      "label": "People",
-      "scope": "station",
-      "section": "people",
-      "route": "/settings?view=people&highlight=people"
-    },
-    {
       "id": "host-runtime",
       "label": "Host diagnostics",
       "scope": "informational",
@@ -903,11 +896,11 @@
       "configKey": "featureSettings"
     },
     {
-      "id": "mobile-pairing",
-      "label": "Device pairing",
+      "id": "station-page",
+      "label": "Station",
       "scope": "informational",
       "section": "pairing",
-      "route": "/settings?view=pairing&highlight=mobile-pairing"
+      "route": "/settings?view=pairing&highlight=station-page"
     },
     {
       "id": "lan-discovery",

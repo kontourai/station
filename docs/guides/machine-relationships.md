@@ -213,7 +213,7 @@ as a device, so revoking a device does not reset it.
 ### People, groups and access tokens
 
 A device approved with a person's verified identity or account is tied to that
-person (#3557). **Settings → Devices → People**, shown only to the operator,
+person (#3557). **People** on the Station page (open it from **Settings → Devices**), shown only to the operator,
 lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 

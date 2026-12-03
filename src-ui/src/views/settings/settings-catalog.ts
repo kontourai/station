@@ -1124,6 +1124,8 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
   'about-you': 'station',
+  // A way to the Station page; it writes nothing.
+  'station-page': 'informational',
 };
 
 /**
