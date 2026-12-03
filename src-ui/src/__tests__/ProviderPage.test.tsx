@@ -391,8 +391,16 @@ describe('replacing a rejected key', () => {
       /Z\.AI Coding Plan refused the key\. It said: "invalid api key"\. Nothing was saved\./,
     );
     expect(refusal).toBeTruthy();
-    // The refusal sits inside the key's own field, not beside it.
+    // The refusal sits inside the key's own field, not beside it, is announced
+    // as an alert, and is the field's accessible description. The field is
+    // drawn invalid with the kit's class, so its border is red.
     expect(refusal.closest('.k-field, [class*="field"]')).toBeTruthy();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(/refused the key/);
+    const field = screen.getByLabelText('New key');
+    expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(field.classList.contains('control--invalid')).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(field));
     expect(order).toEqual(['check']);
     expect(saveAsync).not.toHaveBeenCalled();
     expect(testAsync).not.toHaveBeenCalled();
@@ -416,6 +424,23 @@ describe('replacing a rejected key', () => {
       ),
     ).toBeTruthy();
     expect(saveAsync).not.toHaveBeenCalled();
+    // The attempt is over, so no key is left in the field for a retry.
+    expect((screen.getByLabelText('New key') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  test('a check that failed to run leaves no key in the field either', async () => {
+    checkAsync.mockRejectedValue(new Error('request failed'));
+    renderPage();
+    pasteKey();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
+
+    await screen.findByText(/Nothing was saved\./);
+    expect((screen.getByLabelText('New key') as HTMLInputElement).value).toBe(
+      '',
+    );
+    expect(document.body.textContent).not.toContain(SECRET);
   });
 
   test('Save and check stays off until a key is pasted', () => {

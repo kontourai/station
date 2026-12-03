@@ -1,5 +1,5 @@
 import { Field, Input } from '@kontourai/ui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import type { ProviderConnection } from '../provider-settings/types';
 import { finalizeConnectionConfig } from '../provider-settings/utils';
@@ -13,9 +13,11 @@ import { useProviderCheck } from './useProviderCheck';
  * checked once more so its page and the Customize list read the new answer.
  * `onKept` is told only when that second check passed too.
  *
- * The key lives only in this field until the check has answered, and is cleared
- * then. It is never written to a log, a query key or an error. Leaving the page
- * while the check runs cancels it, and nothing is saved.
+ * The key lives only in this field until the check has finished, and is cleared
+ * then, whatever the outcome: kept, refused, unreachable, or a request that
+ * failed. A retry means pasting it again. It is never written to a log, a query
+ * key or an error. Leaving the page while the check runs cancels it, and
+ * nothing is saved.
  */
 export function ProviderKeyFix({
   provider,
@@ -30,11 +32,19 @@ export function ProviderKeyFix({
   onKept?: (at: Date) => void;
 }) {
   const ownFieldId = useId();
+  const errorId = useId();
   const fieldId = givenFieldId ?? ownFieldId;
   const [key, setKey] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Counts the attempts that ended with the field emptied: the button that had
+  // focus is disabled now, so focus moves to the field once it is enabled.
+  const [emptied, setEmptied] = useState(0);
   const { checkedSave } = useProviderCheck();
+
+  useEffect(() => {
+    if (emptied > 0 && !busy) document.getElementById(fieldId)?.focus();
+  }, [emptied, busy, fieldId]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -59,15 +69,10 @@ export function ProviderKeyFix({
     };
     try {
       const outcome = await checkedSave(candidate, { isNew: false });
-      // The key is spent once the provider has refused it or Station has kept
-      // it. After an address or catalogue problem it stays, so a retry needs no
-      // retyping. Either way the answer never carries it.
-      if (
-        outcome.kind === 'saved' ||
-        outcome.kind === 'unconfirmed' ||
-        (outcome.kind === 'refused' && outcome.check.status === 'failed')
-      )
-        setKey('');
+      // The attempt is over, whatever it found, so the key is spent: nothing
+      // here keeps it for a retry. The answer never carries it.
+      setKey('');
+      if (outcome.kind !== 'cancelled') setEmptied((count) => count + 1);
       switch (outcome.kind) {
         case 'cancelled':
           return;
@@ -103,6 +108,10 @@ export function ProviderKeyFix({
         default:
           return;
       }
+    } catch (error) {
+      // Nothing may escape with the key still in the field.
+      setKey('');
+      throw error;
     } finally {
       setBusy(false);
     }
@@ -113,7 +122,13 @@ export function ProviderKeyFix({
       <Field
         label="New key"
         htmlFor={fieldId}
-        error={problem ?? undefined}
+        error={
+          problem ? (
+            <span id={errorId} role="alert">
+              {problem}
+            </span>
+          ) : undefined
+        }
         hint="The key is stored on this Station and never shown in chats."
       >
         <div className="provider-key-fix__row">
@@ -123,7 +138,8 @@ export function ProviderKeyFix({
             autoComplete="off"
             spellCheck={false}
             value={key}
-            aria-invalid={problem ? true : undefined}
+            invalid={Boolean(problem)}
+            aria-describedby={problem ? errorId : undefined}
             disabled={busy}
             placeholder="Paste the new key"
             onChange={(event) => setKey(event.target.value)}

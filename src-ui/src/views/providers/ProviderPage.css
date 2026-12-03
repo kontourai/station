@@ -182,9 +182,13 @@
   margin-block-start: var(--k-space-3);
 }
 
-/* The refusal inside the filled callout reads in body ink. The red measures
-   3.7:1 on the callout's soft fill in the light theme; the key field's red
-   border (aria-invalid) carries the colour. */
-.provider-key-fix .field__error {
+/* Inside the filled attention callout, the hint and the refusal read on the
+   tone's soft fill. Faint ink and plain --k-negative do not hold 4.5:1 there
+   (3.68 and 3.74 in light). The refusal takes the status pill's negative text
+   ink (StatusPill.css), which holds 7.6:1 light and 9.6:1 dark. */
+.provider-key-fix .field__hint {
   color: var(--k-text);
+}
+.provider-key-fix .field__error {
+  color: color-mix(in srgb, var(--k-negative) 45%, var(--k-text));
 }

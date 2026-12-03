@@ -327,10 +327,11 @@ describe('Add provider: check first, save after', () => {
     expect(refusal.textContent).toBe(
       'Z.AI Coding Plan refused the key. Check that it is a Coding Plan key, not a pay-per-use API key. Nothing was saved.',
     );
-    // It sits inside the key's own field, and the field says it is invalid.
-    expect(screen.getByLabelText('Plan key').getAttribute('aria-invalid')).toBe(
-      'true',
-    );
+    // It sits inside the key's own field, and the field is drawn invalid with
+    // the kit's own class (not only the attribute), so the red border shows.
+    const field = screen.getByLabelText('Plan key');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.classList.contains('control--invalid')).toBe(true);
     expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
       '',
     );
@@ -411,10 +412,97 @@ describe('Add provider: check first, save after', () => {
       'Station could not reach https://api.z.ai/api/coding/paas/v4, so it could not check the key. Nothing was saved.',
     );
     expect(saveAsync).not.toHaveBeenCalled();
-    // The key was not what failed, so it stays for the retry.
+    // The attempt is over, so the key is spent here too: a retry pastes it again.
     expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
-      KEY,
+      '',
     );
+    expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  test('a check that failed to run also leaves no key in the field', async () => {
+    checkAsync.mockRejectedValue(new Error('request failed'));
+    openZai();
+    pasteKey();
+    press();
+
+    await screen.findByText(/Nothing was saved\./);
+    expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
+      '',
+    );
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+
+  test('a provider that lists no models leaves no key in the field either', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'catalog-unavailable',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    openZai();
+    pasteKey();
+    press();
+
+    await screen.findByText(/lists no models/);
+    expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  test('a refusal is announced, described by its field, and focus returns to the key field', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'failed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    openZai();
+    pasteKey();
+    press();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/refused the key/);
+    const field = screen.getByLabelText('Plan key');
+    expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  test('an unreachable address shows its refusal under the Address field of a proxy', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'unreachable',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    renderPage();
+    choose('Proxy or gateway');
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:8317/v1' },
+    });
+    pasteKey();
+    press();
+
+    const alert = await screen.findByRole('alert');
+    const address = screen.getByLabelText('Address');
+    expect(alert.textContent).toMatch(/could not reach/);
+    expect(address.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(address.classList.contains('control--invalid')).toBe(true);
+    expect(
+      screen
+        .getByLabelText(/^(Plan|API) key$/)
+        .classList.contains('control--invalid'),
+    ).toBe(false);
+  });
+
+  test('a proxy says "it", not its category, when it lists no models', () => {
+    renderPage();
+    choose('Proxy or gateway');
+    expect(
+      screen.getByText(
+        /If it lists no models, the check sends one short test message, which it may charge for\./,
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain('If Proxy or gateway');
   });
 
   test('a proxy is saved with its marker, and the key is required', async () => {
@@ -578,6 +666,68 @@ describe('Add provider: a save that did not answer', () => {
     expect(order).toContain('test');
   });
 
+  test('a lost answer for a write that commits after the first read is still found', async () => {
+    saveAsync.mockRejectedValue(new TypeError('Failed to fetch'));
+    let reads = 0;
+    // The server is still finishing the write at the first read, and has
+    // committed it by the second.
+    refetchModels.mockImplementation(async () => {
+      reads += 1;
+      return {
+        data:
+          reads < 2
+            ? []
+            : [
+                savedRecord({
+                  id: (
+                    checkAsync.mock.calls[0][0] as {
+                      connection: { id: string };
+                    }
+                  ).connection.id,
+                  name: 'Committed late',
+                }),
+              ],
+        isError: false,
+      };
+    });
+    open();
+
+    await screen.findByText(/Committed late answered/, undefined, {
+      timeout: 4000,
+    });
+    expect(reads).toBe(2);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+    expect(order).toContain('test');
+  });
+
+  test('a lost answer for a write that never shows up is not reported as nothing saved', async () => {
+    saveAsync.mockRejectedValue(new TypeError('Failed to fetch'));
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    await screen.findByText(
+      /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
+    );
+    // Every read asked, none found it, and none was taken as proof of absence.
+    expect(refetchModels).toHaveBeenCalledTimes(3);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+    expect(testAsync).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
+      '',
+    );
+  }, 10000);
+
+  test('a save the server answered with a refusal is settled: one read, nothing was saved', async () => {
+    saveAsync.mockRejectedValue(new Error('A provider with that name exists'));
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
+    expect(refetchModels).toHaveBeenCalledTimes(1);
+  });
+
   test('a save that cannot be reconciled does not claim either way', async () => {
     saveAsync.mockRejectedValue(new TypeError('network lost'));
     refetchModels.mockResolvedValue({ data: undefined, isError: true });
@@ -691,6 +841,48 @@ describe('Add provider: Amazon Bedrock keeps its three ways in', () => {
       authMode: 'profile',
       profile: 'work',
     });
+  });
+
+  test.each([
+    ['unreachable', /could not reach/],
+    ['failed', /refused/],
+  ] as const)(
+    'a %s check with the default credentials shows its refusal under Region',
+    async (status, words) => {
+      checkAsync.mockResolvedValue({
+        status,
+        checkedAt: 'now',
+        models: [],
+        testMessage: 'not-sent',
+      });
+      pick();
+      fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toMatch(words);
+      const region = screen.getByLabelText('Region');
+      expect(region.getAttribute('aria-describedby')).toBe(alert.id);
+      expect(region.classList.contains('control--invalid')).toBe(true);
+      expect(saveAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a check that failed to run, with a named profile, shows its words under Region', async () => {
+    checkAsync.mockRejectedValue(new Error('request failed'));
+    pick();
+    fireEvent.change(screen.getByLabelText('Authentication'), {
+      target: { value: 'profile' },
+    });
+    fireEvent.change(screen.getByLabelText('AWS profile'), {
+      target: { value: 'work' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Nothing was saved\./);
+    expect(
+      screen.getByLabelText('Region').getAttribute('aria-describedby'),
+    ).toBe(alert.id);
   });
 
   test('a Bedrock API key is asked for, checked and never echoed', async () => {

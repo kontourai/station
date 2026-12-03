@@ -34,6 +34,7 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import type { ProviderConnection } from '../provider-settings/types';
 import { checkErrorWords } from './provider-check-words';
 
@@ -60,6 +61,29 @@ export type CheckedSave =
       check: ConnectionPreSaveCheck;
       recheck: Recheck;
     };
+
+/** How long to wait before each further read of the saved list. */
+const RECONCILE_DELAYS_MS = [300, 900];
+
+/**
+ * Whether a failed write could still have landed: the request left but no
+ * answer came back (a transport failure, a timeout, a response that could not
+ * be read). An answer that says the save was refused is not this.
+ */
+function answerMayHaveBeenLost(error: unknown): boolean {
+  // `fetch` rejects with a TypeError when the request could not complete.
+  if (error instanceof TypeError || error instanceof SyntaxError) return true;
+  if (error instanceof DOMException && error.name === 'SyntaxError')
+    return true;
+  if (
+    error instanceof Error &&
+    ['StationRequestTimeoutError', 'TimeoutError', 'AbortError'].includes(
+      error.name,
+    )
+  )
+    return true;
+  return isStationTransportFailure(error);
+}
 
 export function useProviderCheck() {
   const scope = useHostRequestAuthorityScope();
@@ -160,12 +184,25 @@ export function useProviderCheck() {
         // replaced key lands on an id that was already there, so nothing can
         // settle it from the list.
         if (options.isNew) {
-          const found = await savedRecord(candidate.id);
+          // When the answer never arrived, the server may still be finishing
+          // the write, so an absent record is "not there yet", not "never
+          // saved". Read again a few times before saying anything is settled.
+          const lost = answerMayHaveBeenLost(error);
+          let found = await savedRecord(candidate.id);
+          for (const delay of lost ? RECONCILE_DELAYS_MS : []) {
+            if (found !== 'absent' || !live.current.mounted) break;
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            found = await savedRecord(candidate.id);
+          }
           if (found === 'absent') {
-            return {
-              kind: 'error',
-              message: `${describeStationFailure(error).body} Nothing was saved.`,
-            };
+            // Still nothing after the last read. A refusal the server
+            // answered is a definite "not saved"; a lost answer is not.
+            return lost
+              ? { kind: 'unconfirmed' }
+              : {
+                  kind: 'error',
+                  message: `${describeStationFailure(error).body} Nothing was saved.`,
+                };
           }
           if (found === 'unknown') return { kind: 'unconfirmed' };
           // The record the Station holds, never the candidate: it has no key.

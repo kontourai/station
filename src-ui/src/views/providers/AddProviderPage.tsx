@@ -9,7 +9,14 @@ import {
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field, Input, Select } from '@kontourai/ui/react';
-import { type FormEvent, useId, useMemo, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
@@ -257,7 +264,7 @@ type BedrockAuth = 'chain' | 'profile' | 'api-key';
 
 /** The refusal, and the field it belongs under. */
 interface Refusal {
-  field: 'key' | 'address';
+  field: 'key' | 'address' | 'region';
   words: string;
 }
 
@@ -284,7 +291,13 @@ function KeyStep({
   const authId = useId();
   const profileId = useId();
   const choiceId = useId();
+  const addressErrorId = useId();
+  const regionErrorId = useId();
+  const keyErrorId = useId();
   const [key, setKey] = useState('');
+  // Counts the refusals that emptied the key field; the button that had focus
+  // is disabled by then, so focus moves to the field.
+  const [keyEmptied, setKeyEmptied] = useState(0);
   const [address, setAddress] = useState(setup?.baseUrl ?? '');
   const [model, setModel] = useState('');
   const [region, setRegion] = useState('');
@@ -363,28 +376,29 @@ function KeyStep({
     try {
       // Nothing is saved until this passes: the check is the first thing sent.
       const outcome = await checkedSave(candidate, { isNew: true });
+      // The attempt is over, so the key is spent, whatever it found: kept,
+      // refused, unreachable, or a request that failed. The one exception is a
+      // model to choose: that is the same attempt carrying on, and its retry
+      // needs the key, which stays in this field (and nowhere else) until the
+      // person has chosen and the check has run again.
+      if (outcome.kind !== 'choose-model') {
+        setKey('');
+        if (outcome.kind !== 'cancelled') setKeyEmptied((count) => count + 1);
+      }
       switch (outcome.kind) {
         case 'cancelled':
           return;
         case 'error':
           setRefusal({
-            field: usesKey ? 'key' : 'address',
+            field: refusalField(false),
             words: outcome.message,
           });
           return;
         case 'refused': {
-          // The key is spent once the provider has refused it; for an address
-          // or a missing catalogue it is kept, so a retry needs no retyping.
-          if (outcome.check.status === 'failed') setKey('');
           if (outcome.check.status === 'catalog-unavailable')
             setAdvancedOpen(true);
           setRefusal({
-            field:
-              outcome.check.status === 'unreachable' && askAddress
-                ? 'address'
-                : usesKey
-                  ? 'key'
-                  : 'address',
+            field: refusalField(outcome.check.status === 'unreachable'),
             words: checkRefusalWords(outcome.check, {
               name: way.name,
               address: address.trim(),
@@ -398,36 +412,72 @@ function KeyStep({
           setChoices(outcome.options);
           return;
         case 'unconfirmed':
-          setKey('');
           setUnconfirmed(true);
           return;
         case 'saved':
-          setKey('');
           onVerified(outcome.saved, outcome.check, outcome.recheck);
           return;
         default:
           return;
       }
+    } catch (error) {
+      // Nothing may escape with the key still in the field.
+      setKey('');
+      throw error;
     } finally {
       setBusy(false);
     }
   }
+
+  // Where a refusal is shown: the field the person can change to fix it. An
+  // unreachable address is the address when there is one to edit; otherwise the
+  // key; otherwise the address; and a way with none of those fields (Bedrock
+  // with the default credentials or a named profile) shows it under Region.
+  function refusalField(unreachable: boolean): Refusal['field'] {
+    if (unreachable && askAddress) return 'address';
+    if (usesKey) return 'key';
+    if (askAddress) return 'address';
+    return 'region';
+  }
+
+  // A refusal emptied the key field, and the button that had focus is disabled
+  // until a new key is pasted: put focus on the field the refusal is under.
+  const refusedField = refusal?.field;
+  useEffect(() => {
+    if (keyEmptied > 0 && !busy && refusedField === 'key')
+      document.getElementById(keyId)?.focus();
+  }, [keyEmptied, busy, refusedField, keyId]);
 
   if (!setup) return null;
   const where = setup.keyWhere ?? 'Open the service and create an API key';
   const showWhere = usesKey && Boolean(setup.keyUrl || setup.keyWhere);
   const errorFor = (field: Refusal['field']) =>
     refusal?.field === field ? refusal.words : undefined;
+  // The refusal is announced and read as the field's description, so a screen
+  // reader hears it after a check and again on the field.
+  const refusalNote = (field: Refusal['field'], errorId: string) => {
+    const words = errorFor(field);
+    return words ? (
+      <span id={errorId} role="alert">
+        {words}
+      </span>
+    ) : undefined;
+  };
   return (
     <form className="add-provider__key" onSubmit={submit}>
       {askAddress && (
-        <Field label="Address" htmlFor={addressId} error={errorFor('address')}>
+        <Field
+          label="Address"
+          htmlFor={addressId}
+          error={refusalNote('address', addressErrorId)}
+        >
           <Input
             id={addressId}
             type="text"
             value={address}
             placeholder="e.g. http://localhost:8317/v1"
-            aria-invalid={errorFor('address') ? true : undefined}
+            invalid={Boolean(errorFor('address'))}
+            aria-describedby={errorFor('address') ? addressErrorId : undefined}
             onChange={(event) => setAddress(event.target.value)}
           />
         </Field>
@@ -436,6 +486,7 @@ function KeyStep({
         <Field
           label="Region"
           htmlFor={regionId}
+          error={refusalNote('region', regionErrorId)}
           hint="Station uses the AWS sign-in already on this computer."
         >
           <Input
@@ -443,6 +494,8 @@ function KeyStep({
             type="text"
             value={region}
             placeholder="e.g. us-east-1"
+            invalid={Boolean(errorFor('region'))}
+            aria-describedby={errorFor('region') ? regionErrorId : undefined}
             onChange={(event) => setRegion(event.target.value)}
           />
         </Field>
@@ -488,7 +541,7 @@ function KeyStep({
         <Field
           label={keyLabel}
           htmlFor={keyId}
-          error={errorFor('key')}
+          error={refusalNote('key', keyErrorId)}
           hint="The key stays on this Station. Agents can't read it, and it never appears in chats."
         >
           <Input
@@ -498,7 +551,8 @@ function KeyStep({
             spellCheck={false}
             value={key}
             disabled={busy}
-            aria-invalid={errorFor('key') ? true : undefined}
+            invalid={Boolean(errorFor('key'))}
+            aria-describedby={errorFor('key') ? keyErrorId : undefined}
             placeholder="Paste the key"
             onChange={(event) => setKey(event.target.value)}
           />
@@ -617,7 +671,8 @@ function KeyStep({
         {usesKey
           ? 'Nothing is saved until the key works.'
           : 'Nothing is saved until Station reaches it.'}{' '}
-        {`If ${way.name} lists no models, the check sends one short test message, which it may charge for.`}
+        {/* A category ("Proxy or gateway") is not a name, so it is not quoted. */}
+        {`${setup.askAddress ? 'If it' : `If ${way.name}`} lists no models, the check sends one short test message, which it may charge for.`}
       </p>
       <div className="add-provider__actions">
         <Button

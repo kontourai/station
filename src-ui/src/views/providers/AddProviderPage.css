@@ -100,6 +100,11 @@
   padding-block: var(--k-space-3);
   background: var(--k-bg);
 }
+/* The shell already ends the scrollport at a collapsed dock. */
+.app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
+  .add-provider__actions {
+  bottom: 0;
+}
 .add-provider__actions > button {
   min-block-size: var(--touch-target-min, 0px);
 }
