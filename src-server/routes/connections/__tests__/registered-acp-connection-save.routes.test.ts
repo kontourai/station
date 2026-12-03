@@ -79,6 +79,8 @@ async function registeredAcpFixture(
     } as never);
   }
 
+  /** Every write the service makes to the settings. */
+  const settingsWrites = { count: 0 };
   const bridge = {
     getStatus: () => ({
       connected: true,
@@ -111,7 +113,10 @@ async function registeredAcpFixture(
     undefined,
     undefined,
     [],
-    (mutate: never) => configLoader.mutateAppConfig(mutate),
+    (mutate: never) => {
+      settingsWrites.count += 1;
+      return configLoader.mutateAppConfig(mutate);
+    },
     {
       load: () => loadOrCreateAgentRegistry(configLoader),
       register:
@@ -178,6 +183,7 @@ async function registeredAcpFixture(
     editBody,
     appJson,
     appJsonBytes,
+    settingsWrites,
     /** Lets the home create the files a first request creates, nothing more. */
     settle: () => send('GET', '/connections'),
     id: ID,
@@ -317,6 +323,8 @@ describe('a saved but unregistered ACP engine connection', () => {
 
     expect(response.status).toBe(400);
     expect((await json(response)).error).toMatch(/retired Station identity/);
+    // Refused before anything was written, not written and put back.
+    expect(f.settingsWrites.count).toBe(0);
     expect(f.appJsonBytes()).toEqual(before);
     expect(await f.registryEntries()).toHaveLength(0);
   });
@@ -337,6 +345,7 @@ describe('a saved but unregistered ACP engine connection', () => {
     expect((await json(response)).error).toMatch(
       /owned by its engine connection/,
     );
+    expect(f.settingsWrites.count).toBe(0);
     expect(f.appJsonBytes()).toEqual(before);
     expect(await f.registryEntries()).toHaveLength(0);
   });
@@ -370,6 +379,8 @@ describe('a saved but unregistered ACP engine connection', () => {
       },
     });
     // ...and both stores read as they did before it.
+    // One write for the save, one to put it back.
+    expect(f.settingsWrites.count).toBe(2);
     expect(f.appJsonBytes()).toEqual(before);
     expect(await f.registryEntries()).toHaveLength(0);
     expect((await f.configLoader.loadACPConfig()).connections).toHaveLength(1);
