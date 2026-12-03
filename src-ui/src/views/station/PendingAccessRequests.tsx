@@ -135,6 +135,16 @@ export function PendingAccessRequests() {
             request.viewerCanApprove ?? request.viewerCanDecide;
           const canDeny = request.viewerCanDeny ?? request.viewerCanDecide;
           const delegation = request.requestKind === 'delegation';
+          // What Approve would grant. A delegation's scope arrives in its own
+          // field (an older client never sees it as boxes to untick), and the
+          // preset says what it lets the other Station do, not just its name.
+          const requestedScope =
+            request.requestedScope ?? request.delegationScope;
+          const asked = !requestedScope
+            ? null
+            : describeDeviceScope(requestedScope) === 'Delegation'
+              ? 'It could view this Station and start, continue and steer its chats and Agent work.'
+              : `Asks for ${askedFor(requestedScope)}.`;
           return (
             <li key={requestId} className="station-request">
               <div className="station-request__text">
@@ -143,9 +153,9 @@ export function PendingAccessRequests() {
                     ? `${request.deviceName} asks to send work here`
                     : `${request.deviceName} asks for access`}
                 </strong>
-                {request.requestedScope ? (
+                {asked ? (
                   <span className="station-request__detail">
-                    Asks for {askedFor(request.requestedScope)}.{' '}
+                    {asked}{' '}
                     {canApprove
                       ? 'Approve it only if you started this on that device.'
                       : null}

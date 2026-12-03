@@ -567,9 +567,10 @@ the desktop's own local grant, never an `access:approve` device or the
 unauthenticated at-the-machine approval, which may still approve the rest with
 the extras left out. The same rule covers an operator-created offer whose scope
 carries one. A delegation, relay or account-bound grant cannot be trimmed: a delegation's
-**Needs attention** item carries its `requestedScope` and `requestKind:
-'delegation'` so the approver sees what it grants, with no list to limit it, and
-a relay or account-bound item carries none; an account binding review shows the
+**Needs attention** item carries its `delegationScope` and `requestKind:
+'delegation'` so the approver sees what it grants, with no list to limit it (a
+delegation never carries `requestedScope`, the field a client reads as a list to
+trim), and a relay or account-bound item carries none; an account binding review shows the
 read-only grant. The pairing panel requests a fresh operator
 passkey confirmation on the consent origin; the host CLI retains its direct
 operator-credential path. An operator can separately promote a Device after

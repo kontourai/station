@@ -33,7 +33,7 @@ const ENDPOINT = 'https://station.example.test';
 const REQUESTER = 'Casey’s iPhone';
 const makeTempDir = trackTempDirs();
 
-async function harness() {
+async function harness(kind: 'device' | 'delegation' = 'device') {
   const security = new EnvironmentSecurityService({
     homeDir: makeTempDir('station-pairing-attention-'),
   });
@@ -102,6 +102,7 @@ async function harness() {
   const offer = pairing.createOffer({
     endpoint: ENDPOINT,
     scope: DEVICE_WITHOUT_HOST_SHELL,
+    kind,
   });
   pairing.requestPairing({
     offerId: offer.offerId,
@@ -190,6 +191,52 @@ describe('device pairing requests on the attention read (#5774)', () => {
       });
     },
   );
+
+  /**
+   * A client built before the delegation scope had its own field reads
+   * `requestedScope` as a list the approver may untick, and the approve route
+   * refuses a scope override for a delegation. So the field an old client edits
+   * is never sent for a delegation, and the scope to describe travels in a field
+   * that client does not know.
+   */
+  test('an ordinary request carries an editable scope and no delegation scope', async () => {
+    const { viewers, readAs } = await harness('device');
+
+    const { items } = await readAs(viewers.operator.credential);
+
+    expect(items[0]).toMatchObject({
+      requestKind: 'device',
+      requestedScope: DEVICE_WITHOUT_HOST_SHELL,
+    });
+    expect(items[0]).not.toHaveProperty('delegationScope');
+  });
+
+  test.each(['operator', 'approver'] as const)(
+    'a delegation shown to %s carries its scope to describe, and no scope an older client could edit',
+    async (who) => {
+      const { viewers, readAs } = await harness('delegation');
+
+      const { items } = await readAs(viewers[who].credential);
+
+      expect(items[0]).toMatchObject({
+        requestKind: 'delegation',
+        viewerCanDecide: true,
+        delegationScope: DEVICE_WITHOUT_HOST_SHELL,
+      });
+      expect(items[0]).not.toHaveProperty('requestedScope');
+    },
+  );
+
+  test('a delegation is not described to a viewer who cannot decide it', async () => {
+    const { viewers, readAs } = await harness('delegation');
+
+    const { items, raw } = await readAs(viewers.pairedNonOperator.credential);
+
+    expect(items[0]).toMatchObject({ viewerCanDecide: false });
+    expect(items[0]).not.toHaveProperty('delegationScope');
+    expect(items[0]).not.toHaveProperty('requestedScope');
+    expect(raw).not.toContain(DEVICE_WITHOUT_HOST_SHELL);
+  });
 
   test('a paired browser holding a current operator session decides through the passkey, so it sees the request', async () => {
     const { viewers, readAs } = await harness();

@@ -139,7 +139,8 @@ describe('a device asking for access, at the top of the page', () => {
       request({
         deviceName: 'Peer: box-b',
         requestKind: 'delegation',
-        requestedScope: 'orchestration:read orchestration:operate',
+        requestedScope: undefined,
+        delegationScope: 'orchestration:read orchestration:operate',
         viewerCanApprove: false,
         viewerCanDeny: false,
       }),
@@ -152,6 +153,30 @@ describe('a device asking for access, at the top of the page', () => {
       screen.getByText(/This browser can’t approve another Station/),
     ).toBeTruthy();
     expect(screen.queryByText(/Approve it only if you started/)).toBeNull();
+  });
+
+  it('says what a delegation could do, not that it asks for “Delegation”', () => {
+    state.requests = [
+      request({
+        deviceName: 'Peer: box-b',
+        requestKind: 'delegation',
+        requestedScope: undefined,
+        delegationScope: 'orchestration:read orchestration:operate',
+        viewerCanApprove: true,
+        viewerCanDeny: true,
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    expect(screen.getByText(/start, continue and steer/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /It could view this Station and start, continue and steer its chats and Agent work\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Asks for Delegation/)).toBeNull();
+    // Approve is still the same call: nothing about the scope is sent back.
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(state.confirm).toHaveBeenCalledWith('req-1');
   });
 
   it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {

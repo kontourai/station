@@ -8533,6 +8533,15 @@ for a device tied to no person. See the
 [threat model](../security/remote-access-threat-model.md#scope-model)
 for what each group allows.
 
+Each device in that list also carries `viewerCanRename`: whether the reader of
+the list could rename that device through `POST /api/pairing/devices/:deviceId/name`,
+by the route's own rules. The operator and an operator passkey session may name
+any live device. A device holding `access:devices`, a host-issued browser or an
+owner device may name an ordinary device only, and never its own record, a
+delegation, a host-issued browser or the desktop's local grant. The name is the
+caller's to choose, so a taken or malformed one is refused on its own. A Station
+that predates the field omits it: read that as `false`.
+
 ## Personal access tokens
 
 A person manages their own tokens from a paired device tied to them (a
@@ -8718,9 +8727,13 @@ followed by per-action review; an `access:approve` Device or
 an unauthenticated approval is refused with 403
 `{ "error": "approval_requires_operator", "operatorCli": "…" }` and may approve
 the rest with them left out. Every such 403 carries `operatorCli`. A device
-pairing **Needs attention** item carries `requestedScope` and `requestKind`
-(`device` or `delegation`) for a non-account-bound request, to a reader who can
-decide it. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+pairing **Needs attention** item carries `requestKind` (`device` or
+`delegation`) for a non-account-bound request, to a reader who can decide it,
+and the scope in one of two fields: `requestedScope` for an ordinary device
+request, which a client may let the approver trim, and `delegationScope` for a
+delegation, which is approved as asked and only described. A delegation never
+carries `requestedScope`, so a client built before `delegationScope` offers no
+list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind
 rules: a host-issued browser or owner device is refused a delegation in both
 directions, and a device holding only `access:approve` is refused a request

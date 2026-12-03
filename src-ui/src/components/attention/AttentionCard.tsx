@@ -551,8 +551,11 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // limited. An older Station sends no requested scope: no list, and
   // Approve keeps whatever the request carries.
   const requestedScope = item.requestedScope ?? '';
+  // A delegation's scope is only described: it is approved exactly as asked,
+  // so it is never sent back and never offered as boxes to untick.
+  const shownScope = requestedScope || (item.delegationScope ?? '');
   const [kept, setKept] = useState<ReadonlySet<PairingScope>>(() =>
-    defaultKeptScope(requestedScope),
+    defaultKeptScope(shownScope),
   );
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
@@ -646,10 +649,10 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {requestedScope ? (
+          {shownScope ? (
             <RequestedScopeChecklist
               deviceName={item.deviceName}
-              requestedScope={requestedScope}
+              requestedScope={shownScope}
               kept={kept}
               onChange={setKept}
               disabled={busy}

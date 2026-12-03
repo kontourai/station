@@ -1483,12 +1483,17 @@ export class AttentionProjectionService {
               ? { requiresAccountBinding: true as const }
               : {}),
             // What it asks for, to a viewer who can decide it. Only an
-            // ordinary device request may be trimmed: a delegation is
-            // approved as asked, so it is marked as one, and an account-bound
-            // grant is reviewed in the connect dialog.
+            // ordinary device request may be trimmed, so only it carries
+            // `requestedScope` (a client that reads that field offers the
+            // approver boxes to untick, and the route refuses a scope override
+            // for a delegation). A delegation is approved as asked: it is
+            // marked as one and its scope goes in a field no older client
+            // edits. An account-bound grant is reviewed in the connect dialog.
             ...(decidable && !request.requireAccountBinding
               ? {
-                  requestedScope: request.scope,
+                  ...(request.kind === 'delegation'
+                    ? { delegationScope: request.scope }
+                    : { requestedScope: request.scope }),
                   requestKind: request.kind ?? 'device',
                 }
               : {}),
