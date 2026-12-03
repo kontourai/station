@@ -1162,7 +1162,9 @@ is listed under **Needs attention** on the Engines page and at the top of Add en
 yet**, and its page offers **Retry check**, **Remove**, and, for a custom
 engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
-it reported when it connected and the tool servers Station passes to it.
+it reported when it connected and the tool servers Station passes to it. Its
+**Default model** is saved with **Save**, together with a new name or the
+on/off switch when those change too, and reads back on the page afterwards.
 In the Add catalogue, an app that still needs setup offers **Add and set up**:
 after its confirm step it is added, and **Finish setup** opens its page, where
 setup continues. A **Setup required** result also offers **Sign in to** the

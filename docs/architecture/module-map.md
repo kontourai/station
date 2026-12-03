@@ -3082,7 +3082,12 @@ sign-in-panel reads and the quota read refuse to start a turned-off or
 unregistered engine and answer from its credential files, the Station vault or
 what was last recorded (a turned-off Codex reads `auth.json`). The connection
 save path reads the connection without inspection, so turning one off starts
-nothing before or after the save. Boot warms Claude Code's probe only when it
+nothing before or after the save. It reads the registry binding and every other
+refusal before it writes anything, and never registers an already-registered
+identity again. A registered command-backed connection keeps its name and
+switch in its ACP record, so the save writes only its settings override
+(`config.defaultModel`), which the inspector projects back on the connection,
+and refuses a save that changes the name or switch there. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned
 on under a turned-on ACP switch, and `ACPManager.addConnection` retires the
