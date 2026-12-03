@@ -176,7 +176,11 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     { hasTouch: true, isMobile: true },
   );
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+      'src-ui/src/components/chat/chat.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({
@@ -325,7 +329,11 @@ test('mobile swipes reveal existing actions without opening or stopping a conver
     scopeStub,
   ]);
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+      'src-ui/src/components/chat/chat.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({ content: css });
@@ -577,7 +585,11 @@ test('draft discard offers a reachable Undo without overflow in touch rows and d
   });
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -662,7 +674,11 @@ test('a refused direct discard keeps the 320px touch row readable and focused', 
   );
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -843,7 +859,11 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
   );
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });

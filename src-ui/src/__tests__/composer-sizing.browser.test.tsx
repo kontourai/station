@@ -7,6 +7,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const cascade = [
   'src-ui/src/index.css',
+  'src-ui/src/components/control-surfaces.css',
   'src-ui/src/components/chat/chat.css',
   'src-ui/src/components/chat-dock/AgentScheduleNotes.css',
 ]

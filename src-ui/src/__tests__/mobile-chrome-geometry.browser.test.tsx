@@ -24,6 +24,7 @@ import {installVisualViewportInset} from './src-ui/src/hooks/useMobileVisualView
 import {ComposerChoice} from './src-ui/src/components/ComposerChoice';
 import './src-ui/src/components/notifications/NotificationHistory.css';
 import './src-ui/src/components/chat/chat.css';
+import './src-ui/src/components/control-surfaces.css';
 
 const viewport = new EventTarget();
 window.__toolbar = 0;

@@ -68,6 +68,7 @@ function render(ui: ReactElement) {
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../../');
 const css = [
   '../../../index.css',
+  '../../control-surfaces.css',
   '../../chat/chat.css',
   '../../ActionOverflowMenu.css',
   '../../DisclosureToggle.css',

@@ -162,7 +162,7 @@ describe('toolbar geometry accounts for the top safe-area inset', () => {
     // menus' tier, above notifications (whose order above the dock and
     // navigation is pinned by layer-tokens.test.ts), and the backdrop sits
     // below its own menu or it swallows the menu's clicks.
-    const menu = read('components/chat/chat.css');
+    const menu = read('components/control-surfaces.css');
     expect(menu).toMatch(
       /\.app-toolbar__overflow-menu\s*\{[^}]*z-index:\s*var\(--layer-toolbar-menu\)/,
     );

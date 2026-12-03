@@ -35,6 +35,7 @@ import {
 import { ShieldGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 
 /**
  * The picker is an overlay behind a tap — nothing about first paint needs it, so

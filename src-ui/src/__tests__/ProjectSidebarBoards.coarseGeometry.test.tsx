@@ -66,7 +66,7 @@ import { ProjectSidebarBoards } from '../components/project-sidebar/ProjectSideb
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
-  '../components/chat/chat.css',
+  '../components/control-surfaces.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
 ]

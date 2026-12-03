@@ -17,6 +17,7 @@ import {
   useUnconfirmedDiscardDisclosure,
 } from '../UnconfirmedDiscardConfirm';
 import '../chat.css';
+import '../../control-surfaces.css';
 
 /** An action's result on the delivery line: an error is an alert. */
 export interface DeliveryNotice {

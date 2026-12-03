@@ -8,6 +8,7 @@ import { test } from './helpers/fixture-audit';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = `
 import './src-ui/src/index.css';
+import './src-ui/src/components/control-surfaces.css';
 import './src-ui/src/components/chat/chat.css';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
