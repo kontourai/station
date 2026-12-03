@@ -9,7 +9,7 @@
  * jsdom computes no layout, so this renders the real components, puts their
  * markup into Chromium with the cascade-resolved stylesheets, and runs the
  * Gallery's own hit-target audit (`tests/helpers/hit-target-audit.ts`) at the
- * Gallery's phone widths. On a desktop window the native radio stays.
+ * Gallery's phone widths.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -168,7 +168,7 @@ describe.skipIf(!chromiumAvailable)(
       120_000,
     );
 
-    test('on a desktop window the native radio is untouched', async () => {
+    test('on a desktop window the tile is the target too, with its own mark', async () => {
       const markup = await choicesMarkup();
       const context = await browser.newContext({
         viewport: { width: 1440, height: 900 },
@@ -182,13 +182,18 @@ describe.skipIf(!chromiumAvailable)(
           .locator('.about-you__option input')
           .first()
           .boundingBox())!;
-        expect(dot.width).toBeLessThan(20);
+        const tile = (await page
+          .locator('.about-you__option')
+          .first()
+          .boundingBox())!;
+        // The tile is the target on a desktop window too, with its own mark.
+        expect(dot.width).toBeGreaterThanOrEqual(tile.width);
         expect(
           await page
             .locator('.about-you__option input')
             .first()
             .evaluate((input) => getComputedStyle(input).opacity),
-        ).toBe('1');
+        ).toBe('0');
       } finally {
         await context.close();
       }
