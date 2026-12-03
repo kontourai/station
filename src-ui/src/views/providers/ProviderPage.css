@@ -180,3 +180,7 @@
   color: var(--k-text);
   overflow-wrap: anywhere;
 }
+
+.provider-page__usage {
+  margin-block-start: var(--k-space-3);
+}
