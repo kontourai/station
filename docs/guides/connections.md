@@ -61,7 +61,7 @@ settings from a check that actually reached the provider:
 - **Not allowed** — the managed policy does not allow this engine. It is its own state, not **Disabled**, because there is nothing to turn on.
 - **Unreachable** — configured, but Station cannot reach it.
 
-The engine page's Status, its **Ready** step and its readiness notice show the
+The engine page's status pill, its Status in Advanced and its readiness notice show the
 same state as its row. If a saved ACP engine is still checking access, wait for
 the check to finish and retry. The current list describes the latest observation.
 Starting a Session checks readiness again. A live model catalog alone does not
@@ -999,6 +999,10 @@ it once. That row is optional: it never blocks the engine and adds no sign-in
 step. A Codex that keeps its login in the system keyring reads "Signed out"
 while it is off, because only `auth.json` is read; turning it on asks Codex
 itself.
+
+Station does not ask an engine that is off for its allowance, even for an account that
+opted into **Show allowance from the provider**: the page says "Station reads this once
+the engine is turned on." and **Refresh** reads nothing.
 
 The engine page says that the engine is off instead of looking broken. Its model
 list reads "Listed when on", "Not read while off" and "Not listed while this

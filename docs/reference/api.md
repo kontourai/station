@@ -8075,7 +8075,11 @@ for the selected profile. Omit the reference for the connection's default
 account, even if a saved profile is active. The route requires `access:manage`.
 It returns quota windows reported by the selected account's Codex or Muse
 engine. When no official quota windows are available, it returns
-`status: unknown` with a reason and timestamp.
+`status: unknown` with a reason and timestamp. A connection that is turned off is
+not asked at all, whatever receipt the account holds: the answer is `status: unknown`
+with the reason "Station reads this once the engine is turned on.", and neither the
+provider's endpoint nor the stored credential is touched. The credential-usage read
+follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
