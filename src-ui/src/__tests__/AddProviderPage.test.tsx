@@ -671,8 +671,9 @@ describe('Add provider: a save that did not answer', () => {
   };
 
   /**
-   * The row the Station holds for the attempt just made: its id, name, type
-   * and every non-secret setting as submitted, and no key.
+   * The row the Station holds for the attempt just made: what the writer
+   * stores from the submission (id, name, type, switch, capabilities and every
+   * non-secret setting as submitted), and no key.
    */
   const landed = (overrides: Record<string, unknown> = {}) => {
     const { connection } = checkAsync.mock.calls[0][0] as {
@@ -680,6 +681,8 @@ describe('Add provider: a save that did not answer', () => {
         id: string;
         name: string;
         type: string;
+        enabled: boolean;
+        capabilities: string[];
         config: Record<string, unknown>;
       };
     };
@@ -688,6 +691,8 @@ describe('Add provider: a save that did not answer', () => {
       id: connection.id,
       name: connection.name,
       type: connection.type,
+      enabled: connection.enabled,
+      capabilities: connection.capabilities,
       config,
       ...overrides,
     });
@@ -819,6 +824,85 @@ describe('Add provider: a save that did not answer', () => {
     expect(document.body.textContent).not.toMatch(/Connected|answered/);
     expect(testAsync).not.toHaveBeenCalled();
   }, 10000);
+
+  describe('through the Proxy or gateway way', () => {
+    const ADDRESS = 'http://localhost:8317/v1';
+    const openProxy = () => {
+      renderPage();
+      choose('Proxy or gateway');
+      fireEvent.change(screen.getByLabelText('Address'), {
+        target: { value: ADDRESS },
+      });
+      fireEvent.change(screen.getByLabelText('API key'), {
+        target: { value: KEY },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    };
+    /** The row held for the attempt just made, with the settings it holds. */
+    const heldProxy = (config: Record<string, unknown>) => landed({ config });
+
+    test('a lost reply is never completed with an earlier row that lacks the proxy setting', async () => {
+      saveAsync.mockRejectedValue(new TypeError('network lost'));
+      // The earlier row: same id, name, type and address, saved without isProxy.
+      refetchModels.mockImplementation(async () => ({
+        data: [heldProxy({ baseUrl: ADDRESS })],
+        isError: false,
+      }));
+      openProxy();
+
+      await screen.findByText(
+        /could not confirm whether it was added/,
+        undefined,
+        { timeout: 6000 },
+      );
+      const sent = (
+        checkAsync.mock.calls[0][0] as {
+          connection: { config: Record<string, unknown> };
+        }
+      ).connection.config;
+      expect(sent.isProxy).toBe(true);
+      expect(document.body.textContent).not.toMatch(/Connected|answered/);
+      expect(testAsync).not.toHaveBeenCalled();
+    }, 10000);
+
+    test('a lost reply is never completed with a row whose proxy setting is a string', async () => {
+      saveAsync.mockRejectedValue(new TypeError('network lost'));
+      refetchModels.mockImplementation(async () => ({
+        data: [heldProxy({ baseUrl: ADDRESS, isProxy: 'true' })],
+        isError: false,
+      }));
+      openProxy();
+
+      await screen.findByText(
+        /could not confirm whether it was added/,
+        undefined,
+        { timeout: 6000 },
+      );
+      expect(testAsync).not.toHaveBeenCalled();
+    }, 10000);
+
+    test('a lost reply for a proxy that landed is found, ignoring what the Station added', async () => {
+      saveAsync.mockRejectedValue(new TypeError('network lost'));
+      refetchModels.mockImplementation(async () => ({
+        data: [
+          heldProxy({
+            baseUrl: `${ADDRESS}/`,
+            isProxy: true,
+            apiKeyConfigured: true,
+            modelOptions: [{ id: 'glm-5.3', name: 'GLM 5.3' }],
+          }),
+        ],
+        isError: false,
+      }));
+      openProxy();
+
+      await screen.findByText(/answered/);
+      expect(order).toContain('test');
+      expect(document.body.textContent).not.toContain(
+        'could not confirm whether it was added',
+      );
+    });
+  });
 
   test('a failed read does not end the reconciliation: a 503 and then a read that lists the row ends on the saved row', async () => {
     saveAsync.mockRejectedValue(new TypeError('network lost'));

@@ -86,44 +86,90 @@ function writeWasRefused(error: unknown): error is StationHttpError {
 const SECRET_SHAPED_KEY =
   /key|secret|token|password|passphrase|credential|authorization/i;
 
-/** A setting that is a plain value and not something the Station adds or hides. */
-function comparableSetting(key: string, value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim() !== '' &&
-    key !== 'modelOptions' &&
-    !SECRET_SHAPED_KEY.test(key)
+/** An address is the same address with or without a trailing slash. */
+const ADDRESS_KEY = /url|uri|endpoint|address/i;
+
+/**
+ * Whether what the Station holds for one submitted value is that value, with
+ * the value's own type: a string against a string, a boolean against a boolean,
+ * a number against a number, and a list or nested setting entry by entry.
+ * Anything else, including a value the Station does not hold at all, is doubt,
+ * and doubt is not a match. A nested secret-shaped entry is skipped like a
+ * top-level one: the saved row never carries it.
+ */
+function sameValue(key: string, submitted: unknown, held: unknown): boolean {
+  if (typeof submitted === 'string') {
+    if (typeof held !== 'string') return false;
+    return ADDRESS_KEY.test(key)
+      ? submitted.trim().replace(/\/+$/, '') === held.trim().replace(/\/+$/, '')
+      : submitted.trim() === held.trim();
+  }
+  if (typeof submitted === 'boolean' || typeof submitted === 'number')
+    return held === submitted;
+  if (Array.isArray(submitted))
+    return (
+      Array.isArray(held) &&
+      held.length === submitted.length &&
+      submitted.every((item, index) => sameValue(key, item, held[index]))
+    );
+  if (submitted !== null && typeof submitted === 'object')
+    return (
+      held !== null &&
+      typeof held === 'object' &&
+      !Array.isArray(held) &&
+      settingsHold(
+        submitted as Record<string, unknown>,
+        held as Record<string, unknown>,
+      )
+    );
+  // Nothing was submitted for it (null or undefined), so nothing is compared.
+  return submitted === null || submitted === undefined;
+}
+
+/**
+ * Every non-secret value that was submitted is held, unchanged. What the
+ * Station holds beyond that (a default it filled in, a flag saying a key is
+ * present) counts for nothing, because the person never submitted it.
+ */
+function settingsHold(
+  submitted: Record<string, unknown>,
+  held: Record<string, unknown>,
+): boolean {
+  return Object.entries(submitted).every(
+    ([key, value]) =>
+      SECRET_SHAPED_KEY.test(key) || sameValue(key, value, held[key]),
   );
 }
 
-const sameText = (a: unknown, b: unknown) =>
-  typeof a === 'string' &&
-  typeof b === 'string' &&
-  a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
+/** Two lists hold the same members, whatever the order. */
+const sameMembers = (a: readonly string[], b: readonly string[] | undefined) =>
+  Array.isArray(b) &&
+  a.length === b.length &&
+  a.every((item) => b.includes(item));
 
 /**
  * Whether a saved row provably belongs to the attempt that was just made: the
- * same kind, type and name, and every non-secret setting that was submitted
- * (the address included) holds the same value. An id alone proves nothing, as
- * an earlier provider may hold it. The key is never compared: the saved row
+ * same kind, type, name, on/off state and capabilities, and every non-secret
+ * setting that was submitted holds the same value with the same type (the
+ * address and the proxy flag included). An id alone proves nothing, as an
+ * earlier provider may hold it. The key is never compared: the saved row
  * carries none.
  */
 function rowIsThisAttempt(
   row: ProviderConnection,
   candidate: ProviderConnection,
 ): boolean {
-  if (
-    row.id !== candidate.id ||
-    row.kind !== candidate.kind ||
-    row.type !== candidate.type ||
-    row.name.trim() !== candidate.name.trim()
-  )
-    return false;
-  const submitted = candidate.config as Record<string, unknown>;
-  const held = (row.config ?? {}) as Record<string, unknown>;
-  return Object.entries(submitted).every(
-    ([key, value]) =>
-      !comparableSetting(key, value) || sameText(held[key], value),
+  return (
+    row.id === candidate.id &&
+    row.kind === candidate.kind &&
+    row.type === candidate.type &&
+    row.name.trim() === candidate.name.trim() &&
+    row.enabled === candidate.enabled &&
+    sameMembers(candidate.capabilities, row.capabilities) &&
+    settingsHold(
+      candidate.config as Record<string, unknown>,
+      (row.config ?? {}) as Record<string, unknown>,
+    )
   );
 }
 
