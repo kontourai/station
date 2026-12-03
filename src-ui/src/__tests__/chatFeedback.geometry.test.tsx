@@ -53,6 +53,7 @@ const css = [
   '../index.css',
   '../components/OnboardingGate.css',
   '../components/SplitPaneLayout.css',
+  '../components/control-surfaces.css',
   '../components/chat/chat.css',
   '../components/project-sidebar/ProjectSidebar.css',
 ]

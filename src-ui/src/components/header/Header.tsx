@@ -12,7 +12,7 @@ import { HeaderActions } from './HeaderActions';
 import { LayoutSwitcher } from './LayoutSwitcher';
 import { RegionToolbarControls } from './RegionToolbarControls';
 import { useHeaderViewModel } from './useHeaderViewModel';
-import '../chat/chat.css';
+import '../control-surfaces.css';
 import './Header.css';
 
 /**

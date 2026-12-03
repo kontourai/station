@@ -63,10 +63,10 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
-const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 
 function buildFixtureCss(): string {
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return css;
 }

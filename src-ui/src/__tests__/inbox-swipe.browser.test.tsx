@@ -176,7 +176,11 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     { hasTouch: true, isMobile: true },
   );
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+      'src-ui/src/components/chat/chat.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({
@@ -320,15 +324,19 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
   }
 }, 30_000);
 
-test('mobile swipes reveal existing actions without opening or stopping a conversation; desktop retains hover controls', async () => {
+test('cold Inbox swipes and popovers retain actions without opening or stopping a conversation', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [
     scopeStub,
   ]);
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
-    await page.addStyleTag({ content: css });
+    const eagerStyles = await page.addStyleTag({ content: css });
+    await eagerStyles.evaluate((style) => document.head.prepend(style));
     // A plain-HTTP LAN origin: the dismissal toast must work without Web
     // Crypto's secure-context-only randomUUID.
     expect(await page.evaluate(() => isSecureContext)).toBe(false);
@@ -404,6 +412,17 @@ test('mobile swipes reveal existing actions without opening or stopping a conver
       .getByRole('button', { name: 'Snooze Review the inbox', exact: true })
       .click();
     await page.getByRole('menuitem', { name: /^In 1 hour/ }).waitFor();
+    expect(
+      await page.locator('.chat-dock-inbox__snooze-menu').evaluate((panel) => ({
+        background: getComputedStyle(panel).backgroundColor,
+        overlayPosition: getComputedStyle(
+          panel.closest('.composer-popover-overlay')!,
+        ).position,
+      })),
+    ).toEqual({
+      background: expect.not.stringMatching(/^rgba\(0, 0, 0, 0\)$/),
+      overlayPosition: 'fixed',
+    });
     await page.keyboard.press('Escape');
     await expect
       .poll(() =>
@@ -480,6 +499,25 @@ test('mobile swipes reveal existing actions without opening or stopping a conver
       .getByRole('button', { name: /^Review the inbox/ })
       .click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
+    const detailsPanel = page.getByRole('dialog', {
+      name: 'Details for Review the inbox',
+    });
+    await expectBrowser(detailsPanel).toBeVisible();
+    expect(
+      await detailsPanel.evaluate(
+        (panel) => getComputedStyle(panel).backgroundColor,
+      ),
+    ).not.toBe('rgba(0, 0, 0, 0)');
+    await detailsPanel.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
+    const coldDetailsBounds = await detailsPanel.boundingBox();
+    await page.addStyleTag({
+      content: resolveCssImports(
+        resolve('src-ui/src/components/chat/chat.css'),
+      ),
+    });
+    expect(await detailsPanel.boundingBox()).toEqual(coldDetailsBounds);
     await page.getByRole('button', { name: 'Mark done', exact: true }).click();
     await page.getByRole('button', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').fill('Review the inbox');
@@ -577,7 +615,11 @@ test('draft discard offers a reachable Undo without overflow in touch rows and d
   });
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -662,7 +704,11 @@ test('a refused direct discard keeps the 320px touch row readable and focused', 
   );
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -843,7 +889,11 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
   );
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });

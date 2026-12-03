@@ -7,6 +7,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const cascade = [
   'src-ui/src/index.css',
+  'src-ui/src/components/control-surfaces.css',
   'src-ui/src/components/chat/chat.css',
   'src-ui/src/components/chat-dock/AgentScheduleNotes.css',
 ]
@@ -85,7 +86,7 @@ const composerFixture = `
         <div id="transcript" className="chat-messages" style={{flex:'1 1 0',minHeight:0,overflow:'auto',overflowAnchor:'none'}}><div style={{height:3000}}>Transcript</div></div>
         <output aria-label="Sent message" hidden={!sent}>{sent}</output>
         <output aria-label="Model selection focus" hidden={!selection}>{selection}</output>
-        <ChatInputArea activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={models} currentModel={models.length ? model : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
+        <ChatInputArea activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={models} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
         </div>
       </>;
     }
@@ -392,6 +393,68 @@ test('typing and viewport ticks resize a long draft without replacing the dock r
     await browser.close();
   }
 });
+
+test.each([320, 390])(
+  'model reset and Send retain 44px touch targets at %ipx when conversation styles load last',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      composerFixture,
+      [controls],
+      { viewport: { width, height: 844 }, hasTouch: true, isMobile: true },
+      async (page) => {
+        await page.addInitScript(() => {
+          Reflect.set(window, 'composerFixtureModels', true);
+          Reflect.set(window, 'composerFixtureReset', true);
+        });
+      },
+    );
+    try {
+      await page.addStyleTag({ content: cascade });
+      const reset = page.getByTitle('Reset this chat to its default model', {
+        exact: true,
+      });
+      const send = page.getByRole('button', { name: 'Send', exact: true });
+      const deferred = resolveCssImports(
+        resolve('src-ui/src/components/chat/chat.css'),
+      );
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(
+          (theme) => (document.documentElement.dataset.theme = theme),
+          theme,
+        );
+        await page.addStyleTag({ content: deferred });
+        await page.getByTestId('run-setup-trigger').tap();
+        await reset.waitFor();
+        await page
+          .getByRole('dialog', { name: 'Agent & model' })
+          .evaluate(async (panel) => {
+            await Promise.all(
+              panel
+                .getAnimations({ subtree: true })
+                .filter(
+                  (animation) =>
+                    animation.effect?.getComputedTiming().iterations !==
+                    Number.POSITIVE_INFINITY,
+                )
+                .map((animation) => animation.finished),
+            );
+          });
+        const resetBox = await reset.boundingBox();
+        expect(resetBox).not.toBeNull();
+        expect(resetBox!.width).toBeGreaterThanOrEqual(44);
+        expect(resetBox!.height).toBeGreaterThanOrEqual(44);
+        await page.getByRole('button', { name: 'Close settings' }).tap();
+        const sendBox = await send.boundingBox();
+        expect(sendBox).not.toBeNull();
+        expect(sendBox!.width).toBeGreaterThanOrEqual(44);
+        expect(sendBox!.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test('touch Send keeps focus through mobile submit concealment and keyboard Send still submits', async () => {
   const { browser, page } = await scrollBrowserFixture(
