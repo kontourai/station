@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 
-import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
