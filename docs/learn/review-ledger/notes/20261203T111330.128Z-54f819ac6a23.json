@@ -1,0 +1,7 @@
+{
+  "revision": "ee3cacf4f7beb78cc395eae3d12238f209cff716",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited this round: the connection write paragraph now says where a registered command-backed engine's default model, name and switch are saved and that a PUT changing the name or switch is refused with 400 before anything is written. Checked against saveConnection and the route test that sends both writes.","inputs":["docs/reference/api.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}
