@@ -718,7 +718,12 @@ describe('a stored settings field cannot stand in for the internal fetch', () =>
 
   test('a provider saved with a string `fetch` field is created, re-read and rechecked normally', async () => {
     stub = await startStubProvider();
-    const { app } = buildApp();
+    const { app, providerService } = buildApp();
+    // The provider's own health contract, as the real service asks it, so the
+    // recheck reaches the adapter's `fetch` instead of a canned "healthy".
+    providerService.checkHealth.mockImplementation(
+      async (provider: any) => (await provider.healthCheck?.()) ?? false,
+    );
     const connection = {
       id: 'zai-fetch',
       kind: 'model',
@@ -743,9 +748,14 @@ describe('a stored settings field cannot stand in for the internal fetch', () =>
     });
     expect(created.status).toBe(201);
 
-    // A re-read, then a recheck of the saved record.
+    // A re-read reaches the provider through the trusted fetch and lists its
+    // models, then a recheck of the saved record passes the same way.
     const reread = await json(await app.request('/zai-fetch'));
     expect(reread.success).toBe(true);
+    expect(
+      reread.data.config.modelOptions.map((model: { id: string }) => model.id),
+    ).toEqual(['glm-5.3', 'glm-5.3-air']);
+    expect(reread.data.readinessEvidence.check.status).toBe('passed');
     const recheck = await json(
       await app.request('/zai-fetch/test', { method: 'POST' }),
     );
