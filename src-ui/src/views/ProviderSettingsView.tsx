@@ -1,35 +1,26 @@
 import './ProviderSettingsView.css';
-import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   ConnectionModelSelectionError,
-  useConnectionsQuery,
   useDeleteModelConnectionMutation,
   useModelConnectionsQuery,
   useSaveModelConnectionMutation,
   useSystemStatusQuery,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
-import { DetailHeader } from '../components/DetailHeader';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
-import {
-  useACPConnectionRegistry,
-  useACPConnections,
-} from '../hooks/useACPConnections';
+import { useNavigation } from '../contexts/NavigationContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import type { NavigationView } from '../types';
-import { connectionEngineId } from '../utils/execution';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   CONNECTION_ADDRESS_REQUIRED_ID,
   connectionAddressReason,
   ProviderConnectionForm,
 } from './provider-settings/ProviderConnectionForm';
-import { ProviderTypePicker } from './provider-settings/ProviderTypePicker';
 import type { ProviderConnection } from './provider-settings/types';
 import {
   capabilitiesForType,
@@ -41,6 +32,7 @@ import {
   readFormPath,
   WHOLE_CONFIG_DIRTY,
 } from './provider-settings/utils';
+import { AddProviderPage } from './providers/AddProviderPage';
 import { ProviderDetail } from './providers/ProviderDetail';
 import { ProvidersPage } from './providers/ProvidersPage';
 
@@ -53,12 +45,8 @@ export function ProviderSettingsView({
   selectedProviderId,
   onNavigate,
 }: Props) {
+  const { navigate } = useNavigation();
   const [form, setForm] = useState<Omit<ProviderConnection, 'id'> | null>(null);
-  const [isNew, setIsNew] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    healthy: boolean;
-    reason?: string;
-  } | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -71,9 +59,6 @@ export function ProviderSettingsView({
     error: providersError,
     refetch: refetchProviders,
   } = useModelConnectionsQuery();
-  const { data: connections = [] } = useConnectionsQuery();
-  const { data: acpConnections = [] } = useACPConnections();
-  const { data: acpRegistry = [] } = useACPConnectionRegistry();
   const { data: systemStatus } = useSystemStatusQuery();
   const modelProviders = providers as ProviderConnection[];
   const hasOllamaProvider = modelProviders.some(
@@ -87,14 +72,6 @@ export function ProviderSettingsView({
   // has edited since it was seeded. Refs, not state: they steer the sync effect
   // and must not themselves retrigger it.
   const seededProviderId = useRef<string | null>(null);
-  /** The id a draft will be created under; only meaningful while `new`. */
-  const draftConnectionId = useRef<string | null>(null);
-  /** The selection this component last rendered, to tell arrival from a refetch. */
-  const renderedProviderId = useRef<string | undefined>(undefined);
-  /** Set by a successful create; consumed by the route-move effect below. */
-  const [createdConnectionId, setCreatedConnectionId] = useState<string | null>(
-    null,
-  );
   const dirtyFields = useRef<Set<DirtyFieldPath>>(new Set());
   // What was actually sent, by dirty path. The payload is snapshotted when Save
   // is pressed, so anything edited while the request is in flight was never
@@ -103,27 +80,10 @@ export function ProviderSettingsView({
   // compared — a field only stops being dirty if it still holds what the server
   // was given.
   const submittedValues = useRef<Map<DirtyFieldPath, unknown>>(new Map());
-  const creatingSubmission = useRef(false);
   // onSuccess fires after the round trip, so it must read the form as it is
   // then, not as it was when the handler closed over it.
   const formRef = useRef<Omit<ProviderConnection, 'id'> | null>(null);
-  const isCreatingSelection = selectedProviderId === 'new';
-  const configuredACPIds = new Set(acpConnections.map((entry) => entry.id));
-  const agentChoices = connections.filter(
-    (connection): connection is AgentConnectionView =>
-      connection.kind === 'agent' &&
-      connection.type !== 'acp' &&
-      connectionEngineId(connection) !== 'station' &&
-      (connection as Partial<AgentConnectionView>).setup?.state === 'available',
-  );
-  // Public registry listings are offered only by Add engine, in their own
-  // group and behind the confirm step that shows what they run.
-  const commandChoices = acpRegistry.filter(
-    (entry) =>
-      !entry.installed &&
-      !configuredACPIds.has(entry.id) &&
-      entry.source !== 'registry',
-  );
+  const isAddingProvider = selectedProviderId === 'new';
 
   formRef.current = form;
 
@@ -136,14 +96,6 @@ export function ProviderSettingsView({
     setDeleteCompleted(false);
     onNavigate({ type: 'connections-models' });
   }, [deleteCompleted, dirty, onNavigate]);
-
-  // A created connection's route move waits for the form to be clean, so the
-  // unsaved-changes guard cannot swallow it (see `saveMutation.onSuccess`).
-  useEffect(() => {
-    if (!createdConnectionId || dirty) return;
-    setCreatedConnectionId(null);
-    onNavigate({ type: 'connections-model-edit', id: createdConnectionId });
-  }, [createdConnectionId, dirty, onNavigate]);
 
   function guardedNavigate(view: NavigationView) {
     guard(() => onNavigate(view));
@@ -168,36 +120,13 @@ export function ProviderSettingsView({
   // new data: merge, so untouched fields still track the server and edited
   // fields survive.
   useEffect(() => {
-    const arrivedAtSelection =
-      renderedProviderId.current !== selectedProviderId;
-    renderedProviderId.current = selectedProviderId;
-    // `new` is a DRAFT, not a server record: it has nothing to sync from, and
-    // the draft the type picker just composed must survive every refetch that
-    // lands while the user fills the form in. Reset only on arrival — this
-    // effect also runs on each `modelProviders` identity change.
-    if (isCreatingSelection) {
-      // Arriving with a draft already composed is the quick-setup path: the
-      // picker (or a detected-provider shortcut) built the draft and then
-      // moved the URL to `new`, which is where a draft belongs.
-      if (arrivedAtSelection && draftConnectionId.current === null) {
-        setForm(null);
-        setIsNew(false);
-        seededProviderId.current = null;
-        dirtyFields.current.clear();
-      }
-      return;
-    }
-    // Left the draft route: whatever it was composing is no longer in play.
-    draftConnectionId.current = null;
-    if (!selectedProviderId) {
+    if (!selectedProviderId || selectedProviderId === 'new') {
       setForm(null);
-      setIsNew(false);
       seededProviderId.current = null;
       dirtyFields.current.clear();
       return;
     }
     const conn = modelProviders.find((p) => p.id === selectedProviderId);
-    // If not found, form was already set by handleAddWithType — don't clear it
     if (!conn) return;
 
     const isNewSelection = seededProviderId.current !== selectedProviderId;
@@ -226,34 +155,23 @@ export function ProviderSettingsView({
         ? fromServer
         : mergeServerIntoEdit(fromServer, current, dirtyFields.current),
     );
-    setIsNew(false);
-  }, [isCreatingSelection, modelProviders, selectedProviderId]);
+  }, [modelProviders, selectedProviderId]);
 
   // A provider refetch follows a connection test. Clear transient feedback
   // only when the user changes selection, not when fresh provider data lands.
   // biome-ignore lint/correctness/useExhaustiveDependencies: selectedProviderId is the intentional reset signal.
   useEffect(() => {
-    setTestResult(null);
     setTestError(null);
     setError(null);
   }, [selectedProviderId]);
 
   const testMutation = useTestModelConnectionMutation({
-    onSuccess: (data) => {
-      setTestResult(data);
-      setTestError(null);
-    },
-    onError: (err: Error) => {
-      setTestResult(null);
-      setTestError(describeStationFailure(err).body);
-    },
+    onSuccess: () => setTestError(null),
+    onError: (err: Error) => setTestError(describeStationFailure(err).body),
   });
 
   const saveMutation = useSaveModelConnectionMutation({
-    onSuccess: (saved) => {
-      const shouldCheck = creatingSubmission.current;
-      creatingSubmission.current = false;
-      setIsNew(false);
+    onSuccess: () => {
       setError(null);
       // A field stops needing protection only if it still holds exactly what
       // was submitted. Anything changed during the round trip stays dirty.
@@ -263,18 +181,8 @@ export function ProviderSettingsView({
         }
       }
       submittedValues.current.clear();
-      // Do NOT navigate from here. `useUnsavedGuard` registers a navigation
-      // guard while the form is dirty, and this callback runs BEFORE the
-      // render that recomputes dirtiness — so the guard captured this
-      // navigation as "pending", then dropped it when dirty went false on the
-      // next render, and the URL silently stayed on `new` while the pane
-      // showed the saved connection. The effect below moves the route once
-      // the form is genuinely clean.
-      setCreatedConnectionId(saved.id);
-      if (shouldCheck) testMutation.mutate(saved.id);
     },
     onError: (err: Error) => {
-      creatingSubmission.current = false;
       if (err instanceof ConnectionModelSelectionError) {
         // These options came from the failed save, not from the providers
         // query — a refetch would otherwise drop the list the user needs in
@@ -306,7 +214,6 @@ export function ProviderSettingsView({
       dirtyFields.current.clear();
       setShowDeleteModal(false);
       setForm(null);
-      setIsNew(false);
       setDeleteCompleted(true);
     },
     onError: (err: Error, id) => {
@@ -319,42 +226,6 @@ export function ProviderSettingsView({
   function handleSelect(id: string) {
     if (id === selectedProviderId) return;
     guardedNavigate({ type: 'connections-model-edit', id });
-  }
-
-  function handleAddWithType(
-    type: string,
-    name: string,
-    presetConfig?: Record<string, string>,
-  ) {
-    const id = randomCorrelationId();
-    // Claim the seed slot now. Without this the row's first appearance (which
-    // only happens after the create POST's refetch lands) counts as a new
-    // selection and takes the hard overwrite branch, dropping anything typed
-    // between pressing Create and that refetch.
-    seededProviderId.current = id;
-    draftConnectionId.current = id;
-    dirtyFields.current.clear();
-    setIsNew(true);
-    setForm({
-      kind: 'model',
-      type,
-      name,
-      config: { ...defaultConfig(type), ...presetConfig },
-      enabled: true,
-      capabilities: capabilitiesForType(type),
-      status: 'missing_prerequisites',
-      prerequisites: [],
-      lastCheckedAt: null,
-    });
-    setError(null);
-    // To `new`, never to the id being composed. The route's identity includes
-    // the connection id and the app shell remounts a route subtree when that
-    // identity changes — so navigating to the not-yet-created id threw the
-    // draft away and left the user on a blank pane with no Create button.
-    // `new` is a stable identity for as long as the draft exists;
-    // `saveMutation.onSuccess` moves to the persisted id once the server can
-    // answer for it.
-    onNavigate({ type: 'connections-model-edit', id: 'new' });
   }
 
   function setField<K extends keyof Omit<ProviderConnection, 'id'>>(
@@ -408,11 +279,6 @@ export function ProviderSettingsView({
 
   function handleSave() {
     if (!form || !selectedProviderId) return;
-    const connectionId =
-      isNew && draftConnectionId.current
-        ? draftConnectionId.current
-        : selectedProviderId;
-    creatingSubmission.current = isNew;
     submittedValues.current = new Map(
       [...dirtyFields.current].map((path) => [path, readFormPath(form, path)]),
     );
@@ -420,15 +286,15 @@ export function ProviderSettingsView({
     const persistedConfig = finalizeConnectionConfig(form.type, rest);
     saveMutation.mutate({
       connection: {
-        id: connectionId,
+        id: selectedProviderId,
         ...form,
         config: persistedConfig,
       },
-      isNew,
+      isNew: false,
     });
   }
 
-  const addressReason = form ? connectionAddressReason(form, isNew) : null;
+  const addressReason = form ? connectionAddressReason(form, false) : null;
   const detectedActions = [
     systemStatus?.providers?.detected.ollama && !hasOllamaProvider
       ? {
@@ -454,209 +320,123 @@ export function ProviderSettingsView({
   }>;
 
   // The list is its own page: nothing is selected, so there is no editor to
-  // keep a rail beside. Opening a provider, or adding one, moves to the editor.
+  // keep a rail beside. Opening a provider, or adding one, moves to its page.
   if (!selectedProviderId) {
     return (
       <ProvidersPage
         detected={detectedActions}
-        addDisabled={saveMutation.isPending}
-        onAddDetected={(found) => handleAddWithType(found.type, found.name)}
+        addDisabled={false}
+        onAddDetected={(found) =>
+          navigate(
+            `/customize/providers/new?service=${encodeURIComponent(found.type)}`,
+          )
+        }
         onOpenProvider={handleSelect}
       />
     );
   }
 
-  const deleteModal = (
-    /*
-      RT-17: provider delete was a single unconfirmed click that removed the
-      connection and its saved API key from disk immediately, while agent
-      delete has always confirmed. Same shared modal, same danger variant.
-    */
-    <ConfirmModal
-      isOpen={showDeleteModal && !!selectedProviderId && !isNew}
-      title="Delete provider"
-      message={`Are you sure you want to delete "${form?.name || selectedProviderId}"? Its saved credentials are removed from this computer. This cannot be undone.`}
-      confirmLabel="Delete"
-      variant="danger"
-      role="alertdialog"
-      pending={deleteMutation.isPending}
-      onConfirm={() => {
-        if (selectedProviderId) deleteMutation.mutate(selectedProviderId);
-      }}
-      onCancel={() => setShowDeleteModal(false)}
-    />
-  );
-
-  // A saved provider has a page of its own: what is wrong, what uses it, the
-  // models it lists. Its settings form is that page's Advanced section.
-  if (!isCreatingSelection) {
+  // Adding one: choose a service, add its key, check it, then use it. Nothing
+  // is saved until the check passes.
+  if (isAddingProvider) {
     return (
-      <>
-        <ProviderDetail
-          provider={modelProviders.find((p) => p.id === selectedProviderId)}
-          loading={isLoading}
-          loadError={providersError}
-          onReload={() => void refetchProviders()}
-          onRetryCheck={() => testMutation.mutate(selectedProviderId)}
-          retrying={testMutation.isPending}
-          retryError={testError}
-          onDelete={() => setShowDeleteModal(true)}
-          deleting={deleteMutation.isPending}
-          advanced={
-            form ? (
-              <>
-                {error && (
-                  <PageCallout
-                    calloutId="provider-save-error"
-                    tone="error"
-                    role="alert"
-                    ariaLabel="The provider was not saved"
-                  >
-                    {error}
-                  </PageCallout>
-                )}
-                <ProviderConnectionForm
-                  embedded
-                  form={form}
-                  isNew={false}
-                  selectedProviderId={selectedProviderId}
-                  testResult={null}
-                  testError={null}
-                  isTesting={testMutation.isPending}
-                  onSetField={setField}
-                  onSetConfigField={setConfigField}
-                  onTypeChange={handleTypeChange}
-                  onTestConnection={(id) => testMutation.mutate(id)}
-                  isLoadingModels={isFetchingProviders}
-                  // RT-18: the catalogue load is the same live request the
-                  // connections listing performs; refetching it re-asks the
-                  // provider rather than reading a cached answer.
-                  onLoadModels={() => {
-                    void refetchProviders();
-                  }}
-                />
-                <ActionRow
-                  overflowLabel="More settings actions"
-                  primary={
-                    <Button
-                      variant="primary"
-                      onClick={handleSave}
-                      aria-describedby={
-                        addressReason
-                          ? CONNECTION_ADDRESS_REQUIRED_ID
-                          : undefined
-                      }
-                      disabled={
-                        saveMutation.isPending ||
-                        !form.name ||
-                        (!isConnectionConfigValid(form.type, form.config) &&
-                          addressReason?.blocksSave !== false)
-                      }
-                    >
-                      {saveMutation.isPending ? 'Saving…' : 'Save'}
-                    </Button>
-                  }
-                />
-              </>
-            ) : null
-          }
-        />
-        {deleteModal}
-        <DiscardModal />
-      </>
+      <AddProviderPage
+        saved={modelProviders}
+        detected={{
+          ollama: systemStatus?.providers?.detected.ollama,
+          bedrock: systemStatus?.providers?.detected.bedrock,
+        }}
+      />
     );
   }
 
-  // Adding a provider: pick a service, then fill the form that creates it.
+  // A saved provider has a page of its own: what is wrong, what uses it, the
+  // models it lists. Its settings form is that page's Advanced section.
   return (
     <>
-      {!form ? (
-        <ProviderTypePicker
-          onAdd={handleAddWithType}
-          onCancel={() => guardedNavigate({ type: 'connections-models' })}
-          agentChoices={agentChoices}
-          commandChoices={commandChoices}
-          onChooseAgent={(connection) =>
-            guardedNavigate({
-              type: 'connections-engine-edit',
-              id: connection.id,
-            })
-          }
-          onChooseCommand={(entry) =>
-            guardedNavigate({
-              type: 'connections-engine-new',
-              providerId: entry === 'custom' ? 'custom' : entry.id,
-            })
-          }
-        />
-      ) : (
-        <div
-          style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
-        >
-          <DetailHeader
-            title={`Connect ${form.name}`}
-            // The field-level reason can sit below the fold (a phone opening a
-            // connection saved without an address); the sticky header keeps
-            // the same sentence beside the disabled Create.
-            subtitle={addressReason?.message}
-          >
-            <button
-              type="button"
-              className="editor-btn editor-btn--primary"
-              onClick={handleSave}
-              aria-describedby={
-                [
-                  'provider-create-disclosure',
-                  addressReason ? CONNECTION_ADDRESS_REQUIRED_ID : null,
-                ]
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              }
-              disabled={
-                saveMutation.isPending ||
-                !form.name ||
-                (!isConnectionConfigValid(form.type, form.config) &&
-                  addressReason?.blocksSave !== false)
-              }
-            >
-              {saveMutation.isPending ? 'Saving…' : 'Create'}
-            </button>
-          </DetailHeader>
-
-          {error && (
-            <div
-              style={{
-                margin: '12px 24px',
-                padding: '10px 14px',
-                background: 'var(--error-bg)',
-                border: '1px solid var(--error-border)',
-                borderRadius: '6px',
-                color: 'var(--error-text)',
-                fontSize: '13px',
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          <ProviderConnectionForm
-            form={form}
-            isNew={isNew}
-            selectedProviderId={selectedProviderId}
-            testResult={testResult}
-            testError={testError}
-            isTesting={testMutation.isPending}
-            onSetField={setField}
-            onSetConfigField={setConfigField}
-            onTypeChange={handleTypeChange}
-            onTestConnection={(id) => testMutation.mutate(id)}
-            isLoadingModels={isFetchingProviders}
-            onLoadModels={() => {
-              void refetchProviders();
-            }}
-          />
-        </div>
-      )}
+      <ProviderDetail
+        provider={modelProviders.find((p) => p.id === selectedProviderId)}
+        loading={isLoading}
+        loadError={providersError}
+        onReload={() => void refetchProviders()}
+        onRetryCheck={() => testMutation.mutate(selectedProviderId)}
+        retrying={testMutation.isPending}
+        retryError={testError}
+        onDelete={() => setShowDeleteModal(true)}
+        deleting={deleteMutation.isPending}
+        advanced={
+          form ? (
+            <>
+              {error && (
+                <PageCallout
+                  calloutId="provider-save-error"
+                  tone="error"
+                  role="alert"
+                  ariaLabel="The provider was not saved"
+                >
+                  {error}
+                </PageCallout>
+              )}
+              <ProviderConnectionForm
+                embedded
+                form={form}
+                isNew={false}
+                selectedProviderId={selectedProviderId}
+                testResult={null}
+                testError={null}
+                isTesting={testMutation.isPending}
+                onSetField={setField}
+                onSetConfigField={setConfigField}
+                onTypeChange={handleTypeChange}
+                onTestConnection={(id) => testMutation.mutate(id)}
+                isLoadingModels={isFetchingProviders}
+                // RT-18: the catalogue load is the same live request the
+                // connections listing performs; refetching it re-asks the
+                // provider rather than reading a cached answer.
+                onLoadModels={() => {
+                  void refetchProviders();
+                }}
+              />
+              <ActionRow
+                overflowLabel="More settings actions"
+                primary={
+                  <Button
+                    variant="primary"
+                    onClick={handleSave}
+                    aria-describedby={
+                      addressReason ? CONNECTION_ADDRESS_REQUIRED_ID : undefined
+                    }
+                    disabled={
+                      saveMutation.isPending ||
+                      !form.name ||
+                      (!isConnectionConfigValid(form.type, form.config) &&
+                        addressReason?.blocksSave !== false)
+                    }
+                  >
+                    {saveMutation.isPending ? 'Saving…' : 'Save'}
+                  </Button>
+                }
+              />
+            </>
+          ) : null
+        }
+      />
+      {/*
+        RT-17: provider delete was a single unconfirmed click that removed the
+        connection and its saved API key from disk immediately, while agent
+        delete has always confirmed. Same shared modal, same danger variant.
+      */}
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        title="Delete provider"
+        message={`Are you sure you want to delete "${form?.name || selectedProviderId}"? Its saved credentials are removed from this computer. This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        role="alertdialog"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate(selectedProviderId)}
+        onCancel={() => setShowDeleteModal(false)}
+      />
       <DiscardModal />
     </>
   );

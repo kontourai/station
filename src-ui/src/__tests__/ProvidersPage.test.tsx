@@ -476,6 +476,23 @@ describe('Providers: keys and local models', () => {
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
   });
 
+  test('a provider added as a proxy is tagged Proxy before anything uses it', async () => {
+    state.models = [
+      keyProvider({
+        id: 'new-proxy',
+        name: 'LiteLLM',
+        config: { baseUrl: 'http://localhost:4000/v1', isProxy: true },
+      }),
+      keyProvider({ id: 'plain', name: 'Plain key' }),
+    ];
+    await renderPage();
+
+    const rowOf = (name: string) =>
+      screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
+    expect(within(rowOf('LiteLLM')).getByText('Proxy')).toBeTruthy();
+    expect(within(rowOf('Plain key')).queryByText('Proxy')).toBeNull();
+  });
+
   test('tags Ollama as Local and a provider an engine connects through as Proxy', async () => {
     state.engines = [
       engine('claude', 'Claude Code', {

@@ -1,0 +1,113 @@
+/* Add a provider. The steps, the catalogue and the key form share one column. */
+.add-provider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+.add-provider__steps {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.add-provider__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+}
+.add-provider__step[aria-current="step"] {
+  color: var(--k-text);
+  font-weight: 600;
+}
+.add-provider__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: 50%;
+}
+.add-provider__step[aria-current="step"] .add-provider__dot {
+  border-color: var(--k-action);
+  background: var(--k-action);
+  color: var(--k-action-text, var(--k-bg));
+}
+.add-provider__step[data-done="true"] .add-provider__dot {
+  background: var(--k-positive-soft);
+}
+/* On a narrow page only the current step keeps its words. */
+@container (max-width: 26rem) {
+  .add-provider__step:not([aria-current="step"]) .add-provider__step-label {
+    display: none;
+  }
+}
+
+.add-provider__choose,
+.add-provider__key,
+.add-provider__verified {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  min-width: 0;
+  max-inline-size: 44rem;
+}
+.add-provider__search {
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+.add-provider__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding-block-start: var(--k-space-3);
+}
+
+.add-provider__where {
+  margin: 0;
+  padding-inline-start: var(--k-space-5);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.add-provider__advanced,
+.add-provider__advanced-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+
+/* The primary action stays in reach: on a phone it sits above the chat dock. */
+.add-provider__actions {
+  position: sticky;
+  bottom: var(--dock-bottom-clearance, 0px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+  padding-block: var(--k-space-3);
+  background: var(--k-bg);
+}
+.add-provider__actions > button {
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.add-provider__proved {
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-positive);
+  border-radius: var(--k-radius-md);
+  background: var(--k-positive-soft);
+}
+.add-provider__proved-title {
+  margin: 0 0 var(--k-space-1);
+  color: var(--k-text);
+  font-weight: 600;
+}

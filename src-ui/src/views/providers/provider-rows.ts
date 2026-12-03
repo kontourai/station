@@ -106,15 +106,16 @@ type ProviderTag = 'Proxy' | 'Local';
 
 /**
  * Ollama runs on a computer you control, so it is Local. A provider is a
- * Proxy when an engine is set to connect through it: that choice is the only
- * place Station records one.
+ * Proxy when it was added as one (Add provider stores the marker) or when an
+ * engine is set to connect through it.
  */
 export function providerTag(
   provider: ProviderConnection,
   routedEngineNames: readonly string[],
 ): ProviderTag | null {
   if (provider.type === 'ollama') return 'Local';
-  if (routedEngineNames.length > 0) return 'Proxy';
+  if (provider.config.isProxy === true || routedEngineNames.length > 0)
+    return 'Proxy';
   return null;
 }
 

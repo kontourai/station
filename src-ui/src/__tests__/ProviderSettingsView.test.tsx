@@ -22,6 +22,7 @@ let deleteMutationState = { isPending: false };
 let modelConnections: unknown[] = [];
 let modelConnectionsError: Error | null = null;
 const refetchModelConnections = vi.fn();
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
 vi.mock('@kontourai/station-sdk', () => ({
   ConnectionModelSelectionError: class ConnectionModelSelectionError extends Error {
@@ -44,6 +45,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   useConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: [], isLoading: false }),
   useAgentsQuery: () => ({ data: [] }),
+  useUsageRollupQuery: () => ({
+    data: { rows: [] },
+    isLoading: false,
+    isError: false,
+  }),
   useCheckModelConnectionMutation: () => ({
     mutateAsync: vi.fn(),
     isPending: false,
@@ -116,7 +122,7 @@ vi.mock('../contexts/NavigationContext', () => {
   // NavigationContext publishes two read hooks: `useNavigation` (subscribes to
   // the store, optionally through a selector) and `useNavigationActions` (the
   // memoized actions, no subscription). This mock answers both from one value.
-  const navigation = () => ({ navigate: vi.fn() });
+  const navigation = () => ({ navigate: navigateMock });
   return {
     useNavigation: (
       selector?: (state: ReturnType<typeof navigation>) => unknown,
@@ -176,6 +182,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     testMutate.mockReset();
     deleteMutate.mockReset();
     onNavigate.mockReset();
+    navigateMock.mockReset();
     saveMutationState = { isPending: false };
     saveMutationOptions = {};
     deleteMutationOptions = {};
@@ -189,13 +196,15 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     window.history.replaceState({}, '', '/connections/providers');
   });
 
-  test('the detected-Ollama quickstart button is enabled while no save is in flight', () => {
+  test('a detected Ollama is added from Add provider, which opens at its check', () => {
     render(<ProviderSettingsView onNavigate={onNavigate} />);
 
-    const button = screen.getByRole('button', {
-      name: /Add Ollama/,
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /Add Ollama/ }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/customize/providers/new?service=ollama',
+    );
+    // Nothing is created by pressing it: the check comes first.
+    expect(saveMutate).not.toHaveBeenCalled();
   });
 
   test('manages model favorites, visibility, and order on this device', () => {
@@ -433,127 +442,6 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     },
   );
 
-  // The draft stays on `new` until it is created. It used to navigate to the
-  // not-yet-created id the moment a type was picked, which reads fine here —
-  // this suite re-renders the SAME component instance — but the app shell
-  // remounts a route subtree when the route's identity changes, and the id is
-  // part of that identity. In the product that navigation threw the draft
-  // away and left a blank pane with no Create button.
-  // Public registry listings belong to Add engine's own group, behind its
-  // confirm step; the model picker offers only Station's own engines.
-  test('Add provider does not offer public registry engines', () => {
-    acpRegistryData = [
-      { id: 'kiro', name: 'Kiro CLI', command: 'kiro-cli', source: 'core' },
-      {
-        id: 'stakpak',
-        name: 'Stakpak',
-        command: 'stakpak',
-        source: 'registry',
-        detected: true,
-      },
-    ];
-    render(
-      <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
-    );
-    expect(screen.getByRole('button', { name: /Kiro CLI/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Stakpak/ })).toBeNull();
-  });
-
-  test('continues the deep-linked new selection into a resumable setup draft', async () => {
-    render(
-      <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
-    );
-
-    expect(screen.getByRole('heading', { name: 'Add provider' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /LiteLLM/ }));
-
-    expect(
-      await screen.findByRole('heading', { name: 'Connect LiteLLM' }),
-    ).toBeTruthy();
-    expect(screen.getByLabelText('Server URL')).toHaveProperty(
-      'value',
-      'http://localhost:4000/v1',
-    );
-    expect(screen.getByText('Setup required')).toBeTruthy();
-    expect(screen.getByText('Advanced').parentElement).not.toHaveProperty(
-      'open',
-      true,
-    );
-    // The route may move to `new` (a stable identity for a draft) but never
-    // to a generated id the server has never heard of — that navigation is
-    // what destroyed the draft.
-    for (const call of onNavigate.mock.calls) {
-      expect(call[0]).toEqual({ type: 'connections-model-edit', id: 'new' });
-    }
-    expect(saveMutate).not.toHaveBeenCalled();
-    expect(testMutate).not.toHaveBeenCalled();
-  });
-
-  test('creating the draft posts it under a real id, and the route follows the saved connection', async () => {
-    render(
-      <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /LiteLLM/ }));
-    await screen.findByRole('heading', { name: 'Connect LiteLLM' });
-    await screen.findByRole('heading', { name: 'Connect LiteLLM' });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    const created = saveMutate.mock.calls.at(-1)?.[0] as {
-      connection: { id: string };
-      isNew: boolean;
-    };
-    expect(created.isNew).toBe(true);
-    expect(created.connection.id).not.toBe('new');
-    expect(created.connection.id.length).toBeGreaterThan(8);
-
-    act(() => {
-      saveMutationOptions.onSuccess?.({ id: created.connection.id }, undefined);
-    });
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'connections-model-edit',
-      id: created.connection.id,
-    });
-  });
-
-  test('Create stays unavailable, with the reason, while an OpenAI-compatible connection has no server URL', async () => {
-    render(
-      <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI-Compatible/ }));
-    await screen.findByRole('heading', { name: 'Connect OpenAI-Compatible' });
-
-    const create = screen.getByRole('button', {
-      name: 'Create',
-    }) as HTMLButtonElement;
-    const reason = 'A server URL is required to save this connection.';
-    expect(create.disabled).toBe(true);
-    expect(create.closest('header')?.textContent).toContain(reason);
-    const describedBy = (create.getAttribute('aria-describedby') ?? '').split(
-      ' ',
-    );
-    const fieldReasonId = screen
-      .getByLabelText('Server URL')
-      .getAttribute('aria-describedby');
-    expect(fieldReasonId).toBeTruthy();
-    expect(document.getElementById(fieldReasonId!)?.textContent).toBe(reason);
-    expect(describedBy).toContain(fieldReasonId);
-    fireEvent.click(create);
-    expect(saveMutate).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText('Server URL'), {
-      target: { value: '   ' },
-    });
-    expect(create.disabled).toBe(true);
-
-    fireEvent.change(screen.getByLabelText('Server URL'), {
-      target: { value: 'http://localhost:8080/v1' },
-    });
-    expect(create.disabled).toBe(false);
-    expect(screen.queryByText(reason)).toBeNull();
-    fireEvent.click(create);
-    expect(saveMutate).toHaveBeenCalledOnce();
-  });
-
   test('an already-saved OpenAI-compatible connection with no server URL cannot be saved until one is entered', () => {
     modelConnections = [
       {
@@ -697,44 +585,10 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     expect(window.location.pathname).toBe('/customize/providers');
   });
 
-  test('disables the detected-Ollama quickstart button while a connection save is pending', () => {
-    saveMutationState = { isPending: true };
-    render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-    const button = screen.getByRole('button', {
-      name: /Add Ollama/,
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-  });
-
-  test('a click on the quickstart button while disabled does not stage another draft (no second onNavigate)', () => {
-    saveMutationState = { isPending: true };
-    render(<ProviderSettingsView onNavigate={onNavigate} />);
-
-    const button = screen.getByRole('button', { name: /Add Ollama/ });
-    fireEvent.click(button);
-
-    expect(onNavigate).not.toHaveBeenCalled();
-  });
-
   test('an ambiguous Ollama catalog becomes an inline model selector', async () => {
-    const view = render(<ProviderSettingsView onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole('button', { name: /Add Ollama/ }));
-    // Quick setup composes the draft and moves the route to `new`, which the
-    // app shell does for real; mirror it here, then read the id from what the
-    // create posts (the draft's id never appears in a navigation).
-    view.rerender(
-      <ProviderSettingsView selectedProviderId="new" onNavigate={onNavigate} />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    const created = saveMutate.mock.calls.at(-1)?.[0] as {
-      connection: { id: string };
-    };
-    expect(created).toBeDefined();
-    const selectedId = created.connection.id;
     modelConnections = [
       {
-        id: selectedId,
+        id: 'ollama-local',
         kind: 'model',
         type: 'ollama',
         name: 'Local Ollama',
@@ -746,9 +600,9 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         lastCheckedAt: null,
       },
     ];
-    view.rerender(
+    render(
       <ProviderSettingsView
-        selectedProviderId={selectedId}
+        selectedProviderId="ollama-local"
         onNavigate={onNavigate}
       />,
     );

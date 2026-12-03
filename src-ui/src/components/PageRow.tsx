@@ -24,6 +24,12 @@ interface PageRowProps {
    * desktop (a phone taps the whole row and draws none).
    */
   to?: string;
+  /**
+   * Makes the whole row a button that runs this, for a choice that does not
+   * leave the page. It is the same row as `to`: the title is the control and is
+   * stretched over the row.
+   */
+  onSelect?: () => void;
 }
 
 /** A domain-neutral label/description/status/control alignment primitive. */
@@ -41,13 +47,19 @@ export function PageRow({
   icon,
   tag,
   to,
+  onSelect,
 }: PageRowProps) {
   const heading = title ?? label;
-  const rich = Boolean(icon || tag || to);
-  const classes = ['page-row', to ? 'page-row--linked' : '', className ?? '']
+  const linked = Boolean(to || onSelect);
+  const rich = Boolean(icon || tag || linked);
+  const classes = [
+    'page-row',
+    linked ? 'page-row--linked' : '',
+    className ?? '',
+  ]
     .filter(Boolean)
     .join(' ');
-  const chevron = Boolean(to) && !control;
+  const chevron = linked && !control;
   return (
     <div
       id={id}
@@ -65,6 +77,14 @@ export function PageRow({
               <InlineLink to={to} className="page-row__link">
                 {heading}
               </InlineLink>
+            ) : onSelect ? (
+              <button
+                type="button"
+                className="inline-link page-row__link"
+                onClick={onSelect}
+              >
+                {heading}
+              </button>
             ) : (
               heading
             )}
