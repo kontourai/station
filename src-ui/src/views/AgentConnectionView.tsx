@@ -39,6 +39,7 @@ import {
   useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
@@ -349,36 +350,69 @@ export function AgentConnectionView({
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
   const updateAcp = useUpdateACPConnectionMutation();
+  const queryClient = useQueryClient();
   /**
-   * Saves the form. An ACP engine's Enabled switch belongs to the ACP
-   * settings owner: the generic connection save refuses to change it on a
-   * registered engine ("already bound to a different runtime"). So the switch
-   * is changed there first, the answer's effective switch is checked against
-   * what was asked, and only then are the other settings saved.
+   * Saves the form, sending each change to the settings owner that has it. A
+   * registered ACP engine's name and Enabled switch belong to the ACP route:
+   * the generic connection save refuses to write them there ("already bound to
+   * a different runtime"). So those go to the ACP route alone, and the form
+   * settles from what it answered, the effective switch included. The generic
+   * save runs only for what the ACP route does not own (the engine's other
+   * settings), carrying the values the ACP route settled.
    */
   function saveForm() {
     if (!form) return;
-    const wanted = form.enabled;
-    if (selectedAcpConnection && runtime && wanted !== runtime.enabled) {
-      updateAcp.mutate(
-        { id: form.id, updates: { enabled: wanted } },
-        {
-          onSuccess: (updated) => {
-            if (updated?.enabled !== wanted) {
-              setError(
-                `Station could not turn ${form.name} ${wanted ? 'on' : 'off'}. It is still ${updated?.enabled === false ? 'off' : 'on'}.`,
-              );
-              return;
-            }
-            saveMutation.mutate({ connection: form, isNew: false });
-          },
-          onError: (mutationError: Error) =>
-            setError(describeStationFailure(mutationError).body),
-        },
-      );
+    const acpUpdates: Record<string, unknown> = {};
+    if (selectedAcpConnection && runtime) {
+      if (form.enabled !== runtime.enabled) acpUpdates.enabled = form.enabled;
+      if (form.name !== runtime.name) acpUpdates.name = form.name;
+    }
+    if (Object.keys(acpUpdates).length === 0) {
+      saveMutation.mutate({ connection: form, isNew: false });
       return;
     }
-    saveMutation.mutate({ connection: form, isNew: false });
+    const otherSettingsChanged =
+      JSON.stringify(form.config) !== JSON.stringify(runtime?.config);
+    updateAcp.mutate(
+      { id: form.id, updates: acpUpdates },
+      {
+        onSuccess: (updated) => {
+          const settled = {
+            ...form,
+            enabled: updated?.enabled ?? runtime?.enabled ?? form.enabled,
+            name: updated?.name ?? form.name,
+          };
+          if ('enabled' in acpUpdates && updated?.enabled !== form.enabled) {
+            setForm(settled);
+            setError(
+              `Station couldn't turn ${form.name} ${form.enabled ? 'on' : 'off'}. It is still ${updated?.enabled === false ? 'off' : 'on'}.`,
+            );
+            return;
+          }
+          if (otherSettingsChanged) {
+            setForm(settled);
+            saveMutation.mutate({ connection: settled, isNew: false });
+            return;
+          }
+          // Nothing else to save: the ACP route's answer is the saved state.
+          // The engine's record takes it now, so the form re-seeding from it
+          // does not show the old switch until the re-read lands.
+          queryClient.setQueryData<AgentConnectionViewData | null>(
+            ['connections', form.id],
+            (record) =>
+              record
+                ? { ...record, enabled: settled.enabled, name: settled.name }
+                : record,
+          );
+          setForm(settled);
+          setDirty(false);
+          seededConnectionId.current = settled.id;
+          setError(null);
+        },
+        onError: (mutationError: Error) =>
+          setError(describeStationFailure(mutationError).body),
+      },
+    );
   }
   // #4520: what the machine's managed policy says about each engine row.
   const managedStateFor = useManagedEngineStateFor();

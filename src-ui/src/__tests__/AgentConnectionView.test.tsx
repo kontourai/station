@@ -256,6 +256,26 @@ vi.mock('@kontourai/station-sdk', () => ({
       options?: { onSuccess?: (data: unknown) => void },
     ) => {
       updateAcp(variables);
+      // The change reaches the server before the answer, and the invalidation
+      // then re-reads the engine: the record the page reads is the answer.
+      const answer = updateAcpAnswer as {
+        enabled?: boolean;
+        name?: string;
+      } | null;
+      const record = connectionQueryData as {
+        enabled?: boolean;
+        name?: string;
+      } | null;
+      if (
+        answer &&
+        record &&
+        (record.enabled !== answer.enabled || record.name !== answer.name)
+      )
+        connectionQueryData = {
+          ...(connectionQueryData as object),
+          enabled: answer.enabled,
+          name: answer.name,
+        };
       options?.onSuccess?.(updateAcpAnswer);
     },
     isPending: false,
@@ -2058,41 +2078,162 @@ describe('AgentConnectionView', () => {
       fireEvent.click(screen.getByText('Advanced'));
     }
 
-    async function turnOff() {
-      await open();
+    /**
+     * A registered engine: the generic save refuses to write it, exactly as
+     * the server does ("already bound to a different runtime").
+     */
+    const REGISTERED_REFUSAL = new Error(
+      'Connection is already bound to a different runtime',
+    );
+
+    async function toggle(from: boolean) {
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = { ...opencode(), enabled: from };
+      agentConnections = [{ ...opencode(), enabled: from }];
+      saveFailure = REGISTERED_REFUSAL;
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
       fireEvent.click(screen.getByLabelText(/Expose this engine/));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     }
 
-    test('turning a registered engine off is saved through the ACP settings owner, then the rest is saved', async () => {
+    function exposeSwitch() {
+      return screen.getByLabelText(/Expose this engine/) as HTMLInputElement;
+    }
+
+    test.each([
+      { from: true, to: false, word: 'off' },
+      { from: false, to: true, word: 'on' },
+    ])(
+      'turning a registered engine $word is saved by the ACP settings owner alone and settles from its answer',
+      async ({ from, to }) => {
+        updateAcpAnswer = { ...opencode(), enabled: to };
+        await toggle(from);
+        expect(updateAcp).toHaveBeenCalledWith({
+          id: 'opencode',
+          updates: { enabled: to },
+        });
+        // The generic save is refused for a registered engine, so a settled
+        // switch-only change never makes it and never reports its refusal.
+        expect(save).not.toHaveBeenCalled();
+        expect(screen.queryByText(/already bound/)).toBeNull();
+        expect(exposeSwitch().checked).toBe(to);
+      },
+    );
+
+    test('a change to the name and the switch goes to the ACP owner together, and the answer is what is shown', async () => {
+      updateAcpAnswer = { ...opencode(), enabled: false, name: 'Work OpenCode' };
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      saveFailure = REGISTERED_REFUSAL;
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Work OpenCode' },
+      });
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false, name: 'Work OpenCode' },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('a settings change beside the switch is saved by its own route, with the switch the ACP owner settled', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
       updateAcpAnswer = { ...opencode(), enabled: false };
-      await turnOff();
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(updateAcp).toHaveBeenCalledWith({
         id: 'opencode',
         updates: { enabled: false },
       });
+      expect(save).toHaveBeenCalledTimes(1);
       expect(save).toHaveBeenCalledWith({
-        connection: expect.objectContaining({ id: 'opencode', enabled: false }),
+        connection: expect.objectContaining({
+          id: 'opencode',
+          enabled: false,
+          config: expect.objectContaining({ defaultModel: 'm1' }),
+        }),
         isNew: false,
       });
     });
 
     test('an answer that is still on is reported, and the generic save is not made', async () => {
       updateAcpAnswer = opencode();
-      await turnOff();
+      await toggle(true);
       expect(updateAcp).toHaveBeenCalledTimes(1);
       expect(save).not.toHaveBeenCalled();
       expect(
         screen.getByText(
-          'Station could not turn OpenCode off. It is still on.',
+          "Station couldn't turn OpenCode off. It is still on.",
         ),
       ).toBeTruthy();
+      // The switch shows what Station really has, not what was asked.
+      expect(exposeSwitch().checked).toBe(true);
     });
 
-    test('a change that leaves the switch alone never calls the ACP settings owner', async () => {
+    test('a rename that leaves the switch alone is saved by the ACP owner without the switch', async () => {
+      updateAcpAnswer = { ...opencode(), name: 'My OpenCode' };
       await open();
+      saveFailure = new Error(
+        'Connection is already bound to a different runtime',
+      );
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'My OpenCode' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { name: 'My OpenCode' },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('a change the ACP owner does not own never calls it', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(updateAcp).not.toHaveBeenCalled();
