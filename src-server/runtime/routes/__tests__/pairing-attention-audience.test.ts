@@ -50,9 +50,12 @@ async function harness() {
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: name,
-      source: requester ? 'tailnet' : 'pairing-code',
-      requesterPosition: requester ? 'off-box' : 'unproven',
-      ...(requester ? { requester } : {}),
+      ...(requester
+        ? { source: 'tailnet' as const, requester }
+        : { source: 'pairing-code' as const }),
+      requesterPosition: requester
+        ? ('off-box' as const)
+        : ('unproven' as const),
     });
     const person = requester
       ? humanPrincipal(requester.provider, requester.login, name)
