@@ -27,6 +27,31 @@ owning primitive when it needs shared behavior; keep Station-specific routing,
 history and viewport integration at the Station boundary. See [theming](theming.md)
 for the actual token cascade and channel overrides.
 
+### Stylesheet loading ownership
+
+[Header](../../src-ui/src/components/header/Header.tsx) loads
+[control-surfaces.css](../../src-ui/src/components/control-surfaces.css) for
+shared shell controls, Station menus, composer controls, transcript actions,
+Inbox Details and Snooze popovers, and coarse-pointer touch targets. Non-chat
+dock regions need these styles before a conversation opens. Control families
+keep their base rules, variants, states and responsive overrides together in
+original source order; moving only a media override ahead of its deferred base
+can remove phone touch floors when the base loads. The six shared responsive
+conditions remain counted against the existing aggregate ceiling.
+[chat.css](../../src-ui/src/components/chat/chat.css) retains transcript content,
+message Details, tool and source-quote styling; do not import it into the eager
+Header just to style shared controls.
+Conversation consumers import both sheets explicitly. Browser fixtures that
+mount these consumers must compose the same owners, while cold non-chat
+fixtures must work before conversation styles load. The
+[cold-region browser test](../../src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx)
+checks touch-target size and geometry across that late load; it does not prove
+full-application navigation or physical-device behavior.
+The [cold Inbox browser test](../../src-ui/src/__tests__/inbox-swipe.browser.test.tsx)
+loads eager sheets before component styles and checks opaque popovers and stable
+Details geometry after conversation styles arrive. Preserve cascade order when
+composing fixtures: identical rules alone do not establish identical layout.
+
 ## Dialogs and sheets
 
 Use `Dialog` for standard Station dialog chrome: labelled title, close action,

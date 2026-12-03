@@ -49,6 +49,7 @@ import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
+import '../control-surfaces.css';
 import './StartComposer.css';
 
 const SessionModelPicker = React.lazy(() =>

@@ -87,7 +87,10 @@ test('the row menu works from the keyboard in the dock and on the inbox page', a
     { viewport: { width: 1000, height: 800 } },
   );
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({ content: css });

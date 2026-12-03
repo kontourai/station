@@ -287,6 +287,7 @@
      (--error-dark: #b71c1c dark / #c62828 light, 6.57:1 / 5.62:1) still
      darkens. Borders, tints and foregrounds keep --error-text. */
   --error-fill: #d32f2f;
+  --station-danger-contrast: #fff;
 
   --success-bg: #234023;
   --success-border: #2e5a2e;
@@ -2001,7 +2002,7 @@ button:hover:where(:not(:disabled)) {
 }
 
 /* The coarse-pointer 44px floor for `.menu-row` lives in
-   components/chat/chat.css, NOT here: `useIsMobile.test.tsx` requires general
+   components/control-surfaces.css, NOT here: `useIsMobile.test.tsx` requires general
    mobile-layout conditions in this ENTRY sheet to spell `MOBILE_MEDIA_QUERY`
    byte-for-byte; short-window overrides use its exact height/pointer branch.
    A touch-target floor is the `(pointer: coarse)` question,
@@ -2110,7 +2111,7 @@ button:hover:where(:not(:disabled)) {
    (9200), so on an expanded, maximized or side dock the menu opens down into
    the dock's own band and paints underneath it — nothing appears, and the rows
    hit-test to the dock. Exactly station#3766's shape (see
-   `.app-toolbar__overflow-menu` in components/chat/chat.css, which records the
+   `.app-toolbar__overflow-menu` in components/control-surfaces.css, which records the
    same lesson for the header's overflow menu), so the same remedy:
    `--layer-navigation`, the token for chrome that must beat the dock and
    passive notices while still yielding to a dialog.
@@ -5203,7 +5204,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* `.choice-trigger`'s coarse-pointer 44px floor lives in
-   components/chat/chat.css, beside `.menu-row`'s, and NOT here:
+   components/control-surfaces.css, beside `.menu-row`'s, and NOT here:
    `useIsMobile.test.tsx` requires general mobile-layout conditions in this ENTRY
    sheet to spell `MOBILE_MEDIA_QUERY` byte-for-byte so the hook and the stylesheet
    cannot disagree about the breakpoint, and `(max-width: 768px), (pointer:
@@ -5930,9 +5931,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      bar is `ChatDockHeader`'s `.chat-dock__header` (not Chat's own
      `.chat-dock__mobile-header`), and ITS real mobile box is:
        - `.chat-dock__icon-btn`/`.chat-dock__maximize-btn`'s 44px touch
-         floor (chat.css's mobile block) — the tallest content in the row;
+         floor (control-surfaces.css's mobile block) — the tallest content in the row;
        - `.chat-dock__header`'s own mobile `padding: var(--space-2)
-         var(--space-3)` (chat.css) — `--space-2` top AND bottom;
+         var(--space-3)` (control-surfaces.css) — `--space-2` top AND bottom;
        - its `border-bottom: 1px solid` (base rule above).
      52px was 1px short of that sum, and `.chat-dock.is-collapsed` sets
      `overflow: hidden` — so Home/Activity's collapsed bar clipped its own
@@ -6258,7 +6259,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   /* Phone connection chrome is a touchable status dot, with the Station's
      short name beside it when healthy. Its full accessible name and
-     long-press hint are owned by HeaderActions; chat.css sizes it. */
+     long-press hint are owned by HeaderActions; control-surfaces.css sizes it. */
   .app-toolbar__conn-name,
   .app-toolbar__conn-state {
     display: none;

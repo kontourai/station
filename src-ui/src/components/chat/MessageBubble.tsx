@@ -83,6 +83,7 @@ import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
+import '../control-surfaces.css';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own
 // styles. Keep that optional interaction out of the first-paint chat bundle;

@@ -124,7 +124,7 @@ interface RegionSurfaceMenu {
    *
    * `bottomOnly` alone would be the wrong question. It is true for ANY coarse
    * pointer — `availablePlacements` says so deliberately — but the `⋯` button
-   * is only displayed under the mobile media query (chat.css
+   * is only displayed under the mobile media query (control-surfaces.css
    * `.app-toolbar__overflow-btn`), which a tablet in landscape (coarse, 1180
    * wide, 820 tall) does not match. Handing that device's region commands to a
    * button it never renders would leave them with no route but the chord, so
