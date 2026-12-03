@@ -11,7 +11,7 @@
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
-import { deriveCapabilityChips } from '../../components/acp-connections/EngineCapabilitySummary';
+import { deriveFeatures } from '../../components/acp-connections/EngineCapabilitySummary';
 import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import { connectionEngineId } from '../../utils/execution';
@@ -41,10 +41,6 @@ export const ENGINE_GROUP_ORDER: readonly EngineGroupId[] = [
 ];
 
 type PillTone = 'positive' | 'caution' | 'negative' | 'neutral';
-
-/** How many features an engine can have: system prompt, tool servers, skills,
- * commands, model selection and mid-turn steering. */
-const FEATURE_TOTAL = 6;
 
 /** Where an engine's chats run: the sign-in, the proxy or the providers. */
 export type RunsThrough =
@@ -115,10 +111,13 @@ function visibleModelCount(connection: AgentConnectionView): number | null {
 }
 
 function featureCount(connection: AgentConnectionView) {
-  const chips = deriveCapabilityChips(
+  const features = deriveFeatures(
     resolveEngineCapabilityMatrix(connection.id, connection),
   );
-  return { have: chips.length, total: FEATURE_TOTAL };
+  return {
+    have: features.filter((feature) => feature.supported).length,
+    total: features.length,
+  };
 }
 
 /**

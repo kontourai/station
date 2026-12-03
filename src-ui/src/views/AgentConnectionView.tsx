@@ -94,6 +94,7 @@ import {
 } from './connections-hub/connection-health';
 import { EngineAccountOverview } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
+import { EngineAbout } from './engines/EngineAbout';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
@@ -620,6 +621,7 @@ export function AgentConnectionView({
                   engineOn={engineOn}
                 />
               )}
+            <EngineAbout connection={form} />
             <PublicRegistryUpdateNotice
               entry={acpRegistryEntries.find(
                 (entry) =>

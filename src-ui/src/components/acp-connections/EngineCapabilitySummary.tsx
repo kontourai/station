@@ -21,37 +21,64 @@ import './EngineCapabilitySummary.css';
  * matrix with audited runtime capabilities is archive#3722's remaining scope.
  */
 
-/** The matrix cells that read as user-meaningful "Station can deliver X". */
-const CAPABILITY_CHIPS: ReadonlyArray<{
+/**
+ * The six features an engine can have, each with the chip a summary shows when
+ * it is supported and the phrase the engine's own page checks it off with. The
+ * first five are matrix cells that read as user-meaningful "Station can deliver
+ * X"; the sixth is mid-turn steering, from the engine's durability profile.
+ */
+const FEATURES: ReadonlyArray<{
   key:
     | 'systemPrompt'
     | 'toolServers'
     | 'skills'
     | 'commands'
     | 'modelSelection';
-  label: string;
-}> = [
   // "System prompt", not "Prompt": the retired Prompts surface's noun is
   // gate-banned as a standalone capital-P word (noun-consistency-gate), and
   // the capability IS the system prompt, so the precise name is also the
   // passing one.
-  { key: 'systemPrompt', label: 'System prompt' },
-  { key: 'toolServers', label: 'Tool servers' },
-  { key: 'skills', label: 'Skills' },
-  { key: 'commands', label: 'Commands' },
-  { key: 'modelSelection', label: 'Model selection' },
+  chip: string;
+  phrase: string;
+}> = [
+  { key: 'systemPrompt', chip: 'System prompt', phrase: 'Your system prompt' },
+  { key: 'toolServers', chip: 'Tool servers', phrase: 'Station tool servers' },
+  { key: 'skills', chip: 'Skills', phrase: 'Skills' },
+  { key: 'commands', chip: 'Commands', phrase: 'Slash commands' },
+  {
+    key: 'modelSelection',
+    chip: 'Model selection',
+    phrase: 'Pick a model per chat',
+  },
 ];
+
+/** Every feature, supported or not, in the order a checklist lists them. */
+export function deriveFeatures(
+  matrix: EngineCapabilityMatrix,
+): Array<{ chip: string; phrase: string; supported: boolean }> {
+  const durability = readProviderDurabilityProfile(matrix);
+  return [
+    ...FEATURES.map(({ key, chip, phrase }) => ({
+      chip,
+      phrase,
+      supported: matrix[key].state !== 'unsupported',
+    })),
+    {
+      chip: 'Mid-turn steering',
+      phrase: 'Add a message while it works',
+      supported: Boolean(
+        durability && durability.steerPlacement.state !== 'none',
+      ),
+    },
+  ];
+}
 
 export function deriveCapabilityChips(
   matrix: EngineCapabilityMatrix,
 ): string[] {
-  const chips = CAPABILITY_CHIPS.filter(
-    ({ key }) => matrix[key].state !== 'unsupported',
-  ).map(({ label }) => label);
-  const durability = readProviderDurabilityProfile(matrix);
-  if (durability && durability.steerPlacement.state !== 'none')
-    chips.push('Mid-turn steering');
-  return chips;
+  return deriveFeatures(matrix)
+    .filter((feature) => feature.supported)
+    .map((feature) => feature.chip);
 }
 
 const TOOL_CATEGORY_LABELS: Record<BuiltInToolCategory, string> = {
@@ -163,6 +190,46 @@ const FIDELITY_LABELS = {
   none: 'Unavailable',
 };
 
+/** "Recovery and delivery": how the engine restarts and what Station replays. */
+export function EngineRecoveryDetails({
+  matrix,
+  label = 'Recovery and delivery',
+}: {
+  matrix: EngineCapabilityMatrix;
+  label?: string;
+}) {
+  const durability =
+    readProviderDurabilityProfile(matrix) ?? UNKNOWN_ENGINE_DURABILITY;
+  return (
+    <details className="engine-capability-summary__recovery">
+      <summary>{label}</summary>
+      <span className="engine-capability-summary__body">
+        <span className="engine-capability-summary__tools">
+          <strong>Compaction owner</strong>
+          {' — '}
+          {
+            { station: 'Station', engine: 'Engine', unknown: 'Unknown' }[
+              durability.compaction.owner
+            ]
+          }
+        </span>
+        {RECOVERY_LABELS.map(({ key, label }) => {
+          const cell = durability[key];
+          return (
+            <span className="engine-capability-summary__tools" key={key}>
+              <strong>{label}</strong>
+              {' — '}
+              {FIDELITY_LABELS[cell.state]}
+              {': '}
+              <span>{cell.detail}</span>
+            </span>
+          );
+        })}
+      </span>
+    </details>
+  );
+}
+
 export function EngineCapabilitySummary({
   matrix,
   connectionName,
@@ -178,36 +245,9 @@ export function EngineCapabilitySummary({
   connectionName: string;
 }) {
   const chips = deriveCapabilityChips(matrix);
-  const durability =
-    readProviderDurabilityProfile(matrix) ?? UNKNOWN_ENGINE_DURABILITY;
   return (
     <div className="engine-capability-summary">
-      <details className="engine-capability-summary__recovery">
-        <summary>Recovery and delivery</summary>
-        <span className="engine-capability-summary__body">
-          <span className="engine-capability-summary__tools">
-            <strong>Compaction owner</strong>
-            {' — '}
-            {
-              { station: 'Station', engine: 'Engine', unknown: 'Unknown' }[
-                durability.compaction.owner
-              ]
-            }
-          </span>
-          {RECOVERY_LABELS.map(({ key, label }) => {
-            const cell = durability[key];
-            return (
-              <span className="engine-capability-summary__tools" key={key}>
-                <strong>{label}</strong>
-                {' — '}
-                {FIDELITY_LABELS[cell.state]}
-                {': '}
-                <span>{cell.detail}</span>
-              </span>
-            );
-          })}
-        </span>
-      </details>
+      <EngineRecoveryDetails matrix={matrix} />
       <div className="engine-capability-summary__row">
         <span className="engine-capability-summary__label">What it can do</span>
         <span className="engine-capability-summary__body">

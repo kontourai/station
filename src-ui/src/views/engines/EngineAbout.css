@@ -1,0 +1,50 @@
+.engine-about {
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.engine-about > summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* The checklist: whole phrases, three to a row on a wide card, one on a phone. */
+.engine-about__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.engine-about__feature {
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-space-2);
+}
+.engine-about__feature svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  color: var(--k-positive);
+  transform: translateY(0.125em);
+}
+.engine-about__feature--off svg,
+.engine-about__off-word {
+  color: var(--k-text-muted);
+}
+
+.engine-about__notes {
+  margin: var(--k-space-3) 0 0;
+  padding: var(--k-space-3) 0 0;
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.engine-about__notes > li + li {
+  margin-block-start: var(--k-space-2);
+}
