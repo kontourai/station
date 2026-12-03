@@ -1006,7 +1006,7 @@ export function AgentConnectionView({
                   {form.prerequisites.length > 0 ? (
                     <div className="plugins__registry-list">
                       {form.prerequisites.map((item) => {
-                        const chip = prerequisiteChip(item);
+                        const chip = prerequisiteChip(item, engineOn);
                         return (
                           <div key={item.id} className="plugins__registry-item">
                             <div className="plugins__registry-info">

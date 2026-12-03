@@ -1830,8 +1830,35 @@ describe('AgentConnectionView', () => {
     expect(login?.[1]?.className).not.toContain('plugins__cap--ok');
     // A required row in error keeps its label and the error style.
     const extra = chipOf('Codex extra');
-    expect(extra?.[1]?.textContent).toBe('error');
+    expect(extra?.[1]?.textContent).toBe('Check failed');
     expect(extra?.[1]?.className).toContain('plugins__cap--error');
+    expect(list?.textContent).not.toMatch(/error/);
+  });
+
+  test('the same sign-in row on an engine that is on is a real error: Check failed, never the bare word error', async () => {
+    const on = {
+      ...offCodex(),
+      enabled: true,
+      status: 'error',
+      prerequisites: [
+        {
+          id: 'codex-auth',
+          name: 'Codex login',
+          description: 'Station could not read the Codex sign-in.',
+          status: 'error',
+          category: 'optional',
+        },
+      ],
+    };
+    agentConnections = [on, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = on;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    const list = screen.getByText('Prerequisites').closest('.editor-field');
+    expect(list?.textContent).toContain('Check failed');
+    expect(list?.textContent).not.toMatch(/error/);
   });
 
   test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {
