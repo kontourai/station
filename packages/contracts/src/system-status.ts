@@ -74,6 +74,12 @@ export interface DevicePresentation {
   deviceClass: DeviceClass;
   /** What the host machine calls itself. Never guessed from the request. */
   hostName: string;
+  /**
+   * What this Station is called: the name its operator saved, else
+   * `hostName`. One name for every device. Absent from an older server, which
+   * has only `hostName`.
+   */
+  stationName?: string;
 }
 
 /** Last measured CLI presence, separate from permission to launch an engine. */

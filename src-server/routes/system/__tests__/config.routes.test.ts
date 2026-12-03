@@ -157,6 +157,57 @@ describe('Config Routes', () => {
       (await json(await operator.request('/app'))).data.trustedConsentOrigin,
     ).toBe('');
   });
+  test('renaming the Station is the bound operator’s, and a second reader sees the new name', async () => {
+    const loader = createMockConfigLoader();
+    const request = (stationName: unknown) => ({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stationName }),
+    });
+    // A paired device that is not the operator cannot rename the Station.
+    const visitor = createConfigRoutes(loader as any, mockLogger);
+    const refusal = await visitor.request('/app', request('Studio Mac'));
+    expect(refusal.status).toBe(403);
+    expect((await json(refusal)).error).toContain('rename the Station');
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+    const operator = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+    );
+    const saved = await operator.request('/app', request('Studio Mac'));
+    expect(saved.status).toBe(200);
+    // A second browser, built from the same stored config, reads the name.
+    const secondReader = createConfigRoutes(loader as any, mockLogger);
+    expect(
+      (await json(await secondReader.request('/app'))).data.stationName,
+    ).toBe('Studio Mac');
+
+    // The name is one printable line: empty, padded, over-long and
+    // bidirectional or zero-width names are refused and change nothing.
+    for (const bad of [
+      '',
+      ' padded',
+      'x'.repeat(65),
+      'Studio' + String.fromCharCode(0x202e) + 'Mac',
+      'Studio' + String.fromCharCode(0x200b) + 'Mac',
+      'Studio' + String.fromCharCode(10) + 'Mac',
+      42,
+    ]) {
+      const response = await operator.request('/app', request(bad));
+      expect(response.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await json(await operator.request('/app'))).data.stationName).toBe(
+      'Studio Mac',
+    );
+  });
   test('nearby discovery requires the bound local operator, persists opt-in, and reports listener reality separately', async () => {
     const loader = createMockConfigLoader();
     const refused = createConfigRoutes(loader as any, mockLogger);

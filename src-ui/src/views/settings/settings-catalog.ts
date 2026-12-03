@@ -257,6 +257,13 @@ const SETTINGS_CATALOG_SOURCE = [
     conditional: 'desktop',
   },
   {
+    id: 'station-name',
+    title: 'Station name',
+    section: 'system',
+    keywords: ['rename', 'name', 'computer name', 'station page'],
+    configKeys: ['stationName'],
+  },
+  {
     id: 'show-release-notes',
     title: 'Show changelog after updates',
     section: 'system',

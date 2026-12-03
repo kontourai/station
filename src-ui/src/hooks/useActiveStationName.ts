@@ -13,18 +13,20 @@ export const SEEDED_STATION_CONNECTION_NAME = 'Default';
 
 /**
  * #4402: the name a saved Station is shown by. The seeded "Default"
- * connection reads as the machine it runs on (`devicePresentation.hostName`,
- * read from the host), because "via Default" reads like a setting value. A
- * name the person gave a Station is shown as given.
+ * connection reads as the Station's own name (`devicePresentation.stationName`:
+ * the name its operator saved, else the computer's name), because "via
+ * Default" reads like a setting value. A name the person gave a Station on
+ * this device is shown as given.
  */
 export function stationDisplayName(
   savedName: string | null | undefined,
   hostName: string | null | undefined,
+  stationName?: string | null,
 ): string | undefined {
   const name = savedName?.trim();
   if (!name) return undefined;
   // `resolveHostName` answers "the host" when the machine reports no name.
-  const machine = hostName?.trim();
+  const machine = stationName?.trim() || hostName?.trim();
   return name === SEEDED_STATION_CONNECTION_NAME &&
     machine &&
     machine !== 'the host'
@@ -83,5 +85,17 @@ export function useActiveStationName(): string | undefined {
   return stationDisplayName(
     activeConnection?.name,
     status?.devicePresentation?.hostName,
+    status?.devicePresentation?.stationName,
   );
+}
+
+/**
+ * The name the active Station's operator gave it, else its computer's name:
+ * what the Station page titles itself and what Rename starts from. Unlike
+ * {@link useActiveStationName} it ignores this device's own label for the
+ * saved entry, so it is the name every device sees.
+ */
+export function useThisStationName(): string | undefined {
+  const presentation = useCachedStationStatus()?.devicePresentation;
+  return presentation?.stationName?.trim() || presentation?.hostName?.trim();
 }

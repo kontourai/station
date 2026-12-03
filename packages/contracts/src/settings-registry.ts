@@ -141,6 +141,15 @@ export interface SettingDefinition<
   defaultValue?: unknown;
 }
 
+/**
+ * A Station name is one printable line: no control, bidirectional or
+ * zero-width characters (the ones a device label refuses, so a name cannot be
+ * spoofed in a sentence about access), and no leading or trailing space.
+ */
+const STATION_NAME_UNSAFE =
+  '\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff';
+const STATION_NAME_PATTERN = `^[^${STATION_NAME_UNSAFE} ](?:[^${STATION_NAME_UNSAFE}]*[^${STATION_NAME_UNSAFE} ])?$`;
+
 function defineSetting<K extends keyof AppConfig>(
   definition: SettingDefinition<K>,
 ): SettingDefinition<K> {
@@ -252,6 +261,20 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'Opt-in DNS-SD publication on reachable local interfaces. Discovery does not grant access; connecting still requires consent and host approval.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'stationName',
+    scope: 'station',
+    descriptor: {
+      kind: 'string',
+      minLength: 1,
+      maxLength: 64,
+      pattern: STATION_NAME_PATTERN,
+    },
+    label: 'Station name',
+    help: 'Every device sees this name for this Station, in the header, the Station page and the list of Stations.',
+    description:
+      'Shown for this Station on every device that opens it. Absent, it reads as the computer’s name. Only the Station operator can change it.',
   }),
   defineSetting({
     key: 'trustedConsentOrigin',

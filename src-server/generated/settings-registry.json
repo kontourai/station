@@ -81,6 +81,15 @@
       "route": "/settings?view=system&highlight=desktop-app-updates"
     },
     {
+      "id": "station-name",
+      "label": "Station name",
+      "help": "Every device sees this name for this Station, in the header, the Station page and the list of Stations.",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=station-name",
+      "configKey": "stationName"
+    },
+    {
       "id": "show-release-notes",
       "label": "Show changelog after updates",
       "help": "This device shows what changed the first time a newer app version opens.",

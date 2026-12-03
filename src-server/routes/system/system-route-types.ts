@@ -75,6 +75,8 @@ export interface SystemStatusDeps {
     region?: string;
     defaultModel: string;
     runtime?: string;
+    /** The name the operator saved for this Station, when there is one. */
+    stationName?: string;
   };
   /**
    * Deployment/distribution facts, distinct from Station's static handshake

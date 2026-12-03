@@ -82,6 +82,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 | field | type | default | description |
 |---|---|---|---|
+| `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the list of Stations read it from `devicePresentation.stationName` on `/api/system/status`. Absent, that is the computer's name. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → System → Station name, or Rename on the Station page. |
 | `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
 | `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
 | `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
