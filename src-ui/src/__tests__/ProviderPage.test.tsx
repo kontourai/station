@@ -29,7 +29,12 @@ const testAsync = vi.fn();
 const refetchModels = vi.fn();
 const order: string[] = [];
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async () => ({
+  StationHttpError: (
+    await vi.importActual<typeof import('@kontourai/station-sdk/client')>(
+      '@kontourai/station-sdk/client',
+    )
+  ).StationHttpError,
   useEngineConnectionsQuery: () => ({ data: state.engines }),
   useAgentsQuery: () => ({ data: state.agents }),
   useGlobalKnowledgeStatusQuery: () => ({

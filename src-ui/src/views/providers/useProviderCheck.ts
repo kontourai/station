@@ -26,6 +26,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import {
   ConnectionModelSelectionError,
+  StationHttpError,
   useCheckModelConnectionMutation,
   useModelConnectionsQuery,
   useSaveModelConnectionMutation,
@@ -34,7 +35,6 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import type { ProviderConnection } from '../provider-settings/types';
 import { checkErrorWords } from './provider-check-words';
 
@@ -66,23 +66,21 @@ export type CheckedSave =
 const RECONCILE_DELAYS_MS = [300, 900];
 
 /**
- * Whether a failed write could still have landed: the request left but no
- * answer came back (a transport failure, a timeout, a response that could not
- * be read). An answer that says the save was refused is not this.
+ * Whether the Station answered a write by refusing it. Only that is evidence
+ * that nothing was written: the SDK keeps the observed status on the error it
+ * throws for an answer (`StationHttpError`), and a 4xx answer to a write is the
+ * server declining it. Everything else leaves the outcome unknown, whatever
+ * its message says: a transport failure or an unreadable reply (no answer was
+ * seen), a gateway timeout or any 5xx (the write may have finished behind it),
+ * and a 408. The words in a message are never read.
  */
-function answerMayHaveBeenLost(error: unknown): boolean {
-  // `fetch` rejects with a TypeError when the request could not complete.
-  if (error instanceof TypeError || error instanceof SyntaxError) return true;
-  if (error instanceof DOMException && error.name === 'SyntaxError')
-    return true;
-  if (
-    error instanceof Error &&
-    ['StationRequestTimeoutError', 'TimeoutError', 'AbortError'].includes(
-      error.name,
-    )
-  )
-    return true;
-  return isStationTransportFailure(error);
+function writeWasRefused(error: unknown): boolean {
+  return (
+    error instanceof StationHttpError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408
+  );
 }
 
 export function useProviderCheck() {
@@ -187,7 +185,7 @@ export function useProviderCheck() {
           // When the answer never arrived, the server may still be finishing
           // the write, so an absent record is "not there yet", not "never
           // saved". Read again a few times before saying anything is settled.
-          const lost = answerMayHaveBeenLost(error);
+          const lost = !writeWasRefused(error);
           let found = await savedRecord(candidate.id);
           for (const delay of lost ? RECONCILE_DELAYS_MS : []) {
             if (found !== 'absent' || !live.current.mounted) break;
@@ -195,8 +193,8 @@ export function useProviderCheck() {
             found = await savedRecord(candidate.id);
           }
           if (found === 'absent') {
-            // Still nothing after the last read. A refusal the server
-            // answered is a definite "not saved"; a lost answer is not.
+            // Still nothing after the last read. Only a refusal the server
+            // answered is a definite "not saved"; any other failure is not.
             return lost
               ? { kind: 'unconfirmed' }
               : {

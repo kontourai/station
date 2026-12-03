@@ -744,6 +744,7 @@ export {
   type MessageSearchResult,
   type MintAnswerShareInput,
   type ModelCapabilitiesEnvelope,
+  type ModelConnectionCheckInput,
   type ModelConnectionMutationInput,
   type ModelConnectionSmokeInput,
   type MonitoringAgentStat,

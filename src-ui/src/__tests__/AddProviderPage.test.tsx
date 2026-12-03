@@ -22,7 +22,12 @@ const refetchModels = vi.fn();
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 const state: { signedIn: string[] } = { signedIn: [] };
 
-vi.mock('@kontourai/station-sdk', () => {
+vi.mock('@kontourai/station-sdk', async () => {
+  // The real error class, so a refusal in these tests is the object the SDK
+  // throws for an answered request.
+  const { StationHttpError } = await vi.importActual<
+    typeof import('@kontourai/station-sdk/client')
+  >('@kontourai/station-sdk/client');
   class ConnectionModelSelectionError extends Error {
     modelOptions: unknown[];
     constructor(message: string, modelOptions: unknown[]) {
@@ -55,6 +60,7 @@ vi.mock('@kontourai/station-sdk', () => {
     useModelConnectionsQuery: () => ({ refetch: refetchModels }),
     ConnectionCheckUnsupportedError: class extends Error {},
     ConnectionModelSelectionError,
+    StationHttpError,
   };
 });
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
@@ -90,6 +96,7 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { StationHttpError } from '@kontourai/station-sdk';
 import { AddProviderPage } from '../views/providers/AddProviderPage';
 
 const KEY = 'placeholder-key-not-real';
@@ -492,6 +499,9 @@ describe('Add provider: check first, save after', () => {
         .getByLabelText(/^(Plan|API) key$/)
         .classList.contains('control--invalid'),
     ).toBe(false);
+    // The key was emptied and the button that had focus is disabled: focus
+    // follows the refusal to the field it is under.
+    await waitFor(() => expect(document.activeElement).toBe(address));
   });
 
   test('a proxy says "it", not its category, when it lists no models', () => {
@@ -639,7 +649,7 @@ describe('Add provider: a save that did not answer', () => {
   };
 
   test('a save that failed and left nothing behind says nothing was saved', async () => {
-    saveAsync.mockRejectedValue(new Error('refused'));
+    saveAsync.mockRejectedValue(new StationHttpError(400, 'refused'));
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
 
@@ -720,13 +730,88 @@ describe('Add provider: a save that did not answer', () => {
   }, 10000);
 
   test('a save the server answered with a refusal is settled: one read, nothing was saved', async () => {
-    saveAsync.mockRejectedValue(new Error('A provider with that name exists'));
+    saveAsync.mockRejectedValue(
+      new StationHttpError(409, 'A provider with that name exists'),
+    );
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
 
     expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
     expect(refetchModels).toHaveBeenCalledTimes(1);
   });
+
+  test('a refusal whose message mentions fetch is still a refusal: the status decides, not the words', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(
+        400,
+        'fetch failed while validating provider settings',
+      ),
+    );
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
+    expect(refetchModels).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toContain(
+      'could not confirm whether it was added',
+    );
+  });
+
+  test('a gateway timeout answered in JSON leaves the outcome unknown: reads again, never says nothing was saved', async () => {
+    saveAsync.mockRejectedValue(new StationHttpError(504, 'Gateway Timeout'));
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    await screen.findByText(
+      /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
+    );
+    expect(refetchModels).toHaveBeenCalledTimes(3);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+    expect(testAsync).not.toHaveBeenCalled();
+  }, 10000);
+
+  test('a server error after the write may have landed is found by the re-read', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(500, 'Failed to load the saved record'),
+    );
+    refetchModels.mockImplementation(async () => ({
+      data: [
+        savedRecord({
+          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
+            .connection.id,
+          name: 'Kept before the error',
+        }),
+      ],
+      isError: false,
+    }));
+    open();
+
+    await screen.findByText(/Kept before the error answered/);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+    expect(order).toContain('test');
+  });
+
+  test('a real connection reset (fetch failed, ECONNRESET) leaves the outcome unknown', async () => {
+    saveAsync.mockRejectedValue(
+      Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(new Error('read ECONNRESET'), {
+          code: 'ECONNRESET',
+        }),
+      }),
+    );
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    await screen.findByText(
+      /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
+    );
+    expect(refetchModels).toHaveBeenCalledTimes(3);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+  }, 10000);
 
   test('a save that cannot be reconciled does not claim either way', async () => {
     saveAsync.mockRejectedValue(new TypeError('network lost'));

@@ -440,13 +440,16 @@ function KeyStep({
     return 'region';
   }
 
-  // A refusal emptied the key field, and the button that had focus is disabled
-  // until a new key is pasted: put focus on the field the refusal is under.
+  // A refusal landed and the button that had focus may now be disabled (the
+  // key was emptied): put focus on the field the refusal is under.
   const refusedField = refusal?.field;
   useEffect(() => {
-    if (keyEmptied > 0 && !busy && refusedField === 'key')
-      document.getElementById(keyId)?.focus();
-  }, [keyEmptied, busy, refusedField, keyId]);
+    if (keyEmptied === 0 || busy || !refusedField) return;
+    const target = { key: keyId, address: addressId, region: regionId }[
+      refusedField
+    ];
+    document.getElementById(target)?.focus();
+  }, [keyEmptied, busy, refusedField, keyId, addressId, regionId]);
 
   if (!setup) return null;
   const where = setup.keyWhere ?? 'Open the service and create an API key';

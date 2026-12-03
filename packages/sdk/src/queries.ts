@@ -1064,6 +1064,7 @@ export {
   type LayoutCatalogErrorReason,
   layoutCatalogErrorReason,
   layoutCatalogRetryDelay,
+  type ModelConnectionCheckInput,
   type ModelConnectionMutationInput,
   type ModelConnectionSmokeInput,
   PROJECT_CHAT_DEFAULTS_QUERY_KEY_PREFIX,

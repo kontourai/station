@@ -27,7 +27,12 @@ let modelConnectionsError: Error | null = null;
 const refetchModelConnections = vi.fn();
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async () => ({
+  StationHttpError: (
+    await vi.importActual<typeof import('@kontourai/station-sdk/client')>(
+      '@kontourai/station-sdk/client',
+    )
+  ).StationHttpError,
   ConnectionModelSelectionError: class ConnectionModelSelectionError extends Error {
     modelOptions: Array<{ id: string; name: string; originalId: string }>;
 

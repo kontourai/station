@@ -15,6 +15,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { envelopeError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
   connectionQueryKey,
@@ -623,7 +624,13 @@ export function useSaveModelConnectionMutation(
             result.modelOptions,
           );
         }
-        throw new Error(apiErrorMessage(result, 'Failed to save connection'));
+        // An answer arrived, so the error says so: it keeps the observed status
+        // and the envelope's code, which a caller needs to tell a refusal
+        // (nothing was written) from a gateway failure (the write may have
+        // landed). It is still an `Error` carrying the same sentence as before.
+        throw envelopeError(response, result, 'Failed to save connection', {
+          message: apiErrorMessage(result, 'Failed to save connection'),
+        });
       }
       return result.data as ModelConnectionConfig;
     },
