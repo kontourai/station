@@ -2832,21 +2832,25 @@ export function homeFlag(
 }
 
 /**
- * The stop command a start prints. A prebuilt archive keeps an instance's
- * record in the Station root its home belongs to (#2675), so for any home but
- * the default the command names it; a bare `station stop` would search the
- * default home's root. A source checkout's records do not depend on the home.
+ * The home selector a start banner prints beside `--instance`: nothing for the
+ * default home, otherwise the home this start used. The Open line and the Stop
+ * line both take it from here, so a command copied from either selects the same
+ * Station.
  */
+function renderHomeSelector(
+  projectHome: string,
+  homeSource: LifecycleHomeSource,
+): string {
+  return homeSource === 'default' ? '' : homeFlag(projectHome);
+}
+
+/** The stop command a start prints: same selectors as its open command. */
 function renderStopCommand(
   instanceId: string,
   projectHome: string,
   homeSource: LifecycleHomeSource,
 ): string {
-  const home =
-    LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive' && homeSource !== 'default'
-      ? homeFlag(projectHome)
-      : '';
-  return `station stop${home} --instance=${instanceId}`;
+  return `station stop${renderHomeSelector(projectHome, homeSource)} --instance=${instanceId}`;
 }
 
 /**
@@ -5726,7 +5730,15 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       } catch {
         // The running server also reports outstanding choices in its log.
       }
-      if (!hasSavedChoices) console.error(liteTelemetryNoticeText());
+      if (!hasSavedChoices) {
+        console.error(liteTelemetryNoticeText());
+        // The notice's own command names no Station, and a terminal that was
+        // never paired with this one is refused (`authentication_required`).
+        // Print the form that works as written, and what it needs first.
+        console.error(
+          `  From a terminal paired with this Station: station telemetry confirm --tier lite --api-base=http://${healthHost}:${serverPort} (use --tier off to not share). Pair it first with: station stations add <name> http://${healthHost}:${serverPort} --pair`,
+        );
+      }
     }
     const activeApiBase = activeLocalApiBase(host, serverPort);
     if (activeApiBase) {
@@ -5761,7 +5773,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     // working with no other signal.
     // Same selectors this instance was started with, so the command works as
     // printed (like the "Stop with" line below).
-    const openHome = homeSource === 'default' ? '' : homeFlag(projectHome);
+    const openHome = renderHomeSelector(projectHome, homeSource);
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );

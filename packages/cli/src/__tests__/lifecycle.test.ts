@@ -2961,6 +2961,20 @@ describe('lifecycle instance state', () => {
           String(message).includes('Station usage sharing:'),
         ),
       ).toHaveLength(state === 'saved' ? 0 : 1);
+      // The confirm command it points at works as printed: it names the
+      // Station this start launched and says what the terminal needs first.
+      const hints = stderr.mock.calls
+        .map(([message]) => String(message))
+        .filter((message) => message.includes('--api-base='));
+      if (state === 'saved') expect(hints).toHaveLength(0);
+      else {
+        expect(hints).toHaveLength(1);
+        expect(hints[0]).toMatch(
+          /station telemetry confirm --tier lite --api-base=http:\/\/[^\s:]+:43180\b/,
+        );
+        expect(hints[0]).toContain('station stations add <name> http://');
+        expect(hints[0]).toContain('--pair');
+      }
     },
   );
 
@@ -3047,9 +3061,17 @@ describe('lifecycle instance state', () => {
         readFileSync(join(TEST_ALT_HOME, STATION_HOME_SCHEMA_FILE), 'utf-8'),
       ),
     ).toEqual({ version: STATION_HOME_SCHEMA_VERSION });
-    expect(consoleLog).toHaveBeenCalledWith(
-      '\n  Stop with: station stop --instance=smoke-a',
-    );
+    // This start chose its home with --base, so its Stop line carries the
+    // same selector as its Open line: a bare `station stop` would not find it.
+    const stopLine = consoleLog.mock.calls
+      .map(([line]) => String(line))
+      .join('\n')
+      .match(/^\s+Stop with: (station stop [^\r\n]+)$/mu)?.[1];
+    expectStationArguments(stopLine, [
+      'stop',
+      `--home=${TEST_ALT_HOME}`,
+      '--instance=smoke-a',
+    ]);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3242/api/system/identity',
       {
