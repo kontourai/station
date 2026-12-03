@@ -178,6 +178,7 @@ describe('settings catalog search', () => {
     const commands = settingsPaletteCommands({
       isMobile: false,
       isDesktop: false,
+      isOperator: true,
       developerToolsEnabled: true,
       experimentalTrustEnabled: true,
       experimentalStationRoutesEnabled: true,
@@ -223,7 +224,31 @@ describe('settings catalog search', () => {
     ).toContain('plugin-visibility');
   });
 
-  test('the palette still offers it, because the palette holds no operator fact', () => {
+  test('Device hosts is offered by the palette only with Developer tools on and the operator read answered', () => {
+    const ids = (options: {
+      isOperator?: boolean;
+      developerToolsEnabled?: boolean;
+    }) =>
+      settingsPaletteCommands({
+        isMobile: false,
+        isDesktop: false,
+        ...options,
+      }).map((command) => command.id);
+    // No answer (a 403 or a 500 on the operator read leaves it undefined).
+    expect(ids({ developerToolsEnabled: true })).not.toContain(
+      'settings:device-hosts',
+    );
+    expect(
+      ids({ developerToolsEnabled: true, isOperator: false }),
+    ).not.toContain('settings:device-hosts');
+    // An answer without Developer tools is still not enough.
+    expect(ids({ isOperator: true })).not.toContain('settings:device-hosts');
+    expect(ids({ developerToolsEnabled: true, isOperator: true })).toContain(
+      'settings:device-hosts',
+    );
+  });
+
+  test('the palette still offers plugin visibility, because it holds no operator fact until asked', () => {
     // Filtering on a fact the palette cannot have removed the entry for
     // EVERYONE including the operator — a capability removal dressed as a
     // fix. It is offered here exactly as `answer-shares` is, which is

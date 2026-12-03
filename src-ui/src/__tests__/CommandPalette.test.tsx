@@ -44,6 +44,10 @@ let paneCatalogMock: any = {
 };
 let selectedProjectLayoutMock: string | null = null;
 let messageSearchMock: any = { matches: [], instances: [] };
+// The operator read the palette asks for Device hosts: no answer by default,
+// as a refusal or a failed read leaves it.
+const NO_OPERATOR_ANSWER = { data: undefined, isError: true };
+let pluginVisibilityMock: any = NO_OPERATOR_ANSWER;
 const registeredCommand = vi.fn();
 let registeredShortcutAvailability: { disabled?: boolean; when?: unknown } = {};
 let registeredShortcutIdentity = {
@@ -92,6 +96,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // #1418/#1419: keep the plugin command rows' source inert here too, rather
   // than letting the real hook fetch in a test with no server.
   usePluginsQuery: () => ({ data: pluginsMock }),
+  usePluginVisibilityQuery: () => pluginVisibilityMock,
   // Pane availability consumes deployment facts through the public SDK; this
   // palette test deliberately keeps that independent query inert.
   useServerCapabilitiesQuery: () => ({ data: undefined }),
@@ -239,6 +244,7 @@ afterEach(() => {
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
   selectedProjectLayoutMock = null;
   messageSearchMock = { matches: [], instances: [] };
+  pluginVisibilityMock = NO_OPERATOR_ANSWER;
   registeredShortcutAvailability = {};
   registeredShortcutIdentity = {
     id: 'app.registered',
@@ -488,6 +494,50 @@ describe('openChatIdentitiesSnapshot', () => {
 });
 
 describe('CommandPalette', () => {
+  describe('Settings: Device hosts', () => {
+    const searchHosts = async () => {
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'device' },
+      });
+      // Another Developer-tools target answers the same query, so the Settings
+      // catalog has loaded when it is on screen.
+      await screen.findByRole('option', { name: /Settings: Device setup/i });
+    };
+    afterEach(() => deviceSettingsStore.set('developerToolsEnabled', false));
+
+    test('is offered once the operator read answered, with Developer tools on', async () => {
+      pluginVisibilityMock = { data: { principals: [] }, isError: false };
+      await searchHosts();
+      expect(
+        screen.getByRole('option', { name: /Settings: Device hosts/i }),
+      ).toBeTruthy();
+    });
+
+    test.each([
+      [
+        'refused (403)',
+        { data: undefined, isError: true, error: new Error('forbidden') },
+      ],
+      [
+        'failed (500)',
+        { data: undefined, isError: true, error: new Error('Server error') },
+      ],
+      ['still pending', { data: undefined, isPending: true }],
+    ])(
+      'is not offered when the operator read is %s',
+      async (_label, answer) => {
+        pluginVisibilityMock = answer;
+        await searchHosts();
+        expect(
+          screen.queryByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeNull();
+      },
+    );
+  });
+
   test('loads a catalog-backed Settings target on search and keeps its canonical deep link', async () => {
     await renderCommandPalette();
     open();

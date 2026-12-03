@@ -497,7 +497,8 @@ Device hosts are hidden for the first release: the section shows only with
 **Developer tools** turned on (Advanced). A device host is another Mac or Linux computer that runs iOS simulators or
 Android emulators for Station over SSH. Station uses your SSH agent and
 configuration and never stores a key. Only the Station operator sees this
-section, and only on a personal Station.
+section, and only on a personal Station: it appears once Station has confirmed
+who you are, so a Station that could not be asked shows nothing here.
 
 1. Confirm the host key once in a terminal: `ssh user@host`.
 2. Choose **Add device host** and enter a **Name** and an **SSH target**, such

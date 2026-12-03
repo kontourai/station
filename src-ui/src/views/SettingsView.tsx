@@ -110,6 +110,7 @@ import {
   localizedSettingsTargetLabel,
   matchingSettingsRows,
   OPERATOR_ONLY_SECTION_IDS,
+  OPERATOR_PROOF_SECTION_IDS,
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
   type SettingsNavGroup,
@@ -396,8 +397,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Keyed on the CONDITIONAL, not on one section id: a second
   // operator-conditional section would otherwise leak the day somebody adds
   // it.
+  // A section that does not own the operator read needs that read to have
+  // answered: a refusal and a failed read both leave it hidden, and the Retry
+  // stays on the section that owns the failing request.
   const operatorMayView = (section: string) =>
-    operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+    OPERATOR_PROOF_SECTION_IDS.has(section)
+      ? isOperator
+      : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const visibleSections = new Set(
     searchQuery.trim()
       ? matchingSettingsRows(searchQuery, {

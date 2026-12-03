@@ -25,7 +25,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
@@ -39,6 +39,9 @@ import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
+vi.mock('../views/settings/DeviceHostsPanel', () => ({
+  DeviceHostsPanel: () => null,
+}));
 vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
@@ -1800,6 +1803,48 @@ describe('settings catalog completeness', () => {
         .querySelector('#core-app-updates')
         ?.classList.contains('settings__highlight-pulse'),
     ).toBe(true);
+  });
+
+  describe('Device hosts needs the operator and Developer tools', () => {
+    const hostsSection = (container: HTMLElement) =>
+      container.querySelector('#section-device-hosts');
+    afterEach(() => {
+      developerToolsEnabled = false;
+    });
+
+    test('is mounted for an operator whose operator read answered, with Developer tools on', async () => {
+      developerToolsEnabled = true;
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+    });
+
+    // The page asks for this view by name, so a section that is not mounted is
+    // refused by the page's own rule, not absent because nothing selected it.
+    const mountedHosts = async () => {
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      return hostsSection(container);
+    };
+
+    test('is not mounted with Developer tools off, whatever the operator read says', async () => {
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read is refused (403)', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityRefused = true;
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read failed (500); the section that owns the read keeps its Retry', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityFailed = true;
+      expect(await mountedHosts()).toBeNull();
+    });
   });
 
   test('the device setup link scrolls to the row with Open device setup', async () => {
