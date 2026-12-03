@@ -261,7 +261,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.goto(
       `/?dock=open&maximize=true&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
     );
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('heading', { name: 'Child review' }),
     ).toBeVisible();
