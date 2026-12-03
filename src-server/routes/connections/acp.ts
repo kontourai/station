@@ -12,7 +12,7 @@ import {
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { acpApprovalControl } from '@kontourai/station-contracts/engine-capability-matrix';
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
-import { type Context, Hono } from 'hono';
+import { Hono } from 'hono';
 import {
   loadOrCreateAgentRegistry,
   materializeEngineAgent,
@@ -62,6 +62,7 @@ import {
   SecretBindingResolutionError,
 } from '../../services/secrets/secret-binding-administration.js';
 import { acpOps } from '../../telemetry/metrics.js';
+import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { sanitizedTransportError } from '../../utils/outward-error.js';
 import {
@@ -76,9 +77,10 @@ import {
   captureConfigurationMutation,
   configurationMutationResponse,
 } from '../system/configuration-activation.js';
-import type {
-  EngineObservation,
-  StatusDiscovery,
+import {
+  type EngineObservation,
+  STATUS_PREREQUISITES_REFRESH_BUDGET_MS,
+  type StatusDiscovery,
 } from '../system/system-status-routes.js';
 import {
   changesAny,
@@ -643,6 +645,8 @@ export function createACPRoutes(
      * the re-check answers the registry list only and says nothing of detection.
      */
     engineDiscovery?: Pick<StatusDiscovery, 'scansBegun' | 'observeAfter'>;
+    /** How long a re-check waits its turn, and then works, before it gives up. */
+    recheckBudgetMs?: number;
   } = {},
 ) {
   const app = new Hono();
@@ -835,25 +839,78 @@ export function createACPRoutes(
   // then reads the PATH and looks for itself. Its read and its look both begin
   // after it arrived, so neither can be the earlier check's sample, taken
   // before the change this check is about.
+  //
+  // Both the wait and the work are bounded by the discovery's own budget, so a
+  // stuck read cannot hold the queue: a check that waits that long, or whose
+  // work runs that long, answers `unobserved` (`timed_out`) and its turn is
+  // released. A check whose caller has gone while it waits never starts.
+  const recheckBudgetMs =
+    options.recheckBudgetMs ?? STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
+  const recheckUnobserved = (reason: 'timed_out' | 'failed') => ({
+    success: true,
+    // The list is not what a check that gave up can answer; callers read it
+    // again, and only `detection` says what the look saw.
+    data: [] as ACPConnectionRegistryEntry[],
+    detection: { status: 'unobserved' as const, reason },
+  });
   let recheckTurn: Promise<void> = Promise.resolve();
   app.post('/registry/recheck', async (c) => {
+    const gone = c.req.raw.signal;
     const earlierCheck = recheckTurn;
     let endTurn = () => {};
     recheckTurn = new Promise<void>((resolve) => {
       endTurn = resolve;
     });
-    await earlierCheck;
+    // The next check still waits for the check before this one, even when this
+    // one gave up waiting for it.
+    const releaseTurn = () => void earlierCheck.then(endTurn);
     try {
-      return await recheckRegistry(c);
+      const waited = new AbortController();
+      const waitTimer = setTimeout(() => waited.abort(), recheckBudgetMs);
+      try {
+        await raceWithSignal(
+          earlierCheck,
+          AbortSignal.any([gone, waited.signal]),
+        );
+      } catch {
+        return c.json(recheckUnobserved(gone.aborted ? 'failed' : 'timed_out'));
+      } finally {
+        clearTimeout(waitTimer);
+      }
+      const ran = new AbortController();
+      let runTimer = setTimeout(() => ran.abort(), recheckBudgetMs);
+      const stop = AbortSignal.any([gone, ran.signal]);
+      // The reads before the look have the budget to themselves. The look
+      // then has its own budget inside the discovery, so this check only keeps
+      // a backstop over it.
+      const beginLook = () => {
+        clearTimeout(runTimer);
+        runTimer = setTimeout(() => ran.abort(), recheckBudgetMs * 2);
+      };
+      try {
+        return c.json(
+          await raceWithSignal(recheckRegistry(stop, beginLook), stop),
+        );
+      } catch {
+        return c.json(recheckUnobserved(gone.aborted ? 'failed' : 'timed_out'));
+      } finally {
+        clearTimeout(runTimer);
+        // The work left behind sees this and stops before its next step.
+        ran.abort();
+      }
     } finally {
-      endTurn();
+      releaseTurn();
     }
   });
 
-  async function recheckRegistry(c: Context) {
+  async function recheckRegistry(signal: AbortSignal, beginLook: () => void) {
     // A fresh read each time: the person has just installed, so a PATH read
     // within the last ten seconds can predate the install.
-    const pathRead = await recaptureLoginShellPath(undefined, { fresh: true });
+    const pathRead = await recaptureLoginShellPath(undefined, {
+      fresh: true,
+      signal,
+    });
+    throwIfAborted(signal);
     // Taken after the PATH is read again: a scan that began earlier looked
     // before the change this check is about.
     const began = options.engineDiscovery?.scansBegun();
@@ -861,6 +918,10 @@ export function createACPRoutes(
       await installedACPConnections(ctx.configLoader),
       publicRegistry,
     );
+    // The check has given up (its deadline passed or its caller left) while a
+    // read was stuck: nothing is left to look for.
+    throwIfAborted(signal);
+    beginLook();
     // Without a current PATH the look would search the one held from before
     // the install, and its miss would not be the engine's.
     const detection: EngineObservation | undefined =
@@ -869,11 +930,11 @@ export function createACPRoutes(
         : pathRead
           ? await options.engineDiscovery?.observeAfter(began)
           : { status: 'unobserved', reason: 'failed' };
-    return c.json({
+    return {
       success: true,
       data: entries,
       ...(detection ? { detection } : {}),
-    });
+    };
   }
 
   app.post('/registry/:id/install', async (c) => {

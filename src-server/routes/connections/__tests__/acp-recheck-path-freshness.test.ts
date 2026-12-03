@@ -9,6 +9,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   findCliBinary,
   setPersistedPathReaderForTest,
+  setRegistryQueryForTest,
 } from '../../../providers/auth/cli-auth.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createACPRoutes } from '../acp.js';
@@ -157,6 +158,80 @@ describe.skipIf(!windows)(
         expect((await check()).detection.engines[0].detected).toBe(false);
         persisted = `${unrelated};${installed}`;
         expect((await check()).detection.engines[0].detected).toBe(true);
+      } finally {
+        restore();
+      }
+    });
+
+    test('a Path read in part is unobserved, never a miss: a denied machine or user Path is not a certified absence, an absent user Path is', async () => {
+      const machineDir = temp('recheck-partial-machine-');
+      writeFileSync(
+        join(machineDir, 'recheck-partial-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      const denied = Object.assign(new Error('Command failed'), {
+        stderr: 'ERROR: Access is denied.',
+      });
+      const absent = Object.assign(new Error('Command failed'), {
+        stderr:
+          'ERROR: The system was unable to find the specified registry key or value.',
+      });
+      const printed = (dir: string) =>
+        `\r\nHKEY\r\n    Path    REG_EXPAND_SZ    ${dir}\r\n`;
+      let machine: () => string = () => printed(machineDir);
+      let user: () => string = () => printed(machineDir);
+      const queried: string[] = [];
+      const restore = setRegistryQueryForTest(async (key) => {
+        queried.push(key);
+        return key.startsWith('HKLM') ? machine() : user();
+      });
+      try {
+        const check = recheckApp('recheck-partial-fixture');
+
+        // The machine Path reads; the user Path is denied.
+        user = () => {
+          throw denied;
+        };
+        expect((await check()).detection).toEqual({
+          status: 'unobserved',
+          reason: 'failed',
+        });
+        expect(queried).toHaveLength(2);
+
+        // The user Path simply is not set: that is an empty Path, a real read.
+        user = () => {
+          throw absent;
+        };
+        const missing = await check();
+        expect(missing.detection.status).toBe('observed');
+        expect(missing.detection.engines).toEqual([
+          { engineId: 'fixture', detected: true },
+        ]);
+
+        // The machine Path is denied while the user Path reads.
+        machine = () => {
+          throw denied;
+        };
+        user = () => printed(machineDir);
+        expect((await check()).detection).toEqual({
+          status: 'unobserved',
+          reason: 'failed',
+        });
+
+        // A key that answers with nothing a Path can be read from.
+        machine = () => 'nothing here';
+        expect((await check()).detection).toEqual({
+          status: 'unobserved',
+          reason: 'failed',
+        });
+
+        // Both read.
+        machine = () => printed(machineDir);
+        const whole = await check();
+        expect(whole.detection.status).toBe('observed');
+        expect(whole.detection.engines).toEqual([
+          { engineId: 'fixture', detected: true },
+        ]);
       } finally {
         restore();
       }

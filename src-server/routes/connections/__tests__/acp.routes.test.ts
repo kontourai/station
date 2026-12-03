@@ -788,6 +788,7 @@ describe('ACP Routes', () => {
     // The PATH is read again every time, never reused from the last ten seconds.
     expect(recaptureLoginShellPath).toHaveBeenCalledWith(undefined, {
       fresh: true,
+      signal: expect.any(AbortSignal),
     });
     expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
     expect(engineDiscovery.observeAfter).toHaveBeenCalledWith(7);
