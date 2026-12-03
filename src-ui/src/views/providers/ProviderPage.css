@@ -7,25 +7,6 @@
   min-width: 0;
 }
 
-/* The page title: the mark, the name, then its state and tag on the same line. */
-.provider-heading {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2) var(--k-space-3);
-}
-
-.provider-page__tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-}
-
 .provider-page__columns {
   display: flex;
   flex-wrap: wrap;
@@ -109,6 +90,7 @@
 }
 .provider-page__technical-summary {
   color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
   font-weight: 400;
 }
 .provider-page__raw {
@@ -132,6 +114,18 @@
   min-width: 0;
 }
 
+/* The disclosures read as section titles, not body text: they are larger than
+   the labels beside them otherwise, and a phone must show the whole summary. */
+.provider-page__technical > .disclosure-toggle,
+.provider-page__advanced > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.provider-page__technical .disclosure-toggle__label {
+  white-space: normal;
+}
+
 /* The inline key fix: the field takes the line, the button follows it and
    wraps below on a phone. */
 .provider-key-fix {
@@ -143,7 +137,10 @@
   gap: var(--k-space-2);
 }
 /* Beside the field when there is room; on its own full line when there is not. */
-.provider-key-fix__row > input {
+.provider-key-fix__row {
+  align-items: flex-start;
+}
+.provider-key-fix__row > :first-child {
   flex: 999 1 14rem;
   min-inline-size: 0;
 }

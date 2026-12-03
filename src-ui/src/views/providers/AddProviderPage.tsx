@@ -1,17 +1,21 @@
-import type { ConnectionPreSaveCheck } from '@kontourai/station-contracts/tool';
+import type {
+  ConnectionPreSaveCheck,
+  ModelOption,
+} from '@kontourai/station-contracts/tool';
 import {
-  useCheckModelConnectionMutation,
+  useAwsProfilesQuery,
   useEngineConnectionsQuery,
-  useSaveModelConnectionMutation,
-  useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { Field, Input, Select } from '@kontourai/ui/react';
 import { type FormEvent, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusPill } from '../../components/StatusPill';
@@ -24,17 +28,22 @@ import {
   hostOwnsExternalLinks,
   openExternalLink,
 } from '../../platform/openExternalLink';
+import { joinNames } from '../../utils/joinNames';
+import { modelOptionLabel } from '../../utils/modelCapabilities';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
 import { capabilitiesForType } from '../provider-settings/utils';
 import {
+  type CatalogueGroup,
   type CatalogueWay,
   CUSTOM_ENDPOINT,
   everyWay,
   PROVIDER_CATALOGUE,
   savedProviderFor,
 } from './provider-catalogue';
+import { checkRefusalWords } from './provider-check-words';
+import { type Recheck, useProviderCheck } from './useProviderCheck';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './AddProviderPage.css';
 
@@ -44,18 +53,32 @@ type Step =
   | {
       name: 'verified';
       way: CatalogueWay;
+      /** The save response: the record Station holds, which carries no key. */
       saved: ProviderConnection;
       check: ConnectionPreSaveCheck;
+      recheck: Recheck;
     };
 
-const STEPS = ['Choose', 'Add key', 'Check and use'] as const;
+/** The three steps, in plain words. The middle one names what is being added. */
+function stepsFor(way?: CatalogueWay): readonly string[] {
+  const needs = way?.setup.kind === 'connection' ? way.setup.needs : 'key';
+  return [
+    'Choose',
+    needs === 'address'
+      ? 'Add address'
+      : needs === 'region'
+        ? 'Add region'
+        : 'Add key',
+    'Check and use',
+  ];
+}
 
-/** The three steps, in plain words; the current one is named, the rest are dots on a narrow page. */
-function Steps({ at }: { at: 0 | 1 | 2 }) {
+/** The steps; the current one is named, the rest are dots on a narrow page. */
+function Steps({ at, way }: { at: 0 | 1 | 2; way?: CatalogueWay }) {
   const phone = useIsMobile();
   return (
     <ol className="add-provider__steps" aria-label="Add a provider">
-      {STEPS.map((label, index) => (
+      {stepsFor(way).map((label, index) => (
         <li
           key={label}
           className="add-provider__step"
@@ -86,8 +109,9 @@ function SubscriptionStatus({ engineId }: { engineId: string }) {
     accounts.data?.accounts.filter(
       (account) => account.authState === 'authenticated',
     ).length ?? 0;
+  // Colour is for health. "Added" says only that it is here.
   return (
-    <StatusPill tone="positive">
+    <StatusPill tone="neutral">
       {signedIn > 1 ? `Added · ${signedIn} accounts` : 'Added'}
     </StatusPill>
   );
@@ -105,19 +129,19 @@ function ChooseStep({
   signedInEngines: ReadonlySet<string>;
   onPick: (way: CatalogueWay, existing?: { id: string }) => void;
 }) {
+  const searchId = useId();
   const [query, setQuery] = useState('');
   const [showMore, setShowMore] = useState(false);
   const matches = useMemo(() => {
     if (!query.trim()) return null;
-    const hits = filterProviderChoices(query, everyWay(), ({ group, way }) => [
+    return filterProviderChoices(query, everyWay(), ({ group, way }) => [
       way.name,
       way.desc,
       group.service,
     ]);
-    return hits;
   }, [query]);
 
-  const row = (way: CatalogueWay) => {
+  const row = (way: CatalogueWay, group: CatalogueGroup) => {
     const existing = savedProviderFor(way, saved);
     const engineId =
       way.setup.kind === 'engine' ? way.setup.engineId : undefined;
@@ -128,7 +152,7 @@ function ChooseStep({
           <BrandIcon
             name={way.name}
             id={way.id}
-            identiconSeed={`catalogue:${way.id}`}
+            icon={group.brand ? `brand:${group.brand}` : undefined}
             size={24}
           />
         }
@@ -141,7 +165,7 @@ function ChooseStep({
         }
         status={
           existing ? (
-            <StatusPill tone="positive">Added</StatusPill>
+            <StatusPill tone="neutral">Added</StatusPill>
           ) : engineId && signedInEngines.has(engineId) ? (
             <SubscriptionStatus engineId={engineId} />
           ) : undefined
@@ -153,14 +177,15 @@ function ChooseStep({
 
   return (
     <div className="add-provider__choose">
-      <input
-        type="search"
-        className="list-filter-input add-provider__search"
-        placeholder='Search, e.g. "Claude", "GLM", "Bedrock"'
-        aria-label="Search providers"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <Field label="Find a provider" htmlFor={searchId}>
+        <Input
+          id={searchId}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder='e.g. "Claude", "GLM", "Bedrock"'
+        />
+      </Field>
       {matches ? (
         matches.length === 0 ? (
           <Empty
@@ -174,16 +199,18 @@ function ChooseStep({
             }
           />
         ) : (
-          <PageGroupList>{matches.map(({ way }) => row(way))}</PageGroupList>
+          <PageGroupList>
+            {matches.map(({ way, group }) => row(way, group))}
+          </PageGroupList>
         )
       ) : (
         PROVIDER_CATALOGUE.map((group) => (
           <PageGroup key={group.id} label={group.service}>
             <PageGroupList>
-              {group.ways.map((way) => row(way))}
+              {group.ways.map((way) => row(way, group))}
               {group.more &&
                 (showMore ? (
-                  group.more.map((way) => row(way))
+                  group.more.map((way) => row(way, group))
                 ) : (
                   <div className="add-provider__more">
                     <Button
@@ -226,21 +253,12 @@ function ChooseStep({
   );
 }
 
-/** Why a check did not pass, in words, and what to try. Always ends with the save that did not happen. */
-function refusalWords(
-  check: ConnectionPreSaveCheck,
-  way: CatalogueWay,
-  address: string,
-): string {
-  if (check.status === 'unreachable')
-    return `Station could not reach ${address || 'the address'}. Nothing was saved.`;
-  if (check.status === 'catalog-unavailable')
-    return 'It lists no models, so add a default model under Advanced. Nothing was saved.';
-  const hint =
-    way.setup.kind === 'connection' ? (way.setup.refusalHint ?? '') : '';
-  return `${way.name} refused the key. ${hint} Nothing was saved.`
-    .replace('  ', ' ')
-    .trim();
+type BedrockAuth = 'chain' | 'profile' | 'api-key';
+
+/** The refusal, and the field it belongs under. */
+interface Refusal {
+  field: 'key' | 'address';
+  words: string;
 }
 
 function KeyStep({
@@ -253,6 +271,7 @@ function KeyStep({
   onVerified: (
     saved: ProviderConnection,
     check: ConnectionPreSaveCheck,
+    recheck: Recheck,
   ) => void;
 }) {
   const setup = way.setup.kind === 'connection' ? way.setup : null;
@@ -262,11 +281,15 @@ function KeyStep({
   const modelId = useId();
   const nameId = useId();
   const regionId = useId();
-  const errorId = useId();
+  const authId = useId();
+  const profileId = useId();
+  const choiceId = useId();
   const [key, setKey] = useState('');
   const [address, setAddress] = useState(setup?.baseUrl ?? '');
   const [model, setModel] = useState('');
   const [region, setRegion] = useState('');
+  const [authMode, setAuthMode] = useState<BedrockAuth>('chain');
+  const [profile, setProfile] = useState('');
   const [name, setName] = useState(
     way.id === 'proxy'
       ? 'Proxy'
@@ -275,13 +298,22 @@ function KeyStep({
         : way.name,
   );
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const check = useCheckModelConnectionMutation();
-  const save = useSaveModelConnectionMutation();
-  const test = useTestModelConnectionMutation();
-  const busy = check.isPending || save.isPending || test.isPending;
-  const keyless = setup?.needs !== 'key';
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [choices, setChoices] = useState<ModelOption[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { checkedSave } = useProviderCheck();
+  const bedrock = setup?.type === 'bedrock';
+  const awsProfiles = useAwsProfilesQuery({
+    enabled: bedrock && authMode === 'profile',
+  });
+  const usesKey = setup?.needs === 'key' || (bedrock && authMode === 'api-key');
   const askAddress = Boolean(setup?.askAddress) || setup?.needs === 'address';
+  const keyLabel = way.name.includes('Plan')
+    ? 'Plan key'
+    : bedrock
+      ? 'Bedrock API key'
+      : 'API key';
 
   useCustomizeDetailHeader(
     useMemo(() => ({ title: way.name, subtitle: way.desc }), [way]),
@@ -291,21 +323,29 @@ function KeyStep({
   const missing =
     setup?.type === 'openai-compat' && !address.trim()
       ? 'Enter the address first.'
-      : setup?.needs === 'key' && !key.trim()
+      : usesKey && !key.trim()
         ? 'Paste the key first.'
         : setup?.needs === 'region' && !region.trim()
           ? 'Enter a region first.'
-          : null;
+          : bedrock && authMode === 'profile' && !profile.trim()
+            ? 'Choose an AWS profile first.'
+            : choices && !model.trim()
+              ? 'Choose a model first.'
+              : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!setup || missing || busy) return;
     setRefusal(null);
+    setUnconfirmed(false);
+    setBusy(true);
     const config: Record<string, unknown> = {
       ...(address.trim() ? { baseUrl: address.trim() } : {}),
-      ...(key.trim() ? { apiKey: key.trim() } : {}),
+      ...(usesKey && key.trim() ? { apiKey: key.trim() } : {}),
       ...(model.trim() ? { defaultModel: model.trim() } : {}),
       ...(region.trim() ? { region: region.trim() } : {}),
+      ...(bedrock && authMode !== 'chain' ? { authMode } : {}),
+      ...(bedrock && authMode === 'profile' ? { profile: profile.trim() } : {}),
       ...(setup.proxy ? { isProxy: true } : {}),
     };
     const candidate: ProviderConnection = {
@@ -322,31 +362,151 @@ function KeyStep({
     };
     try {
       // Nothing is saved until this passes: the check is the first thing sent.
-      const result = await check.mutateAsync(candidate);
-      if (result.status !== 'passed') {
-        setRefusal(refusalWords(result, way, address.trim()));
-        if (result.status === 'catalog-unavailable') setAdvancedOpen(true);
-        return;
+      const outcome = await checkedSave(candidate, { isNew: true });
+      switch (outcome.kind) {
+        case 'cancelled':
+          return;
+        case 'error':
+          setRefusal({
+            field: usesKey ? 'key' : 'address',
+            words: outcome.message,
+          });
+          return;
+        case 'refused': {
+          // The key is spent once the provider has refused it; for an address
+          // or a missing catalogue it is kept, so a retry needs no retyping.
+          if (outcome.check.status === 'failed') setKey('');
+          if (outcome.check.status === 'catalog-unavailable')
+            setAdvancedOpen(true);
+          setRefusal({
+            field:
+              outcome.check.status === 'unreachable' && askAddress
+                ? 'address'
+                : usesKey
+                  ? 'key'
+                  : 'address',
+            words: checkRefusalWords(outcome.check, {
+              name: way.name,
+              address: address.trim(),
+              hint: setup.refusalHint,
+              keyless: !usesKey,
+            }),
+          });
+          return;
+        }
+        case 'choose-model':
+          setChoices(outcome.options);
+          return;
+        case 'unconfirmed':
+          setKey('');
+          setUnconfirmed(true);
+          return;
+        case 'saved':
+          setKey('');
+          onVerified(outcome.saved, outcome.check, outcome.recheck);
+          return;
+        default:
+          return;
       }
-      await save.mutateAsync({ connection: candidate, isNew: true });
-      setKey('');
-      await test.mutateAsync(id).catch(() => undefined);
-      onVerified(candidate, result);
-    } catch (error) {
-      setRefusal(
-        error instanceof Error && error.message
-          ? `${error.message} Nothing was saved.`
-          : 'Station could not check this. Nothing was saved.',
-      );
+    } finally {
+      setBusy(false);
     }
   }
 
   if (!setup) return null;
   const where = setup.keyWhere ?? 'Open the service and create an API key';
+  const showWhere = usesKey && Boolean(setup.keyUrl || setup.keyWhere);
+  const errorFor = (field: Refusal['field']) =>
+    refusal?.field === field ? refusal.words : undefined;
   return (
     <form className="add-provider__key" onSubmit={submit}>
-      {setup.needs === 'key' && (
-        <>
+      {askAddress && (
+        <Field label="Address" htmlFor={addressId} error={errorFor('address')}>
+          <Input
+            id={addressId}
+            type="text"
+            value={address}
+            placeholder="e.g. http://localhost:8317/v1"
+            aria-invalid={errorFor('address') ? true : undefined}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+        </Field>
+      )}
+      {setup.needs === 'region' && (
+        <Field
+          label="Region"
+          htmlFor={regionId}
+          hint="Station uses the AWS sign-in already on this computer."
+        >
+          <Input
+            id={regionId}
+            type="text"
+            value={region}
+            placeholder="e.g. us-east-1"
+            onChange={(event) => setRegion(event.target.value)}
+          />
+        </Field>
+      )}
+      {bedrock && (
+        <Field label="Authentication" htmlFor={authId}>
+          <Select
+            id={authId}
+            value={authMode}
+            onChange={(event) => setAuthMode(event.target.value as BedrockAuth)}
+          >
+            <option value="chain">Default AWS credentials (recommended)</option>
+            <option value="profile">Named AWS profile</option>
+            <option value="api-key">Bedrock API key</option>
+          </Select>
+        </Field>
+      )}
+      {bedrock && authMode === 'profile' && (
+        <Field
+          label="AWS profile"
+          htmlFor={profileId}
+          hint={
+            awsProfiles.data?.profiles.length === 0
+              ? 'Add named profiles to ~/.aws/config on the computer Station runs on to choose one.'
+              : undefined
+          }
+        >
+          <Select
+            id={profileId}
+            value={profile}
+            onChange={(event) => setProfile(event.target.value)}
+          >
+            <option value="">Choose a profile…</option>
+            {(awsProfiles.data?.profiles ?? []).map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {usesKey && (
+        <Field
+          label={keyLabel}
+          htmlFor={keyId}
+          error={errorFor('key')}
+          hint="The key stays on this Station. Agents can't read it, and it never appears in chats."
+        >
+          <Input
+            id={keyId}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            disabled={busy}
+            aria-invalid={errorFor('key') ? true : undefined}
+            placeholder="Paste the key"
+            onChange={(event) => setKey(event.target.value)}
+          />
+        </Field>
+      )}
+      {showWhere && (
+        <section className="add-provider__where-find">
+          <h3 className="add-provider__where-title">Where to find the key</h3>
           <ol className="add-provider__where">
             <li>
               {setup.keyUrl ? (
@@ -370,67 +530,29 @@ function KeyStep({
               )}
             </li>
             <li>Create a new key.</li>
-            <li>Paste it here. It is stored on this Station.</li>
+            <li>Paste it in the field above.</li>
           </ol>
-        </>
+        </section>
       )}
-      {askAddress && (
-        <div className="editor-field">
-          <label className="editor-label" htmlFor={addressId}>
-            Address
-          </label>
-          <input
-            id={addressId}
-            className="editor-input"
-            type="text"
-            value={address}
-            placeholder="e.g. http://localhost:8317/v1"
-            onChange={(event) => setAddress(event.target.value)}
-          />
-        </div>
-      )}
-      {setup.needs === 'region' && (
-        <div className="editor-field">
-          <label className="editor-label" htmlFor={regionId}>
-            Region
-          </label>
-          <input
-            id={regionId}
-            className="editor-input"
-            type="text"
-            value={region}
-            placeholder="e.g. us-east-1"
-            onChange={(event) => setRegion(event.target.value)}
-          />
-          <div className="editor-field-hint">
-            Station uses the AWS sign-in already on this computer.
-          </div>
-        </div>
-      )}
-      {!keyless && (
-        <div className="editor-field">
-          <label className="editor-label" htmlFor={keyId}>
-            {setup.needs === 'key' ? 'API key' : 'Key'}
-          </label>
-          <input
-            id={keyId}
-            className="editor-input"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={key}
-            disabled={busy}
-            aria-invalid={refusal ? true : undefined}
-            aria-describedby={refusal ? errorId : undefined}
-            placeholder="Paste the key"
-            onChange={(event) => setKey(event.target.value)}
-          />
-        </div>
-      )}
-      {refusal && (
-        <div id={errorId} className="editor-error" role="alert">
-          {refusal}
-        </div>
+      {choices && (
+        <Field
+          label="Default model"
+          htmlFor={choiceId}
+          hint="More than one model is installed. Choose the one Station should use by default."
+        >
+          <Select
+            id={choiceId}
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+          >
+            <option value="">Choose an installed model…</option>
+            {choices.map((option) => (
+              <option key={option.id} value={option.id}>
+                {modelOptionLabel(option, true)}
+              </option>
+            ))}
+          </Select>
+        </Field>
       )}
 
       <div className="add-provider__advanced">
@@ -442,59 +564,60 @@ function KeyStep({
         </DisclosureToggle>
         {advancedOpen && (
           <div className="add-provider__advanced-fields">
-            <div className="editor-field">
-              <label className="editor-label" htmlFor={nameId}>
-                Name
-              </label>
-              <input
+            <Field label="Name" htmlFor={nameId}>
+              <Input
                 id={nameId}
-                className="editor-input"
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-            </div>
-            {setup.type !== 'bedrock' && !askAddress && (
-              <div className="editor-field">
-                <label className="editor-label" htmlFor={addressId}>
-                  Address
-                </label>
-                <input
+            </Field>
+            {!bedrock && !askAddress && (
+              <Field label="Address" htmlFor={addressId}>
+                <Input
                   id={addressId}
-                  className="editor-input"
                   type="text"
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />
-              </div>
+              </Field>
             )}
-            <div className="editor-field">
-              <label className="editor-label" htmlFor={modelId}>
-                Default model
-              </label>
-              <input
-                id={modelId}
-                className="editor-input"
-                type="text"
-                value={model}
-                placeholder="e.g. glm-5.3"
-                onChange={(event) => setModel(event.target.value)}
-              />
-              <div className="editor-field-hint">
-                Station sends one short test message to it when the provider
-                lists no models.
-              </div>
-            </div>
+            {!choices && (
+              <Field
+                label="Default model"
+                htmlFor={modelId}
+                hint="Station sends one short test message to it when the provider lists no models."
+              >
+                <Input
+                  id={modelId}
+                  type="text"
+                  value={model}
+                  placeholder="e.g. glm-5.3"
+                  onChange={(event) => setModel(event.target.value)}
+                />
+              </Field>
+            )}
           </div>
         )}
       </div>
+      {unconfirmed && (
+        <PageCallout
+          calloutId="provider-add-unconfirmed"
+          tone="warning"
+          role="alert"
+          icon={<WarningGlyph />}
+          ariaLabel="Station could not confirm the save"
+          title="Station could not confirm whether it was added"
+        >
+          <InlineLink to="/customize/providers">Open Providers</InlineLink> to
+          see whether {name.trim() || way.name} is there.
+        </PageCallout>
+      )}
       <p className="provider-page__quiet">
-        Nothing is saved until{' '}
-        {keyless ? 'Station reaches it' : 'the key works'}.
-      </p>
-      <p className="provider-page__quiet">
-        Your provider may charge for the short test message a check sends when
-        it lists no models.
+        {usesKey
+          ? 'Nothing is saved until the key works.'
+          : 'Nothing is saved until Station reaches it.'}{' '}
+        {`If ${way.name} lists no models, the check sends one short test message, which it may charge for.`}
       </p>
       <div className="add-provider__actions">
         <Button
@@ -514,21 +637,27 @@ function KeyStep({
   );
 }
 
+/** "GLM 5.3 and GLM 5.3 Air": up to two names, then "and N more". */
+function modelNames(models: ReadonlyArray<{ name: string }>): string {
+  const shown = models.slice(0, 2).map((model) => model.name);
+  const rest = models.length - shown.length;
+  return joinNames(rest > 0 ? [...shown, `${rest} more`] : shown);
+}
+
 function VerifiedStep({
   way,
   saved,
   check,
+  recheck,
 }: {
   way: CatalogueWay;
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
+  recheck: Recheck;
 }) {
   const { navigate } = useNavigation();
-  const listed = check.models.length;
-  const first = check.models
-    .slice(0, 2)
-    .map((model) => model.name)
-    .join(' and ');
+  const listed = check.modelCount ?? check.models.length;
+  const names = modelNames(check.models);
   const isProxy = saved.config.isProxy === true;
   useCustomizeDetailHeader(
     useMemo(
@@ -538,41 +667,73 @@ function VerifiedStep({
   );
   return (
     <div className="add-provider__verified">
-      <div className="add-provider__proved" role="status">
-        <p className="add-provider__proved-title">
-          {`Connected. ${saved.name} answered${listed > 0 ? ` and listed ${listed} ${listed === 1 ? 'model' : 'models'}` : ''}.`}
-        </p>
-        <p className="provider-page__quiet">
+      {recheck.state === 'passed' ? (
+        <PageCallout
+          calloutId="provider-verified"
+          tone="positive"
+          filled
+          icon={<CheckGlyph />}
+          role="status"
+          titleAs="h2"
+          title={`Connected. ${saved.name} answered${listed > 0 ? ` and listed ${listed} ${listed === 1 ? 'model' : 'models'}` : ''}.`}
+          ariaLabel="Provider checked"
+        >
           {[
-            first ? `${first}${listed > 2 ? ' and more' : ''}.` : undefined,
+            names
+              ? `${names}${listed > check.models.length ? ' and more' : ''}.`
+              : undefined,
             check.testMessage === 'sent'
               ? 'A short test message was sent to confirm.'
               : undefined,
           ]
             .filter(Boolean)
-            .join(' ')}
-        </p>
-      </div>
-      <PageGroup label="Use it for">
+            .join(' ') || undefined}
+        </PageCallout>
+      ) : (
+        <PageCallout
+          calloutId="provider-saved-unconfirmed"
+          tone="warning"
+          filled
+          icon={<WarningGlyph />}
+          role="alert"
+          titleAs="h2"
+          title={`${saved.name} is saved, but Station could not confirm it afterwards.`}
+          ariaLabel="Provider saved, not confirmed"
+        >
+          The check before saving passed. Open the provider page and choose
+          Retry check to see where it stands.
+        </PageCallout>
+      )}
+      <PageGroup label="What can use it">
         <PageGroupList>
           <PageRow
             title="Station's own engine"
             description={
-              first
-                ? `${first.split(' and ')[0]} appears in the model picker for Station chats.`
+              names
+                ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
                 : 'Its models appear in the model picker for Station chats.'
             }
           />
           <PageRow
             title="Claude Code"
+            status={<StatusPill tone="neutral">Not offered</StatusPill>}
             description={
-              isProxy
-                ? "Not offered here: route it from Claude Code's page, once the proxy answers its format."
-                : 'Not offered: Claude Code uses a proxy that answers its own format, not a plain key.'
+              isProxy ? (
+                <>
+                  Route it from{' '}
+                  <InlineLink to="/customize/engines/claude-code">
+                    Claude Code's page
+                  </InlineLink>{' '}
+                  once the proxy answers its format.
+                </>
+              ) : (
+                "Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+              )
             }
           />
           <PageRow
             title="OpenCode"
+            status={<StatusPill tone="neutral">Not offered</StatusPill>}
             description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
           />
         </PageGroupList>
@@ -658,17 +819,18 @@ export function AddProviderPage({
         />
       ) : (
         <>
-          <Steps at={step.name === 'key' ? 1 : 2} />
+          <Steps at={step.name === 'key' ? 1 : 2} way={step.way} />
           {step.name === 'key' ? (
             <KeyStep
               way={step.way}
               onBack={() => setStep({ name: 'choose' })}
-              onVerified={(savedProvider, check) =>
+              onVerified={(savedProvider, check, recheck) =>
                 setStep({
                   name: 'verified',
                   way: step.way,
                   saved: savedProvider,
                   check,
+                  recheck,
                 })
               }
             />
@@ -677,6 +839,7 @@ export function AddProviderPage({
               way={step.way}
               saved={step.saved}
               check={step.check}
+              recheck={step.recheck}
             />
           )}
         </>

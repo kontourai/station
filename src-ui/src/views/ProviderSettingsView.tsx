@@ -35,6 +35,8 @@ import {
 import { AddProviderPage } from './providers/AddProviderPage';
 import { ProviderDetail } from './providers/ProviderDetail';
 import { ProvidersPage } from './providers/ProvidersPage';
+import { checkRefusalWords } from './providers/provider-check-words';
+import { useProviderCheck } from './providers/useProviderCheck';
 
 interface Props {
   selectedProviderId?: string;
@@ -170,18 +172,22 @@ export function ProviderSettingsView({
     onError: (err: Error) => setTestError(describeStationFailure(err).body),
   });
 
-  const saveMutation = useSaveModelConnectionMutation({
-    onSuccess: () => {
-      setError(null);
-      // A field stops needing protection only if it still holds exactly what
-      // was submitted. Anything changed during the round trip stays dirty.
-      for (const [path, sent] of submittedValues.current) {
-        if (Object.is(readFormPath(formRef.current, path), sent)) {
-          dirtyFields.current.delete(path);
-        }
+  // A field stops needing protection only if it still holds exactly what was
+  // submitted. Anything changed during the round trip stays dirty.
+  function settleSubmittedFields() {
+    setError(null);
+    for (const [path, sent] of submittedValues.current) {
+      if (Object.is(readFormPath(formRef.current, path), sent)) {
+        dirtyFields.current.delete(path);
       }
-      submittedValues.current.clear();
-    },
+    }
+    submittedValues.current.clear();
+  }
+  const { checkedSave } = useProviderCheck();
+  const [checkedSaving, setCheckedSaving] = useState(false);
+
+  const saveMutation = useSaveModelConnectionMutation({
+    onSuccess: settleSubmittedFields,
     onError: (err: Error) => {
       if (err instanceof ConnectionModelSelectionError) {
         // These options came from the failed save, not from the providers
@@ -284,14 +290,69 @@ export function ProviderSettingsView({
     );
     const { modelOptions: _modelOptions, ...rest } = form.config;
     const persistedConfig = finalizeConnectionConfig(form.type, rest);
-    saveMutation.mutate({
-      connection: {
-        id: selectedProviderId,
-        ...form,
-        config: persistedConfig,
-      },
-      isNew: false,
-    });
+    const connection = {
+      id: selectedProviderId,
+      ...form,
+      config: persistedConfig,
+    };
+    // A real key replacement goes through the same checked operation as the
+    // inline fix: the key is checked before it overwrites the saved one. Any
+    // other edit saves as it always has.
+    if (
+      typeof persistedConfig.apiKey === 'string' &&
+      persistedConfig.apiKey.trim() !== ''
+    ) {
+      void saveCheckedKey(connection as ProviderConnection);
+      return;
+    }
+    saveMutation.mutate({ connection, isNew: false });
+  }
+
+  async function saveCheckedKey(connection: ProviderConnection) {
+    setCheckedSaving(true);
+    setError(null);
+    try {
+      const outcome = await checkedSave(connection, { isNew: false });
+      switch (outcome.kind) {
+        case 'cancelled':
+          return;
+        case 'refused':
+          setError(
+            checkRefusalWords(outcome.check, {
+              name: connection.name,
+              address:
+                typeof connection.config.baseUrl === 'string'
+                  ? connection.config.baseUrl
+                  : undefined,
+            }),
+          );
+          return;
+        case 'error':
+          setError(outcome.message);
+          return;
+        case 'choose-model':
+          setError(
+            'Choose which installed Ollama model to use. Nothing was saved.',
+          );
+          return;
+        case 'unconfirmed':
+          setError(
+            'Station could not confirm whether the new key was saved. Choose Retry check to see where the provider stands.',
+          );
+          return;
+        case 'saved':
+          settleSubmittedFields();
+          if (outcome.recheck.state !== 'passed')
+            setError(
+              'The new key is saved, but Station could not confirm it afterwards. Choose Retry check to see where the provider stands.',
+            );
+          return;
+        default:
+          return;
+      }
+    } finally {
+      setCheckedSaving(false);
+    }
   }
 
   const addressReason = form ? connectionAddressReason(form, false) : null;
@@ -408,12 +469,15 @@ export function ProviderSettingsView({
                     }
                     disabled={
                       saveMutation.isPending ||
+                      checkedSaving ||
                       !form.name ||
                       (!isConnectionConfigValid(form.type, form.config) &&
                         addressReason?.blocksSave !== false)
                     }
                   >
-                    {saveMutation.isPending ? 'Saving…' : 'Save'}
+                    {saveMutation.isPending || checkedSaving
+                      ? 'Saving…'
+                      : 'Save'}
                   </Button>
                 }
               />

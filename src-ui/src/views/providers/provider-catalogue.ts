@@ -35,9 +35,14 @@ export interface CatalogueWay {
   setup: CatalogueSetup;
 }
 
+/** The services Station ships a brand mark for. Every other group draws the neutral tile. */
+type CatalogueBrand = 'claude' | 'codex' | 'gemini';
+
 export interface CatalogueGroup {
   id: string;
   service: string;
+  /** The mark every way in this group wears, when its service has one. */
+  brand?: CatalogueBrand;
   ways: CatalogueWay[];
   /** Ways folded behind "N more", named so a search can find them. */
   more?: CatalogueWay[];
@@ -122,6 +127,7 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
   {
     id: 'anthropic',
     service: 'Anthropic',
+    brand: 'claude',
     ways: [
       {
         id: 'claude-subscription',
@@ -146,6 +152,7 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
   {
     id: 'openai',
     service: 'OpenAI',
+    brand: 'codex',
     ways: [
       {
         id: 'chatgpt-subscription',
@@ -168,6 +175,15 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
   {
     id: 'zai',
     service: 'Z.AI',
+    // Both addresses are Z.AI's published OpenAI-compatible base URLs:
+    //   Coding Plan   https://api.z.ai/api/coding/paas/v4
+    //     https://docs.z.ai/devpack/tool/others
+    //   Pay per use   https://api.z.ai/api/paas/v4
+    //     https://docs.z.ai/guides/overview/quick-start
+    // Neither page documents a model-listing route, and the documentation
+    // index has no list-models reference. A check of either therefore falls to
+    // the one short test message, which needs a default model: the check says
+    // so and opens Advanced when the catalogue is empty.
     ways: [
       keyWay(
         'zai-coding-plan',
@@ -200,6 +216,7 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
   {
     id: 'google',
     service: 'Google',
+    brand: 'gemini',
     ways: [
       {
         id: 'gemini-api',

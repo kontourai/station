@@ -52,10 +52,6 @@
   min-width: 0;
   max-inline-size: 44rem;
 }
-.add-provider__search {
-  inline-size: 100%;
-  box-sizing: border-box;
-}
 .add-provider__more {
   display: flex;
   flex-wrap: wrap;
@@ -64,17 +60,33 @@
   padding-block-start: var(--k-space-3);
 }
 
+.add-provider__where-find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.add-provider__where-title {
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
 .add-provider__where {
   margin: 0;
   padding-inline-start: var(--k-space-5);
-  color: var(--k-text-muted);
+  color: var(--k-text);
   font-size: var(--k-text-sm);
+  line-height: 1.6;
 }
 .add-provider__advanced,
 .add-provider__advanced-fields {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
+}
+.add-provider__advanced > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-md);
+  font-weight: 600;
 }
 
 /* The primary action stays in reach: on a phone it sits above the chat dock. */
@@ -90,16 +102,4 @@
 }
 .add-provider__actions > button {
   min-block-size: var(--touch-target-min, 0px);
-}
-
-.add-provider__proved {
-  padding: var(--k-space-4);
-  border: var(--k-border-thin) solid var(--k-positive);
-  border-radius: var(--k-radius-md);
-  background: var(--k-positive-soft);
-}
-.add-provider__proved-title {
-  margin: 0 0 var(--k-space-1);
-  color: var(--k-text);
-  font-weight: 600;
 }

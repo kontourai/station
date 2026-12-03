@@ -7,6 +7,9 @@ import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const saveMutate = vi.fn();
+const saveAsync = vi.fn();
+const checkAsync = vi.fn();
+const testAsync = vi.fn();
 const testMutate = vi.fn();
 const deleteMutate = vi.fn();
 let saveMutationState: { isPending: boolean } = { isPending: false };
@@ -51,8 +54,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useCheckModelConnectionMutation: () => ({
-    mutateAsync: vi.fn(),
+    mutateAsync: checkAsync,
     isPending: false,
+    reset: vi.fn(),
   }),
   useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
   useCredentialRecoveryQuery: () => ({ data: undefined }),
@@ -67,6 +71,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     saveMutationOptions = options;
     return {
       mutate: saveMutate,
+      mutateAsync: saveAsync,
+      reset: vi.fn(),
       isPending: saveMutationState.isPending,
     };
   },
@@ -76,6 +82,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   },
   useTestModelConnectionMutation: () => ({
     mutate: testMutate,
+    mutateAsync: testAsync,
+    reset: vi.fn(),
     isPending: false,
   }),
   useAwsProfilesQuery: () => ({
@@ -940,5 +948,99 @@ describe('ProviderSettingsView — server refetch must not clobber edits (#794)'
     expect(
       (screen.getByLabelText('Default model') as HTMLInputElement).value,
     ).toBe('llama3.2');
+  });
+});
+
+describe('ProviderSettingsView — a key replaced under Advanced is checked first', () => {
+  const onNavigate = vi.fn();
+  const NEW_KEY = 'sk-replacement-key-not-real';
+
+  beforeEach(() => {
+    saveMutate.mockReset();
+    saveAsync.mockReset();
+    checkAsync.mockReset();
+    testAsync.mockReset();
+    saveMutationOptions = {};
+    modelConnections = [
+      {
+        id: 'zai',
+        kind: 'model',
+        type: 'openai-compat',
+        name: 'Z.AI',
+        config: {
+          baseUrl: 'https://api.z.ai/api/paas/v4',
+          apiKeyConfigured: true,
+        },
+        enabled: true,
+        capabilities: ['llm'],
+        status: 'ready',
+        prerequisites: [],
+        lastCheckedAt: null,
+      },
+    ];
+    checkAsync.mockResolvedValue({
+      status: 'passed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    saveAsync.mockResolvedValue(modelConnections[0]);
+    testAsync.mockResolvedValue({ healthy: true });
+  });
+
+  function typeNewKey() {
+    render(
+      <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
+    );
+    openAdvanced();
+    fireEvent.change(screen.getByLabelText(/^API key/), {
+      target: { value: NEW_KEY },
+    });
+  }
+
+  test('the key is checked, then kept, and the plain save is never used for it', async () => {
+    typeNewKey();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(checkAsync).toHaveBeenCalledTimes(1);
+    expect(checkAsync.mock.calls[0][0].connection.config.apiKey).toBe(NEW_KEY);
+    expect(saveAsync).toHaveBeenCalledTimes(1);
+    expect(saveMutate).not.toHaveBeenCalled();
+  });
+
+  test('a key the provider refuses is not saved, and the page says so', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'failed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    typeNewKey();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(saveAsync).not.toHaveBeenCalled();
+    expect(saveMutate).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Z\.AI refused the key\. Nothing was saved\./),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain(NEW_KEY);
+  });
+
+  test('an edit that does not replace the key saves as it always did, with no check', () => {
+    render(
+      <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
+    );
+    openAdvanced();
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Z.AI renamed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(saveMutate).toHaveBeenCalledTimes(1);
+    expect(checkAsync).not.toHaveBeenCalled();
   });
 });

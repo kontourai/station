@@ -724,6 +724,15 @@ describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
     expect(
       screen.getByText('Station could not ask Codex who is signed in.'),
     ).toBeTruthy();
+    // The outage notice is the shared error state, an alert a person cannot
+    // miss, with its Retry; it is not a quiet paragraph.
+    const notice = screen
+      .getByText('Accounts could not be loaded.')
+      .closest('[role="alert"]');
+    expect(notice).toBeTruthy();
+    expect(
+      within(notice as HTMLElement).getByRole('button', { name: 'Retry' }),
+    ).toBeTruthy();
     expect(screen.queryByText('Nothing signed in yet')).toBeNull();
     // The engine stays out until its accounts are known.
     expect(screen.queryByText('ChatGPT subscription')).toBeNull();
@@ -873,6 +882,12 @@ describe('Providers: a failed refresh shows the words, not the old data (review 
     await refreshReads();
     await waitFor(() => expect(screen.queryAllByRole('meter')).toHaveLength(0));
     expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    // The line inside a row is muted: it is not the full-ink facts line.
+    expect(
+      screen
+        .getByText('Accounts could not be loaded.')
+        .closest('.page-row__facts'),
+    ).toBeNull();
   });
 });
 

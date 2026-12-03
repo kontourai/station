@@ -42,6 +42,7 @@ import {
   enginesRoutedThrough,
   keyFacts,
   modelsText,
+  providerBrand,
   providerPillTone,
   providerTag,
   resetWords,
@@ -149,7 +150,9 @@ function SubscriptionRow({
       {accounts.isLoading ? (
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
       ) : accounts.isError ? (
-        <p className="page-row__facts">{accountsReadWords(accounts.error)}</p>
+        <p className="providers-page__note">
+          {accountsReadWords(accounts.error)}
+        </p>
       ) : (
         <ul className="provider-accounts">
           {known.map((account) => (
@@ -204,7 +207,11 @@ function KeyProviderRow({
         <BrandIcon
           name={provider.name}
           id={provider.type}
-          identiconSeed={`provider:${provider.id}`}
+          icon={
+            providerBrand(provider.type)
+              ? `brand:${providerBrand(provider.type)}`
+              : undefined
+          }
           size={24}
         />
       }
@@ -337,21 +344,21 @@ export function ProvidersPage({
               </PageGroupList>
             )}
             {subscriptions.unavailable && (
-              <p className="providers-page__note">
-                <span>Accounts could not be loaded.</span>{' '}
-                <span>
-                  {`Station could not ask ${joinNames(
-                    subscriptions.unavailableEngineIds.map(
-                      (id) =>
-                        engineList.find((engine) => engine.id === id)?.name ??
-                        id,
-                    ),
-                  )} who is signed in.`}
-                </span>{' '}
-                <Button size="sm" variant="link" onClick={subscriptions.retry}>
-                  Retry
-                </Button>
-              </p>
+              <ErrorState
+                variant="compact"
+                title="Accounts could not be loaded."
+                description={`Station could not ask ${joinNames(
+                  subscriptions.unavailableEngineIds.map(
+                    (id) =>
+                      engineList.find((engine) => engine.id === id)?.name ?? id,
+                  ),
+                )} who is signed in.`}
+                action={
+                  <Button size="sm" onClick={subscriptions.retry}>
+                    Retry
+                  </Button>
+                }
+              />
             )}
           </div>
         )}

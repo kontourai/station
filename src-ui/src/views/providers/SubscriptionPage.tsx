@@ -11,6 +11,7 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
 import { useId, useMemo, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
@@ -23,9 +24,11 @@ import { StatusPill } from '../../components/StatusPill';
 import { Empty, Skeleton, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
+import { ProviderHeading } from './ProviderHeading';
 import { accountsReadWords, resetWords } from './provider-rows';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './SubscriptionPage.css';
@@ -169,10 +172,24 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
   const [toUse, setToUse] = useState<string | null>(null);
   const selectId = useId();
 
+  const { navigate } = useNavigation();
   const through = subscription?.through ?? 'this engine';
   const detail = useMemo(
     () => ({
-      title: subscription?.name ?? 'Subscription',
+      title: subscription ? (
+        <ProviderHeading
+          icon={
+            <AgentIcon
+              agent={{ name: subscription.through, slug: subscription.engine }}
+              size={24}
+            />
+          }
+          name={subscription.name}
+          pill={<StatusPill tone="positive">Signed in</StatusPill>}
+        />
+      ) : (
+        'Subscription'
+      ),
       subtitle: subscription
         ? `Signed in through ${subscription.through}. ${subscription.through} keeps the sign-in; Station uses it to read what's left on each account.`
         : undefined,
@@ -206,13 +223,19 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
   return (
     <div className="subscription-page">
       <PageFrameActions>
-        <InlineLink to={`/customize/engines/${encodeURIComponent(engineId)}`}>
-          Add account
-        </InlineLink>
+        <ActionRow
+          overflowLabel="More subscription actions"
+          primary={
+            <Button
+              onClick={() =>
+                navigate(`/customize/engines/${encodeURIComponent(engineId)}`)
+              }
+            >
+              Add account
+            </Button>
+          }
+        />
       </PageFrameActions>
-      <div className="subscription-page__status">
-        <StatusPill tone="positive">Signed in</StatusPill>
-      </div>
       <div className="subscription-page__columns">
         <div className="subscription-page__main">
           <PageSection title="Accounts" headingAs="h2">

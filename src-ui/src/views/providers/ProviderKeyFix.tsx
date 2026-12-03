@@ -1,65 +1,47 @@
-import type { ConnectionPreSaveCheck } from '@kontourai/station-contracts/tool';
-import {
-  useCheckModelConnectionMutation,
-  useSaveModelConnectionMutation,
-  useTestModelConnectionMutation,
-} from '@kontourai/station-sdk';
+import { Field, Input } from '@kontourai/ui/react';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import { describeStationFailure } from '../../utils/stationFailure';
 import type { ProviderConnection } from '../provider-settings/types';
 import { finalizeConnectionConfig } from '../provider-settings/utils';
-
-/** A provider's own words are quoted only while they stay one short line. */
-function shortReason(reason: string | undefined): string {
-  const line = reason?.trim() ?? '';
-  return line && line.length <= 120 && !/[\n{}]/.test(line)
-    ? ` The provider said: "${line}".`
-    : '';
-}
-
-/**
- * Why a key was not kept, in plain words. Every answer ends the same way: the
- * saved provider is as it was.
- */
-function refusalWords(check: ConnectionPreSaveCheck): string {
-  if (check.status === 'unreachable')
-    return `Station could not reach the provider, so it could not check the key. Nothing was saved.${shortReason(check.reason)}`;
-  if (check.status === 'catalog-unavailable')
-    return 'The provider lists no models, so Station could not tell if the key works. Nothing was saved.';
-  return `The provider refused this key. Nothing was saved.${shortReason(check.reason)}`;
-}
+import { checkRefusalWords } from './provider-check-words';
+import { useProviderCheck } from './useProviderCheck';
 
 /**
  * The inline fix for a provider whose key was refused or is missing: paste a
  * new one, and Station checks it before it keeps it. A key that fails leaves
  * the saved provider as it was; a key that works is kept, and the provider is
  * checked once more so its page and the Customize list read the new answer.
+ * `onKept` is told only when that second check passed too.
  *
- * The key lives only in this field's state until it is sent, and is cleared
- * once it is kept. It is never written to a log, a query key or an error.
+ * The key lives only in this field until the check has answered, and is cleared
+ * then. It is never written to a log, a query key or an error. Leaving the page
+ * while the check runs cancels it, and nothing is saved.
  */
 export function ProviderKeyFix({
   provider,
   label = 'Save and check',
+  fieldId: givenFieldId,
+  onKept,
 }: {
   provider: ProviderConnection;
   label?: string;
+  /** The key field's id, when the page needs to move focus to it. */
+  fieldId?: string;
+  onKept?: (at: Date) => void;
 }) {
-  const fieldId = useId();
-  const errorId = useId();
+  const ownFieldId = useId();
+  const fieldId = givenFieldId ?? ownFieldId;
   const [key, setKey] = useState('');
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const check = useCheckModelConnectionMutation();
-  const save = useSaveModelConnectionMutation();
-  const test = useTestModelConnectionMutation();
-  const busy = check.isPending || save.isPending || test.isPending;
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { checkedSave } = useProviderCheck();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const replacement = key.trim();
     if (!replacement || busy) return;
-    setRefusal(null);
+    setProblem(null);
+    setBusy(true);
     // The saved record carries a marker for a key it holds and the last model
     // list it read; neither is something to send back.
     const {
@@ -76,37 +58,72 @@ export function ProviderKeyFix({
       }),
     };
     try {
-      const result = await check.mutateAsync(candidate);
-      if (result.status !== 'passed') {
-        setRefusal(refusalWords(result));
-        return;
+      const outcome = await checkedSave(candidate, { isNew: false });
+      // The key is spent once the provider has refused it or Station has kept
+      // it. After an address or catalogue problem it stays, so a retry needs no
+      // retyping. Either way the answer never carries it.
+      if (
+        outcome.kind === 'saved' ||
+        outcome.kind === 'unconfirmed' ||
+        (outcome.kind === 'refused' && outcome.check.status === 'failed')
+      )
+        setKey('');
+      switch (outcome.kind) {
+        case 'cancelled':
+          return;
+        case 'refused':
+          setProblem(
+            checkRefusalWords(outcome.check, {
+              name: provider.name,
+              address:
+                typeof provider.config.baseUrl === 'string'
+                  ? provider.config.baseUrl
+                  : undefined,
+            }),
+          );
+          return;
+        case 'error':
+          setProblem(outcome.message);
+          return;
+        case 'choose-model':
+          setProblem(`${outcome.message} Nothing was saved.`);
+          return;
+        case 'unconfirmed':
+          setProblem(
+            'Station could not confirm whether the new key was saved. Choose Retry check to see where the provider stands.',
+          );
+          return;
+        case 'saved':
+          if (outcome.recheck.state === 'passed') onKept?.(new Date());
+          else
+            setProblem(
+              'The new key is saved, but Station could not confirm it afterwards. Choose Retry check to see where the provider stands.',
+            );
+          return;
+        default:
+          return;
       }
-      await save.mutateAsync({ connection: candidate, isNew: false });
-      setKey('');
-      // Recording the check against the new key is what lets the page read
-      // Ready. The key is already kept, so a failure here is not the key's.
-      await test.mutateAsync(provider.id).catch(() => undefined);
-    } catch (error) {
-      setRefusal(describeStationFailure(error).body);
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <form className="provider-key-fix" onSubmit={submit}>
-      <div className="editor-field">
-        <label className="editor-label" htmlFor={fieldId}>
-          New key
-        </label>
+      <Field
+        label="New key"
+        htmlFor={fieldId}
+        error={problem ?? undefined}
+        hint="The key is stored on this Station and never shown in chats."
+      >
         <div className="provider-key-fix__row">
-          <input
+          <Input
             id={fieldId}
-            className="editor-input"
             type="password"
             autoComplete="off"
             spellCheck={false}
             value={key}
-            aria-invalid={refusal ? true : undefined}
-            aria-describedby={refusal ? errorId : undefined}
+            aria-invalid={problem ? true : undefined}
             disabled={busy}
             placeholder="Paste the new key"
             onChange={(event) => setKey(event.target.value)}
@@ -120,16 +137,7 @@ export function ProviderKeyFix({
             {label}
           </Button>
         </div>
-        {refusal ? (
-          <div id={errorId} className="editor-error" role="alert">
-            {refusal}
-          </div>
-        ) : (
-          <div className="editor-field-hint">
-            The key is stored on this Station and never shown in chats.
-          </div>
-        )}
-      </div>
+      </Field>
     </form>
   );
 }

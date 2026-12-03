@@ -163,6 +163,34 @@ describe('a subscription provider’s page', () => {
     expect(personal.getByText(/Max plan/)).toBeTruthy();
   });
 
+  test('every window an account reports is drawn, however many there are', () => {
+    state.usage.personal = {
+      status: 'ok',
+      planLabel: 'Max plan',
+      windows: [
+        window5h,
+        weekly,
+        { id: 'opus', label: 'Opus weekly limit', usedPercent: 10 },
+      ],
+    };
+    render(<SubscriptionPage engineId="claude" />);
+
+    const personal = within(account('Personal Max'));
+    expect(personal.getAllByRole('meter')).toHaveLength(3);
+    expect(personal.getByText('5-hour limit')).toBeTruthy();
+    expect(personal.getByText('Weekly limit')).toBeTruthy();
+    expect(personal.getByText('Opus weekly limit')).toBeTruthy();
+    expect(personal.getByText('90% left')).toBeTruthy();
+    // The other account is read on its own and keeps its two.
+    expect(within(account('Work')).getAllByRole('meter')).toHaveLength(2);
+  });
+
+  test('Add account is a button in the header, like Retry check on a key provider', () => {
+    render(<SubscriptionPage engineId="claude" />);
+    expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull();
+  });
+
   test('the account in use is tagged, and another can be used after a confirmation', () => {
     render(<SubscriptionPage engineId="claude" />);
 

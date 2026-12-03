@@ -26,6 +26,7 @@ const state: {
 const checkAsync = vi.fn();
 const saveAsync = vi.fn();
 const testAsync = vi.fn();
+const refetchModels = vi.fn();
 const order: string[] = [];
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -47,21 +48,31 @@ vi.mock('@kontourai/station-sdk', () => ({
   useCheckModelConnectionMutation: () => ({
     mutateAsync: checkAsync,
     isPending: false,
+    reset: vi.fn(),
   }),
   useSaveModelConnectionMutation: () => ({
     mutateAsync: saveAsync,
     isPending: false,
+    reset: vi.fn(),
   }),
   useTestModelConnectionMutation: () => ({
     mutateAsync: testAsync,
     isPending: false,
+    reset: vi.fn(),
   }),
+  useModelConnectionsQuery: () => ({ refetch: refetchModels }),
+  ConnectionCheckUnsupportedError: class extends Error {},
+  ConnectionModelSelectionError: class extends Error {
+    modelOptions: unknown[] = [];
+  },
 }));
+
+let authorityKey = 'test';
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'test',
+    authorityKey,
   }),
 }));
 
@@ -155,6 +166,8 @@ function pasteKey() {
 }
 
 beforeEach(() => {
+  authorityKey = 'test';
+  refetchModels.mockReset();
   state.engines = [];
   state.agents = [];
   state.searchModelId = undefined;
@@ -175,6 +188,8 @@ beforeEach(() => {
   });
   saveAsync.mockImplementation(async () => {
     order.push('save');
+    // The save response: the record the Station holds, which has no key.
+    return provider();
   });
   testAsync.mockImplementation(async () => {
     order.push('test');
@@ -192,12 +207,14 @@ describe('a provider that needs attention', () => {
     });
     expect(notice.textContent).toContain('Z.AI Coding Plan rejected the key');
     expect(notice.textContent).toContain(
-      'Claude Code will fail until it works',
+      'Claude Code will fail until a new key works, and so will any chat that picks one of its models. Other providers keep working.',
     );
+    // The page never claims nothing else is affected.
+    expect(notice.textContent).not.toContain('Nothing else is affected');
     expect(notice.querySelector('input[type="password"]')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save and check' })).toBeTruthy();
-    // Each use that will fail says so.
-    expect(screen.getByText('Will fail')).toBeTruthy();
+    // Each use that will fail says so: Station's chats and the engine.
+    expect(screen.getAllByText('Will fail')).toHaveLength(2);
   });
 
   test('the provider’s own words and the status code are folded until asked for', () => {
@@ -213,15 +230,44 @@ describe('a provider that needs attention', () => {
     expect(screen.getByText(/"code":"1000"/)).toBeTruthy();
   });
 
-  test('a provider nothing uses says so, and promises no impact it cannot back', () => {
+  test('Station chats lead the uses of every provider, with no count it cannot back', () => {
     renderPage();
 
-    expect(screen.getByText('Nothing uses it yet')).toBeTruthy();
+    expect(screen.getByText('Station chats')).toBeTruthy();
+    expect(
+      screen.getByText('Any chat or automation that picks one of its models'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing uses it yet')).toBeNull();
     expect(
       screen.getByRole('region', { name: 'Z.AI Coding Plan needs you' })
         .textContent,
-    ).toContain('Nothing uses it yet, so nothing else is affected.');
-    expect(screen.queryByText('Will fail')).toBeNull();
+    ).toContain(
+      'Any chat that picks one of its models will fail until a new key works. Other providers keep working.',
+    );
+    // The check is red, so a use through it will fail.
+    expect(screen.getAllByText('Will fail')).toHaveLength(1);
+  });
+
+  test('an unreachable provider names its fix and when the failure ends', () => {
+    renderPage(
+      provider({
+        readinessEvidence: {
+          ...provider().readinessEvidence,
+          check: {
+            status: 'unreachable',
+            checkedAt: '2026-11-30T10:42:00.000Z',
+            reason: 'getaddrinfo ENOTFOUND api.z.ai',
+          },
+        },
+      }),
+    );
+    const text = screen.getByRole('region', {
+      name: 'Z.AI Coding Plan needs you',
+    }).textContent;
+    expect(text).toContain('will fail until Station can reach it');
+    expect(text).toContain(
+      'Check that it is running and that its address is right, then choose Retry check.',
+    );
   });
 
   test('an agent that picked one of its models and Knowledge search are named', () => {
@@ -236,12 +282,14 @@ describe('a provider that needs attention', () => {
     renderPage();
 
     expect(screen.getByText('Writer')).toBeTruthy();
-    expect(screen.getByText('Picked glm-5.3')).toBeTruthy();
+    // The model is named the way the Models card names it.
+    expect(screen.getByText('Picked GLM 5.3')).toBeTruthy();
     expect(screen.getByText('Knowledge search')).toBeTruthy();
+    expect(screen.getByText('Searches your files with it')).toBeTruthy();
     expect(
       screen.getByRole('region', { name: 'Z.AI Coding Plan needs you' })
         .textContent,
-    ).toContain('the agent Writer and Knowledge search will fail');
+    ).toContain('The agent Writer and Knowledge search will fail');
   });
 
   test('a provider that works has no notice and no key field', () => {
@@ -305,12 +353,12 @@ describe('replacing a rejected key', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
 
     await waitFor(() => expect(order).toEqual(['check', 'save', 'test']));
-    expect(checkAsync.mock.calls[0][0]).toMatchObject({
+    expect(checkAsync.mock.calls[0][0].connection).toMatchObject({
       id: 'zai',
       config: { apiKey: SECRET },
     });
     // The marker for a key the record holds is not sent back as a value.
-    expect(checkAsync.mock.calls[0][0].config).not.toHaveProperty(
+    expect(checkAsync.mock.calls[0][0].connection.config).not.toHaveProperty(
       'apiKeyConfigured',
     );
     expect(saveAsync.mock.calls[0][0]).toMatchObject({
@@ -339,11 +387,12 @@ describe('replacing a rejected key', () => {
     pasteKey();
     fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
 
-    expect(
-      await screen.findByText(
-        /The provider refused this key. Nothing was saved./,
-      ),
-    ).toBeTruthy();
+    const refusal = await screen.findByText(
+      /Z\.AI Coding Plan refused the key\. It said: "invalid api key"\. Nothing was saved\./,
+    );
+    expect(refusal).toBeTruthy();
+    // The refusal sits inside the key's own field, not beside it.
+    expect(refusal.closest('.k-field, [class*="field"]')).toBeTruthy();
     expect(order).toEqual(['check']);
     expect(saveAsync).not.toHaveBeenCalled();
     expect(testAsync).not.toHaveBeenCalled();
@@ -362,7 +411,9 @@ describe('replacing a rejected key', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
 
     expect(
-      await screen.findByText(/could not reach the provider/),
+      await screen.findByText(
+        /Station could not reach https:\/\/api\.z\.ai\/api\/coding\/paas\/v4, so it could not check the key\. Nothing was saved\./,
+      ),
     ).toBeTruthy();
     expect(saveAsync).not.toHaveBeenCalled();
   });
@@ -440,8 +491,10 @@ describe('a proxy and a local provider', () => {
       }),
     );
 
-    expect(screen.getByText('Chat · Used by Coder · 18.6 GB')).toBeTruthy();
-    // A model nothing picked has no recorded role, and no size when none was reported.
+    // No kind word: Station does not read it, so no model claims one.
+    expect(screen.getByText('Used by Coder · 18.6 GB')).toBeTruthy();
+    expect(screen.queryByText(/Chat ·/)).toBeNull();
+    // A model nothing picked says so, and has no size when none was reported.
     expect(screen.getByText('Not used yet')).toBeTruthy();
     expect(screen.getByText('Free · runs locally')).toBeTruthy();
     expect(screen.getByText('4,210 pieces')).toBeTruthy();
@@ -461,5 +514,222 @@ describe('a proxy and a local provider', () => {
     expect(screen.queryByText("What's left")).toBeNull();
     expect(screen.queryByText('Sent, last 7 days')).toBeNull();
     expect(screen.queryByRole('meter')).toBeNull();
+  });
+});
+
+describe('the key fix keeps its promises', () => {
+  const press = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
+
+  test('the key is gone from the field once the provider has refused it', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'failed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    renderPage();
+    pasteKey();
+    press();
+    await screen.findByText(/refused the key/);
+    expect((screen.getByLabelText('New key') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  test('leaving the page while the check runs aborts it, and a late pass saves nothing', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    checkAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const view = renderPage();
+    pasteKey();
+    press();
+    await waitFor(() => expect(checkAsync).toHaveBeenCalled());
+    const { signal } = checkAsync.mock.calls[0][0] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
+
+    view.unmount();
+    expect(signal.aborted).toBe(true);
+    finish({
+      status: 'passed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(saveAsync).not.toHaveBeenCalled();
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a late pass after the window is pointed at another Station saves nothing', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    checkAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const view = renderPage();
+    pasteKey();
+    press();
+    await waitFor(() => expect(checkAsync).toHaveBeenCalled());
+
+    authorityKey = 'another-station';
+    view.rerender(
+      <ProviderDetail
+        provider={provider() as never}
+        loading={false}
+        loadError={null}
+        onReload={vi.fn()}
+        advanced={<p>settings form</p>}
+        onRetryCheck={vi.fn()}
+        retrying={false}
+        retryError={null}
+        onDelete={vi.fn()}
+        deleting={false}
+      />,
+    );
+    finish({
+      status: 'passed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+
+  test('a repeat check that fails after the save is not shown as a kept key', async () => {
+    testAsync.mockResolvedValue({ healthy: false, reason: 'HTTP 503' });
+    renderPage();
+    pasteKey();
+    press();
+
+    expect(
+      await screen.findByText(/saved, but Station could not confirm it/),
+    ).toBeTruthy();
+    expect(screen.queryByText('The new key works')).toBeNull();
+  });
+
+  test('a repeat check that throws is not shown as a kept key either', async () => {
+    testAsync.mockRejectedValue(new Error('HTTP 503'));
+    renderPage();
+    pasteKey();
+    press();
+
+    expect(
+      await screen.findByText(/saved, but Station could not confirm it/),
+    ).toBeTruthy();
+    expect(screen.queryByText('The new key works')).toBeNull();
+  });
+
+  test('a save whose answer is lost does not claim that nothing was saved', async () => {
+    saveAsync.mockRejectedValue(new TypeError('network lost'));
+    renderPage();
+    pasteKey();
+    press();
+
+    const note = await screen.findByText(
+      /could not confirm whether the new key/,
+    );
+    expect(note.textContent).not.toContain('Nothing was saved');
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a key that was kept and checked again is confirmed where the notice was', async () => {
+    const view = renderPage();
+    pasteKey();
+    press();
+    await waitFor(() => expect(testAsync).toHaveBeenCalled());
+
+    // The save lands: the page now reads Ready and the notice goes.
+    view.rerender(
+      <ProviderDetail
+        provider={
+          provider({
+            status: 'ready',
+            readinessEvidence: {
+              ...provider().readinessEvidence,
+              check: {
+                status: 'passed',
+                checkedAt: '2026-11-30T11:00:00.000Z',
+              },
+            },
+          }) as never
+        }
+        loading={false}
+        loadError={null}
+        onReload={vi.fn()}
+        advanced={<p>settings form</p>}
+        onRetryCheck={vi.fn()}
+        retrying={false}
+        retryError={null}
+        onDelete={vi.fn()}
+        deleting={false}
+      />,
+    );
+
+    const kept = await screen.findByRole('alert', { name: 'Key saved' });
+    expect(kept.textContent).toContain('The new key works');
+    expect(kept.textContent).toContain('Station checked it and saved it at');
+    expect(screen.queryByRole('region', { name: /needs you/ })).toBeNull();
+  });
+});
+
+describe('Replace', () => {
+  const working = () =>
+    provider({
+      status: 'ready',
+      readinessEvidence: {
+        ...provider().readinessEvidence,
+        check: { status: 'passed', checkedAt: '2026-11-30T10:00:00.000Z' },
+      },
+    });
+
+  test('opens the checked key form and never the settings form that keeps a key unchecked', () => {
+    renderPage(working());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+
+    expect(screen.getByLabelText('New key')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save and check' })).toBeTruthy();
+    expect(screen.queryByText('settings form')).toBeNull();
+  });
+
+  test('with the notice asking for a key, moves to that field instead of opening another', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+
+    expect(screen.getAllByLabelText('New key')).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByLabelText('New key'));
+    expect(screen.queryByText('settings form')).toBeNull();
+  });
+});
+
+describe('the page header and the disclosures', () => {
+  test('the title is the shared provider heading, with the pill on its line', () => {
+    const { container } = renderPage();
+    // The heading is published to the Customize frame; here the page body must
+    // not carry a second copy of it.
+    expect(container.querySelector('.provider-heading')).toBeNull();
+  });
+
+  test('Advanced is the last thing in the main column, after Technical detail', () => {
+    const { container } = renderPage();
+    const main = container.querySelector('.provider-page__main');
+    expect(main?.querySelector('.provider-page__advanced')).toBeTruthy();
+    expect(
+      container.querySelector('.provider-page__aside .provider-page__advanced'),
+    ).toBeNull();
+    const kids = Array.from(main?.children ?? []).map((node) => node.className);
+    expect(kids.at(-1)).toContain('provider-page__advanced');
+    expect(kids.at(-2)).toContain('provider-page__technical');
   });
 });

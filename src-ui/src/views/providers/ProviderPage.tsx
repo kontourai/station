@@ -9,7 +9,11 @@ import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
-import { RefreshGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import {
+  CheckGlyph,
+  RefreshGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -26,6 +30,7 @@ import {
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
 import type { ProviderConnection } from '../provider-settings/types';
+import { ProviderHeading } from './ProviderHeading';
 import { ProviderKeyFix } from './ProviderKeyFix';
 import { ProviderUsage } from './ProviderUsage';
 import {
@@ -37,6 +42,7 @@ import { localModelRows, modelSizeWords } from './provider-kinds';
 import {
   enginesRoutedThrough,
   keyFacts,
+  providerBrand,
   providerPillTone,
   providerTag,
 } from './provider-rows';
@@ -122,6 +128,8 @@ function UseRow({ use, failing }: { use: ProviderUse; failing: boolean }) {
       icon={
         use.kind === 'engine' ? (
           <AgentIcon agent={{ name: use.name, slug: use.slug }} size={24} />
+        ) : use.kind === 'station' ? (
+          <BrandIcon name="Station" icon="brand:station" size={24} />
         ) : undefined
       }
       title={use.name}
@@ -133,7 +141,7 @@ function UseRow({ use, failing }: { use: ProviderUse; failing: boolean }) {
   );
 }
 
-/** A local provider's models: kind, what uses each, and the size on disk. */
+/** A local provider's models: what uses each, and the size on disk. */
 function LocalModels({
   provider,
   agents,
@@ -162,7 +170,6 @@ function LocalModels({
               <span className="provider-page__model-name">{row.name}</span>
               <span className="provider-page__quiet">
                 {[
-                  row.kind,
                   row.usedBy.length > 0
                     ? `Used by ${row.usedBy.join(', ')}`
                     : 'Not used yet',
@@ -211,10 +218,13 @@ function ProviderConnectionFacts({
   provider,
   keyState,
   onReplace,
+  keyFix,
 }: {
   provider: ProviderConnection;
   keyState: 'rejected' | 'saved' | 'none' | 'not-used';
   onReplace: () => void;
+  /** The checked key form, shown under the facts once Replace or Add is chosen. */
+  keyFix?: ReactNode;
 }) {
   const address =
     typeof provider.config.baseUrl === 'string' && provider.config.baseUrl
@@ -250,6 +260,7 @@ function ProviderConnectionFacts({
         <dt>Last check</dt>
         <dd>{checkedWords(provider.lastCheckedAt)}</dd>
       </dl>
+      {keyFix}
       {provider.type !== 'ollama' && (
         <p className="provider-page__quiet provider-page__cost">
           A check asks for the model list. If there is none, Station sends one
@@ -290,7 +301,11 @@ export function ProviderPage({
   deleting: boolean;
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  /** When a replaced key was checked and kept, for the rest of this visit. */
+  const [kept, setKept] = useState<Date | null>(null);
   const advancedId = useId();
+  const noticeKeyId = useId();
   const routed = enginesRoutedThrough(engines, provider.id);
   const tag = providerTag(provider, routed);
   const kind: 'local' | 'proxy' | 'key' =
@@ -312,6 +327,18 @@ export function ProviderPage({
     [provider, engines, agents, searchesWithIt],
   );
   const attention = providerAttention({ provider, problem, check, uses });
+  /**
+   * "Replace" never opens the settings form, which keeps a key unchecked. With
+   * the notice asking for a key it moves to that field; otherwise it opens the
+   * same checked form under the facts.
+   */
+  function replaceKey() {
+    if (attention?.askForKey) {
+      document.getElementById(noticeKeyId)?.focus();
+      return;
+    }
+    setReplacing(true);
+  }
   const tone = providerPillTone(provider);
   const keyState: 'rejected' | 'saved' | 'none' | 'not-used' =
     provider.type === 'ollama'
@@ -330,26 +357,27 @@ export function ProviderPage({
 
   const description = useMemo(() => keyFacts(provider), [provider]);
   const name = provider.name || provider.type;
+  const brand = providerBrand(provider.type);
   const detail = useMemo(
     () => ({
       title: (
-        <span className="provider-heading">
-          <span className="provider-page__tile" aria-hidden="true">
+        <ProviderHeading
+          icon={
             <BrandIcon
               name={name}
               id={provider.type}
-              identiconSeed={`provider:${provider.id}`}
+              icon={brand ? `brand:${brand}` : undefined}
               size={24}
             />
-          </span>
-          {name}
-          <StatusPill tone={tone}>{health.label}</StatusPill>
-          {tag && <Tag>{tag}</Tag>}
-        </span>
+          }
+          name={name}
+          pill={<StatusPill tone={tone}>{health.label}</StatusPill>}
+          tag={tag && <Tag>{tag}</Tag>}
+        />
       ),
       subtitle: description,
     }),
-    [name, provider.type, provider.id, description, tone, health.label, tag],
+    [name, provider.type, brand, description, tone, health.label, tag],
   );
   useCustomizeDetailHeader(detail);
 
@@ -376,6 +404,20 @@ export function ProviderPage({
       </PageFrameActions>
       <div className="provider-page__columns">
         <div className="provider-page__main">
+          {!attention && kept && (
+            <PageCallout
+              calloutId={`provider-key-kept-${provider.id}`}
+              tone="positive"
+              filled
+              icon={<CheckGlyph />}
+              role="alert"
+              titleAs="h2"
+              title="The new key works"
+              ariaLabel="Key saved"
+            >
+              {`Station checked it and saved it at ${checkedWords(kept.toISOString())}.`}
+            </PageCallout>
+          )}
           {attention && (
             <PageCallout
               calloutId={`provider-attention-${provider.id}`}
@@ -387,7 +429,13 @@ export function ProviderPage({
               ariaLabel={`${provider.name} needs you`}
             >
               <p className="provider-page__notice">{attention.body}</p>
-              {attention.askForKey && <ProviderKeyFix provider={provider} />}
+              {attention.askForKey && (
+                <ProviderKeyFix
+                  provider={provider}
+                  fieldId={noticeKeyId}
+                  onKept={setKept}
+                />
+              )}
             </PageCallout>
           )}
           <PageGroup label="What uses it">
@@ -414,6 +462,16 @@ export function ProviderPage({
             check.status !== 'not-checked' && (
               <TechnicalDetail check={check} address={address} />
             )}
+          <div className="provider-page__advanced">
+            <DisclosureToggle
+              expanded={advancedOpen}
+              onToggle={() => setAdvancedOpen((value) => !value)}
+              controls={advancedId}
+            >
+              Advanced
+            </DisclosureToggle>
+            {advancedOpen && <div id={advancedId}>{advanced}</div>}
+          </div>
         </div>
         <aside className="provider-page__aside">
           {kind === 'local' ? (
@@ -425,18 +483,19 @@ export function ProviderPage({
           <ProviderConnectionFacts
             provider={provider}
             keyState={keyState}
-            onReplace={() => setAdvancedOpen(true)}
+            onReplace={replaceKey}
+            keyFix={
+              replacing && !attention?.askForKey ? (
+                <ProviderKeyFix
+                  provider={provider}
+                  onKept={(at) => {
+                    setKept(at);
+                    setReplacing(false);
+                  }}
+                />
+              ) : undefined
+            }
           />
-          <div className="provider-page__advanced">
-            <DisclosureToggle
-              expanded={advancedOpen}
-              onToggle={() => setAdvancedOpen((value) => !value)}
-              controls={advancedId}
-            >
-              Advanced
-            </DisclosureToggle>
-            {advancedOpen && <div id={advancedId}>{advanced}</div>}
-          </div>
         </aside>
       </div>
     </div>

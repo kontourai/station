@@ -14,10 +14,10 @@ import { joinNames } from '../../utils/joinNames';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import type { ProviderConnection } from '../provider-settings/types';
 
-/** Something that picks this provider: an engine, an agent, or Knowledge. */
+/** Something that picks this provider: Station's chats, an engine, an agent, or Knowledge. */
 export interface ProviderUse {
   key: string;
-  kind: 'engine' | 'agent' | 'knowledge';
+  kind: 'station' | 'engine' | 'agent' | 'knowledge';
   name: string;
   /** The engine's type, for its icon. */
   slug?: string;
@@ -26,13 +26,14 @@ export interface ProviderUse {
 }
 
 /**
- * The engines routed through the provider, the agents that picked one of its
- * models, and Knowledge search when it is the search model. Chats and
- * automations that picked a model are not recorded anywhere Station can read,
- * so they are not listed and not counted.
+ * Station's own chats lead, because every provider Station keeps feeds the
+ * model picker. Then the engines routed through the provider, the agents that
+ * picked one of its models, and Knowledge search when it is the search model.
+ * Which chats and automations picked a model is not recorded anywhere Station
+ * can read, so the chats row names no count.
  */
 export function providerUses(input: {
-  provider: Pick<ProviderConnection, 'id'>;
+  provider: Pick<ProviderConnection, 'id' | 'config'>;
   engines: readonly AgentConnectionView[];
   agents: ReadonlyArray<{
     slug?: string;
@@ -44,18 +45,36 @@ export function providerUses(input: {
   }>;
   searchesWithIt: boolean;
 }): ProviderUse[] {
-  const uses: ProviderUse[] = input.engines
-    .filter(
-      (engine) =>
-        engine.enabled && engine.config.proxyConnectionId === input.provider.id,
-    )
-    .map((engine) => ({
-      key: `engine:${engine.id}`,
-      kind: 'engine' as const,
-      name: engine.name,
-      slug: engine.type,
-      detail: 'Connects through this provider',
-    }));
+  const listed = Array.isArray(input.provider.config.modelOptions)
+    ? (input.provider.config.modelOptions as Array<{
+        id: string;
+        name?: string;
+      }>)
+    : [];
+  /** The model as a person reads it: the name the provider lists, else its id. */
+  const modelName = (id: string) =>
+    listed.find((model) => model.id === id)?.name?.trim() || id;
+  const uses: ProviderUse[] = [
+    {
+      key: 'station',
+      kind: 'station',
+      name: 'Station chats',
+      detail: 'Any chat or automation that picks one of its models',
+    },
+    ...input.engines
+      .filter(
+        (engine) =>
+          engine.enabled &&
+          engine.config.proxyConnectionId === input.provider.id,
+      )
+      .map((engine) => ({
+        key: `engine:${engine.id}`,
+        kind: 'engine' as const,
+        name: engine.name,
+        slug: engine.type,
+        detail: 'Connects through this provider',
+      })),
+  ];
   for (const agent of input.agents) {
     if (agent.execution?.modelConnectionId !== input.provider.id) continue;
     const name = agent.name ?? agent.slug;
@@ -65,7 +84,7 @@ export function providerUses(input: {
       kind: 'agent',
       name,
       detail: agent.execution.modelId
-        ? `Picked ${agent.execution.modelId}`
+        ? `Picked ${modelName(agent.execution.modelId)}`
         : 'Picked this provider',
     });
   }
@@ -74,12 +93,15 @@ export function providerUses(input: {
       key: 'knowledge',
       kind: 'knowledge',
       name: 'Knowledge search',
-      detail: 'Its search model',
+      detail: 'Searches your files with it',
     });
   return uses;
 }
 
-/** "Claude Code and 2 agents": the uses, by kind, in a clause. */
+/**
+ * "Claude Code and 2 agents": the named uses, by kind, in a clause. Station's
+ * chats are left out because the sentence around the clause names them.
+ */
 function usesClause(uses: readonly ProviderUse[]): string {
   const engines = uses.filter((use) => use.kind === 'engine');
   const agents = uses.filter((use) => use.kind === 'agent');
@@ -148,10 +170,15 @@ export function providerAttention(input: {
     : problem.fix.label === 'Update key' ||
       /needs an API key$/.test(problem.words);
   const askForKey = keyed && (refused || missingKey);
-  const impact =
-    uses.length > 0
-      ? `${usesClause(uses)} will fail until it works. Nothing else is affected.`
-      : 'Nothing uses it yet, so nothing else is affected.';
+  const until = askForKey
+    ? 'a new key works'
+    : check?.status === 'unreachable'
+      ? 'Station can reach it'
+      : 'it works';
+  const named = usesClause(uses);
+  const impact = named
+    ? `${named.charAt(0).toUpperCase()}${named.slice(1)} will fail until ${until}, and so will any chat that picks one of its models. Other providers keep working.`
+    : `Any chat that picks one of its models will fail until ${until}. Other providers keep working.`;
   const time = checkTime(check?.checkedAt);
   const title =
     refused && keyed
@@ -161,7 +188,7 @@ export function providerAttention(input: {
     refused && keyed
       ? `The last check${time ? ` at ${time}` : ''} was refused.`
       : check?.status === 'unreachable'
-        ? `Station could not reach it${time ? ` at ${time}` : ''}.`
+        ? `Station could not reach it${time ? ` at ${time}` : ''}. Check that it is running and that its address is right, then choose Retry check.`
         : missingKey
           ? 'It has no key yet.'
           : refused

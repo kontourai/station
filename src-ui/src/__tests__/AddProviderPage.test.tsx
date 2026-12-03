@@ -18,24 +18,45 @@ const order: string[] = [];
 const checkAsync = vi.fn();
 const saveAsync = vi.fn();
 const testAsync = vi.fn();
+const refetchModels = vi.fn();
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 const state: { signedIn: string[] } = { signedIn: [] };
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useEngineConnectionsQuery: () => ({ data: [] }),
-  useCheckModelConnectionMutation: () => ({
-    mutateAsync: checkAsync,
-    isPending: false,
-  }),
-  useSaveModelConnectionMutation: () => ({
-    mutateAsync: saveAsync,
-    isPending: false,
-  }),
-  useTestModelConnectionMutation: () => ({
-    mutateAsync: testAsync,
-    isPending: false,
-  }),
-}));
+vi.mock('@kontourai/station-sdk', () => {
+  class ConnectionModelSelectionError extends Error {
+    modelOptions: unknown[];
+    constructor(message: string, modelOptions: unknown[]) {
+      super(message);
+      this.modelOptions = modelOptions;
+    }
+  }
+  return {
+    useEngineConnectionsQuery: () => ({ data: [] }),
+    useAwsProfilesQuery: () => ({
+      data: { profiles: ['work', 'sandbox'], available: true },
+      isLoading: false,
+      isError: false,
+    }),
+    useCheckModelConnectionMutation: () => ({
+      mutateAsync: checkAsync,
+      isPending: false,
+      reset: vi.fn(),
+    }),
+    useSaveModelConnectionMutation: () => ({
+      mutateAsync: saveAsync,
+      isPending: false,
+      reset: vi.fn(),
+    }),
+    useTestModelConnectionMutation: () => ({
+      mutateAsync: testAsync,
+      isPending: false,
+      reset: vi.fn(),
+    }),
+    useModelConnectionsQuery: () => ({ refetch: refetchModels }),
+    ConnectionCheckUnsupportedError: class extends Error {},
+    ConnectionModelSelectionError,
+  };
+});
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: {
@@ -52,10 +73,11 @@ vi.mock('../views/providers/useSubscriptionProviders', () => ({
     pending: false,
   }),
 }));
+let authorityKey = 'test';
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'test',
+    authorityKey,
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => {
@@ -91,7 +113,26 @@ function choose(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
+/** What the save returns: the record the Station holds, which carries no key. */
+function savedRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'saved-id',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI Coding Plan',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl: 'https://api.z.ai/api/coding/paas/v4' },
+    status: 'ready',
+    prerequisites: [],
+    lastCheckedAt: null,
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
+  authorityKey = 'test';
+  refetchModels.mockReset();
   order.length = 0;
   navigateMock.mockReset();
   checkAsync.mockReset();
@@ -113,9 +154,11 @@ beforeEach(() => {
   });
   saveAsync.mockImplementation(async () => {
     order.push('save');
+    return savedRecord();
   });
   testAsync.mockImplementation(async () => {
     order.push('test');
+    return { healthy: true };
   });
 });
 
@@ -123,7 +166,11 @@ describe('Add provider: pick a service', () => {
   test('ways are grouped by service, with one search box and the long tail folded', () => {
     renderPage();
 
+    // The search is the kit's field, labelled like Add engine's.
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+    expect(screen.getByLabelText('Find a provider')).toBe(
+      screen.getByRole('searchbox'),
+    );
     const anthropic = screen.getByRole('region', { name: 'Anthropic' });
     expect(
       within(anthropic).getByRole('button', { name: 'Claude subscription' }),
@@ -143,7 +190,10 @@ describe('Add provider: pick a service', () => {
     renderPage([{ id: 'ollama-1', type: 'ollama', config: {} }]);
 
     const own = screen.getByRole('region', { name: 'Run your own' });
-    expect(within(own).getByText('Added')).toBeTruthy();
+    // Colour is for health: "Added" is a grey pill, never a green one.
+    expect(
+      within(own).getByText('Added').closest('.status-pill')?.className,
+    ).toContain('status-pill--neutral');
     fireEvent.click(within(own).getByRole('button', { name: 'Ollama' }));
     expect(navigateMock).toHaveBeenCalledWith('/customize/providers/ollama-1');
   });
@@ -158,7 +208,9 @@ describe('Add provider: pick a service', () => {
     state.signedIn = ['claude'];
     renderPage();
 
-    expect(screen.getByText('Added · 2 accounts')).toBeTruthy();
+    expect(
+      screen.getByText('Added · 2 accounts').closest('.status-pill')?.className,
+    ).toContain('status-pill--neutral');
     choose('Claude subscription');
     expect(navigateMock).toHaveBeenCalledWith(
       '/customize/providers/signed-in/claude',
@@ -188,13 +240,39 @@ describe('Add provider: pick a service', () => {
   });
 });
 
+describe('Add provider: the catalogue marks', () => {
+  test('a brand with a mark wears it and every other service wears the neutral tile', () => {
+    const { container } = renderPage();
+    const marks = (region: string) =>
+      Array.from(
+        screen
+          .getByRole('region', { name: region })
+          .querySelectorAll('.brand-icon'),
+      );
+    expect(marks('Anthropic')).toHaveLength(2);
+
+    for (const mark of marks('Anthropic'))
+      expect(mark?.getAttribute('data-brand-key')).toBe('claude');
+    for (const mark of marks('OpenAI'))
+      expect(mark?.getAttribute('data-brand-key')).toBe('codex');
+    for (const mark of marks('Google'))
+      expect(mark?.getAttribute('data-brand-key')).toBe('gemini');
+    for (const mark of marks('Z.AI')) {
+      expect(mark?.getAttribute('data-brand-key')).toBeNull();
+      // No saturated made-up colour: the flat initials tile.
+      expect(mark?.className).not.toContain('identicon');
+    }
+    expect(container.querySelector('.brand-icon--identicon')).toBeNull();
+  });
+});
+
 describe('Add provider: check first, save after', () => {
   function openZai() {
     renderPage();
     choose('Z.AI Coding Plan');
   }
   const pasteKey = () =>
-    fireEvent.change(screen.getByLabelText('API key'), {
+    fireEvent.change(screen.getByLabelText(/^(Plan|API) key$/), {
       target: { value: KEY },
     });
   const press = () =>
@@ -203,10 +281,18 @@ describe('Add provider: check first, save after', () => {
   test('the key step says where to find the key and keeps address and model behind Advanced', () => {
     openZai();
 
-    expect(screen.getByText(/Create a new key/)).toBeTruthy();
     expect(
-      screen.getByText(/Nothing is saved until the key works/),
+      screen.getByRole('heading', { name: 'Where to find the key' }),
     ).toBeTruthy();
+    expect(screen.getByText(/Create a new key/)).toBeTruthy();
+    expect(screen.getByText(/Paste it in the field above/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Nothing is saved until the key works\. If Z\.AI Coding Plan lists no models/,
+      ),
+    ).toBeTruthy();
+    // The second step names what is being added.
+    expect(screen.getByLabelText('2. Add key')).toBeTruthy();
     expect(screen.queryByLabelText('Default model')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByLabelText('Default model')).toBeTruthy();
@@ -237,12 +323,17 @@ describe('Add provider: check first, save after', () => {
     pasteKey();
     press();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Z.AI Coding Plan refused the key');
-    expect(alert.textContent).toContain(
-      'a Coding Plan key, not a pay-per-use API key',
+    const refusal = await screen.findByText(/refused the key/);
+    expect(refusal.textContent).toBe(
+      'Z.AI Coding Plan refused the key. Check that it is a Coding Plan key, not a pay-per-use API key. Nothing was saved.',
     );
-    expect(alert.textContent).toContain('Nothing was saved');
+    // It sits inside the key's own field, and the field says it is invalid.
+    expect(screen.getByLabelText('Plan key').getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
+      '',
+    );
     expect(document.body.textContent).not.toContain(KEY);
     expect(order).toEqual(['check']);
     expect(saveAsync).not.toHaveBeenCalled();
@@ -257,7 +348,7 @@ describe('Add provider: check first, save after', () => {
       /Connected\. Z\.AI Coding Plan answered and listed 2 models/,
     );
     expect(order).toEqual(['check', 'save', 'test']);
-    expect(checkAsync.mock.calls[0][0]).toMatchObject({
+    expect(checkAsync.mock.calls[0][0].connection).toMatchObject({
       type: 'openai-compat',
       config: {
         baseUrl: 'https://api.z.ai/api/coding/paas/v4',
@@ -266,10 +357,28 @@ describe('Add provider: check first, save after', () => {
     });
     expect(saveAsync.mock.calls[0][0]).toMatchObject({ isNew: true });
     expect(screen.getByText(/GLM 5\.3 and GLM 5\.3 Air\./)).toBeTruthy();
+    // The success callout is the shared positive one, not a hand-built block.
+    expect(
+      document.querySelector('[data-callout-id="provider-verified"]'),
+    ).toBeTruthy();
+    expect(document.querySelector('.add-provider__proved')).toBeNull();
     // A test message is claimed only when one was sent.
     expect(screen.queryByText(/test message was sent/)).toBeNull();
-    // Use it for: Station's engine, with the engines that cannot take it saying why.
+    // What can use it: Station's engine names its models; the engines that
+    // cannot take it say so with a pill and the reason.
+    expect(screen.getByText('What can use it')).toBeTruthy();
     expect(screen.getByText("Station's own engine")).toBeTruthy();
+    expect(
+      screen.getByText(
+        'GLM 5.3 and GLM 5.3 Air appear in the model picker for Station chats.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Not offered')).toHaveLength(2);
+    expect(
+      screen.getByText(
+        "Claude Code needs a provider that answers in Anthropic's format, through a proxy.",
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByText(/OpenCode keeps its own provider setup/),
     ).toBeTruthy();
@@ -298,10 +407,14 @@ describe('Add provider: check first, save after', () => {
     openZai();
     pasteKey();
     press();
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'could not reach',
+    expect((await screen.findByText(/could not reach/)).textContent).toBe(
+      'Station could not reach https://api.z.ai/api/coding/paas/v4, so it could not check the key. Nothing was saved.',
     );
     expect(saveAsync).not.toHaveBeenCalled();
+    // The key was not what failed, so it stays for the retry.
+    expect((screen.getByLabelText('Plan key') as HTMLInputElement).value).toBe(
+      KEY,
+    );
   });
 
   test('a proxy is saved with its marker, and the key is required', async () => {
@@ -327,6 +440,13 @@ describe('Add provider: check first, save after', () => {
     expect(order[0]).toBe('check');
   });
 
+  test('a proxy with no address to read shows no list of where to find a key', () => {
+    renderPage();
+    choose('Proxy or gateway');
+    expect(screen.queryByText('Where to find the key')).toBeNull();
+    expect(screen.queryByText(/Create a new key/)).toBeNull();
+  });
+
   test('a way that is not a proxy is saved without the marker', async () => {
     openZai();
     pasteKey();
@@ -335,5 +455,259 @@ describe('Add provider: check first, save after', () => {
     expect(saveAsync.mock.calls[0][0].connection.config).not.toHaveProperty(
       'isProxy',
     );
+  });
+});
+
+describe('Add provider: the verified step reads the save response', () => {
+  const open = async () => {
+    renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.change(screen.getByLabelText('Plan key'), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+  };
+
+  test('the step takes its record from what the save returned, and never holds the key', async () => {
+    saveAsync.mockResolvedValue(
+      savedRecord({ id: 'from-the-response', name: 'Name from the response' }),
+    );
+    await open();
+
+    await screen.findByText(/Name from the response answered/);
+    fireEvent.click(screen.getByRole('button', { name: 'Open provider page' }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/customize/providers/from-the-response',
+    );
+    expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  test('a repeat check that fails is not shown as connected', async () => {
+    testAsync.mockResolvedValue({ healthy: false, reason: 'HTTP 503' });
+    await open();
+
+    expect(
+      await screen.findByText(
+        /is saved, but Station could not confirm it afterwards/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Connected\./)).toBeNull();
+  });
+
+  test('a repeat check that throws is not shown as connected either', async () => {
+    testAsync.mockRejectedValue(new Error('HTTP 503'));
+    await open();
+
+    expect(
+      await screen.findByText(
+        /is saved, but Station could not confirm it afterwards/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Connected\./)).toBeNull();
+  });
+});
+
+describe('Add provider: leaving while a check runs', () => {
+  test('the request is aborted and a late pass saves nothing', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    checkAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const view = renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.change(screen.getByLabelText('Plan key'), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    await waitFor(() => expect(checkAsync).toHaveBeenCalled());
+    const { signal } = checkAsync.mock.calls[0][0] as { signal: AbortSignal };
+
+    view.unmount();
+    expect(signal.aborted).toBe(true);
+    finish({
+      status: 'passed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(saveAsync).not.toHaveBeenCalled();
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('Add provider: a save that did not answer', () => {
+  const open = () => {
+    renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.change(screen.getByLabelText('Plan key'), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+  };
+
+  test('a save that failed and left nothing behind says nothing was saved', async () => {
+    saveAsync.mockRejectedValue(new Error('refused'));
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a save whose answer was lost but landed is carried on from the saved record', async () => {
+    saveAsync.mockRejectedValue(new TypeError('network lost'));
+    // The id is client-made; the record is found by it.
+    refetchModels.mockImplementation(async () => ({
+      data: [
+        savedRecord({
+          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
+            .connection.id,
+          name: 'Found after the lost answer',
+        }),
+      ],
+      isError: false,
+    }));
+    open();
+
+    await screen.findByText(/Found after the lost answer answered/);
+    expect(order).toContain('test');
+  });
+
+  test('a save that cannot be reconciled does not claim either way', async () => {
+    saveAsync.mockRejectedValue(new TypeError('network lost'));
+    refetchModels.mockResolvedValue({ data: undefined, isError: true });
+    open();
+
+    const note = await screen.findByText(
+      /could not confirm whether it was added/,
+    );
+    expect(note).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+  });
+});
+
+describe('Add provider: a host that cannot check', () => {
+  test('says the Station needs updating, and saves nothing', async () => {
+    const { ConnectionCheckUnsupportedError } = await import(
+      '@kontourai/station-sdk'
+    );
+    checkAsync.mockRejectedValue(new ConnectionCheckUnsupportedError());
+    renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.change(screen.getByLabelText('Plan key'), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+    expect(
+      await screen.findByText(
+        /This Station needs updating before it can check a provider this way\. Nothing was saved\./,
+      ),
+    ).toBeTruthy();
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('Add provider: Ollama with more than one model', () => {
+  test('offers the installed models, and checks again with the one chosen', async () => {
+    const { ConnectionModelSelectionError } = await import(
+      '@kontourai/station-sdk'
+    );
+    saveAsync.mockRejectedValueOnce(
+      new (
+        ConnectionModelSelectionError as unknown as new (
+          message: string,
+          options: unknown[],
+        ) => Error
+      )('Choose which installed Ollama model.', [
+        { id: 'qwen3:30b', name: 'Qwen 3 30B', originalId: 'qwen3:30b' },
+        { id: 'llama3.2', name: 'Llama 3.2', originalId: 'llama3.2' },
+      ]),
+    );
+    renderPage();
+    choose('Ollama');
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+    const choice = await screen.findByLabelText('Default model');
+    expect(screen.getByRole('option', { name: /Qwen 3 30B/ })).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Check and add',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    fireEvent.change(choice, { target: { value: 'llama3.2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+    await waitFor(() => expect(saveAsync).toHaveBeenCalledTimes(2));
+    expect(saveAsync.mock.calls[1][0].connection.config).toMatchObject({
+      defaultModel: 'llama3.2',
+    });
+    expect(testAsync).toHaveBeenCalled();
+  });
+});
+
+describe('Add provider: Amazon Bedrock keeps its three ways in', () => {
+  const pick = () => {
+    renderPage();
+    choose('Amazon Bedrock');
+    fireEvent.change(screen.getByLabelText('Region'), {
+      target: { value: 'us-east-1' },
+    });
+  };
+
+  test('the default AWS credentials need no key', async () => {
+    pick();
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    const config = saveAsync.mock.calls[0][0].connection.config;
+    expect(config).toMatchObject({ region: 'us-east-1' });
+    expect(config).not.toHaveProperty('authMode');
+    expect(config).not.toHaveProperty('apiKey');
+  });
+
+  test('a named profile is chosen from the profiles on this computer', async () => {
+    pick();
+    fireEvent.change(screen.getByLabelText('Authentication'), {
+      target: { value: 'profile' },
+    });
+    const button = screen.getByRole('button', {
+      name: 'Check and add',
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('Choose an AWS profile first.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('AWS profile'), {
+      target: { value: 'work' },
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    expect(saveAsync.mock.calls[0][0].connection.config).toMatchObject({
+      authMode: 'profile',
+      profile: 'work',
+    });
+  });
+
+  test('a Bedrock API key is asked for, checked and never echoed', async () => {
+    pick();
+    fireEvent.change(screen.getByLabelText('Authentication'), {
+      target: { value: 'api-key' },
+    });
+    expect(screen.getByText('Paste the key first.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Bedrock API key'), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    expect(checkAsync.mock.calls[0][0].connection.config).toMatchObject({
+      authMode: 'api-key',
+      apiKey: KEY,
+    });
+    expect(document.body.textContent).not.toContain(KEY);
   });
 });

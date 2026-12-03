@@ -1,17 +1,16 @@
 /**
- * What a local provider's models are for, and what each is used by. Station
- * records a model's role only where something picked it: an agent that chose it
- * for chat. A model nothing picked has no recorded role, so it is listed
- * without a kind and is never guessed from its name. (Which model Knowledge
- * indexes with is a per-Project setting the Projects list does not carry, so
- * an embedding model is not told apart here.)
+ * What each of a local provider's models is used by, and its size. A model's
+ * kind (chat or embedding) is not shown: Station does not read it from Ollama,
+ * and a kind that only some models carry would suggest the rest are something
+ * else. The use says what matters: the agents that picked the model. Knowledge
+ * search records which provider it uses, not which of its models, so it is a
+ * use of the provider on the page's list and never of one model here.
  */
 
 export interface LocalModelRow {
   id: string;
   name: string;
-  /** Absent when nothing picked this model. */
-  kind: 'Chat' | undefined;
+  /** The agents that picked this model; empty when none did. */
   usedBy: string[];
   sizeBytes: number | undefined;
 }
@@ -37,7 +36,7 @@ export function localModelRows(input: {
   }>;
 }): LocalModelRow[] {
   return input.options.map((option) => {
-    const chat = input.agents
+    const users = input.agents
       .filter(
         (agent) =>
           agent.execution?.modelConnectionId === input.providerId &&
@@ -47,8 +46,7 @@ export function localModelRows(input: {
     return {
       id: option.id,
       name: option.name || option.id,
-      kind: chat.length > 0 ? 'Chat' : undefined,
-      usedBy: chat,
+      usedBy: users,
       sizeBytes: option.sizeBytes,
     };
   });

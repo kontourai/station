@@ -102,6 +102,17 @@ export function providerPillTone(
   }
 }
 
+/**
+ * The brand mark a provider's service has, for the services Station ships a
+ * mark for. Every other service keeps the neutral initials tile: a colour
+ * made up for it would carry no meaning.
+ */
+export function providerBrand(type: string): 'claude' | 'gemini' | undefined {
+  if (type === 'anthropic') return 'claude';
+  if (type === 'google') return 'gemini';
+  return undefined;
+}
+
 type ProviderTag = 'Proxy' | 'Local';
 
 /**
