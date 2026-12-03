@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -3844,4 +3845,184 @@ describe('names that are final survive a rollback and are never taken back (#577
         .map((device) => device.name),
     ).toEqual(['Station local UI']);
   });
+
+  const namesPathOf = (homeDir: string) =>
+    join(homeDir, 'security', 'paired-device-names.json');
+  const readNames = (homeDir: string) =>
+    JSON.parse(readFileSync(namesPathOf(homeDir), 'utf8')) as {
+      schemaVersion: number;
+      settled: Record<string, string>;
+    };
+  /** What a build that never writes the names file leaves: no entry for a record it added. */
+  const asAddedByEarlierBuild = (homeDir: string, deviceId: string) => {
+    const names = readNames(homeDir);
+    delete names.settled[deviceId];
+    writeFileSync(namesPathOf(homeDir), `${JSON.stringify(names)}\n`);
+  };
+
+  test('the settled-names file records the exact name each device settled on', () => {
+    const { service, homeDir } = harness();
+    const phone = pair(service, 'Casey phone').result.device;
+    const tablet = pair(service, 'Kitchen tablet').result.device;
+    service.renameDevice(tablet.id, 'Hall tablet', OPERATOR_APPROVAL);
+
+    expect(readNames(homeDir)).toEqual({
+      schemaVersion: 2,
+      settled: { [phone.id]: 'Casey phone', [tablet.id]: 'Hall tablet' },
+    });
+  });
+
+  test('a migration that stops at the registry write finishes on the next start, and the earlier release still reads the registry', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginAs(service, 'Station local UI');
+    asIssuedByEarlierBuild(homeDir);
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+    vi.mocked(renameSync).mockImplementation((from, to) => {
+      if (String(to).endsWith('paired-devices.json'))
+        throw Object.assign(new Error('i/o error'), { code: 'EIO' });
+      return actualRename(from, to);
+    });
+
+    expect(() => reopen(homeDir)).toThrow('i/o error');
+
+    // Neither file moved: the registry still holds the label, and nothing
+    // vouches for it yet.
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    expect(existsSync(namesPathOf(homeDir))).toBe(false);
+    vi.mocked(renameSync).mockImplementation(actualRename);
+
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => device.name),
+    ).toEqual(['Browser']);
+    expect(readNames(homeDir).settled).toEqual({ [legacy.id]: 'Browser' });
+    expect(previousReleaseReads(homeDir)).toEqual({
+      ok: true,
+      devices: [{ id: legacy.id, name: 'Browser' }],
+    });
+    // And nothing moves again afterwards.
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => device.name),
+    ).toEqual(['Browser']);
+  });
+
+  test('a migration whose registry write landed but whose names file did not leaves the migrated name and finishes the file', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginAs(service, 'Station local UI');
+    asIssuedByEarlierBuild(homeDir);
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
+    // The process stopped between the two writes: the registry is migrated and
+    // the names file was never written.
+    asIssuedByEarlierBuild(homeDir);
+
+    const restarted = reopen(homeDir);
+
+    expect(restarted.listDevices()[0]?.name).toBe('Browser');
+    expect(readNames(homeDir).settled).toEqual({ [legacy.id]: 'Browser' });
+  });
+
+  test('a device an earlier release added after a rollback keeps an explicit name that spells the generated label', () => {
+    const { service, homeDir } = harness();
+    const before = pair(service, 'Kitchen tablet').result.device;
+    const explicit = sameOriginAs(service, 'Station local UI');
+    // The earlier release wrote the registry record and left the names file as
+    // it found it.
+    asAddedByEarlierBuild(homeDir, explicit.id);
+    const namesBefore = readFileSync(namesPathOf(homeDir), 'utf8');
+    expect(JSON.parse(namesBefore).settled[explicit.id]).toBeUndefined();
+
+    const names = new Map(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => [device.id, device.name]),
+    );
+
+    expect(names.get(explicit.id)).toBe('Station local UI');
+    expect(names.get(before.id)).toBe('Kitchen tablet');
+    // The file now vouches for it, so no later start takes it back either.
+    expect(readNames(homeDir).settled[explicit.id]).toBe('Station local UI');
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => device.name),
+    ).toEqual(['Kitchen tablet', 'Station local UI']);
+  });
+
+  test('a record whose settled name differs from the label it carries is migrated', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginAs(service, 'Station local UI');
+    const names = readNames(homeDir);
+    names.settled[legacy.id] = 'Browser';
+    writeFileSync(namesPathOf(homeDir), `${JSON.stringify(names)}\n`);
+
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
+  });
+
+  test('a first-version names file (ids only) settles each record on the name it holds', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginAs(service, 'Station local UI');
+    writeFileSync(
+      namesPathOf(homeDir),
+      `${JSON.stringify({ schemaVersion: 1, settled: [legacy.id] })}\n`,
+    );
+
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Station local UI');
+    expect(readNames(homeDir)).toEqual({
+      schemaVersion: 2,
+      settled: { [legacy.id]: 'Station local UI' },
+    });
+  });
+});
+
+describe('the paired-device names file is private to the current user on Windows (#5774)', () => {
+  const win = process.platform === 'win32' ? test : test.skip;
+  const aclOf = (file: string) =>
+    execFileSyncBounded('icacls', [file], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+
+  win(
+    'a names file written by the service carries only the current user in a protected ACL',
+    () => {
+      const { service, homeDir } = harness();
+      pair(service, 'Casey phone');
+      const acl = aclOf(join(homeDir, 'security', 'paired-device-names.json'));
+
+      expect(acl).not.toMatch(/Authenticated Users|BUILTIN\\Users|Everyone/u);
+      // `(I)` marks an inherited entry: none remains.
+      expect(acl).not.toMatch(/\(I\)/u);
+      expect(acl).toContain(process.env.USERNAME ?? '');
+    },
+  );
+
+  win(
+    'a names file with a broader ACL is replaced by a private one that still vouches for every name',
+    () => {
+      const { service, homeDir } = harness();
+      const phone = pair(service, 'Station local UI').result.device;
+      const file = join(homeDir, 'security', 'paired-device-names.json');
+      execFileSyncBounded('icacls', [file, '/grant', '*S-1-1-0:(R)'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      expect(aclOf(file)).toMatch(/Everyone/u);
+
+      const restarted = new DevicePairingService({
+        homeDir,
+        environmentId: ENVIRONMENT_ID,
+      });
+
+      expect(aclOf(file)).not.toMatch(/Everyone/u);
+      expect(restarted.listDevices().map((device) => device.name)).toEqual([
+        'Station local UI',
+      ]);
+      expect(JSON.parse(readFileSync(file, 'utf8')).settled).toEqual({
+        [phone.id]: 'Station local UI',
+      });
+    },
+  );
 });

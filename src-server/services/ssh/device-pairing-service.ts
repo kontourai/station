@@ -65,6 +65,10 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  openWindowsPrivateFile,
+  readWindowsPrivateFile,
+} from '@kontourai/station-shared/windows-file-security';
 import { RelayManagementApproval } from '../../security/relay-management-authority.js';
 import {
   PersonalTokenStore,
@@ -98,14 +102,19 @@ const PRE_ACTIVITY_REGISTRY_SCHEMA_VERSION = 1;
 const PRE_CREDENTIAL_ALIAS_REGISTRY_SCHEMA_VERSION = 2;
 const REGISTRY_FILE = 'paired-devices.json';
 /**
- * Which devices' names are final, beside the registry and never inside it. The
- * registry's validator refuses a record key it does not know, so a key written
- * there makes the registry unreadable to an earlier build pointed at the same
- * home (an installer rollback restarts the earlier release on the existing
- * data). A file the earlier build never reads cannot.
+ * The names each device has settled on, beside the registry and never inside
+ * it. The registry's validator refuses a record key it does not know, so a key
+ * written there makes the registry unreadable to an earlier build pointed at
+ * the same home (an installer rollback restarts the earlier release on the
+ * existing data). A file the earlier build never reads cannot.
+ *
+ * It is keyed to the exact names, not to the device alone: a device whose
+ * registry name is not one it settled on was changed by something that does
+ * not know this file, and only then can a generated label be told apart.
  */
 const SETTLED_NAMES_FILE = 'paired-device-names.json';
-const SETTLED_NAMES_SCHEMA_VERSION = 1;
+const SETTLED_NAMES_SCHEMA_VERSION = 2;
+const MAX_SETTLED_NAMES_BYTES = 4 * 1024 * 1024;
 const PRIVATE_FILE_MODE = 0o600;
 const MAX_RELAY_CREDENTIAL_ALIAS_TTL_MS = 30 * 24 * 60 * 60_000;
 const MAX_RELAY_CREDENTIAL_ALIASES_PER_DEVICE = 8;
@@ -260,14 +269,19 @@ interface StoredDevice extends PairedDevice {
   /** PRIVATE admission fence cleared only after the signed activation ACK. */
   pendingEnrollmentId?: string;
   /**
-   * PRIVATE, in memory only — the name is final: it was issued when the device
-   * paired, a person chose it (a rename), or the one-time migration of a
-   * legacy generated name has already run. Such a record is never migrated
-   * again, so a name someone picked is never taken back. It is persisted in
-   * {@link SETTLED_NAMES_FILE}, never in the registry (a registry key an
-   * earlier build does not know makes the whole registry unreadable to it);
-   * the registry's own key stays readable only for a record an earlier
-   * revision of this change wrote.
+   * PRIVATE, in memory only — the exact name this device settled on: the one
+   * issued when it paired, one a person chose (a rename), or the one the
+   * migration of a generated label gave it. A record still carrying that name
+   * is never migrated, so a name someone picked is never taken back.
+   * Persisted in {@link SETTLED_NAMES_FILE}, never in the registry (a registry
+   * key an earlier build does not know makes the whole registry unreadable to
+   * it).
+   */
+  settledName?: string;
+  /**
+   * Read-only legacy key: a registry an earlier revision of this change wrote
+   * carries it. It is read as "settled on the name it holds", then dropped on
+   * the next write.
    */
   nameSettled?: true;
 }
@@ -702,6 +716,7 @@ function publicDevice(device: StoredDevice): PairedDevice {
     relayEnrollmentId: _relayEnrollmentId,
     pendingEnrollmentId: _pendingEnrollmentId,
     nameSettled: _nameSettled,
+    settledName: _settledName,
     ...safe
   } = device;
   return {
@@ -896,7 +911,6 @@ function safeDeviceLabel(value: string): boolean {
  * them apart by), and a browser the Station's own computer minted says so.
  */
 const LEGACY_LOCAL_UI_DEVICE_NAME = /^Station local UI(?: \((\d+)\))?$/u;
-
 /** `name`, or `name (2)`, `name (3)`... the first one `taken` does not hold. */
 function firstFreeName(
   name: string,
@@ -917,12 +931,27 @@ function firstFreeName(
 
 /**
  * Gives the records that still carry the original generated label a readable
- * one, once. A record is touched only when its name is exactly that label and
- * nothing has settled it (no rename, no earlier migration); every name goes
- * through the same allocator a new pairing does, against every other live
- * device, so two devices never end up alike. Returns whether anything moved.
+ * one. A name spelled like that label is not proof it was generated: an earlier
+ * build also accepted it as a name a person asked for. So a record is touched
+ * only on evidence the label was generated:
+ *   - no settled-names file existed yet, so this is the first start since the
+ *     build that wrote one and every record is from before it; or
+ *   - the file settled this record on a different name than it carries, so it
+ *     does not vouch for this one.
+ * Once the file exists it vouches for every record it knew, and a record it
+ * does not know was added by a build that does not write it (the Station was
+ * rolled back and forward), so its name could be one a person chose and is
+ * left alone. The migration reaches the registry before the file, so an
+ * interrupted one leaves both as they were (the next start migrates again) or
+ * leaves the registry migrated (nothing left to move); it never leaves a file
+ * vouching for a name the registry did not take. Every name goes through the
+ * same allocator a new pairing does, against every other live device, so two
+ * devices never end up alike. Returns whether anything moved.
  */
-function migrateLegacyDeviceNames(devices: StoredDevice[]): boolean {
+function migrateLegacyDeviceNames(
+  devices: StoredDevice[],
+  settledNamesFileExisted: boolean,
+): boolean {
   const taken = new Set(
     devices
       .filter((device) => device.revokedAt === null)
@@ -932,10 +961,12 @@ function migrateLegacyDeviceNames(devices: StoredDevice[]): boolean {
   for (const device of devices) {
     const match = LEGACY_LOCAL_UI_DEVICE_NAME.exec(device.name);
     // Provably the generated label: the sign-in link's own kind of record
-    // (same machine, no requester), still unsettled.
+    // (same machine, no requester), with evidence nobody chose the name.
     if (
       !match ||
-      device.nameSettled === true ||
+      (device.settledName === undefined
+        ? settledNamesFileExisted
+        : device.settledName === device.name) ||
       device.requester !== undefined ||
       (device.source !== undefined && device.source !== 'same-origin')
     )
@@ -949,7 +980,7 @@ function migrateLegacyDeviceNames(devices: StoredDevice[]): boolean {
     const name =
       firstFreeName(preferred, taken) ?? firstFreeName(base, taken) ?? base;
     device.name = name;
-    device.nameSettled = true;
+    device.settledName = name;
     if (device.revokedAt === null) taken.add(name);
     moved = true;
   }
@@ -2232,15 +2263,16 @@ export class DevicePairingService {
       }
     }
     const issuedAt = this.#now();
+    const issuedName = this.#uniqueDeviceName(
+      request.deviceName,
+      input.clientInstanceId,
+      requestProvenance,
+      offer.principalBinding,
+      offer.offerId,
+    );
     const device: StoredDevice = {
       id: relayReservation?.deviceId ?? randomUUID(),
-      name: this.#uniqueDeviceName(
-        request.deviceName,
-        input.clientInstanceId,
-        requestProvenance,
-        offer.principalBinding,
-        offer.offerId,
-      ),
+      name: issuedName,
       scope: sessionScope,
       kind: offer.kind,
       createdAt: issuedAt,
@@ -2255,7 +2287,7 @@ export class DevicePairingService {
       // Whatever name was issued here, whether the device chose it or the
       // allocator made it, is final: only a record an earlier build issued can
       // carry a generated legacy label, and the migration is for those alone.
-      nameSettled: true,
+      settledName: issuedName,
       ...(offer.principalBinding
         ? { principalBinding: { ...offer.principalBinding } }
         : {}),
@@ -4059,11 +4091,11 @@ export class DevicePairingService {
     const name = this.validateDeviceRename(deviceId, requestedName, approval);
     const nextRegistry = cloneRegistry(this.#registry);
     const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
-    if (device.name === name && device.nameSettled === true)
+    if (device.name === name && device.settledName === name)
       return publicDevice(device);
     device.name = name;
     // A person chose it: a later migration of generated names never takes it.
-    device.nameSettled = true;
+    device.settledName = name;
     // Persisted before it is exposed in memory, as a scope change is: a write
     // fault must not leave the list and the file disagreeing about a name.
     this.#persistRegistry(nextRegistry);
@@ -4081,6 +4113,37 @@ export class DevicePairingService {
     requestedName: string,
     approval: DeviceAccessApproval,
   ): string {
+    this.#assertMayRename(approval);
+    const name = requestedName.trim();
+    if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
+    const device = this.#assertMayRenameDevice(deviceId, approval);
+    if (
+      device.name !== name &&
+      this.#reservedDeviceNames({ excludeDeviceId: deviceId }).has(name)
+    )
+      throw new DevicePairingError('device_name_taken');
+    return name;
+  }
+
+  /**
+   * Whether {@link renameDevice} would let this caller rename this device to
+   * some name: the same two checks the rename applies before it looks at the
+   * name, so an interface can offer Rename only where it would go through.
+   * Which name is another matter (a taken or malformed one is refused on its
+   * own).
+   */
+  mayRenameDevice(deviceId: string, approval: DeviceAccessApproval): boolean {
+    try {
+      this.#assertMayRename(approval);
+      this.#assertMayRenameDevice(deviceId, approval);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Who may rename at all: the operator, its passkey, or a device allowed to manage device access. */
+  #assertMayRename(approval: DeviceAccessApproval): void {
     if (
       approval.kind !== 'presented-credential' &&
       approval.kind !== 'local-grant' &&
@@ -4091,8 +4154,13 @@ export class DevicePairingService {
       )
     )
       throw new DevicePairingError('approval_requires_operator');
-    const name = requestedName.trim();
-    if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
+  }
+
+  /** What this caller may rename: a live, ordinary record, and for a delegated caller never its own or the operator's. */
+  #assertMayRenameDevice(
+    deviceId: string,
+    approval: DeviceAccessApproval,
+  ): StoredDevice {
     const device = this.#registry.devices.find((item) => item.id === deviceId);
     if (!device || device.pendingEnrollmentId !== undefined)
       throw new DevicePairingError('device_not_found');
@@ -4103,12 +4171,7 @@ export class DevicePairingService {
       throw new DevicePairingError('approval_requires_operator');
     if (device.revokedAt !== null)
       throw new DevicePairingError('device_revoked');
-    if (
-      device.name !== name &&
-      this.#reservedDeviceNames({ excludeDeviceId: deviceId }).has(name)
-    )
-      throw new DevicePairingError('device_name_taken');
-    return name;
+    return device;
   }
 
   /**
@@ -4280,29 +4343,46 @@ export class DevicePairingService {
           .devices ?? [])
       : [];
     // Which names are final lives beside the registry (see
-    // {@link SETTLED_NAMES_FILE}); a record an earlier revision of this change
-    // marked in the registry itself is read as settled too, and the rewrite
-    // below moves it out.
-    const settledNames = this.#readSettledNames();
+    // {@link SETTLED_NAMES_FILE}). A record an earlier revision of this change
+    // marked in the registry itself settled on the name it holds, and the
+    // rewrite below moves that out of the registry.
+    const settled = this.#readSettledNames();
     for (const device of registry.devices) {
-      if (settledNames === undefined || settledNames.has(device.id))
-        device.nameSettled = true;
+      if (device.nameSettled === true) {
+        device.settledName = device.name;
+        delete device.nameSettled;
+      }
+      // A file that cannot be read as written vouches for every name rather
+      // than risk taking one back.
+      if (settled.state === 'unreadable') device.settledName = device.name;
+      else if (settled.state === 'read' && settled.names.has(device.id)) {
+        // A first-version file named the device but not the name: it settled
+        // on whatever it carries.
+        device.settledName = settled.names.get(device.id) ?? device.name;
+      }
     }
-    this.#settledNamesWritten =
-      settledNames === undefined
-        ? ''
-        : this.#settledNamesText({
-            ...registry,
-            devices: registry.devices.filter((device) =>
-              settledNames.has(device.id),
-            ),
-          });
     // Devices a sign-in link once named "Station local UI" get a readable
     // name, once; the file is rewritten so it agrees with what the list shows.
-    const migratedNames = migrateLegacyDeviceNames(registry.devices);
+    const migratedNames = migrateLegacyDeviceNames(
+      registry.devices,
+      settled.state !== 'absent',
+    );
+    // From here the file vouches for the name every record carries: a record
+    // it did not know (the first start since it existed, or one a build that
+    // does not write it added) was either migrated above or deliberately left
+    // alone, and either way is not looked at again.
+    for (const device of registry.devices) device.settledName = device.name;
+    const settledText = this.#settledNamesText(registry);
+    // An unreadable file reads as '' here, so it is replaced by one that says
+    // what every record settled on (a Windows file whose ACL is broader than
+    // the owner's refuses to be read, and is replaced the same way).
+    this.#settledNamesWritten = settled.text;
     // validateRegistry maps devices 1:1 without reordering, so index-aligned
     // comparison against the pre-migration raw scope is safe here.
     this.#pendingRegistryMigrationPersist =
+      // The file is missing, an earlier version, or short of a name: write it
+      // now, so the next start does not read a record it never vouched for.
+      settledText !== this.#settledNamesWritten ||
       (parsed as { schemaVersion?: unknown }).schemaVersion !==
         REGISTRY_SCHEMA_VERSION ||
       rawDevices.some((device) => device.scope === DEVICE_PAIRING_SCOPE) ||
@@ -4318,30 +4398,40 @@ export class DevicePairingService {
   }
 
   #persistRegistry(registry: DeviceRegistry = this.#registry): void {
-    // The settled names first, then the registry: a failure between them
-    // leaves a settled id for a device the registry does not have yet, which
-    // settles nothing.
-    const settledText = this.#settledNamesText(registry);
-    if (settledText !== this.#settledNamesWritten) {
-      this.#writePrivateFile(this.#settledNamesPath, settledText);
-      this.#settledNamesWritten = settledText;
-    }
+    // The registry first, then the settled names, and each move is safe to
+    // repeat. A failure writing the registry leaves both files as they were,
+    // so the next start migrates again. A failure writing the names after the
+    // registry took the change leaves a registry that already holds the new
+    // name, which is no longer a generated label, so nothing is left to move
+    // and the next start writes the names. The other order could settle a name
+    // the registry never took.
     // The registry keeps exactly the keys an earlier build's validator knows.
     const stored: DeviceRegistry = {
       ...registry,
       devices: registry.devices.map((device) => {
-        const { nameSettled: _nameSettled, ...kept } = device;
+        const {
+          nameSettled: _nameSettled,
+          settledName: _settledName,
+          ...kept
+        } = device;
         return kept;
       }),
     };
     this.#writePrivateFile(this.#registryPath, `${JSON.stringify(stored)}\n`);
+    const settledText = this.#settledNamesText(registry);
+    if (settledText !== this.#settledNamesWritten) {
+      this.#writePrivateFile(this.#settledNamesPath, settledText, true);
+      this.#settledNamesWritten = settledText;
+    }
   }
 
   #settledNamesText(registry: DeviceRegistry): string {
-    const settled = registry.devices
-      .filter((device) => device.nameSettled === true)
-      .map((device) => device.id)
-      .sort();
+    const settled = Object.fromEntries(
+      registry.devices
+        .filter((device) => device.settledName !== undefined)
+        .map((device) => [device.id, device.settledName as string])
+        .sort(([first], [second]) => (first < second ? -1 : 1)),
+    );
     return `${JSON.stringify({
       schemaVersion: SETTLED_NAMES_SCHEMA_VERSION,
       settled,
@@ -4349,38 +4439,93 @@ export class DevicePairingService {
   }
 
   /**
-   * The ids whose names are final: none when the file is absent, and
-   * `undefined` when it is there but cannot be read as written, so that every
-   * device is treated as settled rather than risk taking back a name.
+   * What the settled-names file says: `absent` when there is none (a home no
+   * build that writes it has started on), `unreadable` when it is there but
+   * cannot be read as written (every name is then treated as settled rather
+   * than risk taking one back), else each device's settled name. The first
+   * version of the file listed ids only; those read as `null`, settled on
+   * whatever name the record holds.
    */
-  #readSettledNames(): Set<string> | undefined {
-    if (!existsSync(this.#settledNamesPath)) return new Set();
+  #readSettledNames():
+    | { state: 'absent'; text: '' }
+    | { state: 'unreadable'; text: '' }
+    | { state: 'read'; text: string; names: Map<string, string | null> } {
+    if (!existsSync(this.#settledNamesPath))
+      return { state: 'absent', text: '' };
     try {
       const status = lstatSync(this.#settledNamesPath);
       if (!status.isFile() || status.isSymbolicLink() || status.nlink !== 1)
-        return undefined;
-      const parsed = JSON.parse(
-        readFileSync(this.#settledNamesPath, 'utf8'),
-      ) as { schemaVersion?: unknown; settled?: unknown };
+        return { state: 'unreadable', text: '' };
+      const text =
+        process.platform === 'win32'
+          ? readWindowsPrivateFile(
+              this.#settledNamesPath,
+              MAX_SETTLED_NAMES_BYTES,
+            ).toString('utf8')
+          : readFileSync(this.#settledNamesPath, 'utf8');
+      const parsed = JSON.parse(text) as {
+        schemaVersion?: unknown;
+        settled?: unknown;
+      };
+      if (
+        parsed?.schemaVersion === 1 &&
+        Array.isArray(parsed.settled) &&
+        parsed.settled.every((id) => typeof id === 'string')
+      )
+        return {
+          state: 'read',
+          text,
+          names: new Map((parsed.settled as string[]).map((id) => [id, null])),
+        };
       if (
         parsed?.schemaVersion !== SETTLED_NAMES_SCHEMA_VERSION ||
-        !Array.isArray(parsed.settled) ||
-        !parsed.settled.every((id) => typeof id === 'string')
+        !parsed.settled ||
+        typeof parsed.settled !== 'object' ||
+        Array.isArray(parsed.settled) ||
+        !Object.values(parsed.settled).every((name) => typeof name === 'string')
       )
-        return undefined;
-      return new Set(parsed.settled as string[]);
+        return { state: 'unreadable', text: '' };
+      return {
+        state: 'read',
+        text,
+        names: new Map(
+          Object.entries(parsed.settled as Record<string, string>),
+        ),
+      };
     } catch {
-      return undefined;
+      return { state: 'unreadable', text: '' };
     }
   }
 
-  #writePrivateFile(path: string, text: string): void {
+  /**
+   * Writes a file whole and in one step. `privateOnWindows` asks for the
+   * repository's Windows private-file protection (owner-only ACL checked on
+   * the open handle) for state that names people's devices; elsewhere the
+   * `0600` mode is that protection.
+   */
+  #writePrivateFile(
+    path: string,
+    text: string,
+    privateOnWindows = false,
+  ): void {
     const temporaryPath = join(
       dirname(path),
       `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`,
     );
     let descriptor: number | undefined;
     try {
+      if (privateOnWindows && process.platform === 'win32') {
+        // Created owner-only with inheritance cut, so it never carries the
+        // directory's broader ACL; the rename moves the file with that ACL.
+        const file = openWindowsPrivateFile(temporaryPath, 'create');
+        try {
+          file.write(Buffer.from(text, 'utf8'));
+        } finally {
+          file.close();
+        }
+        renameFileSyncRetrying(temporaryPath, path);
+        return;
+      }
       descriptor = openSync(
         temporaryPath,
         constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY,
