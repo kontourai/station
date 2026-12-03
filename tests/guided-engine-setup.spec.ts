@@ -90,8 +90,11 @@ for (const width of [390, 1440]) {
       await page.route('**/acp/connections/unregistered', (route) =>
         route.fulfill(json([])),
       );
+      // By pathname: the SDK asks with a query string (`?failureKinds=…`),
+      // which a glob for the bare URL does not match.
       await page.route(
-        '**/acp/registry/antigravity/install-terminal',
+        (url) =>
+          url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
         async (route) => {
           if (route.request().method() !== 'GET') {
             installerStarts++;
