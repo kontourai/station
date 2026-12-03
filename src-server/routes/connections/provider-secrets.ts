@@ -55,16 +55,21 @@ export class ProviderKeyDestinationError extends Error {
   }
 }
 
-/** Where a provider's requests go, compared the way a person reads an address. */
+/**
+ * Where a provider's requests go. Scheme and host are case-insensitive and URL
+ * parsing normalises them (and drops a default port); the path and query are
+ * case-sensitive on a server, so they are kept exactly. An address that does
+ * not parse is compared as written, apart from a trailing slash.
+ */
 function destinationOf(config: Record<string, unknown> | undefined): string {
   const address =
     typeof config?.baseUrl === 'string' ? config.baseUrl.trim() : '';
   if (!address) return '';
   try {
     const url = new URL(address);
-    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}${url.search}`.toLowerCase();
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}${url.search}`;
   } catch {
-    return address.replace(/\/+$/, '').toLowerCase();
+    return address.replace(/\/+$/, '');
   }
 }
 

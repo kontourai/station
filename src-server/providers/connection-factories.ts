@@ -119,22 +119,37 @@ export function createEmbeddingProvider(
   return getConnectionFactory(conn.type)?.createEmbedding?.(conn) ?? null;
 }
 
+/**
+ * The adapter settings for one request: the saved settings, then the caller's
+ * trusted `fetch` and nothing else. A saved connection is JSON a person can
+ * write, so a stored `fetch` field is dropped here and can never stand in for
+ * (or shadow) the function the caller passes.
+ */
+function adapterSettings<T extends object>(
+  saved: T,
+  options?: ProviderFactoryOptions,
+): Omit<T, 'fetch'> & ProviderFactoryOptions {
+  const { fetch: _stored, ...persisted } = saved as T & { fetch?: unknown };
+  return {
+    ...persisted,
+    ...(options?.fetch ? { fetch: options.fetch } : {}),
+  } as Omit<T, 'fetch'> & ProviderFactoryOptions;
+}
+
 registerConnectionFactory('ollama', {
   createLLM: (conn, options) =>
-    new OllamaLLMProvider({
-      ...(conn.config as OllamaConfig),
-      ...(options?.fetch ? { fetch: options.fetch } : {}),
-    }),
+    new OllamaLLMProvider(
+      adapterSettings(conn.config as OllamaConfig, options),
+    ),
   createEmbedding: (conn) =>
     new OllamaEmbeddingProvider(conn.config as OllamaConfig),
 });
 
 registerConnectionFactory('openai-compat', {
   createLLM: (conn, options) =>
-    new OpenAICompatLLMProvider({
-      ...(conn.config as unknown as OpenAICompatConfig),
-      ...(options?.fetch ? { fetch: options.fetch } : {}),
-    }),
+    new OpenAICompatLLMProvider(
+      adapterSettings(conn.config as unknown as OpenAICompatConfig, options),
+    ),
   createEmbedding: (conn) =>
     new OpenAICompatEmbeddingProvider(
       conn.config as unknown as OpenAICompatConfig,
@@ -152,18 +167,16 @@ registerConnectionFactory('bedrock', {
 
 registerConnectionFactory('anthropic', {
   createLLM: (conn, options) =>
-    new AnthropicLLMProvider({
-      ...(conn.config as unknown as ApiKeyProviderConfig),
-      ...(options?.fetch ? { fetch: options.fetch } : {}),
-    }),
+    new AnthropicLLMProvider(
+      adapterSettings(conn.config as unknown as ApiKeyProviderConfig, options),
+    ),
 });
 
 registerConnectionFactory('google', {
   createLLM: (conn, options) =>
-    new GoogleLLMProvider({
-      ...(conn.config as unknown as ApiKeyProviderConfig),
-      ...(options?.fetch ? { fetch: options.fetch } : {}),
-    }),
+    new GoogleLLMProvider(
+      adapterSettings(conn.config as unknown as ApiKeyProviderConfig, options),
+    ),
 });
 
 registerConnectionFactory('lancedb', {

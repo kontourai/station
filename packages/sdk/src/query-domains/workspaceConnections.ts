@@ -640,6 +640,10 @@ export function useSaveModelConnectionMutation(
     onError: (error, variables) => {
       options?.onError?.(error as Error, variables);
     },
+    // The variables carry the provider's API key. Zero retention evicts a
+    // settled mutation from the cache at once, so the key does not outlive the
+    // request (the same pattern as the token mint in `stationPeople.ts`).
+    gcTime: 0,
   });
 }
 
@@ -837,6 +841,8 @@ export function useCheckModelConnectionMutation(
     onSuccess: (data, variables) => options?.onSuccess?.(data, variables),
     onError: (error, variables) =>
       options?.onError?.(error as Error, variables),
+    // The variables carry the key being checked: evict them once settled.
+    gcTime: 0,
   });
 }
 

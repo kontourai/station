@@ -3678,6 +3678,9 @@ The settings that hold an API key stay bound to the address they were saved
 for. A PUT that carries the page's `apiKeyConfigured` marker (rather than a new
 key) and changes the provider's `config.baseUrl`, or its `type`, is refused with
 400 and nothing is stored: enter the key again to use it at the new address. The
+scheme and host are compared without regard to case (and a default port or a
+trailing slash does not count as a change), but the path and query are
+case-sensitive, so a path that differs only in case is another address. The
 same holds on `PUT /api/providers/:id`.
 
 ### Check a Provider Before Saving
@@ -3713,12 +3716,16 @@ moving.
 
 The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
 `unreachable` or `catalog-unavailable`), a redacted `reason`, `checkedAt`, the
-first 50 `models` (each `id` and `name` at most 120 characters, with any echo of
-the submitted settings removed), `modelCount`, and `testMessage` (`sent`,
-`failed` or `not-sent`). When the provider lists no models and the body names a
-`defaultModel`, one short test message is sent to it, which the provider may
-charge for; a test message that times out or produces no answer is
-`unreachable`, never `passed`. The check stops when the caller disconnects, and
+first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
+and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
+carries the submitted key is dropped, and is not counted; the saved record, the
+create and update responses, a re-read and the inventory drop it the same way.
+When the provider lists no models and the body names a `defaultModel`, one short
+test message is sent to it, which the provider may charge for. The message
+passes only when the model's answer has text in it: a test message that times
+out, is cut off, or finishes with no text is `unreachable`, never `passed` and
+never a request to add the model that was named. With no `defaultModel` the
+answer is `catalog-unavailable` and asks for one. The check stops when the caller disconnects, and
 after 30 seconds. An unexpected failure answers 500 with a generic message and
 nothing of its cause. A host without the route answers 404; the SDK reports it
 as `ConnectionCheckUnsupportedError`.

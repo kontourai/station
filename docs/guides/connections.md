@@ -130,8 +130,10 @@ short test message only when one was sent) and **What can use it** names Station
 with the models it adds to the picker, and shows Claude Code and OpenCode as **Not offered**,
 with the reason. If the check after saving does not pass, the page says the provider is saved
 but not confirmed, never "Connected". Leaving the page while a check runs cancels it and saves
-nothing. If a save's answer is lost, Station reads the saved list before it says whether the
-provider was added. Ollama with more than one model asks which to use; Amazon Bedrock asks for
+nothing. If a save's answer is lost, Station reads the saved list, again after a moment if the
+provider is not there yet, before it says whether the provider was added; if it still cannot tell,
+it says so rather than that nothing was saved. The key you typed is cleared from the page once
+the check has finished, whatever it found, so a retry means pasting it again. Ollama with more than one model asks which to use; Amazon Bedrock asks for
 a region and one of default AWS credentials, a named AWS profile or a Bedrock API key. A
 provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
 anything uses it. The check is the `POST /api/connections/check` route: only the Station

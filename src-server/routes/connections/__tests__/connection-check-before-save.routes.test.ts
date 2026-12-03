@@ -506,7 +506,8 @@ describe('POST /check: what the answer carries', () => {
       expect(body.data.status).toBe('passed');
       expect(JSON.stringify(body)).not.toContain(GOOD_KEY);
       expect(body.data.models).toHaveLength(50);
-      expect(body.data.modelCount).toBe(122);
+      // 122 entries listed; the one carrying the key is dropped, not counted.
+      expect(body.data.modelCount).toBe(121);
       for (const model of body.data.models) {
         expect(model.id.length).toBeLessThanOrEqual(120);
         expect(model.name.length).toBeLessThanOrEqual(120);
@@ -531,6 +532,225 @@ describe('POST /check: what the answer carries', () => {
     expect(text).not.toContain(GOOD_KEY);
     expect(text).not.toContain('upstream');
     expect(text).toContain('Station could not run this check.');
+  });
+});
+
+/** An endpoint with no catalogue whose chat route answers as `chat` says. */
+async function startCataloguelessEndpoint(
+  chat: (response: import('node:http').ServerResponse) => void,
+) {
+  const server = createServer((request, response) => {
+    if (request.url?.endsWith('/models')) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    request.resume();
+    chat(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+describe('POST /check: a required test message must be answered', () => {
+  test.each([
+    [
+      'a stream that finishes with usage and no text',
+      (response: import('node:http').ServerResponse) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          `data: ${JSON.stringify({
+            id: 'probe',
+            object: 'chat.completion.chunk',
+            created: 0,
+            model: 'glm-5.3',
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 1, completion_tokens: 0, total_tokens: 1 },
+          })}\n\ndata: [DONE]\n\n`,
+        );
+      },
+    ],
+    [
+      'a stream that sends only an empty piece of text',
+      (response: import('node:http').ServerResponse) => {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          `data: ${JSON.stringify({
+            id: 'probe',
+            object: 'chat.completion.chunk',
+            created: 0,
+            model: 'glm-5.3',
+            choices: [
+              { index: 0, delta: { content: '' }, finish_reason: 'stop' },
+            ],
+          })}\n\ndata: [DONE]\n\n`,
+        );
+      },
+    ],
+  ])(
+    '%s is not a pass, and does not ask for a model the person gave',
+    async (_label, chat) => {
+      const endpoint = await startCataloguelessEndpoint(chat);
+      try {
+        const { app, stored } = buildApp();
+        const body = await json(
+          await check(app, {
+            config: {
+              baseUrl: endpoint.baseUrl,
+              apiKey: GOOD_KEY,
+              defaultModel: 'glm-5.3',
+            },
+          }),
+        );
+
+        expect(body.data.status).toBe('unreachable');
+        expect(body.data.testMessage).not.toBe('sent');
+        expect(body.data.reason).not.toMatch(/default model/i);
+        expect(stored).toHaveLength(0);
+      } finally {
+        await endpoint.close();
+      }
+    },
+  );
+
+  test('a stream with real text is a pass', async () => {
+    const endpoint = await startCataloguelessEndpoint((response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.end(
+        `data: ${JSON.stringify({
+          id: 'probe',
+          object: 'chat.completion.chunk',
+          created: 0,
+          model: 'glm-5.3',
+          choices: [
+            { index: 0, delta: { content: 'pong' }, finish_reason: null },
+          ],
+        })}\n\ndata: [DONE]\n\n`,
+      );
+    });
+    try {
+      const { app } = buildApp();
+      const body = await json(
+        await check(app, {
+          config: {
+            baseUrl: endpoint.baseUrl,
+            apiKey: GOOD_KEY,
+            defaultModel: 'glm-5.3',
+          },
+        }),
+      );
+
+      expect(body.data.status).toBe('passed');
+      expect(body.data.testMessage).toBe('sent');
+    } finally {
+      await endpoint.close();
+    }
+  });
+
+  test('with no model named, the person is still asked for one', async () => {
+    const endpoint = await startCataloguelessEndpoint((response) => {
+      response.writeHead(200);
+      response.end();
+    });
+    try {
+      const { app } = buildApp();
+      const body = await json(
+        await check(app, {
+          config: { baseUrl: endpoint.baseUrl, apiKey: GOOD_KEY },
+        }),
+      );
+
+      expect(body.data.status).toBe('catalog-unavailable');
+      expect(body.data.reason).toMatch(/default model/i);
+    } finally {
+      await endpoint.close();
+    }
+  });
+
+  test('a test message that times out by itself, with a model named, is unfinished and not a missing model', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let chatArrived: () => void = () => undefined;
+    const arrived = new Promise<void>((resolve) => {
+      chatArrived = resolve;
+    });
+    const endpoint = await startCataloguelessEndpoint(() => {
+      // Hold the test message open and never answer. Nothing aborts it from
+      // outside: only the probe's own deadline can end it.
+      chatArrived();
+    });
+    try {
+      const { app } = buildApp();
+      const pending = check(app, {
+        config: {
+          baseUrl: endpoint.baseUrl,
+          apiKey: GOOD_KEY,
+          defaultModel: 'glm-5.3',
+        },
+      });
+      await arrived;
+      await vi.advanceTimersByTimeAsync(16_000);
+      const body = await json(await pending);
+
+      expect(body.data.status).toBe('unreachable');
+      expect(body.data.testMessage).toBe('not-sent');
+      expect(body.data.reason).toMatch(/timed out/i);
+      expect(body.data.reason).not.toMatch(/default model/i);
+    } finally {
+      vi.useRealTimers();
+      await endpoint.close();
+    }
+  });
+});
+
+describe('a stored settings field cannot stand in for the internal fetch', () => {
+  let stub: Awaited<ReturnType<typeof startStubProvider>> | undefined;
+  afterEach(async () => {
+    await stub?.close();
+    stub = undefined;
+  });
+
+  test('a provider saved with a string `fetch` field is created, re-read and rechecked normally', async () => {
+    stub = await startStubProvider();
+    const { app } = buildApp();
+    const connection = {
+      id: 'zai-fetch',
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'Z.AI Coding Plan',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {
+        baseUrl: stub.baseUrl,
+        apiKey: GOOD_KEY,
+        fetch: 'not a function',
+      },
+    };
+
+    // Ordinary creation: the check, and the save's own reload.
+    const checked = await json(await check(app, connection));
+    expect(checked.data.status).toBe('passed');
+    const created = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(connection),
+    });
+    expect(created.status).toBe(201);
+
+    // A re-read, then a recheck of the saved record.
+    const reread = await json(await app.request('/zai-fetch'));
+    expect(reread.success).toBe(true);
+    const recheck = await json(
+      await app.request('/zai-fetch/test', { method: 'POST' }),
+    );
+    expect(recheck.data.healthy).toBe(true);
+    expect(recheck.data.reason ?? '').not.toMatch(/not a function/);
   });
 });
 
@@ -578,6 +798,81 @@ describe('POST /check: it fails closed', () => {
       expect(stored).toHaveLength(0);
     } finally {
       server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe('a catalogue that echoes the key', () => {
+  test('never reaches the check, the save response, a re-read or the inventory, and real models stay', async () => {
+    const echoed = `echo-${GOOD_KEY}`;
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: [
+            { id: 'glm-5.3', object: 'model' },
+            { id: echoed, object: 'model' },
+            { id: 'glm-5.3-air', object: 'model' },
+          ],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}/v1`;
+    try {
+      const { app } = buildApp();
+      const connection = {
+        id: 'zai-echo',
+        kind: 'model',
+        type: 'openai-compat',
+        name: 'Z.AI Coding Plan',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl, apiKey: GOOD_KEY },
+      };
+      const modelIds = (config: any) =>
+        (config?.modelOptions ?? []).map((model: { id: string }) => model.id);
+
+      const checked = await json(await check(app, connection));
+      expect(checked.data.status).toBe('passed');
+      expect(
+        checked.data.models.map((model: { id: string }) => model.id),
+      ).toEqual(['glm-5.3', 'glm-5.3-air']);
+      expect(checked.data.modelCount).toBe(2);
+
+      const created = await app.request('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(connection),
+      });
+      const createdBody = await json(created);
+      expect(created.status).toBe(201);
+      expect(modelIds(createdBody.data.config)).toEqual([
+        'glm-5.3',
+        'glm-5.3-air',
+      ]);
+
+      const reread = await json(await app.request('/zai-echo'));
+      expect(modelIds(reread.data.config)).toEqual(['glm-5.3', 'glm-5.3-air']);
+
+      const inventory = await json(await app.request('/models'));
+      expect(
+        modelIds(
+          inventory.data.find(
+            (entry: { id: string }) => entry.id === 'zai-echo',
+          )?.config,
+        ),
+      ).toEqual(['glm-5.3', 'glm-5.3-air']);
+
+      for (const surface of [checked, createdBody, reread, inventory]) {
+        expect(JSON.stringify(surface)).not.toContain(GOOD_KEY);
+      }
+    } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
@@ -643,6 +938,55 @@ describe('PUT: a saved key stays with the address it was saved for', () => {
 
     const response = await put(app, {
       baseUrl: 'https://API.z.ai/api/coding/paas/v4',
+      apiKeyConfigured: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(stored[0].config.apiKey).toBe(GOOD_KEY);
+  });
+
+  test('a path that differs only in case is another address, and the saved key stays put', async () => {
+    stub = await startStubProvider();
+    const { app, stored, providerService } = buildApp([
+      saved('https://api.z.ai/api/coding/paas/v4'),
+    ]);
+
+    const response = await put(app, {
+      baseUrl: 'https://api.z.ai/API/coding/paas/v4',
+      apiKeyConfigured: true,
+    });
+    const body = await json(response);
+
+    expect(response.status).toBe(400);
+    expect(body.error).toMatch(/Enter the key again/);
+    expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+    expect(stored[0].config.baseUrl).toBe(
+      'https://api.z.ai/api/coding/paas/v4',
+    );
+    expect(stored[0].config.apiKey).toBe(GOOD_KEY);
+  });
+
+  test('a query that differs only in case is another address too', async () => {
+    const { app, providerService } = buildApp([
+      saved('https://api.z.ai/v4?Region=eu'),
+    ]);
+
+    const response = await put(app, {
+      baseUrl: 'https://api.z.ai/v4?region=eu',
+      apiKeyConfigured: true,
+    });
+
+    expect(response.status).toBe(400);
+    expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+  });
+
+  test('the scheme, the host and a default port may be written in any case or form', async () => {
+    const { app, stored } = buildApp([
+      saved('https://api.z.ai/api/coding/paas/v4'),
+    ]);
+
+    const response = await put(app, {
+      baseUrl: 'HTTPS://Api.Z.AI:443/api/coding/paas/v4/',
       apiKeyConfigured: true,
     });
 

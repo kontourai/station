@@ -150,6 +150,36 @@ function connectionSecretEchoes(config: Record<string, unknown>): string[] {
   return [...echoes].sort((a, b) => b.length - a.length);
 }
 
+/**
+ * Does this text carry a credential this connection holds, in any rendering?
+ *
+ * This decides whether a provider's own catalogue entry is a credential in
+ * disguise, so it is narrower than the redaction above on purpose: only values
+ * under a secret-shaped key count. A host, or an ordinary setting of 8+
+ * characters such as the default model's name, is not a secret, and treating it
+ * as one would drop the very model selector the person chose.
+ */
+export function carriesConnectionSecret(
+  text: string,
+  config: Record<string, unknown>,
+): boolean {
+  const leaves: Array<{ key: string; value: string }> = [];
+  collectStringLeaves(config, leaves);
+  for (const { key, value } of leaves) {
+    const trimmed = value.trim();
+    if (trimmed.length < SECRET_SHAPED_MIN_LENGTH || !isSecretShapedKey(key)) {
+      continue;
+    }
+    const forms = [
+      trimmed,
+      encodeURIComponent(trimmed),
+      ...base64Forms(trimmed),
+    ];
+    if (forms.some((form) => form && text.includes(form))) return true;
+  }
+  return false;
+}
+
 export function redactConnectionSecretEchoes(
   message: string,
   config: Record<string, unknown>,

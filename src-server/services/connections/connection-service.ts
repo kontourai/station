@@ -138,7 +138,10 @@ import type {
   CredentialRecoverySelectionRefusalReason,
 } from './connection-recovery-policy.js';
 import { selectCredentialRecoveryCandidate } from './connection-recovery-policy.js';
-import { redactConnectionSecretEchoes } from './connection-refusal-redaction.js';
+import {
+  carriesConnectionSecret,
+  redactConnectionSecretEchoes,
+} from './connection-refusal-redaction.js';
 import {
   type ACPConnectionStatus,
   hasRequiredMissing,
@@ -589,6 +592,27 @@ type ModelCheckStatus = Exclude<
   'not-checked'
 >;
 
+/**
+ * A provider's catalogue is its own text, and a hostile or careless one can put
+ * the key it was sent into a model id or name. The saved record, the save
+ * response, a re-read and the inventory all project those entries, so an entry
+ * that carries this connection's credential is dropped before any of them sees
+ * it. Every other entry, and the catalogue's own source and flags, are kept.
+ */
+function withoutCredentialEntries(
+  catalog: SafeModelCatalog,
+  connection: ProviderConnectionConfig,
+): SafeModelCatalog {
+  const models = catalog.models.filter(
+    (model) =>
+      !carriesConnectionSecret(model.id, connection.config) &&
+      !carriesConnectionSecret(model.name ?? '', connection.config),
+  );
+  return models.length === catalog.models.length
+    ? catalog
+    : { ...catalog, models };
+}
+
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
   reason?: string;
@@ -596,6 +620,13 @@ type ModelCheckOutcome = {
   models?: Array<{ id: string; name: string }>;
   /** Whether the one-token chat request ran and how it came out. */
   testMessage?: 'sent' | 'failed';
+  /**
+   * `catalog-unavailable` only: the connection already NAMES a model and the
+   * one-token chat request still gave nothing to judge (it timed out, was
+   * aborted, or finished empty). That is a probe that did not finish, not a
+   * missing model, so it must not tell anyone to add one.
+   */
+  chatProbeIncomplete?: true;
 };
 
 /** One bound check receipt: what a real request with this exact config saw. */
@@ -1231,14 +1262,17 @@ export class ConnectionService {
       const base = toModelConnection(connection, prerequisites);
       const provider = createLLMProvider(connection);
       if (!provider) this.modelCatalogCache.delete(connection.id);
-      const discovered: SafeModelCatalog = provider
-        ? await safeListModelCatalog(
-            provider,
-            configuredModelsFor(connection),
-            undefined,
-            options.signal,
-          )
-        : { source: 'unavailable', models: [] };
+      const discovered: SafeModelCatalog = withoutCredentialEntries(
+        provider
+          ? await safeListModelCatalog(
+              provider,
+              configuredModelsFor(connection),
+              undefined,
+              options.signal,
+            )
+          : { source: 'unavailable', models: [] },
+        connection,
+      );
       throwIfAborted(options.signal);
       if (epoch !== this.modelInventoryEpoch) {
         throw new Error('Model inventory generation is obsolete.');
@@ -2133,7 +2167,10 @@ export class ConnectionService {
         'Ollama is unavailable. Start Ollama and choose a model before saving this connection.',
       );
     }
-    const catalog = await safeListModelCatalog(provider, []);
+    const catalog = withoutCredentialEntries(
+      await safeListModelCatalog(provider, []),
+      connection,
+    );
     const modelOptions = catalog.models.map((model) => ({
       id: model.id,
       name: model.name,
@@ -3419,6 +3456,12 @@ export class ConnectionService {
       signal,
     );
     let { status, reason, testMessage } = outcome;
+    // No catalogue, a model the person already named, and a test message that
+    // did not finish: Station gave up. That is not "add a model" (they did), and
+    // it is not a pass, so it reads as a check that could not complete.
+    if (status === 'catalog-unavailable' && outcome.chatProbeIncomplete) {
+      status = 'unreachable';
+    }
     // A catalogue that listed models proves the address and the key were
     // accepted; a short message to the model the person chose proves it can
     // answer. Only a model they named is used: the first listed one may be an
@@ -3477,12 +3520,19 @@ export class ConnectionService {
         0,
         PRE_SAVE_TEXT_LIMIT,
       );
+    // An entry that carries the key is dropped outright, as the saved record
+    // drops it, so the check and the record list the same models.
+    const kept = models.filter(
+      (model) =>
+        !carriesConnectionSecret(model.id, candidate.config) &&
+        !carriesConnectionSecret(model.name ?? '', candidate.config),
+    );
     return {
-      models: models.slice(0, PRE_SAVE_MODEL_LIMIT).map((model) => ({
+      models: kept.slice(0, PRE_SAVE_MODEL_LIMIT).map((model) => ({
         id: clean(model.id),
         name: clean(model.name || model.id),
       })),
-      modelCount: models.length,
+      modelCount: kept.length,
     };
   }
 
@@ -3573,6 +3623,7 @@ export class ConnectionService {
         `${catalogNote} ${chat.reason ?? ''}`.trim(),
         connection,
       ),
+      ...(chat.cause === 'incomplete' ? { chatProbeIncomplete: true } : {}),
     };
   }
 
@@ -3599,7 +3650,15 @@ export class ConnectionService {
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
     callerSignal?: AbortSignal,
-  ): Promise<{ status: 'passed' | 'failed' | 'skipped'; reason?: string }> {
+  ): Promise<{
+    status: 'passed' | 'failed' | 'skipped';
+    reason?: string;
+    /**
+     * Why a `skipped` probe was skipped: no model was named to send it to, or a
+     * named model's request timed out, was aborted or finished empty.
+     */
+    cause?: 'no-model' | 'incomplete';
+  }> {
     const model =
       typeof connection.config.defaultModel === 'string'
         ? connection.config.defaultModel.trim()
@@ -3607,6 +3666,7 @@ export class ConnectionService {
     if (!model) {
       return {
         status: 'skipped',
+        cause: 'no-model',
         reason:
           // Names the field, not just the concept (review M1): every provider
           // form that can reach this now HAS a "Default model" field, and an
@@ -3640,29 +3700,35 @@ export class ConnectionService {
         // `finish` chunk; that is Station giving up, not the provider
         // answering, so it is checked before anything counts as an answer.
         if (controller.signal.aborted || callerSignal?.aborted) break;
-        if (chunk.type === 'text-delta') return { status: 'passed' };
+        // Only answer content the probe observed counts. A `finish` chunk (its
+        // usage, finish reason or reported model) can arrive for a stream that
+        // produced no text at all, so it proves a stream ended, not that the
+        // model answered.
         if (
-          chunk.type === 'finish' &&
-          (chunk.finishReason || chunk.reportedModel || chunk.usage)
+          chunk.type === 'text-delta' &&
+          typeof chunk.content === 'string' &&
+          chunk.content.trim().length > 0
         ) {
-          // A finish that says how, or from which model, it ended is an answer.
           return { status: 'passed' };
         }
       }
       if (controller.signal.aborted || callerSignal?.aborted) {
         return {
           status: 'skipped',
+          cause: 'incomplete',
           reason: 'The chat check timed out before the provider answered.',
         };
       }
       return {
         status: 'skipped',
+        cause: 'incomplete',
         reason: 'The chat check produced no response to judge.',
       };
     } catch (error) {
       if (controller.signal.aborted || callerSignal?.aborted) {
         return {
           status: 'skipped',
+          cause: 'incomplete',
           reason: 'The chat check timed out before the provider answered.',
         };
       }
