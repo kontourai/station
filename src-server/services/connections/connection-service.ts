@@ -50,7 +50,10 @@ import {
   type ProviderConnectionConfig,
 } from '@kontourai/station-contracts/tool';
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
-import { type AgentRegistry } from '../../domain/agent-registry.js';
+import {
+  type AgentRegistry,
+  EngineConnectionBindingCollisionError,
+} from '../../domain/agent-registry.js';
 import {
   acpConnectionRuntimeAdapter,
   connectionIdForAdapter,
@@ -2199,6 +2202,44 @@ export class ConnectionService {
           this.providerService.listProviderConnections(),
         );
 
+      // Everything that can refuse this save is read before anything is
+      // written, so a refusal never leaves half the change on disk.
+      const registered = binding
+        ? (await this.agentRegistry?.load())?.engineConnections.find(
+            (item) => String(item.id) === String(binding.id),
+          )
+        : undefined;
+      const userAcpConnection =
+        current.type === 'acp' && registered
+          ? (await this.getACPConnections()).find(
+              (candidate) => candidate.id === connection.id,
+            )
+          : undefined;
+      if (
+        binding &&
+        registered &&
+        current.type !== 'acp' &&
+        (registered.source?.kind ?? 'native') !== 'native'
+      ) {
+        // A native engine's id already bound to a different runtime.
+        throw new EngineConnectionBindingCollisionError(String(binding.id));
+      }
+      if (userAcpConnection) {
+        // A registered ACP connection's name and Enabled switch live in its
+        // ACP record, which only the ACP route writes. Writing them here as
+        // well would leave a second copy that nothing reads.
+        const acpEnabled = userAcpConnection.enabled !== false;
+        if (
+          connection.name !== current.name ||
+          (connection.enabled !== current.enabled &&
+            connection.enabled !== acpEnabled)
+        ) {
+          throw new Error(
+            `${current.name}'s name and on/off switch are saved through its own engine route, not with its other settings. Nothing was saved.`,
+          );
+        }
+      }
+
       // Refuse unusable settings before the write begins, so the refusal is
       // one that stored nothing.
       const sanitizedConfig = sanitizeRuntimeConfig(
@@ -2208,14 +2249,22 @@ export class ConnectionService {
       options.onWriteBegin?.();
       await this.mutateRuntimeConnections((agentConnections) => ({
         ...agentConnections,
-        [settingsId]: {
-          ...(agentConnections[settingsId] ?? {}),
-          name: connection.name,
-          enabled: connection.enabled,
-          config: sanitizedConfig,
-        },
+        [settingsId]: userAcpConnection
+          ? {
+              ...(agentConnections[settingsId] ?? {}),
+              config: sanitizedConfig,
+            }
+          : {
+              ...(agentConnections[settingsId] ?? {}),
+              name: connection.name,
+              enabled: connection.enabled,
+              config: sanitizedConfig,
+            },
       }));
-      if (binding) {
+      // An identity that is already registered is never registered again: the
+      // registration is the identity's, and a second one under another source
+      // is the collision above.
+      if (binding && !registered) {
         await this.agentRegistry?.register(binding.id);
       }
       this.invalidateUnobservedMutation();

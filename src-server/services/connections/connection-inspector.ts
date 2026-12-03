@@ -296,6 +296,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         .acpStatus()
         .connections?.find((connection) => connection.id === config.id);
       const enabled = (acpSettings.enabled ?? true) && config.enabled !== false;
+      const defaultModel = savedDefaultModel(appConfig, config.id);
       // One missing required row reads as setup required (see `gated`).
       const requiredMissing = enabled ? (gateRows.get(config.id) ?? []) : [];
       const status = !enabled
@@ -356,6 +357,10 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         config: {
           engineId: runtimeAdapter ? engineIdForAdapter(runtimeAdapter) : 'acp',
           ...(runtimeAdapter ? { provider: runtimeAdapter.provider } : {}),
+          // The default model the person chose for this connection, saved
+          // with its settings. Absent until one is chosen: the engine then
+          // picks its own.
+          ...(defaultModel ? { defaultModel } : {}),
           // The connection's saved icon (a built-in's `brand:kiro`), so the
           // engines list draws the same mark for it connected as it does
           // while it is not connected yet.
@@ -708,6 +713,16 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
 function isTimeoutAbort(signal: AbortSignal | undefined): boolean {
   const reason = signal?.reason;
   return reason instanceof DOMException && reason.name === 'TimeoutError';
+}
+
+/** The default model saved with a connection's settings, when one is set. */
+function savedDefaultModel(
+  appConfig: AppConfig,
+  connectionId: string,
+): string | undefined {
+  const value = runtimeSettingsFor(appConfig, connectionId).config
+    ?.defaultModel;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 /** Creates the deep inspection Module at the connection composition Seam. */
