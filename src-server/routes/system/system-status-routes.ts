@@ -196,19 +196,27 @@ function execStatus(
   command: string,
   args: string[],
   authenticationCheck = false,
+  signal?: AbortSignal,
 ): Promise<CommandProbeState> {
   return new Promise((resolve) => {
-    execFile(command, args, { windowsHide: true, timeout: 1_500 }, (error) => {
-      resolve(classifyCommandProbe(error, authenticationCheck));
-    });
+    execFile(
+      command,
+      args,
+      { windowsHide: true, timeout: 1_500, ...(signal ? { signal } : {}) },
+      (error) => {
+        resolve(classifyCommandProbe(error, authenticationCheck));
+      },
+    );
   });
 }
 
-async function discoverDeveloperServices(): Promise<DeveloperServiceStatus[]> {
+async function discoverDeveloperServices(
+  signal?: AbortSignal,
+): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus('git', ['--version']),
-    execStatus('gh', ['auth', 'status'], true),
-    execStatus('glab', ['auth', 'status'], true),
+    execStatus('git', ['--version'], false, signal),
+    execStatus('gh', ['auth', 'status'], true, signal),
+    execStatus('glab', ['auth', 'status'], true, signal),
   ]);
   const authenticatedService = (
     id: 'github' | 'gitlab',
@@ -843,14 +851,64 @@ function buildSystemRecommendation(input: {
   };
 }
 
-function createStatusDiscoveryCache(deps: SystemStatusDeps) {
+/**
+ * What one engine discovery saw, for a caller that asked Station to look again
+ * (the registry re-check). `observed` carries only the engines whose probe
+ * completed during that discovery; one that could not be verified is left out
+ * rather than reported from an earlier look. `unobserved` says why no engine can
+ * be reported: the discovery ran out of its budget, failed, or began before the
+ * caller asked and so cannot say what the caller's change did.
+ */
+export type EngineObservation =
+  | {
+      status: 'observed';
+      observedAt: string;
+      engines: ExternalEngineReadinessProjection[];
+    }
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+    };
+
+/**
+ * The host's one engine discovery. Reads answer from its last result; a caller
+ * that changed what discovery would find asks it to look again. At most one
+ * scan runs at a time and every caller that arrives during it joins it.
+ */
+export interface StatusDiscovery {
+  read(): {
+    snapshot: StatusDiscoverySnapshot;
+    state: 'pending' | 'ready' | 'stale';
+  };
+  /** How many scans have begun; a later `observeAfter` needs one past this. */
+  scansBegun(): number;
+  /**
+   * Joins the scan in flight or starts one, and reports it only when it began
+   * after `scansBegun()` returned `began`: a scan that was already running then
+   * may have looked before the caller's change.
+   */
+  observeAfter(began: number): Promise<EngineObservation>;
+}
+
+export function createStatusDiscoveryCache(
+  deps: SystemStatusDeps,
+): StatusDiscovery {
   let snapshot: StatusDiscoverySnapshot | undefined;
   let freshUntil = 0;
   let retryAt = 0;
-  let refreshPromise: Promise<void> | undefined;
+  let scansBegun = 0;
+  /** What a scan that has ended saw; `engines` is absent when it failed. */
+  interface ScanOutcome {
+    seq: number;
+    aborted: boolean;
+    engines?: ExternalEngineReadinessProjection[];
+    observedAt?: string;
+  }
+  let running: { seq: number; outcome: Promise<ScanOutcome> } | undefined;
 
-  const refresh = (): Promise<void> => {
-    if (refreshPromise) return refreshPromise;
+  const begin = (): NonNullable<typeof running> => {
+    if (running) return running;
+    const seq = ++scansBegun;
     const controller = new AbortController();
     const timeout = setTimeout(
       () =>
@@ -887,7 +945,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         : UNKNOWN_CLI_PRESENCE;
     };
 
-    refreshPromise = (async () => {
+    const outcome = (async (): Promise<ScanOutcome> => {
       const runtimeConnectionState = await raceWithSignal(
         resolveRuntimeConnectionState(deps, controller.signal),
         controller.signal,
@@ -954,7 +1012,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
             );
           },
         }),
-        discoverDeveloperServices(),
+        discoverDeveloperServices(controller.signal),
       ]);
       snapshot = {
         credentialsFound,
@@ -980,28 +1038,47 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
       } else {
         retryAt = Date.now() + STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
       }
+      return {
+        seq,
+        aborted: controller.signal.aborted,
+        // A row that could not be verified in this scan is no observation of
+        // the engine; the cache above may keep an earlier one, this does not.
+        engines: externalEngineReadiness.engines.filter(
+          (engine) => engine.reason !== 'cannot_verify',
+        ),
+        observedAt: new Date().toISOString(),
+      };
     })()
-      .catch(() => undefined)
+      .catch((): ScanOutcome => ({ seq, aborted: controller.signal.aborted }))
       .finally(() => {
         clearTimeout(timeout);
-        refreshPromise = undefined;
+        running = undefined;
       });
-    return refreshPromise;
+    running = { seq, outcome };
+    return running;
   };
 
   return {
-    /**
-     * A read that waits for a discovery which began after the caller asked, for
-     * a caller that just changed what discovery would find (an installer ran and
-     * the login-shell PATH was captured again). A discovery already in flight
-     * began before that, so it is waited out and a new one runs; callers that
-     * arrive together share that one, so the probes stay one at a time.
-     */
-    async readFresh() {
-      const earlier = refreshPromise;
-      if (earlier) await earlier;
-      await refresh();
-      return this.read();
+    scansBegun: () => scansBegun,
+    async observeAfter(began) {
+      const scan = begin();
+      const outcome = await scan.outcome;
+      if (!outcome.engines || !outcome.observedAt) {
+        return {
+          status: 'unobserved',
+          reason: outcome.aborted ? 'timed_out' : 'failed',
+        };
+      }
+      if (outcome.aborted) return { status: 'unobserved', reason: 'timed_out' };
+      // A scan already running when the caller asked began before its change.
+      if (scan.seq <= began) {
+        return { status: 'unobserved', reason: 'earlier_scan' };
+      }
+      return {
+        status: 'observed',
+        observedAt: outcome.observedAt,
+        engines: outcome.engines,
+      };
     },
     read(): {
       snapshot: StatusDiscoverySnapshot;
@@ -1012,7 +1089,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         : Date.now() >= freshUntil
           ? 'stale'
           : 'ready';
-      if (state !== 'ready' && Date.now() >= retryAt) void refresh();
+      if (state !== 'ready' && Date.now() >= retryAt) void begin();
       return {
         snapshot: snapshot ?? PENDING_DISCOVERY_SNAPSHOT,
         state,
@@ -1047,7 +1124,9 @@ function recordOnboardingRecommendation(input: {
 
 export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   const app = new Hono();
-  const discoveryCache = createStatusDiscoveryCache(deps);
+  // One discovery per host: the registry re-check observes through the same
+  // one, so the two never scan at once.
+  const discoveryCache = deps.discovery ?? createStatusDiscoveryCache(deps);
   app.get('/boot-history', async (c) =>
     c.json(
       (await deps.getBootHistory?.()) ?? {
@@ -1216,9 +1295,7 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
           snapshot: PENDING_DISCOVERY_SNAPSHOT,
           state: 'ready' as const,
         }
-      : c.req.query('fresh') === '1'
-        ? await discoveryCache.readFresh()
-        : discoveryCache.read();
+      : discoveryCache.read();
     const {
       credentialsFound,
       cliPresence,

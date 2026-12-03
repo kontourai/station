@@ -98,14 +98,6 @@ export async function verifyBedrockConnection(
 export async function requestSystemStatus(
   apiBaseOverride?: string,
   callerSignal?: AbortSignal,
-  options?: {
-    /**
-     * Wait for a discovery that begins after this request, instead of reading
-     * the last one the host kept (up to a minute old). For a caller that has
-     * just changed what discovery would find.
-     */
-    fresh?: boolean;
-  },
 ): Promise<SystemStatus> {
   const apiBase = await resolveApiBase(apiBaseOverride);
   // Bound the readiness/setup probe so a wedged host cannot hang the gate; the
@@ -120,10 +112,9 @@ export async function requestSystemStatus(
   callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
   if (callerSignal?.aborted) controller.abort();
   try {
-    const response = await authenticatedFetch(
-      `${apiBase}/api/system/status${options?.fresh ? '?fresh=1' : ''}`,
-      { signal: controller.signal },
-    );
+    const response = await authenticatedFetch(`${apiBase}/api/system/status`, {
+      signal: controller.signal,
+    });
     if (!response.ok) {
       // A non-2xx status is what `resolveSystemStatusRefetchInterval` and
       // `shouldRetrySystemStatus` (station#3444) read to stop polling/retrying

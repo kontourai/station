@@ -751,6 +751,61 @@ describe('ACP Routes', () => {
     expect((await json(response)).data).toMatchObject([{ id: 'kiro' }]);
   });
 
+  test('POST /registry/recheck asks the engine discovery to look once, after the PATH is read again, and reports what that look saw or that it saw nothing', async () => {
+    const order: string[] = [];
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockImplementation(async () => {
+      order.push('recapture');
+    });
+    const saw = {
+      status: 'observed' as const,
+      observedAt: '2026-12-03T10:00:00.000Z',
+      engines: [{ engineId: 'codex', detected: true }],
+    };
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => {
+        order.push('mark');
+        return 7;
+      }),
+      observeAfter: vi.fn(async (_began: number) => {
+        order.push('observe');
+        return saw as never;
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    // A scan already running when the PATH was read began before the change, so
+    // the mark is taken after the PATH is read, and the look is asked after it.
+    expect(order).toEqual(['recapture', 'mark', 'observe']);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledWith(7);
+    expect((await json(response)).detection).toEqual(saw);
+
+    engineDiscovery.observeAfter.mockResolvedValueOnce({
+      status: 'unobserved',
+      reason: 'timed_out',
+    } as never);
+    const unobserved = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(unobserved.detection).toEqual({
+      status: 'unobserved',
+      reason: 'timed_out',
+    });
+  });
+
+  test('POST /registry/recheck without an engine discovery answers the list and no detection, so a caller never reads a miss from it', async () => {
+    const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
+    const body = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(body.success).toBe(true);
+    expect('detection' in body).toBe(false);
+  });
+
   test('POST /registry/:id/install refuses an entry that does not launch on this platform, saving nothing', async () => {
     const other = process.platform === 'darwin' ? 'linux' : 'darwin';
     providerEntries = [

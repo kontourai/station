@@ -608,22 +608,36 @@ export function useForceRefetchSystemStatus(apiBase: string) {
 }
 
 /**
- * Reads `/api/system/status` for `apiBase` from a discovery that begins after
- * the call, and puts the answer where `useSystemStatusForApiBaseQuery` readers
- * see it. The host keeps its last discovery for up to a minute, so a plain
- * refetch right after something changed what is installed (an installer ran,
- * the shell PATH was captured again) can answer from before the change. Rejects
- * when the read fails; the query keeps what it had.
+ * Puts the engines one registry re-check observed where
+ * `useSystemStatusForApiBaseQuery` readers see them: each observed engine
+ * replaces its row in the cached status, and every other row stays. The host
+ * keeps its last discovery for up to a minute, so a plain status read right after
+ * something changed what is installed can answer from before the change; the
+ * re-check's own observation is the evidence made after it.
  */
-export function useFreshSystemStatus(apiBase: string) {
+export function useApplyEngineObservation(apiBase: string) {
   const queryClient = useQueryClient();
-  return useCallback(async () => {
-    const status = await requestSystemStatus(apiBase, undefined, {
-      fresh: true,
-    });
-    queryClient.setQueryData(['system-status', apiBase], status);
-    return status;
-  }, [queryClient, apiBase]);
+  return useCallback(
+    (engines: readonly ExternalEngineReadinessProjection[]) => {
+      queryClient.setQueryData<SystemStatus>(
+        ['system-status', apiBase],
+        (status) => {
+          if (!status) return status;
+          const observed = new Set(engines.map((engine) => engine.engineId));
+          return {
+            ...status,
+            externalEngines: [
+              ...(status.externalEngines ?? []).filter(
+                (engine) => !observed.has(engine.engineId),
+              ),
+              ...engines,
+            ],
+          };
+        },
+      );
+    },
+    [queryClient, apiBase],
+  );
 }
 
 const MONITORING_STATS_POLL_MS = 5_000;

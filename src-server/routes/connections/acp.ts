@@ -76,6 +76,7 @@ import {
   captureConfigurationMutation,
   configurationMutationResponse,
 } from '../system/configuration-activation.js';
+import type { StatusDiscovery } from '../system/system-status-routes.js';
 import {
   changesAny,
   refuseUngrantedCommandChoice,
@@ -634,6 +635,11 @@ export function createACPRoutes(
     /** Absent when this Station does not read the public agent registry. */
     publicAgentRegistry?: PublicAgentRegistrySource;
     personalHost?: boolean;
+    /**
+     * The host's engine discovery, which the re-check asks to look once. Absent,
+     * the re-check answers the registry list only and says nothing of detection.
+     */
+    engineDiscovery?: Pick<StatusDiscovery, 'scansBegun' | 'observeAfter'>;
   } = {},
 ) {
   const app = new Hono();
@@ -813,15 +819,32 @@ export function createACPRoutes(
 
   // "Check again" after an install: re-read the login-shell PATH so a bin
   // directory the installer added to the shell rc since Station started is
-  // searched, then list again. A POST at the operate tier because it runs the
-  // host user's shell (rate-limited and bounded); the GET above never does.
+  // searched, then list again, and look for the engines once. A POST at the
+  // operate tier because it runs the host user's shell and the engines' own
+  // detection (rate-limited and bounded); the GET above never does.
+  //
+  // `detection` is what that one look saw, with the time it was made, or says
+  // it could not be made (the look ran out of time, failed, or was already
+  // running before this check began). A caller never reads "not installed" from
+  // a reply that carries no observation.
   app.post('/registry/recheck', async (c) => {
     await recaptureLoginShellPath();
+    // Taken after the PATH is read again: a scan that began earlier looked
+    // before the change this check is about.
+    const began = options.engineDiscovery?.scansBegun();
     const entries = getRegistryEntries(
       await installedACPConnections(ctx.configLoader),
       publicRegistry,
     );
-    return c.json({ success: true, data: entries });
+    const detection =
+      began === undefined
+        ? undefined
+        : await options.engineDiscovery?.observeAfter(began);
+    return c.json({
+      success: true,
+      data: entries,
+      ...(detection ? { detection } : {}),
+    });
   });
 
   app.post('/registry/:id/install', async (c) => {

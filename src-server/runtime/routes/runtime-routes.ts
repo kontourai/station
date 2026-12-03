@@ -1252,6 +1252,7 @@ import {
 import {
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
+  runtimeStatusDiscovery,
 } from './runtime-route-support.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -8987,6 +8988,8 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
       ),
       personalHost: isPersonalHost,
+      // The re-check looks through the same discovery the status route reads.
+      engineDiscovery: runtimeStatusDiscovery(context),
     }),
   );
   // Sign-in terminals are server-owned TerminalSessions launches.

@@ -18,9 +18,15 @@ import type { RuntimeResourcePostureProbe } from '../../services/infra/resource-
 import type { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import type { BootHistoryRecord } from './boot-history.js';
+import type { StatusDiscovery } from './system-status-routes.js';
 import type { WorkloadRouteDeps } from './workload-routes.js';
 
 export interface SystemStatusDeps {
+  /**
+   * The host's one engine discovery, shared with the routes that ask it to look
+   * again. Absent, the status routes keep their own.
+   */
+  discovery?: StatusDiscovery;
   /** Workload budget routes; absent leaves them unmounted (404). */
   workload?: WorkloadRouteDeps;
   /**
