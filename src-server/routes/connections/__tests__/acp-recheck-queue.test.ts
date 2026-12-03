@@ -1,9 +1,15 @@
 // @vitest-environment node
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { loadACPConfigFile } from '../../../domain/config-loader-storage.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+
+const temp = trackTempDirs();
 
 /**
  * The re-check's queue, through the real route: every PATH read is counted at
@@ -25,7 +31,7 @@ const { createACPRoutes } = await import('../acp.js');
 
 const BUDGET_MS = 300;
 
-function recheckApp(loadACPConfig: () => Promise<{ connections: never[] }>) {
+function recheckApp(loadACPConfig: () => Promise<{ connections: unknown[] }>) {
   const looks = { count: 0 };
   const engineDiscovery = {
     scansBegun: () => looks.count,
@@ -59,13 +65,15 @@ function recheckApp(loadACPConfig: () => Promise<{ connections: never[] }>) {
   };
 }
 
-const stalled = () => new Promise<never>(() => {});
-
 describe('POST /registry/recheck queue', () => {
   test('a stalled configuration read does not hold the queue: a later check answers unobserved/timed_out within the budget, and one after the stall is released looks again', async () => {
     let stall = true;
+    let release: () => void = () => {};
+    const held = new Promise<{ connections: never[] }>((resolve) => {
+      release = () => resolve({ connections: [] });
+    });
     const { check, engineDiscovery } = recheckApp(() =>
-      stall ? stalled() : Promise.resolve({ connections: [] }),
+      stall ? held : Promise.resolve({ connections: [] }),
     );
     const began = Date.now();
     const first = check();
@@ -85,9 +93,65 @@ describe('POST /registry/recheck queue', () => {
     expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
 
     stall = false;
-    const afterwards = await check();
+    release();
+    const afterwards = await vi.waitFor(async () => {
+      const reply = await check();
+      expect(reply.detection).toMatchObject({ status: 'observed' });
+      return reply;
+    });
     expect(afterwards.detection).toMatchObject({ status: 'observed' });
     expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  test('five retries against a held configuration read leave one read pending, and once it is released a fresh check looks', async () => {
+    let started = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holding = true;
+    const { check, engineDiscovery } = recheckApp(async () => {
+      started += 1;
+      if (holding) await held;
+      return { connections: [] };
+    });
+    for (let retry = 1; retry <= 5; retry += 1) {
+      const reply = await check();
+      expect(reply.data).toEqual([]);
+      expect(reply.detection).toEqual({
+        status: 'unobserved',
+        reason: 'timed_out',
+      });
+    }
+    // Every retry waited on the same read; none started another.
+    expect(started).toBe(1);
+    expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
+
+    holding = false;
+    release();
+    await vi.waitFor(async () => {
+      const after = await check();
+      expect(after.detection).toMatchObject({ status: 'observed' });
+    });
+    // The released read was replaced by a read of its own, not reused.
+    expect(started).toBe(2);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  test('a configuration that cannot be read answers unobserved/failed at once, not timed_out, with the same 200 reply and an empty list', async () => {
+    const dir = temp('recheck-bad-config-');
+    mkdirSync(join(dir, 'config'), { recursive: true });
+    writeFileSync(join(dir, 'config', 'acp.json'), '{ "connections": [');
+    const { check, engineDiscovery } = recheckApp(() => loadACPConfigFile(dir));
+    const began = Date.now();
+    const reply = await check();
+    expect(Date.now() - began).toBeLessThan(BUDGET_MS);
+    expect(reply).toEqual({
+      success: true,
+      data: [],
+      detection: { status: 'unobserved', reason: 'failed' },
+    });
+    expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
   });
 
   test('a request cancelled while it is still queued never reads the PATH or looks', async () => {

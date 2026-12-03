@@ -236,5 +236,51 @@ describe.skipIf(!windows)(
         restore();
       }
     });
+
+    test('a Path that reads but names no directory is unobserved/failed, never a miss: blank values on both keys, or a blank machine Path, fail; a blank user Path beside a populated machine Path is a real read', async () => {
+      const machineDir = temp('recheck-blank-machine-');
+      const userDir = temp('recheck-blank-user-');
+      writeFileSync(
+        join(machineDir, 'recheck-blank-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      writeFileSync(
+        join(userDir, 'recheck-blank-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      const printed = (dir: string) =>
+        `\r\nHKEY\r\n    Path    REG_EXPAND_SZ    ${dir}\r\n`;
+      let machine = '';
+      let user = '';
+      const restore = setRegistryQueryForTest(async (key) =>
+        key.startsWith('HKLM') ? machine : user,
+      );
+      try {
+        const check = recheckApp('recheck-blank-fixture');
+        const failed = { status: 'unobserved', reason: 'failed' };
+
+        for (const blank of ['', ' ', ';', ' ; ;']) {
+          machine = printed(blank);
+          user = printed(blank);
+          expect((await check()).detection).toEqual(failed);
+        }
+
+        // A blank machine Path is a failed read even when the user Path reads.
+        machine = printed('');
+        user = printed(userDir);
+        expect((await check()).detection).toEqual(failed);
+
+        // A blank user Path beside a populated machine Path is a real read.
+        machine = printed(machineDir);
+        user = printed('');
+        const reply = await check();
+        expect(reply.detection.status).toBe('observed');
+        expect(reply.detection.engines).toEqual([
+          { engineId: 'fixture', detected: true },
+        ]);
+      } finally {
+        restore();
+      }
+    });
   },
 );

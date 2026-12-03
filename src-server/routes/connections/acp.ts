@@ -853,6 +853,23 @@ export function createACPRoutes(
     data: [] as ACPConnectionRegistryEntry[],
     detection: { status: 'unobserved' as const, reason },
   });
+  // The saved configuration is read by at most one check at a time: a check
+  // that arrives while the read is pending joins it (it is a read of the same
+  // files) instead of starting another, so a stalled disk cannot gather one
+  // pending read per retry. A check whose deadline passes stops waiting on the
+  // read; the read itself is the one in flight until it settles.
+  let installedRead: Promise<ACPConnectionConfig[]> | undefined;
+  const readInstalledOnce = () => {
+    if (!installedRead) {
+      const read = installedACPConnections(ctx.configLoader);
+      const settled = () => {
+        if (installedRead === read) installedRead = undefined;
+      };
+      read.then(settled, settled);
+      installedRead = read;
+    }
+    return installedRead;
+  };
   let recheckTurn: Promise<void> = Promise.resolve();
   app.post('/registry/recheck', async (c) => {
     const gone = c.req.raw.signal;
@@ -873,7 +890,12 @@ export function createACPRoutes(
           AbortSignal.any([gone, waited.signal]),
         );
       } catch {
-        return c.json(recheckUnobserved(gone.aborted ? 'failed' : 'timed_out'));
+        // Only the timer firing is a deadline; a caller who left is `failed`.
+        return c.json(
+          recheckUnobserved(
+            !gone.aborted && waited.signal.aborted ? 'timed_out' : 'failed',
+          ),
+        );
       } finally {
         clearTimeout(waitTimer);
       }
@@ -892,7 +914,13 @@ export function createACPRoutes(
           await raceWithSignal(recheckRegistry(stop, beginLook), stop),
         );
       } catch {
-        return c.json(recheckUnobserved(gone.aborted ? 'failed' : 'timed_out'));
+        // `timed_out` only when the deadline timer fired. Work that rejected
+        // (an unreadable or malformed configuration) failed, and says so.
+        return c.json(
+          recheckUnobserved(
+            !gone.aborted && ran.signal.aborted ? 'timed_out' : 'failed',
+          ),
+        );
       } finally {
         clearTimeout(runTimer);
         // The work left behind sees this and stops before its next step.
@@ -915,7 +943,7 @@ export function createACPRoutes(
     // before the change this check is about.
     const began = options.engineDiscovery?.scansBegun();
     const entries = getRegistryEntries(
-      await installedACPConnections(ctx.configLoader),
+      await raceWithSignal(readInstalledOnce(), signal),
       publicRegistry,
     );
     // The check has given up (its deadline passed or its caller left) while a

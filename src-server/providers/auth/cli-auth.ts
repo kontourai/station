@@ -284,7 +284,11 @@ function recaptureFreshPath(
         ? // A miss is certified from this read, so it must be the whole Path.
           await persistedPathReader({ complete: true })
         : await resolveLoginShellPath();
-      if (!resolved) return false;
+      // A read that names no directory (blank, or only separators) is not a
+      // PATH Station could search, so a miss certified from it would be false.
+      if (!hasUsablePathDirectory(resolved, isWindows() ? ';' : ':')) {
+        return false;
+      }
       lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
       cachedLoginPathValue = resolved;
       return true;
@@ -294,6 +298,15 @@ function recaptureFreshPath(
   });
   freshReads = read;
   return read;
+}
+
+function hasUsablePathDirectory(
+  value: string | null | undefined,
+  separator: ';' | ':',
+): boolean {
+  return (value ?? '')
+    .split(separator)
+    .some((directory) => directory.trim() !== '');
 }
 
 // Windows fixes a process's PATH when it starts, so a program installed after
@@ -359,9 +372,18 @@ async function readWindowsPersistedPath(
   for (const { key, user } of REGISTRY_PATH_KEYS) {
     try {
       const stdout = await registryQuery(key);
-      const match = /^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im.exec(stdout);
-      if (match) parts.push(match[1].trim());
-      else complete = false;
+      // Blanks stay on their own line: a Path value with nothing after the
+      // type must not read the next line as its value.
+      const match =
+        /^[ \t]*Path[ \t]+REG_(?:EXPAND_)?SZ(?:[ \t]+(.*))?$/im.exec(stdout);
+      if (match) {
+        const value = (match[1] ?? '').trim();
+        const usable = hasUsablePathDirectory(value, ';');
+        if (usable) parts.push(value);
+        // A machine Path that names no directory is a failed read, never an
+        // empty one; a user Path may be blank while the machine Path speaks.
+        if (!user && !usable) complete = false;
+      } else complete = false;
     } catch (error) {
       if (!(user && registryValueIsAbsent(error))) complete = false;
     }
