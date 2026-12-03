@@ -514,7 +514,9 @@ test.describe('Agents pane child work (#2459)', () => {
       });
       await expect(
         crowded.getByRole('button', {
-          name: 'Open Inventory event-row readers for retention and replay',
+          // The row's name is every word it shows, led by its verb and the
+          // agent's mark, so match the verb and the title.
+          name: /^Open .*Inventory event-row readers for retention and replay/,
         }),
       ).toBeVisible();
       await expect(

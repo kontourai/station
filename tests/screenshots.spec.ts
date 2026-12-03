@@ -6386,8 +6386,10 @@ function agentsSheetScreens(): Screen[] {
           const stopBox = (await stop.boundingBox())!;
           expect(stopBox.width).toBeGreaterThanOrEqual(40);
           expect(stopBox.height).toBeGreaterThanOrEqual(40);
+          // The row's name is every word it shows, led by its verb and the
+          // agent's mark: "Open <agent> Slice 1.7 … Running 52m".
           const open = list.getByRole('button', {
-            name: 'Open Slice 1.7 Found on Home (implement)',
+            name: /^Open .*Slice 1\.7 Found on Home \(implement\)/,
           });
           const openBox = (await open.boundingBox())!;
           expect(openBox.height).toBeGreaterThanOrEqual(44);
