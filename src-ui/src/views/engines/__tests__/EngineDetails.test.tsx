@@ -100,7 +100,7 @@ describe('EngineDetails', () => {
         acpConnections: () =>
           [{ id: 'kiro', name: 'Kiro', enabled: true }] as never,
         acpStatus: () => ({ connections: [{ id: 'kiro', ...handshake }] }),
-        publicConnection: (runtimeId) => ({
+        publicConnection: (runtimeId: string) => ({
           id: engineConnectionId('kiro'),
           engineId: runtimeId,
         }),
