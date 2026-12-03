@@ -1,0 +1,7 @@
+{
+  "revision": "13078264e592b8249fa5cfced127df3f65746b41",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"connection-service.ts changed the native engine save order (settings before registration); the matrix names no behavior of that save path, so no row is contradicted.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}
