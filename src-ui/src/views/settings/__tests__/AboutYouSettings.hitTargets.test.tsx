@@ -179,19 +179,24 @@ describe.skipIf(!chromiumAvailable)(
         await page.setContent(
           `<style>${css}</style><div id="root">${markup}</div>`,
         );
+        // One tile, drawn chosen and then unchosen. Forced colours repaint
+        // backgrounds and borders, so without its own rule the chosen tile
+        // paints exactly like an unchosen one (computed styles still differ;
+        // only the painted pixels show it).
         const sharing = page.getByTestId('usage-sharing-card-choices');
-        const mark = (checked: boolean) =>
+        const tile = sharing.locator('.choice-tile').first();
+        const choose = (index: number) =>
           sharing
-            .locator(
-              `.choice-tile:has(> input${checked ? ':checked' : ':not(:checked)'})`,
-            )
-            .first()
-            .evaluate(
-              (tile) => getComputedStyle(tile, '::before').backgroundColor,
-            );
-        // Forced colours repaint backgrounds; without its own rule the chosen
-        // dot paints the same as an unchosen ring.
-        expect(await mark(true)).not.toBe(await mark(false));
+            .locator('.choice-tile > input')
+            .nth(index)
+            .evaluate((input) => {
+              (input as HTMLInputElement).checked = true;
+            });
+        await choose(0);
+        const chosen = await tile.screenshot({ animations: 'disabled' });
+        await choose(1);
+        const unchosen = await tile.screenshot({ animations: 'disabled' });
+        expect(chosen.equals(unchosen)).toBe(false);
       } finally {
         await context.close();
       }
