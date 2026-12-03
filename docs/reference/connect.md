@@ -1229,7 +1229,13 @@ it for extension management on the current Station.
 
 `ConnectionManagerPage` renders the same panels in a page's own column (no
 overlay, focus trap or title bar) for the Station page's Stations you can open:
-the list, then the inline Open another Station form. Its `onOpenStep(panel)`
+the list, then the inline Open another Station form. Each saved Station is
+checked when the page opens, and a row that is not the current one shows a visible
+**Switch** (it answered) or **Retry** (it did not). The form offers two choices,
+**Use it from this device** (today's add-and-request flow) and, only when the
+host passes `peerSetup`, **Let this Station send work to it**: that one hands the
+address and both choices to `peerSetup.onSetUp`, and the host opens its own
+consent step. Its `onOpenStep(panel)`
 hands the steps that need the dialog's approval hand-off (a code, a QR scan, an
 access request, nearby discovery, pairing a device) to the dialog, and
 `connectionLabel(connection)` lets the host name an entry by the Station's own
