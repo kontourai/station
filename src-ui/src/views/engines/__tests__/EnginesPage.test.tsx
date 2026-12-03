@@ -309,6 +309,30 @@ describe('EnginesPage', () => {
     expect(screen.queryByText('New chats start on the default.')).toBeNull();
   });
 
+  test('when policy alone keeps every engine off, the empty state does not offer to turn one on', () => {
+    // The machine's policy refuses the engine: its switch reads off, and no
+    // switch brings it back.
+    state.engines = [{ ...CLAUDE, enabled: false, status: 'disabled' }];
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).queryByText('Every engine is off')).toBeNull();
+    expect(within(running).queryByText(/Turn an engine on/)).toBeNull();
+    expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+  });
+
+  test('an engine turned off still offers turning one on while another is refused by policy', () => {
+    state.engines = [
+      { ...CLAUDE, enabled: false, status: 'disabled' },
+      { ...engine('codex', 'Codex'), enabled: false, status: 'disabled' },
+    ];
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    expect(
+      within(group('What can run now')).getByText('Every engine is off'),
+    ).toBeTruthy();
+  });
+
   test('nothing can run for a reason other than every engine being off: the sign-in suggestion, under the same heading', () => {
     state.engines = [OPENCODE];
     render(<EnginesPage />);

@@ -310,7 +310,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useAgentConnectionQuery: (id: unknown, config?: { enabled?: boolean }) => {
     connectionReads.push([id, config?.enabled]);
-    return { data: connectionQueryData };
+    // A read the view did not enable returns nothing, as the real query does.
+    return {
+      data: config?.enabled === false ? undefined : connectionQueryData,
+    };
   },
   useSaveAgentConnectionMutation: (options: {
     onError?: (error: Error) => void;
@@ -1665,7 +1668,7 @@ describe('AgentConnectionView', () => {
         state: 'failing',
         engine: { enabled: true, status: 'degraded' },
         shows: ['Retry check'],
-        hides: ['Check again'],
+        hides: ['Check again', 'Check connection'],
       },
     ])(
       'an $state engine offers one check, not two: $shows',
@@ -1685,6 +1688,17 @@ describe('AgentConnectionView', () => {
           expect(screen.queryByRole('button', { name })).toBeNull();
       },
     );
+
+    test('a failing engine page lists only Retry check among its checks, and not the message that Check connection sends', async () => {
+      await open();
+      await screen.findByRole('button', { name: 'Retry check' });
+      const checks = screen
+        .getAllByRole('button')
+        .map((button) => button.textContent ?? '')
+        .filter((label) => /check/i.test(label));
+      expect(checks).toEqual(['Retry check']);
+      expect(screen.queryByText(/Sends one short message/)).toBeNull();
+    });
 
     test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
       await open();
@@ -2001,6 +2015,45 @@ describe('AgentConnectionView', () => {
     expect(
       connectionReads.filter(([id, enabled]) => id === 'lab' && enabled),
     ).toEqual([]);
+  });
+
+  test('opening a row whose engine both inventories name shows the registered engine, not its stale setup page', async () => {
+    const registered = {
+      id: 'lab',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Lab Engine (registered)',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+    // The registered inventory and the unregistered list are read separately:
+    // for a moment each names the engine that just registered.
+    agentConnections = [registered];
+    unregisteredConnections = [{ ...failedAdd, name: 'Lab Engine (stale)' }];
+    connectionQueryData = registered;
+    const { rerender } = await render(
+      <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+    );
+    connectionReads = [];
+
+    // The row link: the canonical engine route for the same id.
+    rerender(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Lab Engine (registered)' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Lab Engine (stale)')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    // The registered record was read for it.
+    expect(
+      connectionReads.some(([id, enabled]) => id === 'lab' && enabled),
+    ).toBe(true);
   });
 
   test('a successful repair keeps its Ready result until Done despite runtime registration', async () => {

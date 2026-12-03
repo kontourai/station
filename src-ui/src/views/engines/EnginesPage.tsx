@@ -418,7 +418,10 @@ export function EnginesPage() {
       </div>
     );
 
-  const everyOff = everyAddedEngineOff(connections.data ?? []);
+  const everyOff = everyAddedEngineOff(
+    connections.data ?? [],
+    (connection) => managedStateFor(connection)?.disallowed === true,
+  );
   return (
     <div className="engines-page">
       {ENGINE_GROUP_ORDER.map((group) => {

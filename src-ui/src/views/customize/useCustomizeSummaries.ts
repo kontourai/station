@@ -131,10 +131,20 @@ function engineSummary(states: EngineStates | null, count: number): string {
   return 'No engine is signed in';
 }
 
-/** Every added engine is turned off, so turning one on is the way forward. */
+/**
+ * Every added engine is off and one of them was turned off, so turning one on
+ * is the way forward. Engines the machine's policy refuses do not count.
+ */
 export function useEveryEngineOff(): boolean {
   const { data } = useEngineConnectionsQuery();
-  return Boolean(data && everyAddedEngineOff(data));
+  const managedStateFor = useManagedEngineStateFor();
+  return Boolean(
+    data &&
+      everyAddedEngineOff(
+        data,
+        (engine) => managedStateFor(engine)?.disallowed === true,
+      ),
+  );
 }
 
 /** The engines whose sign-in Station verified; the ready banner names them. */

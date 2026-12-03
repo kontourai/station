@@ -215,11 +215,23 @@ export function AgentConnectionView({
   const selectedEngineConnectionId = !isAddRoute
     ? engineConnectionId(selectedRuntimeId)
     : undefined;
-  // A saved engine that never connected has no runtime record to read (its
-  // read is a 404): it is shown from the not-connected list instead.
-  const selectedNeverConnected = notConnected.some(
-    (engine) => engine.connection.id === selectedEngineConnectionId,
+  // The two inventories are read separately, so for a moment both can name
+  // an engine that has just registered. The registered record is the engine's:
+  // it is read, and wins, whenever the registered inventory has the engine.
+  const registeredInInventory = runtimes.some(
+    (engine) =>
+      engine.id === selectedEngineConnectionId &&
+      engine.setup?.state !== 'available',
   );
+  // A saved engine that never connected has no runtime record to read (its
+  // read is a 404): it is shown from the not-connected list instead, and only
+  // once the registered inventory has settled without it.
+  const selectedNeverConnected =
+    !isLoading &&
+    !registeredInInventory &&
+    notConnected.some(
+      (engine) => engine.connection.id === selectedEngineConnectionId,
+    );
   const { data: runtime, isLoading: runtimeLoading } = useAgentConnectionQuery(
     selectedEngineConnectionId,
     {
@@ -458,9 +470,11 @@ export function AgentConnectionView({
   const selectedNotConnected =
     repair && repair.engine.connection.id === selectedRuntimeId
       ? repair.engine
-      : notConnected.find(
-          ({ connection }) => connection.id === selectedRuntimeId,
-        );
+      : selectedNeverConnected
+        ? notConnected.find(
+            ({ connection }) => connection.id === selectedRuntimeId,
+          )
+        : undefined;
 
   function setField<K extends keyof ConnectionConfig>(
     key: K,
@@ -1132,8 +1146,10 @@ export function AgentConnectionView({
                     : 'Save'}
                 </button>
                 {/* An engine that is off is checked only by the sign-in panel's
-                    Check again: a connection check would start it. */}
-                {engineOn && (
+                    Check again: a connection check would start it. A failing
+                    saved connection is checked by the header's Retry check,
+                    so it is offered one check, not two. */}
+                {engineOn && !(offersRetryCheck && selectedAcpConnectionId) && (
                   <button
                     type="button"
                     className="editor-btn"
@@ -1157,7 +1173,7 @@ export function AgentConnectionView({
                * region; they update from the refetch. All this needs to say is
                * that the refetch happened.
                */}
-              {engineOn && (
+              {engineOn && !(offersRetryCheck && selectedAcpConnectionId) && (
                 <p className="editor-help">
                   Sends one short message (uses a little model allowance). Save
                   changes first.

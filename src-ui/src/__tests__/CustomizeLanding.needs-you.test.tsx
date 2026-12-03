@@ -50,6 +50,8 @@ const state = vi.hoisted(() => ({
   tools: [] as unknown[] | undefined,
   knowledge: undefined as unknown,
   config: undefined as Record<string, unknown> | undefined,
+  /** The machine's managed policy summary; none unless a test sets one. */
+  managedPolicy: undefined as unknown,
   record: vi.fn(),
   /** Hold the write's success until a test releases it. */
   holdRecord: false,
@@ -155,7 +157,7 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({ connections: [] }),
 }));
 vi.mock('../contexts/ManagedPolicyContext', () => ({
-  useManagedPolicySummary: () => undefined,
+  useManagedPolicySummary: () => state.managedPolicy,
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => state.agents,
@@ -360,6 +362,7 @@ beforeEach(() => {
   state.tools = [];
   state.knowledge = undefined;
   state.config = undefined;
+  state.managedPolicy = undefined;
   state.record.mockReset();
   state.holdRecord = false;
   state.releaseRecord = null;
@@ -1080,6 +1083,34 @@ describe('every engine turned off', () => {
     expect(
       screen.getByText(
         "Turn an engine on, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test('when policy alone keeps every engine off, the callout does not offer to turn one on', () => {
+    // The machine's policy allows only an engine that is not added: the added
+    // engine reads off, and no switch brings it back.
+    state.managedPolicy = {
+      organization: 'Example Org',
+      supportUrl: null,
+      engines: { allowed: ['opencode'], acpRegistryAgents: true, pinned: [] },
+    };
+    // The inspector always names the engine, which is how policy is matched.
+    state.engines = [
+      {
+        ...off('claude', 'Claude Code'),
+        config: { engineId: 'claude' },
+      },
+    ];
+    state.agents = [engineAgent('claude', 'Claude Code')];
+    render(<CustomizeLanding />);
+    const banner = screen.getByRole('region', {
+      name: 'Nothing can start a chat yet.',
+    });
+    expect(within(banner).queryByText(/Turn an engine on/)).toBeNull();
+    expect(
+      within(banner).getByText(
+        "Sign in to an engine, or add a provider so Station's own engine can run.",
       ),
     ).toBeTruthy();
   });
