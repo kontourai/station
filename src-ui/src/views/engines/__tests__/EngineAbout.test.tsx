@@ -64,6 +64,7 @@ describe('EngineAbout', () => {
         /Tool calls can require your approval|Station approves or blocks/,
       ),
     ).toBeTruthy();
+    expect(screen.getByText(/2 safety notes/)).toBeTruthy();
     const recovery = screen.getByText(
       'Recovery after a restart, and other details',
     );

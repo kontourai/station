@@ -25,11 +25,17 @@ export function EngineAbout({
   const matrix = resolveEngineCapabilityMatrix(connection.id, connection);
   const features = deriveFeatures(matrix);
   const have = features.filter((feature) => feature.supported).length;
+  // Two notes: what Station gates, and who owns the tools and whether Station
+  // can switch them off (one sentence pair, since they are one fact).
   const notes = [
     deriveGatingSummary(matrix),
-    deriveToolsOwnership(matrix, connection.name),
-    deriveToolControlSummary(matrix),
-  ].filter((note): note is string => note !== null);
+    [
+      deriveToolsOwnership(matrix, connection.name),
+      deriveToolControlSummary(matrix),
+    ]
+      .filter((sentence): sentence is string => sentence !== null)
+      .join(' '),
+  ];
   return (
     <details className="engine-about">
       <summary>
