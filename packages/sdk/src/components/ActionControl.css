@@ -17,7 +17,8 @@
   line-height: 1.25;
   text-align: center;
   cursor: pointer;
-  /* Colour only: a button never lifts or scales. */
+  /* Colour only: a button never lifts. The primary action keeps its press
+     (below). */
   transition:
     background-color var(--motion-base, 0.2s) var(--ease-standard, ease),
     border-color var(--motion-base, 0.2s) var(--ease-standard, ease),
@@ -44,6 +45,18 @@
   background: var(--st-accent, var(--k-action));
   color: var(--st-on-accent, var(--k-action-contrast));
   border-color: transparent;
+  /* The press (station#753): it goes down instantly and comes back at the
+     fast token, so releasing is never slower than pressing. */
+  transition:
+    background-color var(--motion-base, 0.2s) var(--ease-standard, ease),
+    border-color var(--motion-base, 0.2s) var(--ease-standard, ease),
+    color var(--motion-base, 0.2s) var(--ease-standard, ease),
+    transform var(--motion-fast, 0.15s) var(--ease-standard, ease);
+}
+
+.button--primary:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform var(--motion-instant, 0ms) var(--ease-standard, ease);
 }
 
 .button--primary:hover:not(:disabled) {
@@ -121,7 +134,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .button {
+  .button,
+  .button--primary {
     transition-duration: 0.01ms;
   }
   .button__spinner {
