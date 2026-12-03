@@ -6,18 +6,26 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Profiler } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { navigate, setActiveChat, setDockState } = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  setActiveChat: vi.fn(),
-  setDockState: vi.fn(),
-}));
+const { navigate, setActiveChat, setDockState, agentsMock, createChatSession } =
+  vi.hoisted(() => ({
+    createChatSession: vi.fn(() => 'new-session'),
+    navigate: vi.fn(),
+    setActiveChat: vi.fn(),
+    setDockState: vi.fn(),
+    agentsMock: {
+      list: [{ slug: 'station', name: 'Station' }] as {
+        slug: string;
+        name: string;
+      }[],
+    },
+  }));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: [] }),
 }));
 vi.mock('../contexts/ModelsContext', () => ({ useModels: () => [] }));
 vi.mock('../contexts/AgentsContext', () => ({
-  useAgents: () => [{ slug: 'station', name: 'Station' }],
+  useAgents: () => agentsMock.list,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
@@ -28,7 +36,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   }),
 }));
 vi.mock('../hooks/useActiveChatSessions', () => ({
-  useCreateChatSession: () => vi.fn(() => 'new-session'),
+  useCreateChatSession: () => createChatSession,
 }));
 vi.mock('../hooks/useSlashCommands', () => ({
   useSlashCommands: () => ({
@@ -79,6 +87,9 @@ import { CommandsView } from '../views/CommandsView';
 describe('CommandsView', () => {
   beforeEach(() => {
     navigate.mockReset();
+    setActiveChat.mockReset();
+    createChatSession.mockClear();
+    agentsMock.list = [{ slug: 'station', name: 'Station' }];
     for (const key of Object.keys(activeChatsStore.getSnapshot()))
       activeChatsStore.removeChat(key);
     activeChatsStore.initChat('session-1', {
@@ -158,6 +169,46 @@ describe('CommandsView', () => {
 
     const buttons = screen.getAllByRole('button', { name: 'Use in chat' });
     expect((buttons[3] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // One decision per row: its status, its Use in chat and whether that is
+  // enabled all follow from "is the command available AND is there a chat to
+  // use it in", so a row never reads Available beside a dead button.
+  describe('with no open chat', () => {
+    beforeEach(() => activeChatsStore.removeChat('session-1'));
+
+    test('and no agent, an available command says what it needs and is not offered', () => {
+      agentsMock.list = [];
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+
+      expect(screen.queryByText('Available')).toBeNull();
+      expect(screen.getAllByText('Needs an agent')).toHaveLength(2);
+      for (const button of screen.getAllByRole('button', {
+        name: 'Use in chat',
+      }))
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    test('and an agent, an available command is offered and starts a new chat', () => {
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+
+      expect(screen.getAllByText('Available')).toHaveLength(2);
+      const buttons = screen.getAllByRole('button', { name: 'Use in chat' });
+      expect((buttons[0] as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(buttons[0]);
+
+      // No chat is open, so a new one starts on the default agent.
+      expect(createChatSession).toHaveBeenCalledWith('station', 'Station');
+      expect(setActiveChat).toHaveBeenCalledWith('new-session');
+    });
   });
 
   // The catalogue stays its own tab rather than folding into a Skills filter:

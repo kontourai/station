@@ -64,13 +64,18 @@ export function CommandsView() {
     models,
   );
 
+  // The chat a command is used in: the open one, else a new one on the default
+  // Agent. One answer, read by each row's status, its Use in chat and whether
+  // that is enabled, so a row never says Available beside a dead button.
+  const fallbackAgent =
+    agents.find((agent) => agent.slug === 'station') ?? agents[0];
+  const hasChatTarget = activeSessionId !== null || fallbackAgent !== undefined;
+
   function stageInChat(command: string) {
     let sessionId = activeSessionId;
     if (!sessionId) {
-      const defaultAgent =
-        agents.find((agent) => agent.slug === 'station') ?? agents[0];
-      if (!defaultAgent) return;
-      sessionId = createChatSession(defaultAgent.slug, defaultAgent.name);
+      if (!fallbackAgent) return;
+      sessionId = createChatSession(fallbackAgent.slug, fallbackAgent.name);
     }
     activeChatsStore.updateChat(sessionId, { input: `${command} ` });
     navigation.setActiveChat(sessionId);
@@ -104,57 +109,60 @@ export function CommandsView() {
         </Button>
       </div>
       <div className="commands-view__list">
-        {catalog.map((command) => (
-          // Availability is part of the key: a clash loser and its winner
-          // share the word (that IS the clash) but not the row.
-          <PageRow
-            key={`${command.source}-${command.cmd}-${command.availability.available}`}
-            label={
-              <code>
-                {command.cmd}
-                {command.aliases?.length
-                  ? ` (${command.aliases.join(', ')})`
-                  : ''}
-              </code>
-            }
-            description={command.description}
-            status={
-              <div className="commands-view__status">
-                <span className="commands-view__source">
-                  {SOURCE_LABEL[command.source ?? 'builtin']}
-                </span>
-                <span
-                  className={
-                    command.availability.available
-                      ? 'commands-view__available'
-                      : 'commands-view__unavailable'
-                  }
+        {catalog.map((command) => {
+          const usable = command.availability.available && hasChatTarget;
+          return (
+            // Availability is part of the key: a clash loser and its winner
+            // share the word (that IS the clash) but not the row.
+            <PageRow
+              key={`${command.source}-${command.cmd}-${command.availability.available}`}
+              label={
+                <code>
+                  {command.cmd}
+                  {command.aliases?.length
+                    ? ` (${command.aliases.join(', ')})`
+                    : ''}
+                </code>
+              }
+              description={command.description}
+              status={
+                <div className="commands-view__status">
+                  <span className="commands-view__source">
+                    {SOURCE_LABEL[command.source ?? 'builtin']}
+                  </span>
+                  <span
+                    className={
+                      usable
+                        ? 'commands-view__available'
+                        : 'commands-view__unavailable'
+                    }
+                  >
+                    {!command.availability.available
+                      ? activeChat
+                        ? command.availability.reason
+                        : command.availability.reason.replace(
+                            'Requires ',
+                            'Available when the session engine provides ',
+                          )
+                      : hasChatTarget
+                        ? 'Available'
+                        : 'Needs an agent'}
+                  </span>
+                </div>
+              }
+              control={
+                <button
+                  type="button"
+                  className="editor-btn"
+                  disabled={!usable}
+                  onClick={() => stageInChat(command.cmd)}
                 >
-                  {command.availability.available
-                    ? 'Available'
-                    : activeChat
-                      ? command.availability.reason
-                      : command.availability.reason.replace(
-                          'Requires ',
-                          'Available when the session engine provides ',
-                        )}
-                </span>
-              </div>
-            }
-            control={
-              <button
-                type="button"
-                className="editor-btn"
-                disabled={
-                  !command.availability.available || agents.length === 0
-                }
-                onClick={() => stageInChat(command.cmd)}
-              >
-                Use in chat
-              </button>
-            }
-          />
-        ))}
+                  Use in chat
+                </button>
+              }
+            />
+          );
+        })}
       </div>
     </div>
   );
