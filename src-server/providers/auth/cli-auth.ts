@@ -214,8 +214,19 @@ let recapturePromise: Promise<void> | null = null;
 //
 // `now` is a test seam for the clock the rate limit compares against; it
 // defaults to the time after any startup capture has settled.
-export function recaptureLoginShellPath(now?: number): Promise<void> {
+//
+// `fresh` is for the one caller whose answer is a "not installed" read taken
+// against the PATH it just captured (the registry re-check): it reads the PATH
+// again whatever the last capture's age, after any capture already running has
+// finished (that one may have begun before the change), and callers asking for
+// a fresh read at the same time share one. Without it the minimum interval
+// holds.
+export function recaptureLoginShellPath(
+  now?: number,
+  options: { fresh?: boolean } = {},
+): Promise<void> {
   if (isLoginPathResolveDisabled()) return Promise.resolve();
+  if (options.fresh) return recaptureFreshPath(now);
   if (isWindows()) return recaptureWindowsPersistedPath(now);
   // Claimed synchronously, before any await, so every caller that arrives
   // while one is pending (including during the startup capture) joins it.
@@ -232,6 +243,25 @@ export function recaptureLoginShellPath(now?: number): Promise<void> {
     recapturePromise = null;
   });
   return recapturePromise;
+}
+
+let freshRecapturePromise: Promise<void> | null = null;
+
+function recaptureFreshPath(now?: number): Promise<void> {
+  if (freshRecapturePromise) return freshRecapturePromise;
+  const earlier = recapturePromise;
+  freshRecapturePromise = (async () => {
+    await earlier;
+    if (!isWindows()) await ensureLoginPathResolutionStarted();
+    const resolved = isWindows()
+      ? await persistedPathReader()
+      : await resolveLoginShellPath();
+    lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
+    if (resolved) cachedLoginPathValue = resolved;
+  })().finally(() => {
+    freshRecapturePromise = null;
+  });
+  return freshRecapturePromise;
 }
 
 // Windows fixes a process's PATH when it starts, so a program installed after

@@ -780,6 +780,10 @@ describe('ACP Routes', () => {
     // A scan already running when the PATH was read began before the change, so
     // the mark is taken after the PATH is read, and the look is asked after it.
     expect(order).toEqual(['recapture', 'mark', 'observe']);
+    // The PATH is read again every time, never reused from the last ten seconds.
+    expect(recaptureLoginShellPath).toHaveBeenCalledWith(undefined, {
+      fresh: true,
+    });
     expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
     expect(engineDiscovery.observeAfter).toHaveBeenCalledWith(7);
     expect((await json(response)).detection).toEqual(saw);

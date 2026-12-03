@@ -115,6 +115,30 @@ describe.skipIf(process.platform === 'win32')(
       expect(spawns()).toBe(2);
     });
 
+    test('a fresh recapture reads the shell PATH again at once, past the rate limit, and one asked while another runs waits for it', async () => {
+      const cli = await import('../cli-auth.js');
+      await cli.resolveAugmentedPath();
+      expect(spawns()).toBe(1);
+      const binary = installEngineAfterStartup();
+
+      // Inside the interval an ordinary recapture runs no shell.
+      await cli.recaptureLoginShellPath();
+      expect(spawns()).toBe(1);
+      expect(cli.findCliBinary(ENGINE)).toBeNull();
+
+      await cli.recaptureLoginShellPath(undefined, { fresh: true });
+      expect(spawns()).toBe(2);
+      expect(cli.findCliBinary(ENGINE)).toBe(binary);
+
+      // One that begins during an ordinary recapture reads after it finishes.
+      const ordinary = cli.recaptureLoginShellPath(
+        Date.now() + MIN_INTERVAL_MS + 1,
+      );
+      await cli.recaptureLoginShellPath(undefined, { fresh: true });
+      await ordinary;
+      expect(spawns()).toBe(4);
+    });
+
     test('a failed recapture keeps the PATH it already had', async () => {
       const cli = await import('../cli-auth.js');
       const binary = installEngineAfterStartup();

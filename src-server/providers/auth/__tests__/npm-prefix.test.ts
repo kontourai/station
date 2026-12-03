@@ -221,6 +221,41 @@ describe.skipIf(!windows)('Windows folders the install lands in', () => {
       restore();
     }
   });
+
+  test('a fresh re-check reads the persisted Path again at once, so an install a moment ago is found; an ordinary recapture keeps its interval', async () => {
+    const unrelated = temp('windows-persisted-unrelated-');
+    const installed = temp('windows-persisted-installed-');
+    const { recaptureLoginShellPath } = await import('../cli-auth.js');
+    let persisted = unrelated;
+    let reads = 0;
+    const restore = setPersistedPathReaderForTest(async () => {
+      reads += 1;
+      return persisted;
+    });
+    try {
+      // The first look misses: the program is not installed yet.
+      await recaptureLoginShellPath(Date.now() + 60_000, { fresh: true });
+      expect(reads).toBe(1);
+      expect(findCliBinary('fresh-recheck-fixture')).toBeNull();
+
+      // The install lands, and the person checks again straight away.
+      writeFileSync(
+        join(installed, 'fresh-recheck-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      persisted = `${unrelated};${installed}`;
+
+      await recaptureLoginShellPath();
+      expect(reads).toBe(1);
+      expect(findCliBinary('fresh-recheck-fixture')).toBeNull();
+
+      await recaptureLoginShellPath(undefined, { fresh: true });
+      expect(reads).toBe(2);
+      expect(findCliBinary('fresh-recheck-fixture')).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
 });
 
 /**

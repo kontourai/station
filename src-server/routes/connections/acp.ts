@@ -828,7 +828,9 @@ export function createACPRoutes(
   // running before this check began). A caller never reads "not installed" from
   // a reply that carries no observation.
   app.post('/registry/recheck', async (c) => {
-    await recaptureLoginShellPath();
+    // A fresh read each time: the person has just installed, so a PATH read
+    // within the last ten seconds can predate the install.
+    await recaptureLoginShellPath(undefined, { fresh: true });
     // Taken after the PATH is read again: a scan that began earlier looked
     // before the change this check is about.
     const began = options.engineDiscovery?.scansBegun();
