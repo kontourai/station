@@ -245,10 +245,14 @@ export function foundEnginesLede(
     signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
+  const off = rows.filter((row) => row.step === 'off').length;
   // Nothing can run and Station can add something that does: that is the
-  // next step, ahead of how many are waiting for a sign-in.
+  // next step, ahead of how many are waiting for a sign-in. An engine already
+  // added but turned off is the other way to start, so it is said too.
   if (runnable === 0 && addable > 0)
-    return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+    return off > 0
+      ? `${found}. Turn one on or add one to start.`
+      : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${

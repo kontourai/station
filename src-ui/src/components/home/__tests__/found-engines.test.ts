@@ -321,6 +321,25 @@ describe('foundEnginesLede', () => {
     );
   });
 
+  test('with an engine already added but off, and another to add, the lede says to turn one on too', () => {
+    const rows = buildFoundEngines({
+      connections: [
+        connection({
+          id: 'codex',
+          name: 'Codex',
+          enabled: false,
+          status: 'disabled' as never,
+          prerequisites: [prerequisite('codex-cli', 'installed')],
+        }),
+      ],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    expect(rows.map((row) => row.step)).toEqual(['off', 'add']);
+    expect(foundEnginesLede(rows, 'Studio Mac')).toBe(
+      'Station found two coding engines on Studio Mac. Turn one on or add one to start.',
+    );
+  });
+
   test('with nothing able to run and no Add row, the lede does not promise one', () => {
     const off = buildFoundEngines({
       connections: [

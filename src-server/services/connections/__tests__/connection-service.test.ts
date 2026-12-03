@@ -1108,7 +1108,7 @@ describe('ConnectionService', () => {
     ).resolves.toEqual({
       kind: 'unavailable',
       reason: 'not-reported',
-      detail: 'This engine is turned off, so Station did not ask it.',
+      detail: 'Station reads this once the engine is turned on.',
     });
     expect(readQuotaSnapshot).not.toHaveBeenCalled();
 

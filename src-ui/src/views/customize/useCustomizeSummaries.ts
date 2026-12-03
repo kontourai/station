@@ -55,6 +55,10 @@ function useEngineStates(): {
   signedIn: string[];
   ready: string[];
   notChecked: string[];
+  /** Added engines the person turned off. */
+  off: string[];
+  /** How many engines are added (not merely supported). */
+  added: number;
   stationReady: boolean;
 } | null {
   const { data } = useEngineConnectionsQuery();
@@ -68,6 +72,8 @@ function useEngineStates(): {
     signedIn: [] as string[],
     ready: [] as string[],
     notChecked: [] as string[],
+    off: [] as string[],
+    added: 0,
     stationReady:
       selectChatReadyAgents({
         agents: station,
@@ -75,7 +81,12 @@ function useEngineStates(): {
       }).length > 0,
   };
   for (const engine of data) {
-    if (engine.setup?.state === 'available' || !engine.enabled) continue;
+    if (engine.setup?.state === 'available') continue;
+    states.added += 1;
+    if (!engine.enabled) {
+      states.off.push(engine.name);
+      continue;
+    }
     const health = deriveConnectionHealth(engineHealthInput(engine), {
       policyDisallowed: managedStateFor(engine)?.disallowed === true,
     });
@@ -104,7 +115,21 @@ function engineSummary(states: EngineStates | null, count: number): string {
       : null,
   ].filter(Boolean);
   if (parts.length > 0) return parts.join(' · ');
-  return count === 0 ? 'No engines added yet' : 'No engine is signed in';
+  if (count === 0) return 'No engines added yet';
+  // A signed-in engine that is off is not "not signed in": say it is off.
+  if (states && states.added > 0 && states.off.length === states.added)
+    return states.off.length === 1
+      ? `${states.off[0]} is off`
+      : 'Every engine is off';
+  return 'No engine is signed in';
+}
+
+/** Every added engine is turned off, so turning one on is the way forward. */
+export function useEveryEngineOff(): boolean {
+  const states = useEngineStates();
+  return Boolean(
+    states && states.added > 0 && states.off.length === states.added,
+  );
 }
 
 /** The engines whose sign-in Station verified; the ready banner names them. */

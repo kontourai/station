@@ -33,6 +33,7 @@ import { PinToggle } from './PinToggle';
 import { type CustomizeItem, useCustomizeGroups } from './useCustomizeGroups';
 import {
   useCustomizeSummaries,
+  useEveryEngineOff,
   useSignedInEngineNames,
 } from './useCustomizeSummaries';
 import './customize.css';
@@ -314,6 +315,7 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
  */
 function NothingCanStartBanner() {
   const { navigate } = useNavigation();
+  const everyEngineOff = useEveryEngineOff();
   return (
     <PageCallout
       calloutId="customize-nothing-can-start"
@@ -339,7 +341,9 @@ function NothingCanStartBanner() {
         </>
       }
     >
-      Sign in to an engine, or add a provider so Station's own engine can run.
+      {everyEngineOff
+        ? "Turn an engine on, or add a provider so Station's own engine can run."
+        : "Sign in to an engine, or add a provider so Station's own engine can run."}
     </PageCallout>
   );
 }

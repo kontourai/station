@@ -1067,6 +1067,59 @@ describe('what the cards and the default line say about engines and models', () 
   });
 });
 
+describe('every engine turned off', () => {
+  const off = (id: string, name: string) =>
+    engine(id, name, { enabled: false, status: 'disabled' });
+
+  test('one engine that is off is named as off, not as unsigned, and the callout says to turn it on', () => {
+    state.engines = [off('codex', 'Codex')];
+    state.agents = [engineAgent('codex', 'Codex')];
+    render(<CustomizeLanding />);
+    expect(screen.getByText('Codex is off')).toBeTruthy();
+    expect(screen.queryByText('No engine is signed in')).toBeNull();
+    expect(
+      screen.getByText(
+        "Turn an engine on, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test('several engines that are all off read Every engine is off', () => {
+    state.engines = [off('claude', 'Claude Code'), off('codex', 'Codex')];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      engineAgent('codex', 'Codex'),
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.getByText('Every engine is off')).toBeTruthy();
+  });
+
+  test('an engine that is on but not signed in keeps the sign-in words', () => {
+    state.engines = [
+      off('claude', 'Claude Code'),
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [
+          {
+            id: 'codex-auth',
+            name: 'Codex login',
+            description: 'Sign in.',
+            status: 'missing',
+            category: 'required',
+          },
+        ],
+      }),
+    ];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      engineAgent('codex', 'Codex'),
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText('Every engine is off')).toBeNull();
+    expect(screen.queryByText('Codex is off')).toBeNull();
+  });
+});
+
 describe('round 2: Station ready, the ACP list and the default line', () => {
   /** Station's own Agent: no engine connection, runnable. */
   const stationAgent = () => ({
