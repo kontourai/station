@@ -19,6 +19,20 @@
  *   counted: component-style-hygiene already counts that reference, and one
  *   edit should fail one gate. Any other fallback hex counts.
  *
+ * - `font-size-literal`: a `font-size` that is a number, not a `--st-*` type
+ *   role, a `--text-*` alias or a keyword. Five sizes are the system.
+ * - `heavy-weight`: a `font-weight` of 650, 700, 900, `bold` or `bolder`.
+ *   The system has regular, medium and strong (400, 500, 600).
+ * - `radius-literal`: a `border-radius` (or a corner longhand) that is a
+ *   length. Three radii are the system; `0` and a circle (`50%`) are not
+ *   counted.
+ * - `shadow-literal`: a `box-shadow` that is not `none` or a single `var()`
+ *   (an elevation token). Focus rings and inset lines are baselined, not
+ *   exempt.
+ *
+ * The four above start at today's counts, so they only shrink: a rule that
+ * moves to a role drops its finding, and a new literal fails.
+ *
  * `mask`, `mask-image` and their `-webkit-` forms are skipped for `gradient`
  * and `hex-color`: a mask gradient is an alpha ramp (a fade at a scroll
  * edge), not decoration, and its colors are never painted.
@@ -62,6 +76,23 @@ const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
 const Z_INDEX_KEYWORD = /^(?:auto|inherit|initial|unset|revert(?:-layer)?)$/i;
 const LOCAL_Z_INDEX = /^(?:-1|0|1)$/;
 const MASK_PROPERTY = /^(?:-webkit-)?mask(?:-|$)/;
+const FONT_SIZE_LITERAL = /^-?[\d.]+(?:px|rem|pt)$|^(?:calc|clamp|min|max)\(/i;
+const HEAVY_WEIGHT = /^(?:650|700|900|bold|bolder)$/i;
+const RADIUS_PROPERTY =
+  /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;
+const RADIUS_NOT_COUNTED = /^(?:0|0px|50%|100%|inherit|initial|unset|none)$/i;
+const SHADOW_KEYWORD = /^(?:none|inherit|initial|unset)$/i;
+
+/** A value that is one `var(...)` call, with or without a fallback. */
+function isSingleVarCall(value) {
+  if (!value.startsWith('var(')) return false;
+  let depth = 0;
+  for (let i = 3; i < value.length; i++) {
+    if (value[i] === '(') depth++;
+    else if (value[i] === ')' && --depth === 0) return i === value.length - 1;
+  }
+  return false;
+}
 
 /**
  * A value with each legacy-token `var(...)` call removed, balanced, so a hex
@@ -101,6 +132,12 @@ const REMEDIES = Object.freeze({
     'let the motion settle, or keep a loading spinner in the baseline with a reason.',
   'numeric-z-index': 'use a --layer-* role from src-ui/src/tokens.css.',
   'hex-color': 'use a --k-* color token.',
+  'font-size-literal':
+    'use a type role: --st-body, --st-meta, --st-heading, --st-title or --st-hero.',
+  'heavy-weight': 'use --st-w-regular, --st-w-medium or --st-w-strong.',
+  'radius-literal':
+    'use --st-radius-control, --st-radius-card or --st-radius-pill.',
+  'shadow-literal': 'use --st-elev-1 or --st-elev-2, or no shadow.',
 });
 
 /** The slop kinds one declaration carries. */
@@ -127,6 +164,24 @@ export function declarationKinds({ property, value }) {
   }
   if (!custom && !mask && HEX_COLOR.test(withoutLegacyVarCalls(value)))
     kinds.push('hex-color');
+  const literal = value.replace(/\s*!important$/i, '').trim();
+  if (property === 'font-size' && FONT_SIZE_LITERAL.test(literal))
+    kinds.push('font-size-literal');
+  if (property === 'font-weight' && HEAVY_WEIGHT.test(literal))
+    kinds.push('heavy-weight');
+  if (
+    RADIUS_PROPERTY.test(property) &&
+    !/var\(/.test(literal) &&
+    /\d/.test(literal) &&
+    !literal.split(/\s+/).every((part) => RADIUS_NOT_COUNTED.test(part))
+  )
+    kinds.push('radius-literal');
+  if (
+    property === 'box-shadow' &&
+    !SHADOW_KEYWORD.test(literal) &&
+    !isSingleVarCall(literal)
+  )
+    kinds.push('shadow-literal');
   return kinds;
 }
 

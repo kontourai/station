@@ -148,6 +148,47 @@ describe('component and style policy', () => {
       expect(inspectComponentStyle('pane.tsx', source)).toEqual([]);
     }
   });
+  it('flags the kit state badge in the shell and the retired Button variants, and nothing StatusChip or a current variant', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><Badge value="Off" tone="neutral" /><StatusBadge status="Failed" tone="negative" /></>',
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+    ]);
+    // A pane imports published packages only, so it keeps the kit's badge.
+    expect(
+      inspectComponentStyle(
+        'packages/basis-pane/src/Pane.tsx',
+        '<StatusBadge status="Failed" tone="negative" />',
+      ),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><Button variant="link">Edit</Button><Button variant={"danger-outline"}>Remove</Button><ActionControl variant="success" size="lg" /></>',
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+      { kind: 'retired-button', key: 'size="lg"' },
+    ]);
+    for (const source of [
+      '<StatusChip tone="positive">Signed in</StatusChip>',
+      '<Tag>Local</Tag>',
+      '<Button variant="ghost" tone="link" size="sm">Edit</Button>',
+      '<Button variant="danger">Remove</Button>',
+      '<Dialog title="x" size="lg" />',
+      '<AgentIcon size="large" />',
+    ]) {
+      expect(
+        inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
+      ).toEqual([]);
+    }
+  });
   describe('as a child process against a disposable repository', () => {
     const makeTempDir = trackTempDirs({ lifetime: 'test' });
     const runGate = (

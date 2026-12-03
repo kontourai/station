@@ -4043,9 +4043,16 @@ inline per-instance styles to the shared token-based recipe; caller `style`,
 `className`, DOM attributes and refs remain supported.
 
 `ActionControl` defaults to `variant="secondary"`, `size="md"` and `type="button"`.
-It accepts `primary`, `secondary`, `danger`, `danger-outline`, `success`, `link`
-and `ghost` variants; `sm`, `md` and `lg` sizes; `active`; `pending`; and an optional
-`pendingLabel`. It owns disabled/busy rendering. It does not dispatch mutations,
+It accepts `primary` (the one filled action in a view), `secondary`, `ghost` and
+`danger` variants; `sm` and `md` sizes; a `tone="link"` that gives a ghost button
+the accent as its text colour; `active`; `pending`; and an optional `pendingLabel`.
+`danger` is the secondary shape in the danger ink; a confirmation dialog fills its
+confirming button. The `danger-outline`, `success` and `link` variants and the `lg`
+size are retired: they still render, as `danger`, `secondary`, `ghost` with
+`tone="link"` and `md`, so existing callers keep working, but new code does not use
+them (`npm run lint:component-style` refuses them in the shell). Geometry and colour
+come from the `--st-*` roles when the host loads them and from the kit tokens they
+derive from otherwise. It owns disabled/busy rendering. It does not dispatch mutations,
 choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet

@@ -14,20 +14,39 @@ const ROOTS = [
 // Pre-`--k-*` token families. This is the growth-only guard for the token
 // burn-down (#1225, folding #27; #4690 for font and radius): a file may not
 // gain a reference to one. The status and shadow families map to
-// `--k-negative`, `--k-caution`, `--k-positive` and `--k-shadow`. Station's
+// `--k-negative`, `--k-caution`, `--k-positive` and `--k-shadow`, and now to
+// the role layer's five state tones and two elevations (`--st-success`,
+// `--st-warning`, `--st-danger`, `--st-info`, `--st-neutral`, `--st-elev-1`,
+// `--st-elev-2`; `--health-*` and `--status-*` are state aliases too). Station's
 // own role families (`--layer-*`, `--motion-*`, `--ease-*`) and
 // component-scoped custom properties are not legacy and stay out.
 export const LEGACY_TOKEN =
-  /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow)-[\w-]+)/g;
+  /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow|health|status)-[\w-]+)/g;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+// The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
+// A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
+// import published packages only, so the rule covers the shell.
+const KIT_STATE_BADGE = /^(?:Badge|StatusBadge)$/;
+// Button has four variants and two sizes. The retired ones still render (as
+// secondary, danger and ghost with tone="link"), so a caller that has not
+// moved keeps working, but a new one is refused.
+const BUTTON_TAG = /^(?:Button|ActionControl)$/;
+const RETIRED_BUTTON_PROPS = Object.freeze({
+  variant: new Set(['link', 'danger-outline', 'success']),
+  size: new Set(['lg', 'large']),
+});
 // One fix per finding kind, so a message never suggests the element that
 // triggered it.
 const REMEDIES = Object.freeze({
   'legacy-token': 'use the canonical --k-* token.',
   'bespoke-action': 'use Button (ActionControl in packages) or NoticeAction.',
   'bespoke-dialog': 'use Dialog or ConfirmModal (host.confirm in a pane).',
+  'state-badge':
+    'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
+  'retired-button':
+    'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
 });
@@ -106,6 +125,21 @@ export function inspectComponentStyle(file, source) {
       const tag = node.tagName.getText(ast);
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
+      }
+      if (KIT_STATE_BADGE.test(tag) && file.startsWith('src-ui/')) {
+        findings.push({ kind: 'state-badge', key: tag });
+      }
+      if (BUTTON_TAG.test(tag)) {
+        for (const attribute of node.attributes.properties) {
+          if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
+          const name = attribute.name.getText(ast);
+          const value = literalAttributeText(attribute.initializer);
+          if (value !== undefined && RETIRED_BUTTON_PROPS[name]?.has(value))
+            findings.push({
+              kind: 'retired-button',
+              key: `${name}="${value}"`,
+            });
+        }
       }
       if (/^[a-z]/.test(tag) && !tag.includes('.')) {
         for (const attribute of node.attributes.properties) {
@@ -217,7 +251,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {
