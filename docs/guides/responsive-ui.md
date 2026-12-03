@@ -42,6 +42,10 @@ fixtures must work before conversation styles load. The
 [cold-region browser test](../../src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx)
 checks touch-target size and geometry across that late load; it does not prove
 full-application navigation or physical-device behavior.
+The [cold Inbox browser test](../../src-ui/src/__tests__/inbox-swipe.browser.test.tsx)
+loads eager sheets before component styles and checks opaque popovers and stable
+Details geometry after conversation styles arrive. Preserve cascade order when
+composing fixtures: identical rules alone do not establish identical layout.
 
 ## Dialogs and sheets
 

@@ -335,7 +335,8 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
-    await page.addStyleTag({ content: css });
+    const eagerStyles = await page.addStyleTag({ content: css });
+    await eagerStyles.evaluate((style) => document.head.prepend(style));
     // A plain-HTTP LAN origin: the dismissal toast must work without Web
     // Crypto's secure-context-only randomUUID.
     expect(await page.evaluate(() => isSecureContext)).toBe(false);
