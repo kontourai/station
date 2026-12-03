@@ -580,7 +580,12 @@ default for new chats is recorded; it opens the same chooser as Customize's "New
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not
-know whether the default can start, so it says nothing. Customize › Engines is where setup lives afterwards.
+know whether the default can start, so it says nothing. When nothing is
+installed and nothing else can run chats, three engine cards stand above the
+composer instead, and the links are **Already installed one? Check again** and
+**See every engine Station supports**; the install opens in a dialog on Home
+(see [the first-run design](first-release-first-run.md), `first-run-05`).
+Customize › Engines is where setup lives afterwards.
 See [the first-run design](first-release-first-run.md).
 
 **The principle kept: a detected engine is a suggestion, and nothing is written
