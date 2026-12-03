@@ -3690,7 +3690,7 @@ describe('names that are final survive a rollback and are never taken back (#577
         execFileSync(
           process.execPath,
           [READER, registryPathOf(homeDir), ENVIRONMENT_ID],
-          { encoding: 'utf8' },
+          { encoding: 'utf8', windowsHide: true },
         ),
       ) as { ok: true; devices: Array<{ id: string; name: string }> };
     } catch (error) {
