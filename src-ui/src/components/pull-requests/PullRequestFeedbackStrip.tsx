@@ -195,7 +195,8 @@ function ReadableOwner({
           <span className="pr-feedback-strip__owner">this chat</span>
         ) : (
           <Button
-            variant="ghost" tone="link"
+            variant="ghost"
+            tone="link"
             size="sm"
             className="pr-feedback-strip__owner"
             title={`Open “${owner.title}”`}

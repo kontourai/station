@@ -707,7 +707,8 @@ export function AccountEntryView({
                 )}
                 {mode === 'sign-in' && endpoint('request-recovery') && (
                   <Button
-                    variant="ghost" tone="link"
+                    variant="ghost"
+                    tone="link"
                     disabled={busy}
                     onClick={() => changeMode('recover')}
                   >

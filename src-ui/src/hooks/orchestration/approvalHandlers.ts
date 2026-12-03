@@ -357,9 +357,7 @@ function showApprovalToast(
       : [
           // Deny, Allow once, then the menu: the order and tones of the
           // card's and the sheet's ActionRow (secondary, primary, overflow).
-          ...(layout.deny
-            ? [toastDecision(layout.deny, 'danger')]
-            : []),
+          ...(layout.deny ? [toastDecision(layout.deny, 'danger')] : []),
           ...(layout.once ? [toastDecision(layout.once, 'primary')] : []),
           ...layout.sessionGrants.map((option) => ({
             ...toastDecision(option, 'secondary'),

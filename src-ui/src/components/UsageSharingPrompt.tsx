@@ -538,7 +538,8 @@ export function UsageSharingPrompt({
             <div className="home-card__footer">
               {choice === 'lite' && counts ? (
                 <Button
-                  variant="ghost" tone="link"
+                  variant="ghost"
+                  tone="link"
                   aria-expanded={showSent}
                   onClick={() => setShowSent((open) => !open)}
                 >

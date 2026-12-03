@@ -1060,7 +1060,9 @@ button:hover:where(:not(:disabled)) {
   border-color: transparent;
   color: var(--st-on-danger-fill);
 }
-.station-dialog--danger .station-dialog__footer .button--danger:hover:not(:disabled) {
+.station-dialog--danger
+  .station-dialog__footer
+  .button--danger:hover:not(:disabled) {
   background: var(--st-danger-fill-hover);
 }
 

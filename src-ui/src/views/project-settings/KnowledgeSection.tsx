@@ -213,7 +213,8 @@ export function KnowledgeSection({ slug }: { slug: string }) {
       <p className="knowledge-section__cross-link">
         Looking for your personal knowledge store?{' '}
         <Button
-          variant="ghost" tone="link"
+          variant="ghost"
+          tone="link"
           onClick={() =>
             navigate('/settings', {
               view: 'knowledge',
@@ -224,7 +225,11 @@ export function KnowledgeSection({ slug }: { slug: string }) {
           Open Settings → My knowledge store
         </Button>
         . Managing the vector database or embedding model?{' '}
-        <Button variant="ghost" tone="link" onClick={() => navigate('/customize/knowledge')}>
+        <Button
+          variant="ghost"
+          tone="link"
+          onClick={() => navigate('/customize/knowledge')}
+        >
           Open Knowledge infrastructure
         </Button>
       </p>

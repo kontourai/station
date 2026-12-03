@@ -79,7 +79,8 @@ function StationSharingActions() {
       <p className="project-access__hint">
         Project sharing setting is in{' '}
         <Button
-          variant="ghost" tone="link"
+          variant="ghost"
+          tone="link"
           onClick={() =>
             navigate('/settings', {
               view: 'feature-previews',

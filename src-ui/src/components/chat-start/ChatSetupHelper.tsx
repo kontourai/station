@@ -84,7 +84,8 @@ export function ChatSetupHelper({
                 />
                 {agent.slug === 'station' && (
                   <Button
-                    variant="ghost" tone="link"
+                    variant="ghost"
+                    tone="link"
                     disabled={busy}
                     onClick={() => setChoosingStationEngine(true)}
                   >
@@ -116,7 +117,8 @@ export function ChatSetupHelper({
                           {item.installGuide.links?.map((link) => (
                             <Button
                               key={link}
-                              variant="ghost" tone="link"
+                              variant="ghost"
+                              tone="link"
                               onClick={() => void openExternalLink(link)}
                             >
                               Open installation guide
@@ -127,7 +129,11 @@ export function ChatSetupHelper({
                     </div>
                   ))}
                   {canSignIn && (
-                    <Button variant="ghost" tone="link" onClick={() => onSetup(agent)}>
+                    <Button
+                      variant="ghost"
+                      tone="link"
+                      onClick={() => onSetup(agent)}
+                    >
                       Sign in or manage accounts
                     </Button>
                   )}

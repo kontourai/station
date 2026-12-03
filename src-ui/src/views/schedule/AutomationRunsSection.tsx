@@ -116,7 +116,8 @@ function RunRow({
         </span>
         {destination ? (
           <Button
-            variant="ghost" tone="link"
+            variant="ghost"
+            tone="link"
             aria-label={`${when}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}, ${destination.label.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -251,7 +252,8 @@ export function AutomationRunsSection({
             </ul>
             {rows.length > LOG_PREVIEW_ROWS && !expanded && (
               <Button
-                variant="ghost" tone="link"
+                variant="ghost"
+                tone="link"
                 className="automation-page__more"
                 onClick={() => setShowAll(true)}
               >

@@ -157,7 +157,8 @@ export function applyAccentColor(
     console.warn('[accent-color] ignored an accent that is not a hex colour');
   }
   if (!accent || !valid) {
-    for (const property of ACCENT_PROPERTIES) root.style.removeProperty(property);
+    for (const property of ACCENT_PROPERTIES)
+      root.style.removeProperty(property);
     return;
   }
   const contrast = accentContrastColor(accent);

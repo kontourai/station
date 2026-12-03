@@ -112,7 +112,8 @@ export function AgentToolLibrary({
       <p role="alert">
         Tools unavailable.{' '}
         <Button
-          variant="ghost" tone="link"
+          variant="ghost"
+          tone="link"
           onClick={() => {
             void library.refetch();
             void access.refetch();

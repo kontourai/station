@@ -91,7 +91,8 @@ export function NewProjectCloneSource({
                   </div>
                   {failure.details.length > 0 && (
                     <Button
-                      variant="ghost" tone="link"
+                      variant="ghost"
+                      tone="link"
                       className="new-project-modal__clone-failure-toggle"
                       aria-expanded={detailsOpen}
                       aria-controls={detailsId}

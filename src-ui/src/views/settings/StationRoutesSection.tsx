@@ -129,7 +129,8 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
       action={
         removable.length > 0 ? (
           <Button
-            variant="ghost" tone="link"
+            variant="ghost"
+            tone="link"
             size="sm"
             onClick={() => setEditing((value) => !value)}
           >
@@ -194,7 +195,8 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 </div>
                 {editing && removable.includes(endpoint) && (
                   <Button
-                    variant="ghost" tone="link"
+                    variant="ghost"
+                    tone="link"
                     size="sm"
                     className="station-routes__remove"
                     aria-label={`Remove ${label} route ${endpoint.url}`}
@@ -242,14 +244,16 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               />
               <Button
                 type="submit"
-                variant="ghost" tone="link"
+                variant="ghost"
+                tone="link"
                 size="sm"
                 disabled={!address.trim()}
               >
                 Add
               </Button>
               <Button
-                variant="ghost" tone="link"
+                variant="ghost"
+                tone="link"
                 size="sm"
                 onClick={() => {
                   setAdding(false);
@@ -267,7 +271,8 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             </form>
           ) : (
             <Button
-              variant="ghost" tone="link"
+              variant="ghost"
+              tone="link"
               size="sm"
               className="station-routes__add-route"
               onClick={() => setAdding(true)}

@@ -766,7 +766,8 @@ export function JobFormModal({
               onSetupAgent && (
                 <Button
                   type="button"
-                  variant="ghost" tone="link"
+                  variant="ghost"
+                  tone="link"
                   onClick={() => onSetupAgent(repairTarget)}
                 >
                   {repairCandidate
