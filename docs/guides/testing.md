@@ -1950,12 +1950,19 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   a `transform`, `translate`, `rotate`, `scale`, `perspective`, `filter` or
   `backdrop-filter`, an active `content-visibility: auto`, `contain` with
   paint, layout, strict or content, or a `will-change` naming one of those
-  (whole comma-separated tokens). That ancestor clips it, and so do the
-  clips above that ancestor. With no containing-block ancestor the viewport
-  bounds it, so a fixed control partly or wholly off-screen is reported;
-  a control parked beside the viewport or above the page's top (the skip
-  link) is off-canvas and exempt, and a control in normal flow scrolls into
-  view. An `overflow: clip` box reaches out to its `overflow-clip-margin`
+  (comma-separated names, matched whatever their case). That ancestor clips
+  it, and so do the clips above that ancestor. With no containing-block
+  ancestor the viewport bounds it, so a fixed control partly or wholly
+  off-screen is reported, on whichever side of the viewport it is. A control
+  in normal flow scrolls into view, but only as far as its scroller can
+  scroll: its reachable size is its best overlap with the scroller's visible
+  box over the scroll range, so a fixed sheet that starts too low for its
+  control's last scroll position leaves it unreachable. The one parked
+  control exempt is the skip-link pattern: a link or button wholly outside
+  the viewport that, once focused, is on screen with a press at its centre
+  landing on it. The audit focuses it without scrolling, measures it again and
+  restores the focused element and the scroll; geometry alone (beside or above
+  the viewport) is never the exemption. An `overflow: clip` box reaches out to its `overflow-clip-margin`
   only when both axes clip, from its padding box unless the margin names
   another box; a one-axis clip ignores the margin. The audit's header
   comment lists what is not modelled. Each rule has a fixture checked against

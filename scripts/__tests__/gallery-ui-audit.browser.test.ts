@@ -263,6 +263,15 @@ describe('hit-target audit fixed containing blocks', {
     ['will-change: backdrop-filter', 'will-change:backdrop-filter'],
     ['will-change: contain', 'will-change:contain'],
     ['a will-change list that names one', 'will-change:opacity, translate'],
+    ['will-change: TrAnSlAtE (mixed case)', 'will-change:TrAnSlAtE'],
+    [
+      'will-change: OPACITY, FILTER (upper case)',
+      'will-change:OPACITY, FILTER',
+    ],
+    [
+      'will-change: backdrop-FILTER, opacity (mixed case)',
+      'will-change:backdrop-FILTER, opacity',
+    ],
   ])(
     '%s holds the fixed control: Chromium clips it and the audit reports it',
     async (_hint, rule) => {
@@ -278,6 +287,15 @@ describe('hit-target audit fixed containing blocks', {
       'a will-change list that names none',
       'will-change:opacity, scroll-position',
     ],
+    [
+      'will-change: CONTENT-VISIBILITY in a list',
+      'will-change:opacity,  CONTENT-VISIBILITY ,  scroll-position',
+    ],
+    [
+      'a will-change custom property named like one',
+      'will-change:opacity, --translate, background-color',
+    ],
+    ['an unrelated name ending in one', 'will-change:opacity, CuStOm-filter'],
     ['container-type: inline-size', 'container-type:inline-size'],
     ['contain: size style', 'contain:size style'],
   ])(
@@ -344,15 +362,25 @@ describe('hit-target audit viewport-fixed controls', {
   });
 
   // The shell's skip link: a 122x36 button parked off-canvas until focused
-  // (`position: fixed; left: -9999px`). Its box is under 44px, so any rule that
-  // measures it as a target instead of recognising it as parked fails every
-  // mobile screen. `parkedAt` puts it where each case hides it.
-  const skipLink = (position: string, parkedAt: string, wrapped: boolean) => {
-    const link = `<button id="target" aria-label="Skip to content" style="position:${position};${parkedAt};padding:8px 14px;border:1px solid #888;font-size:14px">Skip to content</button>`;
+  // (`position: fixed; left: -9999px`, `:focus-visible` moves it to left: 8px).
+  // Its box is under 44px, so any rule that measures it as a target instead of
+  // recognising it as parked fails every mobile screen. `parkedAt` puts it
+  // where each case hides it; `revealedAt` is where focus brings it, if it does.
+  const skipLink = (
+    position: string,
+    parkedAt: string,
+    wrapped: boolean,
+    revealedAt = 'left:8px;top:8px',
+  ) => {
+    const link = `<style>.skip{position:${position};${parkedAt};padding:8px 14px;border:1px solid #888;font-size:14px}${revealedAt ? `.skip:focus-visible{${revealedAt}}` : ''}</style><button class="skip" id="target" aria-label="Skip to content">Skip to content</button>`;
     return wrapped
       ? `<div style="height:100px;overflow:hidden">${link}</div>`
       : link;
   };
+  const hitTargetFindings = async () =>
+    (await auditGalleryScreen(page, 'fixture')).findings
+      .map((finding) => finding.identity)
+      .filter((identity) => identity.startsWith('hit-target'));
 
   it.each(
     ['fixed', 'absolute'].flatMap((position) =>
@@ -365,19 +393,184 @@ describe('hit-target audit viewport-fixed controls', {
       ),
     ),
   )(
-    'a %s skip link parked at %s (inside a clip: %s) is not a target and is not a finding',
+    'a %s skip link parked at %s (inside a clip: %s) that focus reveals is not a target and is not a finding',
     async (position, parkedAt, wrapped) => {
       const audit = await audited(skipLink(position, parkedAt, wrapped));
       expect(await pressesTarget()).toBe(false);
       expect(audit.small).toEqual([]);
       expect(audit.overlaps).toEqual([]);
       expect(audit.unreachableTargets.every((t) => t.offCanvas)).toBe(true);
-      const { findings } = await auditGalleryScreen(page, 'fixture');
-      expect(
-        findings.filter((f) => f.identity.startsWith('hit-target')),
-      ).toEqual([]);
+      expect(await hitTargetFindings()).toEqual([]);
+      // Chromium agrees that a real Tab brings it on screen under a press.
+      await page.keyboard.press('Tab');
+      expect(await pressesTarget()).toBe(true);
     },
   );
+
+  it('the same parked link with no focus style is unreachable: parking alone is not the pattern', async () => {
+    for (const [position, parkedAt] of [
+      ['fixed', 'left:-9999px;top:8px'],
+      ['fixed', 'left:8px;top:-60px'],
+      ['absolute', 'left:-9999px;top:8px'],
+      ['absolute', 'left:8px;top:-60px'],
+    ] as const) {
+      const audit = await audited(skipLink(position, parkedAt, false, ''));
+      await page.keyboard.press('Tab');
+      expect(await pressesTarget()).toBe(false);
+      expect(audit.unreachableTargets.map((t) => t.offCanvas)).toEqual([false]);
+      expect(await hitTargetFindings()).toEqual([
+        'hit-target:unreachable:button.skip[Skip to content]',
+      ]);
+    }
+  });
+
+  // An ordinary control in a fixed header parked off screen: pressing it needs
+  // it on screen, and focus does not move it.
+  const header = (parkedAt: string) =>
+    `<div style="position:fixed;width:80px;height:60px;${parkedAt}"><button id="target" aria-label="Save" style="display:block;box-sizing:border-box;width:60px;height:60px">Save</button></div>`;
+
+  it.each([
+    ['above the viewport', 'top:-60px;left:8px'],
+    ['left of the viewport', 'top:8px;left:-80px'],
+    ['right of the viewport', 'top:8px;left:390px'],
+    ['below the viewport', 'top:844px;left:8px'],
+  ])(
+    'a fixed header %s stays unreachable after focus, so its control is reported',
+    async (_side, parkedAt) => {
+      const audit = await audited(header(parkedAt));
+      expect(audit.unreachableTargets).toEqual([
+        expect.objectContaining({ name: 'Save', offCanvas: false }),
+      ]);
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+        'target',
+      );
+      expect(await pressesTarget()).toBe(false);
+      expect(await hitTargetFindings()).toEqual([
+        'hit-target:unreachable:button[Save]',
+      ]);
+    },
+  );
+
+  it('a fixed header above the viewport is reported after the document scrolled too', async () => {
+    await render(
+      `<div style="position:relative;height:1800px">${header('top:-60px;left:8px')}</div>`,
+    );
+    await page.evaluate(() => (window as unknown as Window).scrollTo(0, 500));
+    expect(await hitTargetFindings()).toEqual([
+      'hit-target:unreachable:button[Save]',
+    ]);
+  });
+
+  it('a permanently clipped absolute control at positive document X is reported, scrolled right or back', async () => {
+    const clipped =
+      '<div style="position:relative;width:1200px;height:240px"><div style="position:absolute;left:120px;width:40px;overflow:hidden"><button id="target" aria-label="Save" style="display:block;box-sizing:border-box;width:60px;height:60px;position:absolute;left:70px;top:8px">Save</button></div></div>';
+    await render(clipped);
+    for (const x of [0, 500]) {
+      await page.evaluate(
+        (left) => (window as unknown as Window).scrollTo(left, 0),
+        x,
+      );
+      expect(await pressesTarget()).toBe(false);
+      expect(await hitTargetFindings()).toEqual([
+        'hit-target:unreachable:button[Save]',
+      ]);
+    }
+  });
+
+  it('the focus probe leaves focus and scroll as they were', async () => {
+    // A focused field, a scrolled page and a parked skip link: after the audit
+    // the field is still focused and the page has not moved.
+    await render(
+      `${skipLink('fixed', 'left:-9999px;top:8px', false)}<div style="height:2000px"></div><input id="field" aria-label="Field" style="display:block;width:200px;height:44px">`,
+    );
+    await page.evaluate(() => {
+      document
+        .querySelector<HTMLInputElement>('#field')!
+        .focus({ preventScroll: true });
+      (window as unknown as Window).scrollTo(0, 700);
+    });
+    const state = () =>
+      page.evaluate(() => [
+        document.activeElement?.id,
+        (window as unknown as Window).scrollY,
+      ]);
+    const before = await state();
+    expect(before).toEqual(['field', 700]);
+    await page.evaluate(HIT_TARGET_AUDIT);
+    expect(await state()).toEqual(before);
+  });
+
+  it('the focus probe does not scroll the page or the clip around a hidden control', async () => {
+    // Focusing a control inside an overflow box scrolls the box and the page to
+    // it; the probe focuses without scrolling, so neither moves.
+    await render(
+      `<div style="height:2000px"></div><div id="clip" style="height:50px;overflow:hidden"><div style="height:200px"></div><button id="target" aria-label="Hidden" style="display:block;width:60px;height:60px">Hidden</button></div>`,
+    );
+    await page.evaluate(() => (window as unknown as Window).scrollTo(0, 300));
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    expect(audit.unreachable).toEqual(['Hidden']);
+    expect(
+      await page.evaluate(() => [
+        (window as unknown as Window).scrollY,
+        document.querySelector('#clip')!.scrollTop,
+      ]),
+    ).toEqual([300, 0]);
+  });
+
+  it('a revealed skip link that something else covers is not pressable, so it is reported', async () => {
+    await render(
+      `${skipLink('fixed', 'left:-9999px;top:8px', false)}<div style="position:fixed;inset:0;z-index:5"></div>`,
+    );
+    expect(await hitTargetFindings()).toEqual([
+      'hit-target:unreachable:button.skip[Skip to content]',
+    ]);
+    await page.keyboard.press('Tab');
+    expect(await pressesTarget()).toBe(false);
+  });
+
+  it('a revealed skip link that focus leaves half off screen is reported', async () => {
+    await render(
+      skipLink('fixed', 'left:-9999px;top:8px', false, 'left:-100px'),
+    );
+    expect(await hitTargetFindings()).toEqual([
+      'hit-target:unreachable:button.skip[Skip to content]',
+    ]);
+    await page.keyboard.press('Tab');
+    expect(await pressesTarget()).toBe(false);
+  });
+
+  it('a skip link may be a link, but a parked field that focus reveals is not the pattern', async () => {
+    const parked = (tag: string) =>
+      `<style>.skip{position:fixed;left:-9999px;top:8px;width:122px;height:36px}.skip:focus-visible{left:8px}</style>${tag === 'a' ? '<a class="skip" id="target" href="#main">Skip to content</a>' : '<input class="skip" id="target" aria-label="Skip to content">'}`;
+    await render(parked('a'));
+    expect(await hitTargetFindings()).toEqual([]);
+    await page.keyboard.press('Tab');
+    expect(await pressesTarget()).toBe(true);
+    await render(parked('input'));
+    expect(await hitTargetFindings()).toEqual([
+      'hit-target:unreachable:input.skip[Skip to content]',
+    ]);
+    await page.keyboard.press('Tab');
+    expect(await pressesTarget()).toBe(true);
+  });
+
+  it('the focus probe leaves nothing focused, and the next Tab still starts at the page', async () => {
+    await render(
+      `${skipLink('fixed', 'left:-9999px;top:8px', false)}<button id="first" style="display:block;width:60px;height:60px">First</button>`,
+    );
+    await page.evaluate(HIT_TARGET_AUDIT);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+      'BODY',
+    );
+    expect(
+      await page.evaluate(() => document.body.hasAttribute('tabindex')),
+    ).toBe(false);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+      'target',
+    );
+  });
 
   it('a fixed skip link focused into view is a target again, and is measured', async () => {
     const audit = await audited(
@@ -389,7 +582,7 @@ describe('hit-target audit viewport-fixed controls', {
 
   it('a control parked wholly below the viewport is still reported, not treated as parked', async () => {
     const audit = await audited(
-      skipLink('fixed', 'left:8px;top:9999px', false),
+      skipLink('fixed', 'left:8px;top:9999px', false, ''),
     );
     expect(audit.unreachableTargets.map((t) => t.offCanvas)).toEqual([false]);
   });
@@ -403,20 +596,99 @@ describe('hit-target audit viewport-fixed controls', {
     expect(audit.small).toEqual([]);
   });
 
-  it('a control scrolled out of a fixed sheet keeps its scroll reach, cut by the viewport', async () => {
-    const audit = await audited(
-      `<div style="position:fixed;left:0;top:400px;width:300px;height:600px;overflow:auto"><div style="height:1000px"></div>${control('Scrolled')}</div>`,
+  // A 600px fixed sheet at `top`, holding a 1000px spacer and a 60px button: the
+  // scroller stops at scrollTop 460, so the button's last position is 940..1000.
+  // It is on screen there only when the sheet starts high enough. `own` makes
+  // the sheet the scroller; otherwise an inner box scrolls inside it.
+  const sheet = (top: number, own: boolean) => {
+    const content = `<div style="height:1000px"></div><button id="target" aria-label="Scrolled" style="display:block;width:60px;height:60px">Scrolled</button>`;
+    return `<div id="sheet" style="position:fixed;left:0;top:${top}px;width:300px;height:600px;${own ? 'overflow:auto' : ''}">${own ? content : `<div id="scroll" style="height:100%;overflow:auto">${content}</div>`}</div>`;
+  };
+  // What Chromium makes of the sheet at its furthest scroll.
+  const pressableAtMaxScroll = (own: boolean) =>
+    page.evaluate(
+      (id) => {
+        const scroller = document.getElementById(id)!;
+        scroller.scrollTop = scroller.scrollHeight;
+        const target = document.querySelector('#target')!;
+        const box = target.getBoundingClientRect();
+        return (
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ) === target
+        );
+      },
+      own ? 'sheet' : 'scroll',
     );
+
+  it.each([
+    ['an inner scroller', false],
+    ['the sheet itself', true],
+  ])(
+    'a control %s can scroll to within a fixed sheet that starts high enough is reachable',
+    async (_scroller, own) => {
+      const audit = await audited(sheet(200, own));
+      expect(await pressableAtMaxScroll(own)).toBe(true);
+      expect(audit.unreachable).toEqual([]);
+      expect(audit.small).toEqual([]);
+    },
+  );
+
+  it('a control a column-reverse scroller scrolls up to is reachable: its range runs the other way', async () => {
+    // The button is last in the visual column, above the spacer; scrollTop
+    // runs from 0 to -460, and the button is on screen only at the end.
+    const audit = await audited(
+      `<div id="sheet" style="position:fixed;left:0;top:200px;width:300px;height:600px;overflow:auto;display:flex;flex-direction:column-reverse"><div style="height:1000px;flex:none"></div><button id="target" aria-label="Scrolled" style="display:block;flex:none;width:60px;height:60px">Scrolled</button></div>`,
+    );
+    expect(await pressesTarget()).toBe(false);
+    expect(
+      await page.evaluate(() => {
+        const sheet = document.getElementById('sheet')!;
+        sheet.scrollTop = -sheet.scrollHeight;
+        const target = document.querySelector('#target')!;
+        const box = target.getBoundingClientRect();
+        return (
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ) === target
+        );
+      }),
+    ).toBe(true);
     expect(audit.unreachable).toEqual([]);
     expect(audit.small).toEqual([]);
   });
 
-  it('a scroller in a fixed sheet wholly below the viewport leaves its control unreachable', async () => {
-    const audit = await audited(
-      `<div style="position:fixed;left:0;top:900px;width:300px;height:600px;overflow:auto"><div style="height:1000px"></div>${control('Scrolled')}</div>`,
-    );
-    expect(audit.unreachable).toEqual(['Scrolled']);
-  });
+  it.each([
+    ['an inner scroller', false],
+    ['the sheet itself', true],
+  ])(
+    'a control %s cannot scroll to on screen, in a fixed sheet that starts too low, is unreachable',
+    async (_scroller, own) => {
+      // The sheet shows 444px of its 600, but the scroll limit never lifts the
+      // button into them: at the limit it sits at 940..1000, below the 844px
+      // viewport, and it started at 1400..1460.
+      const audit = await audited(sheet(400, own));
+      expect(await pressableAtMaxScroll(own)).toBe(false);
+      expect(audit.unreachable).toEqual(['Scrolled']);
+      expect(await hitTargetFindings()).toEqual([
+        'hit-target:unreachable:button[Scrolled]',
+      ]);
+    },
+  );
+
+  it.each([
+    ['an inner scroller', false],
+    ['the sheet itself', true],
+  ])(
+    'a scroller (%s) in a fixed sheet wholly below the viewport leaves its control unreachable',
+    async (_scroller, own) => {
+      const audit = await audited(sheet(900, own));
+      expect(await pressableAtMaxScroll(own)).toBe(false);
+      expect(audit.unreachable).toEqual(['Scrolled']);
+    },
+  );
 
   it('a control in normal flow below the viewport is reachable by scrolling', async () => {
     const audit = await audited(
