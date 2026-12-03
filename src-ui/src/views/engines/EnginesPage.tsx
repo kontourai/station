@@ -38,13 +38,13 @@ import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { NewChatDefaultLine } from '../customize/NewChatDefaultLine';
-import { everyAddedEngineOff } from './added-engines';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
   resetWords,
   subscriptionName,
 } from '../providers/provider-rows';
+import { everyAddedEngineOff } from './added-engines';
 import {
   buildEngineRows,
   ENGINE_GROUP_ORDER,

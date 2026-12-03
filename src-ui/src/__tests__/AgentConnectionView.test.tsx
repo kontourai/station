@@ -1832,7 +1832,7 @@ describe('AgentConnectionView', () => {
     const extra = chipOf('Codex extra');
     expect(extra?.[1]?.textContent).toBe('Check failed');
     expect(extra?.[1]?.className).toContain('plugins__cap--error');
-    expect(list?.textContent).not.toMatch(/error/);
+    expect(list?.textContent).not.toMatch(/\berror\b/);
   });
 
   test('the same sign-in row on an engine that is on is a real error: Check failed, never the bare word error', async () => {
@@ -1858,7 +1858,7 @@ describe('AgentConnectionView', () => {
     fireEvent.click(screen.getByText('Advanced'));
     const list = screen.getByText('Prerequisites').closest('.editor-field');
     expect(list?.textContent).toContain('Check failed');
-    expect(list?.textContent).not.toMatch(/error/);
+    expect(list?.textContent).not.toMatch(/\berror\b/);
   });
 
   test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {

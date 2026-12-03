@@ -1570,7 +1570,9 @@ test.each([
     // Opted in: the reading is allowed to reach the provider while it is on.
     receipts[choice.accountKey] = choice.noticeRevision;
     await readJson(
-      await app.request(`/agent/${provider}/account-usage?profileRef=profile-a`),
+      await app.request(
+        `/agent/${provider}/account-usage?profileRef=profile-a`,
+      ),
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     fetch.mockClear();

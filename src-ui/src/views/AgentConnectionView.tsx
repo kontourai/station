@@ -66,13 +66,13 @@ import {
   ErrorState,
   SkeletonBlock,
 } from '../components/state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   type ACPConnectionInfo,
   useACPConnectionRegistry,
   useACPConnections,
   useUnregisteredACPConnections,
 } from '../hooks/useACPConnections';
-import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
