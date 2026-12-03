@@ -1,6 +1,7 @@
 import './ProviderSettingsView.css';
 import {
   ConnectionModelSelectionError,
+  StationHttpError,
   useDeleteModelConnectionMutation,
   useModelConnectionsQuery,
   useSaveModelConnectionMutation,
@@ -35,7 +36,10 @@ import {
 import { AddProviderPage } from './providers/AddProviderPage';
 import { ProviderDetail } from './providers/ProviderDetail';
 import { ProvidersPage } from './providers/ProvidersPage';
-import { checkRefusalWords } from './providers/provider-check-words';
+import {
+  checkRefusalWords,
+  saveRefusalWords,
+} from './providers/provider-check-words';
 import { useProviderCheck } from './providers/useProviderCheck';
 
 interface Props {
@@ -209,7 +213,14 @@ export function ProviderSettingsView({
       setError(
         err instanceof ConnectionModelSelectionError
           ? 'Choose which installed Ollama model to use.'
-          : describeStationFailure(err).body,
+          : err instanceof StationHttpError && err.persisted === false
+            ? // The Station answered that it stored nothing: say so in its own
+              // words, never as a failure to reach it.
+              saveRefusalWords(err, {
+                name: formRef.current?.name ?? 'this provider',
+                change: 'edit',
+              })
+            : describeStationFailure(err).body,
       );
     },
   });
@@ -225,9 +236,41 @@ export function ProviderSettingsView({
     onError: (err: Error, id) => {
       if (id !== selectedProviderId) return;
       setShowDeleteModal(false);
-      setError(describeStationFailure(err).body);
+      // The Station said it deleted nothing: the provider is still there.
+      if (err instanceof StationHttpError && err.persisted === false) {
+        setError(describeStationFailure(err).body);
+        return;
+      }
+      // Any other failure may have followed the delete, so the person is told
+      // the provider still exists only once the saved list says so.
+      void settleUnconfirmedDelete(id, err);
     },
   });
+
+  async function settleUnconfirmedDelete(id: string, err: Error) {
+    let stillThere: boolean | undefined;
+    try {
+      const answer = await refetchProviders();
+      if (!answer.isError && answer.data)
+        stillThere = (answer.data as ProviderConnection[]).some(
+          (provider) => provider.id === id,
+        );
+    } catch {
+      stillThere = undefined;
+    }
+    if (stillThere === false) {
+      // It is gone: the delete went through, whatever the answer said.
+      dirtyFields.current.clear();
+      setForm(null);
+      setDeleteCompleted(true);
+      return;
+    }
+    setError(
+      stillThere
+        ? describeStationFailure(err).body
+        : 'Station could not confirm whether this provider was deleted. Check the provider list before trying again.',
+    );
+  }
 
   function handleSelect(id: string) {
     if (id === selectedProviderId) return;

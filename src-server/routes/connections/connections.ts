@@ -436,10 +436,18 @@ export function createConnectionRoutes(
   });
 
   app.delete('/:id', async (c) => {
+    // Once the delete has begun, the connection may already be gone, so a
+    // failure after that point is never a refusal a client may read as "it is
+    // still there".
+    let writeBegan = false;
     try {
       const id = param(c, 'id');
       const mutation = await mutate(() =>
-        connectionService.deleteConnection(id),
+        connectionService.deleteConnection(id, {
+          onWriteBegin: () => {
+            writeBegan = true;
+          },
+        }),
       );
       return c.json(
         {
@@ -449,7 +457,24 @@ export function createConnectionRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      if (writeBegan)
+        return c.json(
+          {
+            success: false as const,
+            error:
+              'Station could not confirm whether this connection was deleted. Check the saved list before trying again.',
+            code: 'connection_delete_outcome_unknown',
+          },
+          500,
+        );
+      return c.json(
+        {
+          success: false as const,
+          error: errorMessage(error),
+          persisted: false as const,
+        },
+        400,
+      );
     }
   });
 

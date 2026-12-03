@@ -3686,6 +3686,15 @@ snapshot, reloading the saved row) is a 500 with
 may be saved, so a client reads the saved list again before it says anything was
 or was not saved. It is never a 4xx.
 
+A delete (`DELETE /api/connections/:id` and `DELETE /api/providers/:id`) follows
+the same rule. A refusal before anything was removed (an unknown id, a provider
+the legacy route cannot find) is a 4xx whose body carries `persisted: false`: the
+connection still exists. An error once the delete began (the removal itself, the
+quota snapshot, the legacy route's post-delete fingerprint read) is a 500 with
+`code: "connection_delete_outcome_unknown"` and no `persisted` field: the
+connection may already be gone, so a client reads the saved list again before it
+says the provider still exists. It is never a 400.
+
 The settings that hold an API key stay bound to the address they were saved
 for. A PUT that carries the page's `apiKeyConfigured` marker (rather than a new
 key) and changes the provider's `config.baseUrl`, or its `type`, is refused with

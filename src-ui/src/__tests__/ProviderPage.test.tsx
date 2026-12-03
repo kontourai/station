@@ -673,7 +673,7 @@ describe('the key fix keeps its promises', () => {
     expect(testAsync).not.toHaveBeenCalled();
   });
 
-  test('a key the Station refused before writing says the old key is still in use, and does not send the person to Retry check', async () => {
+  test('a key the Station refused before writing quotes its reason, says the old key is still in use, and does not send the person to Retry check', async () => {
     saveAsync.mockRejectedValue(
       new StationHttpError(400, 'Name is required', { persisted: false }),
     );
@@ -682,7 +682,7 @@ describe('the key fix keeps its promises', () => {
     press();
 
     const note = await screen.findByText(
-      "Station didn't save the new key. The previous key is still in use.",
+      `Station didn't save the new key. It said: "Name is required". The previous key is still in use.`,
     );
     expect(note.textContent).not.toMatch(/Retry check|could not confirm/i);
     expect(testAsync).not.toHaveBeenCalled();

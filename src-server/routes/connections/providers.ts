@@ -235,6 +235,9 @@ export function createProviderRoutes(
   });
 
   app.delete('/:id', async (c) => {
+    // As for a save: once the delete has begun, the provider may already be
+    // gone, so a later failure says the outcome is unknown.
+    let writeBegan = false;
     try {
       const id = param(c, 'id');
       providerOps.add(1, { op: 'delete' });
@@ -244,11 +247,15 @@ export function createProviderRoutes(
           .some((connection) => connection.id === id);
         if (!existing) return false;
         beginMutation();
+        writeBegan = true;
         await providerService.deleteProviderConnection(id);
         return true;
       });
       if (!result.value) {
-        return c.json({ success: false, error: 'Provider not found' }, 404);
+        return c.json(
+          { success: false, error: 'Provider not found', persisted: false },
+          404,
+        );
       }
       return c.json(
         {
@@ -258,7 +265,20 @@ export function createProviderRoutes(
         configurationMutationStatus(result.activation, 200),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      if (writeBegan)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Station could not confirm whether this provider was deleted. Check the saved list before trying again.',
+            code: 'connection_delete_outcome_unknown',
+          },
+          500,
+        );
+      return c.json(
+        { success: false, error: errorMessage(error), persisted: false },
+        400,
+      );
     }
   });
 

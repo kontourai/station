@@ -670,6 +670,29 @@ describe('Add provider: a save that did not answer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
   };
 
+  /**
+   * The row the Station holds for the attempt just made: its id, name, type
+   * and every non-secret setting as submitted, and no key.
+   */
+  const landed = (overrides: Record<string, unknown> = {}) => {
+    const { connection } = checkAsync.mock.calls[0][0] as {
+      connection: {
+        id: string;
+        name: string;
+        type: string;
+        config: Record<string, unknown>;
+      };
+    };
+    const { apiKey: _key, ...config } = connection.config;
+    return savedRecord({
+      id: connection.id,
+      name: connection.name,
+      type: connection.type,
+      config,
+      ...overrides,
+    });
+  };
+
   test('a save the Station refused before writing says nothing was saved', async () => {
     saveAsync.mockRejectedValue(
       new StationHttpError(400, 'refused', { persisted: false }),
@@ -685,18 +708,12 @@ describe('Add provider: a save that did not answer', () => {
     saveAsync.mockRejectedValue(new TypeError('network lost'));
     // The id is client-made; the record is found by it.
     refetchModels.mockImplementation(async () => ({
-      data: [
-        savedRecord({
-          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
-            .connection.id,
-          name: 'Found after the lost answer',
-        }),
-      ],
+      data: [landed()],
       isError: false,
     }));
     open();
 
-    await screen.findByText(/Found after the lost answer answered/);
+    await screen.findByText(/Z\.AI Coding Plan answered/);
     expect(order).toContain('test');
   });
 
@@ -708,25 +725,13 @@ describe('Add provider: a save that did not answer', () => {
     refetchModels.mockImplementation(async () => {
       reads += 1;
       return {
-        data:
-          reads < 2
-            ? []
-            : [
-                savedRecord({
-                  id: (
-                    checkAsync.mock.calls[0][0] as {
-                      connection: { id: string };
-                    }
-                  ).connection.id,
-                  name: 'Committed late',
-                }),
-              ],
+        data: reads < 2 ? [] : [landed()],
         isError: false,
       };
     });
     open();
 
-    await screen.findByText(/Committed late answered/, undefined, {
+    await screen.findByText(/Z\.AI Coding Plan answered/, undefined, {
       timeout: 4000,
     });
     expect(reads).toBe(2);
@@ -753,17 +758,87 @@ describe('Add provider: a save that did not answer', () => {
     );
   }, 10000);
 
-  test('a save the server refused before writing is settled: one read, nothing was saved', async () => {
+  test('a 409 name clash is the Station refusing the save, not the provider refusing the key', async () => {
+    const reason =
+      "Connection 'zai' already exists; update it instead of creating it again.";
     saveAsync.mockRejectedValue(
-      new StationHttpError(409, 'A provider with that name exists', {
-        persisted: false,
-      }),
+      new StationHttpError(409, reason, { persisted: false }),
     );
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
 
-    expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
-    expect(refetchModels).toHaveBeenCalledTimes(1);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      `Station refused to save Z.AI Coding Plan. It said: "${reason}". Nothing was saved.`,
+    );
+    expect(alert.textContent).not.toContain('refused the key');
+    // The refusal is final: the saved list is never read to second-guess it.
+    expect(refetchModels).not.toHaveBeenCalled();
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a 409 refusal while an earlier provider holds the id never opens that provider as verified', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(409, 'Connection already exists', {
+        persisted: false,
+      }),
+    );
+    // A different provider, saved earlier under the same id.
+    refetchModels.mockImplementation(async () => ({
+      data: [
+        landed({
+          name: 'Earlier provider',
+          config: { baseUrl: 'https://earlier.example/v1' },
+        }),
+      ],
+      isError: false,
+    }));
+    open();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Station refused to save');
+    expect(document.body.textContent).not.toContain('Earlier provider');
+    expect(document.body.textContent).not.toMatch(/Connected|answered/);
+    expect(testAsync).not.toHaveBeenCalled();
+    expect(order).not.toContain('test');
+  });
+
+  test('a lost answer is never completed with a row at another address under the same id', async () => {
+    saveAsync.mockRejectedValue(new TypeError('network lost'));
+    refetchModels.mockImplementation(async () => ({
+      data: [landed({ config: { baseUrl: 'https://earlier.example/v1' } })],
+      isError: false,
+    }));
+    open();
+
+    await screen.findByText(
+      /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
+    );
+    expect(document.body.textContent).not.toMatch(/Connected|answered/);
+    expect(testAsync).not.toHaveBeenCalled();
+  }, 10000);
+
+  test('a failed read does not end the reconciliation: a 503 and then a read that lists the row ends on the saved row', async () => {
+    saveAsync.mockRejectedValue(new TypeError('network lost'));
+    let reads = 0;
+    refetchModels.mockImplementation(async () => {
+      reads += 1;
+      return reads === 1
+        ? { data: undefined, isError: true }
+        : { data: [landed()], isError: false };
+    });
+    open();
+
+    await screen.findByText(/Z\.AI Coding Plan answered/, undefined, {
+      timeout: 4000,
+    });
+    expect(reads).toBe(2);
+    expect(order).toContain('test');
+    expect(document.body.textContent).not.toContain(
+      'could not confirm whether it was added',
+    );
   });
 
   test('a refusal that mentions fetch is shown in its own words, never as an unreachable Station', async () => {
@@ -779,13 +854,27 @@ describe('Add provider: a save that did not answer', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
-      'Z.AI Coding Plan refused the key. It said: "fetch failed while validating provider settings". Nothing was saved.',
+      'Station refused to save Z.AI Coding Plan. It said: "fetch failed while validating provider settings". Nothing was saved.',
     );
     expect(document.body.textContent).not.toContain('Could not reach Station');
-    expect(refetchModels).toHaveBeenCalledTimes(1);
+    expect(refetchModels).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(
       'could not confirm whether it was added',
     );
+  });
+
+  test('a refusal stays worded as a refusal even when the saved list cannot be read', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(409, 'A provider with that name exists', {
+        persisted: false,
+      }),
+    );
+    refetchModels.mockResolvedValue({ data: undefined, isError: true });
+    open();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Station refused to save');
+    expect(document.body.textContent).not.toContain('could not confirm');
   });
 
   test('a 4xx without the marker is not proof: it reads again and never says nothing was saved', async () => {
@@ -814,18 +903,12 @@ describe('Add provider: a save that did not answer', () => {
       new StationHttpError(400, 'Failed to reload connection after save.'),
     );
     refetchModels.mockImplementation(async () => ({
-      data: [
-        savedRecord({
-          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
-            .connection.id,
-          name: 'Kept before the 400',
-        }),
-      ],
+      data: [landed()],
       isError: false,
     }));
     open();
 
-    await screen.findByText(/Kept before the 400 answered/);
+    await screen.findByText(/Z\.AI Coding Plan answered/);
     expect(document.body.textContent).not.toContain('Nothing was saved');
   });
 
@@ -849,18 +932,12 @@ describe('Add provider: a save that did not answer', () => {
       new StationHttpError(500, 'Failed to load the saved record'),
     );
     refetchModels.mockImplementation(async () => ({
-      data: [
-        savedRecord({
-          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
-            .connection.id,
-          name: 'Kept before the error',
-        }),
-      ],
+      data: [landed()],
       isError: false,
     }));
     open();
 
-    await screen.findByText(/Kept before the error answered/);
+    await screen.findByText(/Z\.AI Coding Plan answered/);
     expect(document.body.textContent).not.toContain('Nothing was saved');
     expect(order).toContain('test');
   });
@@ -890,12 +967,16 @@ describe('Add provider: a save that did not answer', () => {
     refetchModels.mockResolvedValue({ data: undefined, isError: true });
     open();
 
+    // A failed read is retried like an empty one, then still claims neither.
     const note = await screen.findByText(
       /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
     );
     expect(note).toBeTruthy();
+    expect(refetchModels).toHaveBeenCalledTimes(3);
     expect(document.body.textContent).not.toContain('Nothing was saved');
-  });
+  }, 10000);
 });
 
 describe('Add provider: a host that cannot check', () => {

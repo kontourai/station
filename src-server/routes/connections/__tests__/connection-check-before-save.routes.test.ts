@@ -1031,6 +1031,72 @@ describe('a short credential never hides a working catalogue', () => {
     }
   });
 
+  test('a four-character key leaves ordinary ids that merely contain it unchanged on all five surfaces, and drops only the echo of it', async () => {
+    //  is the placeholder a local server takes. It sits inside both
+    // ordinary ids as letters, never as a whole token.
+    const expected = ['nonetheless-model', 'model-embednoneend'];
+    const provider = await startCatalogueProvider([
+      expected[0],
+      'echo-none',
+      expected[1],
+    ]);
+    try {
+      const { app } = buildApp();
+      const read = await readFiveRoutes(
+        app,
+        keptConnection('none', provider.baseUrl),
+      );
+
+      expect(read.checked.data.status).toBe('passed');
+      for (const [route, ids] of Object.entries(read.ids)) {
+        expect(ids, route).toEqual(expected);
+      }
+      // The check shows the same names as the ids, not a scrubbed rendering.
+      expect(
+        read.checked.data.models.map((model: { name: string }) => model.name),
+      ).toEqual(expected);
+      for (const surface of read.surfaces) {
+        expect(JSON.stringify(surface)).not.toContain('[redacted]');
+        expect(JSON.stringify(surface)).not.toContain('echo-none');
+      }
+    } finally {
+      await provider.close();
+    }
+  });
+
+  test('a four-character key leaves ordinary ids that merely contain it unchanged on all five surfaces, and drops only the echo of it', async () => {
+    // `none` is the placeholder a local server takes. It sits inside both
+    // ordinary ids as letters, never as a whole token.
+    const expected = ['nonetheless-model', 'model-embednoneend'];
+    const provider = await startCatalogueProvider([
+      expected[0],
+      'echo-none',
+      expected[1],
+    ]);
+    try {
+      const { app } = buildApp();
+      const read = await readFiveRoutes(
+        app,
+        keptConnection('none', provider.baseUrl),
+      );
+
+      expect(read.checked.data.status).toBe('passed');
+      for (const [route, ids] of Object.entries(read.ids)) {
+        expect(ids, route).toEqual(expected);
+      }
+      // The check shows the same names as the ids, not a scrubbed rendering.
+      expect(
+        read.checked.data.models.map((model: { name: string }) => model.name),
+      ).toEqual(expected);
+      for (const surface of read.surfaces) {
+        expect(JSON.stringify(surface)).not.toContain('[redacted]');
+        expect(JSON.stringify(surface)).not.toContain('echo-none');
+      }
+    } finally {
+      await provider.close();
+    }
+  });
+
   test.each([
     ['at the boundary: eight characters', 'abcd1234', true],
     ['under the boundary: three characters', 'ab7', false],
@@ -1310,6 +1376,115 @@ describe('a save that fails says whether it wrote anything', () => {
       expect(JSON.stringify(stored)).toBe(before);
     },
   );
+});
+
+describe('DELETE: a failure says whether anything was deleted', () => {
+  const kept = {
+    id: 'zai-delete',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI Coding Plan',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl: DEAD_ADDRESS, apiKey: GOOD_KEY },
+  };
+  /** The modern route, and the legacy route's mount point. */
+  const routes = [
+    ['modern', ''],
+    ['legacy', '/legacy'],
+  ] as const;
+
+  const withProviderService = (
+    providerService: ReturnType<typeof buildApp>['providerService'],
+    stored: any[],
+  ) => {
+    // The real storage removes the row, then a later step fails.
+    providerService.deleteProviderConnection.mockImplementation(
+      async (id: string) => {
+        stored.splice(
+          stored.findIndex((entry) => entry.id === id),
+          1,
+        );
+      },
+    );
+  };
+
+  test.each(routes)(
+    'a refusal before anything was deleted carries the marker and leaves storage byte-identical: %s',
+    async (_route, mount) => {
+      const { app, stored, providerService } = buildApp([{ ...kept }]);
+      const before = JSON.stringify(stored);
+
+      const response = await app.request(`${mount}/no-such-provider`, {
+        method: 'DELETE',
+      });
+      const body = await json(response);
+
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBeLessThan(500);
+      expect(body.success).toBe(false);
+      expect(body.persisted).toBe(false);
+      expect(providerService.deleteProviderConnection).not.toHaveBeenCalled();
+      expect(JSON.stringify(stored)).toBe(before);
+    },
+  );
+
+  test('a failure after the modern delete reached storage is a 500 that says the outcome is unknown, and the row is gone', async () => {
+    const { app, service, stored, providerService } = buildApp([{ ...kept }]);
+    withProviderService(providerService, stored);
+    vi.spyOn(
+      service as unknown as {
+        invalidateQuotaSnapshot(id: string): Promise<void>;
+      },
+      'invalidateQuotaSnapshot',
+    ).mockRejectedValue(new Error('quota snapshot store unavailable'));
+
+    const response = await app.request('/zai-delete', { method: 'DELETE' });
+    const body = await json(response);
+
+    expect(response.status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(body.code).toBe('connection_delete_outcome_unknown');
+    // Not a refusal: a client must not read it as "it still exists".
+    expect(body.persisted).toBeUndefined();
+    expect(body.error).not.toMatch(/quota/i);
+    expect(stored).toHaveLength(0);
+  });
+
+  test('a failure after the legacy delete reached storage is the same 500, and the row is gone', async () => {
+    const { app, stored, providerService } = buildApp([{ ...kept }]);
+    providerService.deleteProviderConnection.mockImplementation(
+      async (id: string) => {
+        stored.splice(
+          stored.findIndex((entry) => entry.id === id),
+          1,
+        );
+        throw new Error('post-delete fingerprint read failed');
+      },
+    );
+
+    const response = await app.request('/legacy/zai-delete', {
+      method: 'DELETE',
+    });
+    const body = await json(response);
+
+    expect(response.status).toBe(500);
+    expect(body.code).toBe('connection_delete_outcome_unknown');
+    expect(body.persisted).toBeUndefined();
+    expect(body.error).not.toMatch(/fingerprint/i);
+    expect(stored).toHaveLength(0);
+  });
+
+  test('a delete that succeeds still answers 200', async () => {
+    const { app, stored, providerService } = buildApp([{ ...kept }]);
+    withProviderService(providerService, stored);
+
+    const response = await app.request('/zai-delete', { method: 'DELETE' });
+
+    expect(response.status).toBe(200);
+    expect((await json(response)).success).toBe(true);
+    expect(stored).toHaveLength(0);
+  });
 });
 
 describe('PUT: a saved key stays with the address it was saved for', () => {

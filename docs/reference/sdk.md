@@ -1600,6 +1600,8 @@ The writable payload stays on the existing editable fields (`name`, `enabled`, `
 
 A refused save rejects with a `StationHttpError` that keeps the observed `status` and the envelope's `code`, and it is still an `Error` with the same message. Only the error's `persisted` field tells a caller that nothing was written: it is `false` when the route said, in its own answer, that it refused the save before storing anything, and absent otherwise. A status does not say so: a 4xx without the marker, a 5xx (the Station's `connection_save_outcome_unknown` after a write that began), a gateway timeout, a reply that is not JSON and a failed request all leave the outcome unknown, so read the saved list again before saying anything about it. Never decide from the words of the message. A check that would have passed on a catalogue Station hid because it repeated the key answers `catalog-unavailable` with `modelListHidden: true`.
 
+A failed `useDeleteModelConnectionMutation()` rejects the same way, with a `StationHttpError` that keeps the status, `code` and `persisted` marker. `persisted: false` says the Station deleted nothing, and the provider lists stay as they are. Any other failure, including a 500 `connection_delete_outcome_unknown`, may have followed the delete, so the mutation refreshes the provider lists and the caller reads them before it says the provider still exists.
+
 ---
 
 ### Model Hooks

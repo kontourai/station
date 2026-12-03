@@ -15,7 +15,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
-import { envelopeError } from '../client/api-error-message';
+import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
   connectionQueryKey,
@@ -691,6 +691,24 @@ export function useSaveAgentConnectionMutation(
   });
 }
 
+/** Whether the Station said, in its own answer, that it deleted nothing. */
+function deleteWasRefused(error: unknown): boolean {
+  return error instanceof StationHttpError && error.persisted === false;
+}
+
+function invalidateAfterModelDelete(
+  queryClient: ReturnType<typeof useQueryClient>,
+  id: string,
+) {
+  queryClient.invalidateQueries({ queryKey: ['connections'] });
+  queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
+  queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
+  queryClient.invalidateQueries({
+    queryKey: ['connections', 'model-inventory'],
+  });
+  queryClient.removeQueries({ queryKey: ['connections', id] });
+}
+
 export function useDeleteModelConnectionMutation(
   options?: MutationOptions<void, string>,
 ) {
@@ -705,20 +723,23 @@ export function useDeleteModelConnectionMutation(
       );
       const result = await response.json();
       if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to delete connection'));
+        // Keeps the status and the envelope's `code` and `persisted` marker: a
+        // refusal that says nothing was deleted is a different answer from a
+        // failure after the delete began, which may have removed it.
+        throw envelopeError(response, result, 'Failed to delete connection', {
+          message: apiErrorMessage(result, 'Failed to delete connection'),
+        });
       }
     },
     onSuccess: (_, id) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
-      queryClient.removeQueries({ queryKey: ['connections', id] });
+      invalidateAfterModelDelete(queryClient, id);
       options?.onSuccess?.(undefined, id);
     },
     onError: (error, id) => {
+      // A failure that is not an acknowledged refusal may have followed the
+      // delete, so the lists are refreshed: a row that is gone must not stay
+      // on screen because the answer was an error.
+      if (!deleteWasRefused(error)) invalidateAfterModelDelete(queryClient, id);
       options?.onError?.(error as Error, id);
     },
   });

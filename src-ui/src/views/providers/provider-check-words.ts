@@ -58,30 +58,32 @@ export function checkRefusalWords(
 }
 
 /**
- * A save the Station answered by refusing before it stored anything (the
- * answer said `persisted: false`), in the refusal's own words through the one
- * sentence a refused check uses. The Station was reached and said no, so this
- * never says it could not be reached, whatever the refusal's message looks like.
+ * A save the Station refused before it stored anything (the answer said
+ * `persisted: false`). That is the Station's refusal of the save, not the
+ * provider's refusal of the key, so it never reads "refused the key" and never
+ * says the Station could not be reached. It says who answered, what it said and
+ * what is still true: a new provider was not saved, a changed provider keeps
+ * its saved settings, a replaced key leaves the previous key in use.
  */
-export function savedRefusalWords(
+export function saveRefusalWords(
   error: Error,
-  subject: { name: string },
+  subject: { name: string; change: 'new' | 'edit' | 'key' },
 ): string {
-  return checkRefusalWords(
-    {
-      status: 'failed',
-      reason: error.message,
-      checkedAt: new Date(0).toISOString(),
-      models: [],
-      testMessage: 'not-sent',
-    },
-    subject,
-  );
+  const said = shortReason(error.message);
+  const quoted = said ? `It said: "${said}".` : undefined;
+  const [lead, still] = {
+    new: [`Station refused to save ${subject.name}.`, NOTHING_SAVED],
+    edit: [
+      `Station refused to save the changes to ${subject.name}.`,
+      'Your saved settings are unchanged.',
+    ],
+    key: [
+      "Station didn't save the new key.",
+      'The previous key is still in use.',
+    ],
+  }[subject.change];
+  return [lead, quoted, still].filter(Boolean).join(' ');
 }
-
-/** The key was refused before it was written: the saved one is untouched. */
-export const REPLACEMENT_KEY_NOT_SAVED =
-  "Station didn't save the new key. The previous key is still in use.";
 
 /** A check that threw instead of answering, in the same ending words. */
 export function checkErrorWords(error: unknown): string {

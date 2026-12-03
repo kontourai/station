@@ -2265,12 +2265,24 @@ export class ConnectionService {
     );
   }
 
-  async deleteConnection(id: string): Promise<void> {
+  async deleteConnection(
+    id: string,
+    options: {
+      /**
+       * Called once, just before the first write. A failure before it left
+       * everything as it was; a failure after it (the write itself, the quota
+       * snapshot) may have removed the connection, so the caller must not say
+       * it still exists.
+       */
+      onWriteBegin?: () => void;
+    } = {},
+  ): Promise<void> {
     const connection = await this.getConnection(id);
     if (!connection) {
       throw new Error(`Connection '${id}' not found`);
     }
     if (connection.kind === 'model') {
+      options.onWriteBegin?.();
       await this.providerService.deleteProviderConnection(id);
       this.invalidateUnobservedMutation();
       await this.invalidateQuotaSnapshot(id);
@@ -2282,6 +2294,7 @@ export class ConnectionService {
       (candidate) => String(candidate.id) === id,
     );
     const settingsId = String(registryConnection?.id ?? id);
+    options.onWriteBegin?.();
     await this.mutateRuntimeConnections((agentConnections) => {
       const nextRuntimeConnections = { ...agentConnections };
       delete nextRuntimeConnections[settingsId];
@@ -3558,20 +3571,18 @@ export class ConnectionService {
   }
 
   /**
-   * The catalogue a check reports: a few entries, each short, with every echo
-   * of the candidate's own secrets removed. A catalogue is the provider's own
-   * text, and a hostile or careless one can put a credential in an id or a
-   * name; the check's answer is the boundary, so it is scrubbed here.
+   * The catalogue a check reports: a few entries, each short. A catalogue is
+   * the provider's own text, and a hostile or careless one can put a credential
+   * in an id or a name, so an entry that carries the key is dropped here by the
+   * same whole-token policy every other catalogue surface uses. The diagnostic
+   * scrubber is not applied to a model id or name: its length heuristic would
+   * rewrite an ordinary id that merely contains a short key.
    */
   private boundedPreSaveCatalogue(
     models: ReadonlyArray<{ id: string; name: string }>,
     candidate: ProviderConnectionConfig,
   ): Pick<ConnectionPreSaveCheck, 'models' | 'modelCount'> {
-    const clean = (text: string) =>
-      redactConnectionSecretEchoes(text, candidate.config).slice(
-        0,
-        PRE_SAVE_TEXT_LIMIT,
-      );
+    const clean = (text: string) => text.slice(0, PRE_SAVE_TEXT_LIMIT);
     // An entry that carries the key is dropped outright, as the saved record
     // drops it, so the check and the record list the same models.
     const kept = withoutCredentialModels(models, candidate.config);

@@ -35,11 +35,7 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ProviderConnection } from '../provider-settings/types';
-import {
-  checkErrorWords,
-  REPLACEMENT_KEY_NOT_SAVED,
-  savedRefusalWords,
-} from './provider-check-words';
+import { checkErrorWords, saveRefusalWords } from './provider-check-words';
 
 /** How the check after the save came out. */
 export type Recheck =
@@ -84,6 +80,50 @@ function writeWasRefused(error: unknown): error is StationHttpError {
     error.status >= 400 &&
     error.status < 500 &&
     error.persisted === false
+  );
+}
+
+const SECRET_SHAPED_KEY =
+  /key|secret|token|password|passphrase|credential|authorization/i;
+
+/** A setting that is a plain value and not something the Station adds or hides. */
+function comparableSetting(key: string, value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    key !== 'modelOptions' &&
+    !SECRET_SHAPED_KEY.test(key)
+  );
+}
+
+const sameText = (a: unknown, b: unknown) =>
+  typeof a === 'string' &&
+  typeof b === 'string' &&
+  a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
+
+/**
+ * Whether a saved row provably belongs to the attempt that was just made: the
+ * same kind, type and name, and every non-secret setting that was submitted
+ * (the address included) holds the same value. An id alone proves nothing, as
+ * an earlier provider may hold it. The key is never compared: the saved row
+ * carries none.
+ */
+function rowIsThisAttempt(
+  row: ProviderConnection,
+  candidate: ProviderConnection,
+): boolean {
+  if (
+    row.id !== candidate.id ||
+    row.kind !== candidate.kind ||
+    row.type !== candidate.type ||
+    row.name.trim() !== candidate.name.trim()
+  )
+    return false;
+  const submitted = candidate.config as Record<string, unknown>;
+  const held = (row.config ?? {}) as Record<string, unknown>;
+  return Object.entries(submitted).every(
+    ([key, value]) =>
+      !comparableSetting(key, value) || sameText(held[key], value),
   );
 }
 
@@ -181,43 +221,50 @@ export function useProviderCheck() {
             message: error.message,
           };
         }
-        // The Station answered that it stored nothing. It is the one answer
-        // that needs no reading of the list, and it is said in the refusal's
-        // own words: the Station was reached, so it is never "could not reach".
-        const refusedBeforeWrite = writeWasRefused(error);
-        if (refusedBeforeWrite && !options.isNew) {
-          return { kind: 'error', message: REPLACEMENT_KEY_NOT_SAVED };
+        // The Station answered that it stored nothing. That is final for this
+        // attempt: the list is never read to second-guess it, because a row
+        // under the same id may be an earlier provider's, and combining it
+        // with this attempt's check would show that provider as verified. It
+        // is said in the refusal's own words: the Station was reached, so it
+        // is never "could not reach", and it never blames the key.
+        if (writeWasRefused(error)) {
+          return {
+            kind: 'error',
+            message: saveRefusalWords(error, {
+              name: candidate.name,
+              change: options.isNew ? 'new' : 'key',
+            }),
+          };
         }
         // Anything else may have landed before the answer was lost, whatever
         // its status. A new provider has an id of its own, so its presence
-        // settles it. A replaced key lands on an id that was already there,
-        // so nothing can settle it from the list.
-        if (options.isNew) {
-          let found = await savedRecord(candidate.id);
-          if (refusedBeforeWrite && found === 'absent') {
-            return {
-              kind: 'error',
-              message: savedRefusalWords(error as StationHttpError, {
-                name: candidate.name,
-              }),
-            };
-          }
-          // The server may still be finishing the write, so an absent record
-          // is "not there yet", not "never saved". Read again a few times
-          // before saying anything is settled.
-          for (const delay of refusedBeforeWrite ? [] : RECONCILE_DELAYS_MS) {
-            if (found !== 'absent' || !live.current.mounted) break;
-            await new Promise((resolve) => setTimeout(resolve, delay));
-            found = await savedRecord(candidate.id);
-          }
-          // Still nothing after the last read is still not "never saved".
-          if (found === 'absent' || found === 'unknown')
-            return { kind: 'unconfirmed' };
-          // The record the Station holds, never the candidate: it has no key.
-          saved = found;
-        } else {
-          return { kind: 'unconfirmed' };
+        // settles it, provided the row is provably this attempt's. A replaced
+        // key lands on an id that was already there, so nothing can settle it
+        // from the list.
+        if (!options.isNew) return { kind: 'unconfirmed' };
+        // The server may still be finishing the write, and a read can fail on
+        // its own, so neither an absent record nor a failed read settles
+        // anything. Read again a few times before saying it is unconfirmed.
+        let found = await savedRecord(candidate.id);
+        for (const delay of RECONCILE_DELAYS_MS) {
+          if (
+            (found !== 'absent' && found !== 'unknown') ||
+            !live.current.mounted
+          )
+            break;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          found = await savedRecord(candidate.id);
         }
+        // Still nothing after the last read is still not "never saved", and a
+        // row that is not this attempt's is not evidence that it was saved.
+        if (
+          found === 'absent' ||
+          found === 'unknown' ||
+          !rowIsThisAttempt(found, candidate)
+        )
+          return { kind: 'unconfirmed' };
+        // The record the Station holds, never the candidate: it has no key.
+        saved = found;
       } finally {
         mutations.current.save.reset();
       }

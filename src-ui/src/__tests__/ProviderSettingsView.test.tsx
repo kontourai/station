@@ -278,7 +278,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
   // RT-17 — agent delete has always opened a confirm modal; provider delete
   // was a single click that removed the connection and its saved API key from
   // disk with no confirmation of any kind.
-  test('provider delete confirms, then leaves a dirty deleted connection without another discard decision', () => {
+  test('provider delete confirms, then leaves a dirty deleted connection without another discard decision', async () => {
     navigationStore.navigate('/customize/providers/anthropic-1');
     onNavigate.mockImplementation((view) => {
       if (view.type === 'connections-models') {
@@ -335,7 +335,13 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     );
     expect(deleteMutate).toHaveBeenCalledWith('anthropic-1');
 
-    act(() => {
+    // The answer does not say nothing was deleted, so the list is read before
+    // the page says the provider is still there. It is.
+    refetchModelConnections.mockResolvedValue({
+      data: modelConnections,
+      isError: false,
+    });
+    await act(async () => {
       deleteMutationOptions.onError!(
         new Error('Deletion refused'),
         'anthropic-1',
@@ -1047,5 +1053,146 @@ describe('ProviderSettingsView — a key replaced under Advanced is checked firs
 
     expect(saveMutate).toHaveBeenCalledTimes(1);
     expect(checkAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProviderSettingsView — a refused or unconfirmed change says what is still true', () => {
+  const onNavigate = vi.fn();
+  const provider = {
+    id: 'zai',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI',
+    config: {
+      baseUrl: 'https://api.z.ai/api/paas/v4',
+      apiKeyConfigured: true,
+    },
+    enabled: true,
+    capabilities: ['llm'],
+    status: 'ready',
+    prerequisites: [],
+    lastCheckedAt: null,
+  };
+
+  async function renderSettled() {
+    const { StationHttpError } = await import('@kontourai/station-sdk');
+    render(
+      <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
+    );
+    openAdvanced();
+    return StationHttpError;
+  }
+
+  beforeEach(() => {
+    saveMutate.mockReset();
+    deleteMutate.mockReset();
+    onNavigate.mockReset();
+    refetchModelConnections.mockReset();
+    saveMutationOptions = {};
+    deleteMutationOptions = {};
+    deleteMutationState = { isPending: false };
+    modelConnections = [provider];
+    modelConnectionsError = null;
+  });
+
+  test('a plain edit the Station refused before writing says its saved settings are unchanged, in the Station\u2019s words', async () => {
+    const StationHttpError = await renderSettled();
+    act(() => {
+      saveMutationOptions.onError?.(
+        new StationHttpError(400, 'Changing the address needs a new key.', {
+          persisted: false,
+        }),
+      );
+    });
+
+    expect(
+      screen.getByText(
+        'Station refused to save the changes to Z.AI. It said: "Changing the address needs a new key.". Your saved settings are unchanged.',
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Could not reach Station');
+  });
+
+  test('a plain edit that failed without that word keeps the shared failure words', async () => {
+    const StationHttpError = await renderSettled();
+    act(() => {
+      saveMutationOptions.onError?.(new StationHttpError(500, 'Boom'));
+    });
+
+    expect(document.body.textContent).not.toContain('Station refused to save');
+  });
+
+  test('a delete the Station refused before deleting says so without reading the list', async () => {
+    const StationHttpError = await renderSettled();
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(400, 'Connection not found', {
+          persisted: false,
+        }),
+        'zai',
+      );
+    });
+
+    expect(refetchModelConnections).not.toHaveBeenCalled();
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+  });
+
+  test('a delete whose outcome is unknown, for a provider the list no longer holds, is a delete that went through', async () => {
+    const StationHttpError = await renderSettled();
+    refetchModelConnections.mockResolvedValue({ data: [], isError: false });
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(500, 'Could not confirm', {
+          code: 'connection_delete_outcome_unknown',
+        }),
+        'zai',
+      );
+    });
+
+    expect(refetchModelConnections).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-models' });
+    expect(document.body.textContent).not.toContain('Try again in a moment.');
+    expect(document.body.textContent).not.toContain('could not confirm');
+  });
+
+  test('a delete whose outcome is unknown, for a provider the list still holds, says it failed', async () => {
+    const StationHttpError = await renderSettled();
+    refetchModelConnections.mockResolvedValue({
+      data: [provider],
+      isError: false,
+    });
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(500, 'Could not confirm', {
+          code: 'connection_delete_outcome_unknown',
+        }),
+        'zai',
+      );
+    });
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+  });
+
+  test('a delete whose outcome is unknown and cannot be read back does not claim either', async () => {
+    const StationHttpError = await renderSettled();
+    refetchModelConnections.mockResolvedValue({
+      data: undefined,
+      isError: true,
+    });
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(500, 'Could not confirm', {
+          code: 'connection_delete_outcome_unknown',
+        }),
+        'zai',
+      );
+    });
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/could not confirm whether this provider was deleted/),
+    ).toBeTruthy();
   });
 });

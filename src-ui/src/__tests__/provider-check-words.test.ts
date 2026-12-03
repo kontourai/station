@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   checkErrorWords,
   checkRefusalWords,
-  savedRefusalWords,
+  saveRefusalWords,
 } from '../views/providers/provider-check-words';
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -85,16 +85,36 @@ describe('one sentence for one situation', () => {
     expect(checkRefusalWords(hidden, subject)).not.toMatch(/lists no models/);
   });
 
-  test('a refusal the Station answered is never worded as an unreachable Station', () => {
-    const refused = new Error(
-      'fetch failed while validating provider settings',
+  test('a save the Station refused is its refusal of the save, in three words for three situations', () => {
+    const refused = new Error('Name is required');
+    expect(saveRefusalWords(refused, { name: 'Z.AI', change: 'new' })).toBe(
+      'Station refused to save Z.AI. It said: "Name is required". Nothing was saved.',
     );
-    expect(savedRefusalWords(refused, subject)).toBe(
-      'Z.AI Coding Plan refused the key. It said: "fetch failed while validating provider settings". Nothing was saved.',
+    expect(saveRefusalWords(refused, { name: 'Z.AI', change: 'edit' })).toBe(
+      'Station refused to save the changes to Z.AI. It said: "Name is required". Your saved settings are unchanged.',
     );
-    expect(savedRefusalWords(refused, subject)).not.toContain(
-      'Could not reach Station',
+    expect(saveRefusalWords(refused, { name: 'Z.AI', change: 'key' })).toBe(
+      'Station didn\'t save the new key. It said: "Name is required". The previous key is still in use.',
     );
+  });
+
+  test('a save refusal that is not one short line drops the quotation and keeps the rest', () => {
+    for (const reason of ['', 'x'.repeat(121), 'two\nlines', 'has {braces}']) {
+      expect(
+        saveRefusalWords(new Error(reason), { name: 'Z.AI', change: 'key' }),
+      ).toBe(
+        "Station didn't save the new key. The previous key is still in use.",
+      );
+    }
+  });
+
+  test('a save refusal that mentions fetch is never worded as an unreachable Station or a refused key', () => {
+    const words = saveRefusalWords(
+      new Error('fetch failed while validating provider settings'),
+      { name: 'Z.AI', change: 'new' },
+    );
+    expect(words).not.toContain('Could not reach Station');
+    expect(words).not.toContain('refused the key');
   });
 
   test('a check that threw is worded by the shared failure words and ends the same way', () => {
