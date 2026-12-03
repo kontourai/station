@@ -30,6 +30,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
+import { ENVIRONMENT_ACCESS_ACTIONS } from '../environment-access-actions.js';
 import {
   activeLocalStationPath,
   readActiveLocalStation,
@@ -248,15 +249,7 @@ const USAGE = `Usage:
   station environment credential show
   station environment credential rotate [--force]
   station environment reset [--force]
-  station environment access list [--api-base=<loopback-url>|--station=<name>]
-  station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
-  station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
-  station environment access devices [--json] [--api-base=<url>|--station=<name>]
-  station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
-  station environment access scopes [--json]
-  station environment access revoke <device-id|id-prefix|name> [--force] [--api-base=<url>|--station=<name>]
-  station environment access remove <device-id|id-prefix|name> [--force] [--api-base=<url>|--station=<name>]
-  station environment access request --api-base=<host-url> [--station=<name>] [--device-name=<name>] [--timeout=<seconds>] [--force]
+${ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => `  ${usage}`).join('\n')}
   station environment outside-clients <command> (not yet available; #4115)
   station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
@@ -2102,16 +2095,9 @@ async function runLocalAccessCommand(
 
   const action = parsed.positionals[1];
   if (
-    ![
-      'list',
-      'approve',
-      'deny',
-      'devices',
-      'scope',
-      'scopes',
-      'revoke',
-      'remove',
-    ].includes(action ?? '')
+    !ENVIRONMENT_ACCESS_ACTIONS.some(
+      (candidate) => candidate.local && candidate.action === action,
+    )
   ) {
     throw usageError();
   }

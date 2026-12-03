@@ -144,6 +144,35 @@ test('plugin recovery-backups prints the inventory returned by the Station API',
   expect(printed()).toContain('Review backup');
 });
 
+describe('commands that reach a Station by name refuse the local instance selectors', () => {
+  test.each([
+    ['target', ['--instance=lane-a']],
+    ['stations', ['list', '--home=/tmp/lane-home']],
+    ['telemetry', ['status', '--instance=lane-a', '--home=/tmp/lane-home']],
+  ])(
+    'station %s says what works, before any request',
+    async (command, args) => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch');
+      const { runCli } = await loadCli();
+
+      await expect(runCli([command, ...args])).rejects.toThrow(
+        new RegExp(
+          `station ${command} does not take --(instance|home).*--station=<name>.*--api-base=<url>`,
+        ),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  test('names both selectors when both are given', async () => {
+    const { runCli } = await loadCli();
+
+    await expect(
+      runCli(['telemetry', 'status', '--instance=a', '--home=/h']),
+    ).rejects.toThrow('does not take --instance or --home');
+  });
+});
+
 describe('top-level help', () => {
   test('is a grouped one-line-per-command summary, not a flag wall', async () => {
     const text = usageText();
@@ -352,7 +381,20 @@ describe('per-command help', () => {
 describe('environment access family: help.ts and environment.ts agree (station#4515 review M5)', () => {
   const FAMILY_LINE_PATTERN =
     /station environment access ((?:[a-z]+\|)*[a-z]+)\b(.*)/;
-  const FAMILY_VERBS = ['list', 'approve', 'deny', 'request'];
+  // Every verb `environment access` accepts, written out here on purpose: the
+  // help and the usage error build from one list, so a list that quietly lost a
+  // verb would otherwise take both with it.
+  const FAMILY_VERBS = [
+    'request',
+    'list',
+    'approve',
+    'deny',
+    'devices',
+    'scope',
+    'scopes',
+    'revoke',
+    'remove',
+  ];
 
   function extractFamilyFlags(text: string): Record<string, Set<string>> {
     const result: Record<string, Set<string>> = {};
@@ -387,7 +429,7 @@ describe('environment access family: help.ts and environment.ts agree (station#4
     throw new Error('Expected the unknown-verb invocation to reject.');
   }
 
-  test('help.ts advertises exactly the flags environment.ts actually parses for access list/approve/deny/request', async () => {
+  test('help.ts advertises exactly the flags environment.ts actually parses for every access verb', async () => {
     const envUsage = await environmentUsageText();
     const helpUsage = commandHelpText('environment');
     expect(helpUsage).toBeDefined();
@@ -411,6 +453,15 @@ describe('environment access family: help.ts and environment.ts agree (station#4
         [...fromHelpTs[verb]!].sort(),
         `help.ts advertises different flags than environment.ts parses for access ${verb}`,
       ).toEqual([...fromEnvironmentTs[verb]!].sort());
+    }
+  });
+
+  test('`station environment --help` names the device verbs the parser accepts', () => {
+    const helpUsage = commandHelpText('environment')!;
+    for (const verb of FAMILY_VERBS) {
+      expect(helpUsage, `help names no "access ${verb}"`).toContain(
+        `station environment access ${verb} `,
+      );
     }
   });
 });

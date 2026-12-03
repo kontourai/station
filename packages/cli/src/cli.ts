@@ -1591,6 +1591,33 @@ async function runCoreCliAction(
   }
 }
 
+/**
+ * Commands that reach a Station by name or address, never by the local
+ * instance selectors `start`, `stop` and `open` use. Given `--instance` or
+ * `--home` they used to ignore it: `target` printed usage, `stations` said
+ * "Unknown option", and `telemetry` asked a default port that was not the
+ * instance meant. Refused here, before any request, naming the form that works.
+ */
+const COMMANDS_WITHOUT_LOCAL_INSTANCE_SELECTORS: ReadonlySet<string> = new Set([
+  'target',
+  'stations',
+  'telemetry',
+]);
+
+function refuseLocalInstanceSelectors(
+  command: string,
+  args: readonly string[],
+): void {
+  if (!COMMANDS_WITHOUT_LOCAL_INSTANCE_SELECTORS.has(command)) return;
+  const given = ['--instance', '--home'].filter((flag) =>
+    args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)),
+  );
+  if (given.length === 0) return;
+  throw new Error(
+    `station ${command} does not take ${given.join(' or ')}. It reaches a Station by name or address: use --station=<name>, or --api-base=<url> with that instance's server address (http://127.0.0.1:<port>).`,
+  );
+}
+
 export async function runCli(
   argv: string[],
   dependencies: CliDependencies = {},
@@ -1655,6 +1682,8 @@ export async function runCli(
     failUnknownCommand(command!, didYouMean(command!, knownCommands()));
     return;
   }
+
+  refuseLocalInstanceSelectors(command!, args);
 
   // Help, version, default/contributor/host refusals, and unknown input must
   // not construct or query the platform keyring. The executable provides this
