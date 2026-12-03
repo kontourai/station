@@ -29,6 +29,7 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { DetailFooterSlot } from '../components/DetailFooterSlot';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AgentsViewEditorPane } from '../views/agent-editor/AgentsViewEditorPane';
 import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
@@ -351,7 +352,13 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
 
   test('mobile renders exactly one save affordance, not a header row plus a footer row', () => {
     isMobile = true;
-    render(<AgentsViewEditorPane {...(baseProps() as any)} />);
+    // The shell mounts the slot the mobile bar portals into (DetailFooterSlot).
+    render(
+      <>
+        <AgentsViewEditorPane {...(baseProps() as any)} />
+        <DetailFooterSlot />
+      </>,
+    );
     const saveButtons = screen.getAllByRole('button', {
       name: /^Save changes$|^Saving…$|^Save$/,
     });
@@ -361,12 +368,15 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
   test('mobile’s one save affordance carries the same Create agent wording the header used to', () => {
     isMobile = true;
     render(
-      <AgentsViewEditorPane
-        {...(baseProps({
-          isCreating: true,
-          startingPointChosen: true,
-        }) as any)}
-      />,
+      <>
+        <AgentsViewEditorPane
+          {...(baseProps({
+            isCreating: true,
+            startingPointChosen: true,
+          }) as any)}
+        />
+        <DetailFooterSlot />
+      </>,
     );
     const saveButtons = screen.getAllByRole('button', {
       name: /Create agent|Save changes/,
