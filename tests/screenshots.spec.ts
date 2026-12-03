@@ -1198,7 +1198,10 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     );
     await expect(row.locator('.inbox-row__elapsed')).toHaveCount(0);
   } else {
-    await page.getByRole('button', { name: /^(Inbox|Back to chat)$/ }).click();
+    await page
+      .getByTestId('chat-dock-mobile-header')
+      .getByRole('button', { name: 'Chats', exact: true })
+      .click();
     const picker = page.getByRole('region', { name: 'Chats', exact: true });
     await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
     await expect(picker.getByTestId('inbox-row-status')).toContainText(
@@ -1379,7 +1382,8 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       });
       if (width === 390) {
         await page
-          .getByRole('button', { name: /^(Inbox|Back to chat)$/ })
+          .getByTestId('chat-dock-mobile-header')
+          .getByRole('button', { name: 'Chats', exact: true })
           .click();
         const picker = page.getByRole('region', { name: 'Chats', exact: true });
         await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
