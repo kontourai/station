@@ -219,6 +219,135 @@ async function seed(
           : rejectUnexpectedFixtureRequest(route),
     );
 }
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`a service-worker notification-message handoff opens a child over the mounted mobile Inbox with motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      const worker = navigator.serviceWorker;
+      const startMessages = worker.startMessages;
+      worker.startMessages = function () {
+        performance.mark('push-listener-ready');
+        return startMessages.call(this);
+      };
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        const animation = animate.call(this, keyframes, options);
+        const reader = this.querySelector(
+          '.child-chat-pane__reader:not([hidden])',
+        );
+        if (
+          reader?.querySelector(
+            '[role="status"][aria-label="Reading subagent"], [data-message-role="assistant"]',
+          ) &&
+          reader.getBoundingClientRect().width > 0
+        ) {
+          const initialLeft = reader.getBoundingClientRect().left;
+          performance.mark('child-reader-transition');
+          void animation.finished.then(
+            () =>
+              performance.mark('child-reader-transition-complete', {
+                detail: initialLeft - reader.getBoundingClientRect().left,
+              }),
+            () => performance.mark('child-reader-transition-cancelled'),
+          );
+        }
+        return animation;
+      };
+    });
+    await seed(page);
+    await page.goto(
+      `/?dock=open&maximize=true&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
+    );
+    await dismissSetupLauncher(page);
+    await expect(
+      page.getByRole('heading', { name: 'Child review' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Back to parent chat' }).click();
+    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    await expect(composer).toBeVisible();
+    await composer.fill('Keep the parent draft');
+    const retainedComposer = await composer.elementHandle();
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
+    const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+    await expect(inbox).toBeVisible();
+    await inbox.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    await page.waitForFunction(
+      () => performance.getEntriesByName('push-listener-ready').length > 0,
+    );
+    const acknowledged = await page.evaluate(async (threadId) => {
+      performance.clearMarks('child-reader-transition');
+      performance.clearMarks('child-reader-transition-complete');
+      performance.clearMarks('child-reader-transition-cancelled');
+      const channel = new MessageChannel();
+      try {
+        return await new Promise((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(new Error('The app did not acknowledge the push tap')),
+            15_000,
+          );
+          channel.port1.onmessage = (event) => {
+            clearTimeout(timeout);
+            resolve(event.data);
+          };
+          navigator.serviceWorker.dispatchEvent(
+            new MessageEvent('message', {
+              data: {
+                type: 'station-notification-open',
+                url: new URL(
+                  `/?dock=open&maximize=true&chat=${threadId}&surface=chat&session=${threadId}&child=child-review&childTitle=Review+files`,
+                  location.origin,
+                ).href,
+              },
+              ports: [channel.port2],
+            }),
+          );
+        });
+      } finally {
+        channel.port1.close();
+        channel.port2.close();
+      }
+    }, parent);
+    expect(acknowledged).toEqual({ handled: true });
+    await expect(inbox).toBeHidden({ timeout: 15_000 });
+    await expect(
+      page.getByRole('heading', { name: 'Child review' }),
+    ).toBeVisible();
+    if (reducedMotion === 'reduce') {
+      expect(
+        await page.evaluate(
+          () => performance.getEntriesByName('child-reader-transition').length,
+        ),
+      ).toBe(0);
+    } else {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const completed = performance
+              .getEntriesByName('child-reader-transition-complete')
+              .at(-1);
+            return completed instanceof PerformanceMark
+              ? completed.detail
+              : null;
+          }),
+        )
+        .toBeGreaterThan(1);
+    }
+    await page.goBack();
+    await expect(composer).toBeVisible();
+    await expect(composer).toHaveValue('Keep the parent draft');
+    expect(
+      await retainedComposer!.evaluate((element) => element.isConnected),
+    ).toBe(true);
+  });
+}
+
 for (const viewport of [
   { width: 1440, height: 1000 },
   // A Coding-layout chat column of about 620px.

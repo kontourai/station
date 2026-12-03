@@ -1,5 +1,116 @@
 [
   {
+    "timestampUtc": "2026-12-02T23:12:12Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261202.1",
+    "sha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+    "artifactBuiltAt": "2026-12-02T22:15:54.398Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46981051861",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46981051861)"
+    ],
+    "changelog": {
+      "previousSha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+      "groups": {
+        "feat": [
+          "[#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup"
+        ],
+        "fix": [
+          "[#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column",
+          "[#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers",
+          "[#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications",
+          "[#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse",
+          "[#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery"
+        ]
+      },
+      "note": null,
+      "commitCount": 7
+    }
+  },
+  {
+    "timestampUtc": "2026-12-02T23:12:12Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261202.1",
+    "sha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+    "artifactBuiltAt": "2026-12-02T22:09:43.116Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46981051861",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 46981051861)"
+    ],
+    "changelog": {
+      "previousSha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+      "groups": {
+        "feat": [
+          "[#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup"
+        ],
+        "fix": [
+          "[#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column",
+          "[#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers",
+          "[#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications",
+          "[#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse",
+          "[#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery"
+        ]
+      },
+      "note": null,
+      "commitCount": 7
+    }
+  },
+  {
+    "timestampUtc": "2026-12-02T22:11:42Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261202.46981051861",
+    "sha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/46981051861",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261202.46981051861 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "41a8c202a3cf4518504e0da415bfd4c0781be3e1",
+      "groups": {
+        "feat": [
+          "[#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup"
+        ],
+        "fix": [
+          "[#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column",
+          "[#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers",
+          "[#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications",
+          "[#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse",
+          "[#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery"
+        ]
+      },
+      "note": null,
+      "commitCount": 7
+    }
+  },
+  {
     "timestampUtc": "2026-12-02T01:18:52Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261202",

@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-02T23:12:12Z | nightly-desktop | 0.2.0-nightly.20261202.1 | `b4b8a2b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
+| 2026-12-02T23:12:12Z | nightly-android | 0.2.0-nightly.20261202.1 | `b4b8a2b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
+| 2026-12-02T22:11:42Z | nightly-npm | 0.12.0-nightly.20261202.46981051861 | `b4b8a2b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
 | 2026-12-02T01:18:52Z | nightly-desktop | 0.2.0-nightly.20261202 | `41a8c20` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
 | 2026-12-02T01:18:52Z | nightly-android | 0.2.0-nightly.20261202 | `41a8c20` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
 | 2026-12-02T00:32:59Z | nightly-npm | 0.12.0-nightly.20261202.46778458563 | `41a8c20` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46778458563) |
@@ -596,6 +599,87 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-02T23:12:12Z · nightly-desktop · 0.2.0-nightly.20261202.1
+
+- Ship SHA: `b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60`
+- Artifact built at: `2026-12-02T22:15:54.398Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 46981051861)
+
+### Changelog
+
+Commits since `41a8c20` ([full sha](https://github.com/kontourai/station/commit/41a8c202a3cf4518504e0da415bfd4c0781be3e1)):
+
+**Features**
+
+- [#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup
+
+**Fixes**
+
+- [#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column
+- [#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers
+- [#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets
+
+**Other**
+
+- [#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications
+- [#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse
+- [#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery
+
+## 2026-12-02T23:12:12Z · nightly-android · 0.2.0-nightly.20261202.1
+
+- Ship SHA: `b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60`
+- Artifact built at: `2026-12-02T22:09:43.116Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 46981051861)
+
+### Changelog
+
+Commits since `41a8c20` ([full sha](https://github.com/kontourai/station/commit/41a8c202a3cf4518504e0da415bfd4c0781be3e1)):
+
+**Features**
+
+- [#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup
+
+**Fixes**
+
+- [#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column
+- [#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers
+- [#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets
+
+**Other**
+
+- [#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications
+- [#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse
+- [#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery
+
+## 2026-12-02T22:11:42Z · nightly-npm · 0.12.0-nightly.20261202.46981051861
+
+- Ship SHA: `b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261202.46981051861 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `41a8c20` ([full sha](https://github.com/kontourai/station/commit/41a8c202a3cf4518504e0da415bfd4c0781be3e1)):
+
+**Features**
+
+- [#5803](https://github.com/kontourai/station/pull/5803) feat(devices): offer a consented Install ffmpeg step in device setup
+
+**Fixes**
+
+- [#5822](https://github.com/kontourai/station/pull/5822) fix(ui): resize reply drafts with their chat column
+- [#5809](https://github.com/kontourai/station/pull/5809) fix(ui): animate painted mobile chat readers
+- [#5806](https://github.com/kontourai/station/pull/5806) fix(ui): make History actions reachable touch targets
+
+**Other**
+
+- [#5808](https://github.com/kontourai/station/pull/5808) perf(ui): ignore unrelated cached status notifications
+- [#5804](https://github.com/kontourai/station/pull/5804) perf(ui): evaluate task-scoped date formatter reuse
+- [#5800](https://github.com/kontourai/station/pull/5800) test(perf): measure chat journeys after stream recovery
 
 ## 2026-12-02T01:18:52Z · nightly-desktop · 0.2.0-nightly.20261202
 

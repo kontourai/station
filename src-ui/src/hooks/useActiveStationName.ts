@@ -32,8 +32,6 @@ export function stationDisplayName(
     : name;
 }
 
-const NO_SUBSCRIPTION = () => () => {};
-
 /** The parts of `/api/system/status` the Station's name and details read. */
 export interface CachedStationStatus {
   devicePresentation?: DevicePresentation;
@@ -50,7 +48,11 @@ export function useCachedStationStatus(): CachedStationStatus | undefined {
   const client = useContext(QueryClientContext);
   const subscribe = useCallback(
     (notify: () => void) =>
-      client ? client.getQueryCache().subscribe(notify) : () => {},
+      client
+        ? client.getQueryCache().subscribe((event) => {
+            if (event.query.queryKey[0] === 'system-status') notify();
+          })
+        : () => {},
     [client],
   );
   // `useSystemStatusForApiBaseQuery` keys by base; `useSystemStatusQuery`
@@ -58,7 +60,7 @@ export function useCachedStationStatus(): CachedStationStatus | undefined {
   const read = () =>
     client?.getQueryData<CachedStationStatus>(['system-status', apiBase]) ??
     client?.getQueryData<CachedStationStatus>(['system-status']);
-  return useSyncExternalStore(client ? subscribe : NO_SUBSCRIPTION, read, read);
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /** The active saved Station's display name, or `undefined` without one. */

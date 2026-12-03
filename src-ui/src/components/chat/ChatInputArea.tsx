@@ -1195,6 +1195,7 @@ export function ChatInputArea({
       if (floor !== null) draftFloorRef.current = floor;
     };
     sizeIfShown();
+    let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
     // The composer reserves room for that floor plus every row that does not
     // shrink (chips, messages, controls). Without this the dock squeezed the
@@ -1202,7 +1203,11 @@ export function ChatInputArea({
     // the banner and the transcript give way instead.
     const reserve = () => {
       // Sized while hidden: measure the draft now that a resize says it shows.
-      if (draftUnsizedRef.current) sizeIfShown();
+      const width = textarea.clientWidth;
+      if (draftUnsizedRef.current || width !== draftWidth) {
+        sizeIfShown();
+        draftWidth = width;
+      }
       const floor = draftFloorRef.current;
       // The composer's natural height with the draft at its floor: unsqueezed
       // (no shrink, no cap) so overlapping rows cannot hide height.
@@ -1367,6 +1372,7 @@ export function ChatInputArea({
     });
     const observeRows = () => {
       observer.disconnect();
+      observer.observe(textarea);
       if (body) {
         observer.observe(body);
         // The reservation depends on every sibling's size (a loading

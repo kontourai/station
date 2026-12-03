@@ -462,6 +462,118 @@ test('the composer measuring itself never opens a gap under the newest message',
   await expect(transcript).toBeVisible();
 });
 
+for (const { device, width, narrowWidth, repeats, scrolls } of [
+  { device: 'phone', width: 390, narrowWidth: 320, repeats: 3, scrolls: false },
+  {
+    device: 'desktop',
+    width: 1440,
+    narrowWidth: 900,
+    repeats: 9,
+    scrolls: true,
+  },
+]) {
+  for (const theme of ['dark', 'light']) {
+    test(`a reply draft stays readable through width-only resize (${device}, ${theme})`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height: 844 });
+      const { conversationOpen, lateChunks, transcript } =
+        await openThrottledConversation(page, { holdMarkdownRenderer: false });
+      lateChunks.release();
+      conversationOpen.release();
+      await expectConversationLoaded(page);
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      await waitForStableTranscript(page, 30);
+      const draft = page.locator('.chat-input textarea');
+      const original = await draft.elementHandle();
+      if (!original) throw new Error('Missing mounted draft');
+      const text =
+        'A draft that stays readable while the chat narrows. '.repeat(repeats);
+      await draft.fill(text);
+      await draft.focus();
+      await waitForStableTranscript(page, 30);
+      const measure = () =>
+        draft.evaluate((textarea: HTMLTextAreaElement) => ({
+          width: textarea.getBoundingClientRect().width,
+          height: textarea.getBoundingClientRect().height,
+          clientHeight: textarea.clientHeight,
+          scrollHeight: textarea.scrollHeight,
+          overflowY: getComputedStyle(textarea).overflowY,
+          value: textarea.value,
+          focused: document.activeElement === textarea,
+          selectionStart: textarea.selectionStart,
+          selectionEnd: textarea.selectionEnd,
+          viewportHeight: innerHeight,
+        }));
+      const before = await measure();
+      await page.screenshot({ path: testInfo.outputPath('draft-wide.png') });
+      await page.setViewportSize({ width: narrowWidth, height: 844 });
+      await waitForStableTranscript(page, 30);
+      const after = await measure();
+      await page.screenshot({ path: testInfo.outputPath('draft-narrow.png') });
+      await testInfo.attach('draft-width', {
+        body: JSON.stringify({ before, after }),
+        contentType: 'application/json',
+      });
+      expect(after.viewportHeight).toBe(before.viewportHeight);
+      expect(after.width).toBeLessThan(before.width);
+      expect(after.scrollHeight).toBeGreaterThan(before.scrollHeight);
+      expect(
+        await draft.evaluate(
+          (textarea, initial) => textarea === initial,
+          original,
+        ),
+      ).toBe(true);
+      expect(after.value).toBe(text);
+      expect(after.focused).toBe(true);
+      expect(after.selectionStart).toBe(before.selectionStart);
+      expect(after.selectionEnd).toBe(before.selectionEnd);
+      if (scrolls) {
+        expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
+        expect(after.overflowY).toBe('auto');
+        await page.keyboard.press('ControlOrMeta+Home');
+        await expect
+          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
+          .toBe(0);
+        await page.keyboard.press('ControlOrMeta+End');
+        await expect
+          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
+          .toBeGreaterThan(0);
+      } else {
+        expect(after.scrollHeight).toBeLessThanOrEqual(after.clientHeight + 1);
+      }
+      expect(
+        await transcript.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width, height: 844 });
+      await waitForStableTranscript(page, 30);
+      const restored = await measure();
+      expect(restored.height).toBe(before.height);
+      expect(restored.value).toBe(text);
+      expect(restored.focused).toBe(true);
+      expect(
+        await draft.evaluate(
+          (textarea, initial) => textarea === initial,
+          original,
+        ),
+      ).toBe(true);
+      expect(
+        await transcript.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
 test('a long load over a shown transcript adds no row and keeps the draft open', async ({
   page,
 }, testInfo) => {
