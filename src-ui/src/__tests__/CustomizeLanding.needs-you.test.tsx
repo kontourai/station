@@ -1094,6 +1094,35 @@ describe('every engine turned off', () => {
     expect(screen.getByText('Every engine is off')).toBeTruthy();
   });
 
+  test("Station's own engine on with every added engine off reads Every engine is off · Station ready, with Station named once", () => {
+    const station = engine('station', 'Station', {
+      type: 'station-agent',
+      config: { engineId: 'station' },
+    });
+    state.engines = [
+      off('claude', 'Claude Code'),
+      off('codex', 'Codex'),
+      station,
+    ];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      engineAgent('codex', 'Codex'),
+      {
+        slug: agentId('station'),
+        name: 'Station Assistant',
+        available: true,
+        engineId: engineId('station'),
+        execution: { agentConnectionId: engineConnectionId('station') },
+      },
+    ];
+    render(<CustomizeLanding />);
+    expect(
+      screen.getByText('Every engine is off · Station ready'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Station ready · Station ready/)).toBeNull();
+    expect(screen.queryByText(/Station ready ·.*Station ready/)).toBeNull();
+  });
+
   test('an engine that is on but not signed in keeps the sign-in words', () => {
     state.engines = [
       off('claude', 'Claude Code'),

@@ -796,7 +796,11 @@ export function AgentConnectionView({
                 <div className="editor-field">
                   <span className="editor-label">Status</span>
                   <div className="editor-readonly">
-                    {connectionStatusLabel(form.status)}
+                    {/* The effective switch's word, as the pill beside the
+                        name says it, not the raw stored status. */}
+                    {health?.verdict === 'off' && pageStatus
+                      ? pageStatus.label
+                      : connectionStatusLabel(form.status)}
                   </div>
                 </div>
 

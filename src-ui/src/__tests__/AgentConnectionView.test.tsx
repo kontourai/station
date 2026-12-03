@@ -1737,6 +1737,18 @@ describe('AgentConnectionView', () => {
     },
   });
 
+  test('Advanced says Off for a turned-off engine, as the pill does, not the raw Disabled', async () => {
+    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = offCodex();
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    const status = screen.getByText('Status').parentElement as HTMLElement;
+    expect(within(status).getByText('Off')).toBeTruthy();
+    expect(within(status).queryByText('Disabled')).toBeNull();
+  });
+
   test('a turned-off engine says its models are listed when it is on, on its page, and Refresh models is disabled', async () => {
     agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
     connectionQueryData = offCodex();

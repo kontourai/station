@@ -16,6 +16,7 @@ import {
   deriveConnectionHealth,
   engineHealthInput,
 } from '../connections-hub/connection-health';
+import { addedEngines, everyAddedEngineOff } from '../engines/added-engines';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -80,8 +81,9 @@ function useEngineStates(): {
         agentConnections: data as ConnectionConfig[],
       }).length > 0,
   };
-  for (const engine of data) {
-    if (engine.setup?.state === 'available') continue;
+  // Station's own engine is counted by `stationReady`, not as one the person
+  // added or turned off.
+  for (const engine of addedEngines(data)) {
     states.added += 1;
     if (!engine.enabled) {
       states.off.push(engine.name);
@@ -106,7 +108,17 @@ type EngineStates = NonNullable<ReturnType<typeof useEngineStates>>;
  * what can run, then what was not checked. Nothing to say reads as such.
  */
 function engineSummary(states: EngineStates | null, count: number): string {
+  // The verdict comes first, then what can still run: Station's own engine
+  // can be ready while every engine the person added is off.
+  const allOff = Boolean(
+    states && states.added > 0 && states.off.length === states.added,
+  );
   const parts = [
+    allOff
+      ? states && states.off.length === 1
+        ? `${states.off[0]} is off`
+        : 'Every engine is off'
+      : null,
     states?.signedIn.length ? `${joinNames(states.signedIn)} signed in` : null,
     states?.stationReady ? 'Station ready' : null,
     states?.ready.length ? `${joinNames(states.ready)} ready` : null,
@@ -116,20 +128,13 @@ function engineSummary(states: EngineStates | null, count: number): string {
   ].filter(Boolean);
   if (parts.length > 0) return parts.join(' · ');
   if (count === 0) return 'No engines added yet';
-  // A signed-in engine that is off is not "not signed in": say it is off.
-  if (states && states.added > 0 && states.off.length === states.added)
-    return states.off.length === 1
-      ? `${states.off[0]} is off`
-      : 'Every engine is off';
   return 'No engine is signed in';
 }
 
 /** Every added engine is turned off, so turning one on is the way forward. */
 export function useEveryEngineOff(): boolean {
-  const states = useEngineStates();
-  return Boolean(
-    states && states.added > 0 && states.off.length === states.added,
-  );
+  const { data } = useEngineConnectionsQuery();
+  return Boolean(data && everyAddedEngineOff(data));
 }
 
 /** The engines whose sign-in Station verified; the ready banner names them. */

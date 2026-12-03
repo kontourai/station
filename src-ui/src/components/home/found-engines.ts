@@ -253,6 +253,10 @@ export function foundEnginesLede(
     return off > 0
       ? `${found}. Turn one on or add one to start.`
       : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+  // Every engine found is turned off and there is nothing to add: turning one
+  // on is the only way to start, so it is what the line says.
+  if (off === rows.length)
+    return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
