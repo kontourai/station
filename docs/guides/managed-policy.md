@@ -690,7 +690,7 @@ fills only what the user left unset:
 | --- | --- | --- |
 | `binaryPath` | Always the program run. | Claude, Codex and Muse: used, because the user names no program. ACP: the connection's own command is used. |
 | `launchArgs` | Claude, Codex and Muse: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex and Muse: added after Station's own arguments. ACP: used only when the connection has none. |
-| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Connect through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
+| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Runs through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
 
 The pins apply to every launch of the engine that runs it: chats, Claude's
 model discovery, ACP availability probes and sign-in, and the OpenCode model

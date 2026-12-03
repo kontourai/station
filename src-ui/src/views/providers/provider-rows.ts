@@ -196,8 +196,10 @@ const SUBSCRIPTION_NAMES: Record<EngineAccountEngine, string> = {
 };
 
 /** "Claude subscription": the provider an engine's own sign-in is. */
-export function subscriptionName(engine: EngineAccountEngine): string {
-  return SUBSCRIPTION_NAMES[engine];
+export function subscriptionName(engine: string): string {
+  return (
+    SUBSCRIPTION_NAMES[engine as EngineAccountEngine] ?? 'Your own sign-in'
+  );
 }
 
 function accountEngine(type: string): EngineAccountEngine | undefined {

@@ -209,9 +209,9 @@ the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
 chat reads it. A connection's saved environment is never an input; a connection
 that keeps a config home of its own, or moves Claude Code's credential store with
-`CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, nor is one whose chats run on a Connect through proxy key or an
+`CLAUDE_SECURESTORAGE_CONFIG_DIR`, is not signed in from here, nor is one whose chats run on a Runs through proxy key or an
 explicit credential in its environment (the engine's own account is not what they use;
-the sheet says which, and points to **Your account** under **Connect through**;
+the sheet says which, and points to the engine's own sign-in (for example **Claude subscription**) under **Runs through**;
 when a connection has both a config home of its own and such a key, the sheet gives
 the key's reason, since the chats do not use that home's login),
 its status is not
@@ -1492,7 +1492,7 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 In **Providers**, save an OpenAI-compatible connection with the proxy address and key.
 Then open **Engines → Claude Code** or **Engines → Codex**, select that connection
-under **Connect through**, and save. Choose a **Default model** from the discovered
+as the **Provider** under **Runs through**, and save. Choose a **Default model** from the discovered
 list and save it. **Check connection** sends one short message and reports whether
 the engine answered. A failed check is shown as **Check failed**; a model catalog
 alone does not override that result. **Refresh models** refreshes the catalog.
@@ -1543,7 +1543,7 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   still clear a leftover Station-managed home.
 
 On a machine whose [managed policy](managed-policy.md#pinned-launch-fields)
-locks the engine's environment, `env`, `configHome` and **Connect through** are
+locks the engine's environment, `env`, `configHome` and **Runs through** are
 not applied.
 
 For example, if your local proxy expects a placeholder token:

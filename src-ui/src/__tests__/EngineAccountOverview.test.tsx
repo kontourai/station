@@ -717,14 +717,14 @@ test.each([
     'connect-through',
     [
       'This connection takes Codex through a saved proxy, so its chats use the proxy’s key, not a Codex sign-in.',
-      'Choose Your account under Connect through to sign in here instead.',
+      'Choose ChatGPT subscription under Runs through to sign in here instead.',
     ],
   ],
   [
     'connection-key',
     [
       'This connection’s custom settings give Codex a key of its own, so its chats don’t use a Codex sign-in.',
-      'To sign in here instead, choose Your account under Connect through. That replaces the custom settings.',
+      'To sign in here instead, choose ChatGPT subscription under Runs through. That replaces the custom settings.',
     ],
   ],
 ] as const)(

@@ -14,6 +14,7 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { stationIdentityKey } from '../../lib/newChatIntent';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { subscriptionName } from '../../views/providers/provider-rows';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -520,7 +521,7 @@ function SheetBody({
                     : `This connection’s custom settings give ${engineName} a key of its own, so its chats don’t use a ${engineName} sign-in.`}
                 </p>
                 <p className="engine-sign-in-sheet__waiting-text">
-                  {`To use your ${engineName} account instead, choose Your account under Connect through in Customize › Engines.`}
+                  {`To use your ${engineName} account instead, choose ${subscriptionName(engineId)} under Runs through in Customize › Engines.`}
                 </p>
               </>
             )}

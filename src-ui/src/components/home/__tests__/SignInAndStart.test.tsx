@@ -1042,14 +1042,14 @@ describe('the sheet says why Station cannot sign this connection in', () => {
       'connect-through',
       [
         'This connection takes Claude Code through a saved proxy, so its chats use the proxy’s key, not a Claude Code sign-in.',
-        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+        'To use your Claude Code account instead, choose Claude subscription under Runs through in Customize › Engines.',
       ],
     ],
     [
       'connection-key',
       [
         'This connection’s custom settings give Claude Code a key of its own, so its chats don’t use a Claude Code sign-in.',
-        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+        'To use your Claude Code account instead, choose Claude subscription under Runs through in Customize › Engines.',
       ],
     ],
   ] as const)(

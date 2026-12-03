@@ -33,6 +33,7 @@ import { useCoarseNow } from '../hooks/useCoarseNow';
 import { openExternalLink } from '../platform/openExternalLink';
 import { formatDuration } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
+import { subscriptionName } from './providers/provider-rows';
 import './EngineAccountOverview.css';
 
 const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
@@ -297,6 +298,7 @@ function AccountPage({
             allowed={signInAllowedFor(account)}
             engineOn={engineOn}
             engineName={engineName}
+            subscription={subscriptionName(engine)}
             hostName={hostName}
             onCompleted={() => {
               refresh();
@@ -490,6 +492,7 @@ function AccountLogin({
   allowed,
   engineOn,
   engineName,
+  subscription,
   hostName,
   onCompleted,
 }: {
@@ -499,6 +502,8 @@ function AccountLogin({
   allowed: boolean;
   engineOn: boolean;
   engineName: string;
+  /** The Provider choice that is the engine's own sign-in. */
+  subscription: string;
   hostName: string | undefined;
   onCompleted: () => void;
 }) {
@@ -806,12 +811,12 @@ function AccountLogin({
           : whyUnavailable === 'connect-through'
             ? [
                 `This connection takes ${engineName} through a saved proxy, so its chats use the proxy’s key, not a ${engineName} sign-in.`,
-                `Choose Your account under Connect through to sign in here instead.`,
+                `Choose ${subscription} under Runs through to sign in here instead.`,
               ]
             : whyUnavailable === 'connection-key'
               ? [
                   `This connection’s custom settings give ${engineName} a key of its own, so its chats don’t use a ${engineName} sign-in.`,
-                  `To sign in here instead, choose Your account under Connect through. That replaces the custom settings.`,
+                  `To sign in here instead, choose ${subscription} under Runs through. That replaces the custom settings.`,
                 ]
               : ['Update the engine to enable sign-in.']
         ).map((line) => <small key={line}>{line}</small>)}
