@@ -1074,13 +1074,13 @@ button and a link to the install guide, and **Check again** repeats the lookup
 after you install it. Every Check again reads the path again, however recently
 Station last did, so an install finished a moment ago is searched. On macOS and Linux that re-reads your login shell's `PATH`
 so a directory the installer added there is searched too; on Windows it re-reads
-the saved user and machine `Path`, and also looks in `%USERPROFILE%\.local\bin`
+the saved user and machine `Path` (both must be readable, or the look is not made), and also looks in `%USERPROFILE%\.local\bin`
 and in your npm prefix's folder. A paired device needs permission to operate
 Station for that re-read; without it, the card says so and shows what Station
 last found. After the re-read, Check again uses what that one look saw, which the
 re-check itself reports, not the status Station kept for up to a minute, so an
 engine installed a moment ago is not reported missing from before the install.
-When no look could be made (it ran out of time, failed, could not read the path again, was already running, or
+When no look could be made (it ran out of time, including waiting behind another check, failed, could not read the path again in full, was already running, or
 the host is older and reports none), the card says Station couldn’t check this
 install and offers Try again; it never says the engine was not found. The standard install hint offers a copyable command.
 

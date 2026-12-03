@@ -6973,9 +6973,15 @@ minimum between captures does not apply to it), and reports what its own look sa
 The look's two-second budget also ends its Ollama request, so a later look never
 starts one beside a running one. A check that arrives while another runs waits for
 it and then reads the `PATH` and looks for itself, so it is never answered from an
-earlier check's sample. When the `PATH` cannot be read again (the read fails or comes
-back empty) the reply carries `detection: { status: 'unobserved', reason: 'failed' }`
-rather than a look taken against the `PATH` Station held before the install.
+earlier check's sample. A check waits its turn for at most the look's two-second
+budget and then works for at most that long before its look; one that runs out
+answers `detection: { status: 'unobserved', reason: 'timed_out' }` with an empty
+`data` list and releases its turn, even when a read it was waiting on is stuck. A
+request whose caller has gone while it is still queued never reads the `PATH` or
+looks. When the `PATH` cannot be read again (the read fails or comes back empty, or on
+Windows only one of the machine and user `Path` could be read) the reply carries
+`detection: { status: 'unobserved', reason: 'failed' }` rather than a look taken
+against the `PATH` Station held before the install or against half of the new one.
 
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries
