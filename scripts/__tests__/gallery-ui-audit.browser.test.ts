@@ -222,13 +222,19 @@ async function pressesTarget(at?: { dx?: number; dy?: number }) {
     const target = document.querySelector('#target');
     if (!target) return false;
     const box = target.getBoundingClientRect();
-    const x = offset ? box.left + (offset.dx ?? box.width / 2) : box.left + box.width / 2;
-    const y = offset ? box.top + (offset.dy ?? box.height / 2) : box.top + box.height / 2;
+    const x = offset
+      ? box.left + (offset.dx ?? box.width / 2)
+      : box.left + box.width / 2;
+    const y = offset
+      ? box.top + (offset.dy ?? box.height / 2)
+      : box.top + box.height / 2;
     return document.elementFromPoint(x, y) === target;
   }, at);
 }
 
-describe('hit-target audit fixed containing blocks', { timeout: 60_000 }, () => {
+describe('hit-target audit fixed containing blocks', {
+  timeout: 60_000,
+}, () => {
   // Fixed at top:300px in a 100px overflow:hidden box. Where the box is the
   // fixed control's containing block it clips it away; where it is not, the
   // control sits in the viewport, clear of the box.
@@ -268,7 +274,10 @@ describe('hit-target audit fixed containing blocks', { timeout: 60_000 }, () => 
 
   it.each([
     ['will-change: content-visibility', 'will-change:content-visibility'],
-    ['a will-change list that names none', 'will-change:opacity, scroll-position'],
+    [
+      'a will-change list that names none',
+      'will-change:opacity, scroll-position',
+    ],
     ['container-type: inline-size', 'container-type:inline-size'],
     ['contain: size style', 'contain:size style'],
   ])(
@@ -290,7 +299,9 @@ describe('hit-target audit fixed containing blocks', { timeout: 60_000 }, () => 
   });
 });
 
-describe('hit-target audit viewport-fixed controls', { timeout: 60_000 }, () => {
+describe('hit-target audit viewport-fixed controls', {
+  timeout: 60_000,
+}, () => {
   const fixedButton = (css: string, name = 'Off') =>
     `<button id="target" aria-label="${name}" style="position:fixed;display:block;box-sizing:border-box;width:60px;height:60px;${css}">${name}</button>`;
 
@@ -338,16 +349,19 @@ describe('hit-target audit viewport-fixed controls', { timeout: 60_000 }, () => 
   // mobile screen. `parkedAt` puts it where each case hides it.
   const skipLink = (position: string, parkedAt: string, wrapped: boolean) => {
     const link = `<button id="target" aria-label="Skip to content" style="position:${position};${parkedAt};padding:8px 14px;border:1px solid #888;font-size:14px">Skip to content</button>`;
-    return wrapped ? `<div style="height:100px;overflow:hidden">${link}</div>` : link;
+    return wrapped
+      ? `<div style="height:100px;overflow:hidden">${link}</div>`
+      : link;
   };
 
   it.each(
     ['fixed', 'absolute'].flatMap((position) =>
-      ['left:-9999px;top:8px', 'left:8px;top:-9999px', 'left:8px;top:-60px'].flatMap(
-        (parkedAt) =>
-          [false, true].map(
-            (wrapped) => [position, parkedAt, wrapped] as const,
-          ),
+      [
+        'left:-9999px;top:8px',
+        'left:8px;top:-9999px',
+        'left:8px;top:-60px',
+      ].flatMap((parkedAt) =>
+        [false, true].map((wrapped) => [position, parkedAt, wrapped] as const),
       ),
     ),
   )(
@@ -374,7 +388,9 @@ describe('hit-target audit viewport-fixed controls', { timeout: 60_000 }, () => 
   });
 
   it('a control parked wholly below the viewport is still reported, not treated as parked', async () => {
-    const audit = await audited(skipLink('fixed', 'left:8px;top:9999px', false));
+    const audit = await audited(
+      skipLink('fixed', 'left:8px;top:9999px', false),
+    );
     expect(audit.unreachableTargets.map((t) => t.offCanvas)).toEqual([false]);
   });
 
@@ -427,17 +443,34 @@ describe('hit-target audit overflow clip edges', { timeout: 60_000 }, () => {
     `<div id="clip" style="position:absolute;left:100px;top:200px;width:120px;height:120px;${css}"><button id="target" aria-label="Target" style="position:absolute;display:block;box-sizing:border-box;width:60px;height:60px;${edge === 'top' ? `left:10px;top:${by}px` : `top:10px;left:${by}px`}">Target</button></div>`;
 
   it('a two-axis clip reaches out to its margin: the 62px margin exposes the whole control', async () => {
-    const audit = await audited(hung('overflow:clip;overflow-clip-margin:62px'));
+    const audit = await audited(
+      hung('overflow:clip;overflow-clip-margin:62px'),
+    );
     expect(await pressesTarget()).toBe(true);
     expect(audit.small).toEqual([]);
     expect(audit.unreachable).toEqual([]);
   });
 
   it.each([
-    ['y clip, x visible', 'overflow-x:visible;overflow-y:clip', 'top', 'Target 60x8'],
+    [
+      'y clip, x visible',
+      'overflow-x:visible;overflow-y:clip',
+      'top',
+      'Target 60x8',
+    ],
     ['y clip, x auto', 'overflow-x:auto;overflow-y:clip', 'top', 'Target 60x8'],
-    ['x clip, y visible', 'overflow-x:clip;overflow-y:visible', 'left', 'Target 8x60'],
-    ['x clip, y auto', 'overflow-x:clip;overflow-y:auto', 'left', 'Target 8x60'],
+    [
+      'x clip, y visible',
+      'overflow-x:clip;overflow-y:visible',
+      'left',
+      'Target 8x60',
+    ],
+    [
+      'x clip, y auto',
+      'overflow-x:clip;overflow-y:auto',
+      'left',
+      'Target 8x60',
+    ],
   ] as const)(
     'a one-axis clip (%s) ignores its margin: Chromium clips at the edge and the audit measures the sliver',
     async (_name, overflow, edge, small) => {
@@ -453,9 +486,21 @@ describe('hit-target audit overflow clip edges', { timeout: 60_000 }, () => {
   );
 
   it.each([
-    ['the default (padding) box', 'border:30px solid;overflow:clip;overflow-clip-margin:20px', 'Target 60x28'],
-    ['an explicit padding-box', 'border:30px solid;overflow:clip;overflow-clip-margin:padding-box 20px', 'Target 60x28'],
-    ['content-box past padding', 'padding:40px;overflow:clip;overflow-clip-margin:content-box 45px', 'Target 60x13'],
+    [
+      'the default (padding) box',
+      'border:30px solid;overflow:clip;overflow-clip-margin:20px',
+      'Target 60x28',
+    ],
+    [
+      'an explicit padding-box',
+      'border:30px solid;overflow:clip;overflow-clip-margin:padding-box 20px',
+      'Target 60x28',
+    ],
+    [
+      'content-box past padding',
+      'padding:40px;overflow:clip;overflow-clip-margin:content-box 45px',
+      'Target 60x13',
+    ],
   ])(
     'a two-axis clip measures its margin from %s, so the hidden area is not credited',
     async (_name, css, small) => {
@@ -468,14 +513,20 @@ describe('hit-target audit overflow clip edges', { timeout: 60_000 }, () => {
 
   it('a two-axis clip measures from its border box when asked to, and credits what that exposes', async () => {
     const audit = await audited(
-      hung('border:30px solid;overflow:clip;overflow-clip-margin:border-box 20px', 'top', -48),
+      hung(
+        'border:30px solid;overflow:clip;overflow-clip-margin:border-box 20px',
+        'top',
+        -48,
+      ),
     );
     expect(await pressesTarget()).toBe(true);
     expect(audit.small).toEqual([]);
   });
 
   it('a margin that exposes none of the control leaves it unreachable', async () => {
-    const audit = await audited(hung('overflow:clip;overflow-clip-margin:44px', 'top', -106));
+    const audit = await audited(
+      hung('overflow:clip;overflow-clip-margin:44px', 'top', -106),
+    );
     expect(await pressesTarget()).toBe(false);
     expect(audit.unreachable).toEqual(['Target']);
   });
