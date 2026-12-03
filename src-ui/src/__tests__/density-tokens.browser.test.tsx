@@ -39,6 +39,10 @@ const probe = (name, size) => {
 probe('base', 'var(--text-base)');
 probe('body', 'var(--k-text-sm)');
 probe('label', 'var(--text-xs)');
+const island = document.createElement('div');
+island.dataset.theme = 'light';
+island.dataset.probe = 'island';
+document.getElementById('root').append(island);
 `;
 
 test('#4692: Comfortable is the 13px default; Compact keeps the 12px and 12.5px sizes; Reduced motion collapses motion', async () => {
@@ -86,6 +90,81 @@ test('#4692: Comfortable is the 13px default; Compact keeps the 12px and 12.5px 
       body: KIT_TEXT_SM,
       label: 12,
     });
+
+    // The rhythm roles follow the same attribute (the visual system's
+    // step 0). A nested theme scope redeclares colour roles only, so it must
+    // keep the person's density; the touch floor never moves.
+    const rhythm = async (density: string | null, width = 1280) => {
+      await page.setViewportSize({ width, height: 800 });
+      return page.evaluate((d) => {
+        const root = document.documentElement;
+        if (d === null) root.removeAttribute('data-density');
+        else root.setAttribute('data-density', d);
+        const read = (element: Element) => {
+          const style = getComputedStyle(element);
+          return Object.fromEntries(
+            [
+              '--st-row-y',
+              '--st-control-h',
+              '--st-space-section',
+              '--st-space-page',
+              '--st-card-pad',
+              '--st-touch',
+              '--st-body',
+              '--st-meta',
+            ].map((name) => [name, style.getPropertyValue(name).trim()]),
+          );
+        };
+        return {
+          root: read(root),
+          island: read(document.querySelector('[data-probe="island"]')!),
+        };
+      }, density);
+    };
+    const comfortableRhythm = {
+      '--st-row-y': '10px',
+      '--st-control-h': '32px',
+      '--st-space-section': '28px',
+      '--st-space-page': '32px',
+      '--st-card-pad': '16px',
+      '--st-touch': '44px',
+      '--st-body': '13px',
+      '--st-meta': '12px',
+    };
+    const compactRhythm = {
+      '--st-row-y': '6px',
+      '--st-control-h': '28px',
+      '--st-space-section': '20px',
+      '--st-space-page': '24px',
+      '--st-card-pad': '12px',
+      '--st-touch': '44px',
+      '--st-body': '12.5px',
+      '--st-meta': '11.5px',
+    };
+    expect(await rhythm(null)).toEqual({
+      root: comfortableRhythm,
+      island: comfortableRhythm,
+    });
+    expect(await rhythm('compact')).toEqual({
+      root: compactRhythm,
+      island: compactRhythm,
+    });
+
+    // The phone has its own gutter and taller controls in either density;
+    // the touch floor is the same 44px.
+    const phoneRhythm = {
+      '--st-row-y': '10px',
+      '--st-control-h': '36px',
+      '--st-space-section': '28px',
+      '--st-space-page': '16px',
+      '--st-card-pad': '16px',
+      '--st-touch': '44px',
+    };
+    for (const density of ['comfortable', 'compact']) {
+      const { root } = await rhythm(density, 390);
+      expect(root, density).toMatchObject(phoneRhythm);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
 
     expect((await measure('compact')).motion).toBe('0.2s');
     expect((await measure('compact', 'reduce')).motion).toBe('0.01ms');

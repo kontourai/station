@@ -147,6 +147,164 @@
   --k-text-sm: 12.5px;
 }
 
+/* Station roles (--st-*): the visual system's one layer between the kit and
+   the components. Components read these names
+   only; these names read the kit's --k-* tokens only. Nothing here is a colour
+   literal, so a colour theme, the kit's light and dark modes and the device
+   accent all recolour every role.
+
+   Two blocks, split on purpose. A var()-derived token resolves where it is
+   declared, so everything built from --k-* colours is redeclared on every
+   [data-theme] scope (a nested light or dark island would otherwise inherit
+   the root's resolution). Sizes, rhythm and shape are plain values: they are
+   declared on :root only, so a nested theme scope cannot reset the person's
+   density to Comfortable. */
+
+/* Type, rhythm, shape and icons. Comfortable is the default; Compact and the
+   phone set their own values below. */
+:root {
+  /* Type: five sizes and three weights, plus the list label. */
+  --st-hero: 28px; /* Home's one question. */
+  --st-title: 22px; /* A page title. */
+  --st-heading: 15px; /* A card, dialog or settings-group heading. */
+  --st-body: var(--k-text-sm); /* Everything else, buttons and inputs too. */
+  --st-meta: 12px; /* Second lines, times, counts, chips. */
+  --st-label: 11px; /* The uppercase label above a live list. */
+  /* Chat answers and the composer's text box read at a size above the body. */
+  --st-prose: 14px;
+  /* The smallest size a phone text field may use without the browser
+     zooming the page on focus. */
+  --st-field-floor: 16px;
+  --st-mono: 12px;
+  --st-w-regular: 400;
+  --st-w-medium: 500;
+  --st-w-strong: 600;
+  --st-leading-tight: 1.25;
+  --st-leading: 1.5;
+  --st-label-tracking: 0.06em;
+
+  /* Rhythm: the kit's 4px grid plus the page-level steps. */
+  --st-space-page: 32px; /* the page gutter */
+  --st-space-section: 28px; /* between sections of a page */
+  --st-space-label: 8px; /* a section label to its list */
+  --st-row-y: 10px;
+  --st-row-x: 12px;
+  --st-card-pad: 16px;
+  --st-control-h: 32px; /* buttons, inputs, selects, segmented controls */
+  --st-control-h-sm: 26px; /* an action inside a row */
+  --st-chip-h: 22px;
+  /* The touch floor. Density never changes it. */
+  --st-touch: 44px;
+
+  /* Shape: three radii. */
+  --st-radius-control: 6px; /* buttons, inputs, tags, menu rows */
+  --st-radius-card: 10px; /* cards, groups, composer, menus, dialogs, toasts */
+  --st-radius-pill: 999px; /* chips, counts, avatars */
+
+  /* Icons */
+  --st-icon: 16px;
+  --st-icon-sm: 14px;
+  --st-icon-lg: 20px;
+  --st-icon-stroke: 1.6;
+}
+
+/* Colour roles: surfaces, text, accent, the five state tones and elevation. */
+:root,
+[data-theme] {
+  --st-canvas: var(--k-bg);
+  --st-surface: var(--k-panel);
+  --st-sunken: color-mix(in oklab, var(--k-text) 5%, var(--k-bg));
+  --st-hover: color-mix(in oklab, var(--k-text) 5%, transparent);
+  --st-selected: color-mix(in oklab, var(--k-action) 11%, transparent);
+  --st-line: var(--k-line);
+  --st-line-strong: var(--k-line-strong);
+  --st-text: var(--k-text);
+  --st-text-muted: var(--k-text-muted);
+  --st-text-faint: var(--k-text-faint);
+
+  /* The accent has four jobs: the one primary button, keyboard focus, the
+     selected indicator and links. The device accent choice is applied to
+     --accent-primary, --text-on-accent and --accent-hover-fill
+     (lib/accent-contrast.ts), so the roles read those: a chosen accent
+     recolours them, and a colour theme reaches them through --k-action. */
+  --st-accent: var(--accent-primary);
+  --st-on-accent: var(--text-on-accent);
+  --st-accent-hover: var(--accent-hover-fill);
+  --st-link: var(--k-brand);
+  --st-focus-ring: 0 0 0 3px
+    color-mix(in oklab, var(--k-focus) 28%, transparent);
+
+  /* The five state tones, one formula. Dot is the kit tone, ink is the text
+     colour, soft is the fill and line is the edge when a tone needs one. The
+     ink is pulled toward the text colour by the weight StatusPill measured,
+     so ink on soft holds 4.5:1 on the page and the panel in every mode and
+     colour theme (color-theme-contrast.test.ts measures each pair). */
+  --st-success: var(--k-positive);
+  --st-success-ink: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
+  --st-success-soft: color-mix(in oklab, var(--k-positive) 13%, transparent);
+  --st-success-line: color-mix(in srgb, var(--k-positive) 35%, transparent);
+  --st-warning: var(--k-caution);
+  --st-warning-ink: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
+  --st-warning-soft: color-mix(in oklab, var(--k-caution) 14%, transparent);
+  --st-warning-line: color-mix(in srgb, var(--k-caution) 35%, transparent);
+  --st-danger: var(--k-negative);
+  --st-danger-ink: color-mix(in srgb, var(--k-negative) 55%, var(--k-text));
+  --st-danger-soft: color-mix(in oklab, var(--k-negative) 12%, transparent);
+  --st-danger-line: color-mix(in srgb, var(--k-negative) 40%, transparent);
+  /* A solid danger fill that carries white text (a confirmation's confirm). */
+  --st-danger-fill: color-mix(in srgb, var(--k-negative) 60%, black);
+  --st-danger-fill-hover: color-mix(in srgb, var(--k-negative) 48%, black);
+  --st-info: var(--k-active);
+  --st-info-ink: color-mix(in srgb, var(--k-active) 50%, var(--k-text));
+  --st-info-soft: color-mix(in oklab, var(--k-active) 13%, transparent);
+  --st-info-line: color-mix(in srgb, var(--k-active) 35%, transparent);
+  --st-neutral: var(--k-neutral);
+  --st-neutral-ink: var(--k-text-muted);
+  --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
+  --st-neutral-line: var(--k-line-strong);
+
+  /* Elevation: flat in the page, one lift, one overlay. */
+  --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --st-elev-2: var(--k-elevation-overlay);
+}
+
+[data-theme="dark"] {
+  --st-selected: color-mix(in oklab, var(--k-action) 14%, transparent);
+  --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Density sets the rhythm as well as the type (#4692). Touch targets keep
+   --st-touch. Both selectors outrank the kit's :root declaration. */
+:root[data-density="compact"] {
+  --st-title: 20px;
+  --st-heading: 14px;
+  --st-meta: 11.5px;
+  --st-space-page: 24px;
+  --st-space-section: 20px;
+  --st-row-y: 6px;
+  --st-card-pad: 12px;
+  --st-control-h: 28px;
+  --st-control-h-sm: 24px;
+  --st-chip-h: 20px;
+}
+
+/* The phone: a narrower gutter and taller controls, in either density. The
+   condition is the one in the breakpoint note above. */
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  :root,
+  :root[data-density="compact"] {
+    --st-hero: 22px;
+    --st-title: 20px;
+    --st-space-page: 16px;
+    --st-space-section: 28px;
+    --st-row-y: 10px;
+    --st-card-pad: 16px;
+    --st-control-h: 36px;
+    --st-control-h-sm: 32px;
+    --st-chip-h: 22px;
+  }
+}
+
 /* Global reduced-motion: honor the OS "reduce motion" setting everywhere in one
    place (previously respected in only 2 files). Near-instant transitions. */
 @media (prefers-reduced-motion: reduce) {
