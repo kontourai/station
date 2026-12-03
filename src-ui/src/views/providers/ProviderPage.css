@@ -181,3 +181,10 @@
 .provider-page__usage {
   margin-block-start: var(--k-space-3);
 }
+
+/* The refusal inside the filled callout reads in body ink. The red measures
+   3.7:1 on the callout's soft fill in the light theme; the key field's red
+   border (aria-invalid) carries the colour. */
+.provider-key-fix .field__error {
+  color: var(--k-text);
+}
