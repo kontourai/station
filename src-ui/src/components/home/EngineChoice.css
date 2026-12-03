@@ -17,6 +17,10 @@
   text-align: center;
   text-wrap: balance;
 }
+/* The computer's name is one thing: a line never breaks inside it. */
+.engine-choice__host {
+  white-space: nowrap;
+}
 .engine-choice__cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
