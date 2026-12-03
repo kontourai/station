@@ -3083,11 +3083,15 @@ unregistered engine and answer from its credential files, the Station vault or
 what was last recorded (a turned-off Codex reads `auth.json`). The connection
 save path reads the connection without inspection, so turning one off starts
 nothing before or after the save. It reads the registry binding and every other
-refusal before it writes anything, and never registers an already-registered
-identity again. A registered command-backed connection keeps its name and
+refusal before it writes anything, asks the registry whether the identity can
+ever be registered (a retired id, an Agent that owns it) before saving the
+settings, and puts the settings back if the registration still refuses at
+write time, so the two stores move together. It never registers an
+already-registered identity again. A registered command-backed connection keeps its name and
 switch in its ACP record, so the save writes only its settings override
-(`config.defaultModel`), which the inspector projects back on the connection,
-and refuses a save that changes the name or switch there. Boot warms Claude Code's probe only when it
+(`config.defaultModel`), which the inspector projects back on the connection
+(a connection whose own id is `acp` keeps it too, apart from the global ACP
+adapter's settings), and refuses a save that changes the name or switch there. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned
 on under a turned-on ACP switch, and `ACPManager.addConnection` retires the

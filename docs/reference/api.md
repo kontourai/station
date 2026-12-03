@@ -3665,7 +3665,10 @@ kind/name does not invent a new engine adapter. A registered command-backed
 (ACP) engine takes its default model (`config.defaultModel`) here, read back on
 `GET /api/connections/:id` as `config.defaultModel`; its name and `enabled`
 switch are saved with `PUT /acp/connections/:id`, and a PUT here that
-changes either is refused with 400 before anything is written.
+changes either is refused with 400 before anything is written. A PUT whose
+engine identity cannot be registered (the retired `default` id, an Agent that
+owns the id, a registry conflict) is refused with 400 and leaves the saved
+settings and the registry as they were.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
