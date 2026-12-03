@@ -28,6 +28,8 @@ const sdk = vi.hoisted(() => ({
   /** Whether the status read has answered, and its refetch. */
   statusAnswered: true,
   statusRefetch: vi.fn(async () => ({})),
+  /** The status read from a discovery that begins after the look. */
+  statusFresh: vi.fn(async () => ({})),
   /** Station's look for the programs again. */
   recheckRegistry: vi.fn(async () => undefined),
   add: vi.fn(),
@@ -124,6 +126,7 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
     isSuccess: sdk.statusAnswered,
     refetch: sdk.statusRefetch,
   }),
+  useFreshStatusRead: () => sdk.statusFresh,
 }));
 vi.mock('../../../hooks/useACPConnections', () => ({
   recheckACPConnectionRegistry: () => sdk.recheckRegistry(),
@@ -287,6 +290,8 @@ beforeEach(() => {
   sdk.detected = [];
   sdk.statusAnswered = true;
   sdk.statusRefetch.mockClear();
+  sdk.statusFresh.mockReset();
+  sdk.statusFresh.mockImplementation(async () => ({}));
   sdk.recheckRegistry.mockClear();
   sdk.usageWindows = undefined;
   sdk.usageEngines = [];
@@ -1084,15 +1089,17 @@ describe('Home — nothing installed', () => {
     expect(onCheckAgain).not.toHaveBeenCalled();
   });
 
-  test('looking again asks Station to look for the programs, then reads both answers once more', async () => {
+  test('looking again asks Station to look for the programs, then reads both answers once more, the status from a discovery that began after the look', async () => {
     render(<Nothing />);
     fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
-    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sdk.statusFresh).toHaveBeenCalledTimes(1));
     expect(sdk.recheckRegistry).toHaveBeenCalledTimes(1);
     expect(sdk.refetch).toHaveBeenCalledTimes(1);
+    // The kept answer is not what Home reports after a look.
+    expect(sdk.statusRefetch).not.toHaveBeenCalled();
     // The look comes first: reading before it would read what Station had.
     expect(sdk.recheckRegistry.mock.invocationCallOrder[0]).toBeLessThan(
-      sdk.statusRefetch.mock.invocationCallOrder[0],
+      sdk.statusFresh.mock.invocationCallOrder[0],
     );
   });
 
@@ -1100,7 +1107,15 @@ describe('Home — nothing installed', () => {
     sdk.recheckRegistry.mockRejectedValueOnce(new Error('refused'));
     render(<Nothing />);
     fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
-    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sdk.statusFresh).toHaveBeenCalledTimes(1));
     expect(sdk.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('when the fresh read itself fails, the ordinary read stands in', async () => {
+    sdk.statusFresh.mockRejectedValueOnce(new Error('timed out'));
+    render(<Nothing />);
+    fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
+    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
+    expect(sdk.statusFresh).toHaveBeenCalledTimes(1);
   });
 });

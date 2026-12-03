@@ -79,3 +79,7 @@
 .engine-choice__card > .engine-install-hint {
   margin-top: auto;
 }
+/* The not-found notice stands where the Install button stood: at the card's foot. */
+.engine-choice__card > .engine-install-failure {
+  margin-block: auto 0;
+}

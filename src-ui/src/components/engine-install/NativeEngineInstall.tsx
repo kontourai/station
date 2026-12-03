@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
-import { useSystemStatus } from '../../hooks/useSystemStatus';
+import {
+  useFreshStatusRead,
+  useSystemStatus,
+} from '../../hooks/useSystemStatus';
 import { EngineInstallTerminal } from './EngineInstallTerminal';
 
 /**
@@ -22,6 +25,7 @@ export function NativeEngineInstall({
   onChecked: () => void;
 }) {
   const status = useSystemStatus();
+  const readStatusFresh = useFreshStatusRead();
   const [looking, setLooking] = useState(false);
   const row = status.data?.externalEngines?.find(
     (engine) => engine.engineId === engineId,
@@ -35,11 +39,13 @@ export function NativeEngineInstall({
   // Look again for the program, then read the engine's state again. The view
   // says it is looking until this settles, and says the program was not found
   // only if it is still missing after.
+  // The status is read from a discovery that begins after the look: the host
+  // keeps its last one for up to a minute, which can predate the install.
   const look = () => {
     setLooking(true);
     void recheckACPConnectionRegistry()
       .catch(() => undefined)
-      .then(() => status.refetch())
+      .then(() => readStatusFresh().catch(() => status.refetch()))
       .finally(() => {
         setLooking(false);
         onChecked();

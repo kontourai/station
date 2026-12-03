@@ -4,6 +4,9 @@
  * picked, Claude Code the primary button. The installer's own view is the
  * host's: the operator sees Install, anyone else sees the command to run.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -17,8 +20,16 @@ const host = vi.hoisted(() => ({
   /** What the installer view answers for each engine id. */
   installer: {} as Record<
     string,
-    { data: unknown; isSuccess: boolean } | undefined
+    | {
+        data: unknown;
+        isSuccess: boolean;
+        isError?: boolean;
+        isFetching?: boolean;
+      }
+    | undefined
   >,
+  /** Asking the installer view again. */
+  refetch: undefined as unknown as ReturnType<typeof vi.fn>,
   asked: [] as string[],
   scope: { apiBase: 'http://station.test', authorityKey: 'a' } as unknown,
   status: {
@@ -31,7 +42,14 @@ const host = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk/engine-setup', () => ({
   useEngineInstallTerminal: (id: string) => {
     host.asked.push(id);
-    return { query: host.installer[id] ?? { data: {}, isSuccess: true } };
+    return {
+      query: {
+        isError: false,
+        isFetching: false,
+        refetch: host.refetch,
+        ...(host.installer[id] ?? { data: {}, isSuccess: true }),
+      },
+    };
   },
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
@@ -79,6 +97,8 @@ function statusWith(
 
 function mount(
   handlers: Partial<React.ComponentProps<typeof EngineChoice>> = {},
+  /** The page's query client: one per page load, kept across a remount. */
+  client = new QueryClient(),
 ) {
   const onInstall = vi.fn();
   const onConnectProvider = vi.fn();
@@ -90,14 +110,20 @@ function mount(
     onConnectProvider,
     ...handlers,
   };
-  const view = render(<EngineChoice {...props} />);
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <EngineChoice {...props} />
+    </QueryClientProvider>
+  );
+  const view = render(page());
   return {
     ...view,
+    client,
     onInstall,
     onConnectProvider,
     look,
     /** Render again after the host's answers have changed. */
-    again: () => view.rerender(<EngineChoice {...props} />),
+    again: () => view.rerender(page()),
   };
 }
 
@@ -119,6 +145,7 @@ function installerWith(
 
 beforeEach(() => {
   host.installer = {};
+  host.refetch = vi.fn();
   host.asked = [];
   host.scope = { apiBase: 'http://station.test', authorityKey: 'a' };
   host.presentation = { deviceClass: 'host', hostName: 'Studio Mac' };
@@ -288,6 +315,71 @@ describe('the three engine cards', () => {
     expect(screen.getByText(CODEX.command)).toBeTruthy();
   });
 
+  test('when the installer read failed, each card says it could not check and offers Try again instead of Install', () => {
+    host.installer = {
+      claude: { data: undefined, isSuccess: false, isError: true },
+      codex: { data: undefined, isSuccess: false, isError: true },
+    };
+    const { onInstall } = mount();
+    for (const name of ['Claude Code', 'Codex']) {
+      const card = screen
+        .getByRole('heading', { name })
+        .closest('li') as HTMLElement;
+      expect(
+        within(card).getByText(
+          'Station couldn’t check this install on Studio Mac.',
+        ),
+        `${name} says it could not check`,
+      ).toBeTruthy();
+      expect(
+        within(card).queryByRole('button', { name: /^Install / }),
+        `${name} is not offered Install`,
+      ).toBeNull();
+      const retry = within(card).getByRole('button', { name: 'Try again' });
+      // A way to ask again, not the decision: it never takes the primary place.
+      expect(retry.className).not.toContain('button--primary');
+    }
+    expect(host.refetch).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(
+        screen
+          .getByRole('heading', { name: 'Codex' })
+          .closest('li') as HTMLElement,
+      ).getByRole('button', { name: 'Try again' }),
+    );
+    expect(host.refetch).toHaveBeenCalledTimes(1);
+    expect(onInstall).not.toHaveBeenCalled();
+  });
+
+  test('a refusal is not a failed read: the viewer’s card has the command and no could-not-check line', () => {
+    host.installer = {
+      claude: { data: null, isSuccess: true },
+      codex: { data: null, isSuccess: true },
+    };
+    host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+    mount();
+    expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByText(CLAUDE.command)).toBeTruthy();
+  });
+
+  test('while the read is only loading, Install stays inert and no line shows', () => {
+    host.installer = {
+      claude: { data: undefined, isSuccess: false, isFetching: true },
+      codex: { data: undefined, isSuccess: false, isFetching: true },
+    };
+    mount();
+    expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Install Claude Code',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
   test('an install the host does not offer is a disabled button that says why', () => {
     statusWith([
       ['claude', undefined],
@@ -399,31 +491,68 @@ describe('the three engine cards', () => {
       expect(look).toHaveBeenCalledWith('codex');
     });
 
-    test('Home looks once for each good finish it watched, and not for an attempt that was over before it first read', () => {
+    const attempt = (
+      terminalId: string,
+      status: string,
+      exitCode: number | null,
+    ) => ({
+      isSuccess: true,
+      data: { terminal: { ...TERMINAL, terminalId, status, exitCode } },
+    });
+
+    test('Home looks once for each good finish: one that ends while it watches, and each repeated read of it is the same finish', () => {
       const look = vi.fn();
-      host.installer = { claude: finished };
+      host.installer = { claude: attempt('terminal-1', 'running', null) };
       const { again } = mount({ installCheck: { checks: {}, look } });
-      // Already over at the first read: an earlier visit's install.
       expect(look).not.toHaveBeenCalled();
-      const second = (status: string, exitCode: number | null) => ({
-        isSuccess: true,
-        data: {
-          terminal: {
-            ...TERMINAL,
-            terminalId: 'terminal-2',
-            status,
-            exitCode,
-          },
-        },
-      });
-      host.installer = { claude: second('running', null) };
-      again();
-      expect(look).not.toHaveBeenCalled();
-      host.installer = { claude: second('exited', 0) };
+      host.installer = { claude: attempt('terminal-1', 'exited', 0) };
       again();
       again();
       expect(look).toHaveBeenCalledTimes(1);
       expect(look).toHaveBeenCalledWith('claude');
+      // A second attempt that also ends well is a second finish.
+      host.installer = { claude: attempt('terminal-2', 'running', null) };
+      again();
+      host.installer = { claude: attempt('terminal-2', 'exited', 0) };
+      again();
+      expect(look).toHaveBeenCalledTimes(2);
+    });
+
+    test('an install that already ended well when Home first read it is looked for once, and a card that mounts again does not look a second time', () => {
+      const look = vi.fn();
+      host.installer = { claude: finished };
+      const first = mount({ installCheck: { checks: {}, look } });
+      // Nothing watched it end, and no one has looked since: Home looks now.
+      expect(look).toHaveBeenCalledTimes(1);
+      expect(look).toHaveBeenCalledWith('claude');
+      // The same page again (Home left and reopened): that attempt was looked for.
+      first.unmount();
+      mount({ installCheck: { checks: {}, look } }, first.client);
+      expect(look).toHaveBeenCalledTimes(1);
+      // A page load starts over, so the install is looked for once more.
+      cleanup();
+      mount({ installCheck: { checks: {}, look } });
+      expect(look).toHaveBeenCalledTimes(2);
+    });
+
+    test('an attempt that was over and failed when Home first read it is not looked for', () => {
+      const look = vi.fn();
+      host.installer = { claude: attempt('terminal-1', 'exited', 1) };
+      mount({ installCheck: { checks: {}, look } });
+      expect(look).not.toHaveBeenCalled();
+    });
+
+    test('the not-found notice stands at the card’s foot, level with the other cards’ buttons', () => {
+      const css = readFileSync(
+        join(import.meta.dirname, '../EngineChoice.css'),
+        'utf8',
+      );
+      // `.engine-install-failure` carries a block margin of its own
+      // (EngineInstallTerminal.css); in a card the notice takes the Install
+      // button's place, which is `margin-top: auto` with nothing below it.
+      expect(css).toMatch(
+        /\.engine-choice__card > \.engine-install-failure\s*\{[^}]*margin-block:\s*auto 0;/,
+      );
     });
 
     test('a newer attempt that failed is the card’s subject, not the last look: Install is offered', () => {

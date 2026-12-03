@@ -822,6 +822,7 @@ export {
   useFleetRoutingReceiptsQuery,
   useFleetServeReceiptsQuery,
   useForceRefetchSystemStatus,
+  useFreshSystemStatus,
   useMonitoringMetricsQuery,
   useMonitoringStatsQuery,
   usePrepareTroubleshootMutation,

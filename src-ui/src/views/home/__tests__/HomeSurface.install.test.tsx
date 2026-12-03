@@ -140,19 +140,27 @@ vi.mock('../../../components/home/FoundEngines', () => ({
 const { HomeSurface } = await import('../HomeSurface');
 
 const clients: QueryClient[] = [];
+const TERMINAL_ID = '51d5b28e-d89a-4aba-99f9-063f854a2958';
 function serve({
   operator = true,
   exitCode,
   hold,
+  before,
+  failReads = 0,
 }: {
   operator?: boolean;
   /** The installer exits with this code on the next read after it starts. */
   exitCode?: number;
   /** The installer read waits for this before it answers. */
   hold?: Promise<void>;
+  /** An attempt on this engine that was already over before Home loaded. */
+  before?: { engine: string; exitCode: number };
+  /** This many installer reads fail with a server error before one answers. */
+  failReads?: number;
 } = {}) {
   let terminal: Record<string, unknown> | null = null;
   let endsWith = exitCode;
+  let failing = failReads;
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
     requestAuthority: scope,
@@ -177,18 +185,41 @@ function serve({
           }),
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
+      if (method === 'GET' && failing > 0) {
+        failing -= 1;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: { code: 'internal', message: 'The host could not answer.' },
+          }),
+          { status: 500, headers: { 'content-type': 'application/json' } },
+        );
+      }
       if (method === 'POST')
         terminal = {
           projectSlug: '.engine-install',
           projectId: '.engine-install',
           bindingKey: `install:${engine}`,
-          terminalId: '51d5b28e-d89a-4aba-99f9-063f854a2958',
+          terminalId: TERMINAL_ID,
           operationId: JSON.parse(String(init?.body)).operationId,
           status: 'running',
           exitCode: null,
         };
       if (method === 'GET' && terminal && endsWith !== undefined)
         terminal = { ...terminal, status: 'exited', exitCode: endsWith };
+      const shown =
+        terminal ??
+        (before && before.engine === engine
+          ? {
+              projectSlug: '.engine-install',
+              projectId: '.engine-install',
+              bindingKey: `install:${engine}`,
+              terminalId: TERMINAL_ID,
+              operationId: '00000000-0000-4000-8000-000000000001',
+              status: 'exited',
+              exitCode: before.exitCode,
+            }
+          : null);
       const data =
         method === 'GET'
           ? {
@@ -199,7 +230,7 @@ function serve({
                   : 'npm.cmd install -g @openai/codex',
               allowed: true,
               canStop: true,
-              terminal,
+              terminal: shown,
               ...(terminal && endsWith
                 ? {
                     failure: {
@@ -477,6 +508,126 @@ describe('Home with nothing installed', () => {
     // Check again looks once more.
     fireEvent.click(within(card).getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(2));
+  });
+
+  test('an install that already ended well when the page loaded is looked for once: the card says so, then that it is not found, and the page shown again does not look a second time', async () => {
+    let finishLook: () => void = () => undefined;
+    page.recheck.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishLook = resolve;
+        }),
+    );
+    serve({ before: { engine: 'claude', exitCode: 0 } });
+    const view = renderHome();
+    await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(1));
+    const claude = () =>
+      screen
+        .getByRole('heading', { name: 'Claude Code' })
+        .closest('li') as HTMLElement;
+    expect(
+      within(claude()).getByText(
+        'Installer finished. Looking for Claude Code on Studio Mac…',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
+    ).toBeNull();
+    finishLook();
+    expect(
+      await within(claude()).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
+    ).toBeNull();
+    // Codex had no install: it still offers one, and nothing looked for it.
+    expect(screen.getByRole('button', { name: 'Install Codex' })).toBeTruthy();
+    expect(page.recheck).toHaveBeenCalledTimes(1);
+
+    // Home left and opened again in the same page: the finished attempt was
+    // looked for, so it is not looked for again, and the card still says what
+    // the look found.
+    view.unmount();
+    render(
+      <QueryClientProvider client={clients[0] as QueryClient}>
+        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await within(claude()).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
+    expect(page.recheck).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed install that was over when the page loaded is not looked for: the card offers Install', async () => {
+    serve({ before: { engine: 'claude', exitCode: 1 } });
+    renderHome();
+    await installButton('Install Claude Code');
+    expect(page.recheck).not.toHaveBeenCalled();
+  });
+
+  test('when the installer read fails, both cards say Station could not check and offer Try again, and the retry that answers brings Install back', async () => {
+    serve({ failReads: 2 });
+    renderHome();
+    // The public status is loaded, so the cards are there; the host's own
+    // read failed, so whose install this is stays unknown.
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(
+          'Station couldn’t check this install on Studio Mac.',
+        ),
+      ).toHaveLength(2),
+    );
+    expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
+    const reads = () => page.calls.filter((call) => call.method === 'GET');
+    expect(reads()).toHaveLength(2);
+    const claude = screen
+      .getByRole('heading', { name: 'Claude Code' })
+      .closest('li') as HTMLElement;
+    fireEvent.click(within(claude).getByRole('button', { name: 'Try again' }));
+    // A second read of that card's installer, which now answers.
+    const install = await within(claude).findByRole('button', {
+      name: 'Install Claude Code',
+    });
+    expect(reads()).toHaveLength(3);
+    await waitFor(() =>
+      expect((install as HTMLButtonElement).disabled).toBe(false),
+    );
+    expect(
+      within(claude).queryByText(/couldn’t check this install/),
+    ).toBeNull();
+    // Codex's read still failed: its card keeps saying so, and still has no Install.
+    const codex = screen
+      .getByRole('heading', { name: 'Codex' })
+      .closest('li') as HTMLElement;
+    expect(
+      within(codex).getByText(
+        'Station couldn’t check this install on Studio Mac.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(codex).queryByRole('button', { name: /^Install / }),
+    ).toBeNull();
+    expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
+  test('a refusal is not a failed read: the viewer’s card gets the command, and no could-not-check line', async () => {
+    serve({ operator: false });
+    renderHome();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Install Claude Code' }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(
+      screen.getByText('irm https://claude.ai/install.ps1 | iex'),
+    ).toBeTruthy();
   });
 
   test('a good install that Station then finds moves Home on: no dialog and no notice are left behind', async () => {

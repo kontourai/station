@@ -6963,6 +6963,16 @@ absence. The broad top-level `ready` is an OR of detected or
 configured paths; it is not proof that the user's chosen Agent/model can finish
 a chat turn. Use the more specific readiness and model evidence.
 
+`GET /api/system/status?fresh=1` answers from a discovery that began after the
+request, not from the one kept for up to 60 seconds. A discovery already
+running began earlier, so it is waited out and one more runs; requests that
+arrive together share it, so the probes stay one at a time. It exists for a
+caller that has just changed what discovery would find: Home's "installed but
+not found" check reads it after `POST /acp/registry/recheck`. It needs no scope
+beyond the plain read, and the body is the same shape. A discovery that does not
+finish in its budget is reported as before, through `prerequisitesState` and the
+retained `cliPresence` rows.
+
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries
 its `registryEntryId`; one whose command was not found reads

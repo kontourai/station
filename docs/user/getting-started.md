@@ -821,8 +821,8 @@ engine says you are signed in. The sheet also gives the engine's own command
 Station checks again on its own. For another engine Station can sign in itself,
 the button opens that engine's sign-in sheet. **Add** appears for one Station
 found but has not connected (for Claude Code or Codex it opens the Add page for
-that engine, which goes on to its sign-in). Claude Code and Codex also show the share of the
-week's allowance left, when your provider reports it. An engine whose sign-in
+that engine, which goes on to its sign-in). Claude Code and Codex also show the
+share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step.
 
@@ -839,9 +839,13 @@ dialog says why and offers the next steps (for example **Get Node.js**, **Try
 again** or **Choose another engine**), with what the installer printed under
 them; **Try again** returns to the command and **Install**. When the installer
 finishes, Home looks for the engine again, whether the dialog is open or not,
-and shows it as a found engine, with its **Sign in** step. If the installer
+and shows it as a found engine; it is not connected yet, so its step is **Add**,
+which goes on to its **Sign in**. This also happens when you open Home after an
+install that finished while Home was closed. If the installer
 finishes but Station doesn’t find the engine yet, the dialog and the card say
-so, with **Check again**; if it still isn’t found, restart Station. Only the
+so, with **Check again**; if it still isn’t found, restart Station. If Station
+can’t reach the host to ask whether you may install, each card says **Station
+couldn’t check this install on** the computer’s name, with **Try again**. Only the
 Station operator, from the Station computer or one of their own paired devices,
 can start, watch or stop an install. On any other device the card shows
 the command to run on that computer, with **Copy command**, and no install

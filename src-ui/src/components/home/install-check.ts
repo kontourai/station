@@ -7,13 +7,36 @@
  * attempt gets one look, whether the dialog is open or closed.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /** Per engine: Station is looking for it, or looked and did not find it. */
 export type InstallCheck = 'looking' | 'not-found';
 
+type Checks = Readonly<Record<string, InstallCheck | undefined>>;
+
+/** What each page's looks found so far, for as long as its query client lives. */
+const keptChecks = new WeakMap<object, Checks>();
+
+/**
+ * What stands for one page load: its query client, which outlives Home being
+ * left and opened again. Without one (a bare render) the hook's own object, so
+ * nothing is shared and a remount starts over.
+ */
+function usePageKey(): object {
+  const client = useContext(QueryClientContext);
+  const own = useRef({});
+  return client ?? own.current;
+}
+
 export interface InstallCheckState {
-  checks: Readonly<Record<string, InstallCheck | undefined>>;
+  checks: Checks;
   /** Look for the engine again; says `looking` until the look has ended. */
   look: (engineId: string) => void;
 }
@@ -27,20 +50,32 @@ export interface InstallCheckState {
 export function useInstallCheck(
   recheck: () => Promise<void>,
 ): InstallCheckState {
-  const [checks, setChecks] = useState<
-    Readonly<Record<string, InstallCheck | undefined>>
-  >({});
+  const client = usePageKey();
+  // Kept beside the attempts already looked for, so Home shown again says what
+  // the look found instead of offering Install as if no install had finished.
+  const [checks, setChecks] = useState<Checks>(
+    () => keptChecks.get(client) ?? {},
+  );
   const latest = useRef(recheck);
   latest.current = recheck;
-  const look = useCallback((engineId: string) => {
-    setChecks((current) => ({ ...current, [engineId]: 'looking' }));
-    void latest
-      .current()
-      .catch(() => undefined)
-      .finally(() =>
-        setChecks((current) => ({ ...current, [engineId]: 'not-found' })),
-      );
-  }, []);
+  const record = useCallback(
+    (engineId: string, check: InstallCheck) => {
+      const next = { ...keptChecks.get(client), [engineId]: check };
+      keptChecks.set(client, next);
+      setChecks(next);
+    },
+    [client],
+  );
+  const look = useCallback(
+    (engineId: string) => {
+      record(engineId, 'looking');
+      void latest
+        .current()
+        .catch(() => undefined)
+        .finally(() => record(engineId, 'not-found'));
+    },
+    [record],
+  );
   return { checks, look };
 }
 
@@ -51,9 +86,19 @@ interface WatchedTerminal {
 }
 
 /**
- * Calls `onFinished` once for each attempt that exits 0 after this watcher's
- * first read. An attempt that was already over at that first read is old news
- * (an earlier visit's), so it is never looked for again. Runs before paint, so
+ * The attempts Home has looked for, by terminal id, for as long as the page's
+ * query client lives. A card that mounts again (Home left and reopened, the
+ * choice shown after a moment without it) finds its finished attempt here and
+ * does not look a second time; a new page load starts empty, so an attempt that
+ * ended while Home was not open is looked for once.
+ */
+const lookedFor = new WeakMap<object, Set<string>>();
+
+/**
+ * Calls `onFinished` once for each attempt that exits 0, the first time this
+ * page sees it end well: one that ends while Home watches, and one that was
+ * already over when Home first read it (the install finished before the page
+ * loaded, so no one has looked for the program since). Runs before paint, so
  * the line that says Station is looking replaces "Installer finished" without
  * a frame between.
  */
@@ -61,8 +106,7 @@ export function useWatchInstall(
   read: { loaded: boolean; terminal: WatchedTerminal | null | undefined },
   onFinished: () => void,
 ) {
-  const first = useRef<{ over: string | null } | null>(null);
-  const handled = useRef<string | null>(null);
+  const client = usePageKey();
   const callback = useRef(onFinished);
   callback.current = onFinished;
   const { loaded, terminal } = read;
@@ -70,21 +114,12 @@ export function useWatchInstall(
   const status = terminal?.status;
   const exitCode = terminal?.exitCode;
   useLayoutEffect(() => {
-    if (!loaded) return;
-    const over = status === 'exited' || status === 'failed';
-    if (first.current === null) {
-      first.current = { over: over && id !== undefined ? id : null };
+    if (!loaded || id === undefined || status !== 'exited' || exitCode !== 0)
       return;
-    }
-    if (
-      id !== undefined &&
-      status === 'exited' &&
-      exitCode === 0 &&
-      id !== first.current.over &&
-      id !== handled.current
-    ) {
-      handled.current = id;
-      callback.current();
-    }
-  }, [loaded, id, status, exitCode]);
+    const seen = lookedFor.get(client) ?? new Set<string>();
+    lookedFor.set(client, seen);
+    if (seen.has(id)) return;
+    seen.add(id);
+    callback.current();
+  }, [client, loaded, id, status, exitCode]);
 }

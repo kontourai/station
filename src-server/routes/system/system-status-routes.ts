@@ -990,6 +990,19 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
   };
 
   return {
+    /**
+     * A read that waits for a discovery which began after the caller asked, for
+     * a caller that just changed what discovery would find (an installer ran and
+     * the login-shell PATH was captured again). A discovery already in flight
+     * began before that, so it is waited out and a new one runs; callers that
+     * arrive together share that one, so the probes stay one at a time.
+     */
+    async readFresh() {
+      const earlier = refreshPromise;
+      if (earlier) await earlier;
+      await refresh();
+      return this.read();
+    },
     read(): {
       snapshot: StatusDiscoverySnapshot;
       state: 'pending' | 'ready' | 'stale';
@@ -1203,7 +1216,9 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
           snapshot: PENDING_DISCOVERY_SNAPSHOT,
           state: 'ready' as const,
         }
-      : discoveryCache.read();
+      : c.req.query('fresh') === '1'
+        ? await discoveryCache.readFresh()
+        : discoveryCache.read();
     const {
       credentialsFound,
       cliPresence,

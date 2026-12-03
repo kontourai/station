@@ -122,14 +122,24 @@ function ScopedInstaller({
     command: string;
     operationId: string;
   } | null>(null);
-  // Try again in the dialog returns to its review instead of stacking a second
-  // dialog; the review ends when the new attempt is running.
-  const [reviewAgain, setReviewAgain] = useState(false);
   const activeTerminal = useRef<string | null>(null);
   const view = query.data;
   const terminal = view?.terminal;
   const running =
     terminal?.status === 'running' || terminal?.status === 'starting';
+  // Try again in the dialog returns to its review instead of stacking a second
+  // dialog. It remembers which attempt was on screen when it was pressed, and
+  // the review lasts for exactly that attempt: a different one (running, or
+  // already over by the first read that sees it) ends the review, while a start
+  // the host refused leaves the same attempt in place and the review standing.
+  const shownAttempt = terminal
+    ? `${terminal.terminalId}:${terminal.operationId ?? ''}`
+    : null;
+  const [reviewedAfter, setReviewedAfter] = useState<{
+    attempt: string | null;
+  } | null>(null);
+  const reviewAgain =
+    reviewedAfter !== null && reviewedAfter.attempt === shownAttempt;
   useEffect(() => {
     onRunningChange?.(query.isPending || running);
     return () => onRunningChange?.(false);
@@ -156,9 +166,6 @@ function ScopedInstaller({
       onFinished?.();
     }
   }, [terminal, running, onFinished]);
-  useEffect(() => {
-    if (running) setReviewAgain(false);
-  }, [running]);
   const errorReconcile = useBackgroundStatusReconciliation({
     active: Boolean(start.error || stop.error),
     resetKey: `${scope.apiBase}:${scope.authorityKey}:${id}:${Boolean(start.error)}:${Boolean(stop.error)}`,
@@ -215,7 +222,7 @@ function ScopedInstaller({
   // its Install is the confirmation. Elsewhere a confirm dialog opens over the
   // page.
   const review = inDialog
-    ? () => setReviewAgain(true)
+    ? () => setReviewedAfter({ attempt: shownAttempt })
     : () => setConfirmation(operation());
   // The host still checks that what runs is exactly the reviewed command.
   const reviewedHere =

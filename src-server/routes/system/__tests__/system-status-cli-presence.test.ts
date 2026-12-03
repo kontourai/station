@@ -156,6 +156,56 @@ describe('/status CLI-presence probes (station#1815)', () => {
     });
   });
 
+  test('a fresh read answers from a discovery that began after the request, where a plain read inside the cache window answers from before', async () => {
+    cliDetection.plan.set('codex', async () => false);
+    const app = createSystemStatusRoutes(deps());
+    await vi.waitFor(
+      async () => {
+        const body: any = await json(await app.request('/status'));
+        expect(body.prerequisitesState).toBe('ready');
+        expect(body.clis.codex).toBe(false);
+      },
+      { timeout: 3_000, interval: 5 },
+    );
+
+    // An installer has run since: the host's shell finds Codex now.
+    cliDetection.plan.set('codex', async () => true);
+    const plain: any = await json(await app.request('/status'));
+    expect(plain.prerequisitesState).toBe('ready');
+    expect(plain.clis.codex).toBe(false);
+    const fresh: any = await json(await app.request('/status?fresh=1'));
+    expect(fresh.prerequisitesState).toBe('ready');
+    expect(fresh.clis.codex).toBe(true);
+    // The new observation is what the cache keeps, so later plain reads agree.
+    const after: any = await json(await app.request('/status'));
+    expect(after.clis.codex).toBe(true);
+  });
+
+  test('a fresh read waits out a discovery already running, which began before the change, and then runs its own', async () => {
+    let finishEarlier: () => void = () => undefined;
+    cliDetection.plan.set(
+      'codex',
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishEarlier = () => resolve(false);
+        }),
+    );
+    const app = createSystemStatusRoutes(deps());
+    await app.request('/status');
+    await vi.waitFor(() =>
+      expect(cliDetection.calls.some(([command]) => command === 'codex')).toBe(
+        true,
+      ),
+    );
+    // The running discovery asked before the install finished; the next asks after.
+    cliDetection.plan.set('codex', async () => true);
+    const fresh = Promise.resolve(app.request('/status?fresh=1')).then(json);
+    finishEarlier();
+    const body: any = await fresh;
+    expect(body.clis.codex).toBe(true);
+    expect(body.prerequisitesState).toBe('ready');
+  });
+
   test('carries the refresh controller into every probe, and no ceiling', async () => {
     const app = createSystemStatusRoutes(deps());
     // The refresh is fired by the request and reported through the body, so

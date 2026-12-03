@@ -73,6 +73,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
+  useFreshStatusRead: () => async () => ({}),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({

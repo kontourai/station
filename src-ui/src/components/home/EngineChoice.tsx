@@ -57,6 +57,17 @@ interface InstallState {
   running: boolean;
   /** The last installer exited 0: what Station found afterwards still stands. */
   finishedWell: boolean;
+  /**
+   * The installer read failed (not a refusal): whose install this is is
+   * unknown, so the card says it couldn’t check and offers to ask again.
+   */
+  readError: boolean;
+}
+
+/** What the card can ask of a failed installer read: ask again. */
+interface ReadRetry {
+  onRetryRead: () => void;
+  retryPending: boolean;
 }
 
 function ScopedNativeCard({
@@ -93,7 +104,10 @@ function ScopedNativeCard({
             : 'operator',
         running: status === 'running' || status === 'starting',
         finishedWell: status === 'exited' && terminal?.exitCode === 0,
+        readError: query.isError,
       }}
+      onRetryRead={() => void query.refetch()}
+      retryPending={query.isFetching}
     />
   );
 }
@@ -106,6 +120,8 @@ function NativeCard({
   hostName,
   installCheck,
   onInstall,
+  onRetryRead,
+  retryPending,
 }: {
   engine: NativeEngine;
   state: InstallState;
@@ -114,7 +130,7 @@ function NativeCard({
   hostName: string;
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
-}) {
+} & Partial<ReadRetry>) {
   const devicePresentation = useDevicePresentation();
   const viewer = state.access === 'viewer';
   const headingId = `engine-choice-${engine.id}`;
@@ -179,6 +195,21 @@ function NativeCard({
           docsUrl={recipe?.docsUrl}
           onCheckAgain={() => installCheck.look(engine.id)}
         />
+      ) : state.readError ? (
+        // Whose install this is stays unknown, so Install is never offered:
+        // the card says so and asks again.
+        <div className="engine-choice__action">
+          <p id={noInstallId} className="engine-choice__line" role="status">
+            Station couldn’t check this install on {hostName}.
+          </p>
+          <Button
+            variant="secondary"
+            pending={retryPending}
+            onClick={onRetryRead}
+          >
+            Try again
+          </Button>
+        </div>
       ) : (
         <div className="engine-choice__action">
           <Button
@@ -252,7 +283,12 @@ export function EngineChoice({
           ) : (
             <NativeCard
               key={engine.id}
-              state={{ access: 'unknown', running: false, finishedWell: false }}
+              state={{
+                access: 'unknown',
+                running: false,
+                finishedWell: false,
+                readError: false,
+              }}
               {...props}
             />
           );

@@ -37,10 +37,13 @@ vi.mock('../hooks/useDevicePresentation', () => ({
 const status = vi.hoisted(() => ({
   data: undefined as unknown,
   refetch: vi.fn(async () => undefined),
+  /** The read from a discovery that begins after the look. */
+  fresh: vi.fn(async () => undefined),
   recheck: vi.fn<() => Promise<void>>(async () => undefined),
 }));
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: status.data, refetch: status.refetch }),
+  useFreshStatusRead: () => status.fresh,
 }));
 vi.mock('../hooks/useACPConnections', () => ({
   recheckACPConnectionRegistry: () => status.recheck(),
@@ -70,6 +73,7 @@ afterEach(() => {
   cleanup();
   status.data = undefined;
   status.refetch.mockClear();
+  status.fresh.mockClear();
   status.recheck.mockReset();
   status.recheck.mockImplementation(async () => undefined);
   openExternalLink.mockClear();
@@ -99,9 +103,18 @@ function serve({
   completedTerminal = false,
   failedInstaller,
   endsWith,
+  startEnds,
+  refuseStart = false,
 }: {
   /** Once an install has been started, the installer exits with this code. */
   endsWith?: number;
+  /**
+   * A start makes a new terminal that is already over (and says why) by the
+   * first read that sees it: an install that starts and ends between two reads.
+   */
+  startEnds?: { exitCode: number; failure?: Record<string, unknown> };
+  /** The host refuses to start: nothing runs and the terminal stays as it was. */
+  refuseStart?: boolean;
   failedInstaller?: { exitCode: number; failure?: Record<string, unknown> };
   repairNeeded?: boolean;
   loseInstallResponse?: boolean;
@@ -129,6 +142,7 @@ function serve({
               : null,
         }
       : null;
+  let failure = failedInstaller?.failure;
   let selected = false;
   let started = false;
   setClientCredentialResolver(() => ({
@@ -154,6 +168,21 @@ function serve({
           }),
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
+      if (
+        path.endsWith('/install-terminal') &&
+        method === 'POST' &&
+        refuseStart
+      )
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: {
+              code: 'engine-installer-changed',
+              message: 'The installer changed. Review it again.',
+            },
+          }),
+          { status: 409, headers: { 'content-type': 'application/json' } },
+        );
       if (path.endsWith('/install-terminal')) {
         if (method === 'POST') started = true;
         if (method === 'GET' && started && endsWith !== undefined && terminal)
@@ -168,6 +197,15 @@ function serve({
             status: 'running',
             exitCode: null,
           };
+        if (method === 'POST' && startEnds) {
+          failure = startEnds.failure;
+          terminal = {
+            ...terminal,
+            terminalId: '7c0e4b1a-5f3d-4a86-9d27-3b8e1f6a2c90',
+            status: 'exited',
+            exitCode: startEnds.exitCode,
+          };
+        }
         if (method === 'POST' && loseInstallResponse)
           throw new Error('Install response was lost');
         if (method === 'DELETE' && terminal)
@@ -182,9 +220,7 @@ function serve({
                 allowed: true,
                 canStop: true,
                 terminal,
-                ...(failedInstaller?.failure
-                  ? { failure: failedInstaller.failure }
-                  : {}),
+                ...(failure ? { failure } : {}),
               }
             : { terminal };
       } else if (path.endsWith('/station-tools')) {
@@ -953,6 +989,77 @@ test('Try again in the dialog returns to the review: the command and Install, on
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
 });
 
+test('a retry that starts and ends between two reads leaves the review and shows the new failure', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  const calls = serve({
+    failedInstaller: missingNpm,
+    // The new attempt is already over, and says why, by the first read of it.
+    startEnds: { exitCode: 1, failure: { kind: 'stopped', exitCode: 1 } },
+  });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Try again' }),
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  await waitFor(() =>
+    expect(calls.some((call) => call.method === 'POST')).toBe(true),
+  );
+  // The new attempt's own reason, in place of the review.
+  expect(
+    await within(dialog).findByText(
+      'Google Antigravity wasn’t installed: the installer stopped (exit 1)',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByText(
+      'Station will download and run Google Antigravity’s official installer on Studio Mac:',
+    ),
+  ).toBeNull();
+  expect(within(dialog).getByTestId('terminal')).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Install' })).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: 'Try again' }),
+  ).toBeTruthy();
+});
+
+test('a start the host refuses leaves the review standing: no new attempt exists to move to', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  const calls = serve({ failedInstaller: missingNpm, refuseStart: true });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Try again' }),
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  expect(
+    await within(dialog).findByText('Installation status unconfirmed'),
+  ).toBeTruthy();
+  // The host read again after the refusal and still shows the old attempt.
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.method === 'GET').length,
+    ).toBeGreaterThan(1),
+  );
+  expect(
+    within(dialog).getByText(
+      'Station will download and run Google Antigravity’s official installer on Studio Mac:',
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: 'Install' })).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('alert', { name: 'Installer failure' }),
+  ).toBeNull();
+});
+
 test('Retry installation in the dialog also returns to the review, and the engine page keeps its confirm', async () => {
   serve({ failedInstaller: { exitCode: 1 } });
   homeDialog();
@@ -1021,6 +1128,13 @@ test('on the engine page, an install that ends well says Station is looking, the
     screen.queryByRole('button', { name: 'Retry installation' }),
   ).toBeNull();
   expect(onChecked).toHaveBeenCalledTimes(1);
+  // What it says is read from a discovery that began after the look, not from
+  // the host's kept one, which can predate the install.
+  expect(status.fresh).toHaveBeenCalledTimes(1);
+  expect(status.refetch).not.toHaveBeenCalled();
+  expect(status.fresh.mock.invocationCallOrder[0]).toBeGreaterThan(
+    status.recheck.mock.invocationCallOrder[0] as number,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await waitFor(() => expect(status.recheck).toHaveBeenCalledTimes(2));
 });

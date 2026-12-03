@@ -607,6 +607,25 @@ export function useForceRefetchSystemStatus(apiBase: string) {
   }, [queryClient, apiBase]);
 }
 
+/**
+ * Reads `/api/system/status` for `apiBase` from a discovery that begins after
+ * the call, and puts the answer where `useSystemStatusForApiBaseQuery` readers
+ * see it. The host keeps its last discovery for up to a minute, so a plain
+ * refetch right after something changed what is installed (an installer ran,
+ * the shell PATH was captured again) can answer from before the change. Rejects
+ * when the read fails; the query keeps what it had.
+ */
+export function useFreshSystemStatus(apiBase: string) {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    const status = await requestSystemStatus(apiBase, undefined, {
+      fresh: true,
+    });
+    queryClient.setQueryData(['system-status', apiBase], status);
+    return status;
+  }, [queryClient, apiBase]);
+}
+
 const MONITORING_STATS_POLL_MS = 5_000;
 
 /**

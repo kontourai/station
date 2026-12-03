@@ -12,7 +12,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import { useSystemStatus } from '../../hooks/useSystemStatus';
+import {
+  useFreshStatusRead,
+  useSystemStatus,
+} from '../../hooks/useSystemStatus';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -40,6 +43,7 @@ import './HomeSlotNarrow.css';
 export function useFoundEngines(enabled = true) {
   const connections = useEngineConnectionsQuery({ enabled });
   const systemStatus = useSystemStatus();
+  const readStatusFresh = useFreshStatusRead();
   const status = systemStatus.data;
   const presentation = useDevicePresentation();
   const hostName = presentation?.hostName || 'this computer';
@@ -64,10 +68,19 @@ export function useFoundEngines(enabled = true) {
       systemStatus.isSuccess &&
       rows.length === 0,
     refetch: () => void connections.refetch(),
-    /** Look for the programs again, then read what Station knows once more. */
+    /**
+     * Look for the programs again, then read what Station knows once more. The
+     * status is read from a discovery that begins after the look: the host
+     * keeps its last one for up to a minute, so an ordinary read right after an
+     * install can still say the engine is missing. If that read fails, the
+     * ordinary one stands in, and the engine page's Check again is the way on.
+     */
     recheck: async () => {
       await recheckACPConnectionRegistry().catch(() => undefined);
-      await Promise.all([connections.refetch(), systemStatus.refetch()]);
+      await Promise.all([
+        connections.refetch(),
+        readStatusFresh().catch(() => systemStatus.refetch()),
+      ]);
     },
     lede: foundEnginesLede(rows, hostName),
   };
