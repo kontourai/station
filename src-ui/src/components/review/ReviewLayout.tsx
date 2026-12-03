@@ -326,7 +326,7 @@ export function ReviewLayout({
                 </Button>
                 <Button
                   size="sm"
-                  variant="danger-outline"
+                  variant="danger"
                   disabled={bulkPending}
                   onClick={() => setBulkAction('reject')}
                 >

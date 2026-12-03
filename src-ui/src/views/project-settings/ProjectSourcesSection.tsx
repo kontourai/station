@@ -178,7 +178,7 @@ export function ProjectRepositoriesSection({
           />
         </details>
         {onManageSources && (
-          <Button variant="link" onClick={onManageSources}>
+          <Button variant="ghost" tone="link" onClick={onManageSources}>
             Manage sources
           </Button>
         )}

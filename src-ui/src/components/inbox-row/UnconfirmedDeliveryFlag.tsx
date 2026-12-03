@@ -166,7 +166,7 @@ export function UnconfirmedDeliveryFlag({
         // focus to the page, and the next Tab would start from the top.
         <Button
           ref={checkRef}
-          variant="link"
+          variant="ghost" tone="link"
           className="inbox-row__flag-action"
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}

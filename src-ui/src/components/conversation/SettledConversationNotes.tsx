@@ -53,7 +53,7 @@ export function SettledConversationFooter({
       >{`Settled ${relativeTimeAgoFromIso(settled.settledAt)}`}</span>
       <span aria-hidden="true">·</span>
       <Button
-        variant="link"
+        variant="ghost" tone="link"
         size="sm"
         disabled={settled.pending}
         onClick={settled.reopen}

@@ -84,14 +84,14 @@ export function NewProjectCloneSource({
                       Try again
                     </Button>
                     {onUseFolder && (
-                      <Button variant="link" onClick={onUseFolder}>
+                      <Button variant="ghost" tone="link" onClick={onUseFolder}>
                         Use a folder instead
                       </Button>
                     )}
                   </div>
                   {failure.details.length > 0 && (
                     <Button
-                      variant="link"
+                      variant="ghost" tone="link"
                       className="new-project-modal__clone-failure-toggle"
                       aria-expanded={detailsOpen}
                       aria-controls={detailsId}

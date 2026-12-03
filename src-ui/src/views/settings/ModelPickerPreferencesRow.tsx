@@ -60,7 +60,7 @@ export function ModelPickerPreferencesRow() {
           Previous model picker choices are saved on this device.{' '}
           <Button
             size="sm"
-            variant="link"
+            variant="ghost" tone="link"
             onClick={() =>
               navigate(
                 settingsDeepLinkUrl({

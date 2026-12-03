@@ -1,29 +1,32 @@
+/* The button: four variants (primary, secondary, ghost, danger) in two sizes.
+   Geometry and colour come from the Station roles (--st-*); the fallbacks are
+   the kit tokens they derive from, so a pane host that does not load Station's
+   role layer draws the same button. */
 .button {
-  font-family: var(--k-font-ui);
-  padding: calc(var(--k-space-1) * 2.5) var(--k-space-4);
-  border-radius: var(--k-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-2);
+  min-height: var(--st-control-h, calc(var(--k-space-1) * 8));
+  padding: var(--k-space-1) var(--k-space-3);
+  border-radius: var(--st-radius-control, 6px);
   border: 1px solid transparent;
-  font-size: var(--k-text-md);
-  font-weight: 500;
+  font-family: var(--k-font-ui);
+  font-size: var(--st-body, var(--k-text-sm));
+  font-weight: var(--st-w-medium, 500);
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
+  /* Colour only: a button never lifts or scales. */
   transition:
     background-color var(--motion-base, 0.2s) var(--ease-standard, ease),
     border-color var(--motion-base, 0.2s) var(--ease-standard, ease),
-    color var(--motion-base, 0.2s) var(--ease-standard, ease),
-    box-shadow var(--motion-base, 0.2s) var(--ease-standard, ease),
-    transform var(--motion-base, 0.2s) var(--ease-standard, ease);
+    color var(--motion-base, 0.2s) var(--ease-standard, ease);
 }
 
 .button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.button.is-pending {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--k-space-2);
 }
 
 .button__spinner {
@@ -38,109 +41,87 @@
 }
 
 .button--primary {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
-  border-color: var(--k-action);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  transition:
-    background-color var(--motion-base, 0.2s) var(--ease-standard, ease),
-    border-color var(--motion-base, 0.2s) var(--ease-standard, ease),
-    color var(--motion-base, 0.2s) var(--ease-standard, ease),
-    box-shadow var(--motion-base, 0.2s) var(--ease-standard, ease),
-    transform var(--motion-fast, 0.15s) var(--ease-standard, ease);
+  background: var(--st-accent, var(--k-action));
+  color: var(--st-on-accent, var(--k-action-contrast));
+  border-color: transparent;
 }
 
 .button--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--k-action) 85%, var(--k-text));
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-  transform: translateY(-1px);
-}
-
-.button--primary:active:not(:disabled) {
-  transform: scale(0.97);
-  transition: transform var(--motion-instant, 0ms) var(--ease-standard, ease);
+  background: var(
+    --st-accent-hover,
+    color-mix(in srgb, var(--k-action) 85%, var(--k-text))
+  );
 }
 
 .button--secondary {
-  background: transparent;
-  color: var(--k-text);
-  border-color: var(--k-line-strong);
+  background: var(--st-surface, var(--k-panel));
+  color: var(--st-text, var(--k-text));
+  border-color: var(--st-line-strong, var(--k-line-strong));
 }
 
 .button--secondary:hover:not(:disabled) {
-  border-color: var(--k-action);
-  background: var(--k-panel-raised);
+  background: var(--st-hover, var(--k-panel-raised));
 }
 
 .button--secondary.is-active {
-  border-color: var(--k-action);
-  color: var(--k-action);
+  border-color: var(--st-accent, var(--k-action));
+  color: var(--st-text, var(--k-text));
 }
 
+/* Danger: the secondary shape in the danger ink. Only a confirmation dialog
+   fills it (index.css, `.station-dialog--danger`). */
 .button--danger {
-  background: var(--k-negative);
-  color: var(--k-status-contrast);
-  border-color: var(--k-negative);
+  background: var(--st-surface, var(--k-panel));
+  color: var(--st-danger-ink, var(--k-negative));
+  border-color: var(--st-line-strong, var(--k-line-strong));
 }
 
 .button--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--k-negative) 90%, var(--k-text));
+  background: var(--st-danger-soft, var(--k-negative-soft));
 }
 
-.button--small {
-  padding: calc(var(--k-space-1) * 1.5) var(--k-space-3);
-  font-size: var(--k-text-sm);
-}
-
-.button--success {
-  background: color-mix(in srgb, var(--k-positive) 12%, transparent);
-  color: color-mix(in srgb, var(--k-positive) 85%, var(--k-text));
-  border-color: color-mix(in srgb, var(--k-positive) 25%, transparent);
-}
-
-.button--danger-outline {
-  background: color-mix(in srgb, var(--k-negative) 10%, transparent);
-  color: color-mix(in srgb, var(--k-negative) 85%, var(--k-text));
-  border-color: color-mix(in srgb, var(--k-negative) 25%, transparent);
-}
-
+.button--ghost,
 .button--link {
   background: transparent;
-  border: none;
-  color: var(--k-action);
-  padding: var(--k-space-1) var(--k-space-2);
-  font-size: var(--k-text-sm);
-  cursor: pointer;
+  border-color: transparent;
+  color: var(--st-text-muted, var(--k-text-muted));
+  padding-inline: var(--k-space-2);
+}
+.button--ghost:hover:not(:disabled),
+.button--link:hover:not(:disabled) {
+  background: var(--st-hover, var(--k-panel-raised));
+  color: var(--st-text, var(--k-text));
 }
 
-.button--link:hover {
-  color: var(--k-action);
+/* A ghost button whose words are a link: the accent as text, no underline
+   until it is pointed at. A bare `button button--link` (markup that does not
+   go through the component) gets the same look. */
+.button--link,
+.button--link:hover:not(:disabled) {
+  color: var(--st-link, var(--k-action));
+}
+.button--link:hover:not(:disabled) {
+  background: transparent;
   text-decoration: underline;
 }
 
-.button--ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--k-text-muted);
-  padding: calc(var(--k-space-1) * 1.5) calc(var(--k-space-1) * 2.5);
+.button--small {
+  min-height: var(--st-control-h-sm, calc(var(--k-space-1) * 6.5));
+  padding: 0 var(--k-space-2);
+  font-size: var(--st-meta, var(--k-text-xs));
 }
-.button--ghost:hover:not(:disabled) {
-  background: var(--k-panel-raised);
-  color: var(--k-text);
+.button--small.button--ghost,
+.button--small.button--link {
+  padding-inline: var(--k-space-1);
 }
 
-.button--large {
-  padding: var(--k-space-3) var(--k-space-5);
-  font-size: var(--k-text-lg);
-}
 @keyframes station-action-spin {
   to {
     transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .button,
-  .button--primary {
+  .button {
     transition-duration: 0.01ms;
   }
   .button__spinner {

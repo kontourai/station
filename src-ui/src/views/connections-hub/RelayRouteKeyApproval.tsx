@@ -405,7 +405,7 @@ export function RelayRouteKeyApproval({
           </Button>
           {status === 'approved' && rotationReview && (
             <Button
-              variant="danger-outline"
+              variant="danger"
               disabled={cancel.isPending}
               onClick={cancelKeyReview}
             >
@@ -518,7 +518,7 @@ export function RelayRouteKeyApproval({
           </Button>
           {begin.isPending && (
             <Button
-              variant="danger-outline"
+              variant="danger"
               onClick={() => {
                 if (rotationReview) cancelKeyReview();
                 else void cancel.mutateAsync().catch(() => undefined);
@@ -529,7 +529,7 @@ export function RelayRouteKeyApproval({
           )}
           {status === 'approved' && rotationReview && !begin.isPending && (
             <Button
-              variant="danger-outline"
+              variant="danger"
               disabled={cancel.isPending}
               onClick={cancelKeyReview}
             >
@@ -606,7 +606,7 @@ export function RelayRouteKeyApproval({
             Confirm Station
           </Button>
           <Button
-            variant="danger-outline"
+            variant="danger"
             disabled={busy}
             onClick={() => void cancel.mutateAsync().catch(() => undefined)}
           >

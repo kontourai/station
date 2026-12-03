@@ -63,7 +63,7 @@ export function DeleteAutomationDialog({
             To stop it for a while, pause it instead.
           </p>
           <Button
-            variant="link"
+            variant="ghost" tone="link"
             className="delete-automation__pause"
             disabled={pending}
             onClick={onPause}

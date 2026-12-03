@@ -162,7 +162,7 @@ export function AboutYouSettings() {
           ) : null}
           {role || comfort ? (
             <div className="about-you__clear">
-              <Button variant="link" onClick={() => choose({})}>
+              <Button variant="ghost" tone="link" onClick={() => choose({})}>
                 Clear answers
               </Button>
             </div>

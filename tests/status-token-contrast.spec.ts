@@ -174,15 +174,15 @@ test.describe('error/danger token family contrast', () => {
   });
 
   /**
-   * archive#1167. `.button--danger-outline` sets `--error-text` as its own
+   * archive#1167. `.button--danger` sets the danger ink as its own
    * text over a 10% tint of `--error-text`; `.tool-call__status-badge--error`
    * and `.tool-call__code--error` are archive#1168's foregrounds. All are
    * <= 14px, so 1.4.3 asks for 4.5:1 — none of them qualify as large text.
    */
   for (const surface of [
     {
-      name: '.button--danger-outline',
-      className: 'button button--danger-outline',
+      name: '.button--danger',
+      className: 'button button--danger',
     },
     {
       name: '.tool-call__status-badge--error',

@@ -608,7 +608,7 @@ export function AgentsWorkspacePane({
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
             Delegated tasks could not be loaded.{' '}
-            <Button size="sm" variant="link" onClick={retry}>
+            <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
           </p>
@@ -616,7 +616,7 @@ export function AgentsWorkspacePane({
         {readModelStale && (
           <p className="agents-pane__note" role="status">
             Delegated tasks may be out of date: the last refresh failed.{' '}
-            <Button size="sm" variant="link" onClick={retry}>
+            <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
           </p>

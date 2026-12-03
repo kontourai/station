@@ -53,7 +53,7 @@ export function SettingsPageRow({
             {props.control}
             <Button
               size="sm"
-              variant="link"
+              variant="ghost" tone="link"
               disabled={account.saving}
               aria-label={`Reset ${entry?.title ?? key} to default`}
               title="Reset this preference to its default."
