@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   mkdirSync,
@@ -22,6 +21,7 @@ import {
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { execFileSyncBounded } from '../../../../scripts/lib/bounded-capture.mjs';
 import { credentialAuthorizedForScope } from '../../../security/pairing-route-scopes.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import {
@@ -3687,7 +3687,7 @@ describe('names that are final survive a rollback and are never taken back (#577
   const previousReleaseReads = (homeDir: string) => {
     try {
       return JSON.parse(
-        execFileSync(
+        execFileSyncBounded(
           process.execPath,
           [READER, registryPathOf(homeDir), ENVIRONMENT_ID],
           { encoding: 'utf8', windowsHide: true },
