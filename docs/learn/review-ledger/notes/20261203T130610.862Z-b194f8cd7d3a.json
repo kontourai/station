@@ -1,0 +1,7 @@
+{
+  "revision": "f0d5c984937968abf728c687aa554e42581411d2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-read the Gallery hit-target bullet against the audit and its fixtures after the last change to scripts/__tests__/gallery-ui-audit.browser.test.ts, which only declares the page globals (scrollTo, scrollY, document.activeElement, getElementById) its fixtures read so the scripts typecheck holds. No fixture or behaviour changed; the bullet's claims about will-change case, scroll reach and the focus-revealed skip link still match the audit.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts"]}
+  ]
+}
