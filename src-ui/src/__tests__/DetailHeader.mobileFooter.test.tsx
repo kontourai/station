@@ -7,10 +7,18 @@
  * on the agent editor (`Cancel / select`, `Save changes / select`). The route's
  * scrollport now ends at the bar, so a control scrolls clear of it.
  *
- * jsdom computes no layout, so this renders the real header, puts its markup
- * into Chromium inside the shell's scroll region with the cascade-resolved
- * stylesheets, scrolls a select across the bar, and runs the Gallery's own
- * hit-target audit.
+ * Because that scrollport ends at the bar, the bar cannot be a descendant of
+ * it: the Gallery's hit-target audit reads a control's reach from the clipping
+ * ancestors around it, and a bar inside a scrollport that ends where the bar
+ * starts reads as clipped away. The bar mounts in the shell's footer slot
+ * (`DetailFooterSlot`), a sibling of the route outlet. The first block pins
+ * that placement and what must not change around it (one Save, the tab order,
+ * removal on unmount).
+ *
+ * jsdom computes no layout, so the second block renders the real header, puts
+ * its markup into Chromium inside the shell's scroll region with the
+ * cascade-resolved stylesheets, scrolls a select across the bar, and runs the
+ * Gallery's own hit-target audit.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -25,6 +33,7 @@ import {
   HIT_TARGET_AUDIT,
   type HitTargetAudit,
 } from '../../../tests/helpers/hit-target-audit';
+import { DetailFooterSlot } from '../components/DetailFooterSlot';
 import { DetailHeader } from '../components/DetailHeader';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
@@ -39,46 +48,64 @@ const css = [
   .join('\n');
 assertNoImportsSurvive(css);
 
+/** The Cancel and Save pair every editor hands `mobileFooter`. */
+function saveBar() {
+  return (
+    <>
+      <button type="button" className="editor-btn">
+        Cancel
+      </button>
+      <button type="button" className="editor-btn editor-btn--primary">
+        Save changes
+      </button>
+    </>
+  );
+}
+
+/** A long form: twelve fields and a select, then room to scroll. */
+function longForm() {
+  return (
+    <div style={{ padding: '0 16px' }}>
+      {Array.from({ length: 12 }, (_, index) => (
+        <label key={index} style={{ display: 'block', margin: '24px 0' }}>
+          Field {index}
+          <input className="editor-input" style={{ width: '100%' }} />
+        </label>
+      ))}
+      <label style={{ display: 'block', margin: '24px 0' }}>
+        Provider
+        <select id="provider" className="editor-select">
+          <option>Use the app default</option>
+        </select>
+      </label>
+      <div style={{ height: 1200 }} />
+    </div>
+  );
+}
+
+/**
+ * The shell around a route: the route outlet, then the footer slot and a
+ * stand-in for the chat dock, in the order `App` mounts them.
+ */
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="app__main">
+      <main className="main-content">
+        <div className="content-view">{children}</div>
+      </main>
+      <DetailFooterSlot />
+      <div className="chat-dock" tabIndex={0} />
+    </div>
+  );
+}
+
 /** The shell's route outlet around an editor: header, a long form, the bar. */
 function editorMarkup(): string {
   const { container, unmount } = render(
-    <div className="app__main">
-      <main className="main-content">
-        <div className="content-view">
-          <DetailHeader
-            title="Support Agent"
-            mobileFooter={
-              <>
-                <button type="button" className="editor-btn">
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="editor-btn editor-btn--primary"
-                >
-                  Save changes
-                </button>
-              </>
-            }
-          />
-          <div style={{ padding: '0 16px' }}>
-            {Array.from({ length: 12 }, (_, index) => (
-              <label key={index} style={{ display: 'block', margin: '24px 0' }}>
-                Field {index}
-                <input className="editor-input" style={{ width: '100%' }} />
-              </label>
-            ))}
-            <label style={{ display: 'block', margin: '24px 0' }}>
-              Provider
-              <select id="provider" className="editor-select">
-                <option>Use the app default</option>
-              </select>
-            </label>
-            <div style={{ height: 1200 }} />
-          </div>
-        </div>
-      </main>
-    </div>,
+    <Shell>
+      <DetailHeader title="Support Agent" mobileFooter={saveBar()} />
+      {longForm()}
+    </Shell>,
   );
   const html = container.innerHTML;
   unmount();
@@ -93,60 +120,99 @@ function editorMarkup(): string {
  */
 function portaledEditorMarkup(): string {
   const { container, unmount } = render(
-    <div className="app__main">
-      <main className="main-content">
-        <div className="content-view">
-          <div className="split-pane__right split-pane__right--visible split-pane__right--sheet split-pane__right--portaled">
-            <div className="agent-inline-editor">
-              <DetailHeader
-                title="Support Agent"
-                mobileFooter={
-                  <>
-                    <button type="button" className="editor-btn">
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="editor-btn editor-btn--primary"
-                    >
-                      Save changes
-                    </button>
-                  </>
-                }
-              />
-              <div className="agent-inline-editor__body">
-                <div style={{ padding: '0 16px' }}>
-                  {Array.from({ length: 12 }, (_, index) => (
-                    <label
-                      key={index}
-                      style={{ display: 'block', margin: '24px 0' }}
-                    >
-                      Field {index}
-                      <input
-                        className="editor-input"
-                        style={{ width: '100%' }}
-                      />
-                    </label>
-                  ))}
-                  <label style={{ display: 'block', margin: '24px 0' }}>
-                    Provider
-                    <select id="provider" className="editor-select">
-                      <option>Use the app default</option>
-                    </select>
-                  </label>
-                  <div style={{ height: 1200 }} />
-                </div>
-              </div>
-            </div>
-          </div>
+    <Shell>
+      <div className="split-pane__right split-pane__right--visible split-pane__right--sheet split-pane__right--portaled">
+        <div className="agent-inline-editor">
+          <DetailHeader title="Support Agent" mobileFooter={saveBar()} />
+          <div className="agent-inline-editor__body">{longForm()}</div>
         </div>
-      </main>
-    </div>,
+      </div>
+    </Shell>,
   );
   const html = container.innerHTML;
   unmount();
   return html;
 }
+
+describe('the editor’s mobile Save bar mounts in the shell’s footer slot', () => {
+  afterEach(cleanup);
+
+  test('it renders outside the route outlet it is fixed over, and once', () => {
+    const { container } = render(
+      <Shell>
+        <DetailHeader title="Support Agent" mobileFooter={saveBar()} />
+        {longForm()}
+      </Shell>,
+    );
+    const outlet = container.querySelector('.content-view');
+    const bars = container.querySelectorAll('.detail-header__mobile-footer');
+    expect(outlet).not.toBeNull();
+    expect(bars).toHaveLength(1);
+    expect(outlet?.contains(bars[0] ?? null)).toBe(false);
+    expect(bars[0]?.parentElement?.className).toBe('detail-footer-slot');
+    expect(
+      container.querySelectorAll('.detail-header__mobile-footer button'),
+    ).toHaveLength(2);
+  });
+
+  test('the tab order runs from the form to Cancel and Save, then the dock', () => {
+    const { container } = render(
+      <Shell>
+        <DetailHeader title="Support Agent" mobileFooter={saveBar()} />
+        {longForm()}
+      </Shell>,
+    );
+    const order = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'input, select, .detail-header__mobile-footer button, .chat-dock',
+      ),
+    ).map((element) => {
+      if (element.matches('input, select')) return 'form';
+      if (element.matches('.chat-dock')) return 'dock';
+      return element.textContent ?? '';
+    });
+    expect(order.slice(-4)).toEqual(['form', 'Cancel', 'Save changes', 'dock']);
+  });
+
+  test('it is removed when the view unmounts', () => {
+    const { container, rerender } = render(
+      <Shell>
+        <DetailHeader title="Support Agent" mobileFooter={saveBar()} />
+      </Shell>,
+    );
+    expect(
+      container.querySelectorAll('.detail-header__mobile-footer'),
+    ).toHaveLength(1);
+    rerender(
+      <Shell>
+        <p>another route</p>
+      </Shell>,
+    );
+    expect(container.querySelector('.detail-header__mobile-footer')).toBeNull();
+    expect(
+      container.querySelector('.detail-footer-slot')?.childElementCount,
+    ).toBe(0);
+  });
+
+  test('a header without a footer puts nothing in the slot', () => {
+    const { container } = render(
+      <Shell>
+        <DetailHeader title="Support Agent" />
+      </Shell>,
+    );
+    expect(
+      container.querySelector('.detail-footer-slot')?.childElementCount,
+    ).toBe(0);
+  });
+
+  test('the slot follows a surface that hides the route', () => {
+    const { container } = render(<DetailFooterSlot hidden />);
+    const slot = container.querySelector<HTMLElement>('.detail-footer-slot');
+    expect(slot?.hasAttribute('inert')).toBe(true);
+    expect(slot?.getAttribute('aria-hidden')).toBe('true');
+    expect(slot?.style.visibility).toBe('hidden');
+  });
+});
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
@@ -194,7 +260,15 @@ describe.skipIf(!chromiumAvailable)(
         expect(
           await page.locator('.detail-header__mobile-footer button').count(),
         ).toBe(2);
+        // The bar is outside the route outlet whose scrollport ends at it.
+        expect(
+          await page
+            .locator('.content-view .detail-header__mobile-footer')
+            .count(),
+        ).toBe(0);
         const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        // Cancel and Save are pressable: no clipping ancestor hides them.
+        expect(audit.unreachable).toEqual([]);
         const pairs = audit.overlapPairs.filter(
           (pair) =>
             `${pair.firstAnchor} ${pair.secondAnchor}`.includes('editor-btn') &&
@@ -265,10 +339,15 @@ describe.skipIf(!chromiumAvailable)(
           };
         });
         expect(geometry.position).toBe('fixed');
+        expect(
+          await page
+            .locator('.split-pane__right .detail-header__mobile-footer')
+            .count(),
+        ).toBe(0);
         // The pane and the bar meet: the pane's scroller ends at the bar.
         expect(geometry.paneBottom).toBeLessThanOrEqual(geometry.barTop + 0.5);
         const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-        // The bar is a fixed box inside a fixed pane: pressable, so audited.
+        // The bar is a fixed box beside a fixed pane: pressable, so audited.
         expect(audit.unreachable).toEqual([]);
         const pairs = audit.overlapPairs.filter(
           (pair) =>

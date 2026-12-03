@@ -1945,30 +1945,7 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
-  on screen. A `position: fixed` control escapes the clips of the ancestors
-  above it, up to the nearest ancestor that is its containing block: one with
-  a `transform`, `translate`, `rotate`, `scale`, `perspective`, `filter` or
-  `backdrop-filter`, an active `content-visibility: auto`, `contain` with
-  paint, layout, strict or content, or a `will-change` naming one of those
-  (comma-separated names, matched whatever their case). That ancestor clips
-  it, and so do the clips above that ancestor. With no containing-block
-  ancestor the viewport bounds it, so a fixed control partly or wholly
-  off-screen is reported, on whichever side of the viewport it is. A control
-  in normal flow scrolls into view, but only as far as its scroller can
-  scroll: its reachable size is its best overlap with the scroller's visible
-  box over the scroll range, so a fixed sheet that starts too low for its
-  control's last scroll position leaves it unreachable. The one parked
-  control exempt is the skip-link pattern: a link or button wholly outside
-  the viewport that, once focused, is on screen with a press at its centre
-  landing on it. The audit focuses it without scrolling, measures it again and
-  restores the focused element and the scroll; geometry alone (beside or above
-  the viewport) is never the exemption. An `overflow: clip` box reaches out to its `overflow-clip-margin`
-  only when both axes clip, from its padding box unless the margin names
-  another box; a one-axis clip ignores the margin. The audit's header
-  comment lists what is not modelled. Each rule has a fixture checked against
-  Chromium's own hit testing in
-  `scripts/__tests__/gallery-ui-audit.browser.test.ts`.
-  Overlapping targets that both centres can confirm (a pair with
+  on screen, overlapping targets that both centres can confirm (a pair with
   a pinned control, in a fixed or sticky layer, counts unless a covering
   sheet is on top: `aria-modal`, a modal `<dialog>`, or the expanded chat
   dock. Content behind, or partly under, a covering sheet, including the

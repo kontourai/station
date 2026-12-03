@@ -31,6 +31,7 @@ import {
   isDockOwnedViewType,
   isMobileDockFullscreen as isMobileDockFullscreenState,
 } from './components/chat-dock/mobile-chrome';
+import { DetailFooterSlot } from './components/DetailFooterSlot';
 import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -852,6 +853,10 @@ function App({
                     )}
                   </div>
                 </main>
+                {/* A detail view's mobile action bar mounts here, not inside the
+                route outlet it is fixed over (DetailFooterSlot.tsx). It follows
+                the outlet when the full-screen dock hides it. */}
+                <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
                 {showAmbientChatDock && <RegionShells />}
                 {!isPanePopOut && (
