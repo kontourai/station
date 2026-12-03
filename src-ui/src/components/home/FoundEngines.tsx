@@ -10,10 +10,10 @@ import { Fragment, useRef, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
-import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import {
-  useFreshStatusRead,
+  type EngineRecheck,
+  useEngineRecheck,
   useSystemStatus,
 } from '../../hooks/useSystemStatus';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
@@ -43,7 +43,7 @@ import './HomeSlotNarrow.css';
 export function useFoundEngines(enabled = true) {
   const connections = useEngineConnectionsQuery({ enabled });
   const systemStatus = useSystemStatus();
-  const readStatusFresh = useFreshStatusRead();
+  const recheckEngines = useEngineRecheck();
   const status = systemStatus.data;
   const presentation = useDevicePresentation();
   const hostName = presentation?.hostName || 'this computer';
@@ -69,18 +69,17 @@ export function useFoundEngines(enabled = true) {
       rows.length === 0,
     refetch: () => void connections.refetch(),
     /**
-     * Look for the programs again, then read what Station knows once more. The
-     * status is read from a discovery that begins after the look: the host
-     * keeps its last one for up to a minute, so an ordinary read right after an
-     * install can still say the engine is missing. If that read fails, the
-     * ordinary one stands in, and the engine page's Check again is the way on.
+     * Look for the programs again, then read the connections once more. What
+     * the look saw comes back from the look itself, and is what the status shows
+     * from then on: the host keeps its own last look for up to a minute, so
+     * reading the status again right after an install could still say the
+     * engine is missing. A look that saw nothing says so (`observed: false`),
+     * and the caller does not take that for an engine that is not there.
      */
-    recheck: async () => {
-      await recheckACPConnectionRegistry().catch(() => undefined);
-      await Promise.all([
-        connections.refetch(),
-        readStatusFresh().catch(() => systemStatus.refetch()),
-      ]);
+    recheck: async (): Promise<EngineRecheck> => {
+      const seen = await recheckEngines();
+      await connections.refetch();
+      return seen;
     },
     lede: foundEnginesLede(rows, hostName),
   };
@@ -216,7 +215,12 @@ export function FoundEngines({
    * Nothing is installed and the engine cards above ask for a choice: the links
    * are the two ways out of that choice, not the usual three.
    */
-  nothingInstalled?: { onCheckAgain: () => void; checking: boolean };
+  nothingInstalled?: {
+    onCheckAgain: () => void;
+    checking: boolean;
+    /** The last look could not be made: it says so, and the link tries again. */
+    failed: boolean;
+  };
 }) {
   const config = useConfig();
   const agents = useAgents();
@@ -329,6 +333,11 @@ export function FoundEngines({
         </ul>
       ) : null}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {nothingInstalled?.failed && !nothingInstalled.checking ? (
+        <p className="home-found__detail" role="status">
+          Station couldn’t check for engines on {found.hostName}.
+        </p>
+      ) : null}
       <nav className="home-found__links" aria-label="Next steps">
         {links.map((link, index) => (
           <Fragment key={link.label}>

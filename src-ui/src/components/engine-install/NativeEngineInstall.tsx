@@ -1,9 +1,5 @@
-import { useState } from 'react';
-import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
-import {
-  useFreshStatusRead,
-  useSystemStatus,
-} from '../../hooks/useSystemStatus';
+import { useRef, useState } from 'react';
+import { useEngineRecheck, useSystemStatus } from '../../hooks/useSystemStatus';
 import { EngineInstallTerminal } from './EngineInstallTerminal';
 
 /**
@@ -25,8 +21,13 @@ export function NativeEngineInstall({
   onChecked: () => void;
 }) {
   const status = useSystemStatus();
-  const readStatusFresh = useFreshStatusRead();
+  const recheck = useEngineRecheck();
   const [looking, setLooking] = useState(false);
+  // The last look ended without the engine's lookup completing: it is not an
+  // answer, so the view says it could not check instead of "not found".
+  const [couldNotCheck, setCouldNotCheck] = useState(false);
+  // One look at a time: a second press while one runs joins it.
+  const running = useRef(false);
   const row = status.data?.externalEngines?.find(
     (engine) => engine.engineId === engineId,
   );
@@ -36,17 +37,26 @@ export function NativeEngineInstall({
     !missing &&
     row?.detected === true &&
     row.reason === 'missing_prerequisites';
-  // Look again for the program, then read the engine's state again. The view
-  // says it is looking until this settles, and says the program was not found
-  // only if it is still missing after.
-  // The status is read from a discovery that begins after the look: the host
-  // keeps its last one for up to a minute, which can predate the install.
+  // Look again for the program. The view says it is looking until this
+  // settles, and says the program was not found only if the look itself saw it
+  // missing: what it saw is what the status shows from then on, so a look that
+  // failed or saw nothing leaves the answer unknown, never "missing".
   const look = () => {
+    if (running.current) return;
+    running.current = true;
     setLooking(true);
-    void recheckACPConnectionRegistry()
-      .catch(() => undefined)
-      .then(() => readStatusFresh().catch(() => status.refetch()))
+    setCouldNotCheck(false);
+    void recheck()
+      .then(
+        (result) =>
+          setCouldNotCheck(
+            !result.observed ||
+              !result.engines.some((engine) => engine.engineId === engineId),
+          ),
+        () => setCouldNotCheck(true),
+      )
       .finally(() => {
+        running.current = false;
         setLooking(false);
         onChecked();
       });
@@ -57,7 +67,7 @@ export function NativeEngineInstall({
       installNeeded={missing}
       installedButFailing={installedButFailing}
       onFinished={look}
-      lookup={{ looking, checkAgain: look }}
+      lookup={{ looking, couldNotCheck, checkAgain: look }}
     />
   );
 }

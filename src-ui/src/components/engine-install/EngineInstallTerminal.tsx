@@ -16,7 +16,11 @@ import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
 import { describeInstallFailure } from './engine-install-failure';
-import { InstalledButNotFound, LookingForEngine } from './InstalledButNotFound';
+import {
+  CouldNotCheckInstall,
+  InstalledButNotFound,
+  LookingForEngine,
+} from './InstalledButNotFound';
 import '../engine-sign-in/EngineSignInPanel.css';
 import './EngineInstallHint.css';
 import './EngineInstallTerminal.css';
@@ -88,6 +92,12 @@ export function EngineInstallTerminal({
 
 interface Lookup {
   looking: boolean;
+  /**
+   * The look ended without seeing the engine's lookup complete (it failed, ran
+   * out of time, or the host reported nothing from it). That is not "not
+   * found": the view says it could not check and offers to try again.
+   */
+  couldNotCheck?: boolean;
   checkAgain: () => void;
 }
 
@@ -246,7 +256,8 @@ function ScopedInstaller({
     (lookup?.looking === true ||
       activeTerminal.current === terminal?.terminalId ||
       request.current === terminal?.operationId);
-  const notFound = attempt && !looking;
+  const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
+  const notFound = attempt && !looking && !couldNotCheck;
 
   return (
     <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
@@ -323,6 +334,7 @@ function ScopedInstaller({
             (!explained || reviewedHere) &&
             engineOn &&
             !looking &&
+            !couldNotCheck &&
             !notFound ? (
             <Button
               {...(reviewedHere ? { variant: 'primary' as const } : {})}
@@ -352,6 +364,11 @@ function ScopedInstaller({
                 />
               ) : looking ? (
                 <LookingForEngine engineName={view.name} hostName={hostName} />
+              ) : couldNotCheck ? (
+                <CouldNotCheckInstall
+                  hostName={hostName}
+                  onTryAgain={lookup?.checkAgain ?? (() => undefined)}
+                />
               ) : notFound ? (
                 <InstalledButNotFound
                   engineName={view.name}

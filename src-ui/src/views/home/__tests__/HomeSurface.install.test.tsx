@@ -34,7 +34,15 @@ const scope = {
   isCurrent: () => true,
 };
 page.navigate = vi.fn();
-page.recheck = vi.fn(async () => undefined);
+/** A look that saw both programs missing: the one answer that says "not found". */
+const sawBothMissing = async () => ({
+  observed: true as const,
+  engines: [
+    { engineId: 'claude', detected: false },
+    { engineId: 'codex', detected: false },
+  ],
+});
+page.recheck = vi.fn<() => Promise<unknown>>(sawBothMissing);
 
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ navigate: page.navigate }),
@@ -309,7 +317,8 @@ beforeEach(() => {
   page.composer = undefined;
   page.found = undefined;
   page.navigate.mockClear();
-  page.recheck.mockClear();
+  page.recheck.mockReset();
+  page.recheck.mockImplementation(sawBothMissing);
   vi.stubGlobal('crypto', {
     getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
   });
@@ -451,8 +460,8 @@ describe('Home with nothing installed', () => {
     let finishLook: () => void = () => undefined;
     page.recheck.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          finishLook = resolve;
+        new Promise((resolve) => {
+          finishLook = () => resolve(sawBothMissing());
         }),
     );
     const host = serve();
@@ -514,8 +523,8 @@ describe('Home with nothing installed', () => {
     let finishLook: () => void = () => undefined;
     page.recheck.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          finishLook = resolve;
+        new Promise((resolve) => {
+          finishLook = () => resolve(sawBothMissing());
         }),
     );
     serve({ before: { engine: 'claude', exitCode: 0 } });
@@ -561,6 +570,128 @@ describe('Home with nothing installed', () => {
       ),
     ).toBeTruthy();
     expect(page.recheck).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaving Home and coming back while the look runs: the card Home shows again gets the answer when it arrives, and the page looks once', async () => {
+    let finishLook: () => void = () => undefined;
+    page.recheck.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishLook = () => resolve(sawBothMissing());
+        }),
+    );
+    serve({ before: { engine: 'claude', exitCode: 0 } });
+    const view = renderHome();
+    await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(1));
+    const claude = () =>
+      screen
+        .getByRole('heading', { name: 'Claude Code' })
+        .closest('li') as HTMLElement;
+    expect(
+      within(claude()).getByText(
+        'Installer finished. Looking for Claude Code on Studio Mac…',
+      ),
+    ).toBeTruthy();
+
+    // Away from Home, and back, with the look still running.
+    view.unmount();
+    render(
+      <QueryClientProvider client={clients[0] as QueryClient}>
+        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await within(claude()).findByText(
+        'Installer finished. Looking for Claude Code on Studio Mac…',
+      ),
+    ).toBeTruthy();
+
+    // The look ends while only the new Home is on screen.
+    finishLook();
+    expect(
+      await within(claude()).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
+    expect(within(claude()).queryByText(/Looking for Claude Code/)).toBeNull();
+    expect(
+      within(claude()).getByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    // One look in all: the card that mounted again did not start a second.
+    expect(page.recheck).toHaveBeenCalledTimes(1);
+  });
+
+  describe.each([
+    [
+      'the host could not make the look (a 503, a timeout, or a look that kept an earlier answer)',
+      { observed: false },
+    ],
+    [
+      'a look that completed other engines but not this one',
+      { observed: true, engines: [{ engineId: 'codex', detected: false }] },
+    ],
+  ])('%s', (_name, result) => {
+    test('is a check Station could not make, never a program it did not find: the card says so and Try again looks once more', async () => {
+      page.recheck.mockResolvedValueOnce(result);
+      serve({ before: { engine: 'claude', exitCode: 0 } });
+      renderHome();
+      const claude = () =>
+        screen
+          .getByRole('heading', { name: 'Claude Code' })
+          .closest('li') as HTMLElement;
+      expect(
+        await within(claude()).findByText(
+          'Station couldn’t check this install on Studio Mac.',
+        ),
+      ).toBeTruthy();
+      expect(within(claude()).queryByText(/doesn’t see/)).toBeNull();
+      expect(
+        within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
+      ).toBeNull();
+      expect(page.recheck).toHaveBeenCalledTimes(1);
+      // The next look sees the program missing: now the card may say so.
+      fireEvent.click(
+        within(claude()).getByRole('button', { name: 'Try again' }),
+      );
+      expect(
+        await within(claude()).findByText(
+          'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+        ),
+      ).toBeTruthy();
+      expect(page.recheck).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  test('a look that is refused or fails outright is a check Station could not make, in the dialog as on the card', async () => {
+    page.recheck.mockRejectedValueOnce(new Error('503'));
+    const host = serve();
+    renderHome();
+    fireEvent.click(await installButton('Install Claude Code'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Install Claude Code',
+    });
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Install' }),
+    );
+    await within(dialog).findByTestId('terminal');
+    host.finish(0);
+    expect(
+      await within(dialog).findByText(
+        'Station couldn’t check this install on Studio Mac.',
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/doesn’t see/)).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Retry installation' }),
+    ).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(dialog).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
   });
 
   test('a failed install that was over when the page loaded is not looked for: the card offers Install', async () => {
@@ -642,6 +773,10 @@ describe('Home with nothing installed', () => {
     // The look finds it: the page is no longer asking for a choice.
     page.recheck.mockImplementationOnce(async () => {
       page.nothingInstalled = false;
+      return {
+        observed: true,
+        engines: [{ engineId: 'codex', detected: true }],
+      };
     });
     host.finish(0);
     await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(1), {

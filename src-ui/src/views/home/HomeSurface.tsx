@@ -114,9 +114,19 @@ export function HomeSurface({
     null,
   );
   const [checking, setChecking] = useState(false);
+  // The look saw nothing (it failed, ran out of time, or the host reported no
+  // look): that is not "no engine is installed", so Home says it could not check.
+  const [checkFailed, setCheckFailed] = useState(false);
   const checkAgain = () => {
     setChecking(true);
-    void found.recheck().finally(() => setChecking(false));
+    setCheckFailed(false);
+    void found
+      .recheck()
+      .then(
+        (look) => setCheckFailed(!look.observed),
+        () => setCheckFailed(true),
+      )
+      .finally(() => setChecking(false));
   };
   // A finished install is looked for here, not in the dialog, so closing the
   // dialog during an install does not lose it.
@@ -134,7 +144,9 @@ export function HomeSurface({
         onNavigate({ type: 'connections-engine-new', providerId })
       }
       nothingInstalled={
-        choosingEngine ? { onCheckAgain: checkAgain, checking } : undefined
+        choosingEngine
+          ? { onCheckAgain: checkAgain, checking, failed: checkFailed }
+          : undefined
       }
     />
   ) : model.actionsLoading ? (
@@ -309,6 +321,8 @@ export function HomeSurface({
             onClose: () => setInstalling(null),
             lookup: {
               looking: installCheck.checks[installing.id] === 'looking',
+              couldNotCheck:
+                installCheck.checks[installing.id] === 'could-not-check',
               checkAgain: () => installCheck.look(installing.id),
             },
           }}

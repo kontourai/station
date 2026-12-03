@@ -11,12 +11,18 @@ import { NativeEngineInstall } from '../NativeEngineInstall';
 
 let statusData: unknown;
 const refetch = vi.fn(async () => undefined);
+const recheck = vi.fn(
+  async (): Promise<
+    | {
+        observed: true;
+        engines: Array<{ engineId: string; detected: boolean }>;
+      }
+    | { observed: false }
+  > => ({ observed: true, engines: [{ engineId: 'claude', detected: false }] }),
+);
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData, refetch }),
-}));
-const recheck = vi.fn(async () => ({ status: 'rechecked', entries: [] }));
-vi.mock('../../../hooks/useACPConnections', () => ({
-  recheckACPConnectionRegistry: () => recheck(),
+  useEngineRecheck: () => recheck,
 }));
 const installer = vi.fn();
 vi.mock('../EngineInstallTerminal', () => ({
@@ -33,7 +39,11 @@ vi.mock('../EngineInstallTerminal', () => ({
 afterEach(() => {
   cleanup();
   installer.mockClear();
-  recheck.mockClear();
+  recheck.mockReset();
+  recheck.mockResolvedValue({
+    observed: true,
+    engines: [{ engineId: 'claude', detected: false }],
+  });
   refetch.mockClear();
 });
 
@@ -87,19 +97,89 @@ test('an engine whose status has not been read, or has no row, is offered nothin
   expect(last()).toMatchObject({ installNeeded: false });
 });
 
-test('a finished install makes Station look for the program again, then reads the engine again', async () => {
+const lookup = () =>
+  last().lookup as {
+    looking: boolean;
+    couldNotCheck: boolean;
+    checkAgain: () => void;
+  };
+
+function renderMissingClaude(checked = vi.fn()) {
   statusData = {
     externalEngines: [
       { engineId: 'claude', detected: false, install: { command: 'x' } },
     ],
   };
-  const checked = vi.fn();
   render(<NativeEngineInstall engineId="claude" onChecked={checked} />);
+  return checked;
+}
+
+test('a finished install makes Station look for the program once, and the status is not read again', async () => {
+  const checked = renderMissingClaude();
   fireEvent.click(screen.getByRole('button', { name: 'finish' }));
   await waitFor(() => expect(checked).toHaveBeenCalledTimes(1));
   expect(recheck).toHaveBeenCalledTimes(1);
-  expect(refetch).toHaveBeenCalledTimes(1);
-  expect(recheck.mock.invocationCallOrder[0]).toBeLessThan(
-    refetch.mock.invocationCallOrder[0],
+  expect(refetch).not.toHaveBeenCalled();
+  // The look saw the engine's lookup complete and the program missing: that is
+  // the one answer the view may call "not found".
+  expect(lookup()).toMatchObject({ looking: false, couldNotCheck: false });
+});
+
+test('while the look runs the view says it is looking, and a second press joins it', async () => {
+  let finish: (value: { observed: false }) => void = () => undefined;
+  recheck.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
   );
+  const checked = renderMissingClaude();
+  fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+  await waitFor(() => expect(lookup().looking).toBe(true));
+  fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+  expect(recheck).toHaveBeenCalledTimes(1);
+  finish({ observed: false });
+  await waitFor(() => expect(checked).toHaveBeenCalledTimes(1));
+});
+
+test.each([
+  [
+    'a look the host could not make (503, timeout, or retained)',
+    { observed: false } as const,
+  ],
+  [
+    'a look that did not complete this engine’s lookup',
+    {
+      observed: true,
+      engines: [{ engineId: 'codex', detected: false }],
+    } as const,
+  ],
+])(
+  '%s is a check that could not be made, never a missing program',
+  async (_name, result) => {
+    recheck.mockResolvedValue(result as never);
+    const checked = renderMissingClaude();
+    fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+    await waitFor(() => expect(checked).toHaveBeenCalledTimes(1));
+    expect(lookup()).toMatchObject({ looking: false, couldNotCheck: true });
+  },
+);
+
+test('a look that rejects is a check that could not be made', async () => {
+  recheck.mockRejectedValue(new Error('network'));
+  const checked = renderMissingClaude();
+  fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+  await waitFor(() => expect(checked).toHaveBeenCalledTimes(1));
+  expect(lookup().couldNotCheck).toBe(true);
+});
+
+test('checking again after a check that could not be made asks again and clears it', async () => {
+  recheck.mockResolvedValueOnce({ observed: false });
+  const checked = renderMissingClaude();
+  fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+  await waitFor(() => expect(lookup().couldNotCheck).toBe(true));
+  lookup().checkAgain();
+  await waitFor(() => expect(checked).toHaveBeenCalledTimes(2));
+  expect(recheck).toHaveBeenCalledTimes(2);
+  expect(lookup().couldNotCheck).toBe(false);
 });

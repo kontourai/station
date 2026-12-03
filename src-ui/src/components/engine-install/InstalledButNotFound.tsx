@@ -27,6 +27,28 @@ export function LookingForEngine({
 }
 
 /**
+ * The look for the program after a good install could not be made, so nothing
+ * says whether it is there. Install is not offered again over a program that may
+ * be installed; the one way on is to look again.
+ */
+export function CouldNotCheckInstall({
+  hostName,
+  onTryAgain,
+}: {
+  hostName: string;
+  onTryAgain: () => void;
+}) {
+  return (
+    <div>
+      <p role="status">Station couldn’t check this install on {hostName}.</p>
+      <Button variant="secondary" onClick={onTryAgain}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+/**
  * The installer finished with a good exit, and when Station looked for the
  * program it was not there yet. Nothing failed, so this is information, with
  * the two things a person can do. It is small and has no terminal in it, so

@@ -13,16 +13,52 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from 'react';
+import type { EngineRecheck } from '../../hooks/useSystemStatus';
 
-/** Per engine: Station is looking for it, or looked and did not find it. */
-export type InstallCheck = 'looking' | 'not-found';
+/**
+ * Per engine: Station is looking for it, looked and did not see it, or could not
+ * look (the look failed, ran out of time, or the host reported nothing from it).
+ * Only a look that saw the engine's lookup complete says it is not there.
+ */
+export type InstallCheck = 'looking' | 'not-found' | 'could-not-check';
 
 type Checks = Readonly<Record<string, InstallCheck | undefined>>;
 
-/** What each page's looks found so far, for as long as its query client lives. */
-const keptChecks = new WeakMap<object, Checks>();
+/**
+ * What each page's looks have found so far, and who is watching them, for as
+ * long as its query client lives. A look is written here, not into the Home that
+ * started it, so a Home opened again while it is still running shows its result
+ * when it arrives.
+ */
+interface PageChecks {
+  checks: Checks;
+  listeners: Set<() => void>;
+}
+const pages = new WeakMap<object, PageChecks>();
+
+function pageChecks(client: object): PageChecks {
+  let page = pages.get(client);
+  if (!page) {
+    page = { checks: {}, listeners: new Set() };
+    pages.set(client, page);
+  }
+  return page;
+}
+
+function recordCheck(
+  client: object,
+  engineId: string,
+  check: InstallCheck | undefined,
+) {
+  const page = pageChecks(client);
+  const next = { ...page.checks };
+  if (check === undefined) delete next[engineId];
+  else next[engineId] = check;
+  page.checks = next;
+  for (const listener of [...page.listeners]) listener();
+}
 
 /**
  * What stands for one page load: its query client, which outlives Home being
@@ -41,40 +77,58 @@ export interface InstallCheckState {
   look: (engineId: string) => void;
 }
 
+/** What a look that has ended says about one engine. */
+function checkAfter(
+  engineId: string,
+  result: EngineRecheck,
+): InstallCheck | undefined {
+  if (!result.observed) return 'could-not-check';
+  const seen = result.engines.find((engine) => engine.engineId === engineId);
+  // Not among the engines the look completed for: no evidence either way.
+  if (!seen) return 'could-not-check';
+  // Found: Home moves on to the engine, and nothing is left to say.
+  return seen.detected ? undefined : 'not-found';
+}
+
 /**
- * `recheck` looks for the programs again and reads what Station knows. Once it
- * has ended, an engine that is still not found (Home is still asking for a
- * choice) reads `not-found`; one that was found moves Home on, and its card is
- * gone.
+ * `recheck` looks for the programs again and says what that look saw. Once it
+ * has ended, an engine it saw missing (Home is still asking for a choice) reads
+ * `not-found`; one it saw moves Home on, and its card is gone; one it could not
+ * see reads `could-not-check`, never `not-found`.
  */
 export function useInstallCheck(
-  recheck: () => Promise<void>,
+  recheck: () => Promise<EngineRecheck>,
 ): InstallCheckState {
   const client = usePageKey();
-  // Kept beside the attempts already looked for, so Home shown again says what
-  // the look found instead of offering Install as if no install had finished.
-  const [checks, setChecks] = useState<Checks>(
-    () => keptChecks.get(client) ?? {},
+  const page = pageChecks(client);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      page.listeners.add(onChange);
+      return () => {
+        page.listeners.delete(onChange);
+      };
+    },
+    [page],
+  );
+  const checks = useSyncExternalStore(
+    subscribe,
+    () => page.checks,
+    () => page.checks,
   );
   const latest = useRef(recheck);
   latest.current = recheck;
-  const record = useCallback(
-    (engineId: string, check: InstallCheck) => {
-      const next = { ...keptChecks.get(client), [engineId]: check };
-      keptChecks.set(client, next);
-      setChecks(next);
-    },
-    [client],
-  );
   const look = useCallback(
     (engineId: string) => {
-      record(engineId, 'looking');
+      recordCheck(client, engineId, 'looking');
       void latest
         .current()
-        .catch(() => undefined)
-        .finally(() => record(engineId, 'not-found'));
+        .then(
+          (result) => checkAfter(engineId, result),
+          (): InstallCheck => 'could-not-check',
+        )
+        .then((check) => recordCheck(client, engineId, check));
     },
-    [record],
+    [client],
   );
   return { checks, look };
 }

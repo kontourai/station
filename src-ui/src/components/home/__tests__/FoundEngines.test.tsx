@@ -28,10 +28,12 @@ const sdk = vi.hoisted(() => ({
   /** Whether the status read has answered, and its refetch. */
   statusAnswered: true,
   statusRefetch: vi.fn(async () => ({})),
-  /** The status read from a discovery that begins after the look. */
-  statusFresh: vi.fn(async () => ({})),
-  /** Station's look for the programs again. */
-  recheckRegistry: vi.fn(async () => undefined),
+  /** Station's look for the programs again, and what that look saw. */
+  recheckEngines: vi.fn(
+    async (): Promise<
+      { observed: true; engines: unknown[] } | { observed: false }
+    > => ({ observed: false }),
+  ),
   add: vi.fn(),
   usageWindows: undefined as
     | Array<{
@@ -126,10 +128,7 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
     isSuccess: sdk.statusAnswered,
     refetch: sdk.statusRefetch,
   }),
-  useFreshStatusRead: () => sdk.statusFresh,
-}));
-vi.mock('../../../hooks/useACPConnections', () => ({
-  recheckACPConnectionRegistry: () => sdk.recheckRegistry(),
+  useEngineRecheck: () => sdk.recheckEngines,
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({
@@ -255,14 +254,26 @@ function Harness({
   );
 }
 
+/** Presses a button that hands back what a look saw. */
+function RecheckProbe({ onResult }: { onResult: (result: unknown) => void }) {
+  const found = useFoundEngines();
+  return (
+    <button type="button" onClick={() => void found.recheck().then(onResult)}>
+      probe
+    </button>
+  );
+}
+
 function Nothing({
   onConnectElse = vi.fn(),
   onCheckAgain = vi.fn(),
   checking = false,
+  failed = false,
 }: {
   onConnectElse?: () => void;
   onCheckAgain?: () => void;
   checking?: boolean;
+  failed?: boolean;
 }) {
   const found = useFoundEngines();
   return (
@@ -276,7 +287,7 @@ function Nothing({
         onAddProject={vi.fn()}
         onConnectElse={onConnectElse}
         onSetUpEngine={vi.fn()}
-        nothingInstalled={{ onCheckAgain, checking }}
+        nothingInstalled={{ onCheckAgain, checking, failed }}
       />
     </FirstRunStartProvider>
   );
@@ -290,9 +301,8 @@ beforeEach(() => {
   sdk.detected = [];
   sdk.statusAnswered = true;
   sdk.statusRefetch.mockClear();
-  sdk.statusFresh.mockReset();
-  sdk.statusFresh.mockImplementation(async () => ({}));
-  sdk.recheckRegistry.mockClear();
+  sdk.recheckEngines.mockReset();
+  sdk.recheckEngines.mockImplementation(async () => ({ observed: false }));
   sdk.usageWindows = undefined;
   sdk.usageEngines = [];
   sdk.config = undefined;
@@ -1089,33 +1099,42 @@ describe('Home — nothing installed', () => {
     expect(onCheckAgain).not.toHaveBeenCalled();
   });
 
-  test('looking again asks Station to look for the programs, then reads both answers once more, the status from a discovery that began after the look', async () => {
+  test('looking again asks Station to look once and reads the connections after it; the status is not read again', async () => {
     render(<Nothing />);
     fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
-    await waitFor(() => expect(sdk.statusFresh).toHaveBeenCalledTimes(1));
-    expect(sdk.recheckRegistry).toHaveBeenCalledTimes(1);
-    expect(sdk.refetch).toHaveBeenCalledTimes(1);
-    // The kept answer is not what Home reports after a look.
+    await waitFor(() => expect(sdk.refetch).toHaveBeenCalledTimes(1));
+    expect(sdk.recheckEngines).toHaveBeenCalledTimes(1);
+    // What the look saw is the answer; reading the kept status after it could
+    // report what Station knew before the change.
     expect(sdk.statusRefetch).not.toHaveBeenCalled();
     // The look comes first: reading before it would read what Station had.
-    expect(sdk.recheckRegistry.mock.invocationCallOrder[0]).toBeLessThan(
-      sdk.statusFresh.mock.invocationCallOrder[0],
+    expect(sdk.recheckEngines.mock.invocationCallOrder[0]).toBeLessThan(
+      sdk.refetch.mock.invocationCallOrder[0],
     );
   });
 
-  test('a look that is refused (a device that may not ask) still reads what Station knows', async () => {
-    sdk.recheckRegistry.mockRejectedValueOnce(new Error('refused'));
-    render(<Nothing />);
-    fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
-    await waitFor(() => expect(sdk.statusFresh).toHaveBeenCalledTimes(1));
-    expect(sdk.refetch).toHaveBeenCalledTimes(1);
+  test('what the look saw is handed back, and a look that saw nothing says so instead of reporting a missing engine', async () => {
+    const seen: unknown[] = [];
+    render(<RecheckProbe onResult={(result) => seen.push(result)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]).toEqual({ observed: false });
+    sdk.recheckEngines.mockResolvedValueOnce({
+      observed: true,
+      engines: [{ engineId: 'codex', detected: false }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'probe' }));
+    await waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[1]).toEqual({
+      observed: true,
+      engines: [{ engineId: 'codex', detected: false }],
+    });
   });
 
-  test('when the fresh read itself fails, the ordinary read stands in', async () => {
-    sdk.statusFresh.mockRejectedValueOnce(new Error('timed out'));
-    render(<Nothing />);
-    fireEvent.click(screen.getByRole('button', { name: 'recheck' }));
-    await waitFor(() => expect(sdk.statusRefetch).toHaveBeenCalledTimes(1));
-    expect(sdk.statusFresh).toHaveBeenCalledTimes(1);
+  test('a look that could not be made says so beside the links, and not that nothing is installed', () => {
+    render(<Nothing failed />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Station couldn’t check for engines on Studio Mac.',
+    );
   });
 });

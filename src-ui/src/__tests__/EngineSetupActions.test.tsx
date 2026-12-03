@@ -37,16 +37,26 @@ vi.mock('../hooks/useDevicePresentation', () => ({
 const status = vi.hoisted(() => ({
   data: undefined as unknown,
   refetch: vi.fn(async () => undefined),
-  /** The read from a discovery that begins after the look. */
-  fresh: vi.fn(async () => undefined),
-  recheck: vi.fn<() => Promise<void>>(async () => undefined),
+  /** The look for the engine again, and what that look saw. */
+  recheck:
+    vi.fn<
+      () => Promise<
+        | {
+            observed: true;
+            engines: Array<{ engineId: string; detected: boolean }>;
+          }
+        | { observed: false }
+      >
+    >(),
 }));
+const sawMissing = async () => ({
+  observed: true as const,
+  engines: [{ engineId: 'antigravity', detected: false }],
+});
+status.recheck.mockImplementation(sawMissing);
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: status.data, refetch: status.refetch }),
-  useFreshStatusRead: () => status.fresh,
-}));
-vi.mock('../hooks/useACPConnections', () => ({
-  recheckACPConnectionRegistry: () => status.recheck(),
+  useEngineRecheck: () => status.recheck,
 }));
 function missingEngine() {
   return {
@@ -73,9 +83,8 @@ afterEach(() => {
   cleanup();
   status.data = undefined;
   status.refetch.mockClear();
-  status.fresh.mockClear();
   status.recheck.mockReset();
-  status.recheck.mockImplementation(async () => undefined);
+  status.recheck.mockImplementation(sawMissing);
   openExternalLink.mockClear();
   navigate.mockClear();
   for (const client of clients) client.clear();
@@ -1094,8 +1103,8 @@ test('on the engine page, an install that ends well says Station is looking, the
   let release: () => void = () => undefined;
   status.recheck.mockImplementationOnce(
     () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
+      new Promise((resolve) => {
+        release = () => resolve(sawMissing());
       }),
   );
   const onChecked = vi.fn();
@@ -1128,15 +1137,74 @@ test('on the engine page, an install that ends well says Station is looking, the
     screen.queryByRole('button', { name: 'Retry installation' }),
   ).toBeNull();
   expect(onChecked).toHaveBeenCalledTimes(1);
-  // What it says is read from a discovery that began after the look, not from
-  // the host's kept one, which can predate the install.
-  expect(status.fresh).toHaveBeenCalledTimes(1);
+  // What it says is what the look itself saw, not a second read of the host's
+  // kept status, which can predate the install.
   expect(status.refetch).not.toHaveBeenCalled();
-  expect(status.fresh.mock.invocationCallOrder[0]).toBeGreaterThan(
-    status.recheck.mock.invocationCallOrder[0] as number,
-  );
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await waitFor(() => expect(status.recheck).toHaveBeenCalledTimes(2));
+});
+
+test('on the engine page, a look that could not be made never says the engine was not found: it says Station could not check, and Try again looks once more', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  serve({ endsWith: 0, docsUrl: 'https://example.test/guide' });
+  status.data = missingEngine();
+  status.recheck.mockResolvedValueOnce({ observed: false });
+  mount(<NativeEngineInstall engineId="antigravity" onChecked={vi.fn()} />);
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  expect(
+    await screen.findByText(
+      'Station couldn’t check this install on Studio Mac.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/The installer finished, but/)).toBeNull();
+  expect(screen.queryByText(/doesn’t see/)).toBeNull();
+  // Install is not offered over a program that may be there.
+  expect(
+    screen.queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Install Google Antigravity/ }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  // The second look saw the program missing: now, and only now, it says so.
+  expect(await screen.findByText(/The installer finished, but/)).toBeTruthy();
+  expect(status.recheck).toHaveBeenCalledTimes(2);
+  expect(
+    screen.queryByText('Station couldn’t check this install on Studio Mac.'),
+  ).toBeNull();
+});
+
+test('in the dialog, a look that could not be made says Station could not check, with Try again and no Install or Check again', async () => {
+  serve({ completedTerminal: true, docsUrl: 'https://example.test/guide' });
+  const { checkAgain } = homeDialog({
+    lookup: { looking: false, couldNotCheck: true, checkAgain: vi.fn() },
+  });
+  void checkAgain;
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(
+    await within(dialog).findByText(
+      'Station couldn’t check this install on Studio Mac.',
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).queryByText(/The installer finished, but/)).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Check again' }),
+  ).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: 'Try again' }),
+  ).toBeTruthy();
 });
 
 test('once the engine is found the notice is gone: nothing says it was not found', async () => {

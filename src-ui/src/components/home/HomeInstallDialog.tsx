@@ -53,7 +53,11 @@ export function HomeInstallDialog({
    * Home looks for the program when an installer exits 0, whether this dialog
    * is open or not, and tells the dialog how that look is going.
    */
-  lookup: { looking: boolean; checkAgain: () => void };
+  lookup: {
+    looking: boolean;
+    couldNotCheck?: boolean;
+    checkAgain: () => void;
+  };
 }) {
   const scope = useHostRequestAuthorityScope();
   return (

@@ -89,7 +89,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
-  useFreshStatusRead: () => async () => ({}),
+  useEngineRecheck: () => async () => ({ observed: false }),
 }));
 // Opening the sign-in page is the platform's job; the test records the link.
 vi.mock('../../../platform/openExternalLink', () => ({

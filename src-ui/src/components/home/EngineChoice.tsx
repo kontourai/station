@@ -195,17 +195,20 @@ function NativeCard({
           docsUrl={recipe?.docsUrl}
           onCheckAgain={() => installCheck.look(engine.id)}
         />
-      ) : state.readError ? (
-        // Whose install this is stays unknown, so Install is never offered:
-        // the card says so and asks again.
+      ) : state.readError || check === 'could-not-check' ? (
+        // Whose install this is stays unknown (or the look for the program
+        // could not be made), so Install is never offered and nothing says the
+        // program is missing: the card says so and asks again.
         <div className="engine-choice__action">
           <p id={noInstallId} className="engine-choice__line" role="status">
             Station couldn’t check this install on {hostName}.
           </p>
           <Button
             variant="secondary"
-            pending={retryPending}
-            onClick={onRetryRead}
+            pending={state.readError ? retryPending : false}
+            onClick={
+              state.readError ? onRetryRead : () => installCheck.look(engine.id)
+            }
           >
             Try again
           </Button>

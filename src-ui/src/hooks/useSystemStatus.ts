@@ -1,13 +1,16 @@
 /**
- * useSystemStatus — fetches /api/system/status through shared SDK queries.
- * Used by OnboardingGate, Agents page, Schedule page.
+ * Shared system-status hook for components that need to check provider/CLI
+ * availability without duplicating the query setup.
  */
 
 import { useConnections } from '@kontourai/station-connect';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import {
-  useFreshSystemStatus,
+  useApplyEngineObservation,
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
+import { useCallback } from 'react';
+import { recheckACPConnectionRegistry } from './useACPConnections';
 
 export function useSystemStatus(pollInterval?: number) {
   const { apiBase } = useConnections();
@@ -15,10 +18,31 @@ export function useSystemStatus(pollInterval?: number) {
 }
 
 /**
- * Reads the status again from a discovery that begins now, not the one the host
- * kept. For after something changed what is installed.
+ * What one re-check saw. `observed` carries the engines whose lookup completed
+ * in a look the host made after the re-check began; those are also put where
+ * `useSystemStatus` readers see them. Anything else (the host refused the
+ * re-check, the look failed or ran out of time, or an older host reported no
+ * look) is `observed: false`: no engine is reported, and nothing says one is
+ * missing.
  */
-export function useFreshStatusRead() {
+export type EngineRecheck =
+  | { observed: true; engines: readonly ExternalEngineReadinessProjection[] }
+  | { observed: false };
+
+/**
+ * Asks the host to look for the engines again, after something changed what is
+ * installed, and reads what it found from that answer. The status the host keeps
+ * is up to a minute old, so it is not read again for this.
+ */
+export function useEngineRecheck() {
   const { apiBase } = useConnections();
-  return useFreshSystemStatus(apiBase);
+  const applyObservation = useApplyEngineObservation(apiBase);
+  return useCallback(async (): Promise<EngineRecheck> => {
+    const result = await recheckACPConnectionRegistry().catch(() => undefined);
+    const detection =
+      result?.status === 'rechecked' ? result.detection : undefined;
+    if (detection?.status !== 'observed') return { observed: false };
+    applyObservation(detection.engines);
+    return { observed: true, engines: detection.engines };
+  }, [applyObservation]);
 }
