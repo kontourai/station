@@ -1613,6 +1613,17 @@ is running (including during the startup capture), and a failed re-read keeps
 the `PATH` Station already had. **Check again** uses it; a device without that
 scope is told so and still gets the plain list.
 
+The answer also carries `detection`: what the host's one engine discovery saw,
+looked at once after the `PATH` was read again. At most one discovery runs at a
+time, and a request that arrives while one runs joins it. `detection` lists
+only the engines whose lookup completed in a discovery that began after the
+re-check (`status: 'observed'`, with `observedAt`), or says no look could be made
+(`status: 'unobserved'`: it ran out of its two-second budget, failed, or was
+already running before the re-check began). The budget stops the discovery's own
+work. An engine turned off is detected on its path and never started. Home and
+the engine page read "Station doesn’t see it" only from an observed row, and say
+Station could not check otherwise.
+
 ### Public agent registry
 
 When this Station reads the public agent registry
