@@ -47,7 +47,7 @@
       "reason": "The edit field restores a token-aligned focus-visible ring after its normal-state outline suppression."
     },
     {
-      "path": "src-ui/src/components/chat/chat.css",
+      "path": "src-ui/src/components/control-surfaces.css",
       "selector": ".message__rating-reason",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
