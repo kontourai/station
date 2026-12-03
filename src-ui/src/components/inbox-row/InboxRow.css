@@ -986,6 +986,14 @@
   font-variant-numeric: tabular-nums;
   color: var(--k-text-muted);
 }
+/* The ⋯ cluster takes this column's place on hover and focus; reserve its
+   width so the title ellipsizes before it (the touch floor widens it). */
+.inbox-row--has-actions .inbox-row__status-column {
+  min-inline-size: calc(
+    max(var(--inbox-row-action-size), var(--touch-target-min, 0px)) -
+    var(--k-space-2)
+  );
+}
 .inbox-row
   .inbox-row__status-column
   :is(.inbox-row__time, .inbox-row__elapsed, .inbox-row__status) {

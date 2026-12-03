@@ -168,6 +168,35 @@ describe.skipIf(!chromiumAvailable)(
       120_000,
     );
 
+    test('in forced colours the chosen tile still shows its mark', async () => {
+      const markup = await choicesMarkup();
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        forcedColors: 'active',
+      });
+      try {
+        const page = await context.newPage();
+        await page.setContent(
+          `<style>${css}</style><div id="root">${markup}</div>`,
+        );
+        const sharing = page.getByTestId('usage-sharing-card-choices');
+        const mark = (checked: boolean) =>
+          sharing
+            .locator(
+              `.choice-tile:has(> input${checked ? ':checked' : ':not(:checked)'})`,
+            )
+            .first()
+            .evaluate(
+              (tile) => getComputedStyle(tile, '::before').backgroundColor,
+            );
+        // Forced colours repaint backgrounds; without its own rule the chosen
+        // dot paints the same as an unchosen ring.
+        expect(await mark(true)).not.toBe(await mark(false));
+      } finally {
+        await context.close();
+      }
+    }, 120_000);
+
     test('on a desktop window the tile is the target too, with its own mark', async () => {
       const markup = await choicesMarkup();
       const context = await browser.newContext({

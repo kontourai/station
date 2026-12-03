@@ -53,3 +53,17 @@
 .choice-tile:has(> input:disabled)::before {
   border-color: var(--k-text-faint);
 }
+
+/* Forced colours repaint backgrounds, which erases the drawn dot; paint it in
+   the system selection colour instead. */
+@media (forced-colors: active) {
+  .choice-tile:has(> input:checked)::before {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    background-clip: content-box;
+  }
+  .choice-tile:has(> input:disabled)::before {
+    border-color: GrayText;
+  }
+}

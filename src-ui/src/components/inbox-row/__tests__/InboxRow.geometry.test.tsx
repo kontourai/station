@@ -888,6 +888,78 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     },
   );
 
+  test.each([320, 360, 390, 412])(
+    'on a %ipx window the widened ⋯ never covers the end of the row title',
+    async (width) => {
+      const pg = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+        await settle(pg);
+        const rows = pg.locator(
+          '[data-testid="inbox-row"].inbox-row--has-actions:not(.inbox-row--slim)',
+        );
+        const count = await rows.count();
+        expect(count).toBeGreaterThanOrEqual(4);
+        for (let index = 0; index < count; index += 1) {
+          const row = rows.nth(index);
+          // Home's Recent work shows only a short time here ("2m"), which is
+          // when this column is narrowest and the ⋯ reaches furthest left.
+          await row.evaluate((element) => {
+            for (const extra of element.querySelectorAll(
+              '.inbox-row__status-column :is(.inbox-row__status, .inbox-row__elapsed)',
+            ))
+              extra.remove();
+            const time = element.querySelector('.inbox-row__time');
+            if (time) time.textContent = '2m';
+          });
+          await row.hover();
+          const measured = await row.evaluate((element) => ({
+            titleRight: element
+              .querySelector('.inbox-row__title')!
+              .getBoundingClientRect().right,
+            actionLeft: element
+              .querySelector('.inbox-row__action')!
+              .getBoundingClientRect().left,
+          }));
+          // The title's box ends before the ⋯ begins, so it ellipsizes clear
+          // of it rather than being cut mid-word underneath.
+          expect(measured.titleRight).toBeLessThanOrEqual(
+            measured.actionLeft + 0.01,
+          );
+        }
+      } finally {
+        await pg.close();
+      }
+    },
+  );
+
+  test('on a wide window, reserving the ⋯ width changes no row title', async () => {
+    const pg = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    try {
+      await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+      await settle(pg);
+      const widths = () =>
+        pg
+          .locator(
+            '[data-testid="inbox-row"].inbox-row--has-actions .inbox-row__title',
+          )
+          .evaluateAll((titles) =>
+            titles.map((title) => title.getBoundingClientRect().width),
+          );
+      const reserved = await widths();
+      expect(reserved.length).toBeGreaterThanOrEqual(4);
+      await pg.addStyleTag({
+        content:
+          '.inbox-row--has-actions .inbox-row__status-column { min-inline-size: 0 !important; }',
+      });
+      expect(await widths()).toEqual(reserved);
+    } finally {
+      await pg.close();
+    }
+  });
+
   test('hit-testing just outside a hovered row never lands on that row’s actions', async () => {
     const pg = await browser.newPage({
       viewport: { width: 1280, height: 900 },
