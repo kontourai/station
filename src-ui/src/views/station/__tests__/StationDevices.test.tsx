@@ -91,6 +91,8 @@ function device(overrides: Record<string, unknown>) {
     lastActiveDay: null,
     lastUsedAt: Date.now() - 5 * 60_000,
     revokedAt: null,
+    // What the Station says of this reader: it may name this device.
+    viewerCanRename: true,
     ...overrides,
   };
 }
@@ -240,6 +242,45 @@ describe('Devices with access', () => {
         expect(within(rows[2]!).getByText('This device')).toBeTruthy(),
       );
       expect(within(rows[1]!).queryByText('This device')).toBeNull();
+    });
+
+    // The Station refuses a rename of the caller's own record or of the
+    // operator's credentials from a delegated browser, so it does not offer it.
+    // The answer is the Station's, per device: the tag proves nothing either way
+    // (the operator may rename its own browser).
+    it.each([
+      ['says it may not', { viewerCanRename: false }],
+      ['does not say (an older Station)', { viewerCanRename: undefined }],
+    ])('offers no Rename on a device the Station %s', (_label, overrides) => {
+      state.thisDeviceId = 'd2';
+      state.devices = [
+        device({}),
+        device({ id: 'd2', name: 'Phone · Safari', ...overrides }),
+      ];
+      renderDevices();
+      expect(
+        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Rename Phone · Safari' }),
+      ).toBeNull();
+      // The row still reads as a device that connected, without a dangling dot.
+      const row = within(screen.getByRole('table')).getAllByRole('row')[2]!;
+      expect(row.textContent).toMatch(/Connected .*\d{4}|Connected [A-Z]/u);
+      expect(row.textContent).not.toMatch(/·\s*$/u);
+    });
+
+    it('still offers Rename on this browser’s own row when the Station allows it', async () => {
+      state.thisDeviceId = 'd2';
+      state.devices = [
+        device({}),
+        device({ id: 'd2', name: 'Phone · Safari', viewerCanRename: true }),
+      ];
+      renderDevices();
+      await waitFor(() => expect(screen.getByText('This device')).toBeTruthy());
+      expect(
+        screen.getByRole('button', { name: 'Rename Phone · Safari' }),
+      ).toBeTruthy();
     });
   });
 

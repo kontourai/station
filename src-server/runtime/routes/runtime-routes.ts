@@ -17618,6 +17618,17 @@ export function configureDevicePairingHostRoutes(
     )
       return c.json({ error: { code: 'operator_session_required' } }, 401);
     observeOperatorCredentialUse(c, 'GET /api/pairing/devices');
+    // Who this reader would be to the rename route, so each device can say
+    // whether Rename would go through: an operator session confirms with its
+    // passkey, anyone else renames as the credential they hold.
+    const renameSession = operatorSession(c.req.raw);
+    const renameApproval: DeviceAccessApproval | null = renameSession
+      ? {
+          kind: 'operator-passkey',
+          passkeyId: renameSession.passkeyId,
+          sessionId: renameSession.sessionId,
+        }
+      : currentDeviceAccessApproval(c, c.req.raw);
     const devices = pairing.listDevices();
     const connected = options.connectedClientPresence?.snapshot(
       devices
@@ -17641,6 +17652,9 @@ export function configureDevicePairingHostRoutes(
           ? { effectiveScope: pairing.effectiveScopeOfDevice(device.id) }
           : {}),
         connectedClients: connected?.get(device.id) ?? null,
+        viewerCanRename:
+          renameApproval !== null &&
+          pairing.mayRenameDevice(device.id, renameApproval),
       })),
     });
   });

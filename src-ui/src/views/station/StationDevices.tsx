@@ -324,6 +324,9 @@ function DeviceEntry({
       device={device}
       connectedLabel={connectedLabel(device, now)}
       thisDevice={thisDevice}
+      // The Station says per device whether this browser may rename it; one
+      // that does not say (an older Station) offers nothing it cannot honour.
+      canRename={device.viewerCanRename === true}
       busy={busy}
       renaming={renaming}
       error={nameProblem}

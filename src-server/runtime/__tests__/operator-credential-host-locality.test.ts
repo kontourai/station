@@ -1258,6 +1258,76 @@ describe('explicit remote device administration', () => {
           .status,
       ).toBe(200);
     });
+
+    /**
+     * The device list tells each reader, per device, whether Rename would go
+     * through (`viewerCanRename`), so the page offers it only where the route
+     * would take it. This holds the list to the route: for every caller and
+     * every kind of target, the flag is true exactly when the rename that
+     * follows is accepted. A rule changed on one side only fails here.
+     */
+    test('the list offers Rename exactly where the rename route accepts it, for every caller and target', async () => {
+      const h = await createHarness();
+      const admin = await explicitAdministrator(h);
+      const browser = await h.hostBrowser();
+      const owner = await h.pairDevice('Owner laptop');
+      const desktop = await h.desktopLocalGrant();
+      const peer = h.delegation('Peer: box-b');
+      const tablet = await h.pairDevice('Tablet', DEVICE_WITHOUT_HOST_SHELL);
+      const callers = {
+        operator: { credential: h.operatorCredential, own: undefined },
+        administrator: { credential: admin.credential, own: admin.device.id },
+        hostBrowser: { credential: browser.credential, own: browser.device.id },
+        ownerDevice: { credential: owner.credential, own: owner.device.id },
+      };
+      const targets = {
+        ordinary: tablet.device.id,
+        delegation: peer.device.id,
+        hostBrowser: browser.device.id,
+        desktopLocalGrant: desktop.device.id,
+        itself: undefined,
+      };
+      const listFor = async (credential: string) => {
+        const response = await h.call(
+          '/api/pairing/devices',
+          { headers: h.bearer(credential) },
+          positions.remotePeer,
+        );
+        expect(response.status).toBe(200);
+        return new Map(
+          (
+            (await response.json()) as {
+              devices: { id: string; viewerCanRename?: boolean }[];
+            }
+          ).devices.map((device) => [device.id, device.viewerCanRename]),
+        );
+      };
+      const seen = new Set<boolean>();
+      let attempt = 0;
+      for (const [who, caller] of Object.entries(callers)) {
+        const flags = await listFor(caller.credential);
+        for (const [what, id] of Object.entries(targets)) {
+          const targetId = id ?? caller.own;
+          // The operator has no record of its own to name.
+          if (targetId === undefined) continue;
+          attempt += 1;
+          const offered = flags.get(targetId);
+          const response = await renameAs(
+            h,
+            caller.credential,
+            targetId,
+            `Relabelled ${attempt}`,
+          );
+          expect(
+            offered,
+            `${who} renaming ${what}: the list said ${offered}, the route answered ${response.status}`,
+          ).toBe(response.status === 200);
+          seen.add(response.status === 200);
+        }
+      }
+      // Both outcomes were exercised, so the equality above is not vacuous.
+      expect([...seen].sort()).toEqual([false, true]);
+    });
   });
 
   test('a bound administrator loses administration when their person is demoted to Member', async () => {

@@ -1104,6 +1104,14 @@ export interface PairedDevice {
    */
   connectedClients?: ConnectedClientProjection | null;
   /**
+   * Device lists only: whether THE CALLER OF THIS READ could rename this
+   * device, derived with the rename route's own rules (the operator, its
+   * passkey or a device allowed to manage device access; never a delegated
+   * caller's own record or one the operator's credentials are stamped on).
+   * Optional because an older Station does not send it: read it as `false`.
+   */
+  viewerCanRename?: boolean;
+  /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
    * not revocation and is never persisted: `revocation` is unchanged, and
