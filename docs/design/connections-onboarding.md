@@ -497,11 +497,12 @@ type with prefilled config.
   Azure AI Foundry (the v1 `/openai/v1` surface is OpenAI-compatible with
   Bearer-header keys, so it presets; the base URL stays per-resource and is
   left for the user to paste), LM Studio, and LiteLLM presets over
-  `openai-compat` in the add-connection flow (`providerCatalog.tsx` presets →
-  provider picker pane → prefilled base URL/name in `ProviderConnectionForm`). The
-  add flow is a routed selection in the Models split pane: the list remains the
-  stable context while the provider picker occupies its detail pane. This is
-  modality-ladder rung 2 (contained pane), not a modal interruption.
+  `openai-compat` in the add-connection flow. Add provider is its own page at
+  `/customize/providers/new` (`provider-catalogue.ts` ways → key step → check →
+  verified step), not a pane beside the list: pick a service's way in, add its
+  key, address or region, and the key is checked before anything is saved
+  (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
+  the same prefilled base URL and name.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.

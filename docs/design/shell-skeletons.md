@@ -32,9 +32,9 @@ these two — there is no third shape.
 - **Shape:** a searchable left item list + a right detail pane. Already wires the S3 state
   primitives (`Empty`/`SkeletonList` slots) internally — a port that adopts `SplitPaneLayout`
   inherits loading/empty/error handling for free instead of re-implementing it.
-- **Proven reference instances (shipping today):** `src-ui/src/views/ProviderSettingsView.tsx`
-  and `src-ui/src/views/AgentConnectionView.tsx` render `<SplitPaneLayout>` directly as their
-  list+detail shell. The former tool-management view was deleted and has no live UI consumer;
+- **Proven reference instance (shipping today):** `src-ui/src/views/AgentConnectionView.tsx`
+  renders `<SplitPaneLayout>` directly as its list+detail shell. `ProviderSettingsView.tsx`
+  no longer does: Providers is a flow page whose rows open each provider's own page. The former tool-management view was deleted and has no live UI consumer;
   its server routes remain live (no CLI equivalent exists for agent-tools
   management — see archive#2693).
 - **Also present, nested:** `src-ui/src/views/SkillsView.tsx` renders a `<SplitPaneLayout>` for

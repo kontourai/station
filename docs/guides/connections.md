@@ -124,12 +124,20 @@ subscription is signed in on its engine's page, because the engine owns the sign
 key, **Check and add** asks the provider with exactly what you typed, and only a check that
 passes creates the provider. A refused, unreachable or model-less answer saves nothing and
 says why in words, with the provider's own reason kept as Technical detail. The address and a
-default model are under **Advanced**. When the check passes, the page says what was proved
-(it answered, the models it listed, and a short test message only when one was sent) and
-**Use it for** names where the provider is used. A provider added as **Proxy or gateway** is
-stored as a proxy, so it is tagged **Proxy** before anything uses it. The check is the
-`POST /api/connections/check` route: it needs the same permission as saving a provider,
-and it stores nothing.
+default model are under **Advanced**. When the check passes, Station saves the provider and
+checks it once more; the page says what was proved (it answered, the models it listed, and a
+short test message only when one was sent) and **What can use it** names Station's own engine
+with the models it adds to the picker, and shows Claude Code and OpenCode as **Not offered**,
+with the reason. If the check after saving does not pass, the page says the provider is saved
+but not confirmed, never "Connected". Leaving the page while a check runs cancels it and saves
+nothing. If a save's answer is lost, Station reads the saved list before it says whether the
+provider was added. Ollama with more than one model asks which to use; Amazon Bedrock asks for
+a region and one of default AWS credentials, a named AWS profile or a Bedrock API key. A
+provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
+anything uses it. The check is the `POST /api/connections/check` route: only the Station
+operator can run it, it uses only the key you typed (never a saved one), it refuses link-local
+and cloud metadata addresses and does not follow a redirect, and it stores nothing. A Station
+too old to have the route says it needs updating; it does not save the provider unchecked.
 
 **Test connection** first requests the model catalog. If no usable catalog is
 available, it can send one minimal chat request using the connection's default
@@ -898,9 +906,13 @@ Station does not estimate them. A proxy's page says what is left is not visible 
 shows what Station's own engine sent in the last 7 days, with the cost "Not priced" unless a
 price was reported. A local provider lists its models with what uses each and the size on disk
 Ollama reports, and costs nothing. Only subscriptions show a usage-left bar. When a key provider
-needs attention, one notice names the failure and what it stops, and a rejected or missing key is
-replaced right there with **Save and check**: the new key is checked before it is kept, so a
-refused key leaves the saved one as it was. A model's favourite, order and visibility
+needs attention, one notice names the failure and what it stops (**Station chats** always
+leads **What uses it**, since any chat that picks one of the provider's models fails with it),
+and a rejected or missing key is replaced right there with **Save and check**: the new key is
+checked before it is kept, so a refused key leaves the saved one as it was, and a kept key is
+confirmed where the notice was. **Replace** on the Connection card opens the same checked form,
+never the settings form; a key replaced under **Advanced** is checked the same way, and so is
+every other path that would overwrite a key. A model's favourite, order and visibility
 for this device are under **Advanced** until their place in Settings is settled.
 
 Station only switches an engine to another account if you turn that on for that engine. It is
