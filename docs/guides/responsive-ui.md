@@ -31,8 +31,9 @@ for the actual token cascade and channel overrides.
 
 [Header](../../src-ui/src/components/header/Header.tsx) loads
 [control-surfaces.css](../../src-ui/src/components/control-surfaces.css) for
-shared shell controls, Station menus and coarse-pointer touch targets. Non-chat
-dock regions need these styles before a conversation opens.
+shared shell controls, Station menus, Inbox Details and Snooze popovers, and
+coarse-pointer touch targets. Non-chat dock regions need these styles before a
+conversation opens.
 [chat.css](../../src-ui/src/components/chat/chat.css) retains conversation
 styling; do not import it into the eager Header just to style shared controls.
 Conversation consumers import both sheets explicitly. Browser fixtures that

@@ -794,3 +794,112 @@ div.chat-input
   max-width: 100%;
   overflow: visible;
 }
+
+/* Shared fixed-position popover shell for the composer's two dialog-layer
+   popovers (docs/design/chat-composer.md §3.2/§3.3): the Model picker and
+   the grouped "+" actions menu. Escapes any local stacking context — the
+   fix for the pointer-interception the MCP-passthrough spike found. */
+.composer-popover-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+}
+/* Horizontal alignment variants (previously inline overlayStyle overrides —
+   moved to CSS classes per the repo's classes-over-inline-styles rule; this
+   also lets the mobile media query below correctly win on small viewports,
+   which an inline style always overrode regardless of specificity). */
+.composer-popover-overlay--end {
+  justify-content: flex-end;
+}
+.composer-popover-overlay--start {
+  justify-content: flex-start;
+}
+/* The shell owns the panel surface, not each individual popover (archive#992).
+   Every panel that opted in by hand got one; the two that never did shipped
+   fully transparent — `.composer-mode-sheet` (#999) and, until this change,
+   `.chat-dock__mobile-overflow-panel`, whose menu items floated over the page
+   with `background-color: rgba(0, 0, 0, 0)`. Opaque is now the default a new
+   popover inherits, so the failure mode is a redundant surface, not an
+   invisible one. */
+.composer-popover-panel {
+  /* Shared with the anchored clamp bounds below so the two can't drift
+     independently of the panel's actual width. */
+  --composer-popover-width: 380px;
+  width: min(var(--composer-popover-width), calc(100vw - 24px));
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+/* Desktop: an anchored popover, not a sheet (archive#999). The overlay stays
+   fixed-inset for stacking escape and click-away, but carries no scrim; the
+   panel positions itself against the trigger geometry the surface exposes via
+   `data-anchored` + `--responsive-anchor-*`. Open toward the roomier edge
+   so a maximized dock header cannot push its menu above the viewport. */
+.composer-popover-overlay[data-anchored] .composer-popover-panel {
+  position: fixed;
+  bottom: calc(100dvh - var(--responsive-anchor-top, 100dvh) + 8px);
+  /* Floored: a trigger within 24px of the viewport top would otherwise
+     compute a negative (clamped-to-zero, invisible) panel height. */
+  max-height: max(120px, calc(var(--responsive-anchor-top, 100dvh) - 24px));
+  overflow-y: auto;
+}
+.composer-popover-overlay[data-anchored][data-anchor-side="below"]
+  .composer-popover-panel {
+  top: calc(var(--responsive-anchor-bottom) + 8px);
+  bottom: auto;
+  max-height: calc(100dvh - var(--responsive-anchor-bottom) - 20px);
+}
+/* Inside the composer's column where it has one (`data-popover-boundary`),
+   so a panel opened from the composer's trailing edge does not cover the
+   panes beside it; the viewport clamp still wins for a column too narrow. */
+.composer-popover-overlay--start[data-anchored] .composer-popover-panel {
+  left: clamp(
+    12px,
+    clamp(
+      var(--responsive-boundary-left, 12px),
+      var(--responsive-anchor-left, 12px),
+      calc(
+        var(--responsive-boundary-right, calc(100vw - 12px)) -
+        var(--composer-popover-width)
+      )
+    ),
+    calc(100vw - var(--composer-popover-width) - 12px)
+  );
+}
+.composer-popover-overlay--end[data-anchored] .composer-popover-panel {
+  right: clamp(
+    12px,
+    clamp(
+      calc(100vw - var(--responsive-boundary-right, calc(100vw - 12px))),
+      var(--responsive-anchor-right, 12px),
+      calc(
+        100vw -
+        var(--responsive-boundary-left, 12px) -
+        var(--composer-popover-width)
+      )
+    ),
+    calc(100vw - var(--composer-popover-width) - 12px)
+  );
+}
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .composer-popover-overlay {
+    justify-content: stretch;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.32);
+  }
+  .composer-popover-panel,
+  .composer-popover-overlay[data-anchored] .composer-popover-panel {
+    width: 100%;
+    /* The surface drops the anchor when the mobile query matches, but that
+       happens in a matchMedia callback one paint later than the browser's own
+       style recalc — the [data-anchored] variant here makes sheet geometry
+       win during that crossing paint too, by specificity instead of timing. */
+    position: static;
+    max-height: none;
+  }
+}
