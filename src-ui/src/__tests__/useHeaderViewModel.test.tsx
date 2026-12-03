@@ -146,7 +146,9 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help with this project'));
+    act(() =>
+      result.current.handleHelpPrompt('Help with this project', launchChat),
+    );
 
     await waitFor(() => expect(launchChat).toHaveBeenCalledOnce());
     expect(launchChat).toHaveBeenCalledWith(
@@ -190,7 +192,7 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Check my Station'));
+    act(() => result.current.handleHelpPrompt('Check my Station', launchChat));
 
     await waitFor(() => expect(launchChat).toHaveBeenCalledOnce());
     expect(launchChat).toHaveBeenCalledWith(
@@ -212,7 +214,7 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help'));
+    act(() => result.current.handleHelpPrompt('Help', launchChat));
 
     expect(launchChat).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
@@ -245,7 +247,7 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help'));
+    act(() => result.current.handleHelpPrompt('Help', launchChat));
 
     await waitFor(() =>
       expect(telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {

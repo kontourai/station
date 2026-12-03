@@ -296,6 +296,9 @@ export class ActiveChatsStore {
     const revision = this.draftRevisions.get(sessionId) ?? {};
     this.draftRevisions.set(sessionId, revision);
     return Object.freeze({
+      isCurrent: () =>
+        Boolean(this.chats[sessionId]) &&
+        this.draftRevisions.get(sessionId) === revision,
       replaceInputIfUnchanged: (input: string): boolean => {
         if (
           !this.chats[sessionId] ||

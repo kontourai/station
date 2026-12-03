@@ -25,7 +25,7 @@ import {
   resolveViewFromPath,
 } from './app-shell/routing';
 import { useScrollRestoration } from './app-shell/useScrollRestoration';
-import { TaskShapingHost } from './components/chat/TaskShapingComposer';
+import { TaskShapingHost } from './components/chat/DeferredTaskShapingHost';
 import { ChatAuthRecoveryProvider } from './components/chat-dock/ChatAuthRecoveryContext';
 import {
   isDockOwnedViewType,

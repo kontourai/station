@@ -3266,7 +3266,12 @@ npm run test:focused -- src-ui/src/__tests__/resolve-home-surface.test.ts src-ui
 retry, and stale persisted-project behavior without an automatic redirect.
 `tests/task-first-home.spec.ts` owns the deterministic returning-task and empty
 action hierarchy, concrete agent/model identity, Advanced disclosure, and the
-Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey. Keep mocked
+Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey.
+The same spec owns cold Help chunk failure, visible Retry, recovered prompts
+and Project-scoped launch at 1280 and 390 pixels in both themes. Those outage
+cases block service workers so request interception reaches the chunk; they
+do not qualify service-worker offline recovery. Their screenshots are capture
+artifacts, not visual-baseline comparisons. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.

@@ -995,7 +995,7 @@ const drainInFlight = new Set<string>();
  * abandoned attempt (its write landed late and a re-send adopted the row)
  * must not clear the flag of the attempt that adopted it.
  */
-const liveClaimOf = new Map<string, number>();
+const liveClaimOf = new Map<string, symbol>();
 
 function queueState(stored: unknown): OutboundQueueState {
   if (stored === undefined || stored === null) {
@@ -1460,10 +1460,39 @@ async function mutateState<T>(
   /** The caller already holds the queue lock (it is not re-entrant). */
   options: { locked?: boolean } = {},
 ): Promise<T> {
-  const locked = <R>(run: () => Promise<R>) =>
-    options.locked ? run() : withQueueLock(run);
+  const retiringOwners = new Map<string, symbol>();
+  const releaseRetired = () => {
+    for (const [key, owner] of retiringOwners) {
+      if (liveClaimOf.get(key) !== owner) continue;
+      liveClaimOf.delete(key);
+      liveOwned.delete(key);
+    }
+  };
+  const locked = <R>(run: () => Promise<R>) => {
+    const commit = async () => {
+      const result = await run();
+      releaseRetired();
+      return result;
+    };
+    return options.locked ? commit() : withQueueLock(commit);
+  };
   let result!: T;
   let changed = false;
+  const applyOperation = (state: OutboundQueueState) => {
+    const outcome = operation(state);
+    result = outcome.result;
+    changed = outcome.changed;
+    if (changed && outcome.state.retired !== state.retired) {
+      const previousRetired = new Set(state.retired);
+      for (const retired of outcome.state.retired ?? []) {
+        if (previousRetired.has(retired)) continue;
+        const key = outboundTurnKey(retired);
+        const owner = liveClaimOf.get(key);
+        if (owner) retiringOwners.set(key, owner);
+      }
+    }
+    return outcome;
+  };
   // The retired list is read and written beside the queue record, inside
   // the same lock (see RETIRED_STORAGE_KEY).
   const persisted = (state: OutboundQueueState) => {
@@ -1474,9 +1503,7 @@ async function mutateState<T>(
   const applyAtomic = () =>
     storage.updateWithRetired!((stored, storedRetired) => {
       const retired = parseRetired(storedRetired);
-      const outcome = operation({ ...queueState(stored), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...queueState(stored), retired });
       const nextRetired = outcome.state.retired ?? retired;
       return {
         // Unchanged (every read of the queue is one): the stored record is
@@ -1489,9 +1516,7 @@ async function mutateState<T>(
     const retired = parseRetired(await retiredStorage.get());
     let nextRetired = retired;
     await storage.updateItem!(STORAGE_KEY, (stored) => {
-      const outcome = operation({ ...queueState(stored), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...queueState(stored), retired });
       nextRetired = outcome.state.retired ?? retired;
       return persisted(outcome.state);
     });
@@ -1504,14 +1529,13 @@ async function mutateState<T>(
   } else {
     await serialize(async () => {
       const retired = parseRetired(await retiredStorage.get());
-      const outcome = operation({ ...(await readState()), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...(await readState()), retired });
       if (changed) {
         await storage.setItem(STORAGE_KEY, persisted(outcome.state));
         if ((outcome.state.retired ?? retired) !== retired)
           await retiredStorage.set(outcome.state.retired ?? retired);
       }
+      releaseRetired();
     });
   }
   if (changed) notify();
@@ -2600,16 +2624,19 @@ async function beginLive(
     deferredAt?: unknown;
   };
   safeIntent.station ??= currentStation;
-  const bootId = await rendererBootId();
-  await holdRendererLiveness();
-  const claimedAt = Date.now();
   const clientTurnId = safeIntent.clientTurnId;
   const key = outboundTurnKey(safeIntent);
+  if (liveClaimOf.has(key)) throw new OutboundRowInFlightError();
+  const owner = Symbol();
   // Before the write: the write notifies observers, and a projection must
   // never list this send a second time beside its own bubble.
+  liveClaimOf.set(key, owner);
   liveOwned.add(key);
   let claimed: QueuedOutboundTurn;
   try {
+    const bootId = await rendererBootId();
+    await holdRendererLiveness();
+    const claimedAt = Date.now();
     claimed = await mutateState((state) => {
       const retired = retiredReason(state, safeIntent);
       if (retired) throw new OutboundKeyRetiredError(retired);
@@ -2652,14 +2679,15 @@ async function beginLive(
       };
     });
   } catch (error) {
-    // Only when no attempt of this renderer holds the key's claim.
-    if (!liveClaimOf.has(key)) liveOwned.delete(key);
+    if (liveClaimOf.get(key) === owner) {
+      liveClaimOf.delete(key);
+      liveOwned.delete(key);
+    }
     throw error;
   }
-  liveClaimOf.set(key, claimed.claimedAt!);
   /** Clears the in-flight flag only while this attempt is the current one. */
   const releaseLive = () => {
-    if (liveClaimOf.get(key) !== claimed.claimedAt) return;
+    if (liveClaimOf.get(key) !== owner) return;
     liveClaimOf.delete(key);
     liveOwned.delete(key);
   };
