@@ -16,10 +16,28 @@
  * when that box is clipped away, and its target is no larger than that box.
  * An `auto`/`scroll` box that does not scroll is a clip like `hidden`.
  *
+ * A `position: fixed` box is laid out against the viewport, so the overflow of
+ * the ancestors above it does not clip it. From a fixed control, or from a
+ * fixed ancestor of one (a pinned bar), the walk skips each ancestor's cut,
+ * and its painted area, until one establishes a containing block for fixed
+ * descendants: a `transform`, `translate`, `rotate`, `scale`, `perspective`,
+ * `filter` or `backdrop-filter` other than none, `contain` with paint, layout,
+ * strict or content, or `will-change` of transform, perspective or filter.
+ * That ancestor's own clip applies, and past it the walk is ordinary again.
+ * `overflow: clip` paints out to its `overflow-clip-margin` length, so the cut
+ * widens by it (a status row floating above a clipped composer); no other
+ * overflow value has one.
+ *
  * Known limits, not modelled: a `clip-path` or `contain: paint` ancestor
- * clips without hiding overflow, so its cut is not applied; and a hit-area
- * pseudo-element is assumed centred on its control (the idiom here), so an
- * offset one is measured as if it were centred.
+ * clips without hiding overflow, so its cut is not applied (a `contain: paint`
+ * ancestor still ends a fixed box's escape, as above); the visual-box keyword
+ * of `overflow-clip-margin`, of which only the length is read; a fixed box
+ * whose ancestor has a `transform` only while it animates is judged at the
+ * moment of the audit; an absolutely positioned control is still cut by every
+ * ancestor, though one past a non-positioned clip escapes it in CSS (an
+ * over-report, never an under-report); and a hit-area pseudo-element is
+ * assumed centred on its control (the idiom here), so an offset one is
+ * measured as if it were centred.
  */
 import { STABLE_ANCHOR_SOURCE } from './stable-anchor';
 
@@ -98,6 +116,20 @@ export const HIT_TARGET_AUDIT = `(() => {
     } else if (scroller) axis.reach = [lo, hi];
     else if (clip) { axis.lo = Math.max(axis.lo, lo); axis.hi = Math.min(axis.hi, hi); }
   };
+  // The properties that make an element the containing block of its fixed
+  // descendants (CSS Position 3, CSS Transforms, Filter Effects, Containment).
+  const establishesFixedContainingBlock = (cs) => {
+    const set = (value) => value !== '' && value !== 'none';
+    return set(cs.transform) || set(cs.translate) || set(cs.rotate) || set(cs.scale) ||
+      set(cs.perspective) || set(cs.filter) || set(cs.backdropFilter) ||
+      /\\b(paint|layout|strict|content)\\b/.test(cs.contain) ||
+      /\\b(transform|perspective|filter)\\b/.test(cs.willChange);
+  };
+  // The length of \`overflow-clip-margin\`; its visual-box keyword is not read.
+  const clipMargin = (cs) => {
+    const found = /(-?[\\d.]+)px/.exec(cs.overflowClipMargin || '');
+    return found ? Math.max(0, parseFloat(found[1])) : 0;
+  };
   const interactive = Array.from(root.querySelectorAll(
     'button, input, select, textarea, summary, a[href], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
   )).filter((el) => {
@@ -127,22 +159,39 @@ export const HIT_TARGET_AUDIT = `(() => {
     const x = { lo: -Infinity, hi: Infinity, reach: null };
     const y = { lo: -Infinity, hi: Infinity, reach: null };
     const painted = { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
+    // A fixed box's containing block is the viewport, so the overflow of the
+    // ancestors it is laid out past does not clip it. That holds from the
+    // fixed box up to the first ancestor that establishes a containing block
+    // for fixed descendants; that ancestor does clip it. The control itself, or
+    // any ancestor between it and that box, may be the fixed one.
+    let escaped = getComputedStyle(el).position === 'fixed';
     for (let a = el.parentElement; a; a = a.parentElement) {
       const cs = getComputedStyle(a);
-      const ar = a.getBoundingClientRect();
-      const scaleX = ar.width / a.offsetWidth, scaleY = ar.height / a.offsetHeight;
-      // Overlap uses today's painted area; target size still credits scroll reach.
-      if (clips(cs.overflowX) || scrolls(cs.overflowX)) {
-        painted.l = Math.max(painted.l, ar.left + a.clientLeft * scaleX);
-        painted.r = Math.min(painted.r, ar.left + (a.clientLeft + a.clientWidth) * scaleX);
+      if (escaped && establishesFixedContainingBlock(cs)) escaped = false;
+      if (!escaped) {
+        const ar = a.getBoundingClientRect();
+        const scaleX = ar.width / a.offsetWidth, scaleY = ar.height / a.offsetHeight;
+        // \`overflow: clip\` paints out to \`overflow-clip-margin\` past its edge
+        // (a floating status row above a clipped composer); no other overflow
+        // value does.
+        const mx = cs.overflowX === 'clip' ? clipMargin(cs) * scaleX : 0;
+        const my = cs.overflowY === 'clip' ? clipMargin(cs) * scaleY : 0;
+        // Overlap uses today's painted area; target size still credits scroll reach.
+        if (clips(cs.overflowX) || scrolls(cs.overflowX)) {
+          painted.l = Math.max(painted.l, ar.left + a.clientLeft * scaleX - mx);
+          painted.r = Math.min(painted.r, ar.left + (a.clientLeft + a.clientWidth) * scaleX + mx);
+        }
+        if (clips(cs.overflowY) || scrolls(cs.overflowY)) {
+          painted.t = Math.max(painted.t, ar.top + a.clientTop * scaleY - my);
+          painted.b = Math.min(painted.b, ar.top + (a.clientTop + a.clientHeight) * scaleY + my);
+        }
+        step(x, cs.overflowX, ar.left - mx, ar.right + mx, a.scrollWidth > a.clientWidth + 1);
+        step(y, cs.overflowY, ar.top - my, ar.bottom + my, a.scrollHeight > a.clientHeight + 1);
       }
-      if (clips(cs.overflowY) || scrolls(cs.overflowY)) {
-        painted.t = Math.max(painted.t, ar.top + a.clientTop * scaleY);
-        painted.b = Math.min(painted.b, ar.top + (a.clientTop + a.clientHeight) * scaleY);
-      }
-      step(x, cs.overflowX, ar.left, ar.right, a.scrollWidth > a.clientWidth + 1);
-      step(y, cs.overflowY, ar.top, ar.bottom, a.scrollHeight > a.clientHeight + 1);
       if (a === root) break;
+      // Past a fixed ancestor the walk escapes again: its own overflow has
+      // just clipped what it holds, and the ancestors beyond do not clip it.
+      if (cs.position === 'fixed') escaped = true;
     }
     const l = Math.max(cx - w / 2, x.lo), rr = Math.min(cx + w / 2, x.hi);
     const t = Math.max(cy - h / 2, y.lo), b = Math.min(cy + h / 2, y.hi);

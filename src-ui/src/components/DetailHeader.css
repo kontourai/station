@@ -294,6 +294,16 @@
     );
   }
 
+  /* The framed editor is portaled out of the route outlet into a
+     `position: fixed` pane (SplitPaneLayout.css), which `.content-view`'s
+     margin above does not shorten: a fixed box is laid out against the viewport
+     and its overflow clip does not reach it. The pane would run under the bar,
+     so its scroller would too. A margin is part of a fixed box's offsets, so
+     this ends the pane at the bar while the bar, also fixed, stays where it is. */
+  .split-pane__right--portaled:has(.detail-header__mobile-footer) {
+    margin-bottom: var(--detail-header-mobile-footer-height);
+  }
+
   /* Standing mobile rule: every tap target on a touched surface is >= 44px. */
   .detail-header__mobile-footer > button,
   .detail-header__mobile-footer > a {

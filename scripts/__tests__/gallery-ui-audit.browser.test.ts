@@ -112,6 +112,102 @@ describe('hit-target audit scrollers', { timeout: 60_000 }, () => {
   });
 });
 
+describe('hit-target audit fixed controls', { timeout: 60_000 }, () => {
+  // A `position: fixed` box is laid out against the viewport, so an ancestor's
+  // overflow does not clip it unless that ancestor is its containing block.
+  async function unreachable(body: string) {
+    await render(body);
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    return audit.unreachable;
+  }
+  const fixedBar = (name: string) =>
+    `<button aria-label="${name}" style="position:fixed;left:0;top:300px;width:60px;height:60px">${name}</button>`;
+
+  it('a fixed control inside an overflow-hidden ancestor is reachable', async () => {
+    expect(
+      await unreachable(
+        `<div style="height:100px;overflow:hidden">${fixedBar('Fixed free')}</div>`,
+      ),
+    ).toEqual([]);
+    // Pressable, not only unreported: a press at its centre lands on it.
+    expect(
+      await page.evaluate(() => {
+        const button = document.querySelector('button');
+        const box = button!.getBoundingClientRect();
+        return (
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ) === button
+        );
+      }),
+    ).toBe(true);
+  });
+
+  it('the same control inside a transformed overflow-hidden ancestor is unreachable', async () => {
+    expect(
+      await unreachable(
+        `<div style="height:100px;overflow:hidden;transform:translateZ(0)">${fixedBar('Fixed held')}</div>`,
+      ),
+    ).toEqual(['Fixed held']);
+  });
+
+  it.each([
+    ['filter', 'filter:blur(0px)'],
+    ['perspective', 'perspective:100px'],
+    ['contain: paint', 'contain:paint'],
+    ['will-change: transform', 'will-change:transform'],
+  ])('%s makes the ancestor the fixed control’s containing block', async (_name, rule) => {
+    expect(
+      await unreachable(
+        `<div style="height:100px;overflow:hidden;${rule}">${fixedBar('Fixed held')}</div>`,
+      ),
+    ).toEqual(['Fixed held']);
+  });
+
+  it('an ancestor between the control and the containing block is skipped too', async () => {
+    // Only the outer transform holds the fixed bar; the clip between them does not.
+    expect(
+      await unreachable(
+        `<div style="transform:translateZ(0)"><div style="height:100px;overflow:hidden">${fixedBar('Fixed inner')}</div></div>`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('an absolutely positioned control is clipped as before', async () => {
+    expect(
+      await unreachable(
+        `<div style="position:relative;height:100px;overflow:hidden"><div style="height:500px"></div><button aria-label="Absolute" style="position:absolute;top:300px;left:0;width:60px;height:60px">Absolute</button></div>`,
+      ),
+    ).toEqual(['Absolute']);
+  });
+
+  it('a control floated above an overflow: clip box is reachable inside its clip margin only', async () => {
+    const floated = (margin: string) =>
+      `<div style="height:200px"></div><div style="position:relative;height:100px;overflow:clip;${margin}"><button aria-label="Floated" style="position:absolute;bottom:100%;left:0;width:60px;height:44px;margin-bottom:8px">Floated</button></div>`;
+    expect(await unreachable(floated('overflow-clip-margin:62px'))).toEqual([]);
+    // Past the margin, and with none, the box clips it.
+    expect(await unreachable(floated('overflow-clip-margin:4px'))).toEqual([
+      'Floated',
+    ]);
+    expect(await unreachable(floated(''))).toEqual(['Floated']);
+    // The margin belongs to `overflow: clip`; a hidden box ignores it.
+    expect(
+      await unreachable(
+        floated('overflow:hidden;overflow-clip-margin:62px'),
+      ),
+    ).toEqual(['Floated']);
+  });
+
+  it('a control inside a fixed bar is still cut by the bar’s own clip', async () => {
+    expect(
+      await unreachable(
+        `<div style="position:fixed;left:0;top:0;width:100px;height:40px;overflow:hidden"><div style="height:200px"></div>${control('Inside bar')}</div>`,
+      ),
+    ).toEqual(['Inside bar']);
+  });
+});
+
 describe('gallery finding identities', { timeout: 60_000 }, () => {
   it('reports a control partly covered by collapsed dock chrome, but not one clear of it', async () => {
     await render(

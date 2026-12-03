@@ -32,6 +32,8 @@ const css = [
   '../index.css',
   '../components/DetailHeader.css',
   '../components/editor-controls.css',
+  '../components/SplitPaneLayout.css',
+  '../views/editor-layout.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -73,6 +75,69 @@ function editorMarkup(): string {
               </select>
             </label>
             <div style={{ height: 1200 }} />
+          </div>
+        </div>
+      </main>
+    </div>,
+  );
+  const html = container.innerHTML;
+  unmount();
+  return html;
+}
+
+/**
+ * The framed editor as it mounts on a phone: portaled into a `position: fixed`
+ * split pane, whose own scroller (`.agent-inline-editor__body`) holds the form.
+ * Its box is the viewport's, not the route outlet's, so only the pane's own
+ * rule can end it at the bar.
+ */
+function portaledEditorMarkup(): string {
+  const { container, unmount } = render(
+    <div className="app__main">
+      <main className="main-content">
+        <div className="content-view">
+          <div className="split-pane__right split-pane__right--visible split-pane__right--sheet split-pane__right--portaled">
+            <div className="agent-inline-editor">
+              <DetailHeader
+                title="Support Agent"
+                mobileFooter={
+                  <>
+                    <button type="button" className="editor-btn">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="editor-btn editor-btn--primary"
+                    >
+                      Save changes
+                    </button>
+                  </>
+                }
+              />
+              <div className="agent-inline-editor__body">
+                <div style={{ padding: '0 16px' }}>
+                  {Array.from({ length: 12 }, (_, index) => (
+                    <label
+                      key={index}
+                      style={{ display: 'block', margin: '24px 0' }}
+                    >
+                      Field {index}
+                      <input
+                        className="editor-input"
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                  ))}
+                  <label style={{ display: 'block', margin: '24px 0' }}>
+                    Provider
+                    <select id="provider" className="editor-select">
+                      <option>Use the app default</option>
+                    </select>
+                  </label>
+                  <div style={{ height: 1200 }} />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </main>
@@ -151,6 +216,79 @@ describe.skipIf(!chromiumAvailable)(
           ).getBoundingClientRect().top,
         ]);
         expect(viewBottom).toBeLessThanOrEqual(barTop + 0.5);
+      } finally {
+        await context.close();
+      }
+    }, 120_000);
+
+    test('the portaled editor pane ends at the bar, and its select scrolled across it is no target under Save', async () => {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+      });
+      try {
+        const page = await context.newPage();
+        await page.setContent(
+          `<style>${css}
+            html, body, #root { height: 100%; margin: 0 }
+            #root { display: flex; flex-direction: column }
+            /* The dock the real shell mounts below the pane, 53px at 390px. */
+            :root { --dock-slot-size: 53px }
+          </style><div id="root">${portaledEditorMarkup()}</div>`,
+        );
+        // The sheet's entrance animates a transform, which is the bar's containing
+        // block while it runs; measure the settled layout.
+        await page.evaluate(() =>
+          Promise.all(document.getAnimations().map((animation) => animation.finished)),
+        );
+        // Scroll the form's own scroller until the select's lower edge is 20px
+        // below the bar's top: where it would sit under the bar.
+        const geometry = await page.evaluate(() => {
+          const body = document.querySelector(
+            '.agent-inline-editor__body',
+          ) as HTMLElement;
+          const select = document.getElementById('provider') as HTMLElement;
+          const bar = document.querySelector(
+            '.detail-header__mobile-footer',
+          ) as HTMLElement;
+          const pane = document.querySelector(
+            '.split-pane__right',
+          ) as HTMLElement;
+          body.scrollTop +=
+            select.getBoundingClientRect().bottom -
+            (bar.getBoundingClientRect().top + 20);
+          return {
+            paneBottom: pane.getBoundingClientRect().bottom,
+            barTop: bar.getBoundingClientRect().top,
+            position: getComputedStyle(pane).position,
+          };
+        });
+        expect(geometry.position).toBe('fixed');
+        // The pane and the bar meet: the pane's scroller ends at the bar.
+        expect(geometry.paneBottom).toBeLessThanOrEqual(geometry.barTop + 0.5);
+        const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        // The bar is a fixed box inside a fixed pane: pressable, so audited.
+        expect(audit.unreachable).toEqual([]);
+        const pairs = audit.overlapPairs.filter(
+          (pair) =>
+            `${pair.firstAnchor} ${pair.secondAnchor}`.includes('editor-btn') &&
+            `${pair.firstAnchor} ${pair.secondAnchor}`.includes('select'),
+        );
+        expect(pairs).toEqual([]);
+        // And the buttons really receive the press.
+        const received = await page.evaluate(() =>
+          Array.from(
+            document.querySelectorAll('.detail-header__mobile-footer button'),
+          ).map((button) => {
+            const box = button.getBoundingClientRect();
+            return (
+              document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              ) === button
+            );
+          }),
+        );
+        expect(received).toEqual([true, true]);
       } finally {
         await context.close();
       }
