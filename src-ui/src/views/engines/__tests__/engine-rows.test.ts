@@ -156,6 +156,38 @@ describe('what can run now', () => {
     expect(failedOnly[0].reason).toBe('Z.AI failed its last check.');
   });
 
+  test("Station's own engine sends a failing provider to Providers, with no Retry check that could not mend it", () => {
+    const [row] = build([STATION], { providers: [FAILED] });
+    expect(row.reason).toBe('Z.AI failed its last check.');
+    expect(row.attention).toEqual({
+      retry: null,
+      fix: { label: 'Open Providers', to: '/customize/providers' },
+    });
+  });
+
+  test('several failing providers read in the plural', () => {
+    const second = { ...FAILED, id: 'groq', name: 'Groq' };
+    const [row] = build([STATION], { providers: [FAILED, second] });
+    expect(row.reason).toBe('Z.AI and Groq failed their last checks.');
+  });
+
+  test("Station's own engine with no provider offers to add one", () => {
+    const [row] = build([STATION], { providers: [] });
+    expect(row.reason).toBe("Add a provider so Station's own engine can run.");
+    expect(row.attention).toEqual({
+      retry: null,
+      fix: { label: 'Add provider', to: '/customize/providers/new' },
+    });
+  });
+
+  test("Station's own engine whose own check failed keeps Retry check", () => {
+    const [row] = build([{ ...STATION, status: 'error' }], {
+      providers: [PASSED],
+    });
+    expect(row.group).toBe('attention');
+    expect(row.attention).toEqual({ retry: 'connection' });
+  });
+
   test("Station's own engine names the providers that passed and the ones failing", () => {
     const rows = build([STATION], { providers: [PASSED, FAILED] });
     expect(rows[0].runsThrough).toEqual({
@@ -194,6 +226,17 @@ describe('the other groups', () => {
     const rows = build([SIGNED_IN_CLAUDE], { isDisallowed: () => true });
     expect(rows[0].group).toBe('off');
     expect(rows[0].status.label).toBe('Not allowed');
+    expect(rows[0].policy).toBe(true);
+    expect(rows[0].reason).toBe(
+      'Your organization does not allow this engine.',
+    );
+  });
+
+  test('an engine the person turned off is not a policy refusal', () => {
+    const [row] = build([
+      { ...SIGNED_IN_CLAUDE, enabled: false, status: 'disabled' },
+    ]);
+    expect(row.policy).toBe(false);
   });
 
   test('a saved engine that never connected needs attention with a retry that reconnects it', () => {

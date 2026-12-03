@@ -62,8 +62,17 @@ export interface EngineRowModel {
   status: { label: string; tone: PillTone };
   /** Why an engine needs attention, in words. */
   reason?: string;
-  /** What the "Retry check" and "See why" actions do; only attention rows. */
-  attention?: { retry: 'acp' | 'connection' | null };
+  /**
+   * What the "Retry check" and "See why" actions do; only attention rows. A
+   * row whose fix is somewhere else (Station's own engine, fixed on
+   * Providers) names that place and offers no Retry check.
+   */
+  attention?: {
+    retry: 'acp' | 'connection' | null;
+    fix?: { label: 'Open Providers' | 'Add provider'; to: string };
+  };
+  /** The machine's policy does not allow this engine (an Off row). */
+  policy: boolean;
   features?: { have: number; total: number };
   /** Models the engine lists now; null when it lists none (off, or not reported). */
   models: number | null;
@@ -148,6 +157,7 @@ function savedEngineRow(
   connection: AgentConnectionView,
   health: ConnectionHealth,
   providers: readonly ProviderConnection[],
+  policyDisallowed: boolean,
 ): EngineRowModel {
   const engineId = connectionEngineId(connection);
   const builtIn = engineId === 'station';
@@ -159,6 +169,7 @@ function savedEngineRow(
     models: visibleModelCount(connection),
     features: featureCount(connection),
     off: health.verdict === 'off',
+    policy: policyDisallowed,
     ...(engineId === 'claude' || engineId === 'codex'
       ? { allowanceEngine: engineId }
       : {}),
@@ -189,20 +200,45 @@ function savedEngineRow(
         status: { label: 'Ready', tone: 'positive' },
         runsThrough: { kind: 'providers', ready, failing },
       };
+    // Station's own engine failed its own check: re-checking it is the fix.
+    if (health.verdict !== 'ready')
+      return {
+        ...base,
+        group: 'attention',
+        status: {
+          label: health.label,
+          tone: failing.length > 0 ? 'negative' : 'caution',
+        },
+        ...(health.reason ? { reason: health.reason } : {}),
+        attention: { retry: 'connection' },
+        runsThrough: { kind: 'providers', ready, failing },
+      };
+    // Its own check passed but no provider did: the fix is on Providers, so
+    // the row names it and offers no check that could not mend it.
     return {
       ...base,
       group: 'attention',
       status: {
-        label: health.verdict === 'ready' ? 'Needs a provider' : health.label,
+        label: 'Needs a provider',
         tone: failing.length > 0 ? 'negative' : 'caution',
       },
       reason:
-        health.verdict !== 'ready' && health.reason
-          ? health.reason
-          : failing.length > 0
-            ? `${joinNames(failing)} failed its last check.`
-            : "Add a provider so Station's own engine can run.",
-      attention: { retry: 'connection' },
+        failing.length > 0
+          ? `${joinNames(failing)} ${failing.length === 1 ? 'failed its last check' : 'failed their last checks'}.`
+          : "Add a provider so Station's own engine can run.",
+      attention:
+        failing.length > 0
+          ? {
+              retry: null,
+              fix: { label: 'Open Providers', to: '/customize/providers' },
+            }
+          : {
+              retry: null,
+              fix: {
+                label: 'Add provider',
+                to: '/customize/providers/new',
+              },
+            },
       runsThrough: { kind: 'providers', ready, failing },
     };
   }
@@ -258,7 +294,7 @@ export function describeEngine(
   const health = deriveConnectionHealth(engineHealthInput(connection), {
     policyDisallowed,
   });
-  return savedEngineRow(connection, health, providers);
+  return savedEngineRow(connection, health, providers, policyDisallowed);
 }
 
 /**
@@ -287,7 +323,7 @@ export function buildEngineRows({
   for (const connection of connections) {
     if (connection.setup?.state === 'available') continue;
     const row = describeEngine(connection, providers, isDisallowed(connection));
-    if (row.attention && row.attention.retry === null)
+    if (row.attention && row.attention.retry === null && !row.attention.fix)
       row.attention.retry = isAcp(connection) ? 'acp' : 'connection';
     rows.push(row);
   }
@@ -307,6 +343,7 @@ export function buildEngineRows({
         name: engine.name,
         builtIn: false,
         off: true,
+        policy: false,
         models: null,
         status: { label: 'Off', tone: 'neutral' },
       });
@@ -318,6 +355,7 @@ export function buildEngineRows({
       name: engine.name,
       builtIn: false,
       off: false,
+      policy: false,
       models: null,
       status: engine.slow
         ? { label: ACP_SLOW_LABEL, tone: 'caution' }
@@ -346,6 +384,7 @@ export function buildEngineRows({
       name: entry.name,
       builtIn: false,
       off: false,
+      policy: false,
       models: null,
       registryEntryId: entry.registryEntryId,
       status: { label: 'Not added', tone: 'neutral' },

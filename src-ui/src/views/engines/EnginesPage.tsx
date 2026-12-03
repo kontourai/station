@@ -38,6 +38,7 @@ import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { NewChatDefaultLine } from '../customize/NewChatDefaultLine';
+import { everyAddedEngineOff } from './added-engines';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
@@ -54,6 +55,13 @@ import {
 } from './engine-rows';
 import '../customize/customize.css';
 import './EnginesPage.css';
+
+/**
+ * The Off group's sentence is true of every row in it: "until you turn them
+ * on" is false for an engine this computer's policy refuses.
+ */
+const OFF_WORDS_WITH_POLICY =
+  "Station won't start these. Some aren't allowed on this computer.";
 
 const GROUP_WORDS: Record<
   EngineGroupId,
@@ -215,7 +223,9 @@ function EngineRow({
       ? [row.reason, tried ? `Last tried ${tried}.` : null]
           .filter(Boolean)
           .join(' ')
-      : engineFacts(row);
+      : row.policy
+        ? row.reason
+        : engineFacts(row);
   const retry = row.attention?.retry;
   return (
     <PageRow
@@ -262,6 +272,15 @@ function EngineRow({
           </Button>
         ) : row.group === 'attention' ? (
           <span className="engines-page__fixes">
+            {row.attention?.fix && (
+              <InlineLink
+                to={row.attention.fix.to}
+                className="engines-page__why"
+                label={`${row.attention.fix.label}, ${row.name}`}
+              >
+                {row.attention.fix.label}
+              </InlineLink>
+            )}
             {retry && (
               <Button
                 size="sm"
@@ -293,7 +312,7 @@ function EngineRow({
         </p>
       )}
       {retryFailed && (
-        <p className="page-row__facts">Station could not run the check.</p>
+        <p className="page-row__facts">Station couldn't run the check.</p>
       )}
     </PageRow>
   );
@@ -379,7 +398,7 @@ export function EnginesPage() {
         <ErrorState
           variant="compact"
           title="Couldn't read your engines"
-          description="Station could not ask its engines how they are."
+          description="Station couldn't ask its engines how they are."
           action={
             <Button size="sm" onClick={() => void connections.refetch()}>
               Retry
@@ -399,40 +418,55 @@ export function EnginesPage() {
       </div>
     );
 
-  const running = rowsInGroup(rows, 'running');
+  const everyOff = everyAddedEngineOff(connections.data ?? []);
   return (
     <div className="engines-page">
-      {running.length === 0 && (
-        <Empty
-          variant="compact"
-          label="Nothing can run yet"
-          description="Sign in to an engine, or add a provider so Station's own engine can run."
-        />
-      )}
       {ENGINE_GROUP_ORDER.map((group) => {
         const inGroup = rowsInGroup(rows, group);
-        if (inGroup.length === 0) return null;
+        // Nothing that can run still keeps its heading, with the empty state
+        // in place of the list.
+        if (inGroup.length === 0 && group !== 'running') return null;
         const words = GROUP_WORDS[group];
+        const description =
+          group === 'off' && inGroup.some((row) => row.policy)
+            ? OFF_WORDS_WITH_POLICY
+            : words.description;
         return (
           <div key={group} className="engines-page__group">
             <PageGroup
               label={words.label}
-              description={words.description || undefined}
+              description={description || undefined}
             >
-              <PageGroupList>
-                {inGroup.map((row) => (
-                  <EngineRow
-                    key={`${row.group}:${row.id}`}
-                    row={row}
-                    isDefault={row.id === defaultEngineId}
-                    scope={scope}
-                    addingId={addingId}
-                    onAdd={addFound}
-                  />
-                ))}
-              </PageGroupList>
+              {inGroup.length === 0 ? (
+                <Empty
+                  variant="compact"
+                  label={
+                    everyOff ? 'Every engine is off' : 'Nothing can run yet'
+                  }
+                  description={
+                    everyOff
+                      ? "Turn an engine on, or add a provider so Station's own engine can run."
+                      : "Sign in to an engine, or add a provider so Station's own engine can run."
+                  }
+                />
+              ) : (
+                <PageGroupList>
+                  {inGroup.map((row) => (
+                    <EngineRow
+                      key={`${row.group}:${row.id}`}
+                      row={row}
+                      isDefault={row.id === defaultEngineId}
+                      scope={scope}
+                      addingId={addingId}
+                      onAdd={addFound}
+                    />
+                  ))}
+                </PageGroupList>
+              )}
             </PageGroup>
-            {group === 'running' && <NewChatDefaultLine />}
+            {group === 'running' && inGroup.length > 0 && (
+              <NewChatDefaultLine />
+            )}
           </div>
         );
       })}

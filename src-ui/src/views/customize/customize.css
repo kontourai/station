@@ -227,6 +227,7 @@
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
+.customize-default__change,
 .customize-callout__link {
   display: inline-flex;
   align-items: center;

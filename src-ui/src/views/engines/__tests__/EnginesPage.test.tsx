@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   usage: {} as Record<string, unknown>,
   defaultId: undefined as string | undefined,
   addFails: false,
+  managed: {} as Record<string, unknown>,
 }));
 const refetchEngines = vi.fn();
 const reconnect = vi.fn();
@@ -49,7 +50,8 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
   }),
 }));
 vi.mock('../../../hooks/useManagedEngines', () => ({
-  useManagedEngineStateFor: () => () => null,
+  useManagedEngineStateFor: () => (connection: { id: string }) =>
+    state.managed[connection.id] ?? null,
 }));
 vi.mock('../../../hooks/useACPConnections', () => ({
   useACPConnections: () => ({ data: state.acp }),
@@ -190,6 +192,7 @@ describe('EnginesPage', () => {
       },
       defaultId: 'claude',
       addFails: false,
+      managed: {},
     });
   });
 
@@ -294,10 +297,150 @@ describe('EnginesPage', () => {
     expect(
       within(group('Off')).getByText('Off', { selector: '.status-pill' }),
     ).toBeTruthy();
+    // Nothing can run, so the empty state sits under its own heading, and the
+    // new-chat default line (which names an engine that can run) is not shown.
+    const running = group('What can run now');
+    expect(within(running).getByText('Every engine is off')).toBeTruthy();
     expect(
-      screen.queryByRole('region', { name: /^What can run now/ }),
+      within(running).getByText(
+        "Turn an engine on, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('New chats start on the default.')).toBeNull();
+  });
+
+  test('nothing can run for a reason other than every engine being off: the sign-in suggestion, under the same heading', () => {
+    state.engines = [OPENCODE];
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+    expect(
+      within(running).getByText(
+        "Sign in to an engine, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test('the Off group says only what is true of every row in it', () => {
+    state.engines = [{ ...CLAUDE, enabled: false, status: 'disabled' }];
+    const off = render(<EnginesPage />);
+    expect(
+      within(group('Off')).getByText(
+        "Station won't start these until you turn them on",
+      ),
+    ).toBeTruthy();
+    off.unmount();
+
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    const refused = group('Off');
+    expect(
+      within(refused).getByText(
+        "Station won't start these. Some aren't allowed on this computer.",
+      ),
+    ).toBeTruthy();
+    expect(within(refused).getByText('Not allowed')).toBeTruthy();
+    // The row says why, in place of its model and feature counts.
+    expect(
+      within(refused).getByText(
+        'Your organization does not allow this engine.',
+      ),
+    ).toBeTruthy();
+    expect(within(refused).queryByText(/of 6 features/)).toBeNull();
+  });
+
+  test("Needs attention shows the reason the engine's check recorded", () => {
+    state.engines = [
+      engine('cursor', 'Cursor', {
+        type: 'acp',
+        status: 'ready',
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: '2026-12-02T09:00:00.000Z',
+          freshness: 'fresh',
+          summary: 'The latest bounded chat smoke failed.',
+          smoke: {
+            status: 'failed',
+            freshness: 'fresh',
+            turnLimit: 1,
+            reason: 'The engine exited when Station started it.',
+          },
+        },
+      } as Partial<AgentConnectionView>),
+    ];
+    render(<EnginesPage />);
+    const attention = group('Needs attention');
+    expect(
+      within(attention).getByText(
+        /The engine exited when Station started it\./,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(attention).queryByText(/Check your connection settings/),
     ).toBeNull();
-    expect(screen.getByText('Nothing can run yet')).toBeTruthy();
+  });
+
+  describe("Station's own engine", () => {
+    const STATION = engine('station', 'Station', { type: 'station-agent' });
+    const provider = (
+      id: string,
+      name: string,
+      checked: 'passed' | 'failed',
+    ) => ({
+      id,
+      name,
+      kind: 'model',
+      type: 'openai-compat',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['llm'],
+      prerequisites: [],
+      config: {},
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-02T09:00:00.000Z',
+        freshness: 'fresh',
+        summary: 'x',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check: { status: checked, checkedAt: '2026-12-02T09:00:00.000Z' },
+      },
+    });
+
+    test('with failing providers it names them and opens Providers, with no Retry check', () => {
+      state.engines = [STATION];
+      state.providers = [
+        provider('zai', 'Z.AI', 'failed'),
+        provider('groq', 'Groq', 'failed'),
+      ];
+      render(<EnginesPage />);
+      const attention = group('Needs attention');
+      expect(
+        within(attention).getByText('Z.AI and Groq failed their last checks.'),
+      ).toBeTruthy();
+      expect(
+        within(attention)
+          .getByRole('link', { name: 'Open Providers, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
+      expect(
+        within(attention).queryByRole('button', { name: /Retry check/ }),
+      ).toBeNull();
+      expect(
+        within(attention).getByRole('link', { name: 'See why, Station' }),
+      ).toBeTruthy();
+    });
+
+    test('with no provider it offers to add one', () => {
+      state.engines = [STATION];
+      render(<EnginesPage />);
+      expect(
+        within(group('Needs attention'))
+          .getByRole('link', { name: 'Add provider, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers/new');
+    });
   });
 
   test('an ACP engine row draws its saved icon, not initials', () => {
