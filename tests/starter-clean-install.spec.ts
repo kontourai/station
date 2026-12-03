@@ -78,20 +78,29 @@ test('fresh Station completes real Work', async ({
     await expect(page).toHaveURL(/\/customize\/providers(?:\?|$)/);
     await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
+    // The catalogue's Ollama row opens at its address; the check reaches the
+    // fixture Ollama before anything is saved.
     await page
-      .locator('.provider-picker-modal')
-      .getByRole('button', { name: /^Ollama/ })
-      .first()
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Ollama', exact: true })
       .click();
+    await page.getByLabel('Address').fill(ollama.origin);
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('Clean Install Ollama');
-    await page.getByLabel('Base URL').fill(ollama.origin);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(
+      page.getByText(/Connected\. Clean Install Ollama/),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Open provider page' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
     const connectionId = decodeURIComponent(
       new URL(page.url()).pathname.split('/').pop() ?? '',
     );
-    await page.getByRole('button', { name: 'Test connection' }).click();
-    await expect(page.getByText('Connection healthy')).toBeVisible();
+    // The page's own check answers Ready for the saved provider.
+    await page.getByRole('button', { name: 'Retry check' }).click();
+    await expect(
+      page.getByText('Ready', { exact: true }).first(),
+    ).toBeVisible();
 
     await expect
       .poll(async () => {

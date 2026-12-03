@@ -42,6 +42,8 @@ vi.mock('../api', () => ({
 }));
 
 import {
+  ConnectionCheckUnsupportedError,
+  useCheckModelConnectionMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useModelPickerCatalogQuery,
@@ -643,5 +645,93 @@ describe('station#3748 — an inventory read that failed is not an empty invento
         signal: new AbortController().signal,
       }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('checking a provider before it is kept', () => {
+  const connection = {
+    id: 'zai',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl: 'https://api.z.ai/v4', apiKey: 'k' },
+  } as never;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  it('posts the candidate to the check route and hands the signal to the request', async () => {
+    success({ status: 'passed', models: [], testMessage: 'not-sent' });
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{
+      connection: never;
+      signal?: AbortSignal;
+    }>();
+    const controller = new AbortController();
+
+    const answer = await check.mutationFn({
+      connection,
+      signal: controller.signal,
+    });
+
+    expect(answer).toMatchObject({ status: 'passed' });
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://example.test/api/connections/check',
+      expect.objectContaining({ method: 'POST', signal: controller.signal }),
+    );
+  });
+
+  it('answers an older host as one that needs updating, never as a save', async () => {
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{ connection: never }>();
+
+    vi.mocked(fetch).mockResolvedValue({
+      status: 404,
+      ok: false,
+      json: async () => ({ success: false, error: 'Not found' }),
+    } as Response);
+    await expect(check.mutationFn({ connection })).rejects.toBeInstanceOf(
+      ConnectionCheckUnsupportedError,
+    );
+
+    // A page that is not JSON is the same answer.
+    vi.mocked(fetch).mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    } as unknown as Response);
+    await expect(check.mutationFn({ connection })).rejects.toBeInstanceOf(
+      ConnectionCheckUnsupportedError,
+    );
+    // Only the check route was called: nothing was saved.
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.every(([url]) => String(url).endsWith('/check')),
+    ).toBe(true);
+  });
+
+  it('carries a refusal of the route as its own words', async () => {
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{ connection: never }>();
+    vi.mocked(fetch).mockResolvedValue({
+      status: 403,
+      ok: false,
+      json: async () => ({
+        success: false,
+        error:
+          'Checking a provider’s key is done from the Station operator’s device.',
+      }),
+    } as Response);
+
+    await expect(check.mutationFn({ connection })).rejects.toThrow(
+      /Station operator/,
+    );
   });
 });

@@ -553,19 +553,24 @@ test('phone first run recovers from no provider to a real streamed reply', async
     });
     await addModelConnection.click();
     await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
-    // Scope inside the picker — the background stack overview also renders an
-    // Ollama quickstart entry.
+    // The catalogue's Ollama row opens at its address; the check reaches the
+    // fixture Ollama before anything is saved, then the saved provider answers
+    // its own check.
     await page
-      .locator('.provider-picker-modal')
-      .getByRole('button', { name: /^Ollama/ })
-      .first()
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Ollama', exact: true })
       .click();
+    await page.getByLabel('Address').fill(ollama.origin);
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('First Run Ollama');
-    await page.getByLabel('Base URL').fill(ollama.origin);
-    await page.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(page.getByText(/Connected\. First Run Ollama/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open provider page' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
-    await page.getByRole('button', { name: 'Test connection' }).click();
-    await expect(page.getByText('Connection healthy')).toBeVisible();
+    await page.getByRole('button', { name: 'Retry check' }).click();
+    await expect(
+      page.getByText('Ready', { exact: true }).first(),
+    ).toBeVisible();
 
     await expect
       .poll(async () => {

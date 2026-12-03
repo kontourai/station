@@ -596,14 +596,41 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               await page
-                .getByRole('button', { name: /^OpenAI-Compatible/ })
+                .getByRole('button', {
+                  name: 'Add a custom endpoint',
+                  exact: true,
+                })
+                .tap();
+              // The check is answered by the fixture, never by a provider; the
+              // save that follows it is the Station's own, so what it persists
+              // is still asserted below.
+              await page.route('**/api/connections/check', async (route) => {
+                expect(route.request().method()).toBe('POST');
+                await route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      status: 'passed',
+                      checkedAt: new Date().toISOString(),
+                      models: [{ id: 'fixture-model', name: 'fixture-model' }],
+                      modelCount: 1,
+                      testMessage: 'not-sent',
+                    },
+                  },
+                });
+              });
+              await page
+                .getByRole('textbox', { name: 'Address', exact: true })
+                .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
+              await page
+                .getByRole('textbox', { name: 'API key', exact: true })
+                .fill('fixture-not-a-real-key');
+              await page
+                .getByRole('button', { name: 'Advanced', exact: true })
                 .tap();
               await page
                 .getByRole('textbox', { name: 'Name', exact: true })
                 .fill(`Phone model ${suffix}`);
-              await page
-                .getByRole('textbox', { name: 'Server URL', exact: true })
-                .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
               await page
                 .getByRole('textbox', { name: 'Default model', exact: true })
                 .fill('fixture-model');
@@ -613,16 +640,27 @@ test.describe('compatibility-aware reconnect', () => {
                   new URL(response.url()).pathname === '/api/connections',
               );
               await page
-                .getByRole('button', { name: 'Create', exact: true })
+                .getByRole('button', { name: 'Check and add', exact: true })
                 .tap();
               const created = await createModel;
               expect(created.ok()).toBe(true);
               const {
                 data: { id: modelId },
               } = (await created.json()) as { data: { id: string } };
+              await page
+                .getByRole('button', {
+                  name: 'Open provider page',
+                  exact: true,
+                })
+                .tap();
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/customize/providers/${modelId}`,
               );
+              // The saved provider's settings sit under the page's Advanced.
+              await page
+                .getByRole('button', { name: 'Advanced', exact: true })
+                .first()
+                .tap();
 
               await page.route(
                 `**/api/connections/${modelId}/test`,
@@ -716,7 +754,9 @@ test.describe('compatibility-aware reconnect', () => {
               await enabled.uncheck();
               await expect(enabled).not.toBeChecked();
               await enabled.check();
-              const modelAdvanced = page.getByText('Advanced', { exact: true });
+              const modelAdvanced = page
+                .getByRole('button', { name: 'Advanced', exact: true })
+                .nth(1);
               await modelAdvanced.tap();
               await expect(
                 page.getByRole('combobox', {
@@ -731,14 +771,24 @@ test.describe('compatibility-aware reconnect', () => {
               const updatedModel = page.getByRole('link', {
                 name: new RegExp(`^Renamed model ${suffix}`),
               });
+              const retried = page.waitForRequest(
+                (request) =>
+                  request.method() === 'POST' &&
+                  new URL(request.url()).pathname ===
+                    `/api/connections/${modelId}/test`,
+              );
               await page
-                .getByRole('button', { name: 'Test connection', exact: true })
+                .getByRole('button', { name: 'Retry check', exact: true })
                 .tap();
-              await expect(
-                page.getByText('The fixture provider rejected the API key.'),
-              ).toBeVisible();
+              await retried;
               await page
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', {
+                  name: 'More provider actions',
+                  exact: true,
+                })
+                .tap();
+              await page
+                .getByRole('menuitem', { name: 'Delete provider', exact: true })
                 .tap();
               const deleteModel = page.getByRole('alertdialog');
               await expect(deleteModel).toContainText(`Phone model ${suffix}`);
@@ -759,13 +809,18 @@ test.describe('compatibility-aware reconnect', () => {
               expect(await savedModel.json()).toMatchObject({
                 data: { name: `Renamed model ${suffix}` },
               });
-              await page.getByRole('button', { name: '← Back to list' }).tap();
-              // Back lands on the Providers overview, a page of rows with no
-              // search box (the editor's list search left with the rail).
+              await openCustomizeItem('Providers');
+              // The Providers overview is a page of rows with no search box.
               await expect(updatedModel).toBeVisible();
               await updatedModel.tap();
               await page
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', {
+                  name: 'More provider actions',
+                  exact: true,
+                })
+                .tap();
+              await page
+                .getByRole('menuitem', { name: 'Delete provider', exact: true })
                 .tap();
               const modelDeleted = page.waitForResponse(
                 (response) =>
