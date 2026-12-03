@@ -12,7 +12,7 @@ import { isProtectedPairingPromotionScope } from '../../services/ssh/device-pair
  * caller and kind rules only: the routes stay the authority and can still
  * refuse (an expired request, an account that cannot be verified).
  */
-export interface PairingDecisionCaller {
+interface PairingDecisionCaller {
   /** The attested internal principal, which bypasses the boundary. */
   internal: boolean;
   /** A current operator session: decides through the passkey confirmation. */
@@ -31,7 +31,7 @@ export interface PairingDecisionCaller {
   ownerDevice: boolean;
 }
 
-export interface PairingDecisionRequest {
+interface PairingDecisionRequest {
   kind: 'device' | 'delegation';
   scope: string;
   /**
