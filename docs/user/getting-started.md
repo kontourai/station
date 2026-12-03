@@ -831,13 +831,18 @@ engine**, with none picked for you. **Start** waits, and says so beside it:
 "Choose an engine above to start". The message you type stays in the field.
 **Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
 from the bottom edge on a phone) that shows the exact command Station will run
-on the computer it runs on; **Install** starts it, and **Close** or **Stop
-installation** leaves Home as it was. If the installer fails, the dialog says
-why and offers the next steps (for example **Get Node.js**, **Try again** or
-**Choose another engine**), with what the installer printed under them. When it
-finishes, Home looks for the engine again and shows it as a found engine, with
-its **Sign in** step. Only the Station operator, from the Station computer or one of their own paired
-devices, can start, watch or stop an install. On any other device the card shows
+on the computer it runs on. **Install** starts it. **Close** hides the dialog
+and leaves the install running; the card then reads **Installing Claude Code…**
+and opens it again. **Stop installation** ends it. If the installer fails, the
+dialog says why and offers the next steps (for example **Get Node.js**, **Try
+again** or **Choose another engine**), with what the installer printed under
+them; **Try again** returns to the command and **Install**. When the installer
+finishes, Home looks for the engine again, whether the dialog is open or not,
+and shows it as a found engine, with its **Sign in** step. If the installer
+finishes but Station doesn’t find the engine yet, the dialog and the card say
+so, with **Check again**; if it still isn’t found, restart Station. Only the
+Station operator, from the Station computer or one of their own paired devices,
+can start, watch or stop an install. On any other device the card shows
 the command to run on that computer, with **Copy command**, and no install
 button. **Station's own engine** needs nothing installed: **Connect a provider**
 opens the page for adding a provider, where a key goes in a secure field. Under

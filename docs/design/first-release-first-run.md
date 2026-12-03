@@ -83,9 +83,9 @@ On a phone: A bottom sheet with a 44px close and a full-width 44px Cancel. Amend
 
 ### `first-run-05` Nothing installed
 
-On a phone: The cards stack and each button is 44px and full width. The composer moves below the cards.
+On a phone: The cards stack and each button is 44px and full width. The composer moves below the cards. The usage card keeps its slot under the links, below the first screen. Amended while building: the engine choice is the one decision, and nothing is sent until a usage choice is saved. The links are "Already installed one? Check again" and "See every engine Station supports"; "Change default" and "Add a project" wait until an engine is installed.
 
-1. **Three choice cards, nothing pre-picked. Claude Code is the primary button.** This is the one real decision in the whole flow. _(layout; slice 1.10)_
+1. **Three choice cards, nothing pre-picked. Claude Code is the primary button.** This is the one real decision in the whole flow. Amended while building: the lede is "Station runs coding engines for you, and none are on Studio Mac yet. Choose one to start, and add others whenever you like." Copy is two sentences at most. _(layout; slice 1.10)_
 2. **"Station's own engine" needs nothing installed. It uses Station-managed providers: API key, OpenRouter, Ollama and others.** Ownership is stated, and the key goes in a secure field. _(copy; slice 1.10)_
 3. **The composer is disabled, with the reason inline ("Choose an engine above to start").** Every disabled control says why. _(copy; slice 1.10)_
 
@@ -96,6 +96,8 @@ On a phone: A bottom sheet. The action row wraps and the terminal block is full 
 1. **A plain reason and remedy ("Studio Mac doesn't have npm…") replace "could not be set up. Try again in a moment."** No dead ends. The install terminal exists, but today it only says "Installation ended. Review the terminal". Turning its output into a reason needs exit codes and known patterns, falling back to "Installer stopped (exit N)". _(server work, backend check first; slice 1.10)_
 2. **Three next steps: Get Node.js, Try again, switch engine.** _(layout; slice 1.10)_
 3. **The raw output stays visible under the reason.** Technical detail is available on demand. _(layout; slice 1.10)_
+
+Amended while building: from Home the install opens in a dialog (the shared sheet on a phone) that shows the exact command, whose installer it is and the computer it runs on. Its Install is the confirmation, so no second confirm follows, and Try again returns to that review. The engine page keeps its confirm. After a good install that Station does not find, the dialog says "The installer finished, but Station doesn’t see Claude Code on Studio Mac yet." and "Check again; if it still isn’t found, restart Station."
 
 ### `first-run-07` First run driven from chat
 
