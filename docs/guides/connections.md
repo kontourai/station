@@ -1076,7 +1076,9 @@ so a directory the installer added there is searched too; on Windows it re-reads
 the saved user and machine `Path`, and also looks in `%USERPROFILE%\.local\bin`
 and in your npm prefix's folder. A paired device needs permission to operate
 Station for that re-read; without it, the card says so and shows what Station
-last found. The standard install hint offers a copyable command.
+last found. After the re-read, Check again reads Station's status from a
+discovery that begins then, not the one Station kept for up to a minute, so an
+engine installed a moment ago is not reported missing from before the install. The standard install hint offers a copyable command.
 
 A supported installer, including the ones for Claude Code and Codex on their
 engine pages, can run in a reviewed terminal after the person confirms the exact

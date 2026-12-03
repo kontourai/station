@@ -6455,6 +6455,14 @@ its status preserved. Both functions are re-exported from
 the root `@kontourai/station-sdk` entry. `src/queries.ts` is an internal barrel;
 `@kontourai/station-sdk/queries` is not an exported package subpath.
 
+`requestSystemStatus(apiBase?, signal?, { fresh })` with `fresh: true` reads
+`GET /api/system/status?fresh=1`: the host answers from a discovery that began
+after the request, where a plain read can answer from the one it kept for up to a
+minute. `useFreshSystemStatus(apiBase)` returns a function that does that read
+and puts the answer in the cache `useSystemStatusForApiBaseQuery` reads; it
+rejects when the read fails and leaves the cache as it was. Use it after
+something changed what is installed, such as the registry recheck.
+
 A prebuilt release archive (#2675) reports `installKind: 'archive'`, or
 `'archive-service'` when the Station service's fixed launcher runs it and can
 update it. Its status carries `currentVersion`, `latestVersion` (the newest
