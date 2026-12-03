@@ -1945,7 +1945,11 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
-  on screen, overlapping targets that both centres can confirm (a pair with
+  on screen (a `position: fixed` control is cut only by an ancestor that is
+  its containing block, one with a transform, filter, perspective, `contain`
+  or `will-change` of those, and an `overflow: clip` box reaches out to its
+  `overflow-clip-margin` length; the audit's header comment lists what is not
+  modelled), overlapping targets that both centres can confirm (a pair with
   a pinned control, in a fixed or sticky layer, counts unless a covering
   sheet is on top: `aria-modal`, a modal `<dialog>`, or the expanded chat
   dock. Content behind, or partly under, a covering sheet, including the

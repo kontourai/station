@@ -238,7 +238,9 @@ describe.skipIf(!chromiumAvailable)(
         // The sheet's entrance animates a transform, which is the bar's containing
         // block while it runs; measure the settled layout.
         await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((animation) => animation.finished)),
+          Promise.all(
+            document.getAnimations().map((animation) => animation.finished),
+          ),
         );
         // Scroll the form's own scroller until the select's lower edge is 20px
         // below the bar's top: where it would sit under the bar.

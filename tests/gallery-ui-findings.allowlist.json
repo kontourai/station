@@ -3,8 +3,7 @@
   "screens": {
     "active-chat-phone": [
       "axe:label-content-name-mismatch:button.chat-status-pill[Status unavailable — resync this conversation]",
-      "axe:scrollable-region-focusable:div.chat-messages[role=status]",
-      "hit-target:small:input.attachment-input[type=file]"
+      "axe:scrollable-region-focusable:div.chat-messages[role=status]"
     ],
     "agent-editor": [
       "axe:label-content-name-mismatch:button.split-pane__item[Station Assistant]"
@@ -15,16 +14,6 @@
     "agents": [
       "axe:label-content-name-mismatch:button.split-pane__item[Station Assistant]"
     ],
-    "channel-nav-attention-dark-mobile": [
-      "hit-target:overlap:button.sidebar__home-button[Station home] / button.app-toolbar__icon-btn[Search or jump to…]",
-      "hit-target:overlap:button.sidebar__home-button[Station home] / button.app-toolbar__sidebar-toggle[Toggle menu]",
-      "hit-target:overlap:button.sidebar__mobile-close[Close navigation] / [data-testid=app-toolbar-connection]"
-    ],
-    "channel-nav-attention-light-mobile": [
-      "hit-target:overlap:button.sidebar__home-button[Station home] / button.app-toolbar__icon-btn[Search or jump to…]",
-      "hit-target:overlap:button.sidebar__home-button[Station home] / button.app-toolbar__sidebar-toggle[Toggle menu]",
-      "hit-target:overlap:button.sidebar__mobile-close[Close navigation] / [data-testid=app-toolbar-connection]"
-    ],
     "connections-tools": [
       "axe:label-content-name-mismatch:button.split-pane__item[Station Control]",
       "axe:label-content-name-mismatch:button.split-pane__item[Station Docs]",
@@ -32,38 +21,7 @@
     ],
     "desktop-conversation-resync": [
       "axe:label-content-name-mismatch:button.chat-status-pill[Status unavailable — resync this conversation]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Last known: Waiting on you, Background tasks]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Open project — Project B]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
       "axe:scrollable-region-focusable:div.chat-messages[role=status]"
-    ],
-    "inventory-drilldown-older-host-dark-desktop": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "inventory-drilldown-older-host-dark-mobile": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "inventory-drilldown-older-host-light-desktop": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "inventory-drilldown-older-host-light-mobile": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "inventory-drilldown-read-dark-desktop": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "inventory-drilldown-read-dark-mobile": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "inventory-drilldown-read-light-desktop": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "inventory-drilldown-read-light-mobile": [
-      "hit-target:small:input.attachment-input[type=file]"
     ],
     "mobile-access-request-error-320": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
@@ -71,9 +29,6 @@
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:input[Device name]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Connection details]",
@@ -86,9 +41,6 @@
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:input[Device name]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Connection details]",
@@ -98,14 +50,12 @@
       "hit-target:small:button.split-pane__back[← Back to list]"
     ],
     "mobile-agent-editor-project-control": [
-      "hit-target:overlap:button.editor-btn[Cancel] / select.editor-select[Provider]",
       "hit-target:small:button.editor__lock-btn[Add provider]",
       "hit-target:small:button.split-pane__back[← Back to list]",
       "hit-target:small:input[type=radio][name=ae-engine][Station]",
       "hit-target:small:summary[Delegated-child denials (# built-in)]"
     ],
     "mobile-agent-editor-save-footer": [
-      "hit-target:overlap:button.editor-btn[Cancel] / select.editor-select[Project]",
       "hit-target:small:button.editor__lock-btn[Add provider]",
       "hit-target:small:button.split-pane__back[← Back to list]",
       "hit-target:small:input[type=radio][name=ae-engine][Station]",
@@ -116,17 +66,13 @@
     ],
     "mobile-conversation-resync": [
       "axe:label-content-name-mismatch:button.chat-status-pill[Status unavailable — resync this conversation]",
-      "axe:scrollable-region-focusable:div.chat-messages[role=status]",
-      "hit-target:small:input.attachment-input[type=file]"
+      "axe:scrollable-region-focusable:div.chat-messages[role=status]"
     ],
     "mobile-http-consent-320": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Details]",
@@ -137,9 +83,6 @@
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Details]"
@@ -149,9 +92,6 @@
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Details]"
@@ -167,18 +107,12 @@
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
       "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
       "hit-target:small:summary[Details]"
     ],
     "overlay-dock-project-mismatch": [
       "axe:label-content-name-mismatch:button.chat-status-pill[Status unavailable — resync this conversation]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Last known: Waiting on you, Background tasks]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Open project — Project B]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
       "axe:scrollable-region-focusable:div.chat-messages[role=status]"
     ],
     "overlay-region-chooser-from-toggle": [
@@ -188,70 +122,6 @@
       "axe:label-content-name-mismatch:button.menu-row[Terminal Choose a project for this dock before opening that pane.]"
     ],
     "overlay-toast-action": ["axe:nested-interactive:[data-testid=toast-card]"],
-    "reply-composer-dark-1440-long": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "reply-composer-dark-1440-short": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "reply-composer-dark-320-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-320-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-360-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-360-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-390-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-390-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-412-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-dark-412-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-1440-long": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "reply-composer-light-1440-short": [
-      "axe:label-content-name-mismatch:button.session-context-card__action[Pull requests unavailable — open chat details]",
-      "axe:label-content-name-mismatch:button.session-context-card__action[Waiting on you, Background tasks]"
-    ],
-    "reply-composer-light-320-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-320-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-360-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-360-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-390-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-390-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-412-long": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
-    "reply-composer-light-412-short": [
-      "hit-target:small:input.attachment-input[type=file]"
-    ],
     "skills": [
       "axe:label-content-name-mismatch:button.split-pane__item[agentic-engineering]",
       "axe:label-content-name-mismatch:button.split-pane__item[browser-test]",
@@ -262,36 +132,6 @@
       "axe:label-content-name-mismatch:button.split-pane__item[eval-rebuild]",
       "axe:label-content-name-mismatch:button.split-pane__item[github-cli]",
       "axe:label-content-name-mismatch:button.split-pane__item[search-first]"
-    ],
-    "telemetry-feedback-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
-    ],
-    "telemetry-outbox-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
-    ],
-    "telemetry-settings-detailed-expanded-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
-    ],
-    "telemetry-settings-dnt-after-fix-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
-    ],
-    "telemetry-settings-dnt-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
-    ],
-    "telemetry-settings-mobile": [
-      "hit-target:small:input[type=radio][name=*][Anonymous usage counts]",
-      "hit-target:small:input[type=radio][name=*][Detailed usage to help improve Station]",
-      "hit-target:small:input[type=radio][name=*][Don't share]"
     ]
   }
 }

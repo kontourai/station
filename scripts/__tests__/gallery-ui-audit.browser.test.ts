@@ -157,13 +157,16 @@ describe('hit-target audit fixed controls', { timeout: 60_000 }, () => {
     ['perspective', 'perspective:100px'],
     ['contain: paint', 'contain:paint'],
     ['will-change: transform', 'will-change:transform'],
-  ])('%s makes the ancestor the fixed control’s containing block', async (_name, rule) => {
-    expect(
-      await unreachable(
-        `<div style="height:100px;overflow:hidden;${rule}">${fixedBar('Fixed held')}</div>`,
-      ),
-    ).toEqual(['Fixed held']);
-  });
+  ])(
+    '%s makes the ancestor the fixed control’s containing block',
+    async (_name, rule) => {
+      expect(
+        await unreachable(
+          `<div style="height:100px;overflow:hidden;${rule}">${fixedBar('Fixed held')}</div>`,
+        ),
+      ).toEqual(['Fixed held']);
+    },
+  );
 
   it('an ancestor between the control and the containing block is skipped too', async () => {
     // Only the outer transform holds the fixed bar; the clip between them does not.
@@ -193,9 +196,7 @@ describe('hit-target audit fixed controls', { timeout: 60_000 }, () => {
     expect(await unreachable(floated(''))).toEqual(['Floated']);
     // The margin belongs to `overflow: clip`; a hidden box ignores it.
     expect(
-      await unreachable(
-        floated('overflow:hidden;overflow-clip-margin:62px'),
-      ),
+      await unreachable(floated('overflow:hidden;overflow-clip-margin:62px')),
     ).toEqual(['Floated']);
   });
 
