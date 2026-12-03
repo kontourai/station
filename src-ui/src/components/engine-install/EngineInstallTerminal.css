@@ -18,3 +18,10 @@
   /* The value of the caption's --text-secondary, from the canonical tokens. */
   color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
 }
+
+/* The command a dialog shows for review sits on its own line, as wide as the
+   dialog, with the button to start it below. */
+.editor-field > .engine-install-hint__command {
+  display: block;
+  margin-block: var(--k-space-2) var(--k-space-3);
+}
