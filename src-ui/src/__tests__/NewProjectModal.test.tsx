@@ -1308,14 +1308,12 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     fireEvent.click(create);
 
-    // The refreshed list agrees, so now it is a refusal — the confirmed
-    // sentence, with the free slug, and no POST.
+    // The refreshed list agrees, so now it is a refusal, said as a chip with
+    // the free name to take instead — no slug, and no POST.
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe(
-      "A project called 'Audit Alpha' already exists. The slug 'audit-alpha-3' is available.",
-    );
-    // The old 409 sentence, which described storage rather than the name.
-    expect(alert.textContent).not.toContain('storage changed');
+    expect(alert.textContent).toBe('Name taken');
+    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
+    expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
     expect(
       (screen.getByLabelText('Name') as HTMLInputElement).getAttribute(
         'aria-invalid',
@@ -1332,6 +1330,20 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
         ).disabled,
       ).toBe(true),
     );
+
+    // Taking the free name replaces the typed one, and the refusal goes with it.
+    fireEvent.click(useName);
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Audit Alpha 3',
+    );
+    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
   });
 
   /**

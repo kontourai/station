@@ -220,6 +220,15 @@
   font-size: var(--k-text-sm);
 }
 
+/* A refused duplicate name: the chip, then the free name to take instead. */
+.new-project-modal__name-taken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: var(--k-space-1) 0 0;
+}
+
 /* The cached duplicate suspicion (4-HOME-007 review): a warning the user can
    proceed past, not the red refusal above. */
 .new-project-modal__field-advisory {

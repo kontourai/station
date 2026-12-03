@@ -48,10 +48,17 @@ interface RejectedDirectory {
   verdict: boolean;
 }
 
-/** A slug a REFRESHED project list said was taken, and the sentence for it. */
+/**
+ * A name a REFRESHED project list said is taken, and the free name to offer in
+ * its place. Names only: the slug the name derives is not the person's to see.
+ */
+export interface ProjectNameConflict {
+  suggestedName: string;
+}
+
 interface RejectedSlug {
   slug: string;
-  message: string;
+  conflict: ProjectNameConflict;
 }
 
 interface CreatedProject {
@@ -74,14 +81,14 @@ interface UseNewProjectSubmitOptions {
   derivedSlug: string;
   normalizedDirectory: string;
   /**
-   * Re-reads the project list from the SERVER and returns the sentence to show
-   * if the slug is still taken, or `null` to proceed. Anything it cannot
+   * Re-reads the project list from the SERVER and returns the name conflict if
+   * the slug is still taken, or `null` to proceed. Anything it cannot
    * establish must be `null`: the POST is the authority
    */
   verifySlugAvailability?: (candidate: {
     name: string;
     slug: string;
-  }) => Promise<string | null>;
+  }) => Promise<ProjectNameConflict | null>;
   onComplete: (
     slug: string,
     layoutSlug?: string,
@@ -263,11 +270,11 @@ export function useNewProjectSubmit({
 
         if (!retained && verifySlugAvailability) {
           setCheckingSlug(true);
-          const slugProblem = await verifySlugAvailability(draft).finally(() =>
+          const nameConflict = await verifySlugAvailability(draft).finally(() =>
             setCheckingSlug(false),
           );
-          if (slugProblem) {
-            setRejectedSlug({ slug: draft.slug, message: slugProblem });
+          if (nameConflict) {
+            setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
             return;
           }
           setRejectedSlug(null);
@@ -418,9 +425,9 @@ export function useNewProjectSubmit({
      * scoped to the slug it was made about — editing the name makes it stale,
      * and a stale refusal must not keep Create disabled.
      */
-    slugError:
+    nameConflict:
       rejectedSlug && rejectedSlug.slug === derivedSlug
-        ? rejectedSlug.message
+        ? rejectedSlug.conflict
         : null,
     submit,
     submitting:

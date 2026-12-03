@@ -389,12 +389,13 @@ export function findProjectSlugConflict(
   };
 }
 
-/** The sentence both halves render for {@link findProjectSlugConflict}. */
-export function describeProjectSlugConflict(
-  name: string,
-  conflict: ProjectSlugConflict,
-): string {
-  return `A project called '${name}' already exists. The slug '${conflict.suggestedSlug}' is available.`;
+/**
+ * The sentence both halves render for {@link findProjectSlugConflict}: it names
+ * the project, never its slug. The free slug rides in the conflict itself, for
+ * a client that offers it as a name.
+ */
+export function describeProjectSlugConflict(name: string): string {
+  return `A project called '${name}' already exists.`;
 }
 
 /**
