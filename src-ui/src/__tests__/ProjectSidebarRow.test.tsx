@@ -14,10 +14,11 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
-const { setProject, setLayout, navigate } = vi.hoisted(() => ({
+const { setProject, setLayout, navigate, route } = vi.hoisted(() => ({
   setProject: vi.fn(),
   setLayout: vi.fn(),
   navigate: vi.fn(),
+  route: { pathname: '/' },
 }));
 const layoutsQueryMock = vi.fn();
 const boardAvailabilityQueryMock = vi.fn();
@@ -37,7 +38,7 @@ vi.mock('../contexts/NavigationContext', () => {
     setProject,
     setLayout,
     // The row selects `pathname` to style the Session Board entry.
-    pathname: '/',
+    pathname: route.pathname,
   });
   return {
     useNavigation: (
@@ -61,9 +62,51 @@ const project: ProjectMetadata = {
 describe('ProjectSidebarRow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    route.pathname = '/';
     boardAvailabilityQueryMock.mockReset();
     boardAvailabilityQueryMock.mockReturnValue({
       data: { hasBuilderRun: true },
+    });
+  });
+
+  describe('the current page', () => {
+    const workspaceButton = () =>
+      screen.getByRole('button', { name: 'Demo Project' });
+    const renderRow = (props: {
+      isActive: boolean;
+      activeLayout: string | null;
+    }) => {
+      layoutsQueryMock.mockReturnValue({ data: [] });
+      render(
+        <ProjectSidebarRow project={project} collapsed={false} {...props} />,
+      );
+    };
+
+    test('the row of the project whose own page is open is the current page', () => {
+      route.pathname = '/projects/demo';
+      renderRow({ isActive: true, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBe('page');
+    });
+
+    test('another project is not', () => {
+      renderRow({ isActive: false, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+    });
+
+    test('inside one of its views the view is current, not the row', () => {
+      route.pathname = '/projects/demo/layouts/code';
+      renderRow({ isActive: true, activeLayout: 'code' });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+    });
+
+    test('on its Session Board the Board is current, not the row', () => {
+      route.pathname = '/projects/demo/session-board';
+      renderRow({ isActive: true, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
     });
   });
 

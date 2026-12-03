@@ -183,6 +183,11 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
+  // The page is this project's own when no view or Board inside it is the
+  // current one; then that chip carries `aria-current` instead, as it does for
+  // every other destination in the rail.
+  const nestedDestinationCurrent =
+    activeLayout !== null || pathname.endsWith('/session-board');
   const btnClass = `sidebar__project-btn${
     isActive ? ' sidebar__project-btn--active' : ''
   }`;
@@ -267,6 +272,9 @@ export function ProjectSidebarRow({
           className={btnClass}
           ref={triggerRef}
           aria-label={collapsed ? railLabel : undefined}
+          aria-current={
+            isActive && !nestedDestinationCurrent ? 'page' : undefined
+          }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
           onPointerDown={(event) => {
