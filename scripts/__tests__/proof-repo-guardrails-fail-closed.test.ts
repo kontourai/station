@@ -230,8 +230,14 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
     [
       'AgentConnectionView',
       'src-ui/src/views/AgentConnectionView.tsx',
-      'onRetry={() => void refetchRuntimes()}',
-      "onRetry={() => void fetch('/api/connections')}",
+      '<Button size="sm" onClick={() => void refetchRuntimes()}>',
+      `<Button size="sm" onClick={() => void fetch('/api/connections')}>`,
+    ],
+    [
+      'EnginesPage',
+      'src-ui/src/views/engines/EnginesPage.tsx',
+      '<Button size="sm" onClick={() => void connections.refetch()}>',
+      `<Button size="sm" onClick={() => void fetch('/api/connections')}>`,
     ],
     [
       'InsightsDashboard',
