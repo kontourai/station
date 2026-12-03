@@ -1048,7 +1048,7 @@ describe('explicit remote device administration', () => {
     expect(JSON.stringify(h.deviceAccessAudit)).not.toContain(admin.credential);
   });
 
-  test("a host-issued browser keeps its standing through an edit of its base level, and the token is never added to another device", async () => {
+  test('a host-issued browser keeps its standing through an edit of its base level, and the token is never added to another device', async () => {
     const h = await createHarness();
     const browser = await h.hostBrowser();
     const phone = await h.pairDevice('Phone', DEVICE_WITHOUT_HOST_SHELL);

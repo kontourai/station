@@ -361,7 +361,7 @@ function DeviceEntry({
     <span
       className="station-devices__none"
       role="img"
-      aria-label="No person linked"
+      aria-label="Not linked to a person"
     >
       —
     </span>

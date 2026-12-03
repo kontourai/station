@@ -227,7 +227,7 @@ describe('Devices with access', () => {
       state.people = [person('member', 'd2')];
       renderDevices();
       const rows = within(screen.getByRole('table')).getAllByRole('row');
-      const untied = within(rows[1]!).getByLabelText('No person linked');
+      const untied = within(rows[1]!).getByLabelText('Not linked to a person');
       expect(untied.textContent).toBe('—');
       expect(screen.queryByText('You')).toBeNull();
     });

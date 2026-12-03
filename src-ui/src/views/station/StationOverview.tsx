@@ -272,20 +272,20 @@ export function StationOverview({ phone }: { phone: boolean }) {
                       .join(' · ')}
                   />
                 ) : null}
-                <PageRow
-                  label="Health"
-                  description={
-                    status.isError ? (
-                      <span className="station-details__bad">
-                        Can’t reach it
-                      </span>
-                    ) : status.dataUpdatedAt ? (
-                      `Checked ${relativeTimeAgo(status.dataUpdatedAt, Date.now())}`
-                    ) : (
-                      'Checking…'
-                    )
-                  }
-                />
+                {status.isError || status.dataUpdatedAt ? (
+                  <PageRow
+                    label="Health"
+                    description={
+                      status.isError ? (
+                        <span className="station-details__bad">
+                          Can’t reach it
+                        </span>
+                      ) : (
+                        `Checked ${relativeTimeAgo(status.dataUpdatedAt, Date.now())}`
+                      )
+                    }
+                  />
+                ) : null}
               </PageGroupList>
             </PageGroup>
           </div>
