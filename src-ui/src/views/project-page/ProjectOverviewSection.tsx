@@ -13,6 +13,7 @@ import {
 import { useMemo, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
+import { Count } from '../../components/Count';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -230,7 +231,7 @@ function ProjectOverviewGroups({
       >
         <h3 id={headingId} className="project-overview__heading">
           {group.label}
-          <span className="project-overview__count">{group.total}</span>
+          <Count value={group.total} className="project-overview__count" />
         </h3>
         <ul className="project-overview__rows" aria-labelledby={headingId}>
           {group.taskIds.map(renderRow)}

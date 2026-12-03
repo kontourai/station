@@ -7,13 +7,17 @@ import './Count.css';
 export function Count({
   value,
   attention = false,
+  className,
 }: {
   value: number | string;
   attention?: boolean;
+  className?: string;
 }) {
   return (
     <span
-      className={attention ? 'count-pill count-pill--attention' : 'count-pill'}
+      className={['count-pill', attention && 'count-pill--attention', className]
+        .filter(Boolean)
+        .join(' ')}
     >
       {value}
     </span>

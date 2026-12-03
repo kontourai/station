@@ -2833,7 +2833,9 @@ describe('AgentConnectionView', () => {
       rowFor(name).querySelector('.resource-status__badge');
     expect(badge('Codex')?.textContent).toBe('Ready');
     expect(badge('Muse')?.textContent).toBe('Unreachable');
-    expect(badge('Muse')?.classList.contains('tone-negative')).toBe(true);
+    expect(badge('Muse')?.classList.contains('status-pill--negative')).toBe(
+      true,
+    );
     for (const name of ['Codex', 'Muse']) {
       const subtitle =
         rowFor(name).querySelector('.split-pane__item-subtitle')?.textContent ??

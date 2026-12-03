@@ -68,11 +68,11 @@ describe('Tag and Count', () => {
   test('a Count is quiet unless it needs the person', () => {
     render(
       <>
-        <Count value={3} />
+        <Count value={3} className="nav__count" />
         <Count value="9+" attention />
       </>,
     );
-    expect(screen.getByText('3').className).toBe('count-pill');
+    expect(screen.getByText('3').className).toBe('count-pill nav__count');
     expect(screen.getByText('9+').className).toBe(
       'count-pill count-pill--attention',
     );

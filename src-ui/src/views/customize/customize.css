@@ -87,9 +87,6 @@
 
 .customize-item__count {
   flex: none;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .customize-landing {
