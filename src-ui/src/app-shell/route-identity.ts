@@ -55,6 +55,8 @@ export function routeIdentity(view: NavigationView): string {
         : `board:session:${view.reference.id}`;
     case 'connections-model-edit':
       return `connections-model-edit:${view.id}`;
+    case 'connections-subscription':
+      return `connections-subscription:${view.id}`;
     case 'connections-engine-edit':
       return `connections-engine-edit:${view.id}`;
     case 'connections-tool-edit':
@@ -94,6 +96,7 @@ export function routeSurfaceIdentity(view: NavigationView): string {
   switch (view.type) {
     case 'connections-models':
     case 'connections-model-edit':
+    case 'connections-subscription':
       return 'connections-models';
     case 'connections-engines':
     case 'connections-engine-edit':

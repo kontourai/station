@@ -38,6 +38,7 @@ import { connectionProblem } from '../connections-hub/connection-problems';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
+  accountsReadWords,
   enginesRoutedThrough,
   keyFacts,
   modelsText,
@@ -117,13 +118,6 @@ function AccountAllowance({
   );
 }
 
-/** The account read was refused: this person may not manage sign-ins. */
-function accountsRefused(error: unknown): boolean {
-  const status =
-    error instanceof Error ? (error as { status?: number }).status : undefined;
-  return status === 401 || status === 403;
-}
-
 function SubscriptionRow({
   provider,
   scope,
@@ -141,7 +135,7 @@ function SubscriptionRow({
   const known = accounts.data?.accounts ?? [];
   return (
     <PageRow
-      to={`/customize/engines/${encodeURIComponent(provider.id)}`}
+      to={`/customize/providers/signed-in/${encodeURIComponent(provider.id)}`}
       icon={
         <AgentIcon
           agent={{ name: provider.through, slug: provider.engine }}
@@ -155,11 +149,7 @@ function SubscriptionRow({
       {accounts.isLoading ? (
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
       ) : accounts.isError ? (
-        <p className="page-row__facts">
-          {accountsRefused(accounts.error)
-            ? "You can't see these accounts. That needs permission to manage sign-ins."
-            : 'Accounts could not be loaded.'}
-        </p>
+        <p className="page-row__facts">{accountsReadWords(accounts.error)}</p>
       ) : (
         <ul className="provider-accounts">
           {known.map((account) => (
@@ -347,21 +337,21 @@ export function ProvidersPage({
               </PageGroupList>
             )}
             {subscriptions.unavailable && (
-              <ErrorState
-                variant="compact"
-                title="Accounts could not be loaded."
-                description={`Station could not ask ${joinNames(
-                  subscriptions.unavailableEngineIds.map(
-                    (id) =>
-                      engineList.find((engine) => engine.id === id)?.name ?? id,
-                  ),
-                )} who is signed in.`}
-                action={
-                  <Button size="sm" onClick={subscriptions.retry}>
-                    Retry
-                  </Button>
-                }
-              />
+              <p className="providers-page__note">
+                <span>Accounts could not be loaded.</span>{' '}
+                <span>
+                  {`Station could not ask ${joinNames(
+                    subscriptions.unavailableEngineIds.map(
+                      (id) =>
+                        engineList.find((engine) => engine.id === id)?.name ??
+                        id,
+                    ),
+                  )} who is signed in.`}
+                </span>{' '}
+                <Button size="sm" variant="link" onClick={subscriptions.retry}>
+                  Retry
+                </Button>
+              </p>
             )}
           </div>
         )}

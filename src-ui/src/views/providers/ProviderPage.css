@@ -155,3 +155,28 @@
 .provider-page__cost {
   margin-block-start: var(--k-space-3);
 }
+
+.provider-page__lead {
+  display: block;
+  color: var(--k-text);
+  font-weight: 500;
+}
+.provider-page__local-models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.provider-page__local-models > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+.provider-page__model-name {
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}

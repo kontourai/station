@@ -62,6 +62,7 @@ export function getHelpPrompts(view?: NavigationView): HeaderHelpPrompt[] {
       ];
     case 'customize':
     case 'connections-models':
+    case 'connections-subscription':
       return [
         {
           label: 'Check my providers',

@@ -13,7 +13,15 @@ const state: {
   engines: unknown[];
   agents: unknown[];
   searchModelId: string | undefined;
-} = { engines: [], agents: [], searchModelId: undefined };
+  chunks: number;
+  rollupRows: unknown[];
+} = {
+  engines: [],
+  agents: [],
+  searchModelId: undefined,
+  chunks: 0,
+  rollupRows: [],
+};
 
 const checkAsync = vi.fn();
 const saveAsync = vi.fn();
@@ -25,8 +33,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: state.agents }),
   useGlobalKnowledgeStatusQuery: () => ({
     data: state.searchModelId
-      ? { embedding: { id: state.searchModelId } }
+      ? {
+          embedding: { id: state.searchModelId },
+          stats: { totalChunks: state.chunks },
+        }
       : undefined,
+  }),
+  useUsageRollupQuery: () => ({
+    data: { rows: state.rollupRows },
+    isLoading: false,
+    isError: false,
   }),
   useCheckModelConnectionMutation: () => ({
     mutateAsync: checkAsync,
@@ -39,6 +55,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useTestModelConnectionMutation: () => ({
     mutateAsync: testAsync,
     isPending: false,
+  }),
+}));
+
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'test',
   }),
 }));
 
@@ -135,6 +158,8 @@ beforeEach(() => {
   state.engines = [];
   state.agents = [];
   state.searchModelId = undefined;
+  state.chunks = 0;
+  state.rollupRows = [];
   order.length = 0;
   checkAsync.mockReset();
   saveAsync.mockReset();
@@ -351,5 +376,90 @@ describe('replacing a rejected key', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+});
+
+describe('a proxy and a local provider', () => {
+  const proxy = () =>
+    provider({
+      id: 'cliproxy',
+      name: 'CLIProxy',
+      status: 'ready',
+      config: { baseUrl: 'http://localhost:8317', apiKeyConfigured: true },
+      readinessEvidence: {
+        ...provider().readinessEvidence,
+        check: { status: 'passed', checkedAt: '2026-11-30T10:00:00.000Z' },
+      },
+    });
+
+  test('a proxy says what is left is not visible, and what it sent, without a meter', () => {
+    state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+    state.rollupRows = [
+      {
+        inputTokens: 1_200_000,
+        outputTokens: 600_000,
+        pricingStatus: 'unpriced',
+      },
+    ];
+    renderPage(proxy());
+
+    expect(screen.getByRole('heading', { name: "What's left" })).toBeTruthy();
+    expect(screen.getByText('Not visible to Station')).toBeTruthy();
+    expect(screen.getByText('1.8M tokens')).toBeTruthy();
+    expect(screen.getByText('Not priced')).toBeTruthy();
+    expect(screen.queryByRole('meter')).toBeNull();
+  });
+
+  test('a local provider lists each model with its use and size, and costs nothing', () => {
+    state.agents = [
+      {
+        slug: 'coder',
+        name: 'Coder',
+        execution: { modelConnectionId: 'ollama', modelId: 'qwen3:30b' },
+      },
+    ];
+    state.searchModelId = 'ollama';
+    state.chunks = 4210;
+    renderPage(
+      provider({
+        id: 'ollama',
+        type: 'ollama',
+        name: 'Local Ollama',
+        status: 'ready',
+        config: {
+          baseUrl: 'http://localhost:11434',
+          modelOptions: [
+            { id: 'qwen3:30b', name: 'Qwen 3 30B', sizeBytes: 18_556_700_000 },
+            { id: 'llama3.2', name: 'Llama 3.2' },
+          ],
+        },
+        readinessEvidence: {
+          ...provider().readinessEvidence,
+          check: { status: 'passed', checkedAt: '2026-11-30T10:00:00.000Z' },
+        },
+      }),
+    );
+
+    expect(screen.getByText('Chat · Used by Coder · 18.6 GB')).toBeTruthy();
+    // A model nothing picked has no recorded role, and no size when none was reported.
+    expect(screen.getByText('Not used yet')).toBeTruthy();
+    expect(screen.getByText('Free · runs locally')).toBeTruthy();
+    expect(screen.getByText('4,210 pieces')).toBeTruthy();
+    expect(screen.queryByRole('meter')).toBeNull();
+  });
+
+  test('a key provider that is not a proxy has no usage or limits section', () => {
+    renderPage(
+      provider({
+        status: 'ready',
+        readinessEvidence: {
+          ...provider().readinessEvidence,
+          check: { status: 'passed', checkedAt: '2026-11-30T10:00:00.000Z' },
+        },
+      }),
+    );
+    expect(screen.queryByText("What's left")).toBeNull();
+    expect(screen.queryByText('Sent, last 7 days')).toBeNull();
+    expect(screen.queryByRole('meter')).toBeNull();
   });
 });

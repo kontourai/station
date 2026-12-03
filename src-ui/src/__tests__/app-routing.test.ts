@@ -145,6 +145,9 @@ const CANONICAL_VIEWS = [
   { type: 'customize' },
   { type: 'connections-models' },
   { type: 'connections-model-edit', id: 'provider' },
+  // An engine's id holding `/` is encoded, so it round-trips.
+  { type: 'connections-subscription', id: 'claude' },
+  { type: 'connections-subscription', id: 'team/engine' },
   { type: 'connections-engine-new', providerId: 'custom' },
   { type: 'connections-engines' },
   { type: 'connections-engine-edit', id: 'engine' },

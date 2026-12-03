@@ -51,6 +51,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // The Providers list and each provider's page are pages of their own.
   'connections-models': { width: 'full', body: 'flow' },
   'connections-model-edit': { width: 'full', body: 'flow' },
+  'connections-subscription': { width: 'full', body: 'flow' },
   'connections-engines': SPLIT_PANE,
   'connections-engine-edit': SPLIT_PANE,
   'connections-engine-new': {

@@ -263,6 +263,19 @@ export function subscriptionProviders(
   });
 }
 
+/**
+ * Why a subscription's accounts could not be read, in words. The row on the
+ * Providers list and the subscription's own page say the same thing, quietly:
+ * a read this person may not make is not an outage.
+ */
+export function accountsReadWords(error: unknown): string {
+  const status =
+    error instanceof Error ? (error as { status?: number }).status : undefined;
+  return status === 401 || status === 403
+    ? "You can't see these accounts. That needs permission to manage sign-ins."
+    : 'Accounts could not be loaded.';
+}
+
 /** The engines set to connect through this provider, by name. */
 export function enginesRoutedThrough(
   engines: readonly AgentConnectionView[],

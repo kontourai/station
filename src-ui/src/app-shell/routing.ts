@@ -391,6 +391,10 @@ export function resolveViewFromPath(
   if (path === '/customize/providers') {
     return { type: 'connections-models' };
   }
+  if (path.startsWith('/customize/providers/signed-in/')) {
+    const id = decodeUrlSelection(path.split('/')[4]);
+    if (id) return { type: 'connections-subscription', id };
+  }
   if (path.startsWith('/customize/providers/')) {
     const id = path.split('/')[3];
     if (id) {
@@ -638,6 +642,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/customize/providers';
     case 'connections-model-edit':
       return `/customize/providers/${view.id}`;
+    case 'connections-subscription':
+      return `/customize/providers/signed-in/${encodeURIComponent(view.id)}`;
     case 'connections-engines':
       return '/customize/engines';
     case 'connections-engine-edit':
@@ -737,6 +743,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'automation':
       return { type: 'schedule' };
     case 'connections-model-edit':
+    case 'connections-subscription':
       return { type: 'connections-models' };
     case 'connections-engine-edit':
     case 'connections-engine-new':

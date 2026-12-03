@@ -471,7 +471,11 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     customizeNav: { group: 'run-on', order: 20 },
     managementGroup: 'customize',
     palette: { order: 52 },
-    managementViewTypes: ['connections-models', 'connections-model-edit'],
+    managementViewTypes: [
+      'connections-models',
+      'connections-model-edit',
+      'connections-subscription',
+    ],
   },
   {
     id: 'tools',

@@ -380,13 +380,17 @@ describe('Providers: subscriptions', () => {
     expect(subscriptions.getByText('None while Codex is off')).toBeTruthy();
   });
 
-  test('a subscription opens its engine page', async () => {
+  test('a subscription opens its own page', async () => {
     signedInClaude();
     await renderPage();
     const link = screen.getByRole('link', { name: 'Claude subscription' });
-    expect(link.getAttribute('href')).toBe('/customize/engines/claude');
+    expect(link.getAttribute('href')).toBe(
+      '/customize/providers/signed-in/claude',
+    );
     fireEvent.click(link);
-    expect(navigate).toHaveBeenCalledWith('/customize/engines/claude');
+    expect(navigate).toHaveBeenCalledWith(
+      '/customize/providers/signed-in/claude',
+    );
   });
 });
 

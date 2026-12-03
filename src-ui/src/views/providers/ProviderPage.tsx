@@ -27,11 +27,13 @@ import {
 import { connectionProblem } from '../connections-hub/connection-problems';
 import type { ProviderConnection } from '../provider-settings/types';
 import { ProviderKeyFix } from './ProviderKeyFix';
+import { ProviderUsage } from './ProviderUsage';
 import {
   type ProviderUse,
   providerAttention,
   providerUses,
 } from './provider-attention';
+import { localModelRows, modelSizeWords } from './provider-kinds';
 import {
   enginesRoutedThrough,
   keyFacts,
@@ -128,6 +130,54 @@ function UseRow({ use, failing }: { use: ProviderUse; failing: boolean }) {
         failing ? <StatusPill tone="negative">Will fail</StatusPill> : undefined
       }
     />
+  );
+}
+
+/** A local provider's models: kind, what uses each, and the size on disk. */
+function LocalModels({
+  provider,
+  agents,
+}: {
+  provider: ProviderConnection;
+  agents: Parameters<typeof localModelRows>[0]['agents'];
+}) {
+  const options = Array.isArray(provider.config.modelOptions)
+    ? (provider.config.modelOptions as Array<{
+        id: string;
+        name: string;
+        sizeBytes?: number;
+      }>)
+    : [];
+  const rows = localModelRows({ providerId: provider.id, options, agents });
+  return (
+    <PageSection title="Models" headingAs="h2">
+      {rows.length === 0 ? (
+        <p className="provider-page__quiet">
+          Station lists the models once Ollama answers.
+        </p>
+      ) : (
+        <ul className="provider-page__local-models">
+          {rows.map((row) => (
+            <li key={row.id}>
+              <span className="provider-page__model-name">{row.name}</span>
+              <span className="provider-page__quiet">
+                {[
+                  row.kind,
+                  row.usedBy.length > 0
+                    ? `Used by ${row.usedBy.join(', ')}`
+                    : 'Not used yet',
+                  row.sizeBytes !== undefined
+                    ? modelSizeWords(row.sizeBytes)
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PageSection>
   );
 }
 
@@ -243,6 +293,8 @@ export function ProviderPage({
   const advancedId = useId();
   const routed = enginesRoutedThrough(engines, provider.id);
   const tag = providerTag(provider, routed);
+  const kind: 'local' | 'proxy' | 'key' =
+    provider.type === 'ollama' ? 'local' : tag === 'Proxy' ? 'proxy' : 'key';
   const health = deriveConnectionHealth(modelHealthInput(provider));
   const route = getPathForView({
     type: 'connections-model-edit',
@@ -364,7 +416,12 @@ export function ProviderPage({
             )}
         </div>
         <aside className="provider-page__aside">
-          <ProviderModels provider={provider} />
+          {kind === 'local' ? (
+            <LocalModels provider={provider} agents={agents} />
+          ) : (
+            <ProviderModels provider={provider} />
+          )}
+          {kind !== 'key' && <ProviderUsage provider={provider} kind={kind} />}
           <ProviderConnectionFacts
             provider={provider}
             keyState={keyState}

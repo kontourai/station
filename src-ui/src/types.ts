@@ -636,6 +636,8 @@ export type NavigationView =
   | { type: 'customize' }
   | { type: 'connections-models' }
   | { type: 'connections-model-edit'; id: string }
+  /** A subscription provider: an engine's sign-in, by the engine's connection id. */
+  | { type: 'connections-subscription'; id: string }
   | { type: 'connections-engines' }
   | {
       type: 'connections-engine-edit';

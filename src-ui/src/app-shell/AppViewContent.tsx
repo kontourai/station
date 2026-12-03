@@ -54,6 +54,11 @@ const ComputersPage = lazy(() =>
     default: module.ComputersPage,
   })),
 );
+const SubscriptionPage = lazy(() =>
+  import('../views/providers/SubscriptionPage').then((module) => ({
+    default: module.SubscriptionPage,
+  })),
+);
 const HomeView = lazy(() =>
   import('../views/HomeView').then((module) => ({
     default: module.HomeView,
@@ -349,6 +354,13 @@ function AppViewContentBody({
           selectedProviderId={currentView.id}
           onNavigate={onNavigate}
         />
+      </CustomizeSectionFrame>
+    );
+  }
+  if (currentView.type === 'connections-subscription') {
+    return (
+      <CustomizeSectionFrame sectionId="providers">
+        <SubscriptionPage engineId={currentView.id} />
       </CustomizeSectionFrame>
     );
   }
