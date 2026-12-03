@@ -1,4 +1,5 @@
 import {
+  type AttentionItem,
   LIVE_NOTIFICATION_STATUSES,
   useAttentionQuery,
   useDismissNotificationMutation,
@@ -29,10 +30,16 @@ import {
 } from '../../utils/attention';
 import { sortNotifications } from '../../utils/notifications';
 import { AttentionHistoryItem } from '../attention/AttentionHistoryItem';
+import {
+  attentionDoneKey,
+  offerAttentionMarkedDone,
+} from '../attention/markAttentionDone';
 import { Button } from '../Button';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
+import { usePendingUndoKeys } from '../undo/undoable-actions';
 import { DecisionError } from './DecisionError';
+import { failedTurnPairs } from './failed-turn-pairs';
 import { useInboxContext } from './inboxContext';
 import { NotificationHistoryItem } from './NotificationHistoryItem';
 import {
@@ -116,6 +123,22 @@ export function NotificationHistory({
   }, [scope]);
 
   const actionMutation = useNotificationActionMutation();
+  // Mark done is the Notifications page's: held behind an Undo, and it takes
+  // the failed run's notification with its row.
+  const failedPairs = useMemo(
+    () => failedTurnPairs(attention?.items ?? [], notifications),
+    [attention?.items, notifications],
+  );
+  const markAttentionDone = (item: AttentionItem) => {
+    const base = apiBase;
+    offerAttentionMarkedDone({
+      item,
+      pairedIds: failedPairs.get(item.id) ?? [],
+      apiBase: base,
+      isCurrent: () => currentScope.current === scope,
+      refresh: () => Promise.all([refetchAttention(), refetchNotifications()]),
+    });
+  };
   // archive#1780: the row the attention projection correctly dropped lands
   // in "Recent activity" below. It is annotated here, never filtered again.
   const answerabilityFor = useNotificationAnswerability();
@@ -167,10 +190,16 @@ export function NotificationHistory({
       item.kind !== 'approval' ||
       dismissals[item.source.notificationId] !== 'saved',
   );
-  const attentionItems = pendingItems.slice(0, SECTION_ROW_LIMIT);
+  // A row marked done whose write still waits behind its Undo reads as gone,
+  // as it does on the Notifications page.
+  const markingDone = usePendingUndoKeys();
+  const listedItems = pendingItems.filter(
+    (item) => !markingDone.has(attentionDoneKey(item.id)),
+  );
+  const attentionItems = listedItems.slice(0, SECTION_ROW_LIMIT);
   const pendingTotal =
     (attention?.pendingCount ?? 0) -
-    (observedPending.length - pendingItems.length);
+    (observedPending.length - listedItems.length);
   const attentionCount = attentionCountLabel({
     narrowed: attentionItems.length !== pendingTotal,
     pendingTotal,
@@ -369,6 +398,7 @@ export function NotificationHistory({
                 onAction={act}
                 onClose={onClose}
                 onDismiss={dismiss}
+                onMarkDone={markAttentionDone}
                 onManagementStart={holdFocus}
                 context={contextFor.forAttention(item)}
                 menuItems={

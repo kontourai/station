@@ -13,7 +13,10 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { undoLatestAction } from '../components/undo/UndoableActionShortcut';
+import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { navigationStore } from '../contexts/NavigationContext';
+import { toastStore } from '../contexts/ToastContext';
 
 const dismiss = vi.fn();
 const action = vi.fn();
@@ -67,6 +70,15 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: listsLoading,
     refetch: refetchAttention,
   }),
+  // Mark done writes through these plain functions once its Undo window ends.
+  acknowledgeAttentionItem: (id: string) => {
+    acknowledge(id);
+    return Promise.resolve();
+  },
+  dismissNotification: (id: string) => {
+    dismiss(id);
+    return Promise.resolve();
+  },
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -1380,4 +1392,93 @@ test('shows the project and agent display identities beside a session failure', 
   expect(screen.getByTestId('attention-cause').textContent).toContain(
     'Command execution failed',
   );
+});
+
+/**
+ * Mark done in the bell is the Notifications page's Mark done: the write waits
+ * behind the notice's Undo, and the failed run's notification goes with its row.
+ */
+describe('NotificationHistory Mark done offers Undo', () => {
+  const stamp = new Date().toISOString();
+  const failure = {
+    id: 'session-failed:thread-boom',
+    kind: 'session-failed' as const,
+    title: 'Upgrade the test runner',
+    createdAt: stamp,
+    updatedAt: stamp,
+    openHref: '/?surface=activity&session=thread-boom',
+    source: { threadId: 'thread-boom' },
+  };
+  const turnFailed: Notification = {
+    id: 'pair',
+    source: 'turn-completion',
+    category: 'turn-failed',
+    title: 'Your agent needs attention',
+    priority: 'high',
+    status: 'delivered',
+    createdAt: stamp,
+    updatedAt: stamp,
+    metadata: { threadId: 'thread-boom' },
+  };
+  const undoNotices = () =>
+    toastStore
+      .getSnapshot()
+      .filter((toast) => toast.id.startsWith('undoable-'));
+
+  beforeEach(() => {
+    toastStore.clear();
+    attention = { pendingCount: 1, items: [failure] };
+    notifications = [turnFailed];
+  });
+  afterEach(() => {
+    resetUndoableActionsForTest();
+    toastStore.clear();
+  });
+
+  test('the row leaves at once, with an Undo notice, and nothing is written yet', () => {
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    expect(screen.queryByText('Upgrade the test runner')).toBeNull();
+    expect(undoNotices()).toHaveLength(1);
+    expect(undoNotices()[0]?.message).toBe('Marked done');
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  test('Undo brings the row back and writes nothing', async () => {
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    act(() => {
+      expect(undoLatestAction()).toBe(true);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByText('Upgrade the test runner')).toBeTruthy();
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  test('when the notice closes, the failed run and its notification are marked done together', async () => {
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    await act(async () => {
+      for (const notice of undoNotices()) toastStore.dismiss(notice.id);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-boom');
+    expect(dismiss).toHaveBeenCalledWith('pair');
+  });
 });
