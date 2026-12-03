@@ -1005,6 +1005,31 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
     expect(screen.getByText('· Australia/Brisbane')).toBeTruthy();
   });
 
+  test('the cron fields hint names the schedule zone, never a fixed UTC', () => {
+    render(
+      <JobFormModal
+        job={{
+          name: 'briefing',
+          provider: 'built-in',
+          schedule: {
+            kind: 'cron' as const,
+            expr: '0 8 * * 1-5',
+            timezone: 'Australia/Brisbane',
+          },
+          prompt: 'Summarize',
+          agent: 'station',
+          enabled: true,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
+
+    expect(screen.getByText('Times are in Australia/Brisbane')).toBeTruthy();
+    expect(screen.queryByText(/UTC/)).toBeNull();
+  });
+
   test.each(['Australia/Brisbane', undefined])(
     'edits calendar wall time in the job zone (%s), regardless of the browser offset',
     (timezone) => {

@@ -47,9 +47,12 @@ function validateCronField(
 export function CronEditor({
   value,
   onChange,
+  timezone,
 }: {
   value: string;
   onChange: (cron: string) => void;
+  /** The schedule's zone: the one place the hour in these fields is read. */
+  timezone: string;
 }) {
   const parts = (value || '* * * * *').split(/\s+/);
   while (parts.length < 5) parts.push('*');
@@ -125,7 +128,7 @@ export function CronEditor({
           </div>
         );
       })()}
-      <span className="cron-editor__tz-note">All times are in UTC</span>
+      <span className="cron-editor__tz-note">Times are in {timezone}</span>
     </div>
   );
 }
@@ -322,19 +325,18 @@ export function CronPreview({ schedule }: { schedule: SchedulerSchedule }) {
       {valid ? (
         data.slice(0, 3).map((d: string, i: number) => (
           <span key={i} className="schedule__cron-time">
-            {/* #1536 R1: ONE convention for instants across the panel — an
-                occurrence is a moment, so it reads in the READER's zone with a
-                short zone label, exactly like the jobs table's "Next Fire"
-                column (`JobDetail.localTime`). The RULE above it stays in the
-                schedule's zone, because a weekday rule is only checkable
-                against the zone it is written in; the two are different kinds
-                of fact and the panel now says which is which. */}
+            {/* One zone for the whole editor: the schedule's. The header, the
+                hint, the rule above and these occurrences all read in it, so a
+                person never has to convert between two zones to check the
+                hour they typed. (An unzoned schedule is UTC, as the scheduler
+                evaluates it.) */}
             {new Date(d).toLocaleString(undefined, {
               weekday: 'short',
               month: 'short',
               day: 'numeric',
               hour: 'numeric',
               minute: '2-digit',
+              timeZone: timezone ?? 'UTC',
               timeZoneName: 'short',
             })}
           </span>
