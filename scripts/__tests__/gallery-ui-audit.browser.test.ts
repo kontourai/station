@@ -209,6 +209,278 @@ describe('hit-target audit fixed controls', { timeout: 60_000 }, () => {
   });
 });
 
+// These fixtures check the audit against Chromium's own hit testing: each one
+// asserts what a press lands on, then what the audit says of the same page, so
+// a rule cannot drift from the browser it models.
+async function audited(body: string) {
+  await render(body);
+  return (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+}
+/** Whether a press at a point of #target's box lands on it; default: its centre. */
+async function pressesTarget(at?: { dx?: number; dy?: number }) {
+  return page.evaluate((offset) => {
+    const target = document.querySelector('#target');
+    if (!target) return false;
+    const box = target.getBoundingClientRect();
+    const x = offset ? box.left + (offset.dx ?? box.width / 2) : box.left + box.width / 2;
+    const y = offset ? box.top + (offset.dy ?? box.height / 2) : box.top + box.height / 2;
+    return document.elementFromPoint(x, y) === target;
+  }, at);
+}
+
+describe('hit-target audit fixed containing blocks', { timeout: 60_000 }, () => {
+  // Fixed at top:300px in a 100px overflow:hidden box. Where the box is the
+  // fixed control's containing block it clips it away; where it is not, the
+  // control sits in the viewport, clear of the box.
+  const held = (rule: string) =>
+    `<div style="height:100px;overflow:hidden;${rule}"><button id="target" aria-label="Held" style="position:fixed;left:0;top:300px;width:60px;height:60px">Held</button></div>`;
+
+  it.each([
+    ['transform', 'transform:translateZ(0)'],
+    ['translate', 'translate:1px'],
+    ['rotate', 'rotate:1deg'],
+    ['scale', 'scale:1.1'],
+    ['perspective', 'perspective:100px'],
+    ['filter', 'filter:blur(0px)'],
+    ['backdrop-filter', 'backdrop-filter:blur(1px)'],
+    ['contain: paint', 'contain:paint'],
+    ['contain: layout', 'contain:layout'],
+    ['contain: strict', 'contain:strict'],
+    ['contain: content', 'contain:content'],
+    ['content-visibility: auto', 'content-visibility:auto'],
+    ['will-change: transform', 'will-change:transform'],
+    ['will-change: translate', 'will-change:translate'],
+    ['will-change: rotate', 'will-change:rotate'],
+    ['will-change: scale', 'will-change:scale'],
+    ['will-change: perspective', 'will-change:perspective'],
+    ['will-change: filter', 'will-change:filter'],
+    ['will-change: backdrop-filter', 'will-change:backdrop-filter'],
+    ['will-change: contain', 'will-change:contain'],
+    ['a will-change list that names one', 'will-change:opacity, translate'],
+  ])(
+    '%s holds the fixed control: Chromium clips it and the audit reports it',
+    async (_hint, rule) => {
+      const audit = await audited(held(rule));
+      expect(await pressesTarget()).toBe(false);
+      expect(audit.unreachable).toEqual(['Held']);
+    },
+  );
+
+  it.each([
+    ['will-change: content-visibility', 'will-change:content-visibility'],
+    ['a will-change list that names none', 'will-change:opacity, scroll-position'],
+    ['container-type: inline-size', 'container-type:inline-size'],
+    ['contain: size style', 'contain:size style'],
+  ])(
+    '%s does not: Chromium keeps the fixed control pressable and the audit clears it',
+    async (_hint, rule) => {
+      const audit = await audited(held(rule));
+      expect(await pressesTarget()).toBe(true);
+      expect(audit.unreachable).toEqual([]);
+    },
+  );
+
+  it('a clip above the containing block still clips the fixed control', async () => {
+    // The transformed box holds it; the 100px clip around that box cuts it too.
+    const audit = await audited(
+      `<div style="height:100px;overflow:hidden"><div style="height:400px;content-visibility:auto"><button id="target" aria-label="Held" style="position:fixed;left:0;top:300px;width:60px;height:60px">Held</button></div></div>`,
+    );
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual(['Held']);
+  });
+});
+
+describe('hit-target audit viewport-fixed controls', { timeout: 60_000 }, () => {
+  const fixedButton = (css: string, name = 'Off') =>
+    `<button id="target" aria-label="${name}" style="position:fixed;display:block;box-sizing:border-box;width:60px;height:60px;${css}">${name}</button>`;
+
+  it('a fixed control wholly below the viewport is unreachable, whatever clips it sits in', async () => {
+    const audit = await audited(
+      `<div style="height:100px;overflow:hidden">${fixedButton('left:8px;top:900px')}</div>`,
+    );
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual(['Off']);
+  });
+
+  it('a control in a fixed bar wholly below the viewport is unreachable', async () => {
+    const audit = await audited(
+      `<div style="position:fixed;left:0;top:900px;width:100px;height:60px"><button id="target" aria-label="Off" style="display:block;width:60px;height:60px">Off</button></div>`,
+    );
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual(['Off']);
+  });
+
+  it('a fixed control partly below the viewport is measured by its visible part', async () => {
+    const audit = await audited(
+      `<div style="height:100px;overflow:hidden">${fixedButton('left:8px;top:820px')}</div>`,
+    );
+    // 24px of 60px is on screen: pressable there, not at its centre.
+    expect(await pressesTarget({ dy: 10 })).toBe(true);
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual(['Off 60x24']);
+  });
+
+  it('a control in a fixed bar partly past the right edge is measured by its visible part', async () => {
+    const audit = await audited(
+      `<div style="position:fixed;left:370px;top:300px;width:100px;height:60px"><button id="target" aria-label="Off" style="display:block;width:60px;height:60px">Off</button></div>`,
+    );
+    // 20px of 60px is on screen (viewport 390px): pressable there, not at its centre.
+    expect(await pressesTarget({ dx: 10 })).toBe(true);
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual(['Off 20x60']);
+  });
+
+  // The shell's skip link: a 122x36 button parked off-canvas until focused
+  // (`position: fixed; left: -9999px`). Its box is under 44px, so any rule that
+  // measures it as a target instead of recognising it as parked fails every
+  // mobile screen. `parkedAt` puts it where each case hides it.
+  const skipLink = (position: string, parkedAt: string, wrapped: boolean) => {
+    const link = `<button id="target" aria-label="Skip to content" style="position:${position};${parkedAt};padding:8px 14px;border:1px solid #888;font-size:14px">Skip to content</button>`;
+    return wrapped ? `<div style="height:100px;overflow:hidden">${link}</div>` : link;
+  };
+
+  it.each(
+    ['fixed', 'absolute'].flatMap((position) =>
+      ['left:-9999px;top:8px', 'left:8px;top:-9999px', 'left:8px;top:-60px'].flatMap(
+        (parkedAt) =>
+          [false, true].map(
+            (wrapped) => [position, parkedAt, wrapped] as const,
+          ),
+      ),
+    ),
+  )(
+    'a %s skip link parked at %s (inside a clip: %s) is not a target and is not a finding',
+    async (position, parkedAt, wrapped) => {
+      const audit = await audited(skipLink(position, parkedAt, wrapped));
+      expect(await pressesTarget()).toBe(false);
+      expect(audit.small).toEqual([]);
+      expect(audit.overlaps).toEqual([]);
+      expect(audit.unreachableTargets.every((t) => t.offCanvas)).toBe(true);
+      const { findings } = await auditGalleryScreen(page, 'fixture');
+      expect(
+        findings.filter((f) => f.identity.startsWith('hit-target')),
+      ).toEqual([]);
+    },
+  );
+
+  it('a fixed skip link focused into view is a target again, and is measured', async () => {
+    const audit = await audited(
+      `<button id="target" aria-label="Skip to content" style="position:fixed;left:8px;top:8px;padding:8px 14px;border:1px solid #888;font-size:14px">Skip to content</button>`,
+    );
+    expect(await pressesTarget()).toBe(true);
+    expect(audit.small.map((s) => s.split(' ')[0])).toEqual(['Skip']);
+  });
+
+  it('a control parked wholly below the viewport is still reported, not treated as parked', async () => {
+    const audit = await audited(skipLink('fixed', 'left:8px;top:9999px', false));
+    expect(audit.unreachableTargets.map((t) => t.offCanvas)).toEqual([false]);
+  });
+
+  it('a fixed control clear of the viewport edges is not bounded', async () => {
+    const audit = await audited(
+      `<div style="height:100px;overflow:hidden">${fixedButton('left:8px;top:300px', 'In')}</div>`,
+    );
+    expect(await pressesTarget()).toBe(true);
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual([]);
+  });
+
+  it('a control scrolled out of a fixed sheet keeps its scroll reach, cut by the viewport', async () => {
+    const audit = await audited(
+      `<div style="position:fixed;left:0;top:400px;width:300px;height:600px;overflow:auto"><div style="height:1000px"></div>${control('Scrolled')}</div>`,
+    );
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual([]);
+  });
+
+  it('a scroller in a fixed sheet wholly below the viewport leaves its control unreachable', async () => {
+    const audit = await audited(
+      `<div style="position:fixed;left:0;top:900px;width:300px;height:600px;overflow:auto"><div style="height:1000px"></div>${control('Scrolled')}</div>`,
+    );
+    expect(audit.unreachable).toEqual(['Scrolled']);
+  });
+
+  it('a control in normal flow below the viewport is reachable by scrolling', async () => {
+    const audit = await audited(
+      `<div style="height:2000px"></div><button id="target" aria-label="Flow" style="display:block;width:60px;height:60px">Flow</button>`,
+    );
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual([]);
+  });
+
+  it('a fixed control held by a tall containing block is not bounded by the viewport', async () => {
+    // Its containing block is the transformed box, which scrolls with the page.
+    const audit = await audited(
+      `<div style="height:1500px;transform:translateZ(0)">${fixedButton('left:8px;top:900px')}</div>`,
+    );
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual([]);
+  });
+});
+
+describe('hit-target audit overflow clip edges', { timeout: 60_000 }, () => {
+  // A 120px box at (100,200) whose absolutely positioned button hangs 52px
+  // above (or left of) its padding edge, leaving 8px of the button inside.
+  const hung = (css: string, edge: 'top' | 'left' = 'top', by = -52) =>
+    `<div id="clip" style="position:absolute;left:100px;top:200px;width:120px;height:120px;${css}"><button id="target" aria-label="Target" style="position:absolute;display:block;box-sizing:border-box;width:60px;height:60px;${edge === 'top' ? `left:10px;top:${by}px` : `top:10px;left:${by}px`}">Target</button></div>`;
+
+  it('a two-axis clip reaches out to its margin: the 62px margin exposes the whole control', async () => {
+    const audit = await audited(hung('overflow:clip;overflow-clip-margin:62px'));
+    expect(await pressesTarget()).toBe(true);
+    expect(audit.small).toEqual([]);
+    expect(audit.unreachable).toEqual([]);
+  });
+
+  it.each([
+    ['y clip, x visible', 'overflow-x:visible;overflow-y:clip', 'top', 'Target 60x8'],
+    ['y clip, x auto', 'overflow-x:auto;overflow-y:clip', 'top', 'Target 60x8'],
+    ['x clip, y visible', 'overflow-x:clip;overflow-y:visible', 'left', 'Target 8x60'],
+    ['x clip, y auto', 'overflow-x:clip;overflow-y:auto', 'left', 'Target 8x60'],
+  ] as const)(
+    'a one-axis clip (%s) ignores its margin: Chromium clips at the edge and the audit measures the sliver',
+    async (_name, overflow, edge, small) => {
+      const audit = await audited(
+        hung(`${overflow};overflow-clip-margin:62px`, edge),
+      );
+      expect(await pressesTarget()).toBe(false);
+      expect(
+        await pressesTarget(edge === 'top' ? { dy: 56 } : { dx: 56 }),
+      ).toBe(true);
+      expect(audit.small).toEqual([small]);
+    },
+  );
+
+  it.each([
+    ['the default (padding) box', 'border:30px solid;overflow:clip;overflow-clip-margin:20px', 'Target 60x28'],
+    ['an explicit padding-box', 'border:30px solid;overflow:clip;overflow-clip-margin:padding-box 20px', 'Target 60x28'],
+    ['content-box past padding', 'padding:40px;overflow:clip;overflow-clip-margin:content-box 45px', 'Target 60x13'],
+  ])(
+    'a two-axis clip measures its margin from %s, so the hidden area is not credited',
+    async (_name, css, small) => {
+      const audit = await audited(hung(css));
+      // Chromium hides the button's centre; only the strip at its edge is live.
+      expect(await pressesTarget()).toBe(false);
+      expect(audit.small).toEqual([small]);
+    },
+  );
+
+  it('a two-axis clip measures from its border box when asked to, and credits what that exposes', async () => {
+    const audit = await audited(
+      hung('border:30px solid;overflow:clip;overflow-clip-margin:border-box 20px', 'top', -48),
+    );
+    expect(await pressesTarget()).toBe(true);
+    expect(audit.small).toEqual([]);
+  });
+
+  it('a margin that exposes none of the control leaves it unreachable', async () => {
+    const audit = await audited(hung('overflow:clip;overflow-clip-margin:44px', 'top', -106));
+    expect(await pressesTarget()).toBe(false);
+    expect(audit.unreachable).toEqual(['Target']);
+  });
+});
+
 describe('gallery finding identities', { timeout: 60_000 }, () => {
   it('reports a control partly covered by collapsed dock chrome, but not one clear of it', async () => {
     await render(

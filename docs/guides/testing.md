@@ -1945,11 +1945,23 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
-  on screen (a `position: fixed` control is cut only by an ancestor that is
-  its containing block, one with a transform, filter, perspective, `contain`
-  or `will-change` of those, and an `overflow: clip` box reaches out to its
-  `overflow-clip-margin` length; the audit's header comment lists what is not
-  modelled), overlapping targets that both centres can confirm (a pair with
+  on screen. A `position: fixed` control escapes the clips of the ancestors
+  above it, up to the nearest ancestor that is its containing block: one with
+  a `transform`, `translate`, `rotate`, `scale`, `perspective`, `filter` or
+  `backdrop-filter`, an active `content-visibility: auto`, `contain` with
+  paint, layout, strict or content, or a `will-change` naming one of those
+  (whole comma-separated tokens). That ancestor clips it, and so do the
+  clips above that ancestor. With no containing-block ancestor the viewport
+  bounds it, so a fixed control partly or wholly off-screen is reported;
+  a control parked beside the viewport or above the page's top (the skip
+  link) is off-canvas and exempt, and a control in normal flow scrolls into
+  view. An `overflow: clip` box reaches out to its `overflow-clip-margin`
+  only when both axes clip, from its padding box unless the margin names
+  another box; a one-axis clip ignores the margin. The audit's header
+  comment lists what is not modelled. Each rule has a fixture checked against
+  Chromium's own hit testing in
+  `scripts/__tests__/gallery-ui-audit.browser.test.ts`.
+  Overlapping targets that both centres can confirm (a pair with
   a pinned control, in a fixed or sticky layer, counts unless a covering
   sheet is on top: `aria-modal`, a modal `<dialog>`, or the expanded chat
   dock. Content behind, or partly under, a covering sheet, including the
