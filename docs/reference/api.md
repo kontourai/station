@@ -6970,8 +6970,12 @@ the host scan again by asking. A caller that has just changed what discovery
 would find (an installer ran) asks `POST /acp/registry/recheck`, which runs
 under `orchestration:operate`, reads the `PATH` again on every call (the ten-second
 minimum between captures does not apply to it), and reports what its own look saw.
-The look's two-second budget also ends its Ollama request and AWS credential check,
-so a later look never starts one beside a running one.
+The look's two-second budget also ends its Ollama request, so a later look never
+starts one beside a running one. A check that arrives while another runs waits for
+it and then reads the `PATH` and looks for itself, so it is never answered from an
+earlier check's sample. When the `PATH` cannot be read again (the read fails or comes
+back empty) the reply carries `detection: { status: 'unobserved', reason: 'failed' }`
+rather than a look taken against the `PATH` Station held before the install.
 
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries

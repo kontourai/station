@@ -1080,7 +1080,7 @@ Station for that re-read; without it, the card says so and shows what Station
 last found. After the re-read, Check again uses what that one look saw, which the
 re-check itself reports, not the status Station kept for up to a minute, so an
 engine installed a moment ago is not reported missing from before the install.
-When no look could be made (it ran out of time, failed, was already running, or
+When no look could be made (it ran out of time, failed, could not read the path again, was already running, or
 the host is older and reports none), the card says Station couldn’t check this
 install and offers Try again; it never says the engine was not found. The standard install hint offers a copyable command.
 

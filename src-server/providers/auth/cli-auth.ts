@@ -233,7 +233,7 @@ export function recaptureLoginShellPath(
 export function recaptureLoginShellPath(
   now?: number,
   options: { fresh?: boolean } = {},
-): Promise<boolean | undefined> {
+): Promise<unknown> {
   if (options.fresh) return recaptureFreshPath(now);
   if (isLoginPathResolveDisabled()) return Promise.resolve();
   if (isWindows()) return recaptureWindowsPersistedPath(now);

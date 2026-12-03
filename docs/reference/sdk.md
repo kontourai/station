@@ -6460,7 +6460,7 @@ detection? }`. `detection` is what the host's one look for engines saw during
 the re-check: `{ status: 'observed', observedAt, engines }` lists only the
 engines whose lookup completed in a look that began after the re-check, and
 `{ status: 'unobserved', reason }` (`timed_out`, `failed` or `earlier_scan`)
-says no look could be made. A host that does not report a look sends no
+says no look could be made (`failed` includes a `PATH` that could not be read again). A host that does not report a look sends no
 `detection`; treat that as unobserved. `useApplyEngineObservation(apiBase)`
 returns a function that puts observed engines in the cache
 `useSystemStatusForApiBaseQuery` reads, replacing each engine's row and leaving
