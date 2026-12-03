@@ -1127,19 +1127,23 @@ export function AgentConnectionView({
                     ? 'Saving…'
                     : 'Save'}
                 </button>
-                <button
-                  type="button"
-                  className="editor-btn"
-                  onClick={() =>
-                    testMutation.mutate({
-                      id: engineConnectionId(form.id),
-                      confirmed: true,
-                    })
-                  }
-                  disabled={testMutation.isPending || dirty}
-                >
-                  {testMutation.isPending ? 'Checking…' : 'Check connection'}
-                </button>
+                {/* An engine that is off is checked only by the sign-in panel's
+                    Check again: a connection check would start it. */}
+                {engineOn && (
+                  <button
+                    type="button"
+                    className="editor-btn"
+                    onClick={() =>
+                      testMutation.mutate({
+                        id: engineConnectionId(form.id),
+                        confirmed: true,
+                      })
+                    }
+                    disabled={testMutation.isPending || dirty}
+                  >
+                    {testMutation.isPending ? 'Checking…' : 'Check connection'}
+                  </button>
+                )}
               </div>
               {/*
                * This used to print "Healthy · <status>" from a boolean the
@@ -1149,10 +1153,12 @@ export function AgentConnectionView({
                * region; they update from the refetch. All this needs to say is
                * that the refetch happened.
                */}
-              <p className="editor-help">
-                Sends one short message (uses a little model allowance). Save
-                changes first.
-              </p>
+              {engineOn && (
+                <p className="editor-help">
+                  Sends one short message (uses a little model allowance). Save
+                  changes first.
+                </p>
+              )}
               {testMutation.data &&
                 testMutation.data.smoke.testedAt ===
                   form.readinessEvidence?.smoke.testedAt && (

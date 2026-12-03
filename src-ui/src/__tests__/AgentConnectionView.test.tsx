@@ -1644,6 +1644,48 @@ describe('AgentConnectionView', () => {
       );
     }
 
+    test.each([
+      {
+        state: 'off',
+        engine: { enabled: false, status: 'disabled' },
+        shows: ['Check again'],
+        hides: ['Retry check', 'Check connection'],
+      },
+      {
+        state: 'ready',
+        engine: {
+          enabled: true,
+          status: 'ready',
+          setup: { state: 'ready', detected: true, configured: true },
+        },
+        shows: ['Check again', 'Check connection'],
+        hides: ['Retry check'],
+      },
+      {
+        state: 'failing',
+        engine: { enabled: true, status: 'degraded' },
+        shows: ['Retry check'],
+        hides: ['Check again'],
+      },
+    ])(
+      'an $state engine offers one check, not two: $shows',
+      async ({ engine, shows, hides }) => {
+        acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+        connectionQueryData = { ...failing(), ...engine };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="opencode"
+            onNavigate={vi.fn()}
+          />,
+        );
+        await screen.findByRole('button', { name: shows[0] });
+        for (const name of shows)
+          expect(screen.getByRole('button', { name })).toBeTruthy();
+        for (const name of hides)
+          expect(screen.queryByRole('button', { name })).toBeNull();
+      },
+    );
+
     test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
       await open();
       const line = await screen.findByText(/didn't list its sign-in options/);
