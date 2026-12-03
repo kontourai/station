@@ -1,3 +1,4 @@
+import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { expect, type Page, test } from '@playwright/test';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
@@ -41,6 +42,7 @@ interface ModelConnection {
   status: string;
   prerequisites: unknown[];
   lastCheckedAt: string | null;
+  readinessEvidence?: ConnectionReadinessEvidence;
 }
 
 /**
@@ -295,6 +297,28 @@ async function seedRoutes(
       // The seeded connection fails its test; a provider added in the journey
       // answers its repeat check.
       const seeded = testMatch[1] === 'oa-compat-1';
+      const tested = state.models.find((model) => model.id === testMatch[1]);
+      if (seeded && tested) {
+        // The check records what it saw, as the Station does: the page reads
+        // the saved record, so a refusal only shows once the record carries it.
+        const checkedAt = new Date().toISOString();
+        tested.lastCheckedAt = checkedAt;
+        tested.status = 'missing_prerequisites';
+        tested.readinessEvidence = {
+          evidenceVersion: 1,
+          level: 'discovered',
+          observedAt: checkedAt,
+          freshness: 'fresh',
+          summary: MODEL_TEST_FAILURE_REASON,
+          check: {
+            status: 'failed',
+            checkedAt,
+            reason: MODEL_TEST_FAILURE_REASON,
+            source: 'explicit-test',
+          },
+          smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        };
+      }
       await route.fulfill(
         json({
           success: true,
@@ -493,7 +517,7 @@ test.describe('Customize page', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/customize');
   });
 
-  test("the Add-provider catalogue checks a custom endpoint before saving it, and testing an existing model connection renders the server's own failure sentence", async ({
+  test("the Add-provider catalogue checks a custom endpoint before saving it, and re-checking an existing model connection renders the server's own failure sentence", async ({
     page,
   }) => {
     const stub: ModelConnection = {
@@ -537,22 +561,31 @@ test.describe('Customize page', () => {
 
     await page.goto('/customize/providers');
 
-    // Drive the real Test affordance against the seeded connection.
+    // Drive the provider's own re-check against the seeded connection. The
+    // check records its refusal on the saved record, which the page then reads:
+    // the provider's own words sit folded under Technical detail.
     await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
-    const testButton = page.getByRole('button', {
-      name: 'Test connection',
+    const retryCheck = page.getByRole('button', {
+      name: 'Retry check',
       exact: true,
     });
-    await expect(testButton).toBeVisible();
-    await testButton.click();
+    await expect(retryCheck).toBeVisible();
+    const rechecked = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          '/api/connections/oa-compat-1/test' &&
+        response.request().method() === 'POST',
+    );
+    await retryCheck.click();
+    await rechecked;
 
     // Assertion is on rendered UI text, not on the mocked response object.
-    await expect(
-      page.getByText('Connection failed', { exact: false }),
-    ).toBeVisible();
-    await expect(page.getByText(MODEL_TEST_FAILURE_REASON)).toBeVisible();
+    await page.getByRole('button', { name: /^Technical detail/ }).click();
+    await expect(page.locator('.provider-page__raw')).toContainText(
+      MODEL_TEST_FAILURE_REASON,
+    );
   });
 
   test('a built-in tool server shows a Built in tag with no Delete; a user tool server keeps Delete', async ({
@@ -794,7 +827,7 @@ test.describe('Customize items at 390x844', () => {
     }
   });
 
-  test('the Add-provider catalogue opens and testing an existing model connection shows the server failure sentence at 390 too', async ({
+  test('the Add-provider catalogue opens and re-checking an existing model connection shows the server failure sentence at 390 too', async ({
     page,
   }) => {
     const stub: ModelConnection = {
@@ -823,14 +856,24 @@ test.describe('Customize items at 390x844', () => {
     await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
-    const testButton = page.getByRole('button', {
-      name: 'Test connection',
+    const retryCheck = page.getByRole('button', {
+      name: 'Retry check',
       exact: true,
     });
-    await expect(testButton).toBeVisible();
-    await testButton.click();
+    await expect(retryCheck).toBeVisible();
+    const rechecked = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          '/api/connections/oa-compat-1/test' &&
+        response.request().method() === 'POST',
+    );
+    await retryCheck.click();
+    await rechecked;
 
-    await expect(page.getByText(MODEL_TEST_FAILURE_REASON)).toBeVisible();
+    await page.getByRole('button', { name: /^Technical detail/ }).click();
+    await expect(page.locator('.provider-page__raw')).toContainText(
+      MODEL_TEST_FAILURE_REASON,
+    );
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -906,14 +906,17 @@ test.describe('Connections CRUD', () => {
 
     const dock = page.locator('#chat-dock');
     await expect(dock).toBeVisible();
-    const ollama = page
+    // The fixture already holds an Ollama connection, and the catalogue sends
+    // an added service to its own page. A proxy is never "added" (each address
+    // is its own), so its row always opens the new-provider form.
+    const proxy = page
       .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Ollama', exact: true });
-    await expect(ollama).toBeVisible();
-    await ollama.scrollIntoViewIfNeeded();
+      .getByRole('button', { name: 'Proxy or gateway', exact: true });
+    await expect(proxy).toBeVisible();
+    await proxy.scrollIntoViewIfNeeded();
 
     // The row's centre must hit the row, not the dock that sits over the page.
-    const geometry = await ollama.evaluate((button) => {
+    const geometry = await proxy.evaluate((button) => {
       const row = button.closest('.page-row') ?? button;
       const box = row.getBoundingClientRect();
       const hit = document.elementFromPoint(
@@ -946,10 +949,13 @@ test.describe('Connections CRUD', () => {
       geometry.innerWidth,
     );
 
-    await ollama.click();
-    await expect(page.getByLabel('Address')).toHaveValue(
-      'http://localhost:11434',
-    );
+    await proxy.click();
+    // The new-provider form: an empty address to fill, and the check beside it.
+    await expect(page.getByLabel('Address')).toHaveValue('');
+    await expect(
+      page.getByRole('button', { name: 'Check and add' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/customize\/providers\/new/);
   });
 
   test('returns mobile Connections focus across browser closes without carrying it into a direct detail', async ({
@@ -1461,24 +1467,28 @@ test.describe('Connections CRUD', () => {
         }),
       );
     });
+    // Not Ollama: the fixture already holds one, and its row opens that
+    // provider's page. A proxy is never "added", so its row opens the form.
     await page
       .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Ollama', exact: true })
+      .getByRole('button', { name: 'Proxy or gateway', exact: true })
       .click();
+    await page.getByLabel('Address').fill('http://localhost:8317/v1');
+    await page.getByLabel('API key').fill('placeholder-key-not-real');
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     const nameField = page.getByRole('textbox', { name: 'Name' });
-    await expect(nameField).toHaveValue('Ollama');
-    await nameField.fill('Team Ollama');
+    await expect(nameField).toHaveValue('Proxy');
+    await nameField.fill('Team Proxy');
     await page
       .getByRole('button', { name: 'Check and add', exact: true })
       .click();
-    await expect(page.getByText(/Connected\. Team Ollama/)).toBeVisible();
+    await expect(page.getByText(/Connected\. Team Proxy/)).toBeVisible();
     await page.getByRole('button', { name: 'Open provider page' }).click();
 
     // The save settles: the route moves to the persisted id and the page names it.
     await expect(page).toHaveURL(/\/customize\/providers\/[0-9a-f-]{36}$/);
     await expect(
-      page.getByRole('heading', { name: /Team Ollama/ }).first(),
+      page.getByRole('heading', { name: /Team Proxy/ }).first(),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(

@@ -123,6 +123,136 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
     );
   });
 
+  test('the last thing on the catalogue, the custom endpoint button, is clear of the dock and takes the tap', async ({
+    page,
+  }) => {
+    await openProviderPickerOnAPhone(page);
+
+    const custom = page.getByRole('button', {
+      name: 'Add a custom endpoint',
+      exact: true,
+    });
+    await custom.scrollIntoViewIfNeeded();
+    const measurement = await custom.evaluate((button) => {
+      const dock = document.querySelector('.chat-dock');
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return {
+        dockTop: dock?.getBoundingClientRect().top ?? Infinity,
+        bottom: rect.bottom,
+        height: rect.height,
+        ownsHit: Boolean(hit && button.contains(hit)),
+      };
+    });
+
+    expect(measurement.ownsHit, JSON.stringify(measurement)).toBe(true);
+    expect(measurement.bottom, JSON.stringify(measurement)).toBeLessThanOrEqual(
+      measurement.dockTop + 1,
+    );
+  });
+
+  test('the action bar of the verified step sits on the dock, not above it', async ({
+    page,
+  }) => {
+    const saved = {
+      id: 'dock-fixture',
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'Z.AI Coding Plan',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: 'https://api.z.ai/api/coding/paas/v4' },
+      status: 'ready',
+      prerequisites: [],
+      lastCheckedAt: null,
+    };
+    const answer = (data: unknown) => ({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data }),
+    });
+    // The check, the save and the repeat check are the fixture's; every other
+    // read is the real Station's.
+    await page.route('**/api/connections/check', (route) =>
+      route.fulfill(
+        answer({
+          status: 'passed',
+          checkedAt: new Date().toISOString(),
+          models: [
+            { id: 'glm-5.3', name: 'GLM 5.3' },
+            { id: 'glm-5.3-air', name: 'GLM 5.3 Air' },
+          ],
+          modelCount: 2,
+          testMessage: 'not-sent',
+        }),
+      ),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/connections',
+      (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ ...answer(saved), status: 201 })
+          : route.fallback(),
+    );
+    await page.route('**/api/connections/dock-fixture/test', (route) =>
+      route.fulfill(answer({ healthy: true, status: 'ready' })),
+    );
+    await openProviderPickerOnAPhone(page);
+    await page.getByRole('button', { name: 'Z.AI Coding Plan' }).click();
+    await page.getByLabel('Plan key').fill('placeholder-key-not-real');
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(page.getByText(/Connected\. Z\.AI Coding Plan/)).toBeVisible();
+
+    const measurement = await page.evaluate(() => {
+      const bar = document.querySelector('.add-provider__actions');
+      const dock = document.querySelector('.chat-dock');
+      if (!bar || !dock) return null;
+      // The ancestor that scrolls, scrolled to the top so the bar is stuck to
+      // the bottom of the scrollport rather than resting in the page's flow.
+      let scroller: Element | null = bar.parentElement;
+      while (scroller && scroller !== document.body) {
+        if (scroller.scrollHeight > scroller.clientHeight + 1) break;
+        scroller = scroller.parentElement;
+      }
+      const overflows = Boolean(scroller && scroller !== document.body);
+      if (scroller && overflows) scroller.scrollTop = 0;
+      return new Promise<{
+        overflows: boolean;
+        barBottom: number;
+        dockTop: number;
+        scrollerBottom: number;
+      }>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve({
+            overflows,
+            barBottom: bar.getBoundingClientRect().bottom,
+            dockTop: dock.getBoundingClientRect().top,
+            scrollerBottom:
+              scroller?.getBoundingClientRect().bottom ?? Number.NaN,
+          });
+        });
+      });
+    });
+
+    expect(
+      measurement,
+      'the verified step must render its actions',
+    ).not.toBeNull();
+    const found = measurement as NonNullable<typeof measurement>;
+    // The premise: the step is taller than the screen, so the bar is stuck.
+    expect(found.overflows, JSON.stringify(found)).toBe(true);
+    if (!found.overflows) return;
+    // The shell already ends the scrollport at a collapsed dock, so the bar
+    // sits on the dock: its bottom edge is within a pixel of the dock's top.
+    expect(
+      Math.abs(found.barBottom - found.dockTop),
+      JSON.stringify(found),
+    ).toBeLessThanOrEqual(1);
+  });
+
   test('the shell reserves the dock it renders, insets and all', async ({
     page,
   }) => {
