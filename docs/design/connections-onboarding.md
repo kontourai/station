@@ -599,7 +599,9 @@ stayed on its first step after a partial failure, and "Continue without them"
 closed it. Home writes nothing on render. **Add** is the one explicit act: it
 connects the detected engine and creates its Agent through the same find-or-create
 route as the New Chat picker's per-row Enable, so a second device or a second
-choice adds no duplicate.
+choice adds no duplicate. For Claude Code or Codex found on the computer with
+no connection yet, **Add** opens the engine page's own Add flow, which turns the
+engine on and goes on to its sign-in; Home writes nothing there either.
 
 **Signing in keeps the message.** **Sign in** on a Claude Code or Codex row opens a
 sheet that starts the engine's own login for its default account (the

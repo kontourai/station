@@ -820,7 +820,8 @@ engine says you are signed in. The sheet also gives the engine's own command
 (`claude auth login`, `codex login`) to run in a terminal on that computer;
 Station checks again on its own. For another engine Station can sign in itself,
 the button opens that engine's sign-in sheet. **Add** appears for one Station
-found but has not connected. Claude Code and Codex also show the share of the
+found but has not connected (for Claude Code or Codex it opens the Add page for
+that engine, which goes on to its sign-in). Claude Code and Codex also show the share of the
 week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
 in. Nothing found is changed until you choose its step.
