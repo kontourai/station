@@ -93,8 +93,10 @@ Connections is no longer a destination (first-release slice 1.2). Its parts
 are items on the **Customize** page (`/customize`): **Engines** and
 **Providers** under "What they run on", **Tools** and **Knowledge** under "What
 they can reach", beside **Agents** and **Skills** under "Your agents". Its old
-addresses open the matching item. **Computers** is not a Customize item: it
-keeps `/connections/computers` until the Station page replaces it. "Connection"
+addresses open the matching item. **Computers** is not a Customize item and no
+longer has an entry: its address, `/connections/computers`, still opens for the
+relay invites that name it, and devices, people and other Stations are on the
+**Station** page (`/station`). "Connection"
 stays the word for a configured model service, engine or tool server.
 
 Within Customize, **Providers** and **Engines** cover model and agent setup.
