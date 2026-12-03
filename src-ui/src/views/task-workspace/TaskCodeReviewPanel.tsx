@@ -11,7 +11,7 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge, Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input, Select } from '@kontourai/ui/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -22,6 +22,7 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { errorText } from '../../utils/errorText';
 import './TaskCodeReviewPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const freshnessLabels = {
   'same-revision': 'Same committed revision',
@@ -508,8 +509,7 @@ function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
                 <li key={finding.findingId}>
                   <strong>{finding.summary}</strong>
                   <p>
-                    <Badge
-                      value={finding.severity}
+                    <StatusChip
                       tone={
                         finding.severity === 'critical' ||
                         finding.severity === 'high'
@@ -518,7 +518,9 @@ function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
                             ? 'caution'
                             : 'neutral'
                       }
-                    />{' '}
+                    >
+                      {finding.severity}
+                    </StatusChip>{' '}
                     <code>
                       {finding.location.file}:{finding.location.line}
                     </code>

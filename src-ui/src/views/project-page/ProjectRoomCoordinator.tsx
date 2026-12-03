@@ -12,13 +12,14 @@ import {
   useStartProjectRoomCoordinatorTasks,
 } from '@kontourai/station-sdk/project-room-coordinator';
 import type { ApiRequestScope } from '@kontourai/station-sdk/project-rooms';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './ProjectRoomCoordinator.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** What the coordinator's card and bar need from the room on screen. */
 export interface RoomCoordinatorPorts {
@@ -99,7 +100,7 @@ function CoordinatorTaskRow({
         )}
       </div>
       <div className="room-coordinator-card__side">
-        <Badge tone={state.tone} value={state.word} />
+        <StatusChip tone={state.tone}>{state.word}</StatusChip>
         {task.state === 'proposed' && canStart && (
           <Button
             size="sm"

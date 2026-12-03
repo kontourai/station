@@ -1,60 +1,71 @@
-/* The status pill: a dot and a soft fill in the tone, the text in its ink. */
+/* The state chip: one pill for every state a screen says in a word or two.
+   A dot, a soft fill in the tone and the text in the tone's ink, all read from
+   the Station roles (--st-*), so a colour theme or mode recolours it with the
+   rest of the app and each ink-on-soft pair holds 4.5:1 (color-theme-contrast
+   rates every theme). The `status-pill` class names stay the markup contract
+   the screens built on this recipe already style and test against. */
 .status-pill {
-  /* Each tone's text ink is pulled toward the text colour so the pair holds
-     4.5:1 on its own soft fill in both themes. Defined here, once. */
-  --k-positive-text: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
-  --k-caution-text: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
-  --k-negative-text: color-mix(in srgb, var(--k-negative) 45%, var(--k-text));
-  --k-neutral-text: var(--k-text-muted);
-  /* Formed as the kit forms its other soft tones, so the pill is visible on a
-     panel in both themes. */
-  --k-neutral-soft: color-mix(in oklab, var(--k-neutral) 14%, transparent);
-
   display: inline-flex;
   align-items: center;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
+  height: var(--st-chip-h);
   padding: 0 var(--k-space-2);
-  border-radius: var(--k-radius-pill, 999px);
-  font-size: var(--k-text-sm);
-  font-weight: 500;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-neutral-soft);
+  color: var(--st-neutral-ink);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-medium);
+  line-height: 1;
   white-space: nowrap;
 }
 
 .status-pill__dot {
   flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
+  background: var(--st-neutral);
 }
 
 .status-pill--positive {
-  background: var(--k-positive-soft);
-  color: var(--k-positive-text);
+  background: var(--st-success-soft);
+  color: var(--st-success-ink);
 }
 .status-pill--positive .status-pill__dot {
-  background: var(--k-positive);
+  background: var(--st-success);
 }
 
 .status-pill--caution {
-  background: var(--k-caution-soft);
-  color: var(--k-caution-text);
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
 }
 .status-pill--caution .status-pill__dot {
-  background: var(--k-caution);
-}
-
-.status-pill--neutral {
-  background: var(--k-neutral-soft);
-  color: var(--k-neutral-text);
-}
-.status-pill--neutral .status-pill__dot {
-  background: var(--k-neutral);
+  background: var(--st-warning);
 }
 
 .status-pill--negative {
-  background: var(--k-negative-soft);
-  color: var(--k-negative-text);
+  background: var(--st-danger-soft);
+  color: var(--st-danger-ink);
 }
 .status-pill--negative .status-pill__dot {
-  background: var(--k-negative);
+  background: var(--st-danger);
+}
+
+.status-pill--active {
+  background: var(--st-info-soft);
+  color: var(--st-info-ink);
+}
+.status-pill--active .status-pill__dot {
+  background: var(--st-info);
+}
+
+/* Work in progress: the dot opens into a ring. It does not spin, because the
+   chip says where the work is, and the chat status pill owns live motion. */
+.status-pill--running .status-pill__dot {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  background: transparent;
 }

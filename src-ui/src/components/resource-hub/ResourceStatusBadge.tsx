@@ -1,6 +1,6 @@
-import { Badge } from '@kontourai/ui/react';
 import type { ResourceStatus } from './resource-status';
 import './resource-hub.css';
+import { StatusChip } from '../StatusChip';
 
 /**
  * A resource's status as a labelled badge; color only reinforces the text.
@@ -11,11 +11,9 @@ import './resource-hub.css';
 export function ResourceStatusBadge({ status }: { status: ResourceStatus }) {
   return (
     <span className="resource-status" title={status.label}>
-      <Badge
-        value={status.label}
-        tone={status.tone}
-        className="resource-status__badge"
-      />
+      <StatusChip tone={status.tone} className="resource-status__badge">
+        {status.label}
+      </StatusChip>
       {status.reason ? (
         <span className="sr-only">{`: ${status.reason}`}</span>
       ) : null}

@@ -1,11 +1,13 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: 400;
+  height: 20px;
+  padding: 0 6px;
+  border: var(--k-border-thin) solid var(--st-line);
+  border-radius: var(--st-radius-control);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-medium);
+  line-height: 1;
   white-space: nowrap;
 }

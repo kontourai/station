@@ -8,7 +8,6 @@ import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
 } from '@kontourai/station-sdk/project-access';
-import { Badge } from '@kontourai/ui/react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -27,6 +26,7 @@ import {
   canGrant as roleGrantable,
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
+import { StatusChip } from '../../components/StatusChip';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 
@@ -290,7 +290,7 @@ export function AccessPanelView({
               </strong>
               <p>
                 {ROLE_NAMES[invitation.role]} ·{' '}
-                <Badge value={invitation.status} /> · Expires{' '}
+                <StatusChip>{invitation.status}</StatusChip> · Expires{' '}
                 {formatDateTime(invitation.expiresAt)}
               </p>
             </div>

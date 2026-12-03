@@ -7,13 +7,13 @@ import {
   usePluginVisibilityQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { Badge } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import './IntegrationStatusSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const providers: Record<IntegrationConnectionStatus['provider'], string> = {
   github: 'GitHub',
@@ -93,7 +93,9 @@ function ConnectionStatus({
                 }
               >
                 <span>{display.label}</span>
-                <Badge value={display.state.label} tone={display.state.tone} />
+                <StatusChip tone={display.state.tone}>
+                  {display.state.label}
+                </StatusChip>
               </Button>
             </li>
           );

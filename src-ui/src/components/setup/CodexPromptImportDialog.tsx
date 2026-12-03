@@ -25,7 +25,6 @@ import {
   useRollbackSetupImportMutation,
 } from '@kontourai/station-sdk/setup-imports-query';
 import { SETUP_IMPORT_MAX_ITEMS } from '@kontourai/station-shared/setup-import-bounds';
-import { Badge } from '@kontourai/ui/react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -35,6 +34,7 @@ import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { importNameProblem, planImportNames } from './codex-import-names';
 import './CodexPromptImportDialog.css';
+import { StatusChip } from '../StatusChip';
 
 const SOURCE_ID = 'codex-prompts';
 const TITLE = 'Import your Codex prompts as skills';
@@ -389,10 +389,9 @@ function PromptRow({
         >
           <span className="codex-import__name">{entry.skillName}</span>
         </Checkbox>
-        <Badge
-          value={clash ? 'Needs a name' : 'New skill'}
-          tone={clash ? 'caution' : 'neutral'}
-        />
+        <StatusChip tone={clash ? 'caution' : 'neutral'}>
+          {clash ? 'Needs a name' : 'New skill'}
+        </StatusChip>
       </div>
       <p className="codex-import__detail">From {entry.name}</p>
       {showRename && (
@@ -541,7 +540,7 @@ function OutcomeRow({ item }: { item: ExistingSetupImportOutcome }) {
         <span className="codex-import__name">
           {item.reviewedTarget ?? item.sourceId}
         </span>
-        <Badge value={label} tone={tone} />
+        <StatusChip tone={tone}>{label}</StatusChip>
       </div>
       {note && <p className="codex-import__conflict-text">{note}</p>}
     </li>

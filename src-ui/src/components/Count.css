@@ -1,0 +1,22 @@
+/* A number beside a label: unread, waiting, how many. Attention takes the
+   warning tone, so a count that needs you reads the same as a chip that does. */
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-neutral-soft);
+  color: var(--st-text-muted);
+  font-size: var(--st-label);
+  font-weight: var(--st-w-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.count-pill--attention {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
+}

@@ -10,7 +10,6 @@ import {
   useReopenTaskOnOverviewMutation,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
@@ -28,6 +27,7 @@ import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
 import { TASK_TONE } from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /**
  * The checks line a pull request link carries, from the readiness the forge
@@ -307,14 +307,11 @@ function ProjectOverviewRow({
         )}
       </button>
       <span className="project-overview__trailing">
-        <StatusBadge
-          tone={TASK_TONE[tone].badge}
-          status={
-            placement.note === 'not-queued'
-              ? `${placement.word} · Not queued`
-              : placement.word
-          }
-        />
+        <StatusChip tone={TASK_TONE[tone].badge}>
+          {placement.note === 'not-queued'
+            ? `${placement.word} · Not queued`
+            : placement.word}
+        </StatusChip>
         {pullRequest && (
           <button
             type="button"
