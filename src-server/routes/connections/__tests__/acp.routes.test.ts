@@ -25,7 +25,10 @@ vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
 vi.mock('../../../telemetry/metrics.js', () => ({
   acpOps: { add: vi.fn() },
 }));
-const recaptureLoginShellPath = vi.hoisted(() => vi.fn(async () => {}));
+// The fresh read answers whether it gave a current PATH; the default does.
+const recaptureLoginShellPath = vi.hoisted(() =>
+  vi.fn(async (..._args: unknown[]): Promise<boolean | undefined> => true),
+);
 vi.mock('../../../providers/auth/cli-auth.js', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../providers/auth/cli-auth.js')
@@ -740,6 +743,7 @@ describe('ACP Routes', () => {
     recaptureLoginShellPath.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       order.push('recapture');
+      return true;
     });
     const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
     await app.request('/registry');
@@ -756,6 +760,7 @@ describe('ACP Routes', () => {
     recaptureLoginShellPath.mockReset();
     recaptureLoginShellPath.mockImplementation(async () => {
       order.push('recapture');
+      return true;
     });
     const saw = {
       status: 'observed' as const,
@@ -799,6 +804,27 @@ describe('ACP Routes', () => {
       status: 'unobserved',
       reason: 'timed_out',
     });
+  });
+
+  test('POST /registry/recheck that cannot read the PATH again answers the list and an unobserved detection, and never asks the discovery for a miss', async () => {
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockResolvedValue(false);
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => 3),
+      observeAfter: vi.fn(async () => {
+        throw new Error('a miss must not be read without a current PATH');
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    const body = await json(response);
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.detection).toEqual({ status: 'unobserved', reason: 'failed' });
+    expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
   });
 
   test('POST /registry/recheck without an engine discovery answers the list and no detection, so a caller never reads a miss from it', async () => {

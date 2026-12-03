@@ -216,17 +216,26 @@ let recapturePromise: Promise<void> | null = null;
 // defaults to the time after any startup capture has settled.
 //
 // `fresh` is for the one caller whose answer is a "not installed" read taken
-// against the PATH it just captured (the registry re-check): it reads the PATH
-// again whatever the last capture's age, after any capture already running has
-// finished (that one may have begun before the change), and callers asking for
-// a fresh read at the same time share one. Without it the minimum interval
-// holds.
+// against the PATH it just captured (the registry re-check). It reads the PATH
+// again whatever the last capture's age, and says whether that read gave a
+// usable PATH: `false` when the read failed or came back empty, so the caller
+// never certifies a miss from the PATH it already held. Each fresh call starts
+// its own read after the one before it finishes, so none is answered by a
+// sample taken before it arrived. Without `fresh` the minimum interval holds.
+export function recaptureLoginShellPath(
+  now?: number,
+  options?: { fresh?: false },
+): Promise<void>;
+export function recaptureLoginShellPath(
+  now: number | undefined,
+  options: { fresh: true },
+): Promise<boolean>;
 export function recaptureLoginShellPath(
   now?: number,
   options: { fresh?: boolean } = {},
-): Promise<void> {
-  if (isLoginPathResolveDisabled()) return Promise.resolve();
+): Promise<boolean | undefined> {
   if (options.fresh) return recaptureFreshPath(now);
+  if (isLoginPathResolveDisabled()) return Promise.resolve();
   if (isWindows()) return recaptureWindowsPersistedPath(now);
   // Claimed synchronously, before any await, so every caller that arrives
   // while one is pending (including during the startup capture) joins it.
@@ -245,23 +254,34 @@ export function recaptureLoginShellPath(
   return recapturePromise;
 }
 
-let freshRecapturePromise: Promise<void> | null = null;
+// The fresh reads in the order they were asked for. A caller that arrives
+// while one runs waits for it and then starts a read of its own: that read may
+// have begun before the caller's change, so it cannot answer for it.
+let freshReads: Promise<unknown> = Promise.resolve();
 
-function recaptureFreshPath(now?: number): Promise<void> {
-  if (freshRecapturePromise) return freshRecapturePromise;
-  const earlier = recapturePromise;
-  freshRecapturePromise = (async () => {
-    await earlier;
-    if (!isWindows()) await ensureLoginPathResolutionStarted();
-    const resolved = isWindows()
-      ? await persistedPathReader()
-      : await resolveLoginShellPath();
-    lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
-    if (resolved) cachedLoginPathValue = resolved;
-  })().finally(() => {
-    freshRecapturePromise = null;
+function recaptureFreshPath(now?: number): Promise<boolean> {
+  // With login-path resolution switched off nothing reads a PATH to refresh,
+  // and the PATH Station holds is the one it will use.
+  if (isLoginPathResolveDisabled()) return Promise.resolve(true);
+  const read = freshReads.then(async (): Promise<boolean> => {
+    try {
+      // An ordinary capture that began earlier may hold a sample from before
+      // the change; let it finish so it cannot overwrite this read.
+      await recapturePromise;
+      if (!isWindows()) await ensureLoginPathResolutionStarted();
+      const resolved = isWindows()
+        ? await persistedPathReader()
+        : await resolveLoginShellPath();
+      if (!resolved) return false;
+      lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
+      cachedLoginPathValue = resolved;
+      return true;
+    } catch {
+      return false;
+    }
   });
-  return freshRecapturePromise;
+  freshReads = read;
+  return read;
 }
 
 // Windows fixes a process's PATH when it starts, so a program installed after

@@ -12,7 +12,7 @@ import {
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { acpApprovalControl } from '@kontourai/station-contracts/engine-capability-matrix';
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   loadOrCreateAgentRegistry,
   materializeEngineAgent,
@@ -76,7 +76,10 @@ import {
   captureConfigurationMutation,
   configurationMutationResponse,
 } from '../system/configuration-activation.js';
-import type { StatusDiscovery } from '../system/system-status-routes.js';
+import type {
+  EngineObservation,
+  StatusDiscovery,
+} from '../system/system-status-routes.js';
 import {
   changesAny,
   refuseUngrantedCommandChoice,
@@ -824,13 +827,33 @@ export function createACPRoutes(
   // detection (rate-limited and bounded); the GET above never does.
   //
   // `detection` is what that one look saw, with the time it was made, or says
-  // it could not be made (the look ran out of time, failed, or was already
-  // running before this check began). A caller never reads "not installed" from
-  // a reply that carries no observation.
+  // it could not be made (the look ran out of time, failed, could not read the
+  // PATH again, or was already running before this check began). A caller never
+  // reads "not installed" from a reply that carries no observation.
+  //
+  // One check at a time: a check that arrives while another runs waits for it,
+  // then reads the PATH and looks for itself. Its read and its look both begin
+  // after it arrived, so neither can be the earlier check's sample, taken
+  // before the change this check is about.
+  let recheckTurn: Promise<void> = Promise.resolve();
   app.post('/registry/recheck', async (c) => {
+    const earlierCheck = recheckTurn;
+    let endTurn = () => {};
+    recheckTurn = new Promise<void>((resolve) => {
+      endTurn = resolve;
+    });
+    await earlierCheck;
+    try {
+      return await recheckRegistry(c);
+    } finally {
+      endTurn();
+    }
+  });
+
+  async function recheckRegistry(c: Context) {
     // A fresh read each time: the person has just installed, so a PATH read
     // within the last ten seconds can predate the install.
-    await recaptureLoginShellPath(undefined, { fresh: true });
+    const pathRead = await recaptureLoginShellPath(undefined, { fresh: true });
     // Taken after the PATH is read again: a scan that began earlier looked
     // before the change this check is about.
     const began = options.engineDiscovery?.scansBegun();
@@ -838,16 +861,20 @@ export function createACPRoutes(
       await installedACPConnections(ctx.configLoader),
       publicRegistry,
     );
-    const detection =
+    // Without a current PATH the look would search the one held from before
+    // the install, and its miss would not be the engine's.
+    const detection: EngineObservation | undefined =
       began === undefined
         ? undefined
-        : await options.engineDiscovery?.observeAfter(began);
+        : pathRead
+          ? await options.engineDiscovery?.observeAfter(began)
+          : { status: 'unobserved', reason: 'failed' };
     return c.json({
       success: true,
       data: entries,
       ...(detection ? { detection } : {}),
     });
-  });
+  }
 
   app.post('/registry/:id/install', async (c) => {
     return configurationMutationResponse(

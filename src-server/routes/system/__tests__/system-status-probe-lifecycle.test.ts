@@ -3,17 +3,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
- * The engine discovery's budget ends the probes that are not engine lookups
- * too. A scan that ran out of time leaves no Ollama request and no credential
- * lookup behind to run beside the next scan's, with the real Ollama check and
- * the real credential check on a controlled transport and a controlled
- * provider chain.
+ * The engine discovery's budget ends the Ollama probe too. A scan that ran out
+ * of time leaves no Ollama request behind to run beside the next scan's, with
+ * the real Ollama check on a controlled transport. The credential chain is a
+ * stub that never answers so no test reaches a real provider.
  */
 const probes = vi.hoisted(() => ({
   fetchActive: 0,
   fetchPeak: 0,
   fetchStarted: 0,
-  chainStarted: 0,
 }));
 
 vi.mock('../../../utils/cli-detection.js', () => ({
@@ -41,10 +39,10 @@ vi.mock('../../../services/agents/skill-service.js', () => ({
   SkillService: vi.fn(),
 }));
 // A credential chain that never answers, as one stalled on a metadata probe.
+// The check gives up at its own ceiling.
 vi.mock('@aws-sdk/credential-providers', () => ({
   fromIni: vi.fn(),
   fromNodeProviderChain: () => () => {
-    probes.chainStarted += 1;
     return new Promise(() => undefined);
   },
 }));
@@ -77,7 +75,6 @@ beforeEach(() => {
   probes.fetchActive = 0;
   probes.fetchPeak = 0;
   probes.fetchStarted = 0;
-  probes.chainStarted = 0;
   // A local model server that accepts the connection and never answers, so
   // only an abort ends the request, as the transport ends it.
   vi.stubGlobal(
@@ -104,7 +101,7 @@ afterEach(() => {
 });
 
 describe('the probes beside the engine lookups', () => {
-  test('two looks that each run out of time never have two Ollama requests open at once, and the credential lookup is never started a second time', async () => {
+  test('two looks that each run out of time never have two Ollama requests open at once', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const discovery = createStatusDiscoveryCache(deps());
     for (let round = 0; round < 2; round += 1) {
@@ -119,7 +116,5 @@ describe('the probes beside the engine lookups', () => {
     }
     expect(probes.fetchStarted).toBe(2);
     expect(probes.fetchPeak).toBe(1);
-    // The provider chain cannot be cancelled; the second look joined it.
-    expect(probes.chainStarted).toBe(1);
   });
 });

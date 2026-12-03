@@ -139,6 +139,19 @@ describe.skipIf(process.platform === 'win32')(
       expect(spawns()).toBe(4);
     });
 
+    test('a fresh recapture whose shell fails says so and keeps the PATH it already had', async () => {
+      const cli = await import('../cli-auth.js');
+      const binary = installEngineAfterStartup();
+      await cli.resolveAugmentedPath();
+      expect(cli.findCliBinary(ENGINE)).toBe(binary);
+
+      process.env.SHELL = join(installDir, 'no-such-shell');
+      expect(
+        await cli.recaptureLoginShellPath(undefined, { fresh: true }),
+      ).toBe(false);
+      expect(cli.findCliBinary(ENGINE)).toBe(binary);
+    });
+
     test('a failed recapture keeps the PATH it already had', async () => {
       const cli = await import('../cli-auth.js');
       const binary = installEngineAfterStartup();
