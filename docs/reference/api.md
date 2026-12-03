@@ -3661,7 +3661,11 @@ for PUT. PUT is not a generic partial patch. POST supplies an ID when omitted;
 PUT uses the path ID. Model discovery fields such as `config.modelOptions` are
 not persisted as operator choices. For an Agent App, the service resolves an
 existing engine identity and saves supported overrides; posting an arbitrary
-kind/name does not invent a new engine adapter.
+kind/name does not invent a new engine adapter. A registered command-backed
+(ACP) engine takes its default model (`config.defaultModel`) here, read back on
+`GET /api/connections/:id` as `config.defaultModel`; its name and `enabled`
+switch are saved with `PUT /acp/connections/:id`, and a PUT here that
+changes either is refused with 400 before anything is written.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
