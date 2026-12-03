@@ -22,6 +22,8 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {installVisualViewportInset} from './src-ui/src/hooks/useMobileVisualViewport';
 import {ComposerChoice} from './src-ui/src/components/ComposerChoice';
+import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
+import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
 import './src-ui/src/components/notifications/NotificationHistory.css';
 import './src-ui/src/components/chat/chat.css';
 import './src-ui/src/components/control-surfaces.css';
@@ -36,9 +38,11 @@ installVisualViewportInset(window);
 
 const icon = <span className="composer-choice__icon"><svg width="24" height="24"/></span>;
 createRoot(document.getElementById('root')).render(<>
-  <div className="notification-history notification-history--sheet" data-testid="sheet">
-    <div style={{height: 120}}>All caught up</div>
-  </div>
+  <DialogHistoryHostBoundary>
+    <ResponsiveDialogSurface onClose={()=>{}} ariaLabel="Notifications" layer="dialog" overlayClassName="notification-history-overlay" panelClassName="notification-history notification-history--sheet">
+      <div style={{height: 120}}>All caught up</div>
+    </ResponsiveDialogSurface>
+  </DialogHistoryHostBoundary>
   <div className="composer-choices" style={{width: 372}} data-testid="chips">
     <ComposerChoice aria-label="Agent" caption="Agent" icon={icon} value="Muse Code"/>
     <ComposerChoice aria-label="Engine & model" caption="Muse Code" value="Model" valueClassName="chat-input__model-name"/>
@@ -62,11 +66,19 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
       content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
     });
     await page
-      .getByTestId('sheet')
+      .getByRole('dialog', { name: 'Notifications' })
       .waitFor({ timeout: 10_000 })
       .catch(() => {
         throw new Error(`fixture did not mount: ${errors.join('; ')}`);
       });
+    const sheet = page.getByRole('dialog', { name: 'Notifications' });
+    await sheet.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+    });
+    const sheetBottom = () =>
+      sheet.evaluate((element) => element.getBoundingClientRect().bottom);
 
     // iOS Safari's floating toolbar: the visual viewport ends 80px early.
     const TOOLBAR = 80;
@@ -80,20 +92,11 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
         ),
       )
       .toBe(`${TOOLBAR}px`);
-    const sheet = await page
-      .getByTestId('sheet')
-      .evaluate((element) => element.getBoundingClientRect().bottom);
-    expect(sheet).toBe(844 - TOOLBAR);
+    await expect.poll(sheetBottom).toBe(844 - TOOLBAR);
 
     // No toolbar: the sheet docks to the bottom edge itself.
     await page.evaluate(() => window.__setToolbar(0));
-    await expect
-      .poll(() =>
-        page
-          .getByTestId('sheet')
-          .evaluate((element) => element.getBoundingClientRect().bottom),
-      )
-      .toBe(844);
+    await expect.poll(sheetBottom).toBe(844);
 
     const values = await page.getByTestId('chips').evaluate((row) =>
       [...row.querySelectorAll('.composer-choice__value')].map((value) => ({
