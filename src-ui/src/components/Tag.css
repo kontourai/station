@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 calc(var(--k-space-1) * 1.5);
   border: var(--k-border-thin) solid var(--st-line);
   border-radius: var(--st-radius-control);
   color: var(--st-text-muted);

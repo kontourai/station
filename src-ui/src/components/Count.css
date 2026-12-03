@@ -6,7 +6,7 @@
   justify-content: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 calc(var(--k-space-1) * 1.25);
   border-radius: var(--st-radius-pill);
   background: var(--st-neutral-soft);
   color: var(--st-text-muted);
