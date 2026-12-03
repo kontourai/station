@@ -1076,9 +1076,12 @@ so a directory the installer added there is searched too; on Windows it re-reads
 the saved user and machine `Path`, and also looks in `%USERPROFILE%\.local\bin`
 and in your npm prefix's folder. A paired device needs permission to operate
 Station for that re-read; without it, the card says so and shows what Station
-last found. After the re-read, Check again reads Station's status from a
-discovery that begins then, not the one Station kept for up to a minute, so an
-engine installed a moment ago is not reported missing from before the install. The standard install hint offers a copyable command.
+last found. After the re-read, Check again uses what that one look saw, which the
+re-check itself reports, not the status Station kept for up to a minute, so an
+engine installed a moment ago is not reported missing from before the install.
+When no look could be made (it ran out of time, failed, was already running, or
+the host is older and reports none), the card says Station couldn’t check this
+install and offers Try again; it never says the engine was not found. The standard install hint offers a copyable command.
 
 A supported installer, including the ones for Claude Code and Codex on their
 engine pages, can run in a reviewed terminal after the person confirms the exact

@@ -843,16 +843,19 @@ and shows it as a found engine; it is not connected yet, so its step is **Add**,
 which goes on to its **Sign in**. This also happens when you open Home after an
 install that finished while Home was closed. If the installer
 finishes but Station doesn’t find the engine yet, the dialog and the card say
-so, with **Check again**; if it still isn’t found, restart Station. If Station
-can’t reach the host to ask whether you may install, each card says **Station
-couldn’t check this install on** the computer’s name, with **Try again**. Only the
+so, with **Check again**; if it still isn’t found, restart Station. Station says
+that only when its look found the program missing. If the look could not be made,
+or Station can’t reach the host to ask whether you may install, the card says
+**Station couldn’t check this install on** the computer’s name, with **Try
+again**, and never that the engine isn’t found. Leaving Home and coming back
+during the look shows its result when it arrives. Only the
 Station operator, from the Station computer or one of their own paired devices,
 can start, watch or stop an install. On any other device the card shows
 the command to run on that computer, with **Copy command**, and no install
 button. **Station's own engine** needs nothing installed: **Connect a provider**
 opens the page for adding a provider, where a key goes in a secure field. Under
 the composer, **Already installed one? Check again** looks for the engines
-again, and **See every engine Station supports** opens Customize → Engines.
+again (if Station could not make that look, it says so beside the links), and **See every engine Station supports** opens Customize → Engines.
 Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
