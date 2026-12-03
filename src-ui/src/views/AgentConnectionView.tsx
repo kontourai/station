@@ -215,32 +215,23 @@ export function AgentConnectionView({
   const selectedEngineConnectionId = !isAddRoute
     ? engineConnectionId(selectedRuntimeId)
     : undefined;
-  // The two inventories are read separately, so for a moment both can name
-  // an engine that has just registered. The registered record is the engine's:
-  // it is read, and wins, whenever the registered inventory has the engine.
-  const registeredInInventory = runtimes.some(
-    (engine) =>
-      engine.id === selectedEngineConnectionId &&
-      engine.setup?.state !== 'available',
+  // The canonical detail is always read for the selected id: the inventories
+  // are read separately and either can lag, so neither one's list decides
+  // whether the engine exists. The registered record is the engine's whenever
+  // that read finds it.
+  const { data: runtime, isLoading: runtimeLoading } = useAgentConnectionQuery(
+    selectedEngineConnectionId,
+    { enabled: !!selectedEngineConnectionId },
   );
   // A saved engine that never connected has no runtime record to read (its
   // read is a 404): it is shown from the not-connected list instead, and only
-  // once the registered inventory has settled without it.
+  // once that lookup has settled without finding the engine.
   const selectedNeverConnected =
-    !isLoading &&
-    !registeredInInventory &&
+    !runtimeLoading &&
+    !runtime &&
     notConnected.some(
       (engine) => engine.connection.id === selectedEngineConnectionId,
     );
-  const { data: runtime, isLoading: runtimeLoading } = useAgentConnectionQuery(
-    selectedEngineConnectionId,
-    {
-      enabled:
-        !!selectedEngineConnectionId &&
-        !unregisteredPending &&
-        !selectedNeverConnected,
-    },
-  );
 
   // One predicate for every off-engine sentence on this page: the connection
   // the page shows is turned off (a switch, or Station's ACP switch).

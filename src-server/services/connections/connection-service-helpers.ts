@@ -273,11 +273,17 @@ function runtimeDefaultConfig(
   };
 }
 
+/**
+ * `individualAcp` marks the settings of one user ACP connection. The id `acp`
+ * names the global ACP adapter's settings, which keep no overrides, but a user
+ * connection may also be called `acp` and keeps its default model.
+ */
 export function sanitizeRuntimeConfig(
   id: string,
   config: Record<string, unknown>,
+  options: { individualAcp?: boolean } = {},
 ): Record<string, unknown> {
-  if (id === 'acp') {
+  if (id === 'acp' && !options.individualAcp) {
     return {};
   }
   const defaultModel = config.defaultModel;

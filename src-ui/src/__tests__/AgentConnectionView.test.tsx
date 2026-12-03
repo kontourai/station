@@ -313,6 +313,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     // A read the view did not enable returns nothing, as the real query does.
     return {
       data: config?.enabled === false ? undefined : connectionQueryData,
+      isLoading: false,
     };
   },
   useSaveAgentConnectionMutation: (options: {
@@ -2005,16 +2006,50 @@ describe('AgentConnectionView', () => {
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
   });
 
-  test('a saved engine that never connected is not read as a registered engine', async () => {
+  test('a saved engine that never connected is shown from its saved row once the canonical lookup finds nothing', async () => {
     unregisteredConnections = [failedAdd];
+    connectionQueryData = null;
     await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
-    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
-    expect(connectionReads.filter(([id]) => id === 'lab')).not.toEqual([]);
+    // The canonical detail is asked for first, and only its absence lets the
+    // saved row stand in.
     expect(
-      connectionReads.filter(([id, enabled]) => id === 'lab' && enabled),
-    ).toEqual([]);
+      connectionReads.some(([id, enabled]) => id === 'lab' && enabled),
+    ).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
+  });
+
+  test('a registered inventory that omits the engine does not hide its canonical detail', async () => {
+    const registered = {
+      id: 'lab',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Lab Engine (registered)',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+    // The registered list is stale: it was read before the engine registered,
+    // and the saved-unregistered list still names it. The canonical read
+    // answers for the id.
+    agentConnections = [];
+    unregisteredConnections = [{ ...failedAdd, name: 'Lab Engine (stale)' }];
+    connectionQueryData = registered;
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Lab Engine (registered)' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Lab Engine (stale)')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
   });
 
   test('opening a row whose engine both inventories name shows the registered engine, not its stale setup page', async () => {

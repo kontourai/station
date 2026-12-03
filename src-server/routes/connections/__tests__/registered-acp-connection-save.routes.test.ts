@@ -1,10 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import {
+  AgentRegistryConflictError,
+  assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
   unregisterEngineConnection,
@@ -22,7 +24,7 @@ vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
 const { createACPRoutes } = await import('../acp.js');
 const { createConnectionRoutes } = await import('../connections.js');
 
-const ID = 'registered-acp-fixture';
+const DEFAULT_ID = 'registered-acp-fixture';
 const homes: string[] = [];
 
 afterEach(() => {
@@ -37,7 +39,20 @@ afterEach(() => {
  * the engine process is replaced: the bridge reports a handshake that
  * advertised two models.
  */
-async function registeredAcpFixture() {
+async function registeredAcpFixture(
+  options: {
+    /** The connection's id; the default is an ordinary one. */
+    id?: string;
+    /** Saved but not registered: what the engine page can reach before Add. */
+    registered?: boolean;
+    /** Replaces the service's registration step (a write-time failure). */
+    register?: (id: string) => Promise<never>;
+    /** An ordinary Agent that already owns this id. */
+    ownedByAgent?: boolean;
+  } = {},
+) {
+  const ID = options.id ?? DEFAULT_ID;
+  const registered = options.registered ?? true;
   const home = mkdtempSync(join(tmpdir(), 'station-registered-acp-'));
   homes.push(home);
   const configLoader = new ConfigLoader({ projectHomeDir: home });
@@ -54,7 +69,15 @@ async function registeredAcpFixture() {
       },
     ],
   } as never);
-  await registerEngineConnection(configLoader, ID, { kind: 'user-acp' });
+  if (registered) {
+    await registerEngineConnection(configLoader, ID, { kind: 'user-acp' });
+  }
+  if (options.ownedByAgent) {
+    await configLoader.saveAgent(ID, {
+      name: 'Owner of the id',
+      prompt: 'Help the person.',
+    } as never);
+  }
 
   const bridge = {
     getStatus: () => ({
@@ -91,8 +114,12 @@ async function registeredAcpFixture() {
     (mutate: never) => configLoader.mutateAppConfig(mutate),
     {
       load: () => loadOrCreateAgentRegistry(configLoader),
-      register: (id: string) => registerEngineConnection(configLoader, id),
+      register:
+        options.register ??
+        ((id: string) => registerEngineConnection(configLoader, id)),
       unregister: (id: string) => unregisterEngineConnection(configLoader, id),
+      assertRegistrable: (id: string) =>
+        assertEngineConnectionRegistrable(configLoader, id as never),
     },
   );
   const ctx = {
@@ -136,13 +163,27 @@ async function registeredAcpFixture() {
     ...edits,
     config: { ...read.config, ...(edits.config as object | undefined) },
   });
-  const appJson = () =>
-    JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'));
+  const appJsonPath = join(home, 'config', 'app.json');
+  const appJson = () => JSON.parse(readFileSync(appJsonPath, 'utf8'));
+  /** The file's exact bytes, or null while nothing has written it. */
+  const appJsonBytes = () =>
+    existsSync(appJsonPath) ? readFileSync(appJsonPath) : null;
   const registryEntries = async () =>
     (await loadOrCreateAgentRegistry(configLoader)).engineConnections.filter(
       (entry) => String(entry.id) === ID,
     );
-  return { send, read, editBody, appJson, registryEntries, configLoader };
+  return {
+    send,
+    read,
+    editBody,
+    appJson,
+    appJsonBytes,
+    /** Lets the home create the files a first request creates, nothing more. */
+    settle: () => send('GET', '/connections'),
+    id: ID,
+    registryEntries,
+    configLoader,
+  };
 }
 
 describe('saving a registered user ACP engine connection', () => {
@@ -153,7 +194,7 @@ describe('saving a registered user ACP engine connection', () => {
 
     const response = await f.send(
       'PUT',
-      `/connections/${ID}`,
+      `/connections/${f.id}`,
       f.editBody(before, { config: { defaultModel: 'review-model-b' } }),
     );
 
@@ -164,7 +205,7 @@ describe('saving a registered user ACP engine connection', () => {
     expect((await f.read()).config.defaultModel).toBe('review-model-b');
     // The default model is the only setting written for the connection: its
     // name and switch stay with the ACP route, so no second copy exists.
-    expect(f.appJson().agentConnections[ID]).toEqual({
+    expect(f.appJson().agentConnections[f.id]).toEqual({
       config: { defaultModel: 'review-model-b' },
     });
     expect(await f.registryEntries()).toEqual([
@@ -177,14 +218,14 @@ describe('saving a registered user ACP engine connection', () => {
     const before = await f.read();
 
     // What the engine page does: the ACP route first, then the rest.
-    const acp = await f.send('PUT', `/acp/connections/${ID}`, {
+    const acp = await f.send('PUT', `/acp/connections/${f.id}`, {
       name: 'Renamed engine',
       enabled: false,
     });
     expect(acp.status).toBe(200);
     const response = await f.send(
       'PUT',
-      `/connections/${ID}`,
+      `/connections/${f.id}`,
       f.editBody(before, {
         name: 'Renamed engine',
         enabled: false,
@@ -207,7 +248,7 @@ describe('saving a registered user ACP engine connection', () => {
     expect((await f.configLoader.loadACPConfig()).connections[0]).toMatchObject(
       { name: 'Renamed engine', enabled: false },
     );
-    expect(f.appJson().agentConnections[ID]).toEqual({
+    expect(f.appJson().agentConnections[f.id]).toEqual({
       config: { defaultModel: 'review-model-b' },
     });
   });
@@ -223,7 +264,7 @@ describe('saving a registered user ACP engine connection', () => {
     ] as const) {
       const response = await f.send(
         'PUT',
-        `/connections/${ID}`,
+        `/connections/${f.id}`,
         f.editBody(before, {
           ...edits,
           config: { defaultModel: 'review-model-b' },
@@ -236,5 +277,120 @@ describe('saving a registered user ACP engine connection', () => {
     expect(f.appJson()).toEqual(appJsonBefore);
     expect((await f.read()).config.defaultModel).toBeUndefined();
     expect(await f.registryEntries()).toHaveLength(1);
+  });
+});
+
+describe('a saved but unregistered ACP engine connection', () => {
+  /** The engine page's save for a connection that is not registered yet. */
+  async function modelSave(
+    f: Awaited<ReturnType<typeof registeredAcpFixture>>,
+  ) {
+    // Not registered yet, so it has no canonical read to edit from: the
+    // body is the connection as the engine page holds it from the saved row.
+    return f.send('PUT', `/connections/${f.id}`, {
+      kind: 'agent',
+      type: 'acp',
+      name: 'Fixture engine',
+      enabled: true,
+      capabilities: [],
+      config: { engineId: 'acp', defaultModel: 'review-model-b' },
+    });
+  }
+
+  test('saving registers it, and the saved model reads back', async () => {
+    const f = await registeredAcpFixture({ registered: false });
+
+    const response = await modelSave(f);
+
+    expect(response.status).toBe(200);
+    expect((await f.read()).config.defaultModel).toBe('review-model-b');
+    expect(await f.registryEntries()).toHaveLength(1);
+  });
+
+  test('the retired id "default" is refused and app.json is byte-identical', async () => {
+    const f = await registeredAcpFixture({ id: 'default', registered: false });
+    await f.settle();
+    const before = f.appJsonBytes();
+    expect(before).not.toBeNull();
+
+    const response = await modelSave(f);
+
+    expect(response.status).toBe(400);
+    expect((await json(response)).error).toMatch(/retired Station identity/);
+    expect(f.appJsonBytes()).toEqual(before);
+    expect(await f.registryEntries()).toHaveLength(0);
+  });
+
+  test('an id an Agent already owns is refused and app.json is byte-identical', async () => {
+    const f = await registeredAcpFixture({
+      id: 'agent-owned-id',
+      registered: false,
+      ownedByAgent: true,
+    });
+    await f.settle();
+    const before = f.appJsonBytes();
+    expect(before).not.toBeNull();
+
+    const response = await modelSave(f);
+
+    expect(response.status).toBe(400);
+    expect((await json(response)).error).toMatch(
+      /owned by its engine connection/,
+    );
+    expect(f.appJsonBytes()).toEqual(before);
+    expect(await f.registryEntries()).toHaveLength(0);
+  });
+
+  test('a registry conflict at write time is refused and leaves both stores as they were', async () => {
+    let settingsWrittenBeforeRefusal: unknown;
+    let app: { appJson: () => any } | undefined;
+    const f = await registeredAcpFixture({
+      registered: false,
+      register: async () => {
+        // The refusal arrives after the settings write: that is the window.
+        settingsWrittenBeforeRefusal = app?.appJson().agentConnections;
+        throw new AgentRegistryConflictError();
+      },
+    });
+    app = f;
+    await f.settle();
+    const before = f.appJsonBytes();
+    expect(before).not.toBeNull();
+
+    const response = await modelSave(f);
+
+    expect(response.status).toBe(400);
+    expect((await json(response)).error).toMatch(/registry changed/);
+    // The save really had written the settings when the refusal came...
+    expect(settingsWrittenBeforeRefusal).toEqual({
+      [f.id]: {
+        name: 'Fixture engine',
+        enabled: true,
+        config: { defaultModel: 'review-model-b' },
+      },
+    });
+    // ...and both stores read as they did before it.
+    expect(f.appJsonBytes()).toEqual(before);
+    expect(await f.registryEntries()).toHaveLength(0);
+    expect((await f.configLoader.loadACPConfig()).connections).toHaveLength(1);
+  });
+});
+
+describe('an engine connection whose id is "acp"', () => {
+  test('keeps its default model across a save and a fresh read', async () => {
+    const f = await registeredAcpFixture({ id: 'acp' });
+    const before = await f.read();
+
+    const response = await f.send(
+      'PUT',
+      '/connections/acp',
+      f.editBody(before, { config: { defaultModel: 'review-model-b' } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await f.read()).config.defaultModel).toBe('review-model-b');
+    expect(f.appJson().agentConnections.acp).toEqual({
+      config: { defaultModel: 'review-model-b' },
+    });
   });
 });

@@ -861,6 +861,11 @@ export class ConnectionService {
       load: () => Promise<AgentRegistry>;
       register: (id: EngineConnectionId) => Promise<AgentRegistry>;
       unregister: (id: EngineConnectionId) => Promise<AgentRegistry>;
+      /**
+       * Refuses an identity that can never be registered (a retired id, an
+       * Agent that owns it) without writing. Run before settings are saved.
+       */
+      assertRegistrable?: (id: EngineConnectionId) => Promise<void>;
     },
   ) {
     this.appConfigLaunchabilitySource =
@@ -2209,12 +2214,13 @@ export class ConnectionService {
             (item) => String(item.id) === String(binding.id),
           )
         : undefined;
-      const userAcpConnection =
-        current.type === 'acp' && registered
+      const savedAcpConnection =
+        current.type === 'acp'
           ? (await this.getACPConnections()).find(
               (candidate) => candidate.id === connection.id,
             )
           : undefined;
+      const userAcpConnection = registered ? savedAcpConnection : undefined;
       if (
         binding &&
         registered &&
@@ -2240,32 +2246,63 @@ export class ConnectionService {
         }
       }
 
+      const registering = binding && !registered ? binding : undefined;
+      // An identity that can never be registered is refused before anything
+      // is written.
+      if (registering)
+        await this.agentRegistry?.assertRegistrable?.(registering.id);
+
+      // The settings an individual ACP connection saves are its own: the id
+      // `acp` names the global adapter's settings only for the adapter itself.
+      const individualAcp = savedAcpConnection !== undefined;
       // Refuse unusable settings before the write begins, so the refusal is
       // one that stored nothing.
-      const sanitizedConfig = sanitizeRuntimeConfig(
-        settingsId,
-        connection.config,
-      );
+      const config = sanitizeRuntimeConfig(settingsId, connection.config, {
+        individualAcp,
+      });
+      let previousSettings:
+        | NonNullable<AppConfig['agentConnections']>[string]
+        | undefined;
+      let hadPreviousSettings = false;
+      let hadSettingsMap = false;
       options.onWriteBegin?.();
-      await this.mutateRuntimeConnections((agentConnections) => ({
-        ...agentConnections,
-        [settingsId]: userAcpConnection
-          ? {
-              ...(agentConnections[settingsId] ?? {}),
-              config: sanitizedConfig,
-            }
-          : {
-              ...(agentConnections[settingsId] ?? {}),
-              name: connection.name,
-              enabled: connection.enabled,
-              config: sanitizedConfig,
-            },
-      }));
+      await this.mutateRuntimeConnections((agentConnections, stored) => {
+        hadSettingsMap = stored;
+        hadPreviousSettings = settingsId in agentConnections;
+        previousSettings = agentConnections[settingsId];
+        return {
+          ...agentConnections,
+          [settingsId]: userAcpConnection
+            ? { ...(agentConnections[settingsId] ?? {}), config }
+            : {
+                ...(agentConnections[settingsId] ?? {}),
+                name: connection.name,
+                enabled: connection.enabled,
+                config,
+              },
+        };
+      });
       // An identity that is already registered is never registered again: the
       // registration is the identity's, and a second one under another source
-      // is the collision above.
-      if (binding && !registered) {
-        await this.agentRegistry?.register(binding.id);
+      // is the collision above. Settings and registration move together: a
+      // registration that still fails here puts the settings back.
+      if (registering) {
+        try {
+          await this.agentRegistry?.register(registering.id);
+        } catch (error) {
+          await this.mutateRuntimeConnections((agentConnections) => {
+            const restored = { ...agentConnections };
+            if (hadPreviousSettings && previousSettings) {
+              restored[settingsId] = previousSettings;
+            } else {
+              delete restored[settingsId];
+            }
+            return hadSettingsMap || Object.keys(restored).length > 0
+              ? restored
+              : undefined;
+          });
+          throw error;
+        }
       }
       this.invalidateUnobservedMutation();
       configOps.add(1, {
@@ -2411,19 +2448,31 @@ export class ConnectionService {
     configOps.add(1, { op: 'reset_runtime_connection', id });
   }
 
+  /**
+   * `mutate` is also told whether the stored settings had a map at all, and
+   * may return `undefined` to leave none, so a rollback can restore the file
+   * as it was rather than as an empty map.
+   */
   private async mutateRuntimeConnections(
     mutate: (
       current: NonNullable<AppConfig['agentConnections']>,
-    ) => NonNullable<AppConfig['agentConnections']>,
+      stored: boolean,
+    ) => AppConfig['agentConnections'],
   ): Promise<AppConfig> {
     if (this.mutateAppConfig) {
       return this.mutateAppConfig((current) => ({
-        agentConnections: mutate(current.agentConnections ?? {}),
+        agentConnections: mutate(
+          current.agentConnections ?? {},
+          current.agentConnections !== undefined,
+        ),
       }));
     }
     const current = await this.getAppConfig();
     return this.updateAppConfig({
-      agentConnections: mutate(current.agentConnections ?? {}),
+      agentConnections: mutate(
+        current.agentConnections ?? {},
+        current.agentConnections !== undefined,
+      ),
     });
   }
 
