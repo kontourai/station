@@ -14,9 +14,7 @@ import {
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
-  capScopeToGroup,
   STATION_GROUP_LABELS,
-  type StationGroup,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { useStationPeopleQuery } from '@kontourai/station-sdk';
@@ -63,24 +61,6 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   },
 ];
 
-/** The scope a base choice grants, before any other permission the device keeps. */
-function choiceScope(choice: ScopeBaseChoice): PairingScope[] {
-  return choice === COLLABORATOR_MANAGEMENT_CHOICE
-    ? [...PAIRING_SCOPE_PRESETS.delegation]
-    : [...PAIRING_SCOPE_PRESETS[choice]];
-}
-
-/**
- * Whether a person's role lets a device of theirs hold every permission in
- * `tokens`: the Station's own cap (`capScopeToGroup`) removes the governed
- * permissions the role does not allow, so an option that would lose one is
- * capped.
- */
-function groupAllows(group: StationGroup, tokens: PairingScope[]): boolean {
-  const kept = parsePairingScope(capScopeToGroup(tokens.join(' '), group));
-  return kept !== null && tokens.every((token) => kept.includes(token));
-}
-
 /** The person's own words for a device's holder: "You", or their name. */
 function holderOf(
   device: PairedDevice,
@@ -93,13 +73,11 @@ function holderOf(
 
 function AccessEditor({
   device,
-  person,
   busy,
   onSave,
   onRemove,
 }: {
   device: PairedDevice;
-  person: StationPerson | undefined;
   busy: boolean;
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRemove: () => void;
@@ -134,12 +112,9 @@ function AccessEditor({
         aria-label={`Access for ${device.name}`}
       >
         {ACCESS_OPTIONS.map((option) => {
-          const capped =
-            person !== undefined &&
-            !groupAllows(person.group, choiceScope(option.choice));
           const needsAccount =
             option.choice === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound;
-          const disabled = capped || needsAccount;
+          const disabled = needsAccount;
           return (
             <label
               key={option.choice}
@@ -155,11 +130,9 @@ function AccessEditor({
               <span>
                 <strong>{option.label}</strong>
                 <span className="station-access-option__detail">
-                  {capped && person
-                    ? `${person.displayName}’s ${STATION_GROUP_LABELS[person.group].label} role caps this.`
-                    : needsAccount
-                      ? 'Only for a browser signed in to an account.'
-                      : option.detail}
+                  {needsAccount
+                    ? 'Only for a browser signed in to an account.'
+                    : option.detail}
                 </span>
               </span>
             </label>
@@ -252,7 +225,6 @@ function DeviceEntry({
   const editor = editing ? (
     <AccessEditor
       device={device}
-      person={person}
       busy={busy}
       onSave={onSave}
       onRemove={onRemove}
