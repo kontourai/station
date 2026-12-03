@@ -3707,9 +3707,9 @@ routes. An agent, an automation, Station's internal caller and a paired device
 that is not the operator's own are refused with 403 and `code: "operator_only"`.
 The pairing-scope floor stays `orchestration:operate`.
 
-The address is held to a destination policy. Link-local addresses
-(`169.254.0.0/16`, `fe80::/10`) and cloud metadata hosts are refused with 400
-before any request is made. Loopback and private LAN addresses are allowed,
+The address is held to a destination policy. Link-local IPv4 and IPv6
+addresses and cloud metadata hosts are refused with 400 before any request is
+made. Loopback and private LAN addresses are allowed,
 because a local or LAN Ollama and a self-hosted gateway are real providers. A
 redirect is never followed; the check reports it as the provider's address
 moving.
@@ -3718,8 +3718,9 @@ The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
 `unreachable` or `catalog-unavailable`), a redacted `reason`, `checkedAt`, the
 first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
 and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
-carries the submitted key is dropped, and is not counted; the saved record, the
-create and update responses, a re-read and the inventory drop it the same way.
+carries the submitted key, of any length, is dropped, and is not counted; the
+saved record, the create and update responses, a re-read, the inventory and
+`GET /api/providers/:id/models` drop it the same way.
 When the provider lists no models and the body names a `defaultModel`, one short
 test message is sent to it, which the provider may charge for. The message
 passes only when the model's answer has text in it: a test message that times

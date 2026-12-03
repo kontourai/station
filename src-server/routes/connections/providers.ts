@@ -13,6 +13,7 @@ import {
 } from '../../providers/connection-factories.js';
 import { safeListModelCatalog } from '../../providers/llm/model-catalog.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
+import { withoutCredentialModels } from '../../services/connections/connection-refusal-redaction.js';
 import {
   type ProviderService,
   providerTypeLabel,
@@ -358,9 +359,14 @@ export function createProviderRoutes(
         undefined,
         c.req.raw.signal,
       );
+      // The catalogue is the provider's own text: an entry that carries the
+      // saved key is dropped before the response is bounded and serialised.
       return c.json(
         assertBoundedJsonResponse(
-          { success: true, data: catalog.models },
+          {
+            success: true,
+            data: withoutCredentialModels(catalog.models, conn.config),
+          },
           'Provider model catalog',
         ),
       );

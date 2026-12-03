@@ -155,11 +155,11 @@ function connectionSecretEchoes(config: Record<string, unknown>): string[] {
  *
  * This decides whether a provider's own catalogue entry is a credential in
  * disguise, so it is narrower than the redaction above on purpose: only values
- * under a secret-shaped key count. A host, or an ordinary setting of 8+
- * characters such as the default model's name, is not a secret, and treating it
- * as one would drop the very model selector the person chose.
+ * under a secret-shaped key count, but of any length. A host, or an ordinary
+ * setting of 8+ characters such as the default model's name, is not a secret,
+ * and treating it as one would drop the very model selector the person chose.
  */
-export function carriesConnectionSecret(
+function carriesConnectionSecret(
   text: string,
   config: Record<string, unknown>,
 ): boolean {
@@ -167,9 +167,11 @@ export function carriesConnectionSecret(
   collectStringLeaves(config, leaves);
   for (const { key, value } of leaves) {
     const trimmed = value.trim();
-    if (trimmed.length < SECRET_SHAPED_MIN_LENGTH || !isSecretShapedKey(key)) {
-      continue;
-    }
+    // Any non-empty credential counts, however short: the connection routes
+    // accept a key of any length, and a provider that echoes a short key is
+    // as much a leak as one that echoes a long one. The diagnostic scrubber
+    // above keeps its own length heuristic.
+    if (!trimmed || !isSecretShapedKey(key)) continue;
     const forms = [
       trimmed,
       encodeURIComponent(trimmed),
@@ -178,6 +180,22 @@ export function carriesConnectionSecret(
     if (forms.some((form) => form && text.includes(form))) return true;
   }
   return false;
+}
+
+/**
+ * A provider's catalogue is its own text. Drop every entry whose id or name
+ * carries a credential this connection holds, and keep the rest in order. Every
+ * surface that projects a catalogue (the check, the saved record, the
+ * inventory and the legacy catalogue read) goes through this one filter.
+ */
+export function withoutCredentialModels<
+  T extends { id: string; name?: string },
+>(models: readonly T[], config: Record<string, unknown>): T[] {
+  return models.filter(
+    (model) =>
+      !carriesConnectionSecret(model.id, config) &&
+      !carriesConnectionSecret(model.name ?? '', config),
+  );
 }
 
 export function redactConnectionSecretEchoes(

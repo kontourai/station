@@ -11,6 +11,7 @@ import {
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { createConnectionRoutes } from '../connections.js';
+import { createProviderRoutes } from '../providers.js';
 
 const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
   kind: 'credential',
@@ -132,6 +133,7 @@ function buildApp(initial: any[] = [], who: Who = 'operator') {
     await next();
   });
   app.route('/', createConnectionRoutes(service));
+  app.route('/legacy', createProviderRoutes(providerService as any));
   return { app, service, stored, providerService };
 }
 
@@ -813,9 +815,12 @@ describe('POST /check: it fails closed', () => {
   });
 });
 
-describe('a catalogue that echoes the key', () => {
-  test('never reaches the check, the save response, a re-read or the inventory, and real models stay', async () => {
-    const echoed = `echo-${GOOD_KEY}`;
+describe.each([
+  ['an ordinary-length key', GOOD_KEY],
+  ['a 3-character key', 'zq7'],
+])('a catalogue that echoes %s', (_label, key) => {
+  test('never reaches the check, the save response, a re-read, the inventory or the legacy catalogue, and real models stay', async () => {
+    const echoed = `echo-${key}`;
     const server = createServer((_request, response) => {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(
@@ -843,7 +848,7 @@ describe('a catalogue that echoes the key', () => {
         name: 'Z.AI Coding Plan',
         enabled: true,
         capabilities: ['llm'],
-        config: { baseUrl, apiKey: GOOD_KEY },
+        config: { baseUrl, apiKey: key },
       };
       const modelIds = (config: any) =>
         (config?.modelOptions ?? []).map((model: { id: string }) => model.id);
@@ -879,8 +884,18 @@ describe('a catalogue that echoes the key', () => {
         ),
       ).toEqual(['glm-5.3', 'glm-5.3-air']);
 
-      for (const surface of [checked, createdBody, reread, inventory]) {
-        expect(JSON.stringify(surface)).not.toContain(GOOD_KEY);
+      // The legacy catalogue read lists the provider's models afresh and
+      // serialises them itself, so it is a fifth boundary.
+      const legacyResponse = await app.request('/legacy/zai-echo/models');
+      expect(legacyResponse.status).toBe(200);
+      const legacy = await json(legacyResponse);
+      expect(legacy.data.map((model: { id: string }) => model.id)).toEqual([
+        'glm-5.3',
+        'glm-5.3-air',
+      ]);
+
+      for (const surface of [checked, createdBody, reread, inventory, legacy]) {
+        expect(JSON.stringify(surface)).not.toContain(echoed);
       }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

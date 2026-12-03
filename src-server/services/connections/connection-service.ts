@@ -139,8 +139,8 @@ import type {
 } from './connection-recovery-policy.js';
 import { selectCredentialRecoveryCandidate } from './connection-recovery-policy.js';
 import {
-  carriesConnectionSecret,
   redactConnectionSecretEchoes,
+  withoutCredentialModels,
 } from './connection-refusal-redaction.js';
 import {
   type ACPConnectionStatus,
@@ -603,11 +603,7 @@ function withoutCredentialEntries(
   catalog: SafeModelCatalog,
   connection: ProviderConnectionConfig,
 ): SafeModelCatalog {
-  const models = catalog.models.filter(
-    (model) =>
-      !carriesConnectionSecret(model.id, connection.config) &&
-      !carriesConnectionSecret(model.name ?? '', connection.config),
-  );
+  const models = withoutCredentialModels(catalog.models, connection.config);
   return models.length === catalog.models.length
     ? catalog
     : { ...catalog, models };
@@ -3522,11 +3518,7 @@ export class ConnectionService {
       );
     // An entry that carries the key is dropped outright, as the saved record
     // drops it, so the check and the record list the same models.
-    const kept = models.filter(
-      (model) =>
-        !carriesConnectionSecret(model.id, candidate.config) &&
-        !carriesConnectionSecret(model.name ?? '', candidate.config),
-    );
+    const kept = withoutCredentialModels(models, candidate.config);
     return {
       models: kept.slice(0, PRE_SAVE_MODEL_LIMIT).map((model) => ({
         id: clean(model.id),
