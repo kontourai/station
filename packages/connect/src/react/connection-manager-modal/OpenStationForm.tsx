@@ -89,6 +89,8 @@ export function OpenStationForm({
   const groupId = useId();
   // What the choices call the Station: the name typed for it, else its host.
   const called = name.trim() || hostOf(url) || 'it';
+  // The same word opens a sentence: "It approves…", not "it approves…".
+  const calledAtStart = called === 'it' ? 'It' : called;
   const chosen = deviceSelected || (peerSetup !== undefined && peerSelected);
   const valid = addressIsValid(url);
   const disabled = !valid || !chosen || checking || !httpConsent.allowed;
@@ -152,7 +154,7 @@ export function OpenStationForm({
               Use {called} from this device
             </span>
             <span className="station-connect-choice__detail">
-              Saves it here. {called} approves this browser first.
+              Saves it here. {calledAtStart} approves this browser first.
             </span>
           </span>
         </label>
@@ -165,7 +167,7 @@ export function OpenStationForm({
             />
             <span className="station-connect-choice__text">
               <span className="station-connect-choice__title">
-                Let {called} send work to {peerSetup.controllerName}
+                Let {peerSetup.controllerName} send work to {called}
               </span>
               <span className="station-connect-choice__detail">
                 A separate consent, kept on {peerSetup.controllerName}. You can

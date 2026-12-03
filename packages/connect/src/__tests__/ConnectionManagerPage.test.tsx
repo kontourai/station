@@ -281,7 +281,7 @@ describe('opening another Station from the page: what to allow', () => {
       name: /Use notes-box\.example\.net from this device/,
     }) as HTMLInputElement;
     const send = within(group).getByRole('checkbox', {
-      name: /Let notes-box\.example\.net send work to Studio Mac/,
+      name: /Let Studio Mac send work to notes-box\.example\.net/,
     }) as HTMLInputElement;
     expect(use.checked).toBe(true);
     expect(send.checked).toBe(false);
@@ -302,12 +302,16 @@ describe('opening another Station from the page: what to allow', () => {
     expect(
       within(form).getByRole('checkbox', { name: /Use it from this device/ }),
     ).toBeTruthy();
+    // A sentence that starts with the placeholder starts with a capital.
+    expect(
+      within(form).getByText('Saves it here. It approves this browser first.'),
+    ).toBeTruthy();
     fireEvent.change(within(form).getByLabelText('Name on this device'), {
       target: { value: 'Notes box' },
     });
     expect(
       within(form).getByRole('checkbox', {
-        name: /Let Notes box send work to Studio Mac/,
+        name: /Let Studio Mac send work to Notes box/,
       }),
     ).toBeTruthy();
   });
@@ -335,7 +339,9 @@ describe('opening another Station from the page: what to allow', () => {
     );
     expect(request).toHaveProperty('disabled', true);
     fireEvent.click(
-      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+      within(form).getByRole('checkbox', {
+        name: /Let Studio Mac send work to/,
+      }),
     );
     expect(request).toHaveProperty('disabled', false);
   });
@@ -347,7 +353,9 @@ describe('opening another Station from the page: what to allow', () => {
       target: { value: 'https://notes-box.example.net' },
     });
     fireEvent.click(
-      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+      within(form).getByRole('checkbox', {
+        name: /Let Studio Mac send work to/,
+      }),
     );
     fireEvent.click(
       within(form).getByRole('button', { name: 'Request access' }),
@@ -376,7 +384,9 @@ describe('opening another Station from the page: what to allow', () => {
       within(form).getByRole('checkbox', { name: /Use .* from this device/ }),
     );
     fireEvent.click(
-      within(form).getByRole('checkbox', { name: /send work to Studio Mac/ }),
+      within(form).getByRole('checkbox', {
+        name: /Let Studio Mac send work to/,
+      }),
     );
     fireEvent.click(
       within(form).getByRole('button', { name: 'Request access' }),

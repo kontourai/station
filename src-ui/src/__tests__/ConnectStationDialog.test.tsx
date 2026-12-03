@@ -169,11 +169,13 @@ function mount(
   peerOnly = true,
   store?: ConnectionStore,
   intent: Record<string, unknown> = {},
+  seed?: (client: QueryClient) => void,
 ) {
   if (store) wire.useConnections.mockImplementation(wire.actualUseConnections!);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  seed?.(client);
   const props = {
     isOpen: true,
     intent: { peerOnly, ...intent },
@@ -446,6 +448,38 @@ describe('Connect Station grant composition', () => {
     // its own gate, come next.
     expect(wire.start).not.toHaveBeenCalled();
     expect(wire.commit).not.toHaveBeenCalled();
+  });
+
+  test('handed an address, names the Station that sends by the name it reports for itself, never the seeded "Default" label, and the page sentence names the same sender and receiver', async () => {
+    // The controlling Station is the seeded entry: its saved label is "Default".
+    const seeded = wire.useConnections();
+    wire.useConnections.mockImplementation(() => ({
+      ...seeded,
+      activeConnection: { ...seeded.activeConnection, name: 'Default' },
+    }));
+    mount(
+      false,
+      undefined,
+      {
+        mode: 'connect-station',
+        address: 'https://destination.test',
+        deviceSelected: false,
+        peerSelected: true,
+      },
+      (client) =>
+        client.setQueryData(['system-status', 'https://controller.test'], {
+          devicePresentation: { stationName: 'Studio Mac', hostName: 'mac-1' },
+        }),
+    );
+    await screen.findByText('remote-station');
+    // The sender is the Station the page says will send, the receiver the
+    // Station being opened: the order the page's own sentence uses.
+    const peer = screen.getByLabelText(
+      'Let Studio Mac send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(peer.checked).toBe(true);
+    expect(screen.queryByText(/Default/)).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
   });
 
   test('without randomUUID, a lost start response retains one request reference across reopening and never issues another start automatically', async () => {

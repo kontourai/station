@@ -29,6 +29,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import type { OpenConnectionsModalDetail } from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
@@ -80,6 +81,10 @@ export function ConnectStationDialog({
   const currentScope = useHostRequestAuthorityScope();
   // Setup belongs to the Station that opened it, including late status reads.
   const scope = useRef(currentScope).current;
+  // The name the Station reports for itself, as the Station page that hands
+  // over calls it; the saved label ("Default" for the seeded entry) is only
+  // what it reads until the Station has answered.
+  const reportedName = useActiveStationName();
   const controller = useRef({
     apiBase: connections.apiBase,
     id: connections.activeConnection?.id,
@@ -87,7 +92,9 @@ export function ConnectStationDialog({
     // Without a controlling Station there is no name to show; never render a
     // placeholder as if it were one.
     name: scope
-      ? connections.activeConnection?.name || connections.apiBase
+      ? reportedName ||
+        connections.activeConnection?.name ||
+        connections.apiBase
       : undefined,
   }).current;
   const [address, setAddress] = useState('');
