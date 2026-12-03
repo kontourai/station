@@ -7,10 +7,8 @@
  * not maximized, which is exactly when the gutter is wanted.
  */
 .chat-dock:has(
-    > .chat-dock__resize-handle--horizontal:not(
-        .chat-dock__resize-handle--left
-      )
-  ) {
+  > .chat-dock__resize-handle--horizontal:not(.chat-dock__resize-handle--left)
+) {
   padding-left: calc(var(--k-space-1) * 3 / 2);
 }
 
