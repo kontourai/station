@@ -2127,7 +2127,11 @@ describe('AgentConnectionView', () => {
     );
 
     test('a change to the name and the switch goes to the ACP owner together, and the answer is what is shown', async () => {
-      updateAcpAnswer = { ...opencode(), enabled: false, name: 'Work OpenCode' };
+      updateAcpAnswer = {
+        ...opencode(),
+        enabled: false,
+        name: 'Work OpenCode',
+      };
       acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
       connectionQueryData = opencode();
       agentConnections = [opencode()];
@@ -2193,9 +2197,7 @@ describe('AgentConnectionView', () => {
       expect(updateAcp).toHaveBeenCalledTimes(1);
       expect(save).not.toHaveBeenCalled();
       expect(
-        screen.getByText(
-          "Station couldn't turn OpenCode off. It is still on.",
-        ),
+        screen.getByText("Station couldn't turn OpenCode off. It is still on."),
       ).toBeTruthy();
       // The switch shows what Station really has, not what was asked.
       expect(exposeSwitch().checked).toBe(true);
@@ -3157,6 +3159,12 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
+  // The scope warning is in view before this change can be saved.
+  expect(
+    within(screen.getByRole('region', { name: /^Runs through/ })).getByText(
+      'Changing this affects every Codex chat on this Station, including ones already open.',
+    ),
+  ).toBeTruthy();
   expect(
     (
       screen.getByRole('button', {
@@ -3180,6 +3188,54 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   const stored = save.mock.calls.at(-1)?.[0];
   expect(stored.connection.config).not.toHaveProperty('apiKey');
   expect(stored.connection.config).not.toHaveProperty('env');
+  modelConnections = [];
+});
+
+test('the warning about existing chats stays in view on a saved proxy and when one proxy is swapped for another', async () => {
+  const proxy = (id: string, name: string) => ({
+    id,
+    kind: 'model',
+    type: 'openai-compat',
+    name,
+    enabled: true,
+    config: { apiKeyConfigured: true },
+    capabilities: ['llm'],
+    status: 'ready',
+    prerequisites: [],
+  });
+  modelConnections = [
+    proxy('proxy-home', 'home-media'),
+    proxy('proxy-work', 'work'),
+  ];
+  connectionQueryData = {
+    id: 'codex',
+    kind: 'agent',
+    type: 'codex',
+    name: 'Codex',
+    enabled: true,
+    capabilities: ['agent-runtime'],
+    status: 'ready',
+    prerequisites: [],
+    config: { proxyConnectionId: 'proxy-home' },
+  };
+  await render(
+    <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+  );
+  const panel = screen.getByRole('region', { name: /^Runs through/ });
+  const warning =
+    'Changing this affects every Codex chat on this Station, including ones already open.';
+  // Saved on a proxy, nothing changed yet: the route line and the warning.
+  expect(
+    within(panel).getByText(/Uses the address and key saved for home-media/),
+  ).toBeTruthy();
+  expect(within(panel).getByText(warning)).toBeTruthy();
+  expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+  // Proxy to proxy: the warning is still there when Save appears.
+  fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
+    target: { value: 'proxy-work' },
+  });
+  expect(within(panel).getByText(warning)).toBeTruthy();
+  expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy();
   modelConnections = [];
 });
 

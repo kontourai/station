@@ -188,12 +188,18 @@ export function EngineRunsThrough({
           {engineName} can't switch accounts from here.
         </p>
       )}
+      {(proxy || custom) && (
+        <p className="engine-runs-through__note">
+          {proxy
+            ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
+            : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
+        </p>
+      )}
+      {/* Whatever Provider and Account are set to, a change here reaches every
+          chat on the engine, so the warning is always in view before one. */}
       <p className="engine-runs-through__note">
-        {proxy
-          ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
-          : custom
-            ? 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'
-            : `Changing this affects every ${engineName} chat on this Station, including ones already open.`}
+        Changing this affects every {engineName} chat on this Station, including
+        ones already open.
       </p>
       <InlineLink
         to="/customize/providers"
@@ -203,7 +209,7 @@ export function EngineRunsThrough({
       </InlineLink>
       {apply.isError && (
         <p className="engine-runs-through__note" role="alert">
-          The account could not be switched. {engineName} is still on the
+          Station couldn't switch the account. {engineName} is still on the
           account that was in use.
         </p>
       )}
