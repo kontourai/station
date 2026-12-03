@@ -18,9 +18,11 @@ import {
   readWorkflowDocuments,
 } from '../actionlint-gate.mjs';
 import {
+  FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PLAN_BUDGET_MS,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksShardCount,
 } from '../lib/fast-checks-shards.mjs';
 import { readPnpmLockfile } from '../lib/pnpm-lockfile.mjs';
 import {
@@ -2248,6 +2250,19 @@ describe('CI verification workflow contracts', () => {
     // Literal beside the derived value: a change to the constant must be a
     // deliberate edit here too.
     expect(FAST_CHECKS_SHARD_COUNT).toBe(4);
+    // #5829: the matrix follows the planned count, so the planner's ceiling
+    // is the matrix ceiling; the required status contexts name no shard.
+    expect(FAST_CHECKS_MAX_SHARD_COUNT).toBe(16);
+    expect(fastChecksShardCount(2758)).toBe(7);
+    expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
+    // Only legs 1-4 may take a shared PR slot: every row's last arm names
+    // shard 4, so a fifth or later leg falls to the per-run group instead of
+    // queueing behind its siblings in one slot.
+    const shardGroup = String(shard.concurrency?.group);
+    expect(shardGroup.match(/'ci-pr-shards-[a-z]+'\)/g)).toHaveLength(5);
+    expect(
+      shardGroup.match(/matrix\.shard == 4 && 'ci-pr-shards-[a-z]+'\)/g),
+    ).toHaveLength(5);
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,

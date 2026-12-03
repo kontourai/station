@@ -3571,8 +3571,13 @@ This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
-11.5–17. Plans above 300 files are unchanged. Hosted runs must establish the
-actual savings. The matrix creates
+11.5–17. Plans of 301–1,600 files keep four shards. Above 1,600 files each
+shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
+on four shards (about 689 files each) overran the twenty-minute shard budget
+five times with no failed test, while the 1,571-file plan on four shards
+(about 393 each) peaked at 15.6 minutes. Shards above the fourth run in
+per-run concurrency groups outside the five shared PR slots. Hosted runs must
+establish the actual savings. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
 Without that handshake, a new planner retains four shards for the old base

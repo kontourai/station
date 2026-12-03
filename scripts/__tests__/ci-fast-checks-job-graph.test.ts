@@ -534,7 +534,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     expect(aggregatorPartResults(jobs, failed)).toBe(1);
   });
 
-  test.each([1, 2, 4])(
+  test.each([1, 2, 4, 5, 7, 16])(
     'the base verdict accepts %i planned legs on PRs and merge groups',
     (count) => {
       for (const context of [
@@ -553,7 +553,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
           },
         });
         expect(state.shards.get('fast-checks-shard')).toEqual(
-          count === 1 ? [1] : count === 2 ? [1, 2] : [1, 2, 3, 4],
+          Array.from({ length: count }, (_, i) => i + 1),
         );
         expect(aggregatorPartResults(jobs, state)).toBe(0);
         const skipped = simulate(jobs, context, {
@@ -1345,6 +1345,33 @@ describe('repository-wide PR source runner ceilings', () => {
     }
     expect(firstShard.size).toBe(5);
     expect([...firstShard.values()]).toEqual([2, 2, 2, 2, 2]);
+  });
+  // #5829: a plan above 1,600 files runs 5 to 16 legs. A leg above the fourth
+  // must not fall into a shared slot, or `queue: max` would run the PR's
+  // extra legs one after another behind it.
+  test('legs above the fourth take their own per-run group, never a shared slot', () => {
+    const job = jobs['fast-checks-shard'];
+    for (const pr of [3700, 3701, 3702, 3703, 3704, 3705, 3709]) {
+      const pool = new Set(
+        [1, 2, 3, 4].map((shard) => sourceGroups(job, pr, shard)),
+      );
+      expect(pool.size, `pr ${pr}`).toBe(4);
+      for (const group of pool) expect(SHARD_GROUPS).toContain(group);
+      const extra = Array.from({ length: 12 }, (_, i) =>
+        sourceGroups(job, pr, i + 5),
+      );
+      expect(new Set(extra).size, `pr ${pr}`).toBe(12);
+      for (const group of extra) {
+        expect(SHARD_GROUPS, `pr ${pr}`).not.toContain(group);
+        expect(String(group)).toMatch(
+          /^ci-fast-shard-\d+-pull_request_target-/,
+        );
+      }
+      // A new head starts new groups: nothing waits on a stale run's legs.
+      expect(sourceGroups(job, pr, 5, undefined, 'c'.repeat(40))).not.toBe(
+        sourceGroups(job, pr, 5),
+      );
+    }
   });
   test('one-shard PRs use every slot; four-way plans keep every shard without cancelling siblings', () => {
     const firstShards = [3700, 3701, 3702, 3703, 3704].map((pr) =>
