@@ -16,7 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { deriveDefaultDeviceName } from '@kontourai/station-connect/device-label';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
@@ -97,6 +97,15 @@ const REGISTRY_SCHEMA_VERSION = 3 as const;
 const PRE_ACTIVITY_REGISTRY_SCHEMA_VERSION = 1;
 const PRE_CREDENTIAL_ALIAS_REGISTRY_SCHEMA_VERSION = 2;
 const REGISTRY_FILE = 'paired-devices.json';
+/**
+ * Which devices' names are final, beside the registry and never inside it. The
+ * registry's validator refuses a record key it does not know, so a key written
+ * there makes the registry unreadable to an earlier build pointed at the same
+ * home (an installer rollback restarts the earlier release on the existing
+ * data). A file the earlier build never reads cannot.
+ */
+const SETTLED_NAMES_FILE = 'paired-device-names.json';
+const SETTLED_NAMES_SCHEMA_VERSION = 1;
 const PRIVATE_FILE_MODE = 0o600;
 const MAX_RELAY_CREDENTIAL_ALIAS_TTL_MS = 30 * 24 * 60 * 60_000;
 const MAX_RELAY_CREDENTIAL_ALIASES_PER_DEVICE = 8;
@@ -251,9 +260,14 @@ interface StoredDevice extends PairedDevice {
   /** PRIVATE admission fence cleared only after the signed activation ACK. */
   pendingEnrollmentId?: string;
   /**
-   * PRIVATE — the name is final: a person chose it (a rename), or the one-time
-   * migration of a legacy generated name has already run. Such a record is
-   * never migrated again, so a name someone picked is never taken back.
+   * PRIVATE, in memory only — the name is final: it was issued when the device
+   * paired, a person chose it (a rename), or the one-time migration of a
+   * legacy generated name has already run. Such a record is never migrated
+   * again, so a name someone picked is never taken back. It is persisted in
+   * {@link SETTLED_NAMES_FILE}, never in the registry (a registry key an
+   * earlier build does not know makes the whole registry unreadable to it);
+   * the registry's own key stays readable only for a record an earlier
+   * revision of this change wrote.
    */
   nameSettled?: true;
 }
@@ -1374,6 +1388,9 @@ export class DevicePairingService {
   readonly #offers = new Map<string, PairingOfferState>();
   #registry: DeviceRegistry;
   #pendingRegistryMigrationPersist = false;
+  readonly #settledNamesPath: string;
+  /** What the settled-names file holds now, so an unchanged set is not rewritten. */
+  #settledNamesWritten = '';
   /** Native push registrations: sidecars, never a registry field. */
   readonly #nativePush: NativePushRegistrationStore;
   readonly #nativePushIos: NativePushIosRegistrationStore;
@@ -1393,6 +1410,11 @@ export class DevicePairingService {
       ...(options.now ? { now: options.now } : {}),
     });
     this.#registryPath = join(options.homeDir, 'security', REGISTRY_FILE);
+    this.#settledNamesPath = join(
+      options.homeDir,
+      'security',
+      SETTLED_NAMES_FILE,
+    );
     this.#nativePush = new NativePushRegistrationStore(options.homeDir);
     this.#nativePushIos = new NativePushIosRegistrationStore(
       options.homeDir,
@@ -2230,6 +2252,10 @@ export class DevicePairingService {
       revocation: { state: 'not-revoked' },
       credentialHash: digest(credential).toString('base64url'),
       issuedAt,
+      // Whatever name was issued here, whether the device chose it or the
+      // allocator made it, is final: only a record an earlier build issued can
+      // carry a generated legacy label, and the migration is for those alone.
+      nameSettled: true,
       ...(offer.principalBinding
         ? { principalBinding: { ...offer.principalBinding } }
         : {}),
@@ -4253,6 +4279,24 @@ export class DevicePairingService {
       ? ((parsed as { devices: Array<{ scope?: unknown; name?: unknown }> })
           .devices ?? [])
       : [];
+    // Which names are final lives beside the registry (see
+    // {@link SETTLED_NAMES_FILE}); a record an earlier revision of this change
+    // marked in the registry itself is read as settled too, and the rewrite
+    // below moves it out.
+    const settledNames = this.#readSettledNames();
+    for (const device of registry.devices) {
+      if (settledNames === undefined || settledNames.has(device.id))
+        device.nameSettled = true;
+    }
+    this.#settledNamesWritten =
+      settledNames === undefined
+        ? ''
+        : this.#settledNamesText({
+            ...registry,
+            devices: registry.devices.filter((device) =>
+              settledNames.has(device.id),
+            ),
+          });
     // Devices a sign-in link once named "Station local UI" get a readable
     // name, once; the file is rewritten so it agrees with what the list shows.
     const migratedNames = migrateLegacyDeviceNames(registry.devices);
@@ -4266,14 +4310,74 @@ export class DevicePairingService {
       // an older Station may read next is clean without waiting for an
       // unrelated write.
       rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
+      // A settled-name key in the registry itself, which an earlier build
+      // cannot read: rewrite it into the sidecar now.
+      rawDevices.some((device) => Object.hasOwn(device, 'nameSettled')) ||
       migratedNames;
     return registry;
   }
 
   #persistRegistry(registry: DeviceRegistry = this.#registry): void {
+    // The settled names first, then the registry: a failure between them
+    // leaves a settled id for a device the registry does not have yet, which
+    // settles nothing.
+    const settledText = this.#settledNamesText(registry);
+    if (settledText !== this.#settledNamesWritten) {
+      this.#writePrivateFile(this.#settledNamesPath, settledText);
+      this.#settledNamesWritten = settledText;
+    }
+    // The registry keeps exactly the keys an earlier build's validator knows.
+    const stored: DeviceRegistry = {
+      ...registry,
+      devices: registry.devices.map((device) => {
+        const { nameSettled: _nameSettled, ...kept } = device;
+        return kept;
+      }),
+    };
+    this.#writePrivateFile(this.#registryPath, `${JSON.stringify(stored)}\n`);
+  }
+
+  #settledNamesText(registry: DeviceRegistry): string {
+    const settled = registry.devices
+      .filter((device) => device.nameSettled === true)
+      .map((device) => device.id)
+      .sort();
+    return `${JSON.stringify({
+      schemaVersion: SETTLED_NAMES_SCHEMA_VERSION,
+      settled,
+    })}\n`;
+  }
+
+  /**
+   * The ids whose names are final: none when the file is absent, and
+   * `undefined` when it is there but cannot be read as written, so that every
+   * device is treated as settled rather than risk taking back a name.
+   */
+  #readSettledNames(): Set<string> | undefined {
+    if (!existsSync(this.#settledNamesPath)) return new Set();
+    try {
+      const status = lstatSync(this.#settledNamesPath);
+      if (!status.isFile() || status.isSymbolicLink() || status.nlink !== 1)
+        return undefined;
+      const parsed = JSON.parse(
+        readFileSync(this.#settledNamesPath, 'utf8'),
+      ) as { schemaVersion?: unknown; settled?: unknown };
+      if (
+        parsed?.schemaVersion !== SETTLED_NAMES_SCHEMA_VERSION ||
+        !Array.isArray(parsed.settled) ||
+        !parsed.settled.every((id) => typeof id === 'string')
+      )
+        return undefined;
+      return new Set(parsed.settled as string[]);
+    } catch {
+      return undefined;
+    }
+  }
+
+  #writePrivateFile(path: string, text: string): void {
     const temporaryPath = join(
-      dirname(this.#registryPath),
-      `.${REGISTRY_FILE}.${process.pid}.${randomUUID()}.tmp`,
+      dirname(path),
+      `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`,
     );
     let descriptor: number | undefined;
     try {
@@ -4284,11 +4388,11 @@ export class DevicePairingService {
       );
       if (process.platform !== 'win32')
         fchmodSync(descriptor, PRIVATE_FILE_MODE);
-      writeFileSync(descriptor, `${JSON.stringify(registry)}\n`, 'utf8');
+      writeFileSync(descriptor, text, 'utf8');
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;
-      renameFileSyncRetrying(temporaryPath, this.#registryPath);
+      renameFileSyncRetrying(temporaryPath, path);
     } finally {
       if (descriptor !== undefined) closeSync(descriptor);
       rmSync(temporaryPath, { force: true });
