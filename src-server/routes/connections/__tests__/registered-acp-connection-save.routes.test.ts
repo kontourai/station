@@ -399,8 +399,9 @@ describe('the generic connection save for a user ACP engine connection', () => {
       const body = await json(response);
       expect(body.code).toBe('use_engine_route');
       expect(body.error).toMatch(/Nothing was saved/);
-      expect(f.settingsWrites.count).toBe(0);
+      // The same bytes, not merely the same settings.
       expect(sha256(f.appJsonBytes())).toBe(sha256(before));
+      expect(f.settingsWrites.count).toBe(0);
       // Nor was anything registered.
       expect(await f.registryEntries()).toHaveLength(
         options.registered ? 1 : 0,
