@@ -181,6 +181,7 @@ const DEVICE_RECORD_KEYS = new Set([
   'credentialAliases',
   'relayEnrollmentId',
   'pendingEnrollmentId',
+  'nameSettled',
   // Tolerated, never written: a pre-release build of native push kept its
   // registration here. It is dropped on load, so the next persist leaves a
   // registry that older Stations can still read. Registrations now live in
@@ -249,6 +250,12 @@ interface StoredDevice extends PairedDevice {
   relayEnrollmentId?: string;
   /** PRIVATE admission fence cleared only after the signed activation ACK. */
   pendingEnrollmentId?: string;
+  /**
+   * PRIVATE — the name is final: a person chose it (a rename), or the one-time
+   * migration of a legacy generated name has already run. Such a record is
+   * never migrated again, so a name someone picked is never taken back.
+   */
+  nameSettled?: true;
 }
 
 interface StoredCredentialAlias {
@@ -680,6 +687,7 @@ function publicDevice(device: StoredDevice): PairedDevice {
     homeControlGrantRevision: _homeControlGrantRevision,
     relayEnrollmentId: _relayEnrollmentId,
     pendingEnrollmentId: _pendingEnrollmentId,
+    nameSettled: _nameSettled,
     ...safe
   } = device;
   return {
@@ -839,7 +847,7 @@ export async function deviceNameFromUserAgent(
   userAgent: string | undefined,
 ): Promise<string> {
   const label = userAgent
-    ? (await deriveDefaultDeviceName({ userAgent })).trim()
+    ? (await deriveDefaultDeviceName({ userAgent, coarse: true })).trim()
     : '';
   return label && label !== 'This browser' && safeDeviceLabel(label)
     ? label
@@ -857,7 +865,12 @@ const MAX_DEVICE_NAME_LENGTH = 64;
  */
 function safeDeviceLabel(value: string): boolean {
   return (
-    safeRequesterText(value, MAX_DEVICE_NAME_LENGTH) && !/[​-‏‪-‮⁠-⁤⁦-⁩﻿]/u.test(value)
+    safeRequesterText(value, MAX_DEVICE_NAME_LENGTH) &&
+    // Control characters (C0 and C1), every invisible or directional format
+    // character, lone surrogates, private-use code points and line or
+    // paragraph separators. Written as property escapes: a literal invisible
+    // character in a regex survives into the server bundle, which refuses it.
+    !/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u.test(value)
   );
 }
 
@@ -865,22 +878,68 @@ function safeDeviceLabel(value: string): boolean {
  * Before a browser's own name was recorded, a sign-in link named every
  * browser "Station local UI", numbered when names collided. That told nobody
  * which was which, so those records read as what they are: a browser. The
- * number is kept (it is the only thing the person could tell them apart by),
- * and a browser the Station's own computer minted says so.
+ * number is kept where it is free (it is the only thing the person could tell
+ * them apart by), and a browser the Station's own computer minted says so.
  */
 const LEGACY_LOCAL_UI_DEVICE_NAME = /^Station local UI(?: \((\d+)\))?$/u;
 
-function readableLegacyDeviceName(device: {
-  name: string;
-  locality?: 'home-possession';
-}): string {
-  const match = LEGACY_LOCAL_UI_DEVICE_NAME.exec(device.name);
-  if (!match) return device.name;
-  const base =
-    device.locality === 'home-possession'
-      ? "Browser on the Station's computer"
-      : 'Browser';
-  return match[1] ? `${base} (${match[1]})` : base;
+/** `name`, or `name (2)`, `name (3)`... the first one `taken` does not hold. */
+function firstFreeName(
+  name: string,
+  taken: ReadonlySet<string>,
+): string | null {
+  if (!taken.has(name)) return name;
+  for (let suffix = 2; suffix < 1000; suffix += 1) {
+    const suffixText = ` (${suffix})`;
+    const base =
+      name.length + suffixText.length > MAX_DEVICE_NAME_LENGTH
+        ? truncateToCodeUnits(name, MAX_DEVICE_NAME_LENGTH - suffixText.length)
+        : name;
+    const candidate = `${base}${suffixText}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Gives the records that still carry the original generated label a readable
+ * one, once. A record is touched only when its name is exactly that label and
+ * nothing has settled it (no rename, no earlier migration); every name goes
+ * through the same allocator a new pairing does, against every other live
+ * device, so two devices never end up alike. Returns whether anything moved.
+ */
+function migrateLegacyDeviceNames(devices: StoredDevice[]): boolean {
+  const taken = new Set(
+    devices
+      .filter((device) => device.revokedAt === null)
+      .map((device) => device.name),
+  );
+  let moved = false;
+  for (const device of devices) {
+    const match = LEGACY_LOCAL_UI_DEVICE_NAME.exec(device.name);
+    // Provably the generated label: the sign-in link's own kind of record
+    // (same machine, no requester), still unsettled.
+    if (
+      !match ||
+      device.nameSettled === true ||
+      device.requester !== undefined ||
+      (device.source !== undefined && device.source !== 'same-origin')
+    )
+      continue;
+    const base =
+      device.locality === 'home-possession'
+        ? "Browser on the Station's computer"
+        : 'Browser';
+    taken.delete(device.name);
+    const preferred = match[1] ? `${base} (${match[1]})` : base;
+    const name =
+      firstFreeName(preferred, taken) ?? firstFreeName(base, taken) ?? base;
+    device.name = name;
+    device.nameSettled = true;
+    if (device.revokedAt === null) taken.add(name);
+    moved = true;
+  }
+  return moved;
 }
 
 /**
@@ -1101,6 +1160,7 @@ function validateRegistry(
       // A present value that is not the one token is corruption.
       (device.locality !== undefined &&
         device.locality !== 'home-possession') ||
+      (device.nameSettled !== undefined && device.nameSettled !== true) ||
       // archive#3677 PR 3, same posture as `locality`: absent on every
       // historical record; a present value outside the two mint kinds is
       // corruption. And a kind WITHOUT the possession proof is refused at
@@ -1176,7 +1236,6 @@ function validateRegistry(
       } = rawDevice as typeof rawDevice & { nativePush?: unknown };
       return {
         ...device,
-        name: readableLegacyDeviceName(device),
         // R4/AC3 migration: a pre-scoping device reads as full access, in
         // place, with no forced re-pair.
         scope:
@@ -1498,8 +1557,9 @@ export class DevicePairingService {
       throw new DevicePairingError('offer_unavailable');
     const name = input.deviceName.trim();
     if (
-      !name ||
-      name.length > MAX_DEVICE_NAME_LENGTH ||
+      // The one rule every entry point names a device by: a request, a
+      // browser's own default and a rename read alike.
+      !safeDeviceLabel(name) ||
       (input.clientInstanceId !== undefined &&
         !CLIENT_INSTANCE_ID_PATTERN.test(input.clientInstanceId)) ||
       (input.offerId !== '' && !OFFER_ID_PATTERN.test(input.offerId)) ||
@@ -2921,16 +2981,24 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
     for (const token of scope) {
       if (!PAIRING_SCOPES.includes(token)) {
         throw new DevicePairingError('invalid_scope');
       }
       const paths = PAIRING_SCOPE_GRANT_PATHS[token] ?? [];
-      if (paths.length === 1 && paths[0] === 'default-grant') {
+      // A token only the frozen default grant carries is never added. A device
+      // that already holds it may keep it, so an edit of its base level does
+      // not silently strip an authority the editor never showed (a host-issued
+      // browser loses its standing with it).
+      if (
+        paths.length === 1 &&
+        paths[0] === 'default-grant' &&
+        !(device && pairingScopeIncludes(device.scope, token))
+      ) {
         throw new DevicePairingError('scope_not_grantable');
       }
     }
-    const device = this.#registry.devices.find((item) => item.id === deviceId);
     if (!device) throw new DevicePairingError('device_not_found');
     if (
       approval.kind === 'device-access' &&
@@ -3965,8 +4033,11 @@ export class DevicePairingService {
     const name = this.validateDeviceRename(deviceId, requestedName, approval);
     const nextRegistry = cloneRegistry(this.#registry);
     const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
-    if (device.name === name) return publicDevice(device);
+    if (device.name === name && device.nameSettled === true)
+      return publicDevice(device);
     device.name = name;
+    // A person chose it: a later migration of generated names never takes it.
+    device.nameSettled = true;
     // Persisted before it is exposed in memory, as a scope change is: a write
     // fault must not leave the list and the file disagreeing about a name.
     this.#persistRegistry(nextRegistry);
@@ -4001,8 +4072,7 @@ export class DevicePairingService {
       throw new DevicePairingError('device_not_found');
     if (
       approval.kind === 'device-access' &&
-      this.credentialMayManagePairing(approval.credential) &&
-      device.kind !== 'device'
+      !this.#delegatedRenameMayTarget(approval.credential, device)
     )
       throw new DevicePairingError('approval_requires_operator');
     if (device.revokedAt !== null)
@@ -4013,6 +4083,26 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('device_name_taken');
     return name;
+  }
+
+  /**
+   * What a delegated caller (a device admitted by an explicit `access:devices`
+   * grant, a host-issued browser or an owner device) may rename, whatever its
+   * own standing: an ordinary device record and nothing else. Never a
+   * delegation, never the operator's own credentials (a host-issued browser or
+   * the desktop's local grant, both stamped `home-possession`), and never the
+   * caller itself, so a name cannot be used to relabel the record that holds
+   * the authority. The operator's own approvals are not limited here.
+   */
+  #delegatedRenameMayTarget(
+    callerCredential: string,
+    target: StoredDevice,
+  ): boolean {
+    return (
+      target.kind === 'device' &&
+      target.locality !== 'home-possession' &&
+      this.identifyDevice(callerCredential)?.id !== target.id
+    );
   }
 
   /**
@@ -4089,18 +4179,9 @@ export class DevicePairingService {
       requestedBinding,
       excludeOfferId,
     });
-    if (!existingNames.has(name)) return name;
-    const maxLength = MAX_DEVICE_NAME_LENGTH;
-    for (let suffix = 2; suffix < 1000; suffix += 1) {
-      const suffixText = ` (${suffix})`;
-      const base =
-        name.length + suffixText.length > maxLength
-          ? truncateToCodeUnits(name, maxLength - suffixText.length)
-          : name;
-      const candidate = `${base}${suffixText}`;
-      if (!existingNames.has(candidate)) return candidate;
-    }
-    throw new DevicePairingError('invalid_request');
+    const free = firstFreeName(name, existingNames);
+    if (free === null) throw new DevicePairingError('invalid_request');
+    return free;
   }
 
   #activeOffer(offerId: string): PairingOfferState {
@@ -4172,6 +4253,9 @@ export class DevicePairingService {
       ? ((parsed as { devices: Array<{ scope?: unknown; name?: unknown }> })
           .devices ?? [])
       : [];
+    // Devices a sign-in link once named "Station local UI" get a readable
+    // name, once; the file is rewritten so it agrees with what the list shows.
+    const migratedNames = migrateLegacyDeviceNames(registry.devices);
     // validateRegistry maps devices 1:1 without reordering, so index-aligned
     // comparison against the pre-migration raw scope is safe here.
     this.#pendingRegistryMigrationPersist =
@@ -4182,13 +4266,7 @@ export class DevicePairingService {
       // an older Station may read next is clean without waiting for an
       // unrelated write.
       rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
-      // Devices a sign-in link once named "Station local UI": rewrite their
-      // readable names now so the file agrees with what the list shows.
-      rawDevices.some(
-        (device) =>
-          typeof device.name === 'string' &&
-          LEGACY_LOCAL_UI_DEVICE_NAME.test(device.name),
-      );
+      migratedNames;
     return registry;
   }
 

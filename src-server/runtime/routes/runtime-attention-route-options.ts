@@ -30,6 +30,12 @@ export interface RuntimeAttentionRouteDependencies {
   pullRequestFeedback?: {
     viewerMayChange(request: Request, conversationId: string): boolean;
   };
+  /**
+   * Whether this request carries a current operator session for the device it
+   * was admitted as. Such a browser decides a pairing request through the
+   * passkey confirmation, whatever its own scope holds, so it is a decider.
+   */
+  operatorSessionCurrent?: (request: Request, credential: string) => boolean;
 }
 
 /**
@@ -85,6 +91,8 @@ export function runtimeAttentionRouteOptions(
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       if (!principal) return false;
       if (principal.kind === 'internal') return true;
+      if (deps.operatorSessionCurrent?.(request, principal.credential))
+        return true;
       if (
         !deps.security.credentialMayDecidePairingRequests(principal.credential)
       )

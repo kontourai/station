@@ -2695,7 +2695,9 @@ describe('device pairing requests need attention (#765 D5)', () => {
   test('a pending, unexpired request projects an actionable attention item', async () => {
     const projection = makeService({ pairingRequests: [pairingRequest()] });
 
-    const result = await projection.list();
+    const result = await projection.list(undefined, {
+      mayDecidePairingRequests: true,
+    });
     expect(result.pendingCount).toBe(1);
     expect(result.items).toEqual([
       {
@@ -2708,13 +2710,37 @@ describe('device pairing requests need attention (#765 D5)', () => {
         deviceName: 'Test Phone',
         // What it asks for, so the review dialog can show and limit it.
         requestedScope: 'orchestration:read',
-        // No viewer capability supplied — an unknown caller fails closed:
-        // the projection must never claim decidability nothing derived.
+        viewerCanDecide: true,
+        openHref: '/notifications?pairing=pair-req-1',
+        source: { requestId: 'pair-req-1' },
+      },
+    ]);
+  });
+
+  test('an unknown caller fails closed: the request is there, but not whose or what it asks for', async () => {
+    const projection = makeService({
+      pairingRequests: [
+        pairingRequest({ deviceName: 'Casey’s Phone', scope: 'coding:exec' }),
+      ],
+    });
+
+    const result = await projection.list();
+    expect(result.items).toEqual([
+      {
+        id: 'device-pairing:pair-req-1',
+        kind: 'device-pairing',
+        title: 'A device is asking to pair',
+        body: 'A device is waiting for approval on this Station.',
+        createdAt: new Date(requestNow - 1_000).toISOString(),
+        updatedAt: new Date(requestNow - 1_000).toISOString(),
+        deviceName: 'A device',
         viewerCanDecide: false,
         openHref: '/notifications?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
+    expect(JSON.stringify(result)).not.toContain('Casey');
+    expect(JSON.stringify(result)).not.toContain('coding:exec');
   });
 
   test('account-bound requests expose only a generic handoff, not the candidate identity', async () => {
@@ -2765,8 +2791,10 @@ describe('device pairing requests need attention (#765 D5)', () => {
       expect.objectContaining({
         kind: 'device-pairing',
         viewerCanDecide: false,
+        deviceName: 'A device',
       }),
     ]);
+    expect(JSON.stringify(bystander)).not.toContain('Test Phone');
   });
 
   test('confirmed, denied, and expired requests project nothing', async () => {

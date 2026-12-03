@@ -210,7 +210,10 @@ import {
 } from '../../services/identity/deployment-authentication-service.js';
 import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import type { NativeRelayEnrollmentService } from '../../services/identity/native-relay-enrollment-service.js';
-import type { OperatorSessionService } from '../../services/identity/operator-sessions.js';
+import {
+  type OperatorSessionService,
+  parseOperatorSessionCookie,
+} from '../../services/identity/operator-sessions.js';
 import {
   RelayEnrollmentRefusal,
   type RelayEnrollmentService,
@@ -14482,6 +14485,15 @@ export function configureRuntimeRoutes(
         security: context.environmentSecurityService,
         stationControlDispatchScope,
         pullRequestFeedback,
+        operatorSessionCurrent: (request, credential) => {
+          const secret = parseOperatorSessionCookie(
+            request.headers.get('cookie') ?? undefined,
+          );
+          return (
+            secret !== undefined &&
+            context.operatorSessions?.resolve(secret, credential) != null
+          );
+        },
       }),
     ),
   );

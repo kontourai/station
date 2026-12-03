@@ -534,8 +534,8 @@ describe('naming a paired device (#5774)', () => {
       '   ',
       'x'.repeat(65),
       'Line\nbreak',
-      'Phone‮gpj.exe',
-      'Zero​width',
+      'Phone\u202Egpj.exe',
+      'Zero\u200Bwidth',
     ])
       expect(code(phone.device.id, unsafe)).toBe('invalid_request');
     // Renaming a device to the name it already has is not a collision.
@@ -600,6 +600,109 @@ describe('naming a paired device (#5774)', () => {
   });
 });
 
+describe('migrating the generated "Station local UI" name only once (#5774)', () => {
+  const sameOriginBrowser = (service: DevicePairingService, name: string) => {
+    const offer = service.createOffer({
+      endpoint: 'https://station.example.test',
+    });
+    const clientInstanceId = crypto.randomUUID();
+    const request = service.requestPairing({
+      requesterPosition: 'unproven',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: name,
+      clientInstanceId,
+      source: 'same-origin',
+    });
+    service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
+    return service.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+      clientInstanceId,
+    }).device;
+  };
+  const reopen = (homeDir: string) =>
+    new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+      now: () => 1_000,
+    });
+
+  test('a record someone named by hand keeps the name even when it spells the generated label', () => {
+    const { service, homeDir } = harness();
+    const browser = sameOriginBrowser(service, 'Windows · Chrome');
+    service.renameDevice(browser.id, 'Station local UI', OPERATOR_APPROVAL);
+
+    const reopened = reopen(homeDir);
+
+    expect(reopened.listDevices().map((device) => device.name)).toEqual([
+      'Station local UI',
+    ]);
+    // And it stays so across every later start, not only the first.
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => device.name),
+    ).toEqual(['Station local UI']);
+  });
+
+  test('a migrated name is taken through the allocator, so it never repeats a name the Station already shows', () => {
+    const { service, homeDir } = harness();
+    pair(service, 'Browser');
+    const legacy = sameOriginBrowser(service, 'Station local UI');
+
+    const names = reopen(homeDir)
+      .listDevices()
+      .map((device) => device.name);
+
+    expect(names).toEqual(['Browser', 'Browser (2)']);
+    expect(new Set(names).size).toBe(names.length);
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .find((device) => device.id === legacy.id)?.name,
+    ).toBe('Browser (2)');
+  });
+
+  test('a migrated record is marked settled: a rename to the same words afterwards is left alone', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginBrowser(service, 'Station local UI');
+    const migrated = reopen(homeDir);
+    expect(migrated.listDevices()[0]?.name).toBe('Browser');
+
+    migrated.renameDevice(legacy.id, 'Station local UI', OPERATOR_APPROVAL);
+
+    expect(
+      reopen(homeDir)
+        .listDevices()
+        .map((device) => device.name),
+    ).toEqual(['Station local UI']);
+  });
+
+  test('a device that asked for a name with a control or invisible character is refused, like a rename', () => {
+    const { service } = harness();
+    for (const unsafe of [
+      'Phone\u0085',
+      'Phone\u00AD',
+      'Pho\u200Dne',
+      'Pho\u2028ne',
+    ]) {
+      const offer = service.createOffer({
+        endpoint: 'https://station.example.test',
+      });
+      expect(() =>
+        service.requestPairing({
+          requesterPosition: 'off-box',
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: unsafe,
+        }),
+      ).toThrow(expect.objectContaining({ code: 'invalid_request' }));
+    }
+  });
+});
+
 describe('naming a browser from its user agent (#5774)', () => {
   test('names the system and the browser, and never prints something unreadable or unsafe', async () => {
     expect(
@@ -614,11 +717,14 @@ describe('naming a browser from its user agent (#5774)', () => {
     ).toBe('Mac · Safari');
     expect(await deviceNameFromUserAgent(undefined)).toBe('Browser');
     expect(await deviceNameFromUserAgent('curl/8.0')).toBe('Browser');
-    expect(
-      await deviceNameFromUserAgent(
-        'Mozilla/5.0 (Linux; Android 14; Pixel‮ 8) Chrome/125.0.0.0 Mobile Safari/537.36',
-      ),
-    ).toBe('Browser');
+    // A name the Station assigns is the platform and the browser only: the
+    // device model is whatever the caller's header said, so it is never used.
+    for (const model of ['Pixel 8', 'Pixel\\u202E 8', 'x'.repeat(200)])
+      expect(
+        await deviceNameFromUserAgent(
+          `Mozilla/5.0 (Linux; Android 14; ${model}) Chrome/125.0.0.0 Mobile Safari/537.36`,
+        ),
+      ).toBe('Android \u00B7 Chrome');
   });
 });
 
@@ -1430,7 +1536,23 @@ describe('DevicePairingService', () => {
 
   test('station#3816: a token with no legitimate promotion path is refused', () => {
     const { service } = harness();
-    const paired = pair(service, 'Phone').result;
+    const offer = service.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const request = service.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Phone',
+    });
+    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    const paired = service.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    expect(paired.device.scope).not.toContain('access:manage');
     // access:manage is inherited by migrated, scope-omitting and
     // continuity-flow credentials — a permanently ambiguous population the
     // contracts say must not grow. There is deliberately no promotion path
@@ -1446,6 +1568,37 @@ describe('DevicePairingService', () => {
     expect(
       service.listDevices().find((d) => d.id === paired.device.id)?.scope,
     ).toBe(paired.device.scope);
+  });
+
+  test('a device that already holds access:manage keeps it through an edit of its base level, and the token is never added to another', () => {
+    const { service } = harness();
+    // The default grant a launcher-minted or migrated browser carries.
+    const holder = pair(service, 'Browser').result;
+    expect(holder.device.scope).toContain('access:manage');
+
+    const narrowed = service.setDeviceScope(
+      holder.device.id,
+      ['orchestration:read', 'access:manage'],
+      OPERATOR_APPROVAL,
+      holder.device.scope,
+    );
+
+    expect(narrowed.scope).toBe('orchestration:read access:manage');
+    // Dropping it stays possible: the operator may remove, never add.
+    expect(
+      service.setDeviceScope(
+        holder.device.id,
+        ['orchestration:read'],
+        OPERATOR_APPROVAL,
+      ).scope,
+    ).toBe('orchestration:read');
+    expect(() =>
+      service.setDeviceScope(
+        holder.device.id,
+        ['orchestration:read', 'access:manage'],
+        OPERATOR_APPROVAL,
+      ),
+    ).toThrowError(new DevicePairingError('scope_not_grantable'));
   });
 
   test('station#3816: an unknown token, an empty scope, a revoked device, and a non-operator are all refused', () => {

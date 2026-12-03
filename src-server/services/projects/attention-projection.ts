@@ -1428,6 +1428,11 @@ export class AttentionProjectionService {
               notification.source === DEVICE_PAIRING_NOTIFICATION_SOURCE &&
               notification.metadata?.requestId === request.requestId,
           )?.id;
+          // What a device calls itself, and what it asks for, is for the
+          // people who can decide it. Every other reader of this inbox still
+          // learns that a request is waiting (and gets the remedy), but not
+          // whose or what: the audience is decided here, not by hiding it in
+          // the page.
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
@@ -1436,16 +1441,20 @@ export class AttentionProjectionService {
               : 'A device is asking to pair',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
-              : `${request.deviceName} is waiting for approval on this Station.`,
+              : viewerCanDecide
+                ? `${request.deviceName} is waiting for approval on this Station.`
+                : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
-            deviceName: request.deviceName,
+            deviceName: viewerCanDecide ? request.deviceName : 'A device',
             ...(request.requireAccountBinding
               ? { requiresAccountBinding: true as const }
               : {}),
             // Only a request the approver may trim: an ordinary device
             // request. A delegation or account-bound grant is approved as asked.
-            ...(request.kind !== 'delegation' && !request.requireAccountBinding
+            ...(viewerCanDecide &&
+            request.kind !== 'delegation' &&
+            !request.requireAccountBinding
               ? { requestedScope: request.scope }
               : {}),
             // Derived at the HTTP seam from the boundary's own predicate —

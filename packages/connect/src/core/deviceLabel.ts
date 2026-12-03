@@ -38,6 +38,13 @@ export interface DeviceNameSource {
    * brand, giving "Pixel 10 Pro XL · Station".
    */
   hostAppName?: string;
+  /**
+   * Name only the platform and browser, never a device model. A Station that
+   * names a browser from its `User-Agent` header uses this: that header is
+   * whatever the caller sent, and a default the Station assigns should not be
+   * free text from the other end.
+   */
+  coarse?: boolean;
 }
 
 const FALLBACK_DEVICE_NAME = 'This browser';
@@ -88,7 +95,32 @@ function joinLabelAndBrand(
   return label ?? brand;
 }
 
-function parseUserAgentString(userAgent: string, hostAppName?: string): string {
+const MAX_MODEL_LENGTH = 32;
+const SAFE_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._+()-]*$/;
+
+/**
+ * A device model as the browser reports it, or nothing. The text comes from
+ * the caller (the `User-Agent` header, or a Client Hint), and a Station prints
+ * it back in its device list, so only the plain spelling real models use is
+ * kept: short, ASCII letters and digits with a few separators. Anything else
+ * (control or invisible characters, look-alike letters, a very long string)
+ * reads as no model, and the label falls back to the plain platform.
+ */
+function safeModelName(raw: string | undefined): string | undefined {
+  const model = raw?.replace(/\s+/g, ' ').trim();
+  return model &&
+    model.length > 1 &&
+    model.length <= MAX_MODEL_LENGTH &&
+    SAFE_MODEL_PATTERN.test(model)
+    ? model
+    : undefined;
+}
+
+function parseUserAgentString(
+  userAgent: string,
+  hostAppName?: string,
+  coarse = false,
+): string {
   const browser = /Edg\//.test(userAgent)
     ? 'Edge'
     : /OPR\//.test(userAgent) || /\bOpera\b/.test(userAgent)
@@ -102,13 +134,13 @@ function parseUserAgentString(userAgent: string, hostAppName?: string): string {
             : undefined;
 
   const androidModelMatch = userAgent.match(/Android\s[\d.]+;\s*([^)]+)\)/);
-  const androidModel = androidModelMatch?.[1]
-    ?.replace(/\s*Build\/.*$/, '')
-    .trim();
+  const androidModel = coarse
+    ? undefined
+    : safeModelName(androidModelMatch?.[1]?.replace(/\s*Build\/.*$/, ''));
   const platform =
     // A browser that hides its device model sends a single placeholder
     // letter ("K"); that names nothing, so it reads as plain Android.
-    androidModel && androidModel.length > 1
+    androidModel
       ? androidModel
       : /iPhone/.test(userAgent)
         ? 'iPhone'
@@ -149,13 +181,13 @@ export async function deriveDefaultDeviceName(
           'model',
           'platform',
         ]);
-        const model = highEntropy.model?.trim();
+        const model = safeModelName(highEntropy.model);
         const platform = shortenPlatformName(
           highEntropy.platform ?? uaData.platform,
         );
         const brand =
           hostAppName ?? pickBrandName(highEntropy.brands ?? uaData.brands);
-        const label = model && model.length > 0 ? model : platform;
+        const label = model ?? platform;
         const combined = joinLabelAndBrand(label, brand);
         if (combined) return combined;
       } catch {
@@ -169,7 +201,7 @@ export async function deriveDefaultDeviceName(
     if (combined) return combined;
   }
   if (source?.userAgent) {
-    return parseUserAgentString(source.userAgent, hostAppName);
+    return parseUserAgentString(source.userAgent, hostAppName, source.coarse);
   }
   return hostAppName ? FALLBACK_NATIVE_DEVICE_NAME : FALLBACK_DEVICE_NAME;
 }

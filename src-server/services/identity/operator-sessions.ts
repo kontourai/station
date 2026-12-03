@@ -399,8 +399,11 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
     // change: an operator session confirms either with a passkey.
     (method === 'POST' &&
       /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name)$/.test(path)) ||
+    // Denying a pending request grants nothing, so unlike approving it asks for
+    // no passkey: the session that can read the request can turn it away.
     (method === 'DELETE' &&
-      (/^\/api\/pairing\/devices\/[^/]+(?:\/record)?$/.test(path) ||
+      (/^\/api\/pairing\/requests\/[^/]+$/.test(path) ||
+        /^\/api\/pairing\/devices\/[^/]+(?:\/record)?$/.test(path) ||
         /^\/api\/pairing\/people\/[^/]+\/tokens\/[^/]+$/.test(path) ||
         /^\/api\/pairing\/operator-passkeys\/[^/]+$/.test(path))) ||
     (method === 'PUT' && /^\/api\/pairing\/people\/[^/]+\/group$/.test(path)) ||

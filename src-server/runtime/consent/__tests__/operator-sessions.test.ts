@@ -1666,6 +1666,42 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     ).toBe('confirmed');
   });
 
+  test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const offer = h.pairing.createOffer({
+      endpoint: APP,
+      scope: 'orchestration:read',
+    });
+    const pending = h.pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'New browser',
+      source: 'pairing-code',
+      requesterPosition: 'unproven',
+    });
+    const response = await h.api.request(
+      `/api/pairing/requests/${pending.requestId}`,
+      {
+        method: 'DELETE',
+        headers: { cookie: signed.cookie, origin: APP },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      requestId: pending.requestId,
+      status: 'denied',
+    });
+    expect(
+      h.pairing
+        .listRequests()
+        .some(
+          (item) =>
+            item.requestId === pending.requestId && item.status === 'pending',
+        ),
+    ).toBe(false);
+  });
+
   test('a passkey review cannot approve a request denied after review began', async () => {
     const h = await build();
     const signed = await h.signIn();

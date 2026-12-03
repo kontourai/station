@@ -82,6 +82,48 @@ describe('deriveDefaultDeviceName', () => {
     expect(label).toBe('Android · Chrome');
   });
 
+  test.each([
+    ['an invisible direction override', 'Pixel\\u202E 8'],
+    ['a C1 control character', 'Pixel\\u0085 8'],
+    ['a look-alike letter', 'P\\u0456xel 8'],
+    ['markup', '<b>Pixel 8</b>'],
+    ['text longer than a model name', 'A'.repeat(33)],
+  ])(
+    'reads %s in a reported Android model as plain Android',
+    async (_what, model) => {
+      const label = await deriveDefaultDeviceName({
+        userAgent: `Mozilla/5.0 (Linux; Android 14; ${model}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36`,
+      });
+      expect(label).toBe('Android · Chrome');
+    },
+  );
+
+  test('keeps an ordinary Android model name, and names only the platform when asked for a coarse label', async () => {
+    const userAgent =
+      'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36';
+    expect(await deriveDefaultDeviceName({ userAgent })).toBe(
+      'SM-S918B · Chrome',
+    );
+    expect(await deriveDefaultDeviceName({ userAgent, coarse: true })).toBe(
+      'Android · Chrome',
+    );
+  });
+
+  test('applies the same rule to the model a browser reports as a Client Hint', async () => {
+    const label = await deriveDefaultDeviceName({
+      userAgentData: {
+        brands: [{ brand: 'Google Chrome', version: '125' }],
+        platform: 'Android',
+        getHighEntropyValues: async () => ({
+          model: 'Pixel\\u202E 8',
+          platform: 'Android',
+          brands: [{ brand: 'Google Chrome', version: '125' }],
+        }),
+      },
+    });
+    expect(label).toBe('Android · Chrome');
+  });
+
   test('falls back to a UA-string parse for non-Chromium browsers', async () => {
     const label = await deriveDefaultDeviceName({ userAgent: FIREFOX_MAC_UA });
     expect(label).toBe('Mac · Firefox');
