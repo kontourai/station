@@ -39,8 +39,7 @@
       "numeric-z-index": 1
     },
     "src-ui/src/components/chat/chat.css": {
-      "infinite-animation": 2,
-      "hex-color": 2,
+      "infinite-animation": 1,
       "gradient": 1
     },
     "src-ui/src/components/coding-layout/BranchToolbar.css": {
@@ -140,6 +139,9 @@
     "src-ui/src/workspace-panes/device/DeviceToolsDrawer.css": {
       "numeric-z-index": 1,
       "hex-color": 1
+    },
+    "src-ui/src/components/control-surfaces.css": {
+      "infinite-animation": 1
     }
   }
 }

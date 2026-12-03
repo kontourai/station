@@ -287,6 +287,7 @@
      (--error-dark: #b71c1c dark / #c62828 light, 6.57:1 / 5.62:1) still
      darkens. Borders, tints and foregrounds keep --error-text. */
   --error-fill: #d32f2f;
+  --station-danger-contrast: #fff;
 
   --success-bg: #234023;
   --success-border: #2e5a2e;
