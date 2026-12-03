@@ -5,9 +5,11 @@ subscription you signed in to through an engine, or a key or local model server 
 An **Engine** is an agent app such as Codex or Claude Code that runs its own loop. They appear on the **Customize** page
 (`/customize`) under **Providers** and **Engines**, each with one clear readiness label and one
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
-its own; its old addresses open the matching Customize item. Computers keeps its address,
-`/connections/computers`, until the Station page replaces it; pairing and other Stations are in
-the Station menu at the top right. The Customize landing also links to Apps (`/apps`),
+its own; its old addresses open the matching Customize item. The **Station** page (`/station`) holds
+the devices with access, the people who use the Station and other Stations; it is opened from
+the Station menu at the top right and from the Customize landing. Computers has no entry any
+more (SSH computers and broker routes are hidden for the first release); its address,
+`/connections/computers`, still opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
 which finds screens built for one job and manages the ones you added; Apps is not a Customize
 item.
 
@@ -299,8 +301,8 @@ official companion profile and installed-release acceptance remain unfinished.
 
 ## Invite a device to a relay Station
 
-Under **Computers** (`/connections/computers`), the **Devices** list and its **Invite device**
-action appear when the selected
+Under **Computers** (`/connections/computers`, hidden for the first release), the **Devices**
+list and its **Invite device** action appear when the selected
 Station has a configured connector and the caller can manage relay access. A
 Station operator can explicitly promote a paired Device with **Manage remote
 access** (`relay:manage`). This permission is absent from presets and default

@@ -491,7 +491,8 @@ The agent can check the outcome using the proposal ID.
 
 ## Device hosts
 
-A device host is another Mac or Linux computer that runs iOS simulators or
+Device hosts are hidden for the first release: the section shows only with
+**Developer tools** turned on (Advanced). A device host is another Mac or Linux computer that runs iOS simulators or
 Android emulators for Station over SSH. Station uses your SSH agent and
 configuration and never stores a key. Only the Station operator sees this
 section, and only on a personal Station.

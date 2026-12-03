@@ -1,6 +1,7 @@
 # Computer relationships: pairing vs. remote work
 
-Station's Computers page (`/connections/computers`) has one **Add computer** entry point. It routes to
+Station's Computers page (`/connections/computers`, hidden for the first release; devices are on
+the Station page at `/station`) has one **Add computer** entry point. It routes to
 device invitations, a Station connection, remote work over SSH, or native
 saved broker-route preparation based on what the user wants to do. The flows differ in **direction**
 (who reaches whom), **trust model**, and **what becomes possible afterward**.

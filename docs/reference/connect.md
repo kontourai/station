@@ -1227,6 +1227,14 @@ controls inside an expanded saved Station row. It receives the row's public
 connection metadata and does not select the Station or grant access. Station uses
 it for extension management on the current Station.
 
+`ConnectionManagerPage` renders the same panels in a page's own column (no
+overlay, focus trap or title bar) for the Station page's Stations you can open:
+the list, then the inline Open another Station form. Its `onOpenStep(panel)`
+hands the steps that need the dialog's approval hand-off (a code, a QR scan, an
+access request, nearby discovery, pairing a device) to the dialog, and
+`connectionLabel(connection)` lets the host name an entry by the Station's own
+name instead of the stored label.
+
 Full-featured modal for managing connections. Includes one-time host/device
 pairing, manual endpoint add, and provider-backed connection suggestions.
 
