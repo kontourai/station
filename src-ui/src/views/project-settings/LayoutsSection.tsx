@@ -158,6 +158,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
             Choose an installed, enabled workspace view from this distribution.
           </p>
           <ProjectLayoutCatalog
+            projectSlug={slug}
             available={availableLayouts}
             appliedLayouts={projectLayouts}
             adding={adding}
