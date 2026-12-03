@@ -103,6 +103,29 @@ describe('hit-target audit scrollers', { timeout: 60_000 }, () => {
     ).toEqual([]);
   });
 
+  it('a control taller than its scroller, scrolled fully through it, is reachable at the size it shows', async () => {
+    // Both ends of the scroll range leave the 60px button outside the 40px
+    // box; part-way along it covers the box, so 40px of it can be pressed.
+    await render(
+      `<div id="scroll" style="height:40px;overflow:auto"><div style="height:100px"></div><button id="target" aria-label="Passing" style="display:block;width:60px;height:60px">Passing</button><div style="height:100px"></div></div>`,
+    );
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    expect(audit.unreachable).toEqual([]);
+    expect(audit.small).toEqual(['Passing 60x40']);
+    expect(
+      await page.evaluate(() => {
+        const scroll = document.getElementById('scroll')!;
+        scroll.scrollTop = 100;
+        const target = document.querySelector('#target')!;
+        const box = target.getBoundingClientRect();
+        return (
+          document.elementFromPoint(box.left + box.width / 2, box.top + 20) ===
+          target
+        );
+      }),
+    ).toBe(true);
+  });
+
   it('a scroller clipped away entirely leaves its controls unreachable', async () => {
     expect(
       await unreachable(

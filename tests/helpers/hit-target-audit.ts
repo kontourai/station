@@ -232,10 +232,9 @@ export const HIT_TARGET_AUDIT = `(() => {
       el.focus({ preventScroll: true, focusVisible: true });
       if (document.activeElement !== el) return false;
       const box = el.getBoundingClientRect();
-      const px = box.left + box.width / 2, py = box.top + box.height / 2;
-      if (!(box.width > 0 && box.height > 0 && px >= 0 && py >= 0 && px < innerWidth && py < innerHeight)) return false;
-      // A press lands on the topmost element: it must be the control's own.
-      const top = document.elementFromPoint(px, py);
+      // A press lands on the topmost element: it must be the control's own
+      // (elementFromPoint is null for a centre that is off screen).
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       return top !== null && (top === el || el.contains(top));
     } finally {
       if (before !== el) {
