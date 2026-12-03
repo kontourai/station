@@ -504,7 +504,11 @@
   cursor: pointer;
 }
 
-/* An always-on invisible hit area: the drawn control stays 26px while the
+.inbox-row--hover:not(.inbox-row--slim) .inbox-row__action {
+  min-width: var(--touch-target-min, 0px);
+}
+
+/* An always-on invisible hit area: the drawn control stays 26px tall while the
  * target is 44px tall on every pointer, with no media query deciding who
  * gets it. It starts at the row's top edge and extends downward, so it never reaches into the row above or
  * below. Horizontally it reaches only to the midpoint of the gap, so

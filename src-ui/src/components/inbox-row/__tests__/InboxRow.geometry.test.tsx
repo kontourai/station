@@ -573,61 +573,68 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('hovering a row changes neither its height nor where its text sits', async () => {
-    const markup = panelMarkup();
-    // The fixture must contain what it claims to measure.
-    expect(markup).toContain('inbox-row--slim');
-    expect(markup).toContain('inbox-row__chips');
-    const pg = await browser.newPage({
-      viewport: { width: 1280, height: 900 },
-    });
-    try {
-      await pg.setContent(page(markup));
-      await settle(pg);
-      const rows = pg.locator('[data-testid="inbox-row"]');
-      expect(await rows.count()).toBe(ITEMS.length);
-      const running = pg.locator('[data-row-key="running"]');
-      expect(await running.locator('.inbox-row__elapsed').count()).toBe(1);
-      expect(await running.locator('.inbox-row__time').count()).toBe(0);
-      const measure = (index: number) =>
-        rows.nth(index).evaluate((row) => {
-          const box = (selector: string) => {
-            const rect = row.querySelector(selector)?.getBoundingClientRect();
-            return rect ? [rect.left, rect.top, rect.width, rect.height] : null;
-          };
-          const actions = row.querySelector('.inbox-row__actions');
-          return {
-            height: row.getBoundingClientRect().height,
-            top: row.getBoundingClientRect().top,
-            title: box('.inbox-row__title'),
-            meta: box('.inbox-row__project-line'),
-            status: box('[data-testid="inbox-row-status"]'),
-            actionsOpacity: actions ? getComputedStyle(actions).opacity : null,
-          };
-        });
-      for (let index = 0; index < ITEMS.length; index += 1) {
-        await pg.mouse.move(1000, 10);
-        const rest = await measure(index);
-        expect(rest.actionsOpacity, 'actions hidden at rest').toBe('0');
-        await rows.nth(index).hover();
-        const hovered = await measure(index);
-        expect(hovered.actionsOpacity, 'actions revealed on hover').toBe('1');
-        expect({ ...hovered, actionsOpacity: null }).toEqual({
-          ...rest,
-          actionsOpacity: null,
-        });
-        // Rows below must not move either.
-        if (index + 1 < ITEMS.length) {
+  test.each([390, 1440])(
+    'hovering a row changes neither its height nor where its text sits at %ipx',
+    async (width) => {
+      const markup = panelMarkup();
+      // The fixture must contain what it claims to measure.
+      expect(markup).toContain('inbox-row--slim');
+      expect(markup).toContain('inbox-row__chips');
+      const pg = await browser.newPage({
+        viewport: { width, height: 900 },
+      });
+      try {
+        await pg.setContent(page(markup));
+        await settle(pg);
+        const rows = pg.locator('[data-testid="inbox-row"]');
+        expect(await rows.count()).toBe(ITEMS.length);
+        const running = pg.locator('[data-row-key="running"]');
+        expect(await running.locator('.inbox-row__elapsed').count()).toBe(1);
+        expect(await running.locator('.inbox-row__time').count()).toBe(0);
+        const measure = (index: number) =>
+          rows.nth(index).evaluate((row) => {
+            const box = (selector: string) => {
+              const rect = row.querySelector(selector)?.getBoundingClientRect();
+              return rect
+                ? [rect.left, rect.top, rect.width, rect.height]
+                : null;
+            };
+            const actions = row.querySelector('.inbox-row__actions');
+            return {
+              height: row.getBoundingClientRect().height,
+              top: row.getBoundingClientRect().top,
+              title: box('.inbox-row__title'),
+              meta: box('.inbox-row__project-line'),
+              status: box('[data-testid="inbox-row-status"]'),
+              actionsOpacity: actions
+                ? getComputedStyle(actions).opacity
+                : null,
+            };
+          });
+        for (let index = 0; index < ITEMS.length; index += 1) {
           await pg.mouse.move(1000, 10);
-          const below = (await measure(index + 1)).top;
+          const rest = await measure(index);
+          expect(rest.actionsOpacity, 'actions hidden at rest').toBe('0');
           await rows.nth(index).hover();
-          expect((await measure(index + 1)).top).toBe(below);
+          const hovered = await measure(index);
+          expect(hovered.actionsOpacity, 'actions revealed on hover').toBe('1');
+          expect({ ...hovered, actionsOpacity: null }).toEqual({
+            ...rest,
+            actionsOpacity: null,
+          });
+          // Rows below must not move either.
+          if (index + 1 < ITEMS.length) {
+            await pg.mouse.move(1000, 10);
+            const below = (await measure(index + 1)).top;
+            await rows.nth(index).hover();
+            expect((await measure(index + 1)).top).toBe(below);
+          }
         }
+      } finally {
+        await pg.close();
       }
-    } finally {
-      await pg.close();
-    }
-  });
+    },
+  );
 
   test('both Inbox hosts paint the project accent without changing row height', async () => {
     const accent = 'rgb(20, 100, 180)';
@@ -792,71 +799,134 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('a revealed action is a 44px-tall target that stays inside its own row', async () => {
-    const pg = await browser.newPage({
-      viewport: { width: 1280, height: 900 },
-    });
-    try {
-      await pg.setContent(page(panelMarkup()));
-      await settle(pg);
-      const rows = pg.locator('[data-testid="inbox-row"]');
-      const count = await rows.count();
-      let cards = 0;
-      for (let index = 0; index < count; index += 1) {
-        const row = rows.nth(index);
-        await row.hover();
-        const measured = await row.evaluate((element) => {
-          const rowBox = element.getBoundingClientRect();
-          return {
-            slim: element.classList.contains('inbox-row--slim'),
-            rowTop: rowBox.top,
-            rowBottom: rowBox.bottom,
-            targets: [...element.querySelectorAll('.inbox-row__action')].map(
-              (action) => {
-                const rect = action.getBoundingClientRect();
-                const after = getComputedStyle(action, '::after');
-                const top = rect.top + Number.parseFloat(after.top);
-                const height = Number.parseFloat(after.height);
-                return {
-                  label: action.getAttribute('aria-label'),
-                  top,
-                  bottom: top + height,
-                  height,
-                  left: rect.left + Number.parseFloat(after.left),
-                  right: rect.right - Number.parseFloat(after.right),
-                };
-              },
-            ),
-          };
-        });
-        // The row's one ⋯ menu, and a Draft's in-place Discard beside it.
-        expect(measured.targets.length).toBeGreaterThanOrEqual(1);
-        for (const [position, target] of measured.targets.entries()) {
-          // Inside the row's own box: never the row above or below.
-          expect(target.top, `${target.label} top`).toBeGreaterThanOrEqual(
-            measured.rowTop - 0.01,
-          );
-          expect(target.bottom, `${target.label} bottom`).toBeLessThanOrEqual(
-            measured.rowBottom + 0.01,
-          );
-          if (!measured.slim) {
-            expect(target.height, `${target.label}`).toBeGreaterThanOrEqual(
-              MIN_TOUCH_TARGET_PX,
+  test.each([
+    { width: 320, theme: 'dark' },
+    { width: 320, theme: 'light' },
+    { width: 390, theme: 'dark' },
+    { width: 390, theme: 'light' },
+    { width: 1440, theme: 'dark' },
+    { width: 1440, theme: 'light' },
+  ])(
+    'revealed actions meet the target floor and stay inside their row at $width in $theme',
+    async ({ width, theme }) => {
+      const items = [
+        ...ITEMS,
+        item({
+          id: 'server-draft',
+          kind: 'orchestration',
+          kindLabel: 'Session',
+          lifecycleLabel: 'Draft',
+          orchestrationThreadId: 'server-draft',
+          chatSessionId: undefined,
+        }),
+      ];
+      const pg = await browser.newPage({
+        viewport: { width, height: 900 },
+      });
+      try {
+        await pg.setContent(
+          page(
+            panelMarkup(undefined, undefined, { items, facts: FACTS }),
+          ).replace('data-theme="dark"', `data-theme="${theme}"`),
+        );
+        await settle(pg);
+        const rows = pg.locator('[data-testid="inbox-row"]');
+        const count = await rows.count();
+        let cards = 0;
+        let adjacentActionRows = 0;
+        for (let index = 0; index < count; index += 1) {
+          const row = rows.nth(index);
+          await row.hover();
+          const measured = await row.evaluate((element) => {
+            const rowBox = element.getBoundingClientRect();
+            return {
+              slim: element.classList.contains('inbox-row--slim'),
+              rowTop: rowBox.top,
+              rowBottom: rowBox.bottom,
+              rowLeft: rowBox.left,
+              rowRight: rowBox.right,
+              targets: [...element.querySelectorAll('.inbox-row__action')].map(
+                (action) => {
+                  const rect = action.getBoundingClientRect();
+                  const after = getComputedStyle(action, '::after');
+                  const top = rect.top + Number.parseFloat(after.top);
+                  const height = Number.parseFloat(after.height);
+                  const left = rect.left + Number.parseFloat(after.left);
+                  const right = rect.right - Number.parseFloat(after.right);
+                  return {
+                    label: action.getAttribute('aria-label'),
+                    top,
+                    bottom: top + height,
+                    height,
+                    left,
+                    right,
+                    edgeHits: [left + 1, right - 1].map((horizontal) => {
+                      const hit = document.elementFromPoint(
+                        horizontal,
+                        top + height / 2,
+                      );
+                      return hit !== null && action.contains(hit);
+                    }),
+                  };
+                },
+              ),
+            };
+          });
+          // The row's one ⋯ menu, and a Draft's in-place Discard beside it.
+          expect(measured.targets.length).toBeGreaterThanOrEqual(1);
+          if (measured.targets.length > 1) adjacentActionRows += 1;
+          for (const [position, target] of measured.targets.entries()) {
+            // Inside the row's own box: never the row above or below.
+            expect(target.top, `${target.label} top`).toBeGreaterThanOrEqual(
+              measured.rowTop - 0.01,
             );
-          }
-          if (position > 0) {
-            expect(target.left).toBeGreaterThanOrEqual(
-              measured.targets[position - 1].right - 0.01,
+            expect(target.bottom, `${target.label} bottom`).toBeLessThanOrEqual(
+              measured.rowBottom + 0.01,
             );
+            expect(target.left, `${target.label} left`).toBeGreaterThanOrEqual(
+              measured.rowLeft - 0.01,
+            );
+            expect(target.right, `${target.label} right`).toBeLessThanOrEqual(
+              measured.rowRight + 0.01,
+            );
+            expect(target.edgeHits, `${target.label} hit edges`).toEqual([
+              true,
+              true,
+            ]);
+            if (!measured.slim) {
+              expect(target.height, `${target.label}`).toBeGreaterThanOrEqual(
+                MIN_TOUCH_TARGET_PX,
+              );
+              if (width === 320 || width === 390) {
+                expect(
+                  target.right - target.left,
+                  `${target.label} width`,
+                ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              }
+            }
+            if (position > 0) {
+              expect(target.left).toBeGreaterThanOrEqual(
+                measured.targets[position - 1].right - 0.01,
+              );
+            }
           }
+          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+          if (evidence && (index === 0 || measured.targets.length > 1)) {
+            const subject =
+              measured.targets.length > 1 ? 'draft-actions' : 'actions';
+            await pg.screenshot({
+              path: `${evidence}/inbox-hover-${subject}-${width}-${theme}.png`,
+            });
+          }
+          if (!measured.slim) cards += 1;
         }
-        if (!measured.slim) cards += 1;
+        expect(cards).toBeGreaterThanOrEqual(4);
+        expect(adjacentActionRows).toBeGreaterThanOrEqual(1);
+      } finally {
+        await pg.close();
       }
-      expect(cards).toBeGreaterThanOrEqual(4);
-    } finally {
-      await pg.close();
-    }
-  });
+    },
+  );
 
   test.each([320, 360, 390, 412])(
     'on a %ipx window a card row’s ⋯ action is a 44px target in both directions, by the Gallery’s own audit',

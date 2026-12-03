@@ -1,0 +1,7 @@
+{
+  "revision": "8e4c4efda2037ba97b082fc0e1fb36f7ab3e2ce8",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the generated STATION_DOCS_BUNDLE delta at 8e4c4efda2 against the committed canonical Task reference and TaskDispatcher/TaskGraph paragraph. Exactly tasks and architecture-taskdispatcher-and-taskgraph change: source-based preparation preserves unsent drafts/files, queues busy followups, cancels stale entry, and names eager host/deferred controller and bounded evidence owners. Bundle remains static credential-free guidance; generation does not execute tasks, grant live authority, or qualify provider/native behavior. No unrelated topic-content change or renewed historical capture claim.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

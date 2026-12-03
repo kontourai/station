@@ -43,7 +43,7 @@ vi.mock('../hooks/OutboundQueueFlushMount', () => ({
   OutboundQueueFlushMount: () => null,
 }));
 
-vi.mock('../components/chat/TaskShapingComposer', () => ({
+vi.mock('../components/chat/DeferredTaskShapingHost', () => ({
   TaskShapingHost: () => null,
 }));
 

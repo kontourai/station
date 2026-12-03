@@ -1408,7 +1408,13 @@ the download icon to save the current image.
 
 An existing chat can become a Task through **New Task from this** in its More menu.
 The **Add to Task** picker also offers **New Task from this** for an answer or input.
-**New Task from this** starts shaping immediately; type any focus or refinement as your next message. New Task mode stays on through clarifying questions and reloads until you accept a proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task is created until acceptance.
+**New Task from this** prepares shaping in the same chat without clearing your
+unsent text or staged files. If a turn is running, the shaping request waits as
+a follow-up. Navigating away or changing Station while the request is being
+prepared cancels it. Type any focus or refinement as your next message. New
+Task mode stays on through clarifying questions and reloads until you accept a
+proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task
+is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 

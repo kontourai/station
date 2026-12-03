@@ -27,8 +27,10 @@ import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { BellGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
+import type { HelpMenuController } from './HelpMenuController';
+import { HelpMenuSurface } from './HelpMenuSurface';
 import type { HeaderHelpPrompt } from './utils';
 
 /**
@@ -60,15 +62,10 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-/**
- * Both header dropdowns are the same shape as the notification panel above:
- * each opens with `if (!isOpen) return null`, and its only pre-return hook
- * (`useMenuFocus`) already returns early while closed. Mounting them on open
- * keeps the rendered output identical and keeps their markup out of the
- * first-paint chunk.
- */
 const loadHelpMenu = () =>
-  import('./HelpMenu').then((m) => ({ default: m.HelpMenu }));
+  import('./HelpMenuController').then((module) => ({
+    default: module.HelpMenuController,
+  }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 interface HeaderActionsProps {
@@ -80,7 +77,7 @@ interface HeaderActionsProps {
   onCloseHelp: () => void;
   onCloseNotifications: () => void;
   onCloseOverflow: () => void;
-  onHelpPrompt: (prompt: string) => void;
+  onHelpPrompt: Parameters<typeof HelpMenuController>[0]['onSelectPrompt'];
   onOpenConnections: () => void;
   onOpenProfile: () => void;
   /** Opens the help menu. Never a toggle — see `openHelp` in the view model. */
@@ -155,6 +152,30 @@ function ConnectionNameHint({
  * filter once there are enough to need one, so the chord then Enter flips back.
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
+function HelpMenuUnavailable({
+  onClose,
+  onRetry,
+}: {
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  const retrying = useRef(false);
+  return (
+    <HelpMenuSurface
+      onClose={() => {
+        if (!retrying.current) onClose();
+      }}
+    >
+      <LazyBoundaryError
+        onRetry={() => {
+          retrying.current = true;
+          onRetry();
+        }}
+      />
+    </HelpMenuSurface>
+  );
+}
+
 function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   useKeyboardShortcut(
     'station.switch',
@@ -242,9 +263,13 @@ export function HeaderActions({
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
+  const [hasOpenedHelp, setHasOpenedHelp] = useState(false);
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
+  useEffect(() => {
+    if (showHelp) setHasOpenedHelp(true);
+  }, [showHelp]);
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
@@ -595,9 +620,14 @@ export function HeaderActions({
         )}
       </div>
 
-      {showHelp && (
+      {(showHelp || hasOpenedHelp) && (
         <LazyBoundary
           load={loadHelpMenu}
+          unavailable={(onRetry) =>
+            showHelp ? (
+              <HelpMenuUnavailable onClose={onCloseHelp} onRetry={onRetry} />
+            ) : null
+          }
           componentProps={{
             isOpen: showHelp,
             prompts: helpPrompts,

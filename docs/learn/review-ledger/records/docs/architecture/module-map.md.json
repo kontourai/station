@@ -1802,7 +1802,15 @@
 
     "src-server/services/orchestration/__tests__/retained-session-sync.test.ts",
 
-    "src-server/services/orchestration/cli-session-group.ts"
+    "src-server/services/orchestration/cli-session-group.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts"
   ],
 
   "checks": [

@@ -593,6 +593,86 @@ test.describe('Task-first Home (#332, mocked)', () => {
     expect(new URL(page.url()).searchParams.get('chat')).toBeTruthy();
   });
 
+  test.describe('Help chunk outage recovery', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    for (const width of [1280, 390]) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        test(`recovers cold Help loading at ${width}px in ${colorScheme}`, async ({
+          page,
+        }, testInfo) => {
+          await page.setViewportSize({ width, height: 900 });
+          await page.emulateMedia({ colorScheme });
+          const commands: Array<Record<string, unknown>> = [];
+          await mockTaskFirstHome(page, { commands });
+          let unavailable = true;
+          let blockedRequests = 0;
+          await page.route('**/*HelpMenuController*', async (route) => {
+            if (unavailable) {
+              blockedRequests += 1;
+              await route.abort('failed');
+            } else await route.continue();
+          });
+          await page.goto('/projects/station');
+          if (width < 700) {
+            await page
+              .getByRole('button', { name: 'More actions', exact: true })
+              .click();
+            await page
+              .getByRole('button', { name: 'Help', exact: true })
+              .click();
+          } else {
+            await page
+              .getByRole('button', { name: /^Profile and settings:/ })
+              .click();
+            await page
+              .getByRole('menuitem', { name: 'Ask Station for help' })
+              .click();
+          }
+          await expect.poll(() => blockedRequests).toBeGreaterThan(0);
+          const error = page
+            .getByRole('alert')
+            .filter({ hasText: 'Unable to load this part of Station.' });
+          await expect(error).toBeVisible();
+          await page.screenshot({
+            path: testInfo.outputPath('help-unavailable.png'),
+          });
+          unavailable = false;
+          const retry = error.getByRole('button', {
+            name: 'Retry',
+            exact: true,
+          });
+          await expect(retry).toBeFocused();
+          if (colorScheme === 'dark') await retry.press('Enter');
+          else await retry.click();
+          const prompt = page.getByRole('button', {
+            name: 'What is happening in this project?',
+          });
+          await expect(prompt).toBeVisible();
+          await expect(prompt).toBeFocused();
+          await expect(error).toBeHidden();
+          await page.screenshot({
+            path: testInfo.outputPath('help-recovered.png'),
+          });
+          await prompt.click();
+          await expect
+            .poll(() => commands.map((command) => command.type))
+            .toEqual(['sendExecutionMessage']);
+          expect(commands[0]?.input).toMatchObject({
+            target: {
+              agent: 'codex-agent',
+              workspace: { kind: 'project', projectSlug: 'station' },
+            },
+          });
+          await expect(
+            page.locator('.chat-messages .message.user'),
+          ).toContainText('Use list_active_work and read_conversation');
+          await expect(error).toBeHidden();
+        });
+      }
+    }
+  });
+
   test('carries a provider/model chosen in the draft through Send', async ({
     page,
   }) => {

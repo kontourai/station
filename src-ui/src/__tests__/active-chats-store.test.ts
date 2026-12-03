@@ -98,12 +98,16 @@ describe('ActiveChatsStore', () => {
     store.initChat('chat');
     store.updateChat('chat', { input: 'original' });
     const prior = store.captureComposerDraft('chat')!;
+    expect(prior.isCurrent()).toBe(true);
     store.updateChat('chat', { input: 'changed' });
     store.updateChat('chat', { input: 'original' });
+    expect(prior.isCurrent()).toBe(false);
     expect(prior.replaceInputIfUnchanged('stale')).toBe(false);
     const current = store.captureComposerDraft('chat')!;
     store.updateChat('chat', { isProcessingStep: true });
+    expect(current.isCurrent()).toBe(true);
     expect(current.replaceInputIfUnchanged('fresh')).toBe(true);
+    expect(current.isCurrent()).toBe(false);
     expect(current.replaceInputIfUnchanged('twice')).toBe(false);
     expect(store.getSnapshot().chat.input).toBe('fresh');
   });
@@ -130,6 +134,7 @@ describe('ActiveChatsStore', () => {
         store.initChat('chat');
       }
       expect(draft.replaceInputIfUnchanged('stale')).toBe(false);
+      expect(draft.isCurrent()).toBe(false);
     },
   );
 
