@@ -389,8 +389,8 @@ export function EnginesPage() {
       <div className="engines-page">
         <Empty
           variant="compact"
-          label="No engines yet"
-          description="Add an engine to run agents."
+          label="Add an engine to get started"
+          description="Engines Station finds or you add show here."
         />
       </div>
     );

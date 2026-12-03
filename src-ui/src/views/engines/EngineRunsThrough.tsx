@@ -190,7 +190,7 @@ export function EngineRunsThrough({
       )}
       <p className="engine-runs-through__note">
         {proxy
-          ? `Uses the address and key saved for ${proxy.name}. Save, then check the connection and choose a model. Tools still run on this Station.`
+          ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
           : custom
             ? 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'
             : `Changing this affects every ${engineName} chat on this Station, including ones already open.`}

@@ -331,6 +331,6 @@ describe('EnginesPage', () => {
     state.engines = [];
     state.detected = [];
     render(<EnginesPage />);
-    expect(screen.getByText('No engines yet')).toBeTruthy();
+    expect(screen.getByText('Add an engine to get started')).toBeTruthy();
   });
 });
