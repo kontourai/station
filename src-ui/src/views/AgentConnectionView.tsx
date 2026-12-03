@@ -39,6 +39,7 @@ import {
   useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
+import { useEngineSignInCheckMutation } from '@kontourai/station-sdk/engine-sign-in';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
@@ -71,6 +72,7 @@ import {
   useACPConnections,
   useUnregisteredACPConnections,
 } from '../hooks/useACPConnections';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -350,6 +352,18 @@ export function AgentConnectionView({
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
   const updateAcp = useUpdateACPConnectionMutation();
+  const hostScope = useHostRequestAuthorityScope();
+  // The sign-in options are read by the sign-in check, not by the reconnect:
+  // Retry check asks for both, so the line under it that says the options
+  // could not be listed is answered by the control it names.
+  const signInCheck = useEngineSignInCheckMutation(
+    selectedAcpConnectionId ?? '',
+    hostScope as NonNullable<typeof hostScope>,
+  );
+  const retryEngineCheck = (id: string) => {
+    reconnectMutation.mutate(id);
+    if (hostScope) signInCheck.mutate();
+  };
   const queryClient = useQueryClient();
   /**
    * Saves the form, sending each change to the settings owner that has it. A
@@ -582,12 +596,12 @@ export function AgentConnectionView({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={reconnectMutation.isPending}
-                onClick={() =>
-                  reconnectMutation.mutate(selectedAcpConnectionId)
-                }
+                disabled={reconnectMutation.isPending || signInCheck.isPending}
+                onClick={() => retryEngineCheck(selectedAcpConnectionId)}
               >
-                {reconnectMutation.isPending ? 'Checking…' : 'Retry check'}
+                {reconnectMutation.isPending || signInCheck.isPending
+                  ? 'Checking…'
+                  : 'Retry check'}
               </button>
             )}
             {selectedAcpConnection &&

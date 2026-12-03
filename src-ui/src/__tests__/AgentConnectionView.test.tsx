@@ -135,6 +135,9 @@ function museMissingBinaryConnection() {
   };
 }
 let connectionQueryData: unknown = null;
+/** The sign-in options read failed, until a sign-in check asks again. */
+let signInMethodsError = false;
+const signInChecks: string[] = [];
 /** What the accounts read answers; null is no accounts. */
 let accountsFixture: unknown = null;
 const updateAcp = vi.fn();
@@ -489,22 +492,33 @@ describe('AgentConnectionView', () => {
           return reply({ success: true, data: [] });
         if (path.endsWith('/sign-in/attempt'))
           return reply({ success: true, data: null });
-        if (path.endsWith('/sign-in'))
+        if (path.endsWith('/sign-in') || path.endsWith('/sign-in/check')) {
+          if (path.endsWith('/sign-in/check')) {
+            signInChecks.push(path);
+            // The check asks the engine again: this time it lists its options.
+            signInMethodsError = false;
+          }
           return reply({
             success: true,
             data: {
-              connectionId: path.split('/').at(-2),
+              connectionId: path
+                .split('/')
+                .at(path.endsWith('/check') ? -3 : -2),
               engineName: 'Command engine',
               status: {
                 state: 'unauthenticated',
                 source: 'refusal',
                 checkable: false,
               },
-              methods: [],
+              methods: signInMethodsError ? undefined : [],
+              ...(signInMethodsError
+                ? { methodsError: 'handshake failed' }
+                : {}),
               credentials: [],
               allowed: { signIn: true, terminal: false },
             },
           });
+        }
         if (path.endsWith('/accounts') && accountsFixture)
           return reply({ success: true, data: accountsFixture });
         if (path.endsWith('/accounts'))
@@ -559,6 +573,8 @@ describe('AgentConnectionView', () => {
     startChat.mockReset();
     reconnectMutate.mockReset();
     reconnectMutationError = null;
+    signInMethodsError = false;
+    signInChecks.length = 0;
     connectionQueryData = null;
     accountsFixture = null;
     updateAcp.mockReset();
@@ -1600,6 +1616,58 @@ describe('AgentConnectionView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
+  });
+
+  describe('a failing ACP engine whose sign-in options could not be read', () => {
+    const failing = () => ({
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'degraded',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'configured', detected: true, configured: true },
+    });
+
+    async function open() {
+      signInMethodsError = true;
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = failing();
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+    }
+
+    test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
+      await open();
+      const line = await screen.findByText(/didn't list its sign-in options/);
+      expect(line.textContent).toContain(
+        'Choose Retry check to ask once more.',
+      );
+      expect(line.textContent).not.toContain('Check again');
+      expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+    });
+
+    test('Retry check asks for the sign-in options again, not only the reconnect', async () => {
+      await open();
+      await screen.findByText(/didn't list its sign-in options/);
+      const before = signInChecks.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+      expect(reconnectMutate).toHaveBeenCalledWith('opencode');
+      await waitFor(() => expect(signInChecks.length).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/didn't list its sign-in options/),
+        ).toBeNull(),
+      );
+    });
   });
 
   /** A turned-off Codex whose models were not listed because it is off. */

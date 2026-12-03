@@ -506,8 +506,8 @@ function ScopedEngineSignInPanel({
       )}
       {data.methodsError && (
         <small role="alert">
-          {data.engineName} didn't list its sign-in options. Choose Check again
-          to ask once more.
+          {data.engineName} didn't list its sign-in options. Choose{' '}
+          {repairedByPage ? 'Retry check' : 'Check again'} to ask once more.
         </small>
       )}
       {methods.length === 0 && data.signInHint && (
