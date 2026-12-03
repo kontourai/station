@@ -1,0 +1,266 @@
+/* The Station page. Spacing, type and colour come from the shared tokens; the
+   phone layout is chosen in markup (the section list, stacked device cards),
+   not by a page-local breakpoint. */
+.station-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+.station-section,
+.station-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-5);
+  min-width: 0;
+}
+
+.station-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+
+.station-identity__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+  margin: 0;
+  color: var(--k-text-muted);
+}
+
+.station-overview__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--k-space-6);
+  align-items: start;
+}
+
+.station-overview__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+/* A device asking for access, above everything else on the page. */
+.station-requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-caution);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.station-request__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.station-request__detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.station-request__error {
+  color: var(--k-danger);
+  font-size: var(--k-text-sm);
+}
+
+.station-request__actions {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+/* Devices with access. */
+.station-devices__table {
+  width: 100%;
+  border-collapse: collapse;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.station-devices__table th,
+.station-devices__table td {
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.station-devices__table th {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+}
+
+.station-devices__table tr:last-child td {
+  border-bottom: 0;
+}
+
+.station-devices__editor-row td {
+  background: var(--k-panel-raised);
+}
+
+.station-devices__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station-device-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.station-device-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+.station-device-card__facts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+}
+
+.station-device-card__facts dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.station-device-card__facts dd {
+  margin: 0;
+}
+
+.station-devices__note,
+.station-devices__footnote {
+  display: block;
+  margin: var(--k-space-1) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.station-devices__error {
+  margin: 0;
+  color: var(--k-danger);
+}
+
+.station-device-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.station-device-name--editing {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.station-device-name__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.station-device-name__meta {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* The access editor under a row. */
+.station-access-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+}
+
+.station-access-editor__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.station-access-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.station-access-option--disabled {
+  opacity: 0.6;
+}
+
+.station-access-option__detail {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.station-access-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+/* The Station name editor. */
+.station-name-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  max-width: 28rem;
+}
+
+.station-name-control__actions {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.station-section__setup {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.station-section__setup p {
+  margin: var(--k-space-2) 0;
+}

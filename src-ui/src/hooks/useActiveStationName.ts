@@ -1,4 +1,7 @@
-import { useConnections } from '@kontourai/station-connect';
+import {
+  type SavedConnection,
+  useConnections,
+} from '@kontourai/station-connect';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useSyncExternalStore } from 'react';
@@ -98,4 +101,23 @@ export function useActiveStationName(): string | undefined {
 export function useThisStationName(): string | undefined {
   const presentation = useCachedStationStatus()?.devicePresentation;
   return presentation?.stationName?.trim() || presentation?.hostName?.trim();
+}
+
+/**
+ * The name the Stations lists show for a saved Station: the active Station's
+ * own name where the stored label is the seeded "Default", so the chip, the
+ * Station page and the manager all say one name. Every other entry shows the
+ * name this device saved it under.
+ */
+export function useConnectionLabel(): (
+  connection: SavedConnection,
+) => string | undefined {
+  const { activeConnection } = useConnections();
+  const activeName = useActiveStationName();
+  const activeId = activeConnection?.id;
+  return useCallback(
+    (connection: SavedConnection) =>
+      connection.id === activeId ? activeName : undefined,
+    [activeId, activeName],
+  );
 }

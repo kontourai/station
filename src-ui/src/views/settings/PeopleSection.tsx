@@ -22,7 +22,7 @@ import {
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PersonList } from '../../components/people/PersonList';
@@ -94,21 +94,51 @@ function matchesFilter(person: StationPerson, needle: string): boolean {
   );
 }
 
-export function PeopleReadRefusal() {
+/**
+ * People's frame: Settings' section card, or, on the Station page (`embedded`),
+ * the page's own column under the page's heading.
+ */
+function PeopleFrame({
+  embedded,
+  children,
+}: {
+  embedded: boolean;
+  children: ReactNode;
+}) {
+  if (embedded)
+    return (
+      <div id="section-people" tabIndex={-1} className="station-people">
+        {children}
+      </div>
+    );
   return (
     <SettingsSection icon="◐" title="People" id="section-people">
+      {children}
+    </SettingsSection>
+  );
+}
+
+export function PeopleReadRefusal({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
+  return (
+    <PeopleFrame embedded={embedded}>
       <Empty
         variant="compact"
         label="Ask the Station operator to review who can connect."
       />
-    </SettingsSection>
+    </PeopleFrame>
   );
 }
 
 export function PeopleSection({
   showReadRefusal = false,
+  embedded = false,
 }: {
   showReadRefusal?: boolean;
+  embedded?: boolean;
 } = {}) {
   useDecisionSurface('people-roles');
   const people = useStationPeopleQuery();
@@ -157,7 +187,7 @@ export function PeopleSection({
     return showReadRefusal &&
       people.error instanceof StationAccessError &&
       people.error.status === 403 ? (
-      <PeopleReadRefusal />
+      <PeopleReadRefusal embedded={embedded} />
     ) : null;
   // The heading is a claim that the caller administers people; it waits for
   // the server's answer rather than appearing and being taken back.
@@ -188,7 +218,7 @@ export function PeopleSection({
   }
 
   return (
-    <SettingsSection icon="◐" title="People" id="section-people">
+    <PeopleFrame embedded={embedded}>
       <div {...settingsRow('people')} tabIndex={-1} className="people">
         <div className="people__intro">
           <p>
@@ -294,7 +324,7 @@ export function PeopleSection({
           </>
         )}
       </div>
-    </SettingsSection>
+    </PeopleFrame>
   );
 }
 

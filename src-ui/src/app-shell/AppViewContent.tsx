@@ -64,6 +64,11 @@ const SubscriptionPage = lazy(() =>
     default: module.SubscriptionPage,
   })),
 );
+const StationPage = lazy(() =>
+  import('../views/station/StationPage').then((module) => ({
+    default: module.StationPage,
+  })),
+);
 const HomeView = lazy(() =>
   import('../views/HomeView').then((module) => ({
     default: module.HomeView,
@@ -284,7 +289,13 @@ export function AppViewContent(props: AppViewContentProps) {
   // that boundary, React would unmount the departing page instead of holding
   // it under Suspense while the arriving page's chunk loads.
   return (
-    <CustomizeShell activeId={customizeItem} fill={frameSpec?.body === 'fill'}>
+    <CustomizeShell
+      activeId={customizeItem}
+      stationSection={
+        props.currentView.type === 'station' ? props.currentView.section : null
+      }
+      fill={frameSpec?.body === 'fill'}
+    >
       {page}
     </CustomizeShell>
   );
@@ -425,6 +436,9 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-computers') {
     return <ComputersPage />;
+  }
+  if (currentView.type === 'station') {
+    return <StationPage section={currentView.section} />;
   }
   if (currentView.type === 'project-new') {
     // On a cold load the root path resolves to 'project-new' (the no-lastProject

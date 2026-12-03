@@ -534,7 +534,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     featureSettings: deviceFeatureSettings,
     hapticsEnabled: true,
     accentColor: null,
-    developerToolsEnabled: false,
+    developerToolsEnabled,
     // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
     confirmConversationDelete: true,
     sidebarSections: {
@@ -550,6 +550,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     resetDeviceSettings,
   }),
 }));
+let developerToolsEnabled = false;
 let isMobile = false;
 let isDesktop = false;
 let pluginVisibilityRefused = false;
@@ -1009,6 +1010,8 @@ describe('settings catalog completeness', () => {
       .filter((key) => operator || !OPERATOR_ONLY_SECTION_IDS.has(key))
       // Routes renders only behind the Station routes preview, off here.
       .filter((key) => key !== 'station-routes')
+      // SSH device hosts are hidden for the first release (Developer tools).
+      .filter((key) => key !== 'device-hosts')
       .map((key) => `section-${key}`);
     // The expectation itself must not be empty, or the comparison below is
     // satisfied by an empty page.
@@ -1042,7 +1045,13 @@ describe('settings catalog completeness', () => {
     );
     const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.map(
       (key) => idForKey.get(key as string) as string,
-    ).filter((id) => id !== 'surface-trust' && id !== 'station-routes');
+    ).filter(
+      (id) =>
+        id !== 'surface-trust' &&
+        id !== 'station-routes' &&
+        // Hidden for the first release (Developer tools).
+        id !== 'device-helper-url',
+    );
     expect(expected.filter(Boolean)).toHaveLength(expected.length);
     const domOrder = () =>
       [...container.querySelectorAll('[data-catalog-id]')]
@@ -1800,6 +1809,8 @@ describe('settings catalog completeness', () => {
       apiBase: 'http://station.test',
       authorityKey: 'device-setup',
     };
+    // Device setup is hidden for the first release unless Developer tools are on.
+    developerToolsEnabled = true;
     try {
       window.history.replaceState({}, '', DEVICE_SETUP_SETTINGS_PATH);
       const { SettingsView } = await import('../views/SettingsView');
@@ -1818,6 +1829,7 @@ describe('settings catalog completeness', () => {
       expect(window.location.search).toBe('?view=browser-devices');
     } finally {
       deviceSetupScope = null;
+      developerToolsEnabled = false;
     }
   });
 

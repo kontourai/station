@@ -68,12 +68,18 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     subtitle: 'What agents can look up',
     width: 'narrow',
   },
-  // Not a Customize item: devices and other Stations move to the Station
-  // page. Until then this keeps today's Computers screen at its address.
+  // Hidden for the first release: no door leads here, and the address keeps
+  // working for relay invites. Devices and Stations are on the Station page.
   'connections-computers': {
     width: 'full',
     body: 'flow',
     flush: true,
+  },
+  // The Station page: its own left list beside the section, so the frame
+  // takes the page's full width and each section lays itself out.
+  station: {
+    width: 'full',
+    body: 'flow',
   },
 
   apps: SPLIT_PANE,

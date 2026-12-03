@@ -21,6 +21,11 @@ const ConnectionManagerModalContent = lazy(() =>
 
 export interface ConnectionManagerModalProps {
   isOpen: boolean;
+  /**
+   * The name a saved Station is listed by, when the host knows one better than
+   * the stored label (the Station's own name for the seeded "Default" entry).
+   */
+  connectionLabel?: (connection: SavedConnection) => string | undefined;
   onClose: () => void;
   /**
    * Injected health-checker so the library stays server-agnostic.
@@ -151,6 +156,7 @@ export function ConnectionManagerModal({
   onApprovalPending,
   onApprovalCancelled,
   pairingRefusal,
+  connectionLabel,
 }: ConnectionManagerModalProps) {
   if (!isOpen) return null;
   return (
@@ -183,6 +189,35 @@ export function ConnectionManagerModal({
         onApprovalPending={onApprovalPending}
         onApprovalCancelled={onApprovalCancelled}
         pairingRefusal={pairingRefusal}
+        connectionLabel={connectionLabel}
+      />
+    </Suspense>
+  );
+}
+
+export type ConnectionManagerPageProps = Omit<
+  ConnectionManagerModalProps,
+  'isOpen' | 'onClose' | 'initialPanel'
+> & {
+  /**
+   * The focused steps that need the dialog's approval hand-off (a code, a QR
+   * scan, an access request, nearby discovery, pairing a device) open there.
+   */
+  onOpenStep: (panel: ConnectionManagerPanel) => void;
+};
+
+/**
+ * The same manager panels as the dialog, in a page's own column: Stations you
+ * can open and the inline form to open another. First run and the unpaired
+ * screen keep the dialog.
+ */
+export function ConnectionManagerPage(props: ConnectionManagerPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <ConnectionManagerModalContent
+        {...props}
+        onClose={() => {}}
+        presentation="page"
       />
     </Suspense>
   );

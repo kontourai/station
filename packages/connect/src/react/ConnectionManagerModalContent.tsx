@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
+import { hasCameraApi } from '../core/cameraSupport';
 import { connectionProbeFailureReason } from '../core/connectionFailureClassification';
 import {
   clearPendingExchange,
@@ -64,7 +65,23 @@ const CompatibilityNotice = lazy(() =>
 type ConnectionManagerModalContentProps = Omit<
   ConnectionManagerModalProps,
   'isOpen'
->;
+> & {
+  /**
+   * `dialog` (the default) is the overlay first run and the unpaired screen
+   * use. `page` renders the same panels in the page's own container: no
+   * overlay, no focus trap, no Escape handler and no title bar (the page owns
+   * its heading), and the list is followed by the inline add form.
+   */
+  presentation?: 'dialog' | 'page';
+  /**
+   * On a page, the focused steps that need the dialog's approval hand-off
+   * (a scanned or typed code, an access request, nearby discovery, pairing a
+   * device) open there instead of replacing the page.
+   */
+  onOpenStep?: (panel: ConnectionManagerPanel) => void;
+  /** See `ConnectionListPanel`'s `connectionLabel`. */
+  connectionLabel?: (connection: SavedConnection) => string | undefined;
+};
 
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])';
@@ -96,7 +113,11 @@ export function ConnectionManagerModalContent({
   onApprovalPending,
   onApprovalCancelled,
   pairingRefusal,
+  presentation = 'dialog',
+  onOpenStep,
+  connectionLabel,
 }: ConnectionManagerModalContentProps) {
+  const isPage = presentation === 'page';
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement[] | null>(null);
@@ -237,6 +258,8 @@ export function ConnectionManagerModalContent({
   }, [panel, refreshCandidates, cancelCandidates]);
 
   useLayoutEffect(() => {
+    // A page is part of the document: nothing to trap, inert or restore.
+    if (isPage) return;
     if (returnFocusFrameRef.current !== null) {
       cancelAnimationFrame(returnFocusFrameRef.current);
       returnFocusFrameRef.current = null;
@@ -342,7 +365,7 @@ export function ConnectionManagerModalContent({
       const chain = previousFocusRef.current ?? [];
       returnFocusFrameRef.current = restoreReturnFocus(chain, overlay);
     };
-  }, [returnFocusTarget]);
+  }, [returnFocusTarget, isPage]);
 
   // Move panel focus after the dialog captures its opener.
   useLayoutEffect(() => {
@@ -807,6 +830,422 @@ export function ConnectionManagerModalContent({
     ],
   );
 
+  // On a page only the list and the inline add form stay in place; every other
+  // step is the dialog's, which owns the approval hand-off.
+  const go = (next: ConnectionManagerPanel) => {
+    if (isPage && onOpenStep && next !== 'list' && next !== 'add')
+      onOpenStep(next);
+    else setPanel(next);
+  };
+
+  const panels = (
+    <>
+      {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
+
+      {compatBlock && (
+        <Suspense fallback={null}>
+          <CompatibilityNotice
+            result={compatBlock}
+            onDismiss={() => setCompatBlock(null)}
+          />
+        </Suspense>
+      )}
+      {defaultMutationError && (
+        <div
+          role="status"
+          className="station-connect-row__meta station-connect-row__meta--warning"
+        >
+          {defaultMutationError}
+        </div>
+      )}
+      {removeError && (
+        <div
+          role="status"
+          className="station-connect-row__meta station-connect-row__meta--warning"
+        >
+          {removeError}
+        </div>
+      )}
+      {selectionError && panel !== 'request-access' && (
+        <div
+          role="status"
+          className="station-connect-row__meta station-connect-row__meta--warning"
+        >
+          {selectionError}
+        </div>
+      )}
+
+      {panel === 'list' && (
+        <ConnectionListPanel
+          connections={connections}
+          activeConnectionId={activeConnection?.id}
+          editingId={editingId}
+          editName={editName}
+          editUrl={editUrl}
+          credentialEntry={credentialEntry}
+          allowManualCredentials={allowManualCredentials}
+          getStatus={statusForConn}
+          activeHealth={activeHealth}
+          pendingConnectionId={pendingForConnections?.targetConnectionId}
+          onCancelPendingApproval={
+            pendingForConnections
+              ? () => {
+                  onApprovalCancelled?.(pendingForConnections);
+                  clearPendingExchange(
+                    pendingForConnections.endpoint,
+                    pendingForConnections.requestKind,
+                  );
+                }
+              : undefined
+          }
+          onSelect={(connection) => {
+            const proceed = () => {
+              void setActiveConnection(connection.id)
+                .then(() => {
+                  setSelectionError(null);
+                  void checkOne(connection);
+                })
+                .catch((error) => {
+                  setSelectionError(
+                    `Could not switch Stations: ${error instanceof Error ? error.message : String(error)}`,
+                  );
+                });
+            };
+            if (guardConnectionChange) guardConnectionChange(proceed);
+            else proceed();
+          }}
+          onCheck={checkOne}
+          onStartEdit={startEdit}
+          onRemove={(id) => {
+            setRemoveError(null);
+            const name =
+              connections.find((candidate) => candidate.id === id)?.name ?? id;
+            void forgetConnection(id).catch((error) => {
+              // A failure after the Station was forgotten starts "Station
+              // forgotten, but"; any other message means nothing changed.
+              setRemoveError(
+                `${name}: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            });
+          }}
+          onEditNameChange={setEditName}
+          onEditUrlChange={setEditUrl}
+          onCredentialEntryChange={setCredentialEntry}
+          onRemoveCredential={(id) => {
+            removeCredential(id);
+            setCredentialEntry('');
+          }}
+          onConfirmEndpoint={confirmEndpoint}
+          onSaveEdit={() => {
+            void saveEdit();
+          }}
+          canEditSharedProfiles={Boolean(updateSharedProfile)}
+          canRemoveSharedProfiles={Boolean(removeSharedProfile)}
+          sharedProfilesVisibleToCli={sharedProfilesVisibleToCli}
+          editError={editError}
+          editPending={editPending}
+          onCancelEdit={() => {
+            setEditingId(null);
+            setCredentialEntry('');
+          }}
+          onAddManual={onConnectStation ?? (() => go('add'))}
+          addStationLabel={onConnectStation ? 'Connect a Station' : undefined}
+          onRestartInjectedConnection={onRestartInjectedConnection}
+          localStationOwnerId={localStationOwnerId}
+          onRequestAccess={(connection) => {
+            setCandidateTarget(null);
+            if (!connection) {
+              setRequestAccessTarget(null);
+              go('request-access');
+              return;
+            }
+            setRequestAccessTarget({
+              id: connection.id,
+              url: connection.url,
+              name: connection.name,
+            });
+            go('request-access');
+          }}
+          onMakeDefaultProfile={
+            makeDefaultProfile
+              ? (connection) => {
+                  void makeDefaultProfile(connection.id).catch((error) => {
+                    setDefaultMutationError(
+                      `Could not set the CLI default: ${
+                        error instanceof Error ? error.message : String(error)
+                      }`,
+                    );
+                  });
+                }
+              : undefined
+          }
+          onScanQr={() => go('pair-device')}
+          enterPairingCodeRef={pairingCodeTriggerRef}
+          onEnterPairingCode={() => {
+            restorePairingCodeFocusRef.current = true;
+            go('pair-code');
+          }}
+          listFooterContent={listFooterContent}
+          renderConnectionDetails={renderConnectionDetails}
+          onPairPhone={() => {
+            setHostPairingReturnPanel('list');
+            go('pair-host');
+          }}
+          pairingRefusal={pairingRefusal}
+          onViewDevices={() => go('devices')}
+          discoveryAvailable={providerCount > 0}
+          hasLocalStation={hasLocalStation}
+          discoverTriggerRef={discoverTriggerRef}
+          onDiscover={() => go('discover')}
+          presentation={presentation}
+          connectionLabel={connectionLabel}
+        />
+      )}
+
+      {isPage && panel === 'list' && (
+        <section
+          className="station-connect-open"
+          aria-labelledby="station-connect-open-title"
+        >
+          <h3 id="station-connect-open-title">Open another Station</h3>
+          <ManualAddPanel
+            name={newName}
+            url={newUrl}
+            onNameChange={setNewName}
+            onUrlChange={setNewUrl}
+            onAdd={() => {
+              void handleAdd().catch((error) => {
+                setSelectionError(
+                  `Could not switch Stations: ${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
+              });
+            }}
+            checking={compatChecking}
+            onCancel={() => setNewUrl('')}
+            autoFocus={false}
+            addLabel="Request access"
+            visibleLabels
+          />
+          <p className="station-connect-open__steps">
+            Or connect with a code:{' '}
+            <button
+              type="button"
+              className="station-connect-link"
+              onClick={() => go('pair-code')}
+            >
+              Enter a code
+            </button>
+            {hasCameraApi() && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  className="station-connect-link"
+                  onClick={() => go('pair-device')}
+                >
+                  Scan a QR code
+                </button>
+              </>
+            )}
+          </p>
+        </section>
+      )}
+
+      {panel === 'add' && (
+        <ManualAddPanel
+          name={newName}
+          url={newUrl}
+          onNameChange={setNewName}
+          onUrlChange={setNewUrl}
+          onAdd={() => {
+            void handleAdd().catch((error) => {
+              setSelectionError(
+                `Could not switch Stations: ${
+                  error instanceof Error ? error.message : String(error)
+                }`,
+              );
+            });
+          }}
+          checking={compatChecking}
+          onCancel={() => go('list')}
+        />
+      )}
+
+      {panel === 'request-access' && (
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          directEndpoint={requestAccessTarget?.url ?? candidateTarget?.url}
+          directConnectionId={requestAccessTarget?.id}
+          directLabel={
+            requestAccessTarget?.name ||
+            candidateTarget?.name ||
+            requestAccessTarget?.url
+          }
+          originIsStation={originIsStation}
+          hostAppName={hostAppName}
+          onCancel={() => {
+            setRequestAccessTarget(null);
+            setCandidateTarget(null);
+            go('list');
+          }}
+          onPaired={(result) =>
+            requestAccessTarget
+              ? handleRequestedAccess(requestAccessTarget, result)
+              : handlePaired(result)
+          }
+          onApprovalPending={(pending) => {
+            if (!onApprovalPending) return;
+            const target = requestAccessTarget
+              ? {
+                  targetConnectionId: requestAccessTarget.id,
+                  targetConnectionLabel:
+                    requestAccessTarget.name || requestAccessTarget.url,
+                }
+              : resolvePendingTarget(pending.endpoint, candidateTarget?.name);
+            const persisted = { ...pending, ...target };
+            savePendingExchange(persisted);
+            onApprovalPending(persisted);
+            onCloseRef.current();
+          }}
+          onApprovalCancelled={onApprovalCancelled}
+        />
+      )}
+
+      {panel === 'pair-device' && (
+        <JoinDevicePairingPanel
+          initialPairingPayload={initialPairingPayload}
+          onReviewDismissed={onPairingReviewDismissed}
+          hostAppName={hostAppName}
+          onCancel={() => go('list')}
+          onPaired={handlePaired}
+          onApprovalPending={(pending) => {
+            if (!onApprovalPending) return;
+            const persisted = {
+              ...pending,
+              ...resolvePendingTarget(pending.endpoint),
+            };
+            savePendingExchange(persisted);
+            onApprovalPending(persisted);
+            // Stay on the panel's waiting view: the shell owns completion
+            // and closes this manager once the request settles.
+            return persisted;
+          }}
+          onApprovalCancelled={onApprovalCancelled}
+        />
+      )}
+
+      {panel === 'pair-code' && (
+        <JoinDevicePairingPanel
+          initialMode="manual"
+          hostAppName={hostAppName}
+          onCancel={() => go('list')}
+          onPaired={handlePaired}
+          onApprovalPending={(pending) => {
+            if (!onApprovalPending) return;
+            const persisted = {
+              ...pending,
+              ...resolvePendingTarget(pending.endpoint),
+            };
+            savePendingExchange(persisted);
+            onApprovalPending(persisted);
+            // Stay on the panel's waiting view: the shell owns completion
+            // and closes this manager once the request settles.
+            return persisted;
+          }}
+          onApprovalCancelled={onApprovalCancelled}
+        />
+      )}
+
+      {panel === 'devices' && (
+        <PairedDevicesPanel
+          apiBase={activeConnection?.url ?? window.location.origin}
+          getCredential={() =>
+            activeConnection
+              ? getConnectionCredential(activeConnection.id)
+              : undefined
+          }
+          request={authenticatedRequest}
+          allowManualCredentials={allowManualCredentials}
+          hostAppName={hostAppName}
+          onPairDevice={() => {
+            setHostPairingReturnPanel('devices');
+            go('pair-host');
+          }}
+          pairingRefusal={pairingRefusal}
+          onBack={() => go('list')}
+        />
+      )}
+
+      {/* #4519: a Station that cannot pair other devices says why here,
+            instead of a pairing code its server would refuse. */}
+      {panel === 'pair-host' && pairingRefusal != null && (
+        <div className="station-connect-panel" data-testid="pairing-refusal">
+          <div className="station-connect-panel__intro">{pairingRefusal}</div>
+          <div className="station-connect-footer">
+            <button
+              type="button"
+              onClick={() => go('devices')}
+              className="station-connect-btn station-connect-btn--primary"
+            >
+              Paired devices
+            </button>
+            <button
+              type="button"
+              onClick={() => go(hostPairingReturnPanel)}
+              className="station-connect-btn station-connect-btn--secondary"
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === 'pair-host' && pairingRefusal == null && (
+        <HostDevicePairingPanel
+          quickPair
+          initialClientChannel={pairingClientChannel}
+          apiBase={activeConnection?.url ?? window.location.origin}
+          publicEndpoint={activeConnection?.url ?? window.location.origin}
+          getCredential={() =>
+            activeConnection
+              ? getConnectionCredential(activeConnection.id)
+              : undefined
+          }
+          request={authenticatedRequest}
+          renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
+          onReconnect={onReconnectLocalService}
+          onCancel={() => go(hostPairingReturnPanel)}
+        />
+      )}
+
+      {panel === 'discover' && (
+        <ConnectionManagerDiscoverPanel
+          discovering={discovering}
+          candidates={candidates}
+          providers={candidateProviders}
+          providerCount={providerCount}
+          existingUrls={new Set(connections.map((c) => c.url))}
+          onRefresh={refreshCandidates}
+          onSelect={(candidate) => {
+            cancelCandidates();
+            setRequestAccessTarget(null);
+            setCandidateTarget({ url: candidate.url, name: candidate.name });
+            go('request-access');
+          }}
+        />
+      )}
+    </>
+  );
+
+  if (isPage)
+    return (
+      <div className="station-connect-page" data-station-connect-page="">
+        {panels}
+      </div>
+    );
+
   return (
     // biome-ignore lint/a11y: Backdrop click dismissal has an equivalent document-level Escape handler; the backdrop itself must not enter the tab order.
     <div
@@ -834,7 +1273,7 @@ export function ConnectionManagerModalContent({
               aria-label="Back to Stations"
               onClick={() => {
                 restoreDiscoveryFocusRef.current = true;
-                setPanel('list');
+                go('list');
               }}
             >
               <svg aria-hidden="true" viewBox="0 0 20 20" focusable="false">
@@ -874,350 +1313,7 @@ export function ConnectionManagerModalContent({
             </svg>
           </button>
         </div>
-        {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
-
-        {compatBlock && (
-          <Suspense fallback={null}>
-            <CompatibilityNotice
-              result={compatBlock}
-              onDismiss={() => setCompatBlock(null)}
-            />
-          </Suspense>
-        )}
-        {defaultMutationError && (
-          <div
-            role="status"
-            className="station-connect-row__meta station-connect-row__meta--warning"
-          >
-            {defaultMutationError}
-          </div>
-        )}
-        {removeError && (
-          <div
-            role="status"
-            className="station-connect-row__meta station-connect-row__meta--warning"
-          >
-            {removeError}
-          </div>
-        )}
-        {selectionError && panel !== 'request-access' && (
-          <div
-            role="status"
-            className="station-connect-row__meta station-connect-row__meta--warning"
-          >
-            {selectionError}
-          </div>
-        )}
-
-        {panel === 'list' && (
-          <ConnectionListPanel
-            connections={connections}
-            activeConnectionId={activeConnection?.id}
-            editingId={editingId}
-            editName={editName}
-            editUrl={editUrl}
-            credentialEntry={credentialEntry}
-            allowManualCredentials={allowManualCredentials}
-            getStatus={statusForConn}
-            activeHealth={activeHealth}
-            pendingConnectionId={pendingForConnections?.targetConnectionId}
-            onCancelPendingApproval={
-              pendingForConnections
-                ? () => {
-                    onApprovalCancelled?.(pendingForConnections);
-                    clearPendingExchange(
-                      pendingForConnections.endpoint,
-                      pendingForConnections.requestKind,
-                    );
-                  }
-                : undefined
-            }
-            onSelect={(connection) => {
-              const proceed = () => {
-                void setActiveConnection(connection.id)
-                  .then(() => {
-                    setSelectionError(null);
-                    void checkOne(connection);
-                  })
-                  .catch((error) => {
-                    setSelectionError(
-                      `Could not switch Stations: ${error instanceof Error ? error.message : String(error)}`,
-                    );
-                  });
-              };
-              if (guardConnectionChange) guardConnectionChange(proceed);
-              else proceed();
-            }}
-            onCheck={checkOne}
-            onStartEdit={startEdit}
-            onRemove={(id) => {
-              setRemoveError(null);
-              const name =
-                connections.find((candidate) => candidate.id === id)?.name ??
-                id;
-              void forgetConnection(id).catch((error) => {
-                // A failure after the Station was forgotten starts "Station
-                // forgotten, but"; any other message means nothing changed.
-                setRemoveError(
-                  `${name}: ${error instanceof Error ? error.message : String(error)}`,
-                );
-              });
-            }}
-            onEditNameChange={setEditName}
-            onEditUrlChange={setEditUrl}
-            onCredentialEntryChange={setCredentialEntry}
-            onRemoveCredential={(id) => {
-              removeCredential(id);
-              setCredentialEntry('');
-            }}
-            onConfirmEndpoint={confirmEndpoint}
-            onSaveEdit={() => {
-              void saveEdit();
-            }}
-            canEditSharedProfiles={Boolean(updateSharedProfile)}
-            canRemoveSharedProfiles={Boolean(removeSharedProfile)}
-            sharedProfilesVisibleToCli={sharedProfilesVisibleToCli}
-            editError={editError}
-            editPending={editPending}
-            onCancelEdit={() => {
-              setEditingId(null);
-              setCredentialEntry('');
-            }}
-            onAddManual={onConnectStation ?? (() => setPanel('add'))}
-            addStationLabel={onConnectStation ? 'Connect a Station' : undefined}
-            onRestartInjectedConnection={onRestartInjectedConnection}
-            localStationOwnerId={localStationOwnerId}
-            onRequestAccess={(connection) => {
-              setCandidateTarget(null);
-              if (!connection) {
-                setRequestAccessTarget(null);
-                setPanel('request-access');
-                return;
-              }
-              setRequestAccessTarget({
-                id: connection.id,
-                url: connection.url,
-                name: connection.name,
-              });
-              setPanel('request-access');
-            }}
-            onMakeDefaultProfile={
-              makeDefaultProfile
-                ? (connection) => {
-                    void makeDefaultProfile(connection.id).catch((error) => {
-                      setDefaultMutationError(
-                        `Could not set the CLI default: ${
-                          error instanceof Error ? error.message : String(error)
-                        }`,
-                      );
-                    });
-                  }
-                : undefined
-            }
-            onScanQr={() => setPanel('pair-device')}
-            enterPairingCodeRef={pairingCodeTriggerRef}
-            onEnterPairingCode={() => {
-              restorePairingCodeFocusRef.current = true;
-              setPanel('pair-code');
-            }}
-            listFooterContent={listFooterContent}
-            renderConnectionDetails={renderConnectionDetails}
-            onPairPhone={() => {
-              setHostPairingReturnPanel('list');
-              setPanel('pair-host');
-            }}
-            pairingRefusal={pairingRefusal}
-            onViewDevices={() => setPanel('devices')}
-            discoveryAvailable={providerCount > 0}
-            hasLocalStation={hasLocalStation}
-            discoverTriggerRef={discoverTriggerRef}
-            onDiscover={() => setPanel('discover')}
-          />
-        )}
-
-        {panel === 'add' && (
-          <ManualAddPanel
-            name={newName}
-            url={newUrl}
-            onNameChange={setNewName}
-            onUrlChange={setNewUrl}
-            onAdd={() => {
-              void handleAdd().catch((error) => {
-                setSelectionError(
-                  `Could not switch Stations: ${
-                    error instanceof Error ? error.message : String(error)
-                  }`,
-                );
-              });
-            }}
-            checking={compatChecking}
-            onCancel={() => setPanel('list')}
-          />
-        )}
-
-        {panel === 'request-access' && (
-          <JoinDevicePairingPanel
-            initialMode="direct"
-            directEndpoint={requestAccessTarget?.url ?? candidateTarget?.url}
-            directConnectionId={requestAccessTarget?.id}
-            directLabel={
-              requestAccessTarget?.name ||
-              candidateTarget?.name ||
-              requestAccessTarget?.url
-            }
-            originIsStation={originIsStation}
-            hostAppName={hostAppName}
-            onCancel={() => {
-              setRequestAccessTarget(null);
-              setCandidateTarget(null);
-              setPanel('list');
-            }}
-            onPaired={(result) =>
-              requestAccessTarget
-                ? handleRequestedAccess(requestAccessTarget, result)
-                : handlePaired(result)
-            }
-            onApprovalPending={(pending) => {
-              if (!onApprovalPending) return;
-              const target = requestAccessTarget
-                ? {
-                    targetConnectionId: requestAccessTarget.id,
-                    targetConnectionLabel:
-                      requestAccessTarget.name || requestAccessTarget.url,
-                  }
-                : resolvePendingTarget(pending.endpoint, candidateTarget?.name);
-              const persisted = { ...pending, ...target };
-              savePendingExchange(persisted);
-              onApprovalPending(persisted);
-              onCloseRef.current();
-            }}
-            onApprovalCancelled={onApprovalCancelled}
-          />
-        )}
-
-        {panel === 'pair-device' && (
-          <JoinDevicePairingPanel
-            initialPairingPayload={initialPairingPayload}
-            onReviewDismissed={onPairingReviewDismissed}
-            hostAppName={hostAppName}
-            onCancel={() => setPanel('list')}
-            onPaired={handlePaired}
-            onApprovalPending={(pending) => {
-              if (!onApprovalPending) return;
-              const persisted = {
-                ...pending,
-                ...resolvePendingTarget(pending.endpoint),
-              };
-              savePendingExchange(persisted);
-              onApprovalPending(persisted);
-              // Stay on the panel's waiting view: the shell owns completion
-              // and closes this manager once the request settles.
-              return persisted;
-            }}
-            onApprovalCancelled={onApprovalCancelled}
-          />
-        )}
-
-        {panel === 'pair-code' && (
-          <JoinDevicePairingPanel
-            initialMode="manual"
-            hostAppName={hostAppName}
-            onCancel={() => setPanel('list')}
-            onPaired={handlePaired}
-            onApprovalPending={(pending) => {
-              if (!onApprovalPending) return;
-              const persisted = {
-                ...pending,
-                ...resolvePendingTarget(pending.endpoint),
-              };
-              savePendingExchange(persisted);
-              onApprovalPending(persisted);
-              // Stay on the panel's waiting view: the shell owns completion
-              // and closes this manager once the request settles.
-              return persisted;
-            }}
-            onApprovalCancelled={onApprovalCancelled}
-          />
-        )}
-
-        {panel === 'devices' && (
-          <PairedDevicesPanel
-            apiBase={activeConnection?.url ?? window.location.origin}
-            getCredential={() =>
-              activeConnection
-                ? getConnectionCredential(activeConnection.id)
-                : undefined
-            }
-            request={authenticatedRequest}
-            allowManualCredentials={allowManualCredentials}
-            hostAppName={hostAppName}
-            onPairDevice={() => {
-              setHostPairingReturnPanel('devices');
-              setPanel('pair-host');
-            }}
-            pairingRefusal={pairingRefusal}
-            onBack={() => setPanel('list')}
-          />
-        )}
-
-        {/* #4519: a Station that cannot pair other devices says why here,
-            instead of a pairing code its server would refuse. */}
-        {panel === 'pair-host' && pairingRefusal != null && (
-          <div className="station-connect-panel" data-testid="pairing-refusal">
-            <div className="station-connect-panel__intro">{pairingRefusal}</div>
-            <div className="station-connect-footer">
-              <button
-                type="button"
-                onClick={() => setPanel('devices')}
-                className="station-connect-btn station-connect-btn--primary"
-              >
-                Paired devices
-              </button>
-              <button
-                type="button"
-                onClick={() => setPanel(hostPairingReturnPanel)}
-                className="station-connect-btn station-connect-btn--secondary"
-              >
-                Back
-              </button>
-            </div>
-          </div>
-        )}
-
-        {panel === 'pair-host' && pairingRefusal == null && (
-          <HostDevicePairingPanel
-            quickPair
-            initialClientChannel={pairingClientChannel}
-            apiBase={activeConnection?.url ?? window.location.origin}
-            publicEndpoint={activeConnection?.url ?? window.location.origin}
-            getCredential={() =>
-              activeConnection
-                ? getConnectionCredential(activeConnection.id)
-                : undefined
-            }
-            request={authenticatedRequest}
-            renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
-            onReconnect={onReconnectLocalService}
-            onCancel={() => setPanel(hostPairingReturnPanel)}
-          />
-        )}
-
-        {panel === 'discover' && (
-          <ConnectionManagerDiscoverPanel
-            discovering={discovering}
-            candidates={candidates}
-            providers={candidateProviders}
-            providerCount={providerCount}
-            existingUrls={new Set(connections.map((c) => c.url))}
-            onRefresh={refreshCandidates}
-            onSelect={(candidate) => {
-              cancelCandidates();
-              setRequestAccessTarget(null);
-              setCandidateTarget({ url: candidate.url, name: candidate.name });
-              setPanel('request-access');
-            }}
-          />
-        )}
+        {panels}
       </div>
     </div>
   );

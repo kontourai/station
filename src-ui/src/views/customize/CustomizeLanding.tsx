@@ -26,7 +26,7 @@ import {
 } from '../../contexts/NavigationContext';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
-import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
+import { STATION_PATH } from '../station/station-sections';
 import { AskStationButton } from './AskStationButton';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
 import { PinToggle } from './PinToggle';
@@ -443,9 +443,8 @@ export function CustomizeLanding() {
           one job and manages the ones you added.
         </p>
         <p className="customize-landing__note">
-          <InlineLink to={COMPUTERS_PATH}>Computers</InlineLink> lists paired
-          devices and SSH computers. Pairing and other Stations are in the
-          Station menu at the top right.
+          <InlineLink to={STATION_PATH}>Station</InlineLink> lists the devices
+          with access, the people who use it and other Stations.
         </p>
       </div>
     </div>

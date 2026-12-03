@@ -59,6 +59,11 @@ export {
   connectionRouteKind,
   connectionRouteRemovable,
 } from './core/connectionRoutes';
+export {
+  describeDeviceAccountBinding,
+  describeDeviceActivity,
+  describeDeviceScope,
+} from './core/deviceActivity';
 export type {
   NativePairingExchangeTransport,
   PendingPairingApproval,
@@ -171,8 +176,14 @@ export type {
   StorageAdapter,
 } from './core/types';
 export { ConnectionManagerDiscoverPanel } from './react/ConnectionManagerDiscoverPanel';
-export type { ConnectionManagerModalProps } from './react/ConnectionManagerModal';
-export { ConnectionManagerModal } from './react/ConnectionManagerModal';
+export type {
+  ConnectionManagerModalProps,
+  ConnectionManagerPageProps,
+} from './react/ConnectionManagerModal';
+export {
+  ConnectionManagerModal,
+  ConnectionManagerPage,
+} from './react/ConnectionManagerModal';
 export type { ConnectionStatusDotProps } from './react/ConnectionStatusDot';
 export { ConnectionStatusDot } from './react/ConnectionStatusDot';
 export type { RequestCredentialEvidence } from './react/ConnectionsContext';
@@ -182,6 +193,13 @@ export {
   DEFAULT_CONNECTION_CREDENTIAL_KEY,
   useConnections,
 } from './react/ConnectionsContext';
+export {
+  COLLABORATOR_MANAGEMENT_CHOICE,
+  closestBasePreset,
+  type ScopeBaseChoice,
+  scopeChoiceTokens,
+} from './react/connection-manager-modal/DeviceScopeEditor';
+export { PairedDevicesPanel } from './react/connection-manager-modal/PairedDevicesPanel';
 export type { PairingResult } from './react/DevicePairingPanel';
 export {
   approvalRefusalRemedy,

@@ -614,6 +614,14 @@ export type AppConfig = Partial<
   import('@kontourai/station-contracts/config').AppConfig
 >;
 
+/** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
+export type StationSection =
+  | 'overview'
+  | 'devices'
+  | 'people'
+  | 'stations'
+  | 'saved';
+
 export type NavigationView =
   | { type: 'home' }
   | { type: 'agents' }
@@ -644,6 +652,8 @@ export type NavigationView =
   | { type: 'connections-tool-edit'; id: string }
   | { type: 'connections-knowledge' }
   | { type: 'connections-computers' }
+  /** The Station page: devices, people and other Stations, `/station[/<section>]`. */
+  | { type: 'station'; section: StationSection }
   | { type: 'apps'; tab: 'discover' | 'library' }
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }

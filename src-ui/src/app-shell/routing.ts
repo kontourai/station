@@ -6,6 +6,10 @@ import {
   CONNECTION_SECTIONS,
   canonicalConnectionPath,
 } from '../views/connections-hub/connection-sections';
+import {
+  parseStationPath,
+  stationSectionPath,
+} from '../views/station/station-sections';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
@@ -445,6 +449,8 @@ export function resolveViewFromPath(
   if (path === COMPUTERS_PATH) {
     return { type: 'connections-computers' };
   }
+  const stationSection = parseStationPath(path);
+  if (stationSection) return { type: 'station', section: stationSection };
   if (path.startsWith('/developer/')) {
     const segments = path.slice('/developer/'.length).split('/');
     const [tab] = segments;
@@ -658,6 +664,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/customize/knowledge';
     case 'connections-computers':
       return COMPUTERS_PATH;
+    case 'station':
+      return stationSectionPath(view.section);
     case 'profile':
       return '/profile';
     case 'notifications':
@@ -748,9 +756,13 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'connections-engine-edit':
     case 'connections-engine-new':
       return { type: 'connections-engines' };
-    // Computers has no parent until the Station page exists.
+    // Computers is hidden: it has no door and no parent.
     case 'connections-computers':
       return null;
+    case 'station':
+      return view.section === 'overview'
+        ? null
+        : { type: 'station', section: 'overview' };
     case 'connections-tool-edit':
       return { type: 'connections-tools' };
     case 'connections-models':

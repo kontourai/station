@@ -103,6 +103,9 @@ export function routeSurfaceIdentity(view: NavigationView): string {
     case 'connections-tools':
     case 'connections-tool-edit':
       return 'connections-tools';
+    // The Station page keeps its left list and frame across its sections.
+    case 'station':
+      return 'station';
     case 'agents':
     case 'agent-new':
     case 'agent-edit':

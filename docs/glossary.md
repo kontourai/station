@@ -19,9 +19,12 @@ running on a Station distinct.
   an article — "a Station", "this Station", "the Station" — because there is
   rarely only one. Capital S; it is the product name doing double duty.
 - **Device** — what you connect *from*. A phone, a laptop, a browser. Yours,
-  transient, pairs and unpairs. This is the pairing domain's established word:
-  `deviceName`, `/api/pairing/devices`, `paired-devices.json`, "Pair this
-  device".
+  transient, connected and removed. This is the pairing domain's established
+  word: `deviceName`, `/api/pairing/devices`, `paired-devices.json`. People
+  read "Connect a device" and "Remove" for what the protocol, the API paths and
+  the CLI call pairing and revoking. A Device is named by its browser and
+  system when it connects ("Windows · Chrome"), and its operator can rename it.
+  The Station page lists the devices that have access under Devices with access.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.

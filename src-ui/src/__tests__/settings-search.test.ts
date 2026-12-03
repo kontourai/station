@@ -118,6 +118,10 @@ describe('settings catalog search', () => {
       'experimental-inbox-row-actions',
       'surface-trust',
       'station-routes',
+      // Hidden for the first release: shown only with Developer tools on.
+      'device-setup',
+      'device-hosts',
+      'device-helper-url',
     ];
     for (const id of hiddenIds) {
       expect(desktop.map((command) => command.id)).not.toContain(

@@ -107,6 +107,7 @@ function sectionLabel(view: NavigationView): string | null {
   const t = view.type;
   if (t.startsWith('agent')) return 'Agents';
   if (t === 'connections-computers') return 'Computers';
+  if (t === 'station') return 'This Station';
   if (t === 'customize' || t.startsWith('connections')) return 'Customize';
   switch (t) {
     case 'apps':
@@ -139,6 +140,7 @@ function sectionRootView(view: NavigationView): NavigationView {
   const t = view.type;
   if (t.startsWith('agent')) return { type: 'agents' };
   if (t === 'connections-computers') return view;
+  if (t === 'station') return { type: 'station', section: 'overview' };
   if (t === 'automation') return { type: 'schedule' };
   if (t.startsWith('connections')) return { type: 'customize' };
   if (t === 'registry')

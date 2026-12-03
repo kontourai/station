@@ -416,14 +416,18 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-setup',
     title: 'Device setup',
     section: 'browser-devices',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
   },
   {
     id: 'device-hosts',
     title: 'Device hosts',
     section: 'device-hosts',
+    // SSH is hidden for the first release: shown only with Developer tools on.
+    // The routes behind it still refuse anyone but the operator.
+    conditional: 'developer',
     keywords: ['ssh remote simulator emulator'],
-    conditional: 'operator',
   },
   {
     id: 'people',
@@ -511,6 +515,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-helper-url',
     title: 'Device helper URL',
     section: 'host-runtime',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
   },

@@ -1,6 +1,10 @@
 /* Resolve the host's accent pair before the button declares its local
    tokens. Standalone defaults stay inside the modal or discovery panel. */
-:where(.station-connect-modal-panel, .station-connect-discovery) {
+:where(
+  .station-connect-modal-panel,
+  .station-connect-discovery,
+  .station-connect-page
+) {
   --station-connect-action: var(--accent-primary, #2563eb);
   --station-connect-action-hover: var(--accent-hover-fill, #1d4ed8);
   --station-connect-action-text: var(--text-on-accent, #fff);
@@ -43,6 +47,7 @@
 }
 
 .station-connect-modal-panel :focus-visible,
+.station-connect-page :focus-visible,
 .station-connect-btn:focus-visible {
   outline: 2px solid var(--accent-primary, #3b82f6);
   outline-offset: 2px;
@@ -934,4 +939,52 @@
 }
 .station-connect-row__details .station-connect-btn {
   min-height: 44px;
+}
+
+/* The panels on the Station page: the same rows and buttons, in the page's own
+   column with no overlay. The page's labelled form and its quiet links. */
+.station-connect-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+  color: var(--text-primary, #e5e5e5);
+}
+
+.station-connect-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+
+.station-connect-open h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.station-connect-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.station-connect-field__label {
+  color: var(--text-secondary, #a3a3a3);
+  font-size: 0.8125rem;
+}
+
+.station-connect-open__steps {
+  margin: 0;
+  color: var(--text-secondary, #a3a3a3);
+  font-size: 0.875rem;
+}
+
+.station-connect-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-primary, #3b82f6);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
 }
