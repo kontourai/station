@@ -6,7 +6,10 @@
  */
 
 import type { ConnectionPreSaveCheck } from '@kontourai/station-contracts/tool';
-import { ConnectionCheckUnsupportedError } from '@kontourai/station-sdk';
+import {
+  ConnectionCheckUnsupportedError,
+  StationHttpError,
+} from '@kontourai/station-sdk';
 import { describeStationFailure } from '../../utils/stationFailure';
 
 const NOTHING_SAVED = 'Nothing was saved.';
@@ -83,6 +86,28 @@ export function saveRefusalWords(
     ],
   }[subject.change];
   return [lead, quoted, still].filter(Boolean).join(' ');
+}
+
+/**
+ * A delete that did not remove the provider, in the same pattern: who answered,
+ * what it said, what is still true. `error` is the Station's own answer when it
+ * gave one; any other failure said nothing, so nothing is quoted.
+ */
+export function deleteRefusalWords(error: Error, name: string): string {
+  const said =
+    error instanceof StationHttpError ? shortReason(error.message) : undefined;
+  return [
+    `Station didn't delete ${name}.`,
+    said ? `It said: "${said}".` : undefined,
+    'The provider is still set up.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** A delete whose outcome neither the answer nor a fresh read could settle. */
+export function deleteUnconfirmedWords(name: string): string {
+  return `Station couldn't confirm whether ${name} was deleted. Refresh to check.`;
 }
 
 /** A check that threw instead of answering, in the same ending words. */

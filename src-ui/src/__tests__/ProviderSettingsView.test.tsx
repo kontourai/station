@@ -347,7 +347,10 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
         'anthropic-1',
       );
     });
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(
+      screen.getByRole('alert', { name: 'The provider was not deleted' })
+        .textContent,
+    ).toBe("Station didn't delete Anthropic. The provider is still set up.");
     expect(screen.queryByText('Deletion refused')).toBeNull();
     expect(screen.getByLabelText('Name')).toHaveProperty(
       'value',
@@ -1122,8 +1125,31 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     expect(document.body.textContent).not.toContain('Station refused to save');
   });
 
-  test('a delete the Station refused before deleting says so without reading the list', async () => {
-    const StationHttpError = await renderSettled();
+  /**
+   * The person's own route to a delete: the header's More provider actions,
+   * then Delete, then the confirmation. The page stays as it opens, with
+   * Advanced folded.
+   */
+  async function renderAndDelete() {
+    const { StationHttpError } = await import('@kontourai/station-sdk');
+    render(
+      <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
+    );
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    chooseDeleteProvider();
+    fireEvent.click(
+      screen
+        .getAllByRole('button', { name: 'Delete' })
+        .find((button) =>
+          button.closest('.station-dialog__footer'),
+        ) as HTMLElement,
+    );
+    expect(deleteMutate).toHaveBeenCalledWith('zai');
+    return StationHttpError;
+  }
+
+  test('a delete the Station refused before deleting says so on the page, without reading the list or opening Advanced', async () => {
+    const StationHttpError = await renderAndDelete();
     await act(async () => {
       deleteMutationOptions.onError!(
         new StationHttpError(400, 'Connection not found', {
@@ -1135,11 +1161,20 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
 
     expect(refetchModelConnections).not.toHaveBeenCalled();
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    const result = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    });
+    expect(result.textContent).toBe(
+      'Station didn\'t delete Z.AI. It said: "Connection not found". The provider is still set up.',
+    );
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(
+      screen.queryByRole('alert', { name: 'The provider was not saved' }),
+    ).toBeNull();
   });
 
   test('a delete whose outcome is unknown, for a provider the list no longer holds, is a delete that went through', async () => {
-    const StationHttpError = await renderSettled();
+    const StationHttpError = await renderAndDelete();
     refetchModelConnections.mockResolvedValue({ data: [], isError: false });
     await act(async () => {
       deleteMutationOptions.onError!(
@@ -1152,12 +1187,12 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
 
     expect(refetchModelConnections).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-models' });
-    expect(document.body.textContent).not.toContain('Try again in a moment.');
-    expect(document.body.textContent).not.toContain('could not confirm');
+    expect(document.body.textContent).not.toContain('still set up');
+    expect(document.body.textContent).not.toContain("couldn't confirm");
   });
 
-  test('a delete whose outcome is unknown, for a provider the list still holds, says it failed', async () => {
-    const StationHttpError = await renderSettled();
+  test('a 500 with the row still present says Station did not delete it, on the page with Advanced folded', async () => {
+    const StationHttpError = await renderAndDelete();
     refetchModelConnections.mockResolvedValue({
       data: [provider],
       isError: false,
@@ -1172,11 +1207,17 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     });
 
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    const result = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    });
+    expect(result.textContent).toBe(
+      `Station didn't delete Z.AI. It said: "Could not confirm". The provider is still set up.`,
+    );
+    expect(screen.queryByLabelText('Name')).toBeNull();
   });
 
-  test('a delete whose outcome is unknown and cannot be read back does not claim either', async () => {
-    const StationHttpError = await renderSettled();
+  test('a 500 followed by failed reads says Station could not confirm the delete, on the page with Advanced folded', async () => {
+    const StationHttpError = await renderAndDelete();
     refetchModelConnections.mockResolvedValue({
       data: undefined,
       isError: true,
@@ -1191,8 +1232,15 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     });
 
     expect(onNavigate).not.toHaveBeenCalled();
+    const result = screen.getByRole('alert', {
+      name: 'The delete could not be confirmed',
+    });
+    expect(result.textContent).toBe(
+      "Station couldn't confirm whether Z.AI was deleted. Refresh to check.",
+    );
+    expect(screen.queryByLabelText('Name')).toBeNull();
     expect(
-      screen.getByText(/could not confirm whether this provider was deleted/),
-    ).toBeTruthy();
+      screen.queryByRole('alert', { name: 'The provider was not saved' }),
+    ).toBeNull();
   });
 });

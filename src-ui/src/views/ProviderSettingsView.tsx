@@ -38,6 +38,8 @@ import { ProviderDetail } from './providers/ProviderDetail';
 import { ProvidersPage } from './providers/ProvidersPage';
 import {
   checkRefusalWords,
+  deleteRefusalWords,
+  deleteUnconfirmedWords,
   saveRefusalWords,
 } from './providers/provider-check-words';
 import { useProviderCheck } from './providers/useProviderCheck';
@@ -57,6 +59,12 @@ export function ProviderSettingsView({
   const [error, setError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteCompleted, setDeleteCompleted] = useState(false);
+  /** What a delete that did not remove the provider said, and for which one. */
+  const [deleteError, setDeleteError] = useState<{
+    id: string;
+    words: string;
+    unconfirmed: boolean;
+  } | null>(null);
 
   const {
     data: providers = [],
@@ -236,18 +244,26 @@ export function ProviderSettingsView({
     onError: (err: Error, id) => {
       if (id !== selectedProviderId) return;
       setShowDeleteModal(false);
+      // The saved name, never an edit that has not been saved.
+      const name =
+        modelProviders.find((provider) => provider.id === id)?.name ||
+        'this provider';
       // The Station said it deleted nothing: the provider is still there.
       if (err instanceof StationHttpError && err.persisted === false) {
-        setError(describeStationFailure(err).body);
+        setDeleteError({
+          id,
+          words: deleteRefusalWords(err, name),
+          unconfirmed: false,
+        });
         return;
       }
       // Any other failure may have followed the delete, so the person is told
       // the provider still exists only once the saved list says so.
-      void settleUnconfirmedDelete(id, err);
+      void settleUnconfirmedDelete(id, err, name);
     },
   });
 
-  async function settleUnconfirmedDelete(id: string, err: Error) {
+  async function settleUnconfirmedDelete(id: string, err: Error, name: string) {
     let stillThere: boolean | undefined;
     try {
       const answer = await refetchProviders();
@@ -265,11 +281,15 @@ export function ProviderSettingsView({
       setDeleteCompleted(true);
       return;
     }
-    setError(
-      stillThere
-        ? describeStationFailure(err).body
-        : 'Station could not confirm whether this provider was deleted. Check the provider list before trying again.',
-    );
+    // Shown on the provider's own page, where the person chose Delete, never
+    // under Advanced.
+    setDeleteError({
+      id,
+      words: stillThere
+        ? deleteRefusalWords(err, name)
+        : deleteUnconfirmedWords(name),
+      unconfirmed: !stillThere,
+    });
   }
 
   function handleSelect(id: string) {
@@ -466,8 +486,14 @@ export function ProviderSettingsView({
         onRetryCheck={() => testMutation.mutate(selectedProviderId)}
         retrying={testMutation.isPending}
         retryError={testError}
-        onDelete={() => setShowDeleteModal(true)}
+        onDelete={() => {
+          setDeleteError(null);
+          setShowDeleteModal(true);
+        }}
         deleting={deleteMutation.isPending}
+        deleteError={
+          deleteError?.id === selectedProviderId ? deleteError : null
+        }
         advanced={
           form ? (
             <>

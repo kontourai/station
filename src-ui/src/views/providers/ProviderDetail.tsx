@@ -30,6 +30,7 @@ export function ProviderDetail({
   retryError,
   onDelete,
   deleting,
+  deleteError,
 }: {
   provider: ProviderConnection | undefined;
   loading: boolean;
@@ -42,6 +43,8 @@ export function ProviderDetail({
   retryError: string | null;
   onDelete: () => void;
   deleting: boolean;
+  /** A delete that did not remove the provider, said where it was chosen. */
+  deleteError: { words: string; unconfirmed: boolean } | null;
 }) {
   const engines = useEngineConnectionsQuery();
   const agents = useAgentsQuery();
@@ -59,6 +62,20 @@ export function ProviderDetail({
           title="The check could not run"
         >
           {retryError}
+        </PageCallout>
+      )}
+      {deleteError && (
+        <PageCallout
+          calloutId="provider-delete-result"
+          tone="error"
+          role="alert"
+          ariaLabel={
+            deleteError.unconfirmed
+              ? 'The delete could not be confirmed'
+              : 'The provider was not deleted'
+          }
+        >
+          {deleteError.words}
         </PageCallout>
       )}
       <ProviderPage
