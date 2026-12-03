@@ -6968,7 +6968,10 @@ keeps for up to 60 seconds, and starts a refresh only when that one is stale.
 It takes no query parameter that changes this, so a read-only device cannot make
 the host scan again by asking. A caller that has just changed what discovery
 would find (an installer ran) asks `POST /acp/registry/recheck`, which runs
-under `orchestration:operate` and reports what its own look saw.
+under `orchestration:operate`, reads the `PATH` again on every call (the ten-second
+minimum between captures does not apply to it), and reports what its own look saw.
+The look's two-second budget also ends its Ollama request and AWS credential check,
+so a later look never starts one beside a running one.
 
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries

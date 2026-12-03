@@ -1071,7 +1071,8 @@ ACP fallback needs a new chat for another model. See
 An engine Station did not find reads **Not installed**. Choose **Set up** to see the
 vendor's install command for the operating system Station runs on, with a copy
 button and a link to the install guide, and **Check again** repeats the lookup
-after you install it. On macOS and Linux that re-reads your login shell's `PATH`
+after you install it. Every Check again reads the path again, however recently
+Station last did, so an install finished a moment ago is searched. On macOS and Linux that re-reads your login shell's `PATH`
 so a directory the installer added there is searched too; on Windows it re-reads
 the saved user and machine `Path`, and also looks in `%USERPROFILE%\.local\bin`
 and in your npm prefix's folder. A paired device needs permission to operate

@@ -6464,7 +6464,9 @@ says no look could be made. A host that does not report a look sends no
 `detection`; treat that as unobserved. `useApplyEngineObservation(apiBase)`
 returns a function that puts observed engines in the cache
 `useSystemStatusForApiBaseQuery` reads, replacing each engine's row and leaving
-every other row and field alone. Read "this engine is not installed" only from an
+every other row and field alone. A status reply from a request that began before
+that observation does not take the row back; a request that began after it
+answers for itself. Read "this engine is not installed" only from an
 observed row; never from `unobserved`, an absent `detection`, or the status the
 host kept.
 
