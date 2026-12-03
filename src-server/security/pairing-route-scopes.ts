@@ -573,6 +573,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Check a provider before it is kept. It sends the key it is given to an
+  // address the caller chose, so the table keeps the `orchestration:operate`
+  // floor of the connections writes and the handler adds the rest: the Station
+  // operator in person (the same authority as the engine installer routes),
+  // never an agent, an automation, Station's internal caller, or a device that
+  // holds `orchestration:operate` without being the operator's own. The scope
+  // row is explicit so that floor is a decision on record here rather than an
+  // inherited tier, and so a later change of the family cannot quietly move it.
+  // The handler also refuses link-local and cloud metadata addresses and never
+  // follows a redirect.
+  {
+    id: '/api/connections/check:operator-probe',
+    method: 'POST',
+    prefix: '/api/connections/check',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
   {
     id: '/api/connections/agent/:id/account-usage:manage',
     method: '*',
@@ -4555,12 +4573,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/api/connections/:id' },
     { method: 'POST', path: '/api/connections/:id/smoke' },
     { method: 'POST', path: '/api/connections/:id/test' },
-    // Check a provider before it is kept. It takes a connection as the create
-    // route does and sends its key to its address, exactly what a save followed
-    // by Test Connection does, so it needs the same `orchestration:operate`
-    // tier as `POST /api/connections` and stores nothing. A stricter tier would
-    // close the add flow to a device that may already create the connection.
-    { method: 'POST', path: '/api/connections/check' },
     { method: 'DELETE', path: '/api/connections/agent/:id/app-home' },
     { method: 'GET', path: '/api/connections/agent/:id/app-home' },
     { method: 'POST', path: '/api/connections/agent/:id/app-home/import' },

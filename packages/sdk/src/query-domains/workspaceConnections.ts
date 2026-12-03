@@ -779,16 +779,37 @@ export function useTestModelConnectionMutation(
 }
 
 /**
+ * The host this Station is talking to does not have the check-before-save
+ * route (an older Station answers 404, or with a page that is not JSON). The
+ * caller says the Station needs updating; it does not fall back to a save that
+ * would store the provider unchecked.
+ */
+export class ConnectionCheckUnsupportedError extends Error {
+  constructor() {
+    super('This Station needs updating before it can check a provider.');
+    this.name = 'ConnectionCheckUnsupportedError';
+  }
+}
+
+export interface ModelConnectionCheckInput {
+  connection: ModelConnectionConfig;
+  /** Abort the check, for example when the person leaves the page it is on. */
+  signal?: AbortSignal;
+}
+
+/**
  * Check a provider before keeping it. Nothing is saved or recorded: the caller
  * keeps the settings with the save mutation after a `passed` answer, so a
  * refused key never replaces a saved one and a refused provider is never
- * created. Pass the saved provider's `id` to check a replaced key against it.
+ * created. Only the key in `connection` is checked; a saved provider's stored
+ * key is never used (a saved provider is re-checked with its test mutation).
+ * `signal` aborts the request, and the host stops the check with it.
  */
 export function useCheckModelConnectionMutation(
-  options?: MutationOptions<ConnectionPreSaveCheck, ModelConnectionConfig>,
+  options?: MutationOptions<ConnectionPreSaveCheck, ModelConnectionCheckInput>,
 ) {
   return useMutation({
-    mutationFn: async (connection: ModelConnectionConfig) => {
+    mutationFn: async ({ connection, signal }: ModelConnectionCheckInput) => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/check`,
@@ -796,17 +817,26 @@ export function useCheckModelConnectionMutation(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
+          ...(signal ? { signal } : {}),
         },
       );
-      const result = await response.json();
+      if (response.status === 404) throw new ConnectionCheckUnsupportedError();
+      let result: { success?: boolean; data?: unknown; error?: unknown };
+      try {
+        result = await response.json();
+      } catch {
+        if (signal?.aborted)
+          throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+        throw new ConnectionCheckUnsupportedError();
+      }
       if (!result.success) {
         throw new Error(apiErrorMessage(result, 'Provider check failed'));
       }
       return result.data as ConnectionPreSaveCheck;
     },
-    onSuccess: (data, connection) => options?.onSuccess?.(data, connection),
-    onError: (error, connection) =>
-      options?.onError?.(error as Error, connection),
+    onSuccess: (data, variables) => options?.onSuccess?.(data, variables),
+    onError: (error, variables) =>
+      options?.onError?.(error as Error, variables),
   });
 }
 

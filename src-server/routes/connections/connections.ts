@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
 import { loginTargetSettings } from '../../services/connections/connection-env.js';
 import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
@@ -16,6 +18,7 @@ import {
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
+import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -95,6 +98,8 @@ export function createConnectionRoutes(
     applyConfigurationMutation?: AgentConfigurationMutationRunner;
     /** Who may choose where an engine keeps its sign-in (the sign-in authority). */
     maySignIn?: (c: Context) => boolean;
+    /** Whether the request's credential is still the one the boundary admitted. */
+    requestCurrent?: (request: Request) => boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -393,57 +398,94 @@ export function createConnectionRoutes(
   });
 
   /**
-   * Check a provider before it is kept. The body is a connection as the create
-   * route takes it. When `id` names a saved provider, the secrets that provider
-   * holds fill in what the client did not send (a replaced key sends only the
-   * new one). Nothing is saved or recorded: the person keeps the settings with
-   * the create or update route, after a `passed` answer.
-   *
-   * Same authority as saving a provider (`orchestration:operate`, the
-   * connections family's change tier): it sends the key it was given to the
-   * address it was given, which is what a save followed by a test does.
+   * Who may check a provider before it is kept: the Station operator in
+   * person, as for the engine installer routes. The check sends a key to an
+   * address the caller chose, so an agent, an automation, a device the operator
+   * has not paired as their own, and a Station's internal caller are all
+   * refused. `orchestration:operate` (the pairing-scope floor) is not enough on
+   * its own, because a limited browser can hold it.
    */
-  app.post('/check', validateWrite, async (c) => {
-    try {
-      const body = getBody(c) as ConnectionConfig;
-      if (body.kind !== 'model') {
-        return c.json(
+  const mayCheckProvider = (c: Context) =>
+    (options.requestCurrent?.(c.req.raw) ?? true) &&
+    stationControlRequestAuthority(c.req.raw)?.kind !== 'caller' &&
+    isOperatorInPersonNotAgent(c.req.raw);
+
+  /**
+   * Check a provider before it is kept. The body is a connection as the create
+   * route takes it. Nothing is saved or recorded: the person keeps the
+   * settings with the create or update route, after a `passed` answer.
+   *
+   * The check uses only the key in the body. A saved provider's stored key is
+   * never read here (a saved provider is re-checked with its Test route, which
+   * reads its stored address too), and a marker that says a key exists is
+   * dropped, so this route cannot send a saved key anywhere.
+   *
+   * The address is held to the check's destination policy: link-local and
+   * cloud metadata addresses are refused, and a redirect is never followed.
+   * The answer is a bounded, redacted projection, and an unexpected failure
+   * says nothing of its cause.
+   */
+  app.post(
+    '/check',
+    async (c, next) => {
+      if (mayCheckProvider(c)) return next();
+      return c.json(
+        {
+          success: false,
+          code: 'operator_only',
+          error:
+            'Checking a provider’s key is done from the Station operator’s device.',
+        },
+        403,
+      );
+    },
+    validateWrite,
+    async (c) => {
+      try {
+        const body = getBody(c) as ConnectionConfig;
+        if (body.kind !== 'model') {
+          return c.json(
+            {
+              success: false,
+              error: 'Only a provider can be checked before it is saved.',
+            },
+            400,
+          );
+        }
+        const candidate = restoreConnectionSecrets({
+          ...body,
+          id: 'unsaved-check',
+        });
+        const data = await connectionService.checkBeforeSave(
           {
-            success: false,
-            error: 'Only a provider can be checked before it is saved.',
+            id: candidate.id,
+            type: candidate.type,
+            name: candidate.name,
+            config: candidate.config,
+            enabled: true,
+            capabilities: candidate.capabilities.filter(
+              (capability): capability is 'llm' | 'embedding' | 'vectordb' =>
+                capability === 'llm' ||
+                capability === 'embedding' ||
+                capability === 'vectordb',
+            ),
           },
-          400,
+          { signal: c.req.raw.signal },
+        );
+        return c.json({ success: true, data });
+      } catch (error: unknown) {
+        if (error instanceof ProviderCheckDestinationError) {
+          return c.json({ success: false, error: error.message }, 400);
+        }
+        // Whatever else went wrong, the cause stays out of the answer: it can
+        // quote the request, and the request carries a key.
+        return c.json(
+          { success: false, error: 'Station could not run this check.' },
+          500,
         );
       }
-      const existing = body.id
-        ? await connectionService.getConnection(body.id, {
-            includePrerequisites: false,
-            includeModelCatalog: false,
-            includeCommands: false,
-          })
-        : undefined;
-      const candidate = restoreConnectionSecrets(
-        { ...body, id: body.id || 'unsaved-check' },
-        existing,
-      );
-      const data = await connectionService.checkBeforeSave({
-        id: candidate.id,
-        type: candidate.type,
-        name: candidate.name,
-        config: candidate.config,
-        enabled: true,
-        capabilities: candidate.capabilities.filter(
-          (capability): capability is 'llm' | 'embedding' | 'vectordb' =>
-            capability === 'llm' ||
-            capability === 'embedding' ||
-            capability === 'vectordb',
-        ),
-      });
-      return c.json({ success: true, data });
-    } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
-    }
-  });
+    },
+  );
 
   app.post('/:id/test', async (c) => {
     try {

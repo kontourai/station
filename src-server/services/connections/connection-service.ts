@@ -164,6 +164,10 @@ import {
   buildLaunchableModelInventory,
   type ModelConnectionInventorySource,
 } from './launchable-model-inventory.js';
+import {
+  assertProviderCheckDestination,
+  createProviderCheckFetch,
+} from './provider-check-destination.js';
 import type {
   ProviderLaunchabilitySnapshot,
   ProviderService,
@@ -531,6 +535,13 @@ function applyRuntimeAuthenticationFailure<
 
 /** An explicit chat probe is bounded; it never blocks a listing. */
 const CHAT_PROBE_TIMEOUT_MS = 15_000;
+
+/** The whole of one check before a save: the catalogue and the test message. */
+const CHECK_BEFORE_SAVE_DEADLINE_MS = 30_000;
+
+/** What a check's answer carries of the provider's catalogue. */
+const PRE_SAVE_MODEL_LIMIT = 50;
+const PRE_SAVE_TEXT_LIMIT = 120;
 
 /**
  * How a provider's own answer about its catalogue becomes a check receipt.
@@ -3363,12 +3374,30 @@ export class ConnectionService {
    * lets a rejected key leave the saved provider as it was. It makes the same
    * requests an explicit Test Connection makes, so it carries the same cost
    * note: a provider with no model catalogue gets one minimal chat request.
+   *
+   * The candidate's own key is the only key used: nothing here reads a saved
+   * provider. Every request goes through the check's destination policy
+   * (`provider-check-destination.ts`), and the whole check is bounded by
+   * `CHECK_BEFORE_SAVE_DEADLINE_MS` and the caller's `signal`.
+   *
+   * It fails closed. A required probe that did not finish (the test message
+   * timed out, or produced nothing to judge) is not a pass. The answer is a
+   * bounded, redacted projection of what was seen, never the provider's own
+   * catalogue verbatim.
    */
   async checkBeforeSave(
     candidate: ProviderConnectionConfig,
+    options: { signal?: AbortSignal } = {},
   ): Promise<ConnectionPreSaveCheck> {
     const checkedAt = new Date().toISOString();
-    const llmProvider = createLLMProvider(candidate);
+    const address =
+      typeof candidate.config.baseUrl === 'string'
+        ? candidate.config.baseUrl.trim()
+        : '';
+    if (address) await assertProviderCheckDestination(address);
+    const llmProvider = createLLMProvider(candidate, {
+      fetch: createProviderCheckFetch(),
+    });
     if (!llmProvider) {
       return {
         status: 'failed',
@@ -3376,10 +3405,19 @@ export class ConnectionService {
           'Station cannot reach this provider with these settings. Check the address and the key.',
         checkedAt,
         models: [],
+        modelCount: 0,
         testMessage: 'not-sent',
       };
     }
-    const outcome = await this.probeModelConnection(llmProvider, candidate);
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+      ...(options.signal ? [options.signal] : []),
+    ]);
+    const outcome = await this.probeModelConnection(
+      llmProvider,
+      candidate,
+      signal,
+    );
     let { status, reason, testMessage } = outcome;
     // A catalogue that listed models proves the address and the key were
     // accepted; a short message to the model the person chose proves it can
@@ -3391,17 +3429,26 @@ export class ConnectionService {
       typeof candidate.config.defaultModel === 'string' &&
       candidate.config.defaultModel.trim()
     ) {
-      const chat = await this.probeChatCompletion(llmProvider, candidate);
-      testMessage =
-        chat.status === 'passed'
-          ? 'sent'
-          : chat.status === 'failed'
-            ? 'failed'
-            : undefined;
-      if (chat.status === 'failed') {
+      const chat = await this.probeChatCompletion(
+        llmProvider,
+        candidate,
+        signal,
+      );
+      if (chat.status === 'passed') {
+        testMessage = 'sent';
+      } else if (chat.status === 'failed') {
+        testMessage = 'failed';
         status = 'failed';
         reason = this.redactProviderReason(
           chat.reason ?? 'The test message did not succeed.',
+          candidate,
+        );
+      } else {
+        // The probe was required and did not finish: it timed out, or it
+        // produced nothing to judge. Station gave up, which is not a pass.
+        status = 'unreachable';
+        reason = this.redactProviderReason(
+          chat.reason ?? 'The test message produced no answer to judge.',
           candidate,
         );
       }
@@ -3410,8 +3457,32 @@ export class ConnectionService {
       status,
       ...(reason ? { reason } : {}),
       checkedAt,
-      models: outcome.models ?? [],
+      ...this.boundedPreSaveCatalogue(outcome.models ?? [], candidate),
       testMessage: testMessage ?? 'not-sent',
+    };
+  }
+
+  /**
+   * The catalogue a check reports: a few entries, each short, with every echo
+   * of the candidate's own secrets removed. A catalogue is the provider's own
+   * text, and a hostile or careless one can put a credential in an id or a
+   * name; the check's answer is the boundary, so it is scrubbed here.
+   */
+  private boundedPreSaveCatalogue(
+    models: ReadonlyArray<{ id: string; name: string }>,
+    candidate: ProviderConnectionConfig,
+  ): Pick<ConnectionPreSaveCheck, 'models' | 'modelCount'> {
+    const clean = (text: string) =>
+      redactConnectionSecretEchoes(text, candidate.config).slice(
+        0,
+        PRE_SAVE_TEXT_LIMIT,
+      );
+    return {
+      models: models.slice(0, PRE_SAVE_MODEL_LIMIT).map((model) => ({
+        id: clean(model.id),
+        name: clean(model.name || model.id),
+      })),
+      modelCount: models.length,
     };
   }
 
@@ -3430,12 +3501,16 @@ export class ConnectionService {
   private async probeModelConnection(
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
+    signal?: AbortSignal,
   ): Promise<ModelCheckOutcome> {
     let catalogNote: string;
     try {
       const catalog = provider.listModelCatalog
-        ? await provider.listModelCatalog()
-        : { source: 'live' as const, models: await provider.listModels() };
+        ? await provider.listModelCatalog(signal ? { signal } : undefined)
+        : {
+            source: 'live' as const,
+            models: await provider.listModels(signal ? { signal } : undefined),
+          };
       if (catalog.source === 'live' && catalog.models.length > 0) {
         return {
           status: 'passed',
@@ -3479,7 +3554,7 @@ export class ConnectionService {
       catalogNote = message;
     }
 
-    const chat = await this.probeChatCompletion(provider, connection);
+    const chat = await this.probeChatCompletion(provider, connection, signal);
     if (chat.status === 'passed')
       return { status: 'passed', testMessage: 'sent' };
     if (chat.status === 'failed') {
@@ -3523,6 +3598,7 @@ export class ConnectionService {
   private async probeChatCompletion(
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
+    callerSignal?: AbortSignal,
   ): Promise<{ status: 'passed' | 'failed' | 'skipped'; reason?: string }> {
     const model =
       typeof connection.config.defaultModel === 'string'
@@ -3548,7 +3624,9 @@ export class ConnectionService {
         model,
         messages: [{ role: 'user', content: 'ping' }],
         maxTokens: 1,
-        signal: controller.signal,
+        signal: callerSignal
+          ? AbortSignal.any([controller.signal, callerSignal])
+          : controller.signal,
       })) {
         // The ai-sdk path yields errors as chunks rather than throwing
         // (archive#3586), so a refusal arrives here, not in the catch.
@@ -3558,16 +3636,31 @@ export class ConnectionService {
             reason: describeChatProbeFailure(chunk.error, chunk.errorStatus),
           };
         }
-        if (chunk.type === 'text-delta' || chunk.type === 'finish') {
+        // A stream torn down by the timeout or the caller ends with a bare
+        // `finish` chunk; that is Station giving up, not the provider
+        // answering, so it is checked before anything counts as an answer.
+        if (controller.signal.aborted || callerSignal?.aborted) break;
+        if (chunk.type === 'text-delta') return { status: 'passed' };
+        if (
+          chunk.type === 'finish' &&
+          (chunk.finishReason || chunk.reportedModel || chunk.usage)
+        ) {
+          // A finish that says how, or from which model, it ended is an answer.
           return { status: 'passed' };
         }
+      }
+      if (controller.signal.aborted || callerSignal?.aborted) {
+        return {
+          status: 'skipped',
+          reason: 'The chat check timed out before the provider answered.',
+        };
       }
       return {
         status: 'skipped',
         reason: 'The chat check produced no response to judge.',
       };
     } catch (error) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || callerSignal?.aborted) {
         return {
           status: 'skipped',
           reason: 'The chat check timed out before the provider answered.',

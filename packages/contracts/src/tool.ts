@@ -850,8 +850,14 @@ export interface ConnectionPreSaveCheck {
   /** The provider's own refusal or failure, redacted against what was sent. */
   reason?: string;
   checkedAt: string;
-  /** The models its live catalogue listed; empty when it listed none. */
+  /**
+   * The first models its live catalogue listed (at most 50, each id and name
+   * at most 120 characters, with any echo of the submitted settings removed);
+   * empty when it listed none.
+   */
   models: Array<{ id: string; name: string }>;
+  /** How many models the catalogue listed in all, which may exceed `models`. */
+  modelCount?: number;
   /**
    * `sent`: one short message was answered. `failed`: it was refused or
    * errored. `not-sent`: there was no model to send it to, or the catalogue

@@ -1036,6 +1036,7 @@ export {
   type AvailableProjectLayout,
   type BindProjectResourceVariables,
   type ClearAppHomeProfileResult,
+  ConnectionCheckUnsupportedError,
   ConnectionModelSelectionError,
   type ConnectionTestResult,
   type CredentialProfileEnrollmentInput,

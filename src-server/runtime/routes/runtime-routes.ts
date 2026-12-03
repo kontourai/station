@@ -11560,6 +11560,7 @@ export function configureRuntimeRoutes(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
+      requestCurrent: isRequestPrincipalCurrent,
     }),
   );
   context.app.route(

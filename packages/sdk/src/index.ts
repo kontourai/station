@@ -527,6 +527,7 @@ export {
   ChatStreamStallError,
   type ClearAppHomeProfileResult,
   type CodingFileEntry,
+  ConnectionCheckUnsupportedError,
   ConnectionModelSelectionError,
   type ConnectionTestResult,
   type ConsoleBoardIntentInput,

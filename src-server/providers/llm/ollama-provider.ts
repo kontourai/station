@@ -106,8 +106,13 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
   constructor({
     baseUrl = DEFAULT_OLLAMA_BASE_URL,
     locality = 'unknown',
-  }: { baseUrl?: string; locality?: ModelInventoryLocality } = {}) {
-    super({ baseUrl });
+    fetch: injectedFetch,
+  }: {
+    baseUrl?: string;
+    locality?: ModelInventoryLocality;
+    fetch?: typeof fetch;
+  } = {}) {
+    super({ baseUrl, fetch: injectedFetch });
     this.nativeBaseUrl = baseUrl;
     this.execution = {
       runtime: { id: 'ollama', version: null },
@@ -121,6 +126,7 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
       type: 'ollama',
       modelId,
       baseUrl: this.nativeBaseUrl,
+      ...(this.injectedFetch ? { fetch: this.injectedFetch } : {}),
     });
   }
 
@@ -138,7 +144,7 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
     // delay — instead of enrichment silently assuming tags was fast and
     // adding its own budget on top.
     const catalogStartedAt = Date.now();
-    const response = await fetch(`${this.nativeBaseUrl}/api/tags`, {
+    const response = await this.httpFetch(`${this.nativeBaseUrl}/api/tags`, {
       signal: options?.signal,
     });
     const data = await readBoundedJson(response, options);
@@ -283,7 +289,7 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
       OLLAMA_CAPABILITY_TIMEOUT_MS,
     );
     try {
-      const res = await fetch(`${this.nativeBaseUrl}/api/show`, {
+      const res = await this.httpFetch(`${this.nativeBaseUrl}/api/show`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: modelName }),
@@ -333,7 +339,7 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
 
   async healthCheck(options?: { signal?: AbortSignal }): Promise<boolean> {
     try {
-      const res = await fetch(`${this.nativeBaseUrl}/api/tags`, {
+      const res = await this.httpFetch(`${this.nativeBaseUrl}/api/tags`, {
         signal: options?.signal,
       });
       return res.ok;
