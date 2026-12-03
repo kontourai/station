@@ -771,6 +771,10 @@ test('a failed install from Home gives its reason and steps in the dialog, and c
   });
   expect(await within(dialog).findByRole('alert')).toBeTruthy();
   expect(within(dialog).getByTestId('terminal')).toBeTruthy();
+  // The dialog already says what it is for: no "Review and run" line sits over the notice.
+  expect(
+    within(dialog).queryByText(/Review and run this installer/),
+  ).toBeNull();
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Choose another engine' }),
   );

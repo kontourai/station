@@ -187,7 +187,7 @@ function ScopedInstaller({
   const reviewedHere = inDialog && !terminal && view.allowed && engineOn;
 
   return (
-    <div className="editor-field">
+    <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
       <ConfirmModal
         isOpen={confirmation !== null}
         title={`Install ${view.name}`}
@@ -229,13 +229,17 @@ function ScopedInstaller({
         </p>
       ) : (
         <>
-          <p className="editor-help">
-            {reviewedHere
-              ? `Station will download and run this installer on ${hostName}:`
-              : engineOn || running
-                ? `Review and run this installer on ${hostName}.`
-                : `Turn this engine on to install it on ${hostName}.`}
-          </p>
+          {/* A dialog opened to install already says what it is for; once an
+              attempt has run, the notice and the output below say the rest. */}
+          {inDialog && terminal ? null : (
+            <p className="editor-help">
+              {reviewedHere
+                ? `Station will download and run this installer on ${hostName}:`
+                : engineOn || running
+                  ? `Review and run this installer on ${hostName}.`
+                  : `Turn this engine on to install it on ${hostName}.`}
+            </p>
+          )}
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
