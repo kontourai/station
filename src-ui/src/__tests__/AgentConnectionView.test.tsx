@@ -76,6 +76,11 @@ let modelConnections: unknown[] = [];
 let devicePresentation:
   | { deviceClass: 'host' | 'paired'; hostName: string }
   | undefined;
+// The Details card names the default engine; which one is the default is the
+// config's business, not this page's.
+vi.mock('../hooks/useNewChatDefaultEngineId', () => ({
+  useNewChatDefaultEngineId: () => undefined,
+}));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => devicePresentation,
 }));

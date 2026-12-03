@@ -95,6 +95,7 @@ import {
 import { EngineAccountOverview } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
 import { EngineAbout } from './engines/EngineAbout';
+import { EngineDetails } from './engines/EngineDetails';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
@@ -572,27 +573,15 @@ export function AgentConnectionView({
               )}
           </DetailHeader>
           <div className="agent-editor__section">
-            <div className="provider-detail__summary" aria-live="polite">
-              <div>
-                <span className="provider-detail__summary-label">Models</span>
-                <strong>
-                  {reportedModelCount > 0
-                    ? reportedModelCount
-                    : modelsNotListedWhileOff
-                      ? 'Listed when on'
-                      : 'Not reported'}
-                </strong>
-              </div>
-              {/*
-               * A "Last check" tile stood here and was a constant. Only a
-               * model connection ever gets `lastCheckedAt` written
-               * (`connection-service.ts` sets it behind `kind === 'model'`),
-               * so for an engine it is permanently null and the tile read
-               * "Not checked" forever, beside a button that could not change
-               * it. A constant rendered as a measurement is worse than an
-               * absent one, so it is absent.
-               */}
-            </div>
+            <EngineDetails
+              connection={form}
+              engineOn={engineOn}
+              signInOwner={
+                form.config.proxyConnectionId
+                  ? 'The provider it goes through'
+                  : `${form.name}'s own`
+              }
+            />
 
             <ManagedEngineNotice state={selectedManagedState} />
             {(form.type === 'claude' || form.type === 'codex') && (
