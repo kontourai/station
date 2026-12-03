@@ -8718,8 +8718,15 @@ followed by per-action review; an `access:approve` Device or
 an unauthenticated approval is refused with 403
 `{ "error": "approval_requires_operator", "operatorCli": "…" }` and may approve
 the rest with them left out. Every such 403 carries `operatorCli`. A device
-pairing **Needs attention** item carries `requestedScope` for an ordinary,
-non-account-bound device request.
+pairing **Needs attention** item carries `requestedScope` and `requestKind`
+(`device` or `delegation`) for a non-account-bound request, to a reader who can
+decide it. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+the two calls that reader could make with these routes' own caller and kind
+rules: a host-issued browser or owner device is refused a delegation in both
+directions, and a device holding only `access:approve` is refused a request
+that keeps `coding:exec` or `approval:full-access`. `viewerCanDecide` is true
+when either is. A reader who can do neither is told one is waiting, not whose or
+what.
 
 A live operator passkey session approving an ordinary Device request receives
 202 `step_up_required` and a transaction review URL. No pairing approval is

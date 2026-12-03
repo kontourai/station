@@ -575,38 +575,42 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       : undefined;
   const decision = (
     <div className="notice-actions">
-      <NoticeAction
-        type="button"
-        className="notice-action--primary"
-        disabled={busy}
-        onClick={() => {
-          const scope = requestedScope
-            ? keptScopeForApproval(requestedScope, kept)
-            : undefined;
-          confirmMutation.mutate(
-            scope === undefined
-              ? item.source.requestId
-              : { requestId: item.source.requestId, scope },
-            // Decided: close rather than offer the same decision again
-            // until the item refreshes away.
-            { onSuccess: () => setReviewing(false) },
-          );
-        }}
-      >
-        Approve
-      </NoticeAction>
-      <NoticeAction
-        type="button"
-        className="notice-action--danger"
-        disabled={busy}
-        onClick={() =>
-          denyMutation.mutate(item.source.requestId, {
-            onSuccess: () => setReviewing(false),
-          })
-        }
-      >
-        Deny
-      </NoticeAction>
+      {item.viewerCanApprove !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--primary"
+          disabled={busy}
+          onClick={() => {
+            const scope = requestedScope
+              ? keptScopeForApproval(requestedScope, kept)
+              : undefined;
+            confirmMutation.mutate(
+              scope === undefined
+                ? item.source.requestId
+                : { requestId: item.source.requestId, scope },
+              // Decided: close rather than offer the same decision again
+              // until the item refreshes away.
+              { onSuccess: () => setReviewing(false) },
+            );
+          }}
+        >
+          Approve
+        </NoticeAction>
+      )}
+      {item.viewerCanDeny !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--danger"
+          disabled={busy}
+          onClick={() =>
+            denyMutation.mutate(item.source.requestId, {
+              onSuccess: () => setReviewing(false),
+            })
+          }
+        >
+          Deny
+        </NoticeAction>
+      )}
     </div>
   );
   return (
@@ -649,6 +653,8 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
               kept={kept}
               onChange={setKept}
               disabled={busy}
+              // A delegation is approved exactly as asked.
+              allowLimit={item.requestKind !== 'delegation'}
             />
           ) : (
             <p className="attention-item__detail">{item.body}</p>

@@ -1,4 +1,15 @@
-import { describeDeviceScope } from '@kontourai/station-connect';
+import {
+  describeDeviceGrant,
+  describeDeviceScope,
+  requestedScopeTokens,
+} from '@kontourai/station-connect';
+import {
+  DEVICE_REQUESTABLE_EXTRA_SCOPES,
+  PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
+  PAIRING_SCOPE_CODING_EXEC,
+  PAIRING_SCOPE_DESCRIPTIONS,
+  type PairingScope,
+} from '@kontourai/station-contracts/environment-security';
 import {
   DevicePairingRequestActionError,
   StationStepUpRequiredError,
@@ -28,6 +39,40 @@ function decisionError(error: unknown, action: 'approve' | 'deny'): string {
   }
   return describeStationFailure(error).body;
 }
+
+/**
+ * What a request asks for, by name. A preset reads as itself ("Read-only");
+ * anything else lists each permission, so "Custom access" never stands in for
+ * what Approve would grant.
+ */
+function askedFor(scope: string): string {
+  const tokens = requestedScopeTokens(scope);
+  const isExtra = (token: PairingScope) =>
+    (DEVICE_REQUESTABLE_EXTRA_SCOPES as readonly PairingScope[]).includes(
+      token,
+    );
+  const extras = tokens.filter(isExtra);
+  const base = tokens.filter((token) => !isExtra(token));
+  const preset = base.length ? describeDeviceScope(base.join(' ')) : undefined;
+  const grant = describeDeviceGrant(base);
+  const named =
+    preset && preset !== 'Custom access'
+      ? preset
+      : grant.charAt(0).toUpperCase() + grant.slice(1);
+  if (extras.length === 0) return named || describeDeviceScope(scope);
+  const elevated = extras.map(
+    (token) =>
+      ELEVATED_PHRASES[token] ??
+      PAIRING_SCOPE_DESCRIPTIONS[token].label.toLowerCase(),
+  );
+  return `${named ? `${named} plus ` : ''}${elevated.join(' and ')}`;
+}
+
+/** The elevated permissions a request may carry, in the words a person weighs. */
+const ELEVATED_PHRASES: Partial<Record<PairingScope, string>> = {
+  [PAIRING_SCOPE_CODING_EXEC]: 'command execution',
+  [PAIRING_SCOPE_APPROVAL_FULL_ACCESS]: 'skipping approval prompts',
+};
 
 /**
  * Devices asking for access, at the top of the page. It is the existing
@@ -84,22 +129,39 @@ export function PendingAccessRequests() {
             stepUp && stepUpRequestId === requestId && !reviewUrl
               ? 'The Station sent an invalid confirmation address. Nothing was applied.'
               : null;
+          // Each action only where its call would go through. A Station that
+          // does not say reads as one answer for both.
+          const canApprove =
+            request.viewerCanApprove ?? request.viewerCanDecide;
+          const canDeny = request.viewerCanDeny ?? request.viewerCanDecide;
+          const delegation = request.requestKind === 'delegation';
           return (
             <li key={requestId} className="station-request">
               <div className="station-request__text">
                 <strong className="station-request__title">
-                  {request.deviceName} asks for access
+                  {delegation
+                    ? `${request.deviceName} asks to send work here`
+                    : `${request.deviceName} asks for access`}
                 </strong>
                 {request.requestedScope ? (
                   <span className="station-request__detail">
-                    Asks for {describeDeviceScope(request.requestedScope)}.
-                    Approve it only if you started this on that device.
+                    Asks for {askedFor(request.requestedScope)}.{' '}
+                    {canApprove
+                      ? 'Approve it only if you started this on that device.'
+                      : null}
                   </span>
-                ) : (
+                ) : canApprove ? (
                   <span className="station-request__detail">
                     Approve it only if you started this on that device.
                   </span>
-                )}
+                ) : null}
+                {!canApprove ? (
+                  <span className="station-request__detail">
+                    {delegation
+                      ? 'This browser can’t approve another Station. Approve it from the Station’s own computer, or ask the operator.'
+                      : 'This browser can’t grant that access. Approve it from the Station’s own computer, or ask the operator.'}
+                  </span>
+                ) : null}
                 {confirmError || denyError || stepUpError ? (
                   <span role="alert" className="station-request__error">
                     {confirmError ?? denyError ?? stepUpError}
@@ -107,29 +169,33 @@ export function PendingAccessRequests() {
                 ) : null}
               </div>
               <div className="station-request__actions">
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    confirm.reset();
-                    deny.mutate(requestId);
-                  }}
-                >
-                  Deny
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => {
-                    deny.reset();
-                    if (request.requiresAccountBinding)
-                      openConnectionsModal({ mode: 'pair-host' });
-                    else confirm.mutate(requestId);
-                  }}
-                >
-                  {request.requiresAccountBinding ? 'Review' : 'Approve'}
-                </Button>
+                {canDeny ? (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      confirm.reset();
+                      deny.mutate(requestId);
+                    }}
+                  >
+                    Deny
+                  </Button>
+                ) : null}
+                {canApprove ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => {
+                      deny.reset();
+                      if (request.requiresAccountBinding)
+                        openConnectionsModal({ mode: 'pair-host' });
+                      else confirm.mutate(requestId);
+                    }}
+                  >
+                    {request.requiresAccountBinding ? 'Review' : 'Approve'}
+                  </Button>
+                ) : null}
               </div>
             </li>
           );

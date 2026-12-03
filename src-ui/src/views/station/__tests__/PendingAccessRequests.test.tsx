@@ -123,6 +123,52 @@ describe('a device asking for access, at the top of the page', () => {
     expect(state.deny).toHaveBeenCalledWith('req-1');
   });
 
+  it('names what a request asks for before Approve, even when it is not a preset: read-only plus running commands, never “Custom access”', () => {
+    state.requests = [
+      request({ requestedScope: 'orchestration:read coding:exec' }),
+    ];
+    render(<PendingAccessRequests />);
+    expect(
+      screen.getByText(/Asks for Read-only plus command execution\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Custom access/)).toBeNull();
+  });
+
+  it('offers no action to a browser the Station says can neither approve nor deny a delegation, and says why', () => {
+    state.requests = [
+      request({
+        deviceName: 'Peer: box-b',
+        requestKind: 'delegation',
+        requestedScope: 'orchestration:read orchestration:operate',
+        viewerCanApprove: false,
+        viewerCanDeny: false,
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    expect(screen.getByText('Peer: box-b asks to send work here')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(
+      screen.getByText(/This browser can’t approve another Station/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Approve it only if you started/)).toBeNull();
+  });
+
+  it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {
+    state.requests = [
+      request({
+        requestedScope: 'orchestration:read coding:exec',
+        viewerCanApprove: false,
+        viewerCanDeny: true,
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    expect(state.deny).toHaveBeenCalledWith('req-1');
+    expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
+  });
+
   it('hands a request that must be linked to an account to the full review, and approves nothing itself', () => {
     state.requests = [request({ requiresAccountBinding: true })];
     render(<PendingAccessRequests />);

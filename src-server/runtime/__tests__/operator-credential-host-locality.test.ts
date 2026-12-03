@@ -9,14 +9,23 @@ import {
   PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../__test-utils__/owner-standing.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { reportOperatorCredentialUse } from '../../security/host-operator-credential.js';
-import { isRuntimeRequestPrincipalCurrent } from '../../security/runtime-request-security.js';
+import {
+  isRuntimeRequestPrincipalCurrent,
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../security/runtime-request-security.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { AttentionProjectionService } from '../../services/projects/attention-projection.js';
 import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import {
   getInternalApiToken,
@@ -28,6 +37,7 @@ import {
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
+import { runtimeAttentionRouteOptions } from '../routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -112,6 +122,8 @@ async function createHarness(
         security.devicePairing.credentialLocality(credential),
       resolveCredentialMintKind: (credential) =>
         security.devicePairing.credentialMintKind(credential),
+      resolveCredentialOwnerStanding: (credential) =>
+        security.credentialHasOwnerStanding(credential),
       allowedOrigins: [ORIGIN],
     },
   });
@@ -322,6 +334,7 @@ async function createHarness(
   }
 
   return {
+    app,
     security,
     homeDir,
     operatorCredential,
@@ -1369,4 +1382,217 @@ describe('explicit remote device administration', () => {
     );
     expect(h.deviceAccessAudit).toEqual([]);
   });
+});
+
+/**
+ * The Station page offers Approve and Deny from the attention read. That read
+ * names, per request and per action, what the caller could do; these tests run
+ * the same callers through the real approve and deny routes and require the
+ * two to agree, so a button is shown only where its call succeeds (#5774).
+ */
+describe('the attention read agrees with the approve and deny routes', () => {
+  type Harness = Awaited<ReturnType<typeof createHarness>>;
+  type Caller = {
+    credential: string;
+    position: { peer: string; headers?: Record<string, string> };
+  };
+  const shapes = {
+    ordinary: { kind: 'device', scope: DEVICE_WITHOUT_HOST_SHELL },
+    withCommands: {
+      kind: 'device',
+      scope: `${DEVICE_WITHOUT_HOST_SHELL} coding:exec`,
+    },
+    delegation: { kind: 'delegation', scope: DEVICE_WITHOUT_HOST_SHELL },
+  } as const;
+
+  async function callers(h: Harness) {
+    const browser = await h.hostBrowser();
+    const owner = await h.pairDevice('Owner laptop');
+    expect(h.security.credentialHasOwnerStanding(owner.credential)).toBe(true);
+    const approver = await h.pairDevice('Approver', DEVICE_WITHOUT_HOST_SHELL);
+    h.security.devicePairing.setDeviceScope(
+      approver.device.id,
+      ['orchestration:read', 'orchestration:operate', 'access:approve'],
+      { kind: 'presented-credential' },
+    );
+    return {
+      operator: {
+        credential: h.operatorCredential,
+        position: positions.hostCli,
+      },
+      hostBrowser: {
+        credential: browser.credential,
+        position: positions.hostBrowserViaUiProxy(),
+      },
+      ownerDevice: {
+        credential: owner.credential,
+        position: positions.remotePeer,
+      },
+      approver: {
+        credential: approver.credential,
+        position: positions.remotePeer,
+      },
+    } satisfies Record<string, Caller>;
+  }
+
+  function pending(h: Harness, shape: (typeof shapes)[keyof typeof shapes]) {
+    const pairing = h.security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: ORIGIN,
+      scope: shape.scope,
+      kind: shape.kind,
+    });
+    return pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Asking device',
+      source: 'pairing-code',
+      requesterPosition: 'off-box',
+    }).requestId;
+  }
+
+  /** What `GET /api/attention` offers `caller` for one pending request. */
+  async function offered(h: Harness, caller: Caller, requestId: string) {
+    const pairing = h.security.devicePairing;
+    const projection = new AttentionProjectionService(
+      { list: () => [] } as never,
+      { listSessionReadModel: async () => [] } as never,
+      { getRunConsole: async () => ({ gates: [] }) } as never,
+      undefined,
+      undefined,
+      undefined,
+      () => pairing,
+    );
+    // The principal the runtime sets from the credential the routes see.
+    const principal: RuntimeAuthenticatedRequestPrincipal =
+      h.security.verifyOperatorCredential(caller.credential)
+        ? {
+            kind: 'credential',
+            credential: caller.credential,
+            authority: 'operator-credential',
+            source: 'bearer',
+          }
+        : {
+            kind: 'credential',
+            credential: caller.credential,
+            authority: 'device-credential',
+            deviceId: pairing.identifyDevice(caller.credential)!.id,
+            deviceKind: 'device',
+            source: 'bearer',
+            ...(pairing.credentialLocality(caller.credential)
+              ? { locality: 'home-possession' as const }
+              : {}),
+            ...(pairing.credentialHasOwnerStanding(caller.credential)
+              ? { standing: 'owner-device' as const }
+              : {}),
+          };
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+      await next();
+    });
+    app.route(
+      '/api/attention',
+      createAttentionRoutes(
+        projection,
+        runtimeAttentionRouteOptions({
+          readAuthorityForRequest: () =>
+            sessionReadAuthorityFromRequest('default', undefined, undefined),
+          resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
+          security: h.security,
+          stationControlDispatchScope: undefined,
+        }),
+      ),
+    );
+    const body = (await (
+      await app.request('/api/attention', {
+        headers: { [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken() },
+      })
+    ).json()) as { data: { items: DevicePairingAttentionItem[] } };
+    const item = body.data.items.find(
+      (entry): entry is DevicePairingAttentionItem =>
+        entry.kind === 'device-pairing' && entry.source.requestId === requestId,
+    );
+    return {
+      approve: item?.viewerCanApprove ?? false,
+      deny: item?.viewerCanDeny ?? false,
+      item,
+    };
+  }
+
+  const expected = {
+    operator: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [true, true],
+    },
+    hostBrowser: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [false, false],
+    },
+    ownerDevice: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [false, false],
+    },
+    approver: {
+      ordinary: [true, true],
+      withCommands: [false, true],
+      delegation: [true, true],
+    },
+  } as const;
+
+  test.each(
+    Object.entries(expected).flatMap(([who, byShape]) =>
+      Object.entries(byShape).map(([shape, flags]) => [who, shape, flags]),
+    ) as [keyof typeof expected, keyof typeof shapes, [boolean, boolean]][],
+  )(
+    '%s asked about a %s request is offered what its call would do',
+    async (who, shape, [approve, deny]) => {
+      const h = await createHarness();
+      const caller: Caller = (await callers(h))[who];
+      const approveId = pending(h, shapes[shape]);
+      const denyId = pending(h, shapes[shape]);
+
+      const shown = await offered(h, caller, approveId);
+      expect(shown.approve).toBe(approve);
+      expect((await offered(h, caller, denyId)).deny).toBe(deny);
+      // Whose and what it asks for goes to a viewer who can act on it, and
+      // to nobody else.
+      if (approve || deny)
+        expect(shown.item).toMatchObject({
+          deviceName: 'Asking device',
+          requestedScope: shapes[shape].scope,
+          requestKind: shapes[shape].kind,
+          viewerCanDecide: true,
+        });
+      else
+        expect(shown.item).toMatchObject({
+          deviceName: 'A device',
+          viewerCanDecide: false,
+        });
+
+      const confirmed = await h.call(
+        `/api/pairing/requests/${approveId}/confirm`,
+        { method: 'POST', headers: h.bearer(caller.credential) },
+        caller.position,
+      );
+      const denied = await h.call(
+        `/api/pairing/requests/${denyId}`,
+        { method: 'DELETE', headers: h.bearer(caller.credential) },
+        caller.position,
+      );
+      expect(
+        confirmed.status === 200,
+        `confirm answered ${confirmed.status}: ${await confirmed.clone().text()}`,
+      ).toBe(approve);
+      expect(
+        denied.status === 200,
+        `deny answered ${denied.status}: ${await denied.clone().text()}`,
+      ).toBe(deny);
+      if (!approve) expect(confirmed.status).toBe(403);
+      if (!deny) expect(denied.status).toBe(403);
+    },
+  );
 });
