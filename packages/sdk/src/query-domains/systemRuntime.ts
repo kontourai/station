@@ -533,14 +533,88 @@ export function useVerifyManagedRuntimeMutation(
   });
 }
 
+/**
+ * The engines a registry re-check observed, in the order they were observed.
+ * A status reply answers the look the host had when it began; if a re-check
+ * observed an engine after that request started, the reply is older than the
+ * observation for that engine and must not take its row back (a delayed reply
+ * would otherwise offer Install over an engine the re-check just found).
+ * Kept per client and host, so only the readers of that host's status see it.
+ */
+interface EngineObservationBook {
+  sequence: number;
+  rows: Map<
+    string,
+    { sequence: number; engine: ExternalEngineReadinessProjection }
+  >;
+}
+const engineObservationBooks = new WeakMap<
+  QueryClient,
+  EngineObservationBook
+>();
+
+function engineObservationBook(client: QueryClient): EngineObservationBook {
+  let book = engineObservationBooks.get(client);
+  if (!book) {
+    book = { sequence: 0, rows: new Map() };
+    engineObservationBooks.set(client, book);
+  }
+  return book;
+}
+
+function observationRowKey(apiBase: string, engineId: string): string {
+  return `${apiBase}\u0000${engineId}`;
+}
+
+function replaceObservedEngines(
+  status: SystemStatus,
+  engines: readonly ExternalEngineReadinessProjection[],
+): SystemStatus {
+  const observed = new Set(engines.map((engine) => engine.engineId));
+  return {
+    ...status,
+    externalEngines: [
+      ...(status.externalEngines ?? []).filter(
+        (engine) => !observed.has(engine.engineId),
+      ),
+      ...engines,
+    ],
+  };
+}
+
+/** `status`, with every engine a re-check observed after `startedAt` kept. */
+function keepNewerObservations(
+  client: QueryClient,
+  apiBase: string,
+  startedAt: number,
+  status: SystemStatus,
+): SystemStatus {
+  const newer: ExternalEngineReadinessProjection[] = [];
+  for (const [key, row] of engineObservationBook(client).rows) {
+    if (key.startsWith(`${apiBase}\u0000`) && row.sequence > startedAt) {
+      newer.push(row.engine);
+    }
+  }
+  return newer.length > 0 ? replaceObservedEngines(status, newer) : status;
+}
+
 export function useSystemStatusForApiBaseQuery(
   apiBase: string,
   pollInterval?: number,
   config?: QueryConfig<SystemStatus>,
 ) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['system-status', apiBase],
-    queryFn: ({ signal }) => requestSystemStatus(apiBase, signal),
+    queryFn: async ({ signal }) => {
+      const startedAt = engineObservationBook(queryClient).sequence;
+      return keepNewerObservations(
+        queryClient,
+        apiBase,
+        startedAt,
+        await requestSystemStatus(apiBase, signal),
+      );
+    },
     refetchInterval: (query) =>
       resolveSystemStatusRefetchInterval(query, pollInterval),
     staleTime: config?.staleTime ?? 10_000,
@@ -619,21 +693,19 @@ export function useApplyEngineObservation(apiBase: string) {
   const queryClient = useQueryClient();
   return useCallback(
     (engines: readonly ExternalEngineReadinessProjection[]) => {
+      // Recorded before the cache is written: a status request that began
+      // earlier compares against this when its reply arrives.
+      const book = engineObservationBook(queryClient);
+      book.sequence += 1;
+      for (const engine of engines) {
+        book.rows.set(observationRowKey(apiBase, engine.engineId), {
+          sequence: book.sequence,
+          engine,
+        });
+      }
       queryClient.setQueryData<SystemStatus>(
         ['system-status', apiBase],
-        (status) => {
-          if (!status) return status;
-          const observed = new Set(engines.map((engine) => engine.engineId));
-          return {
-            ...status,
-            externalEngines: [
-              ...(status.externalEngines ?? []).filter(
-                (engine) => !observed.has(engine.engineId),
-              ),
-              ...engines,
-            ],
-          };
-        },
+        (status) => (status ? replaceObservedEngines(status, engines) : status),
       );
     },
     [queryClient, apiBase],
