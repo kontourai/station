@@ -155,7 +155,9 @@ function AccountPage({
     connectionId,
     ref,
     scope,
-    !!account && canManage,
+    // An engine that is turned off is never asked for its allowance: the read
+    // reaches the provider, which an off engine must not.
+    !!account && canManage && engineOn,
   );
   const activity = useEngineActivityQuery(
     engine,
@@ -170,7 +172,7 @@ function AccountPage({
   const allowanceNoticeId = useId();
   const refresh = () => {
     void accounts.refetch();
-    if (canManage) void usage.refetch();
+    if (canManage && engineOn) void usage.refetch();
     if (canReadActivity) void activity.refetch();
   };
   if (accounts.isLoading)
@@ -337,7 +339,7 @@ function AccountPage({
                     {
                       onSuccess: () => {
                         void accounts.refetch();
-                        void usage.refetch();
+                        if (engineOn) void usage.refetch();
                       },
                     },
                   );
@@ -355,6 +357,8 @@ function AccountPage({
         )}
         {!canManage ? (
           <p>Limit access requires credential-management permission.</p>
+        ) : !engineOn ? (
+          <p>Station reads this once the engine is turned on.</p>
         ) : usage.isLoading ? (
           <SkeletonBlock count={1} label="Loading allowance" />
         ) : usage.isError ? (

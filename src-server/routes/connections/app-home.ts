@@ -22,6 +22,7 @@ import {
   type EngineAccountEngine,
   type EngineAccountLogin,
   type EngineAccounts,
+  type EngineAccountUsage,
   PROVIDER_ALLOWANCE_NOTICE_REVISION,
   type ProviderAllowanceChoice,
 } from '@kontourai/station-contracts/engine-accounts';
@@ -490,6 +491,10 @@ type CredentialRecoveryConnectionService = Pick<
 > &
   Partial<Pick<ConnectionService, 'readQuotaSnapshot'>>;
 
+/** What an allowance read answers for an engine that is turned off. */
+const ENGINE_OFF_ALLOWANCE_REASON =
+  'Station reads this once the engine is turned on.';
+
 export function createAppHomeRoutes(deps?: {
   isUseAppHomeEnabled?: (id: string) => Promise<boolean>;
   connectionService?: CredentialRecoveryConnectionService;
@@ -682,11 +687,18 @@ export function createAppHomeRoutes(deps?: {
       engine === 'claude' ? 'Anthropic' : 'OpenAI';
     return { accountKey, provider, dir, claudeNamespace };
   };
+  const engineIsOff = (target: {
+    connection: { enabled?: boolean };
+  }): boolean => target.connection.enabled === false;
   const readPrivateAllowance = async (
     request: Request,
     id: string,
     target: NonNullable<Awaited<ReturnType<typeof accountTarget>>>,
   ) => {
+    // A turned-off engine is never asked: the opt-in read authenticates to the
+    // provider with the account's stored credential, which an off engine has
+    // no business using.
+    if (engineIsOff(target)) return;
     const binding = allowanceBinding(target.engine.provider, id, target);
     if (!binding) return;
     return readOptedInCredentialUsage(
@@ -921,17 +933,26 @@ export function createAppHomeRoutes(deps?: {
       if (!target) return c.json(credentialRecoveryUnavailable(), 404);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       const connectionId = param(c, 'id');
-      const privateUsage = await readPrivateAllowance(
-        c.req.raw,
-        connectionId,
-        target,
-      );
+      // Neither allowance path (the provider read the person opted into, nor
+      // the engine's own reading) runs for an engine that is turned off.
+      const privateUsage = engineIsOff(target)
+        ? undefined
+        : await readPrivateAllowance(c.req.raw, connectionId, target);
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
-      const data =
+      const data: EngineAccountUsage =
         privateUsage ??
-        (await readAccountUsage(target.engine.provider, () =>
-          target.service.readQuotaSnapshot?.(connectionId, target.ref ?? null),
-        ));
+        (engineIsOff(target)
+          ? {
+              status: 'unknown',
+              fetchedAt: new Date().toISOString(),
+              reason: ENGINE_OFF_ALLOWANCE_REASON,
+            }
+          : await readAccountUsage(target.engine.provider, () =>
+              target.service.readQuotaSnapshot?.(
+                connectionId,
+                target.ref ?? null,
+              ),
+            ));
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
       const history = await recordEngineAccountUsage(
         {

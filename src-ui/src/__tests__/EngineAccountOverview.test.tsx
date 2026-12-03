@@ -577,6 +577,123 @@ test.each([
   },
 );
 
+/** An account page that has opted into the provider's allowance reading. */
+async function renderOptedInAccount(engineOn: boolean) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const requests: string[] = [];
+  const reply = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url) => {
+      const u = new URL(String(url));
+      requests.push(u.pathname + u.search);
+      if (u.pathname === '/api/auth/authority')
+        return reply({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'test',
+          principal: { kind: 'human', id: 'human:local:operator' },
+          grant: { kind: 'operator' },
+        });
+      if (u.pathname.endsWith('/accounts'))
+        return reply({
+          success: true,
+          data: {
+            engine: 'codex',
+            activeProfileRef: null,
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'authenticated',
+                login: 'device-code',
+                providerAllowance: {
+                  provider: 'OpenAI',
+                  accountKey: 'b'.repeat(64),
+                  notice: 'Station reads this from an undocumented endpoint.',
+                  noticeRevision: '1',
+                  enabled: true,
+                },
+              },
+              {
+                ref: 'work',
+                label: 'Work',
+                authState: 'authenticated',
+                login: 'device-code',
+              },
+            ],
+          },
+        });
+      if (u.pathname.endsWith('/account-usage'))
+        return reply({
+          success: true,
+          data: {
+            status: 'unknown',
+            fetchedAt: '2026-10-01T12:00:00Z',
+            reason: 'Station has no official reading for these limits.',
+          },
+        });
+      if (u.pathname.endsWith('/account-login'))
+        return reply({ success: true, data: { login: null } });
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  const tree = (
+    <QueryClientProvider client={client}>
+      <EngineAccountOverview
+        connectionId="codex"
+        engine="codex"
+        engineOn={engineOn}
+      />
+    </QueryClientProvider>
+  );
+  const mounted = render(tree);
+  await screen.findByRole('combobox', { name: 'Account' });
+  return {
+    requests,
+    remount: () => {
+      mounted.unmount();
+      render(tree);
+    },
+  };
+}
+
+const allowanceReads = (requests: string[]) =>
+  requests.filter((path) => path.includes('account-usage'));
+
+test('an off engine that opted into its provider allowance is not asked for it on mount, Refresh, choosing an account or coming back', async () => {
+  const page = await renderOptedInAccount(false);
+  await screen.findByText('Station reads this once the engine is turned on.');
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
+    target: { value: 'work' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  page.remount();
+  await screen.findByRole('combobox', { name: 'Account' });
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  // The passive account list is still read; the allowance never is.
+  await waitFor(() =>
+    expect(page.requests.some((path) => path.includes('/accounts'))).toBe(true),
+  );
+  expect(allowanceReads(page.requests)).toEqual([]);
+  expect(screen.queryByText(/^Limits unknown/)).toBeNull();
+});
+
+test('the same account on a turned-on engine is asked for its allowance on mount and on Refresh', async () => {
+  const page = await renderOptedInAccount(true);
+  await waitFor(() => expect(allowanceReads(page.requests)).toHaveLength(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() =>
+    expect(allowanceReads(page.requests).length).toBeGreaterThan(1),
+  );
+});
+
 /** A signed-out default account, and whether this device may sign engines in. */
 async function renderSignedOutDefault(options: {
   engineLogin: boolean;
