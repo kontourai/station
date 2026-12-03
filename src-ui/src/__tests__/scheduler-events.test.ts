@@ -36,8 +36,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://scheduler-events.example.test' }),
 }));
+const showToast = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/ToastContext', () => ({
-  useToast: () => ({ showToast: vi.fn() }),
+  useToast: () => ({ showToast }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -67,6 +68,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   schedulerStream.close.mockClear();
   schedulerStream.onMessage = undefined;
+  showToast.mockClear();
 });
 
 afterEach(() => {
@@ -134,6 +136,48 @@ describe('scheduler event invalidation', () => {
     });
     expect(result.current.isRunning('released-occurrence')).toBe(false);
 
+    unmount();
+  });
+});
+
+describe('scheduler toasts name the automation by its display name', () => {
+  test('a completed or failed run reads the name a person gave it, not its slug', () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(
+      ['scheduler', 'jobs'],
+      [
+        {
+          name: 'audit-test-scripted-run',
+          displayName: 'Audit test scripted run',
+        },
+      ],
+    );
+    const { unmount } = renderHook(() => useSchedulerEvents(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+
+    emitSchedulerEvent({
+      event: 'job.completed',
+      job: 'audit-test-scripted-run',
+      id: 'run-1',
+    });
+    emitSchedulerEvent({
+      event: 'job.failed',
+      job: 'audit-test-scripted-run',
+      id: 'run-2',
+      error: 'boom',
+    });
+    emitSchedulerEvent({ event: 'job.completed', job: 'unlisted-job' });
+
+    const messages = showToast.mock.calls.map((call) => call[0]);
+    expect(messages).toEqual([
+      "Job 'Audit test scripted run' completed",
+      "Job 'Audit test scripted run' failed: boom",
+      "Job 'unlisted-job' completed",
+    ]);
     unmount();
   });
 });

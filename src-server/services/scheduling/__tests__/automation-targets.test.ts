@@ -824,6 +824,7 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     const run = runner.run({
       jobId: 'job-1',
       jobName: 'digest',
+      jobLabel: 'Morning digest',
       runId: 'run-1',
       prompt: 'Summarize',
       target: TARGET,

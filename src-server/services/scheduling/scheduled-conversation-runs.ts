@@ -45,6 +45,8 @@ export type ScheduledConversationRunOutcome =
 export interface ScheduledConversationRunInput {
   readonly jobId: string;
   readonly jobName: string;
+  /** The name a person gave the automation; `jobName` is its internal slug. */
+  readonly jobLabel: string;
   readonly runId: string;
   readonly prompt: string;
   readonly target: SchedulerAutomationTarget;
@@ -113,16 +115,21 @@ export interface ScheduledConversationRunsPorts {
  * What the agent reads when an automation runs. Station's own words frame
  * it, and the "since" watermark lets a recurring prompt cover only what is
  * new since the last run that succeeded.
+ *
+ * A dedicated conversation titles itself from this first message, and that
+ * title outlives the run. So it opens with the automation's display name (the
+ * name a person gave it, never its slug) and states no run state: a chat
+ * that says "is running" is wrong the moment the run ends.
  */
 export function automationRunMessage(input: {
-  jobName: string;
+  jobLabel: string;
   prompt: string;
   lastSuccessAt: string | undefined;
 }): string {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
     : 'This is its first successful run, or none has succeeded yet.';
-  return `[Station] The automation "${input.jobName}" is running. This message is from Station, not the person. ${since}\n\n${input.prompt}`;
+  return `${input.jobLabel} · automation run. This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 
 const DEFAULT_POLL_MS = 1_000;
