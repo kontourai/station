@@ -23,17 +23,26 @@ type GeometryElement = HTMLElement & {
   clientHeight: number;
   scrollHeight: number;
   scrollTop: number;
+  id: string;
+  tagName: string;
+  focus(options?: { preventScroll?: boolean }): void;
+  hasAttribute(name: string): boolean;
   getBoundingClientRect(): GeometryRect & { toJSON(): GeometryRect };
   contains(node: GeometryElement | null): boolean;
 };
 
 // These declarations describe only callbacks serialized into Chromium.
 declare const document: {
+  activeElement: GeometryElement | null;
+  body: GeometryElement;
+  getElementById(id: string): GeometryElement | null;
   querySelector(selector: string): GeometryElement | null;
   elementFromPoint(x: number, y: number): GeometryElement | null;
   elementsFromPoint(x: number, y: number): GeometryElement[];
 };
 declare const innerWidth: number;
+declare const scrollY: number;
+declare function scrollTo(x: number, y: number): void;
 declare function getComputedStyle(element: GeometryElement): {
   transform: string;
 };
@@ -479,7 +488,7 @@ describe('hit-target audit viewport-fixed controls', {
     await render(
       `<div style="position:relative;height:1800px">${header('top:-60px;left:8px')}</div>`,
     );
-    await page.evaluate(() => (window as unknown as Window).scrollTo(0, 500));
+    await page.evaluate(() => scrollTo(0, 500));
     expect(await hitTargetFindings()).toEqual([
       'hit-target:unreachable:button[Save]',
     ]);
@@ -490,10 +499,7 @@ describe('hit-target audit viewport-fixed controls', {
       '<div style="position:relative;width:1200px;height:240px"><div style="position:absolute;left:120px;width:40px;overflow:hidden"><button id="target" aria-label="Save" style="display:block;box-sizing:border-box;width:60px;height:60px;position:absolute;left:70px;top:8px">Save</button></div></div>';
     await render(clipped);
     for (const x of [0, 500]) {
-      await page.evaluate(
-        (left) => (window as unknown as Window).scrollTo(left, 0),
-        x,
-      );
+      await page.evaluate((left) => scrollTo(left, 0), x);
       expect(await pressesTarget()).toBe(false);
       expect(await hitTargetFindings()).toEqual([
         'hit-target:unreachable:button[Save]',
@@ -508,16 +514,11 @@ describe('hit-target audit viewport-fixed controls', {
       `${skipLink('fixed', 'left:-9999px;top:8px', false)}<div style="height:2000px"></div><input id="field" aria-label="Field" style="display:block;width:200px;height:44px">`,
     );
     await page.evaluate(() => {
-      document
-        .querySelector<HTMLInputElement>('#field')!
-        .focus({ preventScroll: true });
-      (window as unknown as Window).scrollTo(0, 700);
+      document.querySelector('#field')!.focus({ preventScroll: true });
+      scrollTo(0, 700);
     });
     const state = () =>
-      page.evaluate(() => [
-        document.activeElement?.id,
-        (window as unknown as Window).scrollY,
-      ]);
+      page.evaluate(() => [document.activeElement?.id, scrollY]);
     const before = await state();
     expect(before).toEqual(['field', 700]);
     await page.evaluate(HIT_TARGET_AUDIT);
@@ -530,12 +531,12 @@ describe('hit-target audit viewport-fixed controls', {
     await render(
       `<div style="height:2000px"></div><div id="clip" style="height:50px;overflow:hidden"><div style="height:200px"></div><button id="target" aria-label="Hidden" style="display:block;width:60px;height:60px">Hidden</button></div>`,
     );
-    await page.evaluate(() => (window as unknown as Window).scrollTo(0, 300));
+    await page.evaluate(() => scrollTo(0, 300));
     const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
     expect(audit.unreachable).toEqual(['Hidden']);
     expect(
       await page.evaluate(() => [
-        (window as unknown as Window).scrollY,
+        scrollY,
         document.querySelector('#clip')!.scrollTop,
       ]),
     ).toEqual([300, 0]);
