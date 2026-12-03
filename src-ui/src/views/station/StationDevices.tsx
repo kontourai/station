@@ -97,14 +97,12 @@ function AccessEditor({
   busy,
   onSave,
   onRemove,
-  onCancel,
 }: {
   device: PairedDevice;
   person: StationPerson | undefined;
   busy: boolean;
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRemove: () => void;
-  onCancel: () => void;
 }) {
   const accountBound = describeDeviceAccountBinding(device) !== null;
   const [openedScope] = useState(device.scope);
@@ -171,9 +169,6 @@ function AccessEditor({
       <div className="station-access-editor__actions">
         <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
           Remove device
-        </Button>
-        <Button size="sm" disabled={busy} onClick={onCancel}>
-          Cancel
         </Button>
         <Button
           size="sm"
@@ -261,7 +256,6 @@ function DeviceEntry({
       busy={busy}
       onSave={onSave}
       onRemove={onRemove}
-      onCancel={onToggleEdit}
     />
   ) : null;
   if (mobile)
@@ -416,7 +410,7 @@ export function StationDevices() {
     body = (
       <Empty
         variant="compact"
-        label="No device has access yet"
+        label="Devices appear here once you approve them"
         description="Connect a phone or computer, and it appears here once you approve it."
       />
     );

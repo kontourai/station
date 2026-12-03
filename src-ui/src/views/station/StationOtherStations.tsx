@@ -36,7 +36,7 @@ export function StationOtherStations() {
       {peers.data.length === 0 ? (
         <Empty
           variant="compact"
-          label="No other Stations yet"
+          label="Other Stations appear here once added"
           description="Station needs a credential from the other Station before it can send work there."
         />
       ) : (
