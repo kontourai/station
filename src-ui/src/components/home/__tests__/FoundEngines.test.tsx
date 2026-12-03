@@ -232,9 +232,11 @@ const OPENCODE_UNCHECKED = engine({
 function Harness({
   onAddProject = vi.fn(),
   onConnectElse = vi.fn(),
+  onSetUpEngine = vi.fn(),
 }: {
   onAddProject?: () => void;
   onConnectElse?: () => void;
+  onSetUpEngine?: (connectionId: string) => void;
 }) {
   const found = useFoundEngines();
   return (
@@ -244,6 +246,7 @@ function Harness({
         found={found}
         onAddProject={onAddProject}
         onConnectElse={onConnectElse}
+        onSetUpEngine={onSetUpEngine}
       />
     </FirstRunStartProvider>
   );
@@ -269,6 +272,7 @@ function Nothing({
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={onConnectElse}
+        onSetUpEngine={vi.fn()}
         nothingInstalled={{ onCheckAgain, checking }}
       />
     </FirstRunStartProvider>
@@ -476,6 +480,84 @@ describe('Home — what Station found', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     expect(sdk.add).toHaveBeenCalledTimes(1);
     expect(sdk.add.mock.calls[0][0]).toBe('kiro');
+  });
+
+  // What the status route sends for a built-in engine whose program is on the
+  // computer and signed out while Station has no connection for it (the
+  // startup adoption window is over): detected, no registry entry, no
+  // connection id. It is the real adapter's answer, not a registry suggestion.
+  const CODEX_DETECTED_UNREGISTERED = {
+    engineId: 'codex',
+    name: 'Codex',
+    detected: true,
+    ready: false,
+    source: null,
+    reason: 'sign_in_required',
+  } satisfies ExternalEngineReadinessProjection;
+
+  test('a built-in engine on the computer that Station has not added is found: Home says so and Add opens the engine page’s own add flow', () => {
+    sdk.connections = [];
+    sdk.detected = [CODEX_DETECTED_UNREGISTERED];
+    const onSetUpEngine = vi.fn();
+    render(<Harness onSetUpEngine={onSetUpEngine} />);
+
+    expect(screen.getByTestId('lede').textContent).toBe(
+      'Station found one coding engine on Studio Mac. Add it to start.',
+    );
+    expect(screen.getByTestId('home-found-engines')).toBeTruthy();
+    const row = screen.getByRole('button', { name: 'Add Codex' });
+    expect(
+      screen.getByText('Installed. Not added yet, so it can’t run chats.'),
+    ).toBeTruthy();
+    fireEvent.click(row);
+    // The same Add flow the engine page's catalogue opens for this engine,
+    // not the registry connect: nothing is written from Home.
+    expect(onSetUpEngine).toHaveBeenCalledWith('codex');
+    expect(sdk.add).not.toHaveBeenCalled();
+  });
+
+  test('that engine ends the nothing-installed state: Home stops asking for an install and lists it', () => {
+    sdk.detected = [CODEX_DETECTED_UNREGISTERED];
+    render(<Nothing />);
+    expect(screen.getByTestId('nothing').textContent).toBe('false');
+    expect(screen.getByRole('button', { name: 'Add Codex' })).toBeTruthy();
+  });
+
+  test('the connection Station lists as available for that engine is what the add flow opens', () => {
+    sdk.connections = [
+      engine({
+        id: 'codex-native',
+        name: 'Codex',
+        config: { engineId: 'codex' },
+        setup: { state: 'available', detected: true, configured: false },
+        status: 'error',
+      }),
+    ];
+    sdk.detected = [CODEX_DETECTED_UNREGISTERED];
+    const onSetUpEngine = vi.fn();
+    render(<Harness onSetUpEngine={onSetUpEngine} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Codex' }));
+    expect(onSetUpEngine).toHaveBeenCalledWith('codex-native');
+  });
+
+  test('an engine Station has already added is listed once, whatever the status also says', () => {
+    sdk.connections = [CODEX_SIGNED_OUT];
+    sdk.detected = [CODEX_DETECTED_UNREGISTERED];
+    render(<Harness />);
+    expect(screen.getAllByText('Codex')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Add Codex' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Sign in to Codex' }),
+    ).toBeTruthy();
+  });
+
+  test('a program that is not on the computer, or is turned off, is not offered as an add', () => {
+    sdk.detected = [
+      { ...CODEX_DETECTED_UNREGISTERED, detected: false },
+      { ...CODEX_DETECTED_UNREGISTERED, reason: 'disabled' },
+    ];
+    render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'Add Codex' })).toBeNull();
   });
 
   test('loading and failed reads say so and keep the two links', () => {

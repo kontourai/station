@@ -191,11 +191,14 @@ export function FoundEngines({
   found,
   onAddProject,
   onConnectElse,
+  onSetUpEngine,
   nothingInstalled,
 }: {
   found: ReturnType<typeof useFoundEngines>;
   onAddProject: () => void;
   onConnectElse: () => void;
+  /** Open the engine page's Add flow for a built-in engine Station found but has not added. */
+  onSetUpEngine: (connectionId: string) => void;
   /**
    * Nothing is installed and the engine cards above ask for a choice: the links
    * are the two ways out of that choice, not the usual three.
@@ -295,6 +298,7 @@ export function FoundEngines({
               }
               adding={addingId === row.id}
               onAdd={() => {
+                if (row.addOnEnginePage) return onSetUpEngine(row.id);
                 if (!row.registryEntryId || addingId) return;
                 setAddingId(row.id);
                 setAddError(null);

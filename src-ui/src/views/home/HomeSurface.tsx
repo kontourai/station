@@ -130,6 +130,9 @@ export function HomeSurface({
       found={found}
       onAddProject={() => onNavigate({ type: 'project-new' })}
       onConnectElse={() => onNavigate({ type: 'connections-engines' })}
+      onSetUpEngine={(providerId) =>
+        onNavigate({ type: 'connections-engine-new', providerId })
+      }
       nothingInstalled={
         choosingEngine ? { onCheckAgain: checkAgain, checking } : undefined
       }
