@@ -259,17 +259,79 @@ describe('the other groups', () => {
     expect(build([available])).toEqual([]);
   });
 
-  test('every engine lands in exactly one group, in name order', () => {
+  test('groups are in name order and hold every engine the page lists', () => {
     const rows = build([OPENCODE, SIGNED_IN_CLAUDE, STATION], {
       providers: [PASSED],
     });
-    const seen = (
-      ['running', 'attention', 'unchecked', 'off', 'found'] as const
-    ).flatMap((group) => rowsInGroup(rows, group).map((row) => row.id));
-    expect(seen.sort()).toEqual(rows.map((row) => row.id).sort());
     expect(rowsInGroup(rows, 'running').map((row) => row.name)).toEqual([
       'Claude Code',
       'Station',
     ]);
+    expect(rowsInGroup(rows, 'unchecked').map((row) => row.name)).toEqual([
+      'OpenCode',
+    ]);
+  });
+});
+
+describe('one row per engine while the inventories settle', () => {
+  const FOUND_OPENCODE: ExternalEngineReadinessProjection = {
+    engineId: 'opencode',
+    name: 'OpenCode',
+    registryEntryId: 'opencode',
+    detected: true,
+    ready: false,
+    source: 'path',
+    reason: 'not_connected',
+  };
+
+  test('an engine that just registered is one row, though the unregistered list still holds it', () => {
+    // The registered inventory has updated; the independent unregistered
+    // query has not, so it still names the same engine as never connected.
+    const rows = build([OPENCODE], {
+      notConnected: [
+        { id: 'opencode', name: 'OpenCode', slow: false, enabled: true },
+      ],
+      detected: [FOUND_OPENCODE],
+    });
+    expect(rows.filter((row) => row.id === 'opencode')).toHaveLength(1);
+    expect(groupOf(rows, 'opencode')).toBe('unchecked');
+    expect(rowsInGroup(rows, 'attention')).toEqual([]);
+    expect(rowsInGroup(rows, 'found')).toEqual([]);
+  });
+
+  test('an engine in the unregistered list is not also offered as found', () => {
+    const rows = build([], {
+      notConnected: [
+        {
+          id: 'opencode-copy',
+          name: 'OpenCode',
+          slow: false,
+          registryId: 'opencode',
+        },
+      ],
+      detected: [FOUND_OPENCODE],
+    });
+    expect(rows.map((row) => row.group)).toEqual(['attention']);
+  });
+
+  test('a saved engine that never connected and is turned off is in Off, not Needs attention', () => {
+    const rows = build([], {
+      notConnected: [
+        { id: 'kiro-cli', name: 'Kiro', slow: false, enabled: false },
+      ],
+    });
+    expect(groupOf(rows, 'kiro-cli')).toBe('off');
+    expect(rows[0].status).toEqual({ label: 'Off', tone: 'neutral' });
+    expect(rows[0].attention).toBeUndefined();
+  });
+
+  test('a saved engine that never connected and is on still needs attention', () => {
+    const rows = build([], {
+      notConnected: [
+        { id: 'kiro-cli', name: 'Kiro', slow: false, enabled: true },
+      ],
+    });
+    expect(groupOf(rows, 'kiro-cli')).toBe('attention');
+    expect(rows[0].attention).toEqual({ retry: 'acp' });
   });
 });

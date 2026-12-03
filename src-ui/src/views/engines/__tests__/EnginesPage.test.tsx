@@ -313,6 +313,49 @@ describe('EnginesPage', () => {
     expect(screen.queryByText('KK')).toBeNull();
   });
 
+  test('an engine that just registered is one row while the unregistered read still lists it', () => {
+    // The registered inventory has updated; the separate unregistered read
+    // has not, so it still names the same engine as never connected.
+    state.unregistered = [
+      { id: 'opencode', name: 'OpenCode', status: 'error', enabled: true },
+    ];
+    state.detected = [
+      {
+        ...FOUND,
+        engineId: 'opencode',
+        registryEntryId: 'opencode',
+        name: 'OpenCode',
+      },
+    ];
+    const { container } = render(<EnginesPage />);
+    expect(
+      container.querySelectorAll('a[href="/customize/engines/opencode"]'),
+    ).toHaveLength(1);
+    expect(screen.getAllByText('OpenCode')).toHaveLength(1);
+    expect(
+      within(group('Installed, sign-in not checked')).getByText('OpenCode'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /^Needs attention/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add OpenCode/ })).toBeNull();
+  });
+
+  test('a saved engine that never connected and is turned off is listed in Off', () => {
+    state.engines = [CLAUDE];
+    state.unregistered = [
+      { id: 'kiro-cli', name: 'Kiro', status: 'error', enabled: false },
+    ];
+    render(<EnginesPage />);
+    expect(within(group('Off')).getByText('Kiro')).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /^Needs attention/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Retry check, Kiro/ }),
+    ).toBeNull();
+  });
+
   test('states: loading, a failed read with retry, and no engines', () => {
     state.enginesLoading = true;
     const loading = render(<EnginesPage />);

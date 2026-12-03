@@ -84,6 +84,10 @@ export interface NotConnectedRow {
   id: string;
   name: string;
   slow: boolean;
+  /** The saved Enabled switch; an engine that is turned off is not a problem. */
+  enabled?: boolean;
+  /** The registry entry it was added from, when it was added from one. */
+  registryId?: string;
 }
 
 const VERDICT_TONE: Record<ConnectionHealth['verdict'], PillTone> = {
@@ -287,7 +291,27 @@ export function buildEngineRows({
       row.attention.retry = isAcp(connection) ? 'acp' : 'connection';
     rows.push(row);
   }
-  for (const engine of notConnected)
+  // One row per engine. The registered inventory and the unregistered list
+  // are read separately, so for a moment both can name the engine that has
+  // just registered: the registered row is the engine's, and the stale
+  // unregistered one is dropped.
+  const registered = new Set(rows.map((row) => row.id));
+  for (const engine of notConnected) {
+    if (registered.has(engine.id)) continue;
+    // A saved engine that is turned off is resting, not failing: it keeps
+    // its switch when it is placed.
+    if (engine.enabled === false) {
+      rows.push({
+        group: 'off',
+        id: engine.id,
+        name: engine.name,
+        builtIn: false,
+        off: true,
+        models: null,
+        status: { label: 'Off', tone: 'neutral' },
+      });
+      continue;
+    }
     rows.push({
       group: 'attention',
       id: engine.id,
@@ -303,7 +327,11 @@ export function buildEngineRows({
         : 'It was saved but never connected.',
       attention: { retry: 'acp' },
     });
+  }
   const known = new Set(rows.map((row) => row.id));
+  for (const engine of notConnected) {
+    if (engine.registryId) known.add(engine.registryId);
+  }
   for (const entry of detected) {
     if (
       !entry.detected ||

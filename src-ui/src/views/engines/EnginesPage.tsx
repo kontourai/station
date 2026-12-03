@@ -329,6 +329,10 @@ export function EnginesPage() {
           id: connection.id,
           name: connection.name,
           slow: connection.status === 'slow',
+          enabled: connection.enabled,
+          ...(connection.registryId
+            ? { registryId: connection.registryId }
+            : {}),
         })),
         providers: (providers.data ?? []) as ProviderConnection[],
         isDisallowed: (connection) =>
