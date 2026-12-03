@@ -67,7 +67,9 @@ export function StationNameControl({
 
   return (
     <form className="station-name-control" onSubmit={save}>
-      <ManagedSettingBadge provenance={managed} />
+      <div className="station-name-control__managed">
+        <ManagedSettingBadge provenance={managed} />
+      </div>
       <Field
         label="Station name"
         htmlFor="station-name-input"

@@ -53,12 +53,14 @@ export function StationSaved() {
           controllerName: thisStation,
           onSetUp: (choices: {
             address: string;
+            name: string;
             deviceSelected: boolean;
             peerSelected: boolean;
           }) =>
             openConnectionsModal({
               mode: 'connect-station',
               address: choices.address,
+              name: choices.name || undefined,
               deviceSelected: choices.deviceSelected,
               peerSelected: choices.peerSelected,
             }),

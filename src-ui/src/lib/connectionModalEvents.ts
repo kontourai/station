@@ -21,6 +21,8 @@ export type OpenConnectionsModalDetail = {
    * two choices as they were ticked; every gate stays in the dialog.
    */
   address?: string;
+  /** `connect-station` only: the name typed with that address; it labels the Station in the dialog and is the name it is saved under. */
+  name?: string;
   deviceSelected?: boolean;
   peerSelected?: boolean;
   mode?:

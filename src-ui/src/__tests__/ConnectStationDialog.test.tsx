@@ -450,6 +450,43 @@ describe('Connect Station grant composition', () => {
     expect(wire.commit).not.toHaveBeenCalled();
   });
 
+  test('handed the name typed with the address, labels the Station by it with the address kept under it, and saves its device access under that name', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      name: 'Notes box',
+      deviceSelected: true,
+      peerSelected: true,
+    });
+    const card = (await screen.findByText('Notes box')).closest(
+      '.connect-station-destination',
+    ) as HTMLElement;
+    // The name leads, and the address stays visible under it.
+    expect(within(card).getByText('Notes box').tagName).toBe('STRONG');
+    expect(within(card).getByText('https://destination.test')).toBeTruthy();
+    expect(within(card).getByText('remote-station')).toBeTruthy();
+    // Both choices read with the name, not the address.
+    expect(
+      screen.getByLabelText('Use Notes box from this device'),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Let Kontour send work to Notes box'),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Approve device transport' }),
+    );
+    await screen.findByText(/Device access saved/);
+    expect(wire.add).toHaveBeenCalledWith(
+      'Notes box',
+      'https://destination.test',
+    );
+  });
+
   test('handed an address, names the Station that sends by the name it reports for itself, never the seeded "Default" label, and the page sentence names the same sender and receiver', async () => {
     // The controlling Station is the seeded entry: its saved label is "Default".
     const seeded = wire.useConnections();

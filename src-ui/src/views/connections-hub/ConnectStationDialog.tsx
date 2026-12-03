@@ -246,7 +246,12 @@ export function ConnectStationDialog({
           connections.apiBase !== controller.apiBase)
       )
         return;
-      setDestination(result);
+      // The name typed on the Station page labels the Station here and is saved with it.
+      const handedName =
+        intent.address !== undefined && input.address === intent.address
+          ? intent.name?.trim()
+          : undefined;
+      setDestination(handedName ? { ...result, label: handedName } : result);
       if (
         controller.id &&
         (controller.environmentId === result.environmentId ||
@@ -640,6 +645,9 @@ export function ConnectStationDialog({
           <>
             <div className="connect-station-destination">
               <strong>{destination.label}</strong>
+              {destination.label !== destination.apiBase ? (
+                <span>{destination.apiBase}</span>
+              ) : null}
               <code>{destination.environmentId}</code>
               <span>Reported identity; verified on approval.</span>
             </div>

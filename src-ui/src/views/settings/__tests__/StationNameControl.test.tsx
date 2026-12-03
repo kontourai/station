@@ -98,6 +98,37 @@ it('says so when the Station refuses the rename, rather than closing as if it sa
   expect(done).not.toHaveBeenCalled();
 });
 
+it('puts the managed badge and Get help on one line, at their own width', () => {
+  state.provenance = {
+    stationName: {
+      source: 'managed',
+      locked: true,
+      organization: 'Example Corp',
+      supportUrl: 'https://help.example.test/station',
+    },
+  };
+  const { container } = renderControl();
+  const badge = screen.getByText('Managed by Example Corp');
+  const help = screen.getByRole('link', { name: 'Get help' });
+  const row = container.querySelector('.station-name-control__managed');
+  expect(row).not.toBeNull();
+  // One parent for both, and that parent is not the form's column: a badge
+  // that is a direct child of the column stretches to the full width.
+  expect(badge.closest('.station-name-control__managed')).toBe(row);
+  expect(help.closest('.station-name-control__managed')).toBe(row);
+  expect(badge.parentElement).toBe(row);
+  expect(help.parentElement).toBe(row);
+});
+
+it('leaves the managed row empty when no policy manages the name', () => {
+  const { container } = renderControl();
+  const row = container.querySelector('.station-name-control__managed');
+  // Present, but with nothing in it: the stylesheet hides an empty row.
+  expect(row).not.toBeNull();
+  expect(row?.childElementCount).toBe(0);
+  expect(row?.textContent).toBe('');
+});
+
 it('is disabled, with the policy’s badge, when a managed policy locks the name', () => {
   state.provenance = {
     stationName: {

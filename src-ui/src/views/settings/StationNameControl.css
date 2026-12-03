@@ -6,6 +6,18 @@
   max-width: 28rem;
 }
 
+/* The managed badge and "Get help" share one line, at their own width. */
+.station-name-control__managed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.station-name-control__managed:empty {
+  display: none;
+}
+
 .station-name-control__actions {
   display: flex;
   gap: var(--k-space-2);
