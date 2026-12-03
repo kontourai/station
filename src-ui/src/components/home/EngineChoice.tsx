@@ -180,7 +180,7 @@ export function EngineChoice({
       <p className="engine-choice__lede">
         Station runs coding engines for you. None are on{' '}
         <span className="engine-choice__host">{hostName}</span> yet, so choose
-        one to start. You can add others later.
+        one to start.
       </p>
       <ul className="engine-choice__cards">
         {NATIVE_ENGINES.map((engine) => {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
   EngineChoice,
@@ -17,6 +17,7 @@ import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
@@ -32,11 +33,11 @@ export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
 
 // The installer's terminal is far larger than Home: the dialog that holds it
 // loads only when someone starts an install.
-const HomeInstallDialog = lazy(() =>
+const loadHomeInstallDialog = () =>
   import('../../components/home/HomeInstallDialog').then((module) => ({
     default: module.HomeInstallDialog,
-  })),
-);
+  }));
+const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
 
 export interface HomeSurfaceProps {
   /** The shared Home model. This renders it; it does not own it. */
@@ -290,14 +291,17 @@ export function HomeSurface({
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}
       {choosingEngine && installing && (
-        <Suspense fallback={null}>
-          <HomeInstallDialog
-            engine={installing}
-            hostName={found.hostName}
-            onClose={() => setInstalling(null)}
-            onFinished={() => void found.recheck()}
-          />
-        </Suspense>
+        <LazyBoundary
+          load={loadHomeInstallDialog}
+          surface={INSTALL_SURFACE}
+          pending={null}
+          componentProps={{
+            engine: installing,
+            hostName: found.hostName,
+            onClose: () => setInstalling(null),
+            onFinished: () => void found.recheck(),
+          }}
+        />
       )}
     </FirstRunStartProvider>
   );
