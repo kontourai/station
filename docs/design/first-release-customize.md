@@ -20,7 +20,7 @@ Engines, Providers and Knowledge become items in the Customize page, and the old
 ## Agreed structure
 
 - Connections no longer exists as a destination. Its parts are items in the Customize page: Engines and Providers under "What they run on", Tools and Knowledge under "What they can reach". The old Connections overview becomes the Customize landing.
-- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, and Found on this Mac. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
+- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Off, and Found on this computer. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
 - Engine detail shows Runs through (provider and account), the in-use account's limits, an "About <engine>" summary of features and safety notes, and a details aside.
 - Providers replaces Models, in two groups: Subscriptions (signed in through an engine, with accounts and limits) and Keys and local models (kept by Station, one key or address each).
 - Add provider is a catalogue grouped by service, then key or sign-in, then a check, then "use it for". Nothing is saved until the check passes.
@@ -128,7 +128,7 @@ On a phone: The primary action is sticky above the chat dock.
 
 ### `customize-11` Engines list
 
-On a phone: The status pill sits under the title and actions get their own line.
+On a phone: the status pill sits on its own line after the row's facts, as on Providers, and actions get their own line.
 
 1. **"What can run now" leads the page: engine, provider and account, what is left, status.** It moved here from the deleted Connections overview. _(layout; slice 2.8)_
 2. **The "New chats start on …" line sits under it.** Today the default for new chats changes on its own while engines are added, and nothing shows what it is. _(layout; slice 2.8)_
@@ -136,8 +136,8 @@ On a phone: The status pill sits under the title and actions get their own line.
 4. **Each working engine shows provider and account, and what is left (Claude Code and Codex only).** The thing you select and meter is provider and account. Station can read what is left only for Claude Code and Codex. _(layout; slice 2.8)_
 5. **"5 of 6 features", from the existing capability list.** The six features are system prompt, tool servers, skills, commands, model selection and mid-turn steering. _(layout; slice 2.8)_
 6. **"Needs attention", with the observed reason and Retry check or See why.** Today "Troubleshoot" opens a bug report. _(new screen state; slice 2.8)_
-7. **"Installed, sign-in not checked" is its own group.** Fixes the nine-engines-READY problem. _(layout; slice 2.8)_
-8. **"Found on this Mac" rows with Add.** Today detected engines appear only deep inside Add engine. _(layout; slice 2.8)_
+7. **"Installed, sign-in not checked" is its own group.** Fixes the nine-engines-READY problem. _(layout; slice 2.8)_ Amended while building: a fifth group, Off, holds engines the person turned off and engines the machine's policy does not allow. Off is a resting state, not a problem, and Station will not start these engines, so they fit neither Needs attention nor Installed, sign-in not checked.
+8. **"Found on this computer" rows with Add.** Today detected engines appear only deep inside Add engine. _(layout; slice 2.8)_ Amended while building: 'this computer', because the machine Station runs on may not be a Mac.
 
 ### `customize-12` Engine detail
 
