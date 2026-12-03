@@ -180,7 +180,9 @@
 
     "src-ui/src/components/control-surfaces.css",
 
-    "src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx"
+    "src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx",
+
+    "src-ui/src/__tests__/inbox-swipe.browser.test.tsx"
   ],
 
   "checks": [
