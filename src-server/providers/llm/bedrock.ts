@@ -54,24 +54,47 @@ export function createBedrockProvider(
   return provider.languageModel(model);
 }
 
+// The provider chain cannot be cancelled, so a lookup that outlives its caller
+// keeps running. Callers who arrive meanwhile share it instead of starting a
+// chain of their own, and a caller's `signal` ends that caller's wait (and its
+// 2s timer) without waiting for the chain.
+let credentialLookup: Promise<unknown> | undefined;
+
 /**
  * Check if AWS credentials are configured
  */
-export async function checkBedrockCredentials(): Promise<boolean> {
+export async function checkBedrockCredentials(
+  signal?: AbortSignal,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
-    const provider = fromNodeProviderChain();
+    if (!credentialLookup) {
+      const lookup: Promise<unknown> = fromNodeProviderChain()();
+      credentialLookup = lookup;
+      const clear = () => {
+        if (credentialLookup === lookup) credentialLookup = undefined;
+      };
+      lookup.then(clear, clear);
+    }
+    const lookup = credentialLookup;
     // Cap resolution. With no creds configured, the chain falls through to the
     // EC2 IMDS probe, which waits out a ~4s timeout on non-EC2 hosts and stalls
     // the first /api/system/status (the whole app blocks on it). A 2s ceiling
     // keeps real env/profile/SSO creds working while failing fast when none.
     await Promise.race([
-      provider(),
-      new Promise((_, reject) =>
-        setTimeout(
+      lookup,
+      new Promise((_, reject) => {
+        timer = setTimeout(
           () => reject(new Error('bedrock-credentials-timeout')),
           2000,
-        ),
-      ),
+        );
+        if (signal) {
+          onAbort = () => reject(new Error('bedrock-credentials-aborted'));
+          if (signal.aborted) onAbort();
+          else signal.addEventListener('abort', onAbort, { once: true });
+        }
+      }),
     ]);
     return true;
   } catch (error) {
@@ -85,6 +108,9 @@ export async function checkBedrockCredentials(): Promise<boolean> {
       );
     }
     return false;
+  } finally {
+    clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
   }
 }
 
@@ -100,6 +126,7 @@ function isAbsentCredentials(error: unknown): boolean {
   return (
     error.name === 'CredentialsProviderError' ||
     error.message === 'bedrock-credentials-timeout' ||
+    error.message === 'bedrock-credentials-aborted' ||
     /could not load credentials/i.test(error.message)
   );
 }

@@ -70,7 +70,7 @@ export interface SystemStatusDeps {
    * legitimately falls back to the existential question.
    */
   resolveManagedChatBinding?: () => ManagedChatBinding;
-  checkOllamaAvailability?: () => Promise<boolean>;
+  checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   getAppConfig: () => {
     region?: string;
     defaultModel: string;

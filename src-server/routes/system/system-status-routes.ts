@@ -968,14 +968,18 @@ export function createStatusDiscoveryCache(
         prerequisites,
         developerServices,
       ] = await Promise.all([
-        booleanProbe(checkBedrockCredentials()),
+        // Both probes end with this scan's budget: an Ollama request still open
+        // or a credential lookup still waiting would otherwise run beside the
+        // next scan's.
+        booleanProbe(checkBedrockCredentials(controller.signal)),
         Promise.all([
           observePresence('kiro-cli'),
           observePresence('codex'),
           observePresence('claude'),
         ]),
         booleanProbe(
-          deps.checkOllamaAvailability?.() ?? Promise.resolve(false),
+          deps.checkOllamaAvailability?.(controller.signal) ??
+            Promise.resolve(false),
         ),
         resolveExternalEngineReadiness(
           adapters,
