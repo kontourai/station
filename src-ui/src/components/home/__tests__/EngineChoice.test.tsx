@@ -327,7 +327,7 @@ describe('the three engine cards', () => {
         .closest('li') as HTMLElement;
       expect(
         within(card).getByText(
-          'Station couldn’t check this install on Studio Mac.',
+          paragraph('Station couldn’t check this install on Studio Mac.'),
         ),
         `${name} says it could not check`,
       ).toBeTruthy();
@@ -448,7 +448,9 @@ describe('the three engine cards', () => {
       const card = cardFor('Claude Code');
       expect(
         within(card).getByText(
-          'Installer finished. Looking for Claude Code on Studio Mac…',
+          paragraph(
+            'Installer finished. Looking for Claude Code on Studio Mac…',
+          ),
         ),
       ).toBeTruthy();
       expect(within(card).queryByRole('button')).toBeNull();
@@ -569,3 +571,9 @@ describe('the three engine cards', () => {
     });
   });
 });
+
+/** A paragraph by its whole text, though the computer's name sits in a span of its own. */
+function paragraph(text: string) {
+  return (_content: string, element: Element | null) =>
+    element?.tagName === 'P' && element.textContent === text;
+}

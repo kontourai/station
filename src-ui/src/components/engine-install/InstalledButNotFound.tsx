@@ -21,7 +21,8 @@ export function LookingForEngine({
 }) {
   return (
     <p role="status" className={className}>
-      Installer finished. Looking for {engineName} on {hostName}…
+      Installer finished. Looking for {engineName} on{' '}
+      <span className="engine-install__host">{hostName}</span>…
     </p>
   );
 }
@@ -39,11 +40,19 @@ export function CouldNotCheckInstall({
   onTryAgain: () => void;
 }) {
   return (
-    <div>
-      <p role="status">Station couldn’t check this install on {hostName}.</p>
-      <Button variant="secondary" onClick={onTryAgain}>
-        Try again
-      </Button>
+    <div className="engine-install-failure">
+      <p role="status">
+        Station couldn’t check this install on{' '}
+        <span className="engine-install__host">{hostName}</span>.
+      </p>
+      <ActionRow
+        overflowLabel="More install options"
+        primary={
+          <Button variant="secondary" onClick={onTryAgain}>
+            Try again
+          </Button>
+        }
+      />
     </div>
   );
 }

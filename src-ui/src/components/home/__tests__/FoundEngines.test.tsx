@@ -1136,5 +1136,7 @@ describe('Home — nothing installed', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Station couldn’t check for engines on Studio Mac.',
     );
+    // It explains the centred links below it, so it takes their axis.
+    expect(screen.getByRole('status').className).toContain('home-found__note');
   });
 });

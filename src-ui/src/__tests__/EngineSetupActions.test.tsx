@@ -889,7 +889,9 @@ test('an install that ends well while Home looks for the program says so in the 
   });
   expect(
     await within(dialog).findByText(
-      'Installer finished. Looking for Google Antigravity on Studio Mac…',
+      paragraph(
+        'Installer finished. Looking for Google Antigravity on Studio Mac…',
+      ),
     ),
   ).toBeTruthy();
   expect(within(dialog).queryByText(/The installer finished, but/)).toBeNull();
@@ -1117,7 +1119,9 @@ test('on the engine page, an install that ends well says Station is looking, the
   fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
   expect(
     await screen.findByText(
-      'Installer finished. Looking for Google Antigravity on Studio Mac…',
+      paragraph(
+        'Installer finished. Looking for Google Antigravity on Studio Mac…',
+      ),
     ),
   ).toBeTruthy();
   expect(status.recheck).toHaveBeenCalledTimes(1);
@@ -1160,7 +1164,7 @@ test('on the engine page, a look that could not be made never says the engine wa
   fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
   expect(
     await screen.findByText(
-      'Station couldn’t check this install on Studio Mac.',
+      paragraph('Station couldn’t check this install on Studio Mac.'),
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/The installer finished, but/)).toBeNull();
@@ -1177,7 +1181,9 @@ test('on the engine page, a look that could not be made never says the engine wa
   expect(await screen.findByText(/The installer finished, but/)).toBeTruthy();
   expect(status.recheck).toHaveBeenCalledTimes(2);
   expect(
-    screen.queryByText('Station couldn’t check this install on Studio Mac.'),
+    screen.queryByText(
+      paragraph('Station couldn’t check this install on Studio Mac.'),
+    ),
   ).toBeNull();
 });
 
@@ -1192,7 +1198,7 @@ test('in the dialog, a look that could not be made says Station could not check,
   });
   expect(
     await within(dialog).findByText(
-      'Station couldn’t check this install on Studio Mac.',
+      paragraph('Station couldn’t check this install on Studio Mac.'),
     ),
   ).toBeTruthy();
   expect(within(dialog).queryByText(/The installer finished, but/)).toBeNull();
@@ -1205,6 +1211,20 @@ test('in the dialog, a look that could not be made says Station could not check,
   expect(
     within(dialog).getByRole('button', { name: 'Try again' }),
   ).toBeTruthy();
+  // The line and the button share the same column and row as the sibling
+  // 'not found' state, so the line is not flush on the button, and the
+  // computer's name does not break across lines.
+  const line = within(dialog).getByText(
+    paragraph('Station couldn’t check this install on Studio Mac.'),
+  );
+  const column = line.closest('.engine-install-failure');
+  expect(column).not.toBeNull();
+  const tryAgain = within(dialog).getByRole('button', { name: 'Try again' });
+  expect(column?.contains(tryAgain)).toBe(true);
+  expect(tryAgain.closest('.action-row')).not.toBeNull();
+  expect(line.querySelector('.engine-install__host')?.textContent).toBe(
+    'Studio Mac',
+  );
 });
 
 test('once the engine is found the notice is gone: nothing says it was not found', async () => {
@@ -1243,3 +1263,9 @@ test('the dialog’s command box does not stretch into a tall empty terminal, an
     /\.engine-install-hint__docs\s*\{[^}]*color:\s*var\(--k-action\);[^}]*text-decoration:\s*underline;/,
   );
 });
+
+/** A paragraph by its whole text, though the computer's name sits in a span of its own. */
+function paragraph(text: string) {
+  return (_content: string, element: Element | null) =>
+    element?.tagName === 'P' && element.textContent === text;
+}

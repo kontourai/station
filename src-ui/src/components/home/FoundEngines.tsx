@@ -334,7 +334,7 @@ export function FoundEngines({
       ) : null}
       {addError && <ErrorState variant="compact" title={addError} />}
       {nothingInstalled?.failed && !nothingInstalled.checking ? (
-        <p className="home-found__detail" role="status">
+        <p className="home-found__detail home-found__note" role="status">
           Station couldn’t check for engines on {found.hostName}.
         </p>
       ) : null}

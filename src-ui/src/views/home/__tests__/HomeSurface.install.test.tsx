@@ -491,7 +491,7 @@ describe('Home with nothing installed', () => {
     // While it looks, the card says so and offers no Install.
     expect(
       within(card).getByText(
-        'Installer finished. Looking for Codex on Studio Mac…',
+        paragraph('Installer finished. Looking for Codex on Studio Mac…'),
       ),
     ).toBeTruthy();
     expect(
@@ -536,7 +536,7 @@ describe('Home with nothing installed', () => {
         .closest('li') as HTMLElement;
     expect(
       within(claude()).getByText(
-        'Installer finished. Looking for Claude Code on Studio Mac…',
+        paragraph('Installer finished. Looking for Claude Code on Studio Mac…'),
       ),
     ).toBeTruthy();
     expect(
@@ -589,7 +589,7 @@ describe('Home with nothing installed', () => {
         .closest('li') as HTMLElement;
     expect(
       within(claude()).getByText(
-        'Installer finished. Looking for Claude Code on Studio Mac…',
+        paragraph('Installer finished. Looking for Claude Code on Studio Mac…'),
       ),
     ).toBeTruthy();
 
@@ -602,7 +602,7 @@ describe('Home with nothing installed', () => {
     );
     expect(
       await within(claude()).findByText(
-        'Installer finished. Looking for Claude Code on Studio Mac…',
+        paragraph('Installer finished. Looking for Claude Code on Studio Mac…'),
       ),
     ).toBeTruthy();
 
@@ -641,7 +641,7 @@ describe('Home with nothing installed', () => {
           .closest('li') as HTMLElement;
       expect(
         await within(claude()).findByText(
-          'Station couldn’t check this install on Studio Mac.',
+          paragraph('Station couldn’t check this install on Studio Mac.'),
         ),
       ).toBeTruthy();
       expect(within(claude()).queryByText(/doesn’t see/)).toBeNull();
@@ -677,7 +677,7 @@ describe('Home with nothing installed', () => {
     host.finish(0);
     expect(
       await within(dialog).findByText(
-        'Station couldn’t check this install on Studio Mac.',
+        paragraph('Station couldn’t check this install on Studio Mac.'),
         undefined,
         { timeout: 4000 },
       ),
@@ -709,7 +709,7 @@ describe('Home with nothing installed', () => {
     await waitFor(() =>
       expect(
         screen.getAllByText(
-          'Station couldn’t check this install on Studio Mac.',
+          paragraph('Station couldn’t check this install on Studio Mac.'),
         ),
       ).toHaveLength(2),
     );
@@ -737,7 +737,7 @@ describe('Home with nothing installed', () => {
       .closest('li') as HTMLElement;
     expect(
       within(codex).getByText(
-        'Station couldn’t check this install on Studio Mac.',
+        paragraph('Station couldn’t check this install on Studio Mac.'),
       ),
     ).toBeTruthy();
     expect(
@@ -872,3 +872,9 @@ describe('Home with nothing installed', () => {
     );
   });
 });
+
+/** A paragraph by its whole text, though the computer's name sits in a span of its own. */
+function paragraph(text: string) {
+  return (_content: string, element: Element | null) =>
+    element?.tagName === 'P' && element.textContent === text;
+}
