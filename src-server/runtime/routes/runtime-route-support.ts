@@ -236,7 +236,7 @@ const statusDiscoveries = new WeakMap<object, StatusDiscovery>();
  * registry re-check asks it to look again, so the two share its scan and never
  * run two. The capabilities probe builds these deps again; it gets the same one.
  */
-export function runtimeStatusDiscovery(
+function runtimeStatusDiscovery(
   context: ConfigureRuntimeRoutesContext,
 ): StatusDiscovery {
   let discovery = statusDiscoveries.get(context);
