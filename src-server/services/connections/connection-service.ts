@@ -214,6 +214,22 @@ export class ModelSelectionRequiredError extends Error {
   }
 }
 
+/**
+ * A save sent a user ACP connection to the generic connection save. Its name,
+ * switch and default model are saved through its engine route, so nothing was
+ * written.
+ */
+export class EngineRouteRequiredError extends Error {
+  readonly code = 'use_engine_route';
+
+  constructor(name: string) {
+    super(
+      `${name}'s name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.`,
+    );
+    this.name = 'EngineRouteRequiredError';
+  }
+}
+
 /** A create named a model connection id that is already configured. */
 export class ConnectionAlreadyExistsError extends Error {
   constructor(id: string) {
@@ -2207,43 +2223,36 @@ export class ConnectionService {
           this.providerService.listProviderConnections(),
         );
 
-      // Everything that can refuse this save is read before anything is
+      // A user ACP connection's name, Enabled switch and default model are
+      // the ACP route's: it is the one writer that also owns the connection's
+      // process and its registration. A save here would write the settings
+      // and then register, and a registration refused after the write cannot
+      // be taken back without either overwriting a peer's commit or
+      // rewriting a file nothing changed. So it is refused before any write
+      // (nothing is read for writing, nothing is published).
+      if (
+        current.type === 'acp' &&
+        (await this.getACPConnections()).some(
+          (candidate) => candidate.id === connection.id,
+        )
+      ) {
+        throw new EngineRouteRequiredError(current.name);
+      }
+
+      // Everything else that can refuse this save is read before anything is
       // written, so a refusal never leaves half the change on disk.
       const registered = binding
         ? (await this.agentRegistry?.load())?.engineConnections.find(
             (item) => String(item.id) === String(binding.id),
           )
         : undefined;
-      const savedAcpConnection =
-        current.type === 'acp'
-          ? (await this.getACPConnections()).find(
-              (candidate) => candidate.id === connection.id,
-            )
-          : undefined;
-      const userAcpConnection = registered ? savedAcpConnection : undefined;
       if (
         binding &&
         registered &&
-        current.type !== 'acp' &&
         (registered.source?.kind ?? 'native') !== 'native'
       ) {
         // A native engine's id already bound to a different runtime.
         throw new EngineConnectionBindingCollisionError(String(binding.id));
-      }
-      if (userAcpConnection) {
-        // A registered ACP connection's name and Enabled switch live in its
-        // ACP record, which only the ACP route writes. Writing them here as
-        // well would leave a second copy that nothing reads.
-        const acpEnabled = userAcpConnection.enabled !== false;
-        if (
-          connection.name !== current.name ||
-          (connection.enabled !== current.enabled &&
-            connection.enabled !== acpEnabled)
-        ) {
-          throw new Error(
-            `${current.name}'s name and on/off switch are saved through its own engine route, not with its other settings. Nothing was saved.`,
-          );
-        }
       }
 
       const registering = binding && !registered ? binding : undefined;
@@ -2252,58 +2261,27 @@ export class ConnectionService {
       if (registering)
         await this.agentRegistry?.assertRegistrable?.(registering.id);
 
-      // The settings an individual ACP connection saves are its own: the id
-      // `acp` names the global adapter's settings only for the adapter itself.
-      const individualAcp = savedAcpConnection !== undefined;
       // Refuse unusable settings before the write begins, so the refusal is
       // one that stored nothing.
-      const config = sanitizeRuntimeConfig(settingsId, connection.config, {
-        individualAcp,
-      });
-      let previousSettings:
-        | NonNullable<AppConfig['agentConnections']>[string]
-        | undefined;
-      let hadPreviousSettings = false;
-      let hadSettingsMap = false;
+      const config = sanitizeRuntimeConfig(settingsId, connection.config);
       options.onWriteBegin?.();
-      await this.mutateRuntimeConnections((agentConnections, stored) => {
-        hadSettingsMap = stored;
-        hadPreviousSettings = settingsId in agentConnections;
-        previousSettings = agentConnections[settingsId];
-        return {
-          ...agentConnections,
-          [settingsId]: userAcpConnection
-            ? { ...(agentConnections[settingsId] ?? {}), config }
-            : {
-                ...(agentConnections[settingsId] ?? {}),
-                name: connection.name,
-                enabled: connection.enabled,
-                config,
-              },
-        };
-      });
       // An identity that is already registered is never registered again: the
       // registration is the identity's, and a second one under another source
-      // is the collision above. Settings and registration move together: a
-      // registration that still fails here puts the settings back.
-      if (registering) {
-        try {
-          await this.agentRegistry?.register(registering.id);
-        } catch (error) {
-          await this.mutateRuntimeConnections((agentConnections) => {
-            const restored = { ...agentConnections };
-            if (hadPreviousSettings && previousSettings) {
-              restored[settingsId] = previousSettings;
-            } else {
-              delete restored[settingsId];
-            }
-            return hadSettingsMap || Object.keys(restored).length > 0
-              ? restored
-              : undefined;
-          });
-          throw error;
-        }
-      }
+      // is the collision above. The registration comes first, so a refusal
+      // here has written nothing and there is nothing to take back (the
+      // settings file is not read for writing, so its bytes stay as they
+      // were). A settings write that then fails leaves a registered engine on
+      // its defaults, and saving again repeats it.
+      if (registering) await this.agentRegistry?.register(registering.id);
+      await this.mutateRuntimeConnections((agentConnections) => ({
+        ...agentConnections,
+        [settingsId]: {
+          ...(agentConnections[settingsId] ?? {}),
+          name: connection.name,
+          enabled: connection.enabled,
+          config,
+        },
+      }));
       this.invalidateUnobservedMutation();
       configOps.add(1, {
         op: 'update_runtime_connection',
@@ -2448,31 +2426,19 @@ export class ConnectionService {
     configOps.add(1, { op: 'reset_runtime_connection', id });
   }
 
-  /**
-   * `mutate` is also told whether the stored settings had a map at all, and
-   * may return `undefined` to leave none, so a rollback can restore the file
-   * as it was rather than as an empty map.
-   */
   private async mutateRuntimeConnections(
     mutate: (
       current: NonNullable<AppConfig['agentConnections']>,
-      stored: boolean,
-    ) => AppConfig['agentConnections'],
+    ) => NonNullable<AppConfig['agentConnections']>,
   ): Promise<AppConfig> {
     if (this.mutateAppConfig) {
       return this.mutateAppConfig((current) => ({
-        agentConnections: mutate(
-          current.agentConnections ?? {},
-          current.agentConnections !== undefined,
-        ),
+        agentConnections: mutate(current.agentConnections ?? {}),
       }));
     }
     const current = await this.getAppConfig();
     return this.updateAppConfig({
-      agentConnections: mutate(
-        current.agentConnections ?? {},
-        current.agentConnections !== undefined,
-      ),
+      agentConnections: mutate(current.agentConnections ?? {}),
     });
   }
 

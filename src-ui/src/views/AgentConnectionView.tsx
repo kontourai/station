@@ -219,16 +219,26 @@ export function AgentConnectionView({
   // are read separately and either can lag, so neither one's list decides
   // whether the engine exists. The registered record is the engine's whenever
   // that read finds it.
-  const { data: runtime, isLoading: runtimeLoading } = useAgentConnectionQuery(
-    selectedEngineConnectionId,
-    { enabled: !!selectedEngineConnectionId },
-  );
+  const {
+    data: runtime,
+    isLoading: runtimeLoading,
+    error: runtimeReadError,
+    refetch: refetchRuntime,
+  } = useAgentConnectionQuery(selectedEngineConnectionId, {
+    enabled: !!selectedEngineConnectionId,
+  });
   // A saved engine that never connected has no runtime record to read (its
   // read is a 404): it is shown from the not-connected list instead, and only
-  // once that lookup has settled without finding the engine.
+  // once the canonical read has confirmed that absence. A read that failed any
+  // other way (a timeout, a server error) says nothing about the engine: the
+  // saved row must not stand in for an engine that may well be registered.
+  const runtimeReadFailed =
+    !!runtimeReadError &&
+    (runtimeReadError as { status?: number }).status !== 404;
   const selectedNeverConnected =
     !runtimeLoading &&
     !runtime &&
+    !runtimeReadFailed &&
     notConnected.some(
       (engine) => engine.connection.id === selectedEngineConnectionId,
     );
@@ -369,34 +379,38 @@ export function AgentConnectionView({
   };
   const queryClient = useQueryClient();
   /**
-   * Saves the form, sending each change to the settings owner that has it. A
-   * registered ACP engine's name and Enabled switch belong to the ACP route:
-   * the generic connection save refuses to write them there ("already bound to
-   * a different runtime"). So those go to the ACP route alone, and the form
-   * settles from what it answered, the effective switch included. The generic
-   * save runs only for what the ACP route does not own (the engine's other
-   * settings), carrying the values the ACP route settled.
+   * Saves the form. A user ACP engine's name, Enabled switch and default model
+   * all belong to its ACP route (the generic connection save refuses it), so
+   * they are sent there together, in one request, and the form settles from
+   * what it answered, the effective switch included. Every other engine's
+   * settings are saved by the generic connection save.
    */
   function saveForm() {
     if (!form) return;
-    const acpUpdates: Record<string, unknown> = {};
-    if (selectedAcpConnection && runtime) {
-      if (form.enabled !== runtime.enabled) acpUpdates.enabled = form.enabled;
-      if (form.name !== runtime.name) acpUpdates.name = form.name;
-    }
-    if (Object.keys(acpUpdates).length === 0) {
+    if (!selectedAcpConnection || !runtime) {
       saveMutation.mutate({ connection: form, isNew: false });
       return;
     }
-    const otherSettingsChanged =
-      JSON.stringify(form.config) !== JSON.stringify(runtime?.config);
+    const acpUpdates: Record<string, unknown> = {};
+    if (form.enabled !== runtime.enabled) acpUpdates.enabled = form.enabled;
+    if (form.name !== runtime.name) acpUpdates.name = form.name;
+    const savedModel = String(runtime.config?.defaultModel ?? '');
+    const formModel = String(form.config?.defaultModel ?? '').trim();
+    if (formModel !== savedModel.trim()) {
+      acpUpdates.config = { defaultModel: formModel };
+    }
+    if (Object.keys(acpUpdates).length === 0) {
+      setDirty(false);
+      setError(null);
+      return;
+    }
     updateAcp.mutate(
       { id: form.id, updates: acpUpdates },
       {
         onSuccess: (updated) => {
           const settled = {
             ...form,
-            enabled: updated?.enabled ?? runtime?.enabled ?? form.enabled,
+            enabled: updated?.enabled ?? runtime.enabled ?? form.enabled,
             name: updated?.name ?? form.name,
           };
           if ('enabled' in acpUpdates && updated?.enabled !== form.enabled) {
@@ -406,20 +420,25 @@ export function AgentConnectionView({
             );
             return;
           }
-          if (otherSettingsChanged) {
-            setForm(settled);
-            saveMutation.mutate({ connection: settled, isNew: false });
-            return;
-          }
-          // Nothing else to save: the ACP route's answer is the saved state.
-          // The engine's record takes it now, so the form re-seeding from it
-          // does not show the old switch until the re-read lands.
+          // The ACP route's answer is the saved state. The engine's record
+          // takes it now, so the form re-seeding from it does not show the old
+          // values until the re-read lands.
           queryClient.setQueryData<AgentConnectionViewData | null>(
             ['connections', form.id],
-            (record) =>
-              record
-                ? { ...record, enabled: settled.enabled, name: settled.name }
-                : record,
+            (record) => {
+              if (!record) return record;
+              const config = { ...record.config };
+              if ('config' in acpUpdates) {
+                if (formModel) config.defaultModel = formModel;
+                else delete config.defaultModel;
+              }
+              return {
+                ...record,
+                enabled: settled.enabled,
+                name: settled.name,
+                config,
+              };
+            },
           );
           setForm(settled);
           setDirty(false);
@@ -1206,13 +1225,19 @@ export function AgentConnectionView({
         />
       ) : runtimeLoading || isLoading || unregisteredPending ? (
         <SkeletonBlock count={3} label="Loading this engine" />
-      ) : runtimesError ? (
+      ) : runtimesError || runtimeReadFailed ? (
         <ErrorState
           variant="compact"
           title="Couldn't read this engine"
           description="Station could not ask its engines how they are."
           action={
-            <Button size="sm" onClick={() => void refetchRuntimes()}>
+            <Button
+              size="sm"
+              onClick={() => {
+                void refetchRuntimes();
+                void refetchRuntime();
+              }}
+            >
               Retry
             </Button>
           }

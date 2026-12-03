@@ -585,10 +585,15 @@ export function useAgentConnectionQuery(
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}`,
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to load agent connection'),
+      // A failed read keeps the status it came back with: a caller shows an
+      // engine as absent only on a 404, and any other failure (a timeout, a
+      // 5xx, a page that is not JSON) is a read that failed, not an absence.
+      const result = await response.json().catch(() => undefined);
+      if (!response.ok || !result?.success) {
+        throw envelopeError(
+          response,
+          result,
+          'Failed to load agent connection',
         );
       }
       return result.data as AgentConnectionView;

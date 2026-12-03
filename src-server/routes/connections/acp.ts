@@ -55,6 +55,10 @@ import {
   mapPublicRegistryListings,
   type PublicRegistryCatalog,
 } from '../../services/acp/public-agent-registry-catalog.js';
+import {
+  acpConnectionSettingsId,
+  sanitizeRuntimeConfig,
+} from '../../services/connections/connection-service-helpers.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
@@ -71,6 +75,7 @@ import {
 } from '../../utils/shared-read.js';
 import {
   acpConnectionSchema,
+  acpConnectionUpdateSchema,
   acpDisableProviderSchema,
   acpSetProviderSchema,
   getBody,
@@ -548,6 +553,45 @@ async function unregisterPersistedACPConnection(
     ctx.configLoader as ConfigLoader,
     engineConnectionId(id),
   );
+}
+
+/**
+ * Saves the settings one ACP connection keeps beside its record (its default
+ * model) under its own settings key, never the global ACP adapter's. It merges
+ * only the keys this request names into the entry as it is when the write
+ * runs, under the settings file's own mutation authority, so a commit a peer
+ * made since this request began is never overwritten. It writes nothing when
+ * the merge changes nothing, and it registers nothing.
+ */
+async function saveACPConnectionSettings(
+  ctx: RuntimeContext,
+  id: string,
+  config: Record<string, unknown>,
+): Promise<void> {
+  const loader = ctx.configLoader as Partial<ConfigLoader>;
+  if (typeof loader.mutateAppConfig !== 'function') {
+    throw new Error('This Station cannot save connection settings.');
+  }
+  const settingsId = acpConnectionSettingsId(id);
+  const sanitized = sanitizeRuntimeConfig(settingsId, config);
+  await loader.mutateAppConfig((current) => {
+    const settings = current.agentConnections ?? {};
+    const entry = settings[settingsId] ?? {};
+    const merged: Record<string, unknown> = { ...(entry.config ?? {}) };
+    // A key this request named and the sanitizer dropped (an emptied default
+    // model) is cleared.
+    for (const key of Object.keys(config)) {
+      if (key in sanitized) merged[key] = sanitized[key];
+      else delete merged[key];
+    }
+    if (isDeepStrictEqual(merged, entry.config ?? {})) return {};
+    return {
+      agentConnections: {
+        ...settings,
+        [settingsId]: { ...entry, config: merged },
+      },
+    };
+  });
 }
 
 function isRegisteredRuntimeConnection(
@@ -1264,14 +1308,16 @@ export function createACPRoutes(
 
   app.put(
     '/connections/:id',
-    validate(acpConnectionSchema.partial()),
+    validate(acpConnectionUpdateSchema),
     async (c) => {
       return configurationMutationResponse(
         await captureConfigurationMutation(
           ctx.applyAgentConfigurationMutation,
           async (beginMutation) => {
             const id = param(c, 'id');
-            const body = getBody(c);
+            // The settings it keeps beside its record travel in `config`;
+            // everything else is the record's own.
+            const { config: settingsConfig, ...body } = getBody(c);
             const config = await ctx.configLoader.loadACPConfig();
             const idx = config.connections.findIndex((conn) => conn.id === id);
             if (idx === -1)
@@ -1303,9 +1349,39 @@ export function createACPRoutes(
             if (changesAny(updates, previous, ['command', 'args'])) {
               delete next.publicRegistry;
             }
-            if (isDeepStrictEqual(stored, next)) {
+            const recordChanged = !isDeepStrictEqual(stored, next);
+            if (!recordChanged && settingsConfig === undefined) {
               // Nothing to save or re-probe; still answer the status the
               // setup dialog reads.
+              return c.json({
+                success: true,
+                data: connectionStatusView(previous, ctx.acpBridge.getStatus()),
+              });
+            }
+            // The settings are written first, and only this connection's keys
+            // of them: a failure here has changed nothing, so the record is
+            // untouched and a second save repeats the whole change. Saving
+            // settings registers nothing.
+            if (settingsConfig !== undefined) {
+              beginMutation();
+              try {
+                await saveACPConnectionSettings(ctx, id, settingsConfig);
+              } catch (error) {
+                ctx.logger?.warn?.('ACP connection settings were not saved', {
+                  id,
+                  error: errorMessage(error),
+                });
+                return c.json(
+                  {
+                    success: false,
+                    error: `Station could not save the settings for ${stored.name || id}. Nothing was changed.`,
+                  },
+                  500,
+                );
+              }
+            }
+            if (!recordChanged) {
+              acpOps.add(1, { op: 'update' });
               return c.json({
                 success: true,
                 data: connectionStatusView(previous, ctx.acpBridge.getStatus()),

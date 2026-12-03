@@ -3661,14 +3661,31 @@ for PUT. PUT is not a generic partial patch. POST supplies an ID when omitted;
 PUT uses the path ID. Model discovery fields such as `config.modelOptions` are
 not persisted as operator choices. For an Agent App, the service resolves an
 existing engine identity and saves supported overrides; posting an arbitrary
-kind/name does not invent a new engine adapter. A registered command-backed
-(ACP) engine takes its default model (`config.defaultModel`) here, read back on
-`GET /api/connections/:id` as `config.defaultModel`; its name and `enabled`
-switch are saved with `PUT /acp/connections/:id`, and a PUT here that
-changes either is refused with 400 before anything is written. A PUT whose
-engine identity cannot be registered (the retired `default` id, an Agent that
-owns the id, a registry conflict) is refused with 400 and leaves the saved
-settings and the registry as they were.
+kind/name does not invent a new engine adapter.
+
+A command-backed (ACP) engine connection the person added is not saved here.
+Its name, `enabled` switch and default model (`config.defaultModel`) are saved
+together, in one request, with `PUT /acp/connections/:id`, whose body takes
+`name`, `enabled` and `config: { defaultModel }` beside the connection's own
+fields. A PUT to `/api/connections/:id` for such a connection, registered or
+not, is refused with 400 and `code: "use_engine_route"` before anything is
+read for writing, so `app.json` and the registry keep their exact bytes, and
+nothing is registered. The ACP route writes the settings it was sent as a merge
+of only that connection's `config` keys into the stored settings, under the
+settings file's own mutation authority, so a commit a peer made since the
+request began is never overwritten; it writes nothing when the merge changes
+nothing, and a settings write that fails answers 500 with nothing else
+changed. The default model is read back on `GET /api/connections/:id` as
+`config.defaultModel`. These settings live under the connection's own key in
+the stored settings (its id, or `acp-connection:acp` for a connection that is
+itself called `acp`), never under the global ACP adapter's `acp` entry, so
+saving a connection can never turn every ACP engine off. Registering a
+connection is a separate act: the ACP route's reconnect, not a settings save.
+
+For a native engine, a PUT whose identity cannot be registered (the retired
+`default` id, an Agent that owns the id, a registry conflict) is refused with
+400, and the registration step runs before the settings are written, so a
+refusal leaves the settings file untouched.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and

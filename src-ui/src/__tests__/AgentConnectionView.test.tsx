@@ -135,6 +135,9 @@ function museMissingBinaryConnection() {
   };
 }
 let connectionQueryData: unknown = null;
+/** What the engine-record read failed with, when it did; carries its status. */
+let connectionQueryError: Error | null = null;
+const refetchConnection = vi.fn();
 /** The sign-in options read failed, until a sign-in check asks again. */
 let signInMethodsError = false;
 const signInChecks: string[] = [];
@@ -279,6 +282,19 @@ vi.mock('@kontourai/station-sdk', () => ({
           enabled: answer.enabled,
           name: answer.name,
         };
+      // The default model it carried is saved with the same request.
+      const model = (
+        variables as { updates?: { config?: { defaultModel?: string } } }
+      ).updates?.config?.defaultModel;
+      if (model !== undefined && record) {
+        const saved = connectionQueryData as {
+          config?: Record<string, unknown>;
+        };
+        connectionQueryData = {
+          ...saved,
+          config: { ...saved.config, defaultModel: model },
+        };
+      }
       options?.onSuccess?.(updateAcpAnswer);
     },
     isPending: false,
@@ -314,6 +330,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     return {
       data: config?.enabled === false ? undefined : connectionQueryData,
       isLoading: false,
+      error: config?.enabled === false ? null : connectionQueryError,
+      refetch: refetchConnection,
     };
   },
   useSaveAgentConnectionMutation: (options: {
@@ -580,6 +598,8 @@ describe('AgentConnectionView', () => {
     signInMethodsError = false;
     signInChecks.length = 0;
     connectionQueryData = null;
+    connectionQueryError = null;
+    refetchConnection.mockReset();
     accountsFixture = null;
     updateAcp.mockReset();
     updateAcpAnswer = null;
@@ -2009,6 +2029,10 @@ describe('AgentConnectionView', () => {
   test('a saved engine that never connected is shown from its saved row once the canonical lookup finds nothing', async () => {
     unregisteredConnections = [failedAdd];
     connectionQueryData = null;
+    // The server's own answer: this engine is not registered.
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
     await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
@@ -2019,6 +2043,35 @@ describe('AgentConnectionView', () => {
     ).toBe(true);
     expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
+  });
+
+  test('a canonical read that failed is an error with Retry, never the saved row of a stale list', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    connectionQueryData = null;
+    // A gateway timeout says nothing about whether the engine exists.
+    connectionQueryError = Object.assign(new Error('Gateway Timeout'), {
+      status: 504,
+    });
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Couldn't read this engine")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    expect(screen.queryByText('Stale saved row')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchConnection).toHaveBeenCalledTimes(1);
+  });
+
+  test('a canonical read that failed without a status is not read as absence either', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    connectionQueryError = new Error('Failed to fetch');
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Couldn't read this engine")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
   });
 
   test('a registered inventory that omits the engine does not hide its canonical detail', async () => {
@@ -2316,11 +2369,11 @@ describe('AgentConnectionView', () => {
     }
 
     /**
-     * A registered engine: the generic save refuses to write it, exactly as
-     * the server does ("already bound to a different runtime").
+     * A user ACP engine: the generic save refuses it before any write, exactly
+     * as the server does, so no change to it may be sent there.
      */
     const REGISTERED_REFUSAL = new Error(
-      'Connection is already bound to a different runtime',
+      "OpenCode's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
     );
 
     async function toggle(from: boolean) {
@@ -2355,10 +2408,10 @@ describe('AgentConnectionView', () => {
           id: 'opencode',
           updates: { enabled: to },
         });
-        // The generic save is refused for a registered engine, so a settled
+        // The generic save is refused for a user ACP engine, so a settled
         // switch-only change never makes it and never reports its refusal.
         expect(save).not.toHaveBeenCalled();
-        expect(screen.queryByText(/already bound/)).toBeNull();
+        expect(screen.queryByText(/Nothing was saved/)).toBeNull();
         expect(exposeSwitch().checked).toBe(to);
       },
     );
@@ -2392,7 +2445,7 @@ describe('AgentConnectionView', () => {
       expect(save).not.toHaveBeenCalled();
     });
 
-    test('a settings change beside the switch is saved by its own route, with the switch the ACP owner settled', async () => {
+    test('a default model beside the switch goes to the ACP owner in the same request', async () => {
       const withModels = () => ({
         ...opencode(),
         config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
@@ -2413,19 +2466,60 @@ describe('AgentConnectionView', () => {
       fireEvent.click(screen.getByText('Advanced'));
       fireEvent.click(screen.getByLabelText(/Expose this engine/));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledTimes(1);
       expect(updateAcp).toHaveBeenCalledWith({
         id: 'opencode',
-        updates: { enabled: false },
+        updates: { enabled: false, config: { defaultModel: 'm1' } },
       });
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(save).toHaveBeenCalledWith({
-        connection: expect.objectContaining({
-          id: 'opencode',
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('a name, the switch and a default model are one request, and every field settles from it', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
+      updateAcpAnswer = {
+        ...opencode(),
+        enabled: false,
+        name: 'Work OpenCode',
+      };
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Work OpenCode' },
+      });
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: {
           enabled: false,
-          config: expect.objectContaining({ defaultModel: 'm1' }),
-        }),
-        isNew: false,
+          name: 'Work OpenCode',
+          config: { defaultModel: 'm1' },
+        },
       });
+      expect(save).not.toHaveBeenCalled();
+      expect(exposeSwitch().checked).toBe(false);
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Work OpenCode',
+      );
+      expect(
+        (screen.getByLabelText('Default model') as HTMLSelectElement).value,
+      ).toBe('m1');
     });
 
     test('an answer that is still on is reported, and the generic save is not made', async () => {
@@ -2457,7 +2551,7 @@ describe('AgentConnectionView', () => {
       expect(save).not.toHaveBeenCalled();
     });
 
-    test('a change the ACP owner does not own never calls it', async () => {
+    test('a default model alone goes to the ACP owner, and the generic save is never made', async () => {
       const withModels = () => ({
         ...opencode(),
         config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
@@ -2475,8 +2569,11 @@ describe('AgentConnectionView', () => {
         target: { value: 'm1' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(updateAcp).not.toHaveBeenCalled();
-      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { config: { defaultModel: 'm1' } },
+      });
+      expect(save).not.toHaveBeenCalled();
     });
   });
 

@@ -1,11 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import {
-  AgentRegistryConflictError,
   assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
@@ -25,28 +31,28 @@ const { createACPRoutes } = await import('../acp.js');
 const { createConnectionRoutes } = await import('../connections.js');
 
 const DEFAULT_ID = 'registered-acp-fixture';
+const OTHER_ID = 'other-acp-engine';
 const homes: string[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const home of homes.splice(0)) {
     rmSync(home, { recursive: true, force: true });
   }
 });
 
 /**
- * A real Station home with one user ACP connection that is saved AND
- * registered, behind the real connection service and both real routes. Only
- * the engine process is replaced: the bridge reports a handshake that
- * advertised two models.
+ * A real Station home with one user ACP connection, saved and (by default)
+ * registered, and a second registered one, behind the real connection service
+ * and both real routes. Only the engine process is replaced: the bridge
+ * reports every connection available.
  */
-async function registeredAcpFixture(
+async function acpFixture(
   options: {
     /** The connection's id; the default is an ordinary one. */
     id?: string;
     /** Saved but not registered: what the engine page can reach before Add. */
     registered?: boolean;
-    /** Replaces the service's registration step (a write-time failure). */
-    register?: (id: string) => Promise<never>;
     /** An ordinary Agent that already owns this id. */
     ownedByAgent?: boolean;
   } = {},
@@ -57,21 +63,26 @@ async function registeredAcpFixture(
   homes.push(home);
   const configLoader = new ConfigLoader({ projectHomeDir: home });
   await loadOrCreateAgentRegistry(configLoader);
+  const acpRecord = (id: string, name: string) => ({
+    id,
+    name,
+    command: 'fixture-acp',
+    args: [],
+    icon: '🔌',
+    enabled: true,
+  });
   await configLoader.saveACPConfig({
     connections: [
-      {
-        id: ID,
-        name: 'Fixture engine',
-        command: 'fixture-acp',
-        args: [],
-        icon: '🔌',
-        enabled: true,
-      },
+      acpRecord(ID, 'Fixture engine'),
+      acpRecord(OTHER_ID, 'Other engine'),
     ],
   } as never);
   if (registered) {
     await registerEngineConnection(configLoader, ID, { kind: 'user-acp' });
   }
+  await registerEngineConnection(configLoader, OTHER_ID, {
+    kind: 'user-acp',
+  });
   if (options.ownedByAgent) {
     await configLoader.saveAgent(ID, {
       name: 'Owner of the id',
@@ -79,20 +90,18 @@ async function registeredAcpFixture(
     } as never);
   }
 
-  /** Every write the service makes to the settings. */
+  /** Every write the connection service makes to the settings. */
   const settingsWrites = { count: 0 };
   const bridge = {
     getStatus: () => ({
       connected: true,
-      connections: [
-        {
-          id: ID,
-          status: 'available',
-          handshakeObservedAt: 1_800_000_000_000,
-          modes: [],
-          configOptions: [],
-        },
-      ],
+      connections: [ID, OTHER_ID].map((id) => ({
+        id,
+        status: 'available',
+        handshakeObservedAt: 1_800_000_000_000,
+        modes: [],
+        configOptions: [],
+      })),
     }),
     addConnection: vi.fn().mockResolvedValue(true),
     removeConnection: vi.fn().mockResolvedValue(undefined),
@@ -119,9 +128,7 @@ async function registeredAcpFixture(
     },
     {
       load: () => loadOrCreateAgentRegistry(configLoader),
-      register:
-        options.register ??
-        ((id: string) => registerEngineConnection(configLoader, id)),
+      register: (id: string) => registerEngineConnection(configLoader, id),
       unregister: (id: string) => unregisterEngineConnection(configLoader, id),
       assertRegistrable: (id: string) =>
         assertEngineConnectionRegistrable(configLoader, id as never),
@@ -152,35 +159,35 @@ async function registeredAcpFixture(
       headers: { 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const read = async () =>
-    (await json(await send('GET', `/connections/${ID}`))).data;
-  /** The body the engine page sends: the connection as read, edited. */
-  const editBody = (
-    read: Record<string, any>,
-    edits: Record<string, unknown>,
-  ) => ({
-    kind: read.kind,
-    type: read.type,
-    name: read.name,
-    enabled: read.enabled,
-    description: read.description,
-    capabilities: read.capabilities,
-    ...edits,
-    config: { ...read.config, ...(edits.config as object | undefined) },
+  const readConnection = async (id: string) =>
+    (await json(await send('GET', `/connections/${id}`))).data;
+  /** What the engine page sends to the ACP route for one connection. */
+  const saveThroughAcp = (id: string, body: Record<string, unknown>) =>
+    send('PUT', `/acp/connections/${id}`, body);
+  /** The body a client sends to the generic connection save. */
+  const genericBody = () => ({
+    kind: 'agent',
+    type: 'acp',
+    name: 'Fixture engine',
+    enabled: true,
+    capabilities: [],
+    config: { engineId: 'acp', defaultModel: 'review-model-b' },
   });
   const appJsonPath = join(home, 'config', 'app.json');
   const appJson = () => JSON.parse(readFileSync(appJsonPath, 'utf8'));
   /** The file's exact bytes, or null while nothing has written it. */
   const appJsonBytes = () =>
     existsSync(appJsonPath) ? readFileSync(appJsonPath) : null;
-  const registryEntries = async () =>
+  const registryEntries = async (id = ID) =>
     (await loadOrCreateAgentRegistry(configLoader)).engineConnections.filter(
-      (entry) => String(entry.id) === ID,
+      (entry) => String(entry.id) === id,
     );
   return {
     send,
-    read,
-    editBody,
+    readConnection,
+    read: () => readConnection(ID),
+    saveThroughAcp,
+    genericBody,
     appJson,
     appJsonBytes,
     settingsWrites,
@@ -189,28 +196,28 @@ async function registeredAcpFixture(
     id: ID,
     registryEntries,
     configLoader,
+    appJsonPath,
   };
 }
 
-describe('saving a registered user ACP engine connection', () => {
-  test('a default-model-only save lands, round-trips on a fresh read, and registers nothing twice', async () => {
-    const f = await registeredAcpFixture();
-    const before = await f.read();
-    expect(before.config.defaultModel).toBeUndefined();
+const sha256 = (bytes: Buffer | null) =>
+  createHash('sha256')
+    .update(bytes ?? '')
+    .digest('hex');
 
-    const response = await f.send(
-      'PUT',
-      `/connections/${f.id}`,
-      f.editBody(before, { config: { defaultModel: 'review-model-b' } }),
-    );
+describe('saving a user ACP engine connection through its engine route', () => {
+  test('a default-model-only save lands, reads back fresh, and registers nothing twice', async () => {
+    const f = await acpFixture();
+    expect((await f.read()).config.defaultModel).toBeUndefined();
+
+    const response = await f.saveThroughAcp(f.id, {
+      config: { defaultModel: 'review-model-b' },
+    });
 
     expect(response.status).toBe(200);
-    expect((await json(response)).data.config.defaultModel).toBe(
-      'review-model-b',
-    );
     expect((await f.read()).config.defaultModel).toBe('review-model-b');
     // The default model is the only setting written for the connection: its
-    // name and switch stay with the ACP route, so no second copy exists.
+    // name and switch stay in its ACP record, so no second copy exists.
     expect(f.appJson().agentConnections[f.id]).toEqual({
       config: { defaultModel: 'review-model-b' },
     });
@@ -219,33 +226,16 @@ describe('saving a registered user ACP engine connection', () => {
     ]);
   });
 
-  test('a mixed name, off and default model save lands every field and the response reflects all of them', async () => {
-    const f = await registeredAcpFixture();
-    const before = await f.read();
+  test('a mixed name, off and default model save lands every field in one request', async () => {
+    const f = await acpFixture();
 
-    // What the engine page does: the ACP route first, then the rest.
-    const acp = await f.send('PUT', `/acp/connections/${f.id}`, {
-      name: 'Renamed engine',
-      enabled: false,
-    });
-    expect(acp.status).toBe(200);
-    const response = await f.send(
-      'PUT',
-      `/connections/${f.id}`,
-      f.editBody(before, {
-        name: 'Renamed engine',
-        enabled: false,
-        config: { defaultModel: 'review-model-b' },
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    const saved = (await json(response)).data;
-    expect(saved).toMatchObject({
+    const response = await f.saveThroughAcp(f.id, {
       name: 'Renamed engine',
       enabled: false,
       config: { defaultModel: 'review-model-b' },
     });
+
+    expect(response.status).toBe(200);
     expect(await f.read()).toMatchObject({
       name: 'Renamed engine',
       enabled: false,
@@ -257,151 +247,210 @@ describe('saving a registered user ACP engine connection', () => {
     expect(f.appJson().agentConnections[f.id]).toEqual({
       config: { defaultModel: 'review-model-b' },
     });
+    // Nothing went through the generic writer.
+    expect(f.settingsWrites.count).toBe(0);
   });
 
-  test('a save that changes the name or switch here is refused whole, writing nothing', async () => {
-    const f = await registeredAcpFixture();
-    const before = await f.read();
-    const appJsonBefore = f.appJson();
+  test('an emptied default model is cleared, and keys the connection does not keep are dropped', async () => {
+    const f = await acpFixture();
+    await f.saveThroughAcp(f.id, {
+      config: { defaultModel: 'review-model-b' },
+    });
 
-    for (const edits of [
-      { name: 'Renamed here' },
-      { enabled: false },
-    ] as const) {
+    const response = await f.saveThroughAcp(f.id, {
+      config: { defaultModel: '   ' },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await f.read()).config.defaultModel).toBeUndefined();
+    expect(f.appJson().agentConnections[f.id]).toEqual({ config: {} });
+  });
+
+  test('a peer commit made while the save is in flight survives it', async () => {
+    const f = await acpFixture();
+    // The peer commits after this request has read the connection and before
+    // it writes: the window a stale read-modify-write would lose.
+    const realLoad = f.configLoader.loadACPConfig.bind(f.configLoader);
+    vi.spyOn(f.configLoader, 'loadACPConfig').mockImplementationOnce(
+      async () => {
+        const loaded = await realLoad();
+        await f.configLoader.mutateAppConfig((current) => ({
+          agentConnections: {
+            ...current.agentConnections,
+            [f.id]: {
+              ...current.agentConnections?.[f.id],
+              name: 'Named by a peer',
+            },
+            'peer-engine': { config: { defaultModel: 'review-model-peer' } },
+          },
+        }));
+        return loaded;
+      },
+    );
+
+    const response = await f.saveThroughAcp(f.id, {
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(f.appJson().agentConnections).toEqual({
+      [f.id]: {
+        name: 'Named by a peer',
+        config: { defaultModel: 'review-model-b' },
+      },
+      'peer-engine': { config: { defaultModel: 'review-model-peer' } },
+    });
+  });
+
+  test('a save that names no settings leaves a peer-committed default model alone', async () => {
+    const f = await acpFixture();
+    const realLoad = f.configLoader.loadACPConfig.bind(f.configLoader);
+    vi.spyOn(f.configLoader, 'loadACPConfig').mockImplementationOnce(
+      async () => {
+        const loaded = await realLoad();
+        await f.configLoader.mutateAppConfig((current) => ({
+          agentConnections: {
+            ...current.agentConnections,
+            [f.id]: { config: { defaultModel: 'review-model-peer' } },
+          },
+        }));
+        return loaded;
+      },
+    );
+
+    const response = await f.saveThroughAcp(f.id, {
+      name: 'Renamed engine',
+      enabled: false,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await f.read()).config.defaultModel).toBe('review-model-peer');
+  });
+
+  test('saving settings for a saved but unregistered connection registers nothing', async () => {
+    const f = await acpFixture({ registered: false });
+    await f.settle();
+
+    const response = await f.saveThroughAcp(f.id, {
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(f.appJson().agentConnections[f.id]).toEqual({
+      config: { defaultModel: 'review-model-b' },
+    });
+    expect(await f.registryEntries()).toHaveLength(0);
+  });
+
+  test('a save the settings file refuses reports it and changes nothing else', async () => {
+    const f = await acpFixture();
+    await f.settle();
+    vi.spyOn(f.configLoader, 'mutateAppConfig').mockRejectedValueOnce(
+      new Error('disk is read-only'),
+    );
+
+    const response = await f.saveThroughAcp(f.id, {
+      name: 'Renamed engine',
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(500);
+    expect((await json(response)).error).toMatch(/Nothing was changed/);
+    expect((await f.configLoader.loadACPConfig()).connections[0].name).toBe(
+      'Fixture engine',
+    );
+  });
+});
+
+describe('the generic connection save for a user ACP engine connection', () => {
+  /** The same settings, in the compact bytes another writer leaves. */
+  async function compactAppJson(f: Awaited<ReturnType<typeof acpFixture>>) {
+    await f.settle();
+    const canonical = f.appJsonBytes();
+    expect(canonical).not.toBeNull();
+    writeFileSync(f.appJsonPath, JSON.stringify(f.appJson()));
+    const compact = f.appJsonBytes();
+    // The point of the fixture: the same settings in other bytes.
+    expect(sha256(compact)).not.toBe(sha256(canonical));
+    return compact;
+  }
+
+  test.each([
+    ['a registered connection', { registered: true }],
+    ['a saved but unregistered one', { registered: false }],
+    ['one on the retired id "default"', { registered: false, id: 'default' }],
+    [
+      'one whose id an Agent already owns',
+      { registered: false, id: 'agent-owned-id', ownedByAgent: true },
+    ],
+  ])(
+    'is refused for %s before any write, and a compact app.json keeps its SHA-256',
+    async (_label, options) => {
+      const f = await acpFixture(options);
+      const before = await compactAppJson(f);
+
       const response = await f.send(
         'PUT',
         `/connections/${f.id}`,
-        f.editBody(before, {
-          ...edits,
-          config: { defaultModel: 'review-model-b' },
-        }),
+        f.genericBody(),
       );
+
       expect(response.status).toBe(400);
-      expect((await json(response)).error).toMatch(/Nothing was saved/);
-    }
-
-    expect(f.appJson()).toEqual(appJsonBefore);
-    expect((await f.read()).config.defaultModel).toBeUndefined();
-    expect(await f.registryEntries()).toHaveLength(1);
-  });
-});
-
-describe('a saved but unregistered ACP engine connection', () => {
-  /** The engine page's save for a connection that is not registered yet. */
-  async function modelSave(
-    f: Awaited<ReturnType<typeof registeredAcpFixture>>,
-  ) {
-    // Not registered yet, so it has no canonical read to edit from: the
-    // body is the connection as the engine page holds it from the saved row.
-    return f.send('PUT', `/connections/${f.id}`, {
-      kind: 'agent',
-      type: 'acp',
-      name: 'Fixture engine',
-      enabled: true,
-      capabilities: [],
-      config: { engineId: 'acp', defaultModel: 'review-model-b' },
-    });
-  }
-
-  test('saving registers it, and the saved model reads back', async () => {
-    const f = await registeredAcpFixture({ registered: false });
-
-    const response = await modelSave(f);
-
-    expect(response.status).toBe(200);
-    expect((await f.read()).config.defaultModel).toBe('review-model-b');
-    expect(await f.registryEntries()).toHaveLength(1);
-  });
-
-  test('the retired id "default" is refused and app.json is byte-identical', async () => {
-    const f = await registeredAcpFixture({ id: 'default', registered: false });
-    await f.settle();
-    const before = f.appJsonBytes();
-    expect(before).not.toBeNull();
-
-    const response = await modelSave(f);
-
-    expect(response.status).toBe(400);
-    expect((await json(response)).error).toMatch(/retired Station identity/);
-    // Refused before anything was written, not written and put back.
-    expect(f.settingsWrites.count).toBe(0);
-    expect(f.appJsonBytes()).toEqual(before);
-    expect(await f.registryEntries()).toHaveLength(0);
-  });
-
-  test('an id an Agent already owns is refused and app.json is byte-identical', async () => {
-    const f = await registeredAcpFixture({
-      id: 'agent-owned-id',
-      registered: false,
-      ownedByAgent: true,
-    });
-    await f.settle();
-    const before = f.appJsonBytes();
-    expect(before).not.toBeNull();
-
-    const response = await modelSave(f);
-
-    expect(response.status).toBe(400);
-    expect((await json(response)).error).toMatch(
-      /owned by its engine connection/,
-    );
-    expect(f.settingsWrites.count).toBe(0);
-    expect(f.appJsonBytes()).toEqual(before);
-    expect(await f.registryEntries()).toHaveLength(0);
-  });
-
-  test('a registry conflict at write time is refused and leaves both stores as they were', async () => {
-    let settingsWrittenBeforeRefusal: unknown;
-    let app: { appJson: () => any } | undefined;
-    const f = await registeredAcpFixture({
-      registered: false,
-      register: async () => {
-        // The refusal arrives after the settings write: that is the window.
-        settingsWrittenBeforeRefusal = app?.appJson().agentConnections;
-        throw new AgentRegistryConflictError();
-      },
-    });
-    app = f;
-    await f.settle();
-    const before = f.appJsonBytes();
-    expect(before).not.toBeNull();
-
-    const response = await modelSave(f);
-
-    expect(response.status).toBe(400);
-    expect((await json(response)).error).toMatch(/registry changed/);
-    // The save really had written the settings when the refusal came...
-    expect(settingsWrittenBeforeRefusal).toEqual({
-      [f.id]: {
-        name: 'Fixture engine',
-        enabled: true,
-        config: { defaultModel: 'review-model-b' },
-      },
-    });
-    // ...and both stores read as they did before it.
-    // One write for the save, one to put it back.
-    expect(f.settingsWrites.count).toBe(2);
-    expect(f.appJsonBytes()).toEqual(before);
-    expect(await f.registryEntries()).toHaveLength(0);
-    expect((await f.configLoader.loadACPConfig()).connections).toHaveLength(1);
-  });
+      const body = await json(response);
+      expect(body.code).toBe('use_engine_route');
+      expect(body.error).toMatch(/Nothing was saved/);
+      expect(f.settingsWrites.count).toBe(0);
+      expect(sha256(f.appJsonBytes())).toBe(sha256(before));
+      // Nor was anything registered.
+      expect(await f.registryEntries()).toHaveLength(
+        options.registered ? 1 : 0,
+      );
+    },
+  );
 });
 
 describe('an engine connection whose id is "acp"', () => {
-  test('keeps its default model across a save and a fresh read', async () => {
-    const f = await registeredAcpFixture({ id: 'acp' });
-    const before = await f.read();
+  test('keeps its default model under a key of its own, across a save and a fresh read', async () => {
+    const f = await acpFixture({ id: 'acp' });
+    await f.configLoader.updateAppConfig({
+      agentConnections: { acp: { name: 'Station ACP', enabled: true } },
+    } as never);
 
-    const response = await f.send(
-      'PUT',
-      '/connections/acp',
-      f.editBody(before, { config: { defaultModel: 'review-model-b' } }),
-    );
+    const response = await f.saveThroughAcp('acp', {
+      config: { defaultModel: 'review-model-b' },
+    });
 
     expect(response.status).toBe(200);
     expect((await f.read()).config.defaultModel).toBe('review-model-b');
-    expect(f.appJson().agentConnections.acp).toEqual({
+    const stored = f.appJson().agentConnections;
+    // The global adapter's entry is exactly as it was.
+    expect(stored.acp).toEqual({ name: 'Station ACP', enabled: true });
+    expect(stored['acp-connection:acp']).toEqual({
       config: { defaultModel: 'review-model-b' },
     });
+  });
+
+  test('saved as disabled while unregistered, it leaves another registered ACP engine on', async () => {
+    const f = await acpFixture({ id: 'acp', registered: false });
+    await f.settle();
+    expect((await f.readConnection(OTHER_ID)).enabled).toBe(true);
+
+    const response = await f.saveThroughAcp('acp', {
+      enabled: false,
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(200);
+    const other = await f.readConnection(OTHER_ID);
+    expect(other.enabled).toBe(true);
+    expect(other.status).not.toBe('disabled');
+    // The global adapter's switch was never written.
+    expect(f.appJson().agentConnections.acp).toBeUndefined();
+    // The generic save cannot write it either.
+    const generic = await f.send('PUT', '/connections/acp', f.genericBody());
+    expect(generic.status).toBe(400);
+    expect((await json(generic)).code).toBe('use_engine_route');
+    expect(f.appJson().agentConnections.acp).toBeUndefined();
+    expect((await f.readConnection(OTHER_ID)).enabled).toBe(true);
   });
 });

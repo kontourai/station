@@ -43,6 +43,7 @@ vi.mock('../api', () => ({
 
 import {
   ConnectionCheckUnsupportedError,
+  useAgentConnectionQuery,
   useCheckModelConnectionMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
@@ -733,5 +734,65 @@ describe('checking a provider before it is kept', () => {
     await expect(check.mutationFn({ connection })).rejects.toThrow(
       /Station operator/,
     );
+  });
+});
+
+describe('an engine detail read keeps the status it failed with', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    reactQueryMocks.useQuery.mockImplementation((options) => options);
+  });
+
+  async function detailRead(response: {
+    ok: boolean;
+    status: number;
+    payload?: unknown;
+  }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        headers: new Headers(),
+        json: async () => {
+          if (response.payload === undefined) throw new SyntaxError('not JSON');
+          return response.payload;
+        },
+        ok: response.ok,
+        status: response.status,
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAgentConnectionQuery('lab' as never),
+    );
+    return (
+      result.current as unknown as {
+        queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
+      }
+    ).queryFn({ signal: new AbortController().signal });
+  }
+
+  it('a 404 is an error carrying 404, the one status that means the engine is absent', async () => {
+    await expect(
+      detailRead({
+        ok: false,
+        status: 404,
+        payload: { success: false, error: 'Connection not found' },
+      }),
+    ).rejects.toMatchObject({ status: 404, message: 'Connection not found' });
+  });
+
+  it('a gateway timeout whose body is not JSON is an error carrying 504, never a 404', async () => {
+    await expect(detailRead({ ok: false, status: 504 })).rejects.toMatchObject({
+      status: 504,
+    });
+  });
+
+  it('a read that succeeds returns the connection', async () => {
+    await expect(
+      detailRead({
+        ok: true,
+        status: 200,
+        payload: { success: true, data: { id: 'lab' } },
+      }),
+    ).resolves.toEqual({ id: 'lab' });
   });
 });

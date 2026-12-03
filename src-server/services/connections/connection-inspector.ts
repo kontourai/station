@@ -45,6 +45,7 @@ import {
 } from '../acp/engine-setup.js';
 import {
   type ACPConnectionStatus,
+  acpConnectionSettingsId,
   acpProviderRoutingStatus,
   acpRuntimeCatalogStatus,
   buildACPCapabilityInventory,
@@ -720,8 +721,10 @@ function savedDefaultModel(
   appConfig: AppConfig,
   connectionId: string,
 ): string | undefined {
-  const value = runtimeSettingsFor(appConfig, connectionId).config
-    ?.defaultModel;
+  const value = runtimeSettingsFor(
+    appConfig,
+    acpConnectionSettingsId(connectionId),
+  ).config?.defaultModel;
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 

@@ -16,6 +16,7 @@ import { withConnectionNamespaceLock } from '../../services/connections/connecti
 import {
   ConnectionAlreadyExistsError,
   type ConnectionService,
+  EngineRouteRequiredError,
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
@@ -221,6 +222,9 @@ export function createConnectionRoutes(
         error: errorMessage(error),
         ...(error instanceof ModelSelectionRequiredError
           ? { modelOptions: error.modelOptions }
+          : {}),
+        ...(error instanceof EngineRouteRequiredError
+          ? { code: error.code }
           : {}),
         persisted: false as const,
       },
