@@ -14,6 +14,7 @@ import {
 import { afterEach, expect, test, vi } from 'vitest';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { HomeInstallDialog } from '../components/home/HomeInstallDialog';
 
 const owner = {
@@ -32,6 +33,29 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({ hostName: 'Studio Mac' }),
 }));
+// Station's own read of whether it finds the engine, and its look for it.
+const status = vi.hoisted(() => ({
+  data: undefined as unknown,
+  refetch: vi.fn(async () => undefined),
+  recheck: vi.fn<() => Promise<void>>(async () => undefined),
+}));
+vi.mock('../hooks/useSystemStatus', () => ({
+  useSystemStatus: () => ({ data: status.data, refetch: status.refetch }),
+}));
+vi.mock('../hooks/useACPConnections', () => ({
+  recheckACPConnectionRegistry: () => status.recheck(),
+}));
+function missingEngine() {
+  return {
+    externalEngines: [
+      {
+        engineId: 'antigravity',
+        detected: false,
+        install: { command: 'reviewed-installer' },
+      },
+    ],
+  };
+}
 const openExternalLink = vi.fn();
 vi.mock('../platform/openExternalLink', () => ({
   openExternalLink: (url: string) => openExternalLink(url),
@@ -44,6 +68,10 @@ vi.mock('../components/coding-layout/TerminalPanel', () => ({
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  status.data = undefined;
+  status.refetch.mockClear();
+  status.recheck.mockReset();
+  status.recheck.mockImplementation(async () => undefined);
   openExternalLink.mockClear();
   navigate.mockClear();
   for (const client of clients) client.clear();
@@ -714,17 +742,17 @@ function homeDialog(
   overrides: Partial<React.ComponentProps<typeof HomeInstallDialog>> = {},
 ) {
   const onClose = vi.fn();
-  const onFinished = vi.fn();
+  const checkAgain = vi.fn();
   const view = mount(
     <HomeInstallDialog
       engine={{ id: 'antigravity', name: 'Google Antigravity' }}
       hostName="Studio Mac"
       onClose={onClose}
-      onFinished={onFinished}
+      lookup={{ looking: false, checkAgain }}
       {...overrides}
     />,
   );
-  return { ...view, onClose, onFinished };
+  return { ...view, onClose, checkAgain };
 }
 
 test('an install started from Home opens in a dialog on the same installer, and starts with one press', async () => {
@@ -736,9 +764,16 @@ test('an install started from Home opens in a dialog on the same installer, and 
   const dialog = await screen.findByRole('dialog', {
     name: 'Install Google Antigravity',
   });
+  // The subtitle says what happens next, and the review line whose installer
+  // this is and where it runs: neither repeats the other.
   expect(
     within(dialog).getByText(
-      'Runs the official install command on Studio Mac.',
+      'Installs on Studio Mac. You sign in once it’s done.',
+    ),
+  ).toBeTruthy();
+  expect(
+    await within(dialog).findByText(
+      'Station will download and run Google Antigravity’s official installer on Studio Mac:',
     ),
   ).toBeTruthy();
   // The exact command is on screen, and nothing has run.
@@ -798,20 +833,60 @@ test('through the dialog, the host’s operator-only refusal leaves no installer
   expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
 });
 
-test('an install started in the dialog that ends well tells Home to look for the program again', async () => {
+test('an install that ends well while Home looks for the program says so in the dialog, with no Retry and no plain "Installer finished."', async () => {
   vi.stubGlobal('crypto', {
     getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
   });
-  serve({ endsWith: 0 });
-  const { onFinished } = homeDialog();
-  expect(onFinished).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
-  await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+  serve({ completedTerminal: true });
+  homeDialog({ lookup: { looking: true, checkAgain: vi.fn() } });
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(
+    await within(dialog).findByText(
+      'Installer finished. Looking for Google Antigravity on Studio Mac…',
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).queryByText(/The installer finished, but/)).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  expect(within(dialog).queryByText('Installer finished.')).toBeNull();
+});
+
+test('once Home has looked and the program is still not found, the dialog says so and offers the guide and Check again, not a retry', async () => {
+  serve({ completedTerminal: true, docsUrl: 'https://example.test/guide' });
+  const { checkAgain } = homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(
+    await within(dialog).findByText(
+      'The installer finished, but Station doesn’t see Google Antigravity on Studio Mac yet.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).getByText(
+      'Check again; if it still isn’t found, restart Station.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  expect(within(dialog).queryByText('Installer finished.')).toBeNull();
+  // What the installer printed stays below.
+  expect(within(dialog).getByTestId('terminal')).toBeTruthy();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Install guide' }),
+  );
+  expect(openExternalLink).toHaveBeenCalledWith('https://example.test/guide');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Check again' }));
+  expect(checkAgain).toHaveBeenCalledTimes(1);
 });
 
 test('a dialog opened on an install that is already running shows Stop, and Stop reaches the same route', async () => {
   const calls = serve({ existingTerminal: true });
-  const { onFinished } = homeDialog();
+  homeDialog();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Stop installation' }),
   );
@@ -821,5 +896,168 @@ test('a dialog opened on an install that is already running shows Stop, and Stop
   expect(calls.find((call) => call.method === 'DELETE')?.path).toBe(
     '/acp/registry/antigravity/install-terminal',
   );
-  expect(onFinished).not.toHaveBeenCalled();
+});
+
+test('opening the dialog leaves focus off Install, so a double Enter cannot start an install', async () => {
+  serve();
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  const install = await within(dialog).findByRole('button', {
+    name: 'Install',
+  });
+  expect(document.activeElement).not.toBe(install);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+test('Try again in the dialog returns to the review: the command and Install, one dialog, and Install then starts the install', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  const calls = serve({
+    failedInstaller: {
+      exitCode: 127,
+      failure: { kind: 'missing-tool', tool: 'npm', exitCode: 127 },
+    },
+  });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Try again' }),
+  );
+  // The review, in the same dialog: no second dialog stacks over it.
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(
+    within(dialog).getByText(
+      'Station will download and run Google Antigravity’s official installer on Studio Mac:',
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).getByText('reviewed-installer')).toBeTruthy();
+  // The failure and the output wait for the new attempt.
+  expect(within(dialog).queryByRole('alert')).toBeNull();
+  expect(within(dialog).queryByTestId('terminal')).toBeNull();
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  await waitFor(() =>
+    expect(calls.some((call) => call.method === 'POST')).toBe(true),
+  );
+  expect(
+    JSON.parse(calls.find((c) => c.method === 'POST')?.body ?? '{}'),
+  ).toEqual({
+    command: 'reviewed-installer',
+    operationId: expect.any(String),
+  });
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+});
+
+test('Retry installation in the dialog also returns to the review, and the engine page keeps its confirm', async () => {
+  serve({ failedInstaller: { exitCode: 1 } });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Retry installation' }),
+  );
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(within(dialog).getByText('reviewed-installer')).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: 'Install' })).toBeTruthy();
+  cleanup();
+
+  // On the engine page the same button opens the confirm dialog.
+  serve({ failedInstaller: { exitCode: 1 } });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Retry installation' }),
+  );
+  expect(
+    await screen.findByRole('dialog', { name: 'Install Google Antigravity' }),
+  ).toBeTruthy();
+});
+
+test('on the engine page, an install that ends well says Station is looking, then that it did not find the engine; Check again looks once more', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  serve({ endsWith: 0, docsUrl: 'https://example.test/guide' });
+  status.data = missingEngine();
+  let release: () => void = () => undefined;
+  status.recheck.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
+  const onChecked = vi.fn();
+  mount(<NativeEngineInstall engineId="antigravity" onChecked={onChecked} />);
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  expect(
+    await screen.findByText(
+      'Installer finished. Looking for Google Antigravity on Studio Mac…',
+    ),
+  ).toBeTruthy();
+  expect(status.recheck).toHaveBeenCalledTimes(1);
+  // While the look runs the notice does not show, and neither does Retry.
+  expect(screen.queryByText(/The installer finished, but/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  release();
+  expect(
+    await screen.findByText(
+      'The installer finished, but Station doesn’t see Google Antigravity on Studio Mac yet.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Installer finished.')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Retry installation' }),
+  ).toBeNull();
+  expect(onChecked).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() => expect(status.recheck).toHaveBeenCalledTimes(2));
+});
+
+test('once the engine is found the notice is gone: nothing says it was not found', async () => {
+  serve({ completedTerminal: true });
+  status.data = missingEngine();
+  const view = mount(
+    <NativeEngineInstall engineId="antigravity" onChecked={vi.fn()} />,
+  );
+  expect(await screen.findByText(/The installer finished, but/)).toBeTruthy();
+  status.data = {
+    externalEngines: [{ engineId: 'antigravity', detected: true }],
+  };
+  view.rerender(
+    <QueryClientProvider client={clients[0] as QueryClient}>
+      <NativeEngineInstall engineId="antigravity" onChecked={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.queryByText(/The installer finished, but/)).toBeNull(),
+  );
+});
+
+test('the dialog’s command box does not stretch into a tall empty terminal, and the install guide link has the action colour', () => {
+  const root = join(import.meta.dirname, '../components/engine-install');
+  const terminalCss = readFileSync(
+    join(root, 'EngineInstallTerminal.css'),
+    'utf8',
+  );
+  // `.engine-install-hint__command` is `flex: 1 1 12rem`: a width in the
+  // hint's row, a height in the dialog's column.
+  expect(terminalCss).toMatch(
+    /\.engine-install--dialog > \.engine-install-hint__command\s*\{[^}]*flex:\s*none;/,
+  );
+  const hintCss = readFileSync(join(root, 'EngineInstallHint.css'), 'utf8');
+  expect(hintCss).toMatch(
+    /\.engine-install-hint__docs\s*\{[^}]*color:\s*var\(--k-action\);[^}]*text-decoration:\s*underline;/,
+  );
 });

@@ -37,3 +37,8 @@
 .engine-install--dialog > .engine-install-hint__command {
   align-self: stretch;
 }
+/* The command's `flex: 1 1 12rem` is a width in the hint's row. In this column
+   it would become a height and read as an empty 192px terminal. */
+.engine-install--dialog > .engine-install-hint__command {
+  flex: none;
+}

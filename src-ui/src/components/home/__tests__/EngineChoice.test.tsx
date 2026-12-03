@@ -4,7 +4,13 @@
  * picked, Claude Code the primary button. The installer's own view is the
  * host's: the operator sees Install, anyone else sees the command to run.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const host = vi.hoisted(() => ({
@@ -76,15 +82,39 @@ function mount(
 ) {
   const onInstall = vi.fn();
   const onConnectProvider = vi.fn();
-  const view = render(
-    <EngineChoice
-      hostName="Studio Mac"
-      onInstall={onInstall}
-      onConnectProvider={onConnectProvider}
-      {...handlers}
-    />,
-  );
-  return { ...view, onInstall, onConnectProvider };
+  const look = vi.fn();
+  const props = {
+    hostName: 'Studio Mac',
+    installCheck: { checks: {}, look },
+    onInstall,
+    onConnectProvider,
+    ...handlers,
+  };
+  const view = render(<EngineChoice {...props} />);
+  return {
+    ...view,
+    onInstall,
+    onConnectProvider,
+    look,
+    /** Render again after the host's answers have changed. */
+    again: () => view.rerender(<EngineChoice {...props} />),
+  };
+}
+
+const TERMINAL = {
+  projectSlug: '.engine-install',
+  projectId: '.engine-install',
+  bindingKey: 'install:claude',
+  terminalId: 'terminal-1',
+  operationId: 'operation-1',
+};
+function installerWith(
+  terminal: { status: string; exitCode: number | null } | null,
+) {
+  return {
+    isSuccess: true,
+    data: { terminal: terminal ? { ...TERMINAL, ...terminal } : null },
+  };
 }
 
 beforeEach(() => {
@@ -171,10 +201,6 @@ describe('the three engine cards', () => {
     host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
     mount();
     expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
-    expect(
-      screen.getByText('Installs on Studio Mac with one command'),
-    ).toBeTruthy();
-    expect(screen.getByText('Needs Node.js on Studio Mac')).toBeTruthy();
     expect(screen.getByText(CLAUDE.command)).toBeTruthy();
     expect(screen.getByText(CODEX.command)).toBeTruthy();
     // The shared host instruction, with the command and Copy, on each card.
@@ -186,6 +212,80 @@ describe('the three engine cards', () => {
     expect(
       screen.getAllByRole('button', { name: 'Copy command' }),
     ).toHaveLength(2);
+  });
+
+  test('a viewer’s card names the computer once: the host line and the Node.js line give way to the instruction that carries them', () => {
+    host.installer = {
+      claude: { data: null, isSuccess: true },
+      codex: { data: null, isSuccess: true },
+    };
+    host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+    mount();
+    for (const name of ['Claude Code', 'Codex']) {
+      const card = screen
+        .getByRole('heading', { name })
+        .closest('li') as HTMLElement;
+      expect(
+        (card.textContent ?? '').match(/Studio Mac/g),
+        `${name} names the computer once`,
+      ).toHaveLength(1);
+      expect(card.textContent).not.toMatch(
+        /with one command|Needs Node\.js on/,
+      );
+      expect(
+        within(card).getByText(
+          /Install it on Studio Mac, the computer Station runs on/,
+        ),
+      ).toBeTruthy();
+    }
+    // With no command to show, the line that says what the install needs stays.
+    statusWith([
+      ['claude', undefined],
+      ['codex', undefined],
+    ]);
+    cleanup();
+    mount();
+    expect(
+      screen.getByText('Installs on Studio Mac with one command'),
+    ).toBeTruthy();
+    expect(screen.getByText('Needs Node.js on Studio Mac')).toBeTruthy();
+  });
+
+  test('before the host says whose install this is, Install is inert: nothing opens, and no command flashes by', () => {
+    host.installer = {
+      claude: { data: undefined, isSuccess: false },
+      codex: { data: undefined, isSuccess: false },
+    };
+    const { onInstall } = mount();
+    for (const name of ['Install Claude Code', 'Install Codex']) {
+      const button = screen.getByRole('button', { name }) as HTMLButtonElement;
+      expect(button.disabled, `${name} waits for the answer`).toBe(true);
+      fireEvent.click(button);
+    }
+    expect(onInstall).not.toHaveBeenCalled();
+    expect(screen.queryByText(CLAUDE.command)).toBeNull();
+  });
+
+  test('once the host answers, the operator’s Install works and a viewer’s copy-only card replaces it', () => {
+    host.installer = {
+      claude: { data: undefined, isSuccess: false },
+      codex: { data: undefined, isSuccess: false },
+    };
+    const { onInstall, again } = mount();
+    host.installer = {
+      claude: { data: {}, isSuccess: true },
+      codex: { data: null, isSuccess: true },
+    };
+    again();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Install Claude Code' }),
+    );
+    expect(onInstall).toHaveBeenCalledWith({
+      id: 'claude',
+      name: 'Claude Code',
+    });
+    expect(screen.queryByRole('button', { name: 'Install Codex' })).toBeNull();
+    expect(screen.getByText(CODEX.command)).toBeTruthy();
   });
 
   test('an install the host does not offer is a disabled button that says why', () => {
@@ -240,6 +340,103 @@ describe('the three engine cards', () => {
     expect(onInstall).toHaveBeenCalledWith({
       id: 'claude',
       name: 'Claude Code',
+    });
+  });
+
+  describe('after a good install', () => {
+    const finished = installerWith({ status: 'exited', exitCode: 0 });
+    const cardFor = (name: string) =>
+      screen.getByRole('heading', { name }).closest('li') as HTMLElement;
+
+    test('while Station looks, the card says so and offers no Install', () => {
+      host.installer = { claude: finished };
+      mount({
+        installCheck: { checks: { claude: 'looking' }, look: vi.fn() },
+      });
+      const card = cardFor('Claude Code');
+      expect(
+        within(card).getByText(
+          'Installer finished. Looking for Claude Code on Studio Mac…',
+        ),
+      ).toBeTruthy();
+      expect(within(card).queryByRole('button')).toBeNull();
+      expect(
+        within(card).queryByText(/The installer finished, but/),
+      ).toBeNull();
+    });
+
+    test('once it looked and did not find it, the notice replaces Install, with the guide', () => {
+      host.installer = { claude: finished };
+      mount({
+        installCheck: { checks: { claude: 'not-found' }, look: vi.fn() },
+      });
+      const card = cardFor('Claude Code');
+      expect(
+        within(card).getByText(
+          'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+        ),
+      ).toBeTruthy();
+      expect(
+        within(card).getByText(
+          'Check again; if it still isn’t found, restart Station.',
+        ),
+      ).toBeTruthy();
+      expect(
+        within(card).queryByRole('button', { name: 'Install Claude Code' }),
+      ).toBeNull();
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Install guide' }),
+      );
+    });
+
+    test('Check again looks for that engine again', () => {
+      host.installer = { codex: finished };
+      const look = vi.fn();
+      mount({ installCheck: { checks: { codex: 'not-found' }, look } });
+      fireEvent.click(
+        within(cardFor('Codex')).getByRole('button', { name: 'Check again' }),
+      );
+      expect(look).toHaveBeenCalledWith('codex');
+    });
+
+    test('Home looks once for each good finish it watched, and not for an attempt that was over before it first read', () => {
+      const look = vi.fn();
+      host.installer = { claude: finished };
+      const { again } = mount({ installCheck: { checks: {}, look } });
+      // Already over at the first read: an earlier visit's install.
+      expect(look).not.toHaveBeenCalled();
+      const second = (status: string, exitCode: number | null) => ({
+        isSuccess: true,
+        data: {
+          terminal: {
+            ...TERMINAL,
+            terminalId: 'terminal-2',
+            status,
+            exitCode,
+          },
+        },
+      });
+      host.installer = { claude: second('running', null) };
+      again();
+      expect(look).not.toHaveBeenCalled();
+      host.installer = { claude: second('exited', 0) };
+      again();
+      again();
+      expect(look).toHaveBeenCalledTimes(1);
+      expect(look).toHaveBeenCalledWith('claude');
+    });
+
+    test('a newer attempt that failed is the card’s subject, not the last look: Install is offered', () => {
+      host.installer = {
+        claude: installerWith({ status: 'exited', exitCode: 1 }),
+      };
+      mount({
+        installCheck: { checks: { claude: 'not-found' }, look: vi.fn() },
+      });
+      expect(
+        screen.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeTruthy();
+      expect(screen.queryByText(/The installer finished, but/)).toBeNull();
     });
   });
 });

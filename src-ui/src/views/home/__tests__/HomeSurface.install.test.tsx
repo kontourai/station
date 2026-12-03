@@ -143,11 +143,16 @@ const clients: QueryClient[] = [];
 function serve({
   operator = true,
   exitCode,
+  hold,
 }: {
   operator?: boolean;
+  /** The installer exits with this code on the next read after it starts. */
   exitCode?: number;
+  /** The installer read waits for this before it answers. */
+  hold?: Promise<void>;
 } = {}) {
   let terminal: Record<string, unknown> | null = null;
+  let endsWith = exitCode;
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
     requestAuthority: scope,
@@ -160,6 +165,7 @@ function serve({
         body: typeof init?.body === 'string' ? init.body : undefined,
       });
       const engine = path.split('/')[3];
+      if (hold && method === 'GET') await hold;
       if (!operator)
         return new Response(
           JSON.stringify({
@@ -181,8 +187,8 @@ function serve({
           status: 'running',
           exitCode: null,
         };
-      if (method === 'GET' && terminal && exitCode !== undefined)
-        terminal = { ...terminal, status: 'exited', exitCode };
+      if (method === 'GET' && terminal && endsWith !== undefined)
+        terminal = { ...terminal, status: 'exited', exitCode: endsWith };
       const data =
         method === 'GET'
           ? {
@@ -194,9 +200,13 @@ function serve({
               allowed: true,
               canStop: true,
               terminal,
-              ...(terminal && exitCode
+              ...(terminal && endsWith
                 ? {
-                    failure: { kind: 'missing-tool', tool: 'npm', exitCode },
+                    failure: {
+                      kind: 'missing-tool',
+                      tool: 'npm',
+                      exitCode: endsWith,
+                    },
                   }
                 : {}),
             }
@@ -207,6 +217,12 @@ function serve({
       });
     },
   }));
+  return {
+    /** The running installer exits with this code at the next read. */
+    finish: (code: number) => {
+      endsWith = code;
+    },
+  };
 }
 
 function model(overrides: Record<string, unknown> = {}) {
@@ -226,6 +242,15 @@ function model(overrides: Record<string, unknown> = {}) {
     actionsLoading: false,
     ...overrides,
   } as unknown as Parameters<typeof HomeSurface>[0]['model'];
+}
+
+/** The card's Install, once the host has said this person may use it. */
+async function installButton(name: string) {
+  const button = (await screen.findByRole('button', {
+    name,
+  })) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  return button;
 }
 
 function renderHome(overrides: Record<string, unknown> = {}) {
@@ -310,15 +335,13 @@ describe('Home with nothing installed', () => {
 
   test('Install opens the dialog on Home: the reviewed command is shown, the page stays, and nothing navigates', async () => {
     const { onNavigate } = renderHome();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Install Claude Code' }),
-    );
+    fireEvent.click(await installButton('Install Claude Code'));
     const dialog = await screen.findByRole('dialog', {
       name: 'Install Claude Code',
     });
     expect(
       within(dialog).getByText(
-        'Runs the official install command on Studio Mac.',
+        'Installs on Studio Mac. You sign in once it’s done.',
       ),
     ).toBeTruthy();
     expect(
@@ -335,9 +358,7 @@ describe('Home with nothing installed', () => {
 
   test('Install in the dialog reaches the operator-only route with the command shown, for either engine', async () => {
     renderHome();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Install Codex' }),
-    );
+    fireEvent.click(await installButton('Install Codex'));
     const dialog = await screen.findByRole('dialog', { name: 'Install Codex' });
     fireEvent.click(
       await within(dialog).findByRole('button', { name: 'Install' }),
@@ -354,9 +375,7 @@ describe('Home with nothing installed', () => {
   test('a failed install says why in the dialog, and "Choose another engine" closes it back to the cards', async () => {
     serve({ exitCode: 127 });
     const { onNavigate } = renderHome();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Install Codex' }),
-    );
+    fireEvent.click(await installButton('Install Codex'));
     const dialog = await screen.findByRole('dialog', { name: 'Install Codex' });
     fireEvent.click(
       await within(dialog).findByRole('button', { name: 'Install' }),
@@ -371,19 +390,169 @@ describe('Home with nothing installed', () => {
     expect(page.navigate).not.toHaveBeenCalled();
   });
 
-  test('a good install tells Home to look for the engine again', async () => {
-    serve({ exitCode: 0 });
+  test('a good install that ends with the dialog open is looked for once, and the dialog says the engine was not found', async () => {
+    const host = serve();
     renderHome();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Install Claude Code' }),
-    );
+    fireEvent.click(await installButton('Install Claude Code'));
     const dialog = await screen.findByRole('dialog', {
       name: 'Install Claude Code',
     });
     fireEvent.click(
       await within(dialog).findByRole('button', { name: 'Install' }),
     );
-    await waitFor(() => expect(page.recheck).toHaveBeenCalled());
+    await within(dialog).findByTestId('terminal');
+    host.finish(0);
+    expect(
+      await within(dialog).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(page.recheck).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).queryByRole('button', { name: 'Retry installation' }),
+    ).toBeNull();
+    expect(within(dialog).queryByText('Installer finished.')).toBeNull();
+  });
+
+  test('closing the dialog during an install does not lose its end: Home looks once, says so, and does not offer Install again', async () => {
+    let finishLook: () => void = () => undefined;
+    page.recheck.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishLook = resolve;
+        }),
+    );
+    const host = serve();
+    renderHome();
+    fireEvent.click(await installButton('Install Codex'));
+    const dialog = await screen.findByRole('dialog', { name: 'Install Codex' });
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Install' }),
+    );
+    await within(dialog).findByTestId('terminal');
+    // Close hides the dialog; the install keeps running and the card says so.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await screen.findByRole('button', { name: 'Installing Codex…' }),
+    ).toBeTruthy();
+    expect(page.recheck).not.toHaveBeenCalled();
+
+    host.finish(0);
+    // The install ended while nothing was open: Home still looks, once.
+    await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(1), {
+      timeout: 4000,
+    });
+    const card = screen
+      .getByRole('heading', { name: 'Codex' })
+      .closest('li') as HTMLElement;
+    // While it looks, the card says so and offers no Install.
+    expect(
+      within(card).getByText(
+        'Installer finished. Looking for Codex on Studio Mac…',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(card).queryByRole('button', { name: 'Install Codex' }),
+    ).toBeNull();
+    expect(within(card).queryByText(/The installer finished, but/)).toBeNull();
+    finishLook();
+    // Still not found: the notice, not Install, not Retry.
+    expect(
+      await within(card).findByText(
+        'The installer finished, but Station doesn’t see Codex on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(card).queryByRole('button', { name: /^Install Codex|Installing/ }),
+    ).toBeNull();
+    expect(
+      within(card).getByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    // Later reads of the same finished attempt do not look again.
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(page.recheck).toHaveBeenCalledTimes(1);
+    // Check again looks once more.
+    fireEvent.click(within(card).getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(2));
+  });
+
+  test('a good install that Station then finds moves Home on: no dialog and no notice are left behind', async () => {
+    const host = serve();
+    const view = renderHome();
+    fireEvent.click(await installButton('Install Codex'));
+    const dialog = await screen.findByRole('dialog', { name: 'Install Codex' });
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Install' }),
+    );
+    await within(dialog).findByTestId('terminal');
+    // The look finds it: the page is no longer asking for a choice.
+    page.recheck.mockImplementationOnce(async () => {
+      page.nothingInstalled = false;
+    });
+    host.finish(0);
+    await waitFor(() => expect(page.recheck).toHaveBeenCalledTimes(1), {
+      timeout: 4000,
+    });
+    view.rerender(
+      <QueryClientProvider client={clients[0] as QueryClient}>
+        <HomeSurface model={model()} continuation={null} onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByTestId('home-engine-choice')).toBeNull();
+    expect(screen.queryByText(/The installer finished, but/)).toBeNull();
+  });
+
+  test('while the host has not said whose install this is, Install is inert; then the operator gets the dialog', async () => {
+    let answer: () => void = () => undefined;
+    serve({
+      hold: new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    });
+    renderHome();
+    // The public status is loaded: the recipe is there, the authority is not.
+    const install = (await screen.findByRole('button', {
+      name: 'Install Claude Code',
+    })) as HTMLButtonElement;
+    expect(install.disabled).toBe(true);
+    fireEvent.click(install);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
+    answer();
+    await waitFor(() => expect(install.disabled).toBe(false));
+    fireEvent.click(install);
+    expect(
+      await screen.findByRole('dialog', { name: 'Install Claude Code' }),
+    ).toBeTruthy();
+  });
+
+  test('while the host has not said whose install this is, a viewer is never offered Install, and then gets the copy-only card', async () => {
+    let answer: () => void = () => undefined;
+    serve({
+      operator: false,
+      hold: new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    });
+    renderHome();
+    const install = (await screen.findByRole('button', {
+      name: 'Install Claude Code',
+    })) as HTMLButtonElement;
+    expect(install.disabled).toBe(true);
+    answer();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Install Claude Code' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.getByText('irm https://claude.ai/install.ps1 | iex'),
+    ).toBeTruthy();
+    expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
   });
 
   test('someone who is not the operator gets the command and no way to start it: no button, no dialog, no start', async () => {
@@ -394,9 +563,10 @@ describe('Home with nothing installed', () => {
         screen.queryByRole('button', { name: 'Install Claude Code' }),
       ).toBeNull(),
     );
-    expect(
-      screen.getByText('Installs on Studio Mac with one command'),
-    ).toBeTruthy();
+    // The command and Copy come with the instruction; the card does not say
+    // the computer and the Node.js need a second time.
+    expect(screen.getAllByText('Install it on this computer:')).toHaveLength(2);
+    expect(screen.queryByText(/with one command/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
     expect(screen.queryByText("Couldn't load installer")).toBeNull();

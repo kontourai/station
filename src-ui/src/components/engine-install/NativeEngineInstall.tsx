@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { recheckACPConnectionRegistry } from '../../hooks/useACPConnections';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { EngineInstallTerminal } from './EngineInstallTerminal';
@@ -21,6 +22,7 @@ export function NativeEngineInstall({
   onChecked: () => void;
 }) {
   const status = useSystemStatus();
+  const [looking, setLooking] = useState(false);
   const row = status.data?.externalEngines?.find(
     (engine) => engine.engineId === engineId,
   );
@@ -30,18 +32,26 @@ export function NativeEngineInstall({
     !missing &&
     row?.detected === true &&
     row.reason === 'missing_prerequisites';
+  // Look again for the program, then read the engine's state again. The view
+  // says it is looking until this settles, and says the program was not found
+  // only if it is still missing after.
+  const look = () => {
+    setLooking(true);
+    void recheckACPConnectionRegistry()
+      .catch(() => undefined)
+      .then(() => status.refetch())
+      .finally(() => {
+        setLooking(false);
+        onChecked();
+      });
+  };
   return (
     <EngineInstallTerminal
       id={engineId}
       installNeeded={missing}
       installedButFailing={installedButFailing}
-      onFinished={() => {
-        // Look again for the program, then read the engine's state again.
-        void recheckACPConnectionRegistry()
-          .catch(() => undefined)
-          .then(() => status.refetch())
-          .finally(onChecked);
-      }}
+      onFinished={look}
+      lookup={{ looking, checkAgain: look }}
     />
   );
 }

@@ -17,6 +17,7 @@ import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
+import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
@@ -117,6 +118,9 @@ export function HomeSurface({
     setChecking(true);
     void found.recheck().finally(() => setChecking(false));
   };
+  // A finished install is looked for here, not in the dialog, so closing the
+  // dialog during an install does not lose it.
+  const installCheck = useInstallCheck(found.recheck);
 
   // The skeleton stands where the cards will stand. It used to sit under the
   // start form, which put a 150px placeholder above the work it had nothing
@@ -245,6 +249,7 @@ export function HomeSurface({
       {choosingEngine && (
         <EngineChoice
           hostName={found.hostName}
+          installCheck={installCheck}
           onInstall={setInstalling}
           onConnectProvider={() =>
             onNavigate({ type: 'connections-model-edit', id: 'new' })
@@ -299,7 +304,10 @@ export function HomeSurface({
             engine: installing,
             hostName: found.hostName,
             onClose: () => setInstalling(null),
-            onFinished: () => void found.recheck(),
+            lookup: {
+              looking: installCheck.checks[installing.id] === 'looking',
+              checkAgain: () => installCheck.look(installing.id),
+            },
           }}
         />
       )}

@@ -5,10 +5,15 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { Button } from '../Button';
 import { EngineInstallHint } from '../engine-install/EngineInstallHint';
+import {
+  InstalledButNotFound,
+  LookingForEngine,
+} from '../engine-install/InstalledButNotFound';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
 import './EngineChoice.css';
 import './HomeSlotNarrow.css';
+import { type InstallCheckState, useWatchInstall } from './install-check';
 
 /** The two engines Station installs itself, through its own reviewed recipes. */
 export interface NativeInstallEngine {
@@ -42,31 +47,52 @@ interface InstallState {
   /**
    * Whose install this is. The Station operator may run it; anyone else is
    * told what to run on the computer. The host answers a viewer who is not the
-   * operator with no data, and that is the whole signal. Until it answers the
-   * card reads as the operator's, so a person who may install never sees the
-   * instruction flash by.
+   * operator with no data, and that is the whole signal. Until it answers (or
+   * when it cannot be asked) the card is neither: Install stays inert, so an
+   * unconfirmed person is never offered a start, and the command a viewer
+   * would copy does not flash by for an operator.
    */
-  access: 'operator' | 'viewer';
+  access: 'unknown' | 'operator' | 'viewer';
   /** An installer is running on the host now: the button reopens its view. */
   running: boolean;
+  /** The last installer exited 0: what Station found afterwards still stands. */
+  finishedWell: boolean;
 }
 
-function ScopedNativeCard(props: {
+function ScopedNativeCard({
+  scope,
+  installCheck,
+  ...props
+}: {
   engine: NativeEngine;
   scope: Scope;
   recipe: ACPEngineInstallRecipe | undefined;
   statusLoaded: boolean;
   hostName: string;
+  installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 }) {
-  const { query } = useEngineInstallTerminal(props.engine.id, props.scope);
-  const status = query.data?.terminal?.status;
+  const { query } = useEngineInstallTerminal(props.engine.id, scope);
+  const terminal = query.data?.terminal;
+  const status = terminal?.status;
+  // Home watches the install, so a finish is looked for once whether or not
+  // the dialog that shows it is still open.
+  useWatchInstall(
+    { loaded: query.isSuccess && query.data !== null, terminal },
+    () => installCheck.look(props.engine.id),
+  );
   return (
     <NativeCard
       {...props}
+      installCheck={installCheck}
       state={{
-        access: query.isSuccess && query.data === null ? 'viewer' : 'operator',
+        access: !query.isSuccess
+          ? 'unknown'
+          : query.data === null
+            ? 'viewer'
+            : 'operator',
         running: status === 'running' || status === 'starting',
+        finishedWell: status === 'exited' && terminal?.exitCode === 0,
       }}
     />
   );
@@ -78,6 +104,7 @@ function NativeCard({
   recipe,
   statusLoaded,
   hostName,
+  installCheck,
   onInstall,
 }: {
   engine: NativeEngine;
@@ -85,6 +112,7 @@ function NativeCard({
   recipe: ACPEngineInstallRecipe | undefined;
   statusLoaded: boolean;
   hostName: string;
+  installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 }) {
   const devicePresentation = useDevicePresentation();
@@ -97,6 +125,12 @@ function NativeCard({
   // always reachable, whatever the status says meanwhile.
   const offered = Boolean(recipe) || state.running;
   const unavailable = statusLoaded && !offered;
+  // What the look after a good install found counts only while that install is
+  // the last one: a newer attempt, running or failed, is what the card is about.
+  const check =
+    state.finishedWell && !state.running
+      ? installCheck.checks[engine.id]
+      : undefined;
   return (
     <li
       className="engine-choice__card"
@@ -112,12 +146,16 @@ function NativeCard({
         </h2>
       </div>
       <p className="engine-choice__blurb">{engine.blurb}</p>
-      <p className="engine-choice__line">
-        <DownloadGlyph aria-hidden="true" />
-        <span>
-          {viewer ? engine.viewerLine(hostName) : engine.operatorLine}
-        </span>
-      </p>
+      {/* Where the hint shows, it names the computer and what the install
+          needs, so this line would say both a second time. */}
+      {viewer && recipe ? null : (
+        <p className="engine-choice__line">
+          <DownloadGlyph aria-hidden="true" />
+          <span>
+            {viewer ? engine.viewerLine(hostName) : engine.operatorLine}
+          </span>
+        </p>
+      )}
       {viewer && recipe ? (
         <EngineInstallHint
           name={engine.name}
@@ -128,11 +166,24 @@ function NativeCard({
         <p className="engine-choice__line">
           Station can’t offer this install on {hostName} right now.
         </p>
+      ) : check === 'looking' ? (
+        <LookingForEngine
+          engineName={engine.name}
+          hostName={hostName}
+          className="engine-choice__line"
+        />
+      ) : check === 'not-found' ? (
+        <InstalledButNotFound
+          engineName={engine.name}
+          hostName={hostName}
+          docsUrl={recipe?.docsUrl}
+          onCheckAgain={() => installCheck.look(engine.id)}
+        />
       ) : (
         <div className="engine-choice__action">
           <Button
             variant={engine.id === 'claude' ? 'primary' : 'secondary'}
-            disabled={!offered}
+            disabled={!offered || state.access === 'unknown'}
             aria-describedby={unavailable ? noInstallId : undefined}
             onClick={() => onInstall({ id: engine.id, name: engine.name })}
           >
@@ -159,10 +210,12 @@ function NativeCard({
  */
 export function EngineChoice({
   hostName,
+  installCheck,
   onInstall,
   onConnectProvider,
 }: {
   hostName: string;
+  installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
   onConnectProvider: () => void;
 }) {
@@ -178,9 +231,9 @@ export function EngineChoice({
         Pick what will do the work
       </h1>
       <p className="engine-choice__lede">
-        Station runs coding engines for you. None are on{' '}
-        <span className="engine-choice__host">{hostName}</span> yet, so choose
-        one to start.
+        Station runs coding engines for you, and none are on{' '}
+        <span className="engine-choice__host">{hostName}</span> yet. Choose one
+        to start, and add others whenever you like.
       </p>
       <ul className="engine-choice__cards">
         {NATIVE_ENGINES.map((engine) => {
@@ -191,6 +244,7 @@ export function EngineChoice({
             )?.install,
             statusLoaded: status.isSuccess,
             hostName,
+            installCheck,
             onInstall,
           };
           return scope ? (
@@ -198,7 +252,7 @@ export function EngineChoice({
           ) : (
             <NativeCard
               key={engine.id}
-              state={{ access: 'operator', running: false }}
+              state={{ access: 'unknown', running: false, finishedWell: false }}
               {...props}
             />
           );

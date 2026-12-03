@@ -37,25 +37,29 @@ function CloseWhenRefused({
  * shared phone sheet on a phone) rather than a trip to the engine's page. It is
  * the engine page's installer, not a copy: the same operator-only routes, the
  * same words, the same terminal. It loads on first use, because the terminal
- * behind it is far larger than the Home it opens from.
+ * behind it is far larger than the Home it opens from. Closing it does not stop
+ * an install; Home goes on watching it.
  */
 export function HomeInstallDialog({
   engine,
   hostName,
   onClose,
-  onFinished,
+  lookup,
 }: {
   engine: { id: string; name: string };
   hostName: string;
   onClose: () => void;
-  /** The installer exited 0: Station should look for the program again. */
-  onFinished: () => void;
+  /**
+   * Home looks for the program when an installer exits 0, whether this dialog
+   * is open or not, and tells the dialog how that look is going.
+   */
+  lookup: { looking: boolean; checkAgain: () => void };
 }) {
   const scope = useHostRequestAuthorityScope();
   return (
     <Dialog
       title={`Install ${engine.name}`}
-      subtitle={`Runs the official install command on ${hostName}.`}
+      subtitle={`Installs on ${hostName}. You sign in once it’s done.`}
       closeLabel={`Close install ${engine.name}`}
       onClose={onClose}
       size="lg"
@@ -70,7 +74,7 @@ export function HomeInstallDialog({
         id={engine.id}
         inDialog
         onChooseAnother={onClose}
-        onFinished={onFinished}
+        lookup={lookup}
       />
     </Dialog>
   );
