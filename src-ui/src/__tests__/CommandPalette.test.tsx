@@ -509,12 +509,62 @@ describe('CommandPalette', () => {
     afterEach(() => deviceSettingsStore.set('developerToolsEnabled', false));
 
     test('is offered once the operator read answered, with Developer tools on', async () => {
-      pluginVisibilityMock = { data: { principals: [] }, isError: false };
+      pluginVisibilityMock = {
+        data: { principals: [] },
+        isSuccess: true,
+        isError: false,
+      };
       await searchHosts();
       expect(
         screen.getByRole('option', { name: /Settings: Device hosts/i }),
       ).toBeTruthy();
     });
+
+    // What the query reports when a refresh fails after an earlier success: it
+    // keeps that success's data and reports the failure beside it.
+    const STALE_DATA = { principals: [] };
+    test.each([
+      [
+        'refused (403) after it had answered',
+        {
+          data: STALE_DATA,
+          isSuccess: false,
+          isError: true,
+          error: new Error('forbidden'),
+        },
+      ],
+      [
+        'failed (500) after it had answered',
+        {
+          data: STALE_DATA,
+          isSuccess: false,
+          isError: true,
+          error: new Error('Server error'),
+        },
+      ],
+    ])(
+      'stops being offered when the operator read is %s',
+      async (_label, answer) => {
+        pluginVisibilityMock = {
+          data: STALE_DATA,
+          isSuccess: true,
+          isError: false,
+        };
+        await searchHosts();
+        expect(
+          screen.getByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeTruthy();
+
+        pluginVisibilityMock = answer;
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'devic' },
+        });
+        await screen.findByRole('option', { name: /Settings: Device setup/i });
+        expect(
+          screen.queryByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeNull();
+      },
+    );
 
     test.each([
       [

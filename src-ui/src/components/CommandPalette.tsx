@@ -285,12 +285,14 @@ export function CommandPalette() {
   const { developerToolsEnabled } = useDeviceSettings();
   // The operator read, asked only while the palette is open with Developer
   // tools on: it decides whether Device hosts is offered, and no other entry
-  // needs it. The query is shared with Settings, so it is one request. Only an
-  // answer is proof: a refusal or a failure leaves the entry out.
+  // needs it. The query is shared with Settings, so it is one request. Only a
+  // successful answer is proof: a refusal or a failure leaves the entry out,
+  // including one that follows an earlier success (the query keeps that
+  // success's `data`, so `data` alone would keep offering the entry).
   const operatorRead = usePluginVisibilityQuery({
     enabled: open && developerToolsEnabled,
   });
-  const isOperator = operatorRead.data !== undefined;
+  const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
       settingsCatalog?.settingsPaletteCommands({

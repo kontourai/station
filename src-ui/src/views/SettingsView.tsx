@@ -379,8 +379,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // collaborator a jump to a section the server will refuse to populate.
   // `isOperator` false until the directory resolves is the fail-closed
   // direction, and matches the section, which renders nothing until then.
+  // Only a SUCCESSFUL read is proof: after a refresh fails (a refusal or a
+  // server error) the query keeps the data of the last success, so `data`
+  // alone would go on showing what the server has just stopped vouching for.
   const pluginVisibilityDirectory = usePluginVisibilityQuery();
-  const isOperator = pluginVisibilityDirectory.data !== undefined;
+  const isOperator = pluginVisibilityDirectory.isSuccess;
   // What the PAGE may select is not the same question as `isOperator`: it
   // mirrors what `PluginVisibilitySection` itself renders. The section draws
   // nothing while pending and nothing on the server's refusal, but on any

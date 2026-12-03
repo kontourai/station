@@ -143,38 +143,52 @@ vi.mock('@kontourai/station-sdk', async () => {
     // the route's answer to a non-operator, which is how the real query reports
     // one (no data, a forbidden error, settled).
     usePluginVisibilityQuery: () =>
-      pluginVisibilityRefused
+      pluginVisibilityStale
         ? {
-            data: undefined,
-            error: new Error('forbidden'),
+            // What the real query reports when a refresh fails after an
+            // earlier success: the last success's data stays, and the failure
+            // sits beside it. `isSuccess` is what says it no longer answers.
+            data: { principals: [] },
+            error: pluginVisibilityStale.error,
+            isSuccess: false,
             isError: true,
             isLoading: false,
             isPending: false,
+            refetch: vi.fn(),
           }
-        : pluginVisibilityFailed
+        : pluginVisibilityRefused
           ? {
-              // A settled failure that is NOT a refusal: what an operator sees
-              // when the one request (the query does not retry) hits a 5xx.
               data: undefined,
-              error: new Error('network down'),
+              error: new Error('forbidden'),
               isError: true,
               isLoading: false,
               isPending: false,
-              refetch: vi.fn(),
             }
-          : {
-              data: {
-                principals: [
-                  {
-                    id: 'human:device:paired',
-                    display: 'Paired device',
-                    revoked: false,
-                    plugins: [],
-                    operator: false,
-                  },
-                ],
+          : pluginVisibilityFailed
+            ? {
+                // A settled failure that is NOT a refusal: what an operator sees
+                // when the one request (the query does not retry) hits a 5xx.
+                data: undefined,
+                error: new Error('network down'),
+                isError: true,
+                isLoading: false,
+                isPending: false,
+                refetch: vi.fn(),
+              }
+            : {
+                isSuccess: true,
+                data: {
+                  principals: [
+                    {
+                      id: 'human:device:paired',
+                      display: 'Paired device',
+                      revoked: false,
+                      plugins: [],
+                      operator: false,
+                    },
+                  ],
+                },
               },
-            },
     usePluginsQuery: () => ({ data: [] }),
     useSetPluginVisibilityMutation: () => ({ mutate: vi.fn(), isError: false }),
     // Discriminates on the refusal, not on "any error": a failure that is not
@@ -558,6 +572,7 @@ let isMobile = false;
 let isDesktop = false;
 let pluginVisibilityRefused = false;
 let pluginVisibilityFailed = false;
+let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
@@ -668,6 +683,7 @@ describe('settings catalog completeness', () => {
     isDesktop = false;
     pluginVisibilityRefused = false;
     pluginVisibilityFailed = false;
+    pluginVisibilityStale = null;
     updateConfig.mockReset();
     systemStatusRead.mockClear();
     exerciseModelSelection = false;
@@ -1845,6 +1861,27 @@ describe('settings catalog completeness', () => {
       pluginVisibilityFailed = true;
       expect(await mountedHosts()).toBeNull();
     });
+
+    // The same read, answered once and then refreshed into a failure in the
+    // same session: the query keeps the earlier data, so the mount has to ask
+    // whether the read succeeded, not whether it has data.
+    test.each([
+      ['refused (403)', 'forbidden'],
+      ['failed (500)', 'Server error'],
+    ])(
+      'stops being mounted when a refresh of an answered operator read is %s',
+      async (_label, message) => {
+        developerToolsEnabled = true;
+        window.history.replaceState({}, '', '/settings?view=device-hosts');
+        const { container, applyServerSnapshot } = await renderSettings();
+        await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+
+        pluginVisibilityStale = { error: new Error(message) };
+        await applyServerSnapshot();
+
+        await waitFor(() => expect(hostsSection(container)).toBeNull());
+      },
+    );
   });
 
   test('the device setup link scrolls to the row with Open device setup', async () => {
