@@ -2,469 +2,100 @@
   "revision": "a5be32c6850ee77205ae7a2e9f1e1baf11148119",
 
   "notes": [
-    {
-      "path": "CONTEXT-MAP.md",
-      "note": "Changed source: docs/glossary.md (Engines list group entries). Searched the map for engine, group, Off, Disabled and Not allowed: it lists contexts (Agent Runtime owns engines) and names no Engines list group or readiness word, so nothing to change.",
-      "inputs": ["CONTEXT-MAP.md", "docs/glossary.md"]
-    },
+    {"path":"CONTEXT-MAP.md","note":"Changed source: docs/glossary.md (Engines list group entries). Searched the map for engine, group, Off, Disabled and Not allowed: it lists contexts (Agent Runtime owns engines) and names no Engines list group or readiness word, so nothing to change.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
 
-    {
-      "path": "CONTEXT.md",
-      "note": "Changed source: docs/glossary.md. Searched for Off, Disabled, Not allowed and group: the only hit is the unrelated Panel definition; it carries no engine readiness or Engines list group wording, so nothing to change.",
-      "inputs": ["CONTEXT.md", "docs/glossary.md"]
-    },
+    {"path":"CONTEXT.md","note":"Changed source: docs/glossary.md. Searched for Off, Disabled, Not allowed and group: the only hit is the unrelated Panel definition; it carries no engine readiness or Engines list group wording, so nothing to change.","inputs":["CONTEXT.md","docs/glossary.md"]},
 
-    {
-      "path": "docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md",
-      "note": "Changed source: docs/reference/session-api.md, whose only edit here is the UI name Connect through becoming Runs through in a code comment cross-reference. The ADR makes no claim about the UI name of the proxy route or about which credential launches an engine; nothing to change.",
-      "inputs": [
-        "docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md",
-        "docs/reference/session-api.md"
-      ]
-    },
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Changed source: docs/reference/session-api.md, whose only edit here is the UI name Connect through becoming Runs through in a code comment cross-reference. The ADR makes no claim about the UI name of the proxy route or about which credential launches an engine; nothing to change.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
 
-    {
-      "path": "docs/architecture/abstraction-review.md",
-      "note": "Changed source: docs/reference/config.md, edited only to name the UI control Runs through. The page's abstraction review does not cite the control name or the proxyConnectionId setting; nothing to change.",
-      "inputs": [
-        "docs/architecture/abstraction-review.md",
-        "docs/reference/config.md"
-      ]
-    },
+    {"path":"docs/architecture/abstraction-review.md","note":"Changed source: docs/reference/config.md, edited only to name the UI control Runs through. The page's abstraction review does not cite the control name or the proxyConnectionId setting; nothing to change.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
 
-    {
-      "path": "docs/architecture/module-map.md",
-      "note": "Changed sources: connection-service.ts (one detail string), AppViewContent.tsx, routing.ts. Read the module-map sections on engine connections, the ACP sign-in panel (autoCheck, Check again) and the Customize routes: the dead /customize/engines/<id>/<tab> addresses and the split-pane Engines list are not described there. The statement that an off engine's sign-in panel checks only on Check again still holds (the page now also offers a failing ACP engine Retry check, which re-reads the sign-in options, and keeps an off engine to Check again). The account-usage route now answers an off engine without asking the provider; the map does not describe that route, so nothing to change.",
-      "inputs": [
-        "docs/architecture/module-map.md",
-        "src-server/services/connections/connection-service.ts",
-        "src-ui/src/app-shell/AppViewContent.tsx",
-        "src-ui/src/app-shell/routing.ts"
-      ]
-    },
+    {"path":"docs/architecture/module-map.md","note":"Changed sources: connection-service.ts (one detail string), AppViewContent.tsx, routing.ts. Read the module-map sections on engine connections, the ACP sign-in panel (autoCheck, Check again) and the Customize routes: the dead /customize/engines/<id>/<tab> addresses and the split-pane Engines list are not described there. The statement that an off engine's sign-in panel checks only on Check again still holds (the page now also offers a failing ACP engine Retry check, which re-reads the sign-in options, and keeps an off engine to Check again). The account-usage route now answers an off engine without asking the provider; the map does not describe that route, so nothing to change.","inputs":["docs/architecture/module-map.md","src-server/services/connections/connection-service.ts","src-ui/src/app-shell/AppViewContent.tsx","src-ui/src/app-shell/routing.ts"]},
 
-    {
-      "path": "docs/design/chat-composer.md",
-      "note": "Changed source: src-ui/src/utils/execution.ts (prerequisiteStatusLabel now maps error to Check failed). Searched the page for prerequisite chips, Check failed, Not found and Check required: it names none of the engine page's prerequisite chip labels, so nothing to change.",
-      "inputs": [
-        "docs/design/chat-composer.md",
-        "src-ui/src/utils/execution.ts"
-      ]
-    },
+    {"path":"docs/design/chat-composer.md","note":"Changed source: src-ui/src/utils/execution.ts (prerequisiteStatusLabel now maps error to Check failed). Searched the page for prerequisite chips, Check failed, Not found and Check required: it names none of the engine page's prerequisite chip labels, so nothing to change.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/execution.ts"]},
 
-    {
-      "path": "docs/design/connections-onboarding.md",
-      "note": "Edited: Turned off (Disabled) and Not allowed are Off, and Runs through in the proxy section; the sign-in reasons in app-home.ts now say Runs through. Re-read the readiness-state table, the Engines list group paragraph and the proxy section against engine-rows.ts, providerCatalog.tsx (the failed-check reason is now what the check recorded) and found-engines.ts (an all-off Home says to turn one on): they agree. The Models split pane sentence at the add-flow note describes providers and is unchanged. The deleted EngineProxySettings.tsx is dropped from the cited sources; its Connect through control is now EngineRunsThrough.tsx, which is added.",
-      "inputs": [
-        "docs/design/connections-onboarding.md",
-        "src-server/routes/connections/app-home.ts",
-        "src-ui/src/components/home/FoundEngines.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/EngineProxySettings.tsx",
-        "src-ui/src/views/connections-hub/connection-sections.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx",
-        "src-ui/src/views/provider-settings/providerCatalog.tsx",
-        "src-ui/src/views/engines/EngineRunsThrough.tsx"
-      ]
-    },
+    {"path":"docs/design/connections-onboarding.md","note":"Edited: Turned off (Disabled) and Not allowed are Off, and Runs through in the proxy section; the sign-in reasons in app-home.ts now say Runs through. Re-read the readiness-state table, the Engines list group paragraph and the proxy section against engine-rows.ts, providerCatalog.tsx (the failed-check reason is now what the check recorded) and found-engines.ts (an all-off Home says to turn one on): they agree. The Models split pane sentence at the add-flow note describes providers and is unchanged. The deleted EngineProxySettings.tsx is dropped from the cited sources; its Connect through control is now EngineRunsThrough.tsx, which is added.","inputs":["docs/design/connections-onboarding.md","src-server/routes/connections/app-home.ts","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/EngineProxySettings.tsx","src-ui/src/views/connections-hub/connection-sections.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx","src-ui/src/views/engines/EngineRunsThrough.tsx"]},
 
-    {
-      "path": "docs/design/developer-surface.md",
-      "note": "Changed source: routing.ts (dead engine tab routes removed). Searched the page for engine routes, Customize, tabs: it describes the developer surface only; nothing to change.",
-      "inputs": [
-        "docs/design/developer-surface.md",
-        "src-ui/src/app-shell/routing.ts"
-      ]
-    },
+    {"path":"docs/design/developer-surface.md","note":"Changed source: routing.ts (dead engine tab routes removed). Searched the page for engine routes, Customize, tabs: it describes the developer surface only; nothing to change.","inputs":["docs/design/developer-surface.md","src-ui/src/app-shell/routing.ts"]},
 
-    {
-      "path": "docs/design/modality-ladder.md",
-      "note": "Edited: the Engine add row now says the flow is a narrow page under the grouped Engines list, since the Engines collection is no longer a split pane. Checked the rung definitions against SplitPaneLayout users (providers, skills): unchanged.",
-      "inputs": [
-        "docs/design/modality-ladder.md",
-        "src-ui/src/app-shell/routing.ts"
-      ]
-    },
+    {"path":"docs/design/modality-ladder.md","note":"Edited: the Engine add row now says the flow is a narrow page under the grouped Engines list, since the Engines collection is no longer a split pane. Checked the rung definitions against SplitPaneLayout users (providers, skills): unchanged.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
 
-    {
-      "path": "docs/design/pane-or-shell.md",
-      "note": "Changed source: routing.ts. Searched for Engines, engine route and split pane: the page decides pane versus shell for new surfaces and makes no claim about the Engines list; nothing to change.",
-      "inputs": [
-        "docs/design/pane-or-shell.md",
-        "src-ui/src/app-shell/routing.ts"
-      ]
-    },
+    {"path":"docs/design/pane-or-shell.md","note":"Changed source: routing.ts. Searched for Engines, engine route and split pane: the page decides pane versus shell for new surfaces and makes no claim about the Engines list; nothing to change.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/routing.ts"]},
 
-    {
-      "path": "docs/design/settings-architecture.md",
-      "note": "Changed source: docs/reference/config.md (UI name Runs through). Searched for agentConnections, proxyConnectionId and Connect through (no hit) and read the providerAllowanceReceipts paragraph: the receipt is still accepted per account on the engine account page, and the page does not say an off engine is asked, so nothing contradicts the new rule that an off engine is not asked regardless of the receipt.",
-      "inputs": [
-        "docs/design/settings-architecture.md",
-        "docs/reference/config.md"
-      ]
-    },
+    {"path":"docs/design/settings-architecture.md","note":"Changed source: docs/reference/config.md (UI name Runs through). Searched for agentConnections, proxyConnectionId and Connect through (no hit) and read the providerAllowanceReceipts paragraph: the receipt is still accepted per account on the engine account page, and the page does not say an off engine is asked, so nothing contradicts the new rule that an off engine is not asked regardless of the receipt.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
 
-    {
-      "path": "docs/design/shell-ownership-and-boards.md",
-      "note": "Changed source: Header.tsx (breadcrumb leaf for Add engine and the engine back link). Searched the page for breadcrumb, eyebrow, header leaf: its header text covers the Layout picker, project breadcrumb and account controls, not Customize leaves; nothing to change.",
-      "inputs": [
-        "docs/design/shell-ownership-and-boards.md",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Changed source: Header.tsx (breadcrumb leaf for Add engine and the engine back link). Searched the page for breadcrumb, eyebrow, header leaf: its header text covers the Layout picker, project breadcrumb and account controls, not Customize leaves; nothing to change.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/design/shell-skeletons.md",
-      "note": "Edited: AgentConnectionView is no longer a SplitPaneLayout instance and the Engines collection is a grouped list page; the Add engine flow section now says so. Changed sources page-frame-registry.ts and CustomizeLanding.tsx: re-read the eyebrow and PageFrame sections, whose Customize > Providers example is unchanged.",
-      "inputs": [
-        "docs/design/shell-skeletons.md",
-        "src-ui/src/app-shell/page-frame-registry.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx"
-      ]
-    },
+    {"path":"docs/design/shell-skeletons.md","note":"Edited: AgentConnectionView is no longer a SplitPaneLayout instance and the Engines collection is a grouped list page; the Add engine flow section now says so. Changed sources page-frame-registry.ts and CustomizeLanding.tsx: re-read the eyebrow and PageFrame sections, whose Customize > Providers example is unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/app-shell/page-frame-registry.ts","src-ui/src/views/customize/CustomizeLanding.tsx"]},
 
-    {
-      "path": "docs/guides/agent-configuration.md",
-      "note": "Changed sources: app-home.ts (sign-in reasons say Runs through), routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. Searched for the engine page, Connect through, Runs through, Retry check, Disabled: the guide describes agent configuration and names none of them; nothing to change.",
-      "inputs": [
-        "docs/guides/agent-configuration.md",
-        "src-server/routes/connections/app-home.ts",
-        "src-ui/src/app-shell/routing.ts",
-        "src-ui/src/views/connections-hub/connection-sections.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx",
-        "src-ui/src/views/provider-settings/providerCatalog.tsx"
-      ]
-    },
+    {"path":"docs/guides/agent-configuration.md","note":"Changed sources: app-home.ts (sign-in reasons say Runs through), routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. Searched for the engine page, Connect through, Runs through, Retry check, Disabled: the guide describes agent configuration and names none of them; nothing to change.","inputs":["docs/guides/agent-configuration.md","src-server/routes/connections/app-home.ts","src-ui/src/app-shell/routing.ts","src-ui/src/views/connections-hub/connection-sections.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
 
-    {
-      "path": "docs/guides/code-hygiene.md",
-      "note": "Changed source: control-recipes.css (the Runs through label recipe removed). The page names the recipes file only as an example of shared recipes; no rule depends on the removed selector.",
-      "inputs": [
-        "docs/guides/code-hygiene.md",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    },
+    {"path":"docs/guides/code-hygiene.md","note":"Changed source: control-recipes.css (the Runs through label recipe removed). The page names the recipes file only as an example of shared recipes; no rule depends on the removed selector.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
 
-    {
-      "path": "docs/guides/connections.md",
-      "note": "Edited: the engine page's status words (the Choose, Connect, Ready steps are gone), the Runs through wording, the proxy-key phrase in the relayed login paragraph, and a paragraph that an engine that is off is not asked for its allowance even after opt-in. Re-read the readiness, Engines list, Off, Not allowed, Retry check, Check connection and Needs attention paragraphs against engine-rows.ts, EnginesPage.tsx, AgentConnectionView.tsx and EngineSignInPanel.tsx: they match.",
-      "inputs": [
-        "docs/guides/connections.md",
-        "src-server/routes/connections/app-home.ts",
-        "src-ui/src/__tests__/EngineAccountOverview.test.tsx",
-        "src-ui/src/app-shell/routing.ts",
-        "src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/CustomizeSectionFrame.tsx",
-        "src-ui/src/views/EngineAccountOverview.tsx",
-        "src-ui/src/views/connections-hub/connection-sections.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx",
-        "src-ui/src/views/provider-settings/providerCatalog.tsx"
-      ]
-    },
+    {"path":"docs/guides/connections.md","note":"Edited: the engine page's status words (the Choose, Connect, Ready steps are gone), the Runs through wording, the proxy-key phrase in the relayed login paragraph, and a paragraph that an engine that is off is not asked for its allowance even after opt-in. Re-read the readiness, Engines list, Off, Not allowed, Retry check, Check connection and Needs attention paragraphs against engine-rows.ts, EnginesPage.tsx, AgentConnectionView.tsx and EngineSignInPanel.tsx: they match.","inputs":["docs/guides/connections.md","src-server/routes/connections/app-home.ts","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/app-shell/routing.ts","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/components/header/Header.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/CustomizeSectionFrame.tsx","src-ui/src/views/EngineAccountOverview.tsx","src-ui/src/views/connections-hub/connection-sections.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
 
-    {
-      "path": "docs/guides/e2e-coverage-matrix.md",
-      "note": "Changed sources: connection-service.ts, tests/connect-reconnect-banner.spec.ts (button to link). The matrix row for the reconnect banner names the journey, not the control role; the product browser specs that still target the removed split-pane list are a recorded follow-up. Nothing to change in the matrix.",
-      "inputs": [
-        "docs/guides/e2e-coverage-matrix.md",
-        "src-server/services/connections/connection-service.ts",
-        "tests/connect-reconnect-banner.spec.ts"
-      ]
-    },
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Changed sources: connection-service.ts, tests/connect-reconnect-banner.spec.ts (button to link). The matrix row for the reconnect banner names the journey, not the control role; the product browser specs that still target the removed split-pane list are a recorded follow-up. Nothing to change in the matrix.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts","tests/connect-reconnect-banner.spec.ts"]},
 
-    {
-      "path": "docs/guides/knowledge.md",
-      "note": "Changed source: Header.tsx. The guide's Knowledge routes and header notes are unaffected by the Engines breadcrumb leaves; searched for breadcrumb and Customize leaves: no hit.",
-      "inputs": [
-        "docs/guides/knowledge.md",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/guides/knowledge.md","note":"Changed source: Header.tsx. The guide's Knowledge routes and header notes are unaffected by the Engines breadcrumb leaves; searched for breadcrumb and Customize leaves: no hit.","inputs":["docs/guides/knowledge.md","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/guides/machine-relationships.md",
-      "note": "Changed source: docs/guides/connections.md. Searched this page for the relayed-login paragraph, Connect through, Runs through and proxy key: it makes no such claim; nothing to change.",
-      "inputs": [
-        "docs/guides/machine-relationships.md",
-        "docs/guides/connections.md"
-      ]
-    },
+    {"path":"docs/guides/machine-relationships.md","note":"Changed source: docs/guides/connections.md. Searched this page for the relayed-login paragraph, Connect through, Runs through and proxy key: it makes no such claim; nothing to change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
 
-    {
-      "path": "docs/guides/self-configuring-agent.md",
-      "note": "Changed sources: app-home.ts, routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. The page covers the agent configuring itself through Station Control and names none of the engine page controls, Connect through or the Engines list groups; nothing to change.",
-      "inputs": [
-        "docs/guides/self-configuring-agent.md",
-        "src-server/routes/connections/app-home.ts",
-        "src-ui/src/app-shell/routing.ts",
-        "src-ui/src/views/connections-hub/connection-sections.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx",
-        "src-ui/src/views/provider-settings/providerCatalog.tsx"
-      ]
-    },
+    {"path":"docs/guides/self-configuring-agent.md","note":"Changed sources: app-home.ts, routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. The page covers the agent configuring itself through Station Control and names none of the engine page controls, Connect through or the Engines list groups; nothing to change.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/connections/app-home.ts","src-ui/src/app-shell/routing.ts","src-ui/src/views/connections-hub/connection-sections.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
 
-    {
-      "path": "docs/guides/starter-work.md",
-      "note": "Changed sources: routing.ts, Header.tsx, FoundEngines.tsx. Read the starter-work steps that open Customize > Engines: the route /customize/engines still opens the list and the page is reached the same way; the Home found-engines line change (Turn one on when every engine is off) is not described here.",
-      "inputs": [
-        "docs/guides/starter-work.md",
-        "src-ui/src/app-shell/routing.ts",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/components/home/FoundEngines.tsx"
-      ]
-    },
+    {"path":"docs/guides/starter-work.md","note":"Changed sources: routing.ts, Header.tsx, FoundEngines.tsx. Read the starter-work steps that open Customize > Engines: the route /customize/engines still opens the list and the page is reached the same way; the Home found-engines line change (Turn one on when every engine is off) is not described here.","inputs":["docs/guides/starter-work.md","src-ui/src/app-shell/routing.ts","src-ui/src/components/header/Header.tsx","src-ui/src/components/home/FoundEngines.tsx"]},
 
-    {
-      "path": "docs/guides/testing.md",
-      "note": "Changed sources: proof-repo-guardrails.mjs and its fail-closed test. Read the guardrail section: it names the gate and its negative controls generally; the new EnginesPage raw-fetch check and the retargeted AgentConnectionView control follow the existing pattern, so no wording changes.",
-      "inputs": [
-        "docs/guides/testing.md",
-        "scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts",
-        "scripts/proof-repo-guardrails.mjs"
-      ]
-    },
+    {"path":"docs/guides/testing.md","note":"Changed sources: proof-repo-guardrails.mjs and its fail-closed test. Read the guardrail section: it names the gate and its negative controls generally; the new EnginesPage raw-fetch check and the retargeted AgentConnectionView control follow the existing pattern, so no wording changes.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]},
 
-    {
-      "path": "docs/learn/walkthroughs.md",
-      "note": "Changed sources: Header.tsx, AgentConnectionView.tsx, CustomizeSectionFrame.tsx. The Connections walkthrough points at the historical connections-models capture and the Customize > Engines route; both remain valid targets and the capture is already labelled historical.",
-      "inputs": [
-        "docs/learn/walkthroughs.md",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/CustomizeSectionFrame.tsx"
-      ]
-    },
+    {"path":"docs/learn/walkthroughs.md","note":"Changed sources: Header.tsx, AgentConnectionView.tsx, CustomizeSectionFrame.tsx. The Connections walkthrough points at the historical connections-models capture and the Customize > Engines route; both remain valid targets and the capture is already labelled historical.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/header/Header.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/CustomizeSectionFrame.tsx"]},
 
-    {
-      "path": "docs/patterns/frontend.md",
-      "note": "Changed source: control-recipes.css. The page cites the recipes file for shared control recipes; the removed Runs through label selector is not cited.",
-      "inputs": [
-        "docs/patterns/frontend.md",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    },
+    {"path":"docs/patterns/frontend.md","note":"Changed source: control-recipes.css. The page cites the recipes file for shared control recipes; the removed Runs through label selector is not cited.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
 
-    {
-      "path": "docs/plans/whole-app-ux-campaign.md",
-      "note": "Changed source: routing.ts. The campaign row UX-03 Connections names the Engines area, not the tab routes removed here; nothing to change.",
-      "inputs": [
-        "docs/plans/whole-app-ux-campaign.md",
-        "src-ui/src/app-shell/routing.ts"
-      ]
-    },
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Changed source: routing.ts. The campaign row UX-03 Connections names the Engines area, not the tab routes removed here; nothing to change.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/routing.ts"]},
 
-    {
-      "path": "docs/reference/agent-smoke-confidence.md",
-      "note": "Changed sources: connection-service.ts, Header.tsx, AgentConnectionView.tsx, CustomizeSectionFrame.tsx. The page records smoke confidence per engine; the Check connection action and its one-short-message billing note are unchanged (the button is now hidden for an engine that is off, which the page does not claim otherwise).",
-      "inputs": [
-        "docs/reference/agent-smoke-confidence.md",
-        "src-server/services/connections/connection-service.ts",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/CustomizeSectionFrame.tsx"
-      ]
-    },
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Changed sources: connection-service.ts, Header.tsx, AgentConnectionView.tsx, CustomizeSectionFrame.tsx. The page records smoke confidence per engine; the Check connection action and its one-short-message billing note are unchanged (the button is now hidden for an engine that is off, which the page does not claim otherwise).","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts","src-ui/src/components/header/Header.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/CustomizeSectionFrame.tsx"]},
 
-    {
-      "path": "docs/reference/api.md",
-      "note": "Edited: the account-usage route now answers status unknown with the engine-off reason for a connection that is turned off, without touching the provider endpoint or the stored credential, and credential-usage follows. Read the surrounding allowance routes and the provider-honesty receipt paragraph: they agree. Changed source connection-service.ts (one detail string) matches the new reason text.",
-      "inputs": [
-        "docs/reference/api.md",
-        "src-server/services/connections/connection-service.ts"
-      ]
-    },
+    {"path":"docs/reference/api.md","note":"Edited: the account-usage route now answers status unknown with the engine-off reason for a connection that is turned off, without touching the provider endpoint or the stored credential, and credential-usage follows. Read the surrounding allowance routes and the provider-honesty receipt paragraph: they agree. Changed source connection-service.ts (one detail string) matches the new reason text.","inputs":["docs/reference/api.md","src-server/services/connections/connection-service.ts"]},
 
-    {
-      "path": "docs/reference/config.md",
-      "note": "Edited: the UI exposes proxyConnectionId as Runs through. Checked agentConnections.<engine>.config.proxyConnectionId against EngineRunsThrough.tsx: the key and its behaviour are unchanged.",
-      "inputs": ["docs/reference/config.md"]
-    },
+    {"path":"docs/reference/config.md","note":"Edited: the UI exposes proxyConnectionId as Runs through. Checked agentConnections.<engine>.config.proxyConnectionId against EngineRunsThrough.tsx: the key and its behaviour are unchanged.","inputs":["docs/reference/config.md"]},
 
-    {
-      "path": "docs/reference/contracts.md",
-      "note": "Changed sources: EngineCapabilitySummary.tsx and execution.ts. Searched for deriveFeatures, prerequisiteStatusLabel and the capability matrix: the contracts page documents the matrix package, not the UI helper labels; nothing to change.",
-      "inputs": [
-        "docs/reference/contracts.md",
-        "src-ui/src/components/acp-connections/EngineCapabilitySummary.tsx",
-        "src-ui/src/utils/execution.ts"
-      ]
-    },
+    {"path":"docs/reference/contracts.md","note":"Changed sources: EngineCapabilitySummary.tsx and execution.ts. Searched for deriveFeatures, prerequisiteStatusLabel and the capability matrix: the contracts page documents the matrix package, not the UI helper labels; nothing to change.","inputs":["docs/reference/contracts.md","src-ui/src/components/acp-connections/EngineCapabilitySummary.tsx","src-ui/src/utils/execution.ts"]},
 
-    {
-      "path": "docs/reference/project-task-room-collaboration-acceptance.md",
-      "note": "Changed source: Header.tsx. The acceptance page covers project and task room headers; the Customize breadcrumb leaves changed here are not part of it.",
-      "inputs": [
-        "docs/reference/project-task-room-collaboration-acceptance.md",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Changed source: Header.tsx. The acceptance page covers project and task room headers; the Customize breadcrumb leaves changed here are not part of it.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/reference/sdk.md",
-      "note": "Changed source: execution.ts. Searched for prerequisite and engine status helpers: the SDK reference documents the package surface, not the app's chip labels; nothing to change.",
-      "inputs": ["docs/reference/sdk.md", "src-ui/src/utils/execution.ts"]
-    },
+    {"path":"docs/reference/sdk.md","note":"Changed source: execution.ts. Searched for prerequisite and engine status helpers: the SDK reference documents the package surface, not the app's chip labels; nothing to change.","inputs":["docs/reference/sdk.md","src-ui/src/utils/execution.ts"]},
 
-    {
-      "path": "docs/reference/session-api.md",
-      "note": "Edited: Connect through proxy key now reads Runs through proxy key in the launch-credential paragraph. Checked against launch-credential.ts and credential-expectation.ts, whose comments use the same name: the behaviour described is unchanged.",
-      "inputs": ["docs/reference/session-api.md"]
-    },
+    {"path":"docs/reference/session-api.md","note":"Edited: Connect through proxy key now reads Runs through proxy key in the launch-credential paragraph. Checked against launch-credential.ts and credential-expectation.ts, whose comments use the same name: the behaviour described is unchanged.","inputs":["docs/reference/session-api.md"]},
 
-    {
-      "path": "docs/reviews/workspace-map-20261015/README.md",
-      "note": "Changed source: Header.tsx. A dated review of the workspace map; its header observations predate and do not cover the Customize leaves. Left as a dated record.",
-      "inputs": [
-        "docs/reviews/workspace-map-20261015/README.md",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Changed source: Header.tsx. A dated review of the workspace map; its header observations predate and do not cover the Customize leaves. Left as a dated record.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/user/getting-started.md",
-      "note": "Edited: the sign-in reasons point to the engine's own account under Runs through, and Home says to turn one on when every engine found is off. Read the Home found-engines and engine sign-in paragraphs against found-engines.ts, FoundEngines.tsx and app-home.ts, and the Customize > Engines first-run steps against the grouped list: they match.",
-      "inputs": [
-        "docs/user/getting-started.md",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/components/home/FoundEngines.tsx",
-        "src-ui/src/utils/execution.ts"
-      ]
-    },
+    {"path":"docs/user/getting-started.md","note":"Edited: the sign-in reasons point to the engine's own account under Runs through, and Home says to turn one on when every engine found is off. Read the Home found-engines and engine sign-in paragraphs against found-engines.ts, FoundEngines.tsx and app-home.ts, and the Customize > Engines first-run steps against the grouped list: they match.","inputs":["docs/user/getting-started.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/utils/execution.ts"]},
 
-    {
-      "path": "examples/knowledge-library/README.md",
-      "note": "Changed source: Header.tsx. The example README routes readers to Knowledge in Customize; the Engines breadcrumb leaves do not affect it.",
-      "inputs": [
-        "examples/knowledge-library/README.md",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"examples/knowledge-library/README.md","note":"Changed source: Header.tsx. The example README routes readers to Knowledge in Customize; the Engines breadcrumb leaves do not affect it.","inputs":["examples/knowledge-library/README.md","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "examples/self-configuring-agent/README.md",
-      "note": "Changed sources: app-home.ts, routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. The example drives Station Control tools; it names no engine page control, group or route that changed.",
-      "inputs": [
-        "examples/self-configuring-agent/README.md",
-        "src-server/routes/connections/app-home.ts",
-        "src-ui/src/app-shell/routing.ts",
-        "src-ui/src/views/connections-hub/connection-sections.ts",
-        "src-ui/src/views/customize/CustomizeLanding.tsx",
-        "src-ui/src/views/provider-settings/providerCatalog.tsx"
-      ]
-    },
+    {"path":"examples/self-configuring-agent/README.md","note":"Changed sources: app-home.ts, routing.ts, connection-sections.ts, providerCatalog.tsx, CustomizeLanding.tsx. The example drives Station Control tools; it names no engine page control, group or route that changed.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/connections/app-home.ts","src-ui/src/app-shell/routing.ts","src-ui/src/views/connections-hub/connection-sections.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
 
-    {
-      "path": "docs/learn/media/project-with-task.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows a project with a task; the header change here is the Engines breadcrumb leaf only.",
-      "inputs": [
-        "docs/learn/media/project-with-task.png",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows a project with a task; the header change here is the Engines breadcrumb leaf only.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/shared-task-document.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows a shared task document; the header change is the Engines breadcrumb leaf only.",
-      "inputs": [
-        "docs/learn/media/shared-task-document.png",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows a shared task document; the header change is the Engines breadcrumb leaf only.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/connections-models.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows the Models page of the older Connections tabs frame, and its evidence text says so; the engine page it cites is now a different layout, so the image remains a historical illustration of a model connection, not of the Engines page.",
-      "inputs": [
-        "docs/learn/media/connections-models.png",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/CustomizeSectionFrame.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows the Models page of the older Connections tabs frame, and its evidence text says so; the engine page it cites is now a different layout, so the image remains a historical illustration of a model connection, not of the Engines page.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/header/Header.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/CustomizeSectionFrame.tsx"]},
 
-    {
-      "path": "docs/learn/media/inspect-request.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows request inspection; unrelated to Engines.",
-      "inputs": [
-        "docs/learn/media/inspect-request.png",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows request inspection; unrelated to Engines.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/inspect-request.webm",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows request inspection; unrelated to Engines.",
-      "inputs": [
-        "docs/learn/media/inspect-request.webm",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows request inspection; unrelated to Engines.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/connections-tour.webm",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It browses Models and Engines in the older tab frame, which its evidence text states; the engine screens in it are historical and are not described as current by the guide.",
-      "inputs": [
-        "docs/learn/media/connections-tour.webm",
-        "src-ui/src/components/header/Header.tsx",
-        "src-ui/src/views/AgentConnectionView.tsx",
-        "src-ui/src/views/CustomizeSectionFrame.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It browses Models and Engines in the older tab frame, which its evidence text states; the engine screens in it are historical and are not described as current by the guide.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/components/header/Header.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/CustomizeSectionFrame.tsx"]},
 
-    {
-      "path": "docs/learn/media/repository-knowledge.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows repository knowledge; unrelated to Engines.",
-      "inputs": [
-        "docs/learn/media/repository-knowledge.png",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows repository knowledge; unrelated to Engines.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/repository-knowledge-narrow.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows repository knowledge at a narrow width; unrelated to Engines.",
-      "inputs": [
-        "docs/learn/media/repository-knowledge-narrow.png",
-        "src-ui/src/components/header/Header.tsx"
-      ]
-    },
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows repository knowledge at a narrow width; unrelated to Engines.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/components/header/Header.tsx"]},
 
-    {
-      "path": "docs/learn/media/updates-after-390-dark.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows the update flow; the changed control-recipes.css edit removes only the Runs through label rule, which the image does not show.",
-      "inputs": [
-        "docs/learn/media/updates-after-390-dark.png",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    },
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. It shows the update flow; the changed control-recipes.css edit removes only the Runs through label rule, which the image does not show.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
 
-    {
-      "path": "docs/learn/media/updates-after-1440-light.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same as the dark 390 capture: the removed rule is not in the image.",
-      "inputs": [
-        "docs/learn/media/updates-after-1440-light.png",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    },
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same as the dark 390 capture: the removed rule is not in the image.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
 
-    {
-      "path": "docs/learn/media/updates-history-after-390-dark.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same: the removed rule is not in the image.",
-      "inputs": [
-        "docs/learn/media/updates-history-after-390-dark.png",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    },
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same: the removed rule is not in the image.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
 
-    {
-      "path": "docs/learn/media/updates-notes-after-390-light.png",
-      "note": "Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same: the removed rule is not in the image.",
-      "inputs": [
-        "docs/learn/media/updates-notes-after-390-light.png",
-        "src-ui/src/styles/control-recipes.css"
-      ]
-    }
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the capture against the sources that changed: its manifest entry already states it is a historical capture, not current-appearance evidence, and it was not retaken. The changes since (the grouped Engines list, the engine page's Runs through, About and Details cards, the new Customize breadcrumb leaves) are not what the capture is cited for. Same: the removed rule is not in the image.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
   ]
 }

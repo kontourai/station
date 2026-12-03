@@ -2,10 +2,6 @@
   "revision": "a5be32c6850ee77205ae7a2e9f1e1baf11148119",
 
   "notes": [
-    {
-      "path": "docs/design/terminal.md",
-      "note": "Changed source: docs/reference/api.md (the account-usage paragraph now says a turned-off connection is not asked for its allowance). Searched this page for account-usage, credential-usage, allowance and quota: no hit. The terminal design makes no claim about allowance routes; nothing to change.",
-      "inputs": ["docs/design/terminal.md", "docs/reference/api.md"]
-    }
+    {"path":"docs/design/terminal.md","note":"Changed source: docs/reference/api.md (the account-usage paragraph now says a turned-off connection is not asked for its allowance). Searched this page for account-usage, credential-usage, allowance and quota: no hit. The terminal design makes no claim about allowance routes; nothing to change.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
   ]
 }

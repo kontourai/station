@@ -2,10 +2,6 @@
   "revision": "eda686babb6d8476c6f7173a9370c3ed7d4e6b99",
 
   "notes": [
-    {
-      "path": "docs/glossary.md",
-      "note": "Added the Engines list groups paragraph; checked the existing Connections and Providers entries against the Engines page and Customize landing as built.",
-      "inputs": ["docs/glossary.md"]
-    }
+    {"path":"docs/glossary.md","note":"Added the Engines list groups paragraph; checked the existing Connections and Providers entries against the Engines page and Customize landing as built.","inputs":["docs/glossary.md"]}
   ]
 }
