@@ -335,8 +335,11 @@ for (const width of [1440, 390]) {
         ]),
       ),
     );
+    // By pathname, as above: the SDK's `?failureKinds=…` query is not matched
+    // by a glob for the bare URL, and the read would reach the live host.
     await page.route(
-      '**/acp/registry/antigravity/install-terminal',
+      (url) =>
+        url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
       async (route) => {
         if (route.request().method() !== 'GET')
           throw new Error('This render test must not run an installer.');
