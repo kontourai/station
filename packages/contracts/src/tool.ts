@@ -859,6 +859,14 @@ export interface ConnectionPreSaveCheck {
   /** How many models the catalogue listed in all, which may exceed `models`. */
   modelCount?: number;
   /**
+   * Present when the provider listed models and every one repeated a secret
+   * the check was sent, so Station dropped them all. `models` is then empty
+   * because Station hid the list, not because the provider has none, and a
+   * check that would otherwise have passed on that list is `catalog-unavailable`
+   * with a `reason` saying so, until a model is named.
+   */
+  modelListHidden?: true;
+  /**
    * `sent`: one short message was answered. `failed`: it was refused or
    * errored. `not-sent`: there was no model to send it to, or the catalogue
    * already answered.

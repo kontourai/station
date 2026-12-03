@@ -456,6 +456,28 @@ describe('Add provider: check first, save after', () => {
     );
   });
 
+  test('a list Station hid is not called an empty one, saves nothing, and says what to enter', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'catalog-unavailable',
+      reason:
+        "The provider's model list repeated the key, so Station hid it. Enter a default model to finish.",
+      modelListHidden: true,
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+    });
+    openZai();
+    pasteKey();
+    press();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      "The provider's model list repeated the key, so Station hid it. Enter a default model to finish. Nothing was saved.",
+    );
+    expect(alert.textContent).not.toMatch(/lists no models/);
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+
   test('a refusal is announced, described by its field, and focus returns to the key field', async () => {
     checkAsync.mockResolvedValue({
       status: 'failed',
@@ -648,8 +670,10 @@ describe('Add provider: a save that did not answer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
   };
 
-  test('a save that failed and left nothing behind says nothing was saved', async () => {
-    saveAsync.mockRejectedValue(new StationHttpError(400, 'refused'));
+  test('a save the Station refused before writing says nothing was saved', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(400, 'refused', { persisted: false }),
+    );
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
 
@@ -729,9 +753,11 @@ describe('Add provider: a save that did not answer', () => {
     );
   }, 10000);
 
-  test('a save the server answered with a refusal is settled: one read, nothing was saved', async () => {
+  test('a save the server refused before writing is settled: one read, nothing was saved', async () => {
     saveAsync.mockRejectedValue(
-      new StationHttpError(409, 'A provider with that name exists'),
+      new StationHttpError(409, 'A provider with that name exists', {
+        persisted: false,
+      }),
     );
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
@@ -740,7 +766,30 @@ describe('Add provider: a save that did not answer', () => {
     expect(refetchModels).toHaveBeenCalledTimes(1);
   });
 
-  test('a refusal whose message mentions fetch is still a refusal: the status decides, not the words', async () => {
+  test('a refusal that mentions fetch is shown in its own words, never as an unreachable Station', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(
+        400,
+        'fetch failed while validating provider settings',
+        { persisted: false },
+      ),
+    );
+    refetchModels.mockResolvedValue({ data: [], isError: false });
+    open();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Z.AI Coding Plan refused the key. It said: "fetch failed while validating provider settings". Nothing was saved.',
+    );
+    expect(document.body.textContent).not.toContain('Could not reach Station');
+    expect(refetchModels).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toContain(
+      'could not confirm whether it was added',
+    );
+  });
+
+  test('a 4xx without the marker is not proof: it reads again and never says nothing was saved', async () => {
+    // What a Station that failed after writing used to answer (a 400).
     saveAsync.mockRejectedValue(
       new StationHttpError(
         400,
@@ -750,11 +799,34 @@ describe('Add provider: a save that did not answer', () => {
     refetchModels.mockResolvedValue({ data: [], isError: false });
     open();
 
-    expect(await screen.findByText(/Nothing was saved\./)).toBeTruthy();
-    expect(refetchModels).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).not.toContain(
-      'could not confirm whether it was added',
+    await screen.findByText(
+      /could not confirm whether it was added/,
+      undefined,
+      { timeout: 6000 },
     );
+    expect(refetchModels).toHaveBeenCalledTimes(3);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
+    expect(document.body.textContent).not.toContain('Could not reach Station');
+  }, 10000);
+
+  test('a 4xx without the marker that did write is found by the re-read', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(400, 'Failed to reload connection after save.'),
+    );
+    refetchModels.mockImplementation(async () => ({
+      data: [
+        savedRecord({
+          id: (checkAsync.mock.calls[0][0] as { connection: { id: string } })
+            .connection.id,
+          name: 'Kept before the 400',
+        }),
+      ],
+      isError: false,
+    }));
+    open();
+
+    await screen.findByText(/Kept before the 400 answered/);
+    expect(document.body.textContent).not.toContain('Nothing was saved');
   });
 
   test('a gateway timeout answered in JSON leaves the outcome unknown: reads again, never says nothing was saved', async () => {

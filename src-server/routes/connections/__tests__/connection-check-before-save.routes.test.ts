@@ -106,6 +106,7 @@ function buildApp(initial: any[] = [], who: Who = 'operator') {
       if (index >= 0) stored[index] = connection;
       else stored.push(connection);
     }),
+    findDuplicateConnection: vi.fn(() => undefined),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue(true),
   };
@@ -901,6 +902,414 @@ describe.each([
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+});
+
+/** A provider whose catalogue is exactly `listed`; any other request is a chat. */
+async function startCatalogueProvider(
+  listed: string[],
+  options: { chatAnswer?: boolean } = {},
+) {
+  const server = createServer((request, response) => {
+    if (request.method === 'GET') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: listed.map((id) => ({ id, object: 'model' })),
+        }),
+      );
+      return;
+    }
+    if (options.chatAnswer) {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.end(
+        `data: ${JSON.stringify({
+          id: 'probe',
+          object: 'chat.completion.chunk',
+          created: 0,
+          model: 'any',
+          choices: [
+            { index: 0, delta: { content: 'pong' }, finish_reason: null },
+          ],
+        })}\n\ndata: [DONE]\n\n`,
+      );
+      return;
+    }
+    response.writeHead(500);
+    response.end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+/** The five places a catalogue is read, for one provider kept as `zai-echo`. */
+async function readFiveRoutes(
+  app: ReturnType<typeof buildApp>['app'],
+  connection: Record<string, unknown>,
+) {
+  const checked = await json(await check(app, connection));
+  const created = await app.request('/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(connection),
+  });
+  const createdBody = await json(created);
+  const reread = await json(await app.request('/zai-echo'));
+  const inventory = await json(await app.request('/models'));
+  const legacyResponse = await app.request('/legacy/zai-echo/models');
+  const legacy = await json(legacyResponse);
+  const optionIds = (config: any) =>
+    (config?.modelOptions ?? []).map((model: { id: string }) => model.id);
+  return {
+    checked,
+    createdStatus: created.status,
+    createdBody,
+    reread,
+    inventory,
+    legacy,
+    legacyStatus: legacyResponse.status,
+    ids: {
+      checked: checked.data.models.map((model: { id: string }) => model.id),
+      created: optionIds(createdBody.data?.config),
+      reread: optionIds(reread.data?.config),
+      inventory: optionIds(
+        inventory.data.find((entry: { id: string }) => entry.id === 'zai-echo')
+          ?.config,
+      ),
+      legacy: (legacy.data as Array<{ id: string }>).map((model) => model.id),
+    },
+    surfaces: [checked, createdBody, reread, inventory, legacy],
+  };
+}
+
+const keptConnection = (key: string, baseUrl: string) => ({
+  id: 'zai-echo',
+  kind: 'model',
+  type: 'openai-compat',
+  name: 'Z.AI Coding Plan',
+  enabled: true,
+  capabilities: ['llm'],
+  config: { baseUrl, apiKey: key },
+});
+
+describe('a short credential never hides a working catalogue', () => {
+  const ORDINARY = ['mixtral-8x7b', 'flux-dev', 'codex-mini'];
+
+  test('a one-character key keeps three ordinary models that merely contain it, on every route, and drops the echoes of it', async () => {
+    // `x` is in all three ordinary ids, as a letter and never as a token.
+    const provider = await startCatalogueProvider([
+      ORDINARY[0],
+      'echo-x',
+      ORDINARY[1],
+      'x',
+      'ns/x',
+      'v2.x',
+      'run:x',
+      ORDINARY[2],
+    ]);
+    try {
+      const { app } = buildApp();
+      const read = await readFiveRoutes(
+        app,
+        keptConnection('x', provider.baseUrl),
+      );
+
+      expect(read.checked.data.status).toBe('passed');
+      expect(read.checked.data.modelCount).toBe(3);
+      expect(read.checked.data.modelListHidden).toBeUndefined();
+      expect(read.createdStatus).toBe(201);
+      expect(read.legacyStatus).toBe(200);
+      for (const [route, ids] of Object.entries(read.ids)) {
+        expect(ids, route).toEqual(ORDINARY);
+      }
+    } finally {
+      await provider.close();
+    }
+  });
+
+  test.each([
+    ['at the boundary: eight characters', 'abcd1234', true],
+    ['under the boundary: three characters', 'ab7', false],
+  ])(
+    'a key %s dropped when only embedded inside an id: %s',
+    async (_l, key, dropped) => {
+      const embedded = `pre${key}post`;
+      const provider = await startCatalogueProvider([
+        'glm-5.3',
+        embedded,
+        'glm-5.3-air',
+      ]);
+      try {
+        const { app } = buildApp();
+        const read = await readFiveRoutes(
+          app,
+          keptConnection(key, provider.baseUrl),
+        );
+
+        const expected = dropped
+          ? ['glm-5.3', 'glm-5.3-air']
+          : ['glm-5.3', embedded, 'glm-5.3-air'];
+        for (const [route, ids] of Object.entries(read.ids)) {
+          expect(ids, route).toEqual(expected);
+        }
+        if (dropped) {
+          for (const surface of read.surfaces) {
+            expect(JSON.stringify(surface)).not.toContain(embedded);
+          }
+        }
+      } finally {
+        await provider.close();
+      }
+    },
+  );
+});
+
+describe('a catalogue the filter empties is not a pass and not an empty catalogue', () => {
+  const HIDDEN =
+    "The provider's model list repeated the key, so Station hid it. Enter a default model to finish.";
+
+  test('every listed model repeats the key: the check is not passed, says why, and nothing is shown, on every route', async () => {
+    const provider = await startCatalogueProvider(['echo-x', 'x', 'ns/x']);
+    try {
+      const { app, service, stored } = buildApp();
+      const read = await readFiveRoutes(
+        app,
+        keptConnection('x', provider.baseUrl),
+      );
+
+      expect(read.checked.data.status).toBe('catalog-unavailable');
+      expect(read.checked.data.reason).toBe(HIDDEN);
+      expect(read.checked.data.modelListHidden).toBe(true);
+      expect(read.checked.data.models).toEqual([]);
+      for (const [route, ids] of Object.entries(read.ids)) {
+        expect(ids, route).toEqual([]);
+      }
+      expect(read.legacyStatus).toBe(200);
+      expect(stored).toHaveLength(1);
+
+      // Discovery recorded what happened. It must not call a list that
+      // Station hid "the provider's empty catalogue".
+      const standing = service.getModelConnectionCheck('zai-echo');
+      expect(standing?.status).toBe('catalog-unavailable');
+      expect(standing?.reason).toBe(HIDDEN);
+      expect(standing?.reason).not.toMatch(/empty model catalog/i);
+    } finally {
+      await provider.close();
+    }
+  });
+
+  test('a provider whose catalogue really is empty is still said to be empty', async () => {
+    const provider = await startCatalogueProvider([]);
+    try {
+      const { app, service } = buildApp();
+      const read = await readFiveRoutes(
+        app,
+        keptConnection('x', provider.baseUrl),
+      );
+
+      expect(read.checked.data.modelListHidden).toBeUndefined();
+      expect(service.getModelConnectionCheck('zai-echo')?.reason).toMatch(
+        /empty model catalog/i,
+      );
+    } finally {
+      await provider.close();
+    }
+  });
+
+  test('a model the person named goes on to the test message, and a pass is real', async () => {
+    const provider = await startCatalogueProvider(['echo-x', 'x'], {
+      chatAnswer: true,
+    });
+    try {
+      const { app, stored } = buildApp();
+      const body = await json(
+        await check(app, {
+          config: {
+            baseUrl: provider.baseUrl,
+            apiKey: 'x',
+            defaultModel: 'glm-5.3',
+          },
+        }),
+      );
+
+      expect(body.data.status).toBe('passed');
+      expect(body.data.testMessage).toBe('sent');
+      expect(body.data.models).toEqual([]);
+      expect(stored).toHaveLength(0);
+    } finally {
+      await provider.close();
+    }
+  });
+});
+
+/** Nothing listens here, so a read of a saved provider fails fast and offline. */
+const DEAD_ADDRESS = 'http://127.0.0.1:9/v1';
+
+describe('a save that fails says whether it wrote anything', () => {
+  const kept = (baseUrl: string) => ({
+    id: 'zai-write',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI Coding Plan',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl, apiKey: GOOD_KEY },
+  });
+  const send = (
+    app: ReturnType<typeof buildApp>['app'],
+    path: string,
+    method: 'POST' | 'PUT',
+    body: unknown,
+  ) =>
+    app.request(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  test.each([
+    ['create', 'POST', '/'],
+    ['replace', 'PUT', '/zai-write'],
+  ] as const)(
+    'an error after the %s was written is a 500 that says the outcome is unknown, and the record stays saved',
+    async (_l, method, path) => {
+      const address = DEAD_ADDRESS;
+      const { app, service, stored } = buildApp(
+        method === 'PUT' ? [{ ...kept(address) }] : [],
+      );
+      // The write lands; the step after it fails.
+      vi.spyOn(
+        service as unknown as {
+          invalidateQuotaSnapshot(id: string): Promise<void>;
+        },
+        'invalidateQuotaSnapshot',
+      ).mockRejectedValue(new Error('quota snapshot store unavailable'));
+
+      const response = await send(app, path, method, {
+        ...kept(address),
+        name: 'Renamed after the write',
+      });
+      const body = await json(response);
+
+      expect(response.status).toBe(500);
+      expect(body.success).toBe(false);
+      expect(body.code).toBe('connection_save_outcome_unknown');
+      // Not a refusal: a client must not read it as "nothing was saved".
+      expect(body.persisted).toBeUndefined();
+      expect(body.error).not.toMatch(/quota/i);
+      // The record is durable, as the 500 says it may be.
+      expect(stored).toHaveLength(1);
+      expect(stored[0].name).toBe('Renamed after the write');
+      const reread = await app.request('/zai-write');
+      expect(reread.status).toBe(200);
+    },
+  );
+
+  test('an error while reloading the saved row is the same 500, never a 400', async () => {
+    const { app, service, stored } = buildApp();
+    const original = service.getConnection.bind(service);
+    vi.spyOn(service, 'getConnection').mockImplementation(async (id, opts) => {
+      // The namespace read before the write works; the reload after it fails.
+      if (stored.some((entry) => entry.id === id))
+        throw new Error('row store unavailable');
+      return original(id, opts);
+    });
+
+    const response = await send(app, '/', 'POST', kept(DEAD_ADDRESS));
+    const body = await json(response);
+
+    expect(response.status).toBe(500);
+    expect(body.code).toBe('connection_save_outcome_unknown');
+    expect(stored).toHaveLength(1);
+  });
+
+  test('the legacy create answers the same when the write itself fails part-way', async () => {
+    const { app, providerService, stored } = buildApp();
+    providerService.saveProviderConnection.mockImplementation(
+      async (connection: any) => {
+        stored.push(connection);
+        throw new Error('index write failed');
+      },
+    );
+
+    const response = await send(app, '/legacy', 'POST', {
+      type: 'openai-compat',
+      name: 'Z.AI Coding Plan',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {
+        baseUrl: DEAD_ADDRESS,
+        apiKey: GOOD_KEY,
+      },
+    });
+    const body = await json(response);
+
+    expect(response.status).toBe(500);
+    expect(body.code).toBe('connection_save_outcome_unknown');
+    expect(body.persisted).toBeUndefined();
+    expect(stored).toHaveLength(1);
+  });
+
+  test.each([
+    [
+      'an address changed without the key',
+      () => ({
+        path: '/zai-write',
+        method: 'PUT' as const,
+        initial: true,
+        body: {
+          ...kept('http://127.0.0.1:8/v1'),
+          config: {
+            baseUrl: 'http://127.0.0.1:8/v1',
+            apiKeyConfigured: true,
+          },
+        },
+        status: 400,
+      }),
+    ],
+    [
+      'a body the schema refuses',
+      () => ({
+        path: '/',
+        method: 'POST' as const,
+        initial: false,
+        body: { kind: 'model', type: 'openai-compat' },
+        status: 400,
+      }),
+    ],
+    [
+      'a create naming a connection that already exists',
+      () => ({
+        path: '/',
+        method: 'POST' as const,
+        initial: true,
+        body: kept(DEAD_ADDRESS),
+        status: 409,
+      }),
+    ],
+  ])(
+    'a refusal before the write carries the marker and leaves storage byte-identical: %s',
+    async (_l, scenario) => {
+      const { path, method, initial, body: sent, status } = scenario();
+      const { app, stored, providerService } = buildApp(
+        initial ? [kept(DEAD_ADDRESS)] : [],
+      );
+      const before = JSON.stringify(stored);
+
+      const response = await send(app, path, method, sent);
+      const body = await json(response);
+
+      expect(response.status).toBe(status);
+      expect(body.success).toBe(false);
+      expect(body.persisted).toBe(false);
+      expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+      expect(JSON.stringify(stored)).toBe(before);
+    },
+  );
 });
 
 describe('PUT: a saved key stays with the address it was saved for', () => {

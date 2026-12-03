@@ -3674,6 +3674,18 @@ control tool) apply the same rule. A POST whose `id`
 names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
 
+A save that fails says whether it wrote anything. Every refusal made before the
+write begins (schema validation, an unreadable or oversized body, an address
+that needs the key entered again, a duplicate `id`, a namespace or managed-policy
+refusal, a model the person must choose) is a 4xx whose body carries
+`persisted: false`: the stored settings are exactly as they were. The same holds
+on `/api/providers`. A status alone never says so, and a client must not infer
+it from one. An error after the write began (the write itself, the quota
+snapshot, reloading the saved row) is a 500 with
+`code: "connection_save_outcome_unknown"` and no `persisted` field: the record
+may be saved, so a client reads the saved list again before it says anything was
+or was not saved. It is never a 4xx.
+
 The settings that hold an API key stay bound to the address they were saved
 for. A PUT that carries the page's `apiKeyConfigured` marker (rather than a new
 key) and changes the provider's `config.baseUrl`, or its `type`, is refused with
@@ -3718,9 +3730,19 @@ The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
 `unreachable` or `catalog-unavailable`), a redacted `reason`, `checkedAt`, the
 first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
 and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
-carries the submitted key, of any length, is dropped, and is not counted; the
+carries the submitted key is dropped, and is not counted; the
 saved record, the create and update responses, a re-read, the inventory and
-`GET /api/providers/:id/models` drop it the same way.
+`GET /api/providers/:id/models` drop it the same way. A key of 8 characters or
+more drops any entry that contains it. A shorter key (a local server's
+placeholder such as `x` or `none`) drops only an entry that equals it or holds it
+as a whole token, delimited by `-`, `_`, `/`, `.`, `:` or whitespace, so that
+one letter cannot empty a working catalogue. The status is decided after that
+filter. When the provider listed models and every one of them repeated the key,
+the answer is `catalog-unavailable` with `modelListHidden: true`, an empty
+`models` list and a `reason` saying Station hid the list; it is not `passed`
+and not the provider's empty catalogue. Naming a `defaultModel` sends the test
+message as for any provider, and a model that answers is a pass. The saved
+connection's own check receipt says the same thing after discovery.
 When the provider lists no models and the body names a `defaultModel`, one short
 test message is sent to it, which the provider may charge for. The message
 passes only when the model's answer has text in it: a test message that times

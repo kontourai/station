@@ -602,12 +602,30 @@ type ModelCheckStatus = Exclude<
 function withoutCredentialEntries(
   catalog: SafeModelCatalog,
   connection: ProviderConnectionConfig,
-): SafeModelCatalog {
+): FilteredModelCatalog {
   const models = withoutCredentialModels(catalog.models, connection.config);
-  return models.length === catalog.models.length
-    ? catalog
-    : { ...catalog, models };
+  if (models.length === catalog.models.length) return catalog;
+  // A live list that the filter emptied is not an empty catalogue: the
+  // provider did list models, and Station hid them all.
+  return {
+    ...catalog,
+    models,
+    ...(models.length === 0 ? { listHiddenByFilter: true as const } : {}),
+  };
 }
+
+/** A catalogue after its credential entries were dropped. */
+type FilteredModelCatalog = SafeModelCatalog & {
+  /** Every model the provider listed carried the key, so none are shown. */
+  listHiddenByFilter?: true;
+};
+
+/**
+ * What a person reads when the provider listed models and every one repeated
+ * the key. It is not "the provider lists no models", and it says what to do.
+ */
+const MODEL_LIST_HIDDEN_REASON =
+  "The provider's model list repeated the key, so Station hid it. Enter a default model to finish.";
 
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
@@ -889,7 +907,7 @@ export class ConnectionService {
    */
   private recordModelCatalogDiscovery(
     connection: ProviderConnectionConfig,
-    discovered: SafeModelCatalog,
+    discovered: FilteredModelCatalog,
     provider: ILLMProvider | null,
   ): void {
     if (!provider) return;
@@ -903,8 +921,10 @@ export class ConnectionService {
         ...(discovered.models.length > 0
           ? {}
           : {
-              reason:
-                'The provider answered with an empty model catalog, which proves it is reachable but not that it can chat.',
+              // A list the filter emptied is never the provider's empty list.
+              reason: discovered.listHiddenByFilter
+                ? MODEL_LIST_HIDDEN_REASON
+                : 'The provider answered with an empty model catalog, which proves it is reachable but not that it can chat.',
             }),
         source: 'catalog-discovery',
       });
@@ -1258,7 +1278,7 @@ export class ConnectionService {
       const base = toModelConnection(connection, prerequisites);
       const provider = createLLMProvider(connection);
       if (!provider) this.modelCatalogCache.delete(connection.id);
-      const discovered: SafeModelCatalog = withoutCredentialEntries(
+      const discovered: FilteredModelCatalog = withoutCredentialEntries(
         provider
           ? await safeListModelCatalog(
               provider,
@@ -2044,7 +2064,16 @@ export class ConnectionService {
    */
   async saveConnection(
     connection: ConnectionConfig,
-    options: { createOnly?: boolean } = {},
+    options: {
+      createOnly?: boolean;
+      /**
+       * Called once, immediately before the first write. An error thrown
+       * before it left the stored settings untouched; one thrown after it
+       * (the write itself, the quota snapshot, reloading the row) leaves the
+       * outcome unknown to the caller, who must not say nothing was saved.
+       */
+      onWriteBegin?: () => void;
+    } = {},
   ): Promise<ConnectionConfig> {
     if (connection.kind === 'model') {
       if (
@@ -2069,6 +2098,7 @@ export class ConnectionService {
           MODEL_CAPABILITY_SET.has(capability),
         ) as ProviderConnectionConfig['capabilities'],
       });
+      options.onWriteBegin?.();
       await this.providerService.saveProviderConnection(prepared);
       this.invalidateUnobservedMutation();
     } else {
@@ -2116,13 +2146,20 @@ export class ConnectionService {
           this.providerService.listProviderConnections(),
         );
 
+      // Refuse unusable settings before the write begins, so the refusal is
+      // one that stored nothing.
+      const sanitizedConfig = sanitizeRuntimeConfig(
+        settingsId,
+        connection.config,
+      );
+      options.onWriteBegin?.();
       await this.mutateRuntimeConnections((agentConnections) => ({
         ...agentConnections,
         [settingsId]: {
           ...(agentConnections[settingsId] ?? {}),
           name: connection.name,
           enabled: connection.enabled,
-          config: sanitizeRuntimeConfig(settingsId, connection.config),
+          config: sanitizedConfig,
         },
       }));
       if (binding) {
@@ -2191,6 +2228,13 @@ export class ConnectionService {
       throw new ModelSelectionRequiredError(
         'Could not load installed models from Ollama. Check the Base URL and make sure Ollama is running, then try again.',
       );
+    }
+
+    if (catalog.listHiddenByFilter) {
+      // Not "no models installed": the server listed some, and Station hid
+      // them. A model the person named is the only way to finish.
+      if (configuredModel) return connection;
+      throw new ModelSelectionRequiredError(MODEL_LIST_HIDDEN_REASON);
     }
 
     if (configuredModel) {
@@ -3452,6 +3496,22 @@ export class ConnectionService {
       signal,
     );
     let { status, reason, testMessage } = outcome;
+    const namedModel =
+      typeof candidate.config.defaultModel === 'string' &&
+      candidate.config.defaultModel.trim() !== '';
+    // The success is decided after the filter, not before it. A provider that
+    // listed models but only ones that repeat the key has proved the address
+    // and the key were accepted, and has given Station nothing it may show:
+    // that is not a pass, and it is not the provider's empty catalogue. A
+    // model the person named still goes on to the test message below.
+    const modelListHidden =
+      (outcome.models?.length ?? 0) > 0 &&
+      withoutCredentialModels(outcome.models ?? [], candidate.config).length ===
+        0;
+    if (status === 'passed' && modelListHidden && !namedModel) {
+      status = 'catalog-unavailable';
+      reason = MODEL_LIST_HIDDEN_REASON;
+    }
     // No catalogue, a model the person already named, and a test message that
     // did not finish: Station gave up. That is not "add a model" (they did), and
     // it is not a pass, so it reads as a check that could not complete.
@@ -3462,12 +3522,7 @@ export class ConnectionService {
     // accepted; a short message to the model the person chose proves it can
     // answer. Only a model they named is used: the first listed one may be an
     // embedding model, and a refusal from that would blame a working key.
-    if (
-      status === 'passed' &&
-      !testMessage &&
-      typeof candidate.config.defaultModel === 'string' &&
-      candidate.config.defaultModel.trim()
-    ) {
+    if (status === 'passed' && !testMessage && namedModel) {
       const chat = await this.probeChatCompletion(
         llmProvider,
         candidate,
@@ -3497,6 +3552,7 @@ export class ConnectionService {
       ...(reason ? { reason } : {}),
       checkedAt,
       ...this.boundedPreSaveCatalogue(outcome.models ?? [], candidate),
+      ...(modelListHidden ? { modelListHidden: true as const } : {}),
       testMessage: testMessage ?? 'not-sent',
     };
   }

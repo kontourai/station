@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { maySignInEngines } from '../../security/engine-login-authority.js';
@@ -105,9 +106,11 @@ export function createConnectionRoutes(
   const app = new Hono();
   const validateWrite = validate(connectionSchema, {
     refusal: connectionAddressRefusal,
+    writeRefusal: true,
   });
   const validateUpdate = validate(connectionUpdateSchema, {
     refusal: connectionAddressRefusal,
+    writeRefusal: true,
   });
 
   const mutate = <T>(operation: () => Promise<T>) =>
@@ -124,7 +127,7 @@ export function createConnectionRoutes(
 
   const saveConnection = (
     config: ConnectionConfig,
-    options?: { createOnly?: boolean },
+    options: { createOnly?: boolean; onWriteBegin?: () => void },
   ) => mutate(() => connectionService.saveConnection(config, options));
 
   /**
@@ -156,6 +159,7 @@ export function createConnectionRoutes(
           success: false,
           error:
             'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+          persisted: false,
         },
         403,
       );
@@ -168,19 +172,61 @@ export function createConnectionRoutes(
           success: false,
           error:
             'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
+          persisted: false,
         },
         409,
       );
     return undefined;
   };
 
-  const saveErrorPayload = (error: unknown) => ({
-    success: false as const,
-    error: errorMessage(error),
-    ...(error instanceof ModelSelectionRequiredError
-      ? { modelOptions: error.modelOptions }
-      : {}),
-  });
+  /**
+   * What a failed save answers.
+   *
+   * A refusal before the write began says so (`persisted: false`): the stored
+   * settings are exactly as they were, and a client may tell the person
+   * nothing was saved. Anything that failed once the write had begun (the
+   * write itself, the quota snapshot, reloading the saved row) may have
+   * persisted, so it is a 500 that says the outcome is unknown, never a 4xx a
+   * client could read as a refusal. A client reconciles against the saved
+   * record instead.
+   */
+  const saveFailure = (
+    c: Context,
+    error: unknown,
+    writeBegan: boolean,
+    refusedStatus: ContentfulStatusCode,
+  ) => {
+    // A managed-policy refusal is the policy's own answer, whenever it comes.
+    if (isManagedEngineRefusal(error))
+      return c.json(
+        {
+          ...managedEngineRefusalBody(error),
+          ...(writeBegan ? {} : { persisted: false as const }),
+        },
+        403,
+      );
+    if (writeBegan)
+      return c.json(
+        {
+          success: false as const,
+          error:
+            'Station could not confirm whether this connection was saved. Check the saved list before trying again.',
+          code: 'connection_save_outcome_unknown',
+        },
+        500,
+      );
+    return c.json(
+      {
+        success: false as const,
+        error: errorMessage(error),
+        ...(error instanceof ModelSelectionRequiredError
+          ? { modelOptions: error.modelOptions }
+          : {}),
+        persisted: false as const,
+      },
+      refusedStatus,
+    );
+  };
 
   app.get('/', (c) =>
     readEngineInventory(c, async (signal) => ({
@@ -302,6 +348,7 @@ export function createConnectionRoutes(
   });
 
   app.post('/', validateWrite, async (c) => {
+    let writeBegan = false;
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = body.id || randomUUID();
@@ -317,7 +364,12 @@ export function createConnectionRoutes(
         return {
           mutation: await saveConnection(
             restoreConnectionSecrets({ ...body, id }),
-            { createOnly: true },
+            {
+              createOnly: true,
+              onWriteBegin: () => {
+                writeBegan = true;
+              },
+            },
           ),
         };
       });
@@ -332,16 +384,17 @@ export function createConnectionRoutes(
         configurationMutationStatus(mutation.activation, 201),
       );
     } catch (error: unknown) {
-      if (isManagedEngineRefusal(error))
-        return c.json(managedEngineRefusalBody(error), 403);
-      return c.json(
-        saveErrorPayload(error),
+      return saveFailure(
+        c,
+        error,
+        writeBegan,
         error instanceof ConnectionAlreadyExistsError ? 409 : 400,
       );
     }
   });
 
   app.put('/:id', validateUpdate, async (c) => {
+    let writeBegan = false;
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
@@ -359,6 +412,11 @@ export function createConnectionRoutes(
         return {
           mutation: await saveConnection(
             restoreConnectionSecrets({ ...body, id }, existing),
+            {
+              onWriteBegin: () => {
+                writeBegan = true;
+              },
+            },
           ),
         };
       });
@@ -373,9 +431,7 @@ export function createConnectionRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
-      if (isManagedEngineRefusal(error))
-        return c.json(managedEngineRefusalBody(error), 403);
-      return c.json(saveErrorPayload(error), 400);
+      return saveFailure(c, error, writeBegan, 400);
     }
   });
 

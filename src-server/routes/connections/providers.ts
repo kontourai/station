@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   createEmbeddingProvider,
   createLLMProvider,
@@ -78,10 +78,37 @@ export function createProviderRoutes(
   const app = new Hono();
   const validateWrite = validate(providerSchema, {
     refusal: connectionAddressRefusal,
+    writeRefusal: true,
   });
   const validateUpdate = validate(providerUpdateSchema, {
     refusal: connectionAddressRefusal,
+    writeRefusal: true,
   });
+
+  /**
+   * A save that failed. Before the write began, nothing was stored and the
+   * answer says so (`persisted: false`); once it had begun, the record may be
+   * saved, so the answer is a 500 that says the outcome is unknown, never a 4xx.
+   */
+  const saveFailure = (
+    c: Context,
+    error: unknown,
+    writeBegan: boolean,
+  ): Response =>
+    writeBegan
+      ? c.json(
+          {
+            success: false,
+            error:
+              'Station could not confirm whether this provider was saved. Check the saved list before trying again.',
+            code: 'connection_save_outcome_unknown',
+          },
+          500,
+        )
+      : c.json(
+          { success: false, error: errorMessage(error), persisted: false },
+          400,
+        );
 
   /**
    * The standing classified observation already recorded for THIS connection,
@@ -123,6 +150,7 @@ export function createProviderRoutes(
   });
 
   app.post('/', validateWrite, async (c) => {
+    let writeBegan = false;
     try {
       const body = restoreLegacyProviderSecrets(
         getBody(c) as ProviderConnectionConfig,
@@ -136,6 +164,7 @@ export function createProviderRoutes(
         if (!body.id) body.id = randomUUID();
         beginMutation();
         providerOps.add(1, { op: 'register' });
+        writeBegan = true;
         await providerService.saveProviderConnection(body);
         return { kind: 'created', connection: body } as const;
       });
@@ -146,6 +175,7 @@ export function createProviderRoutes(
             success: false,
             error: `A connection to this ${providerTypeLabel(body.type)} server already exists: ${result.value.duplicate.name}`,
             existingId: result.value.duplicate.id,
+            persisted: false,
           },
           409,
         );
@@ -159,11 +189,12 @@ export function createProviderRoutes(
         configurationMutationStatus(result.activation, 201),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return saveFailure(c, error, writeBegan);
     }
   });
 
   app.put('/:id', validateUpdate, async (c) => {
+    let writeBegan = false;
     try {
       const id = param(c, 'id');
       const body = getBody(c) as Omit<ProviderConnectionConfig, 'id'>;
@@ -180,11 +211,15 @@ export function createProviderRoutes(
           return { kind: 'unchanged', connection } as const;
         }
         beginMutation();
+        writeBegan = true;
         await providerService.saveProviderConnection(connection);
         return { kind: 'updated', connection } as const;
       });
       if (result.value.kind === 'missing') {
-        return c.json({ success: false, error: 'Provider not found' }, 404);
+        return c.json(
+          { success: false, error: 'Provider not found', persisted: false },
+          404,
+        );
       }
       return c.json(
         {
@@ -195,7 +230,7 @@ export function createProviderRoutes(
         configurationMutationStatus(result.activation, 200),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return saveFailure(c, error, writeBegan);
     }
   });
 

@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   checkErrorWords,
   checkRefusalWords,
+  savedRefusalWords,
 } from '../views/providers/provider-check-words';
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -68,6 +69,31 @@ describe('one sentence for one situation', () => {
   test('a provider that lists no models says what to add and where', () => {
     expect(checkRefusalWords(check('catalog-unavailable'), subject)).toBe(
       'Z.AI Coding Plan lists no models, so Station could not tell if the key works. Add a default model under Advanced and check again. Nothing was saved.',
+    );
+  });
+
+  test('a provider whose list Station hid says so and what to do, never that it lists no models', () => {
+    const hidden = {
+      ...check('catalog-unavailable'),
+      reason:
+        "The provider's model list repeated the key, so Station hid it. Enter a default model to finish.",
+      modelListHidden: true as const,
+    };
+    expect(checkRefusalWords(hidden, subject)).toBe(
+      "The provider's model list repeated the key, so Station hid it. Enter a default model to finish. Nothing was saved.",
+    );
+    expect(checkRefusalWords(hidden, subject)).not.toMatch(/lists no models/);
+  });
+
+  test('a refusal the Station answered is never worded as an unreachable Station', () => {
+    const refused = new Error(
+      'fetch failed while validating provider settings',
+    );
+    expect(savedRefusalWords(refused, subject)).toBe(
+      'Z.AI Coding Plan refused the key. It said: "fetch failed while validating provider settings". Nothing was saved.',
+    );
+    expect(savedRefusalWords(refused, subject)).not.toContain(
+      'Could not reach Station',
     );
   });
 

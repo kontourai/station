@@ -168,18 +168,39 @@ function carriesConnectionSecret(
   for (const { key, value } of leaves) {
     const trimmed = value.trim();
     // Any non-empty credential counts, however short: the connection routes
-    // accept a key of any length, and a provider that echoes a short key is
-    // as much a leak as one that echoes a long one. The diagnostic scrubber
-    // above keeps its own length heuristic.
+    // accept a key of any length. The diagnostic scrubber above keeps its own
+    // length heuristic.
     if (!trimmed || !isSecretShapedKey(key)) continue;
     const forms = [
       trimmed,
       encodeURIComponent(trimmed),
       ...base64Forms(trimmed),
     ];
-    if (forms.some((form) => form && text.includes(form))) return true;
+    // A long credential is secret enough that any entry containing it is a
+    // leak. A short one (a local server's placeholder such as `x` or `none`)
+    // is not: containing it proves nothing, and dropping every entry that has
+    // the letter would empty a working catalogue. Only an entry that is the
+    // credential, or carries it as a whole token, repeats it.
+    const matches =
+      trimmed.length >= WHOLE_TOKEN_CREDENTIAL_BELOW_LENGTH
+        ? (form: string) => text.includes(form)
+        : (form: string) => hasWholeToken(text, form);
+    if (forms.some((form) => form && matches(form))) return true;
   }
   return false;
+}
+
+/** A credential shorter than this is matched as a whole token, not a substring. */
+const WHOLE_TOKEN_CREDENTIAL_BELOW_LENGTH = 8;
+
+/** Token boundaries in a model id or name: `-`, `_`, `/`, `.`, `:` and whitespace. */
+const TOKEN_BOUNDARY = '[-_/.:\\s]';
+
+function hasWholeToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(?:^|${TOKEN_BOUNDARY})${escaped}(?:$|${TOKEN_BOUNDARY})`,
+  ).test(text);
 }
 
 /**

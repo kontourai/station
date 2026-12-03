@@ -91,6 +91,7 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { StationHttpError } from '@kontourai/station-sdk';
 import { ProviderDetail } from '../views/providers/ProviderDetail';
 
 const SECRET = 'sk-the-new-key-never-shown';
@@ -670,6 +671,35 @@ describe('the key fix keeps its promises', () => {
     );
     expect(note.textContent).not.toContain('Nothing was saved');
     expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a key the Station refused before writing says the old key is still in use, and does not send the person to Retry check', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(400, 'Name is required', { persisted: false }),
+    );
+    renderPage();
+    pasteKey();
+    press();
+
+    const note = await screen.findByText(
+      "Station didn't save the new key. The previous key is still in use.",
+    );
+    expect(note.textContent).not.toMatch(/Retry check|could not confirm/i);
+    expect(testAsync).not.toHaveBeenCalled();
+  });
+
+  test('a 400 that does not say it wrote nothing stays unconfirmed', async () => {
+    saveAsync.mockRejectedValue(
+      new StationHttpError(400, 'Failed to reload connection after save.'),
+    );
+    renderPage();
+    pasteKey();
+    press();
+
+    const note = await screen.findByText(
+      /could not confirm whether the new key was saved/,
+    );
+    expect(note.textContent).not.toContain('previous key is still in use');
   });
 
   test('a key that was kept and checked again is confirmed where the notice was', async () => {

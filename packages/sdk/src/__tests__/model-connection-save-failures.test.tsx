@@ -97,6 +97,35 @@ describe('a failed provider save keeps what the Station said', () => {
     expect((failure as StationHttpError).status).toBe(400);
   });
 
+  it('keeps the route’s own word that it stored nothing, and only that word', async () => {
+    answer(400, {
+      success: false,
+      error: 'Validation failed',
+      persisted: false,
+    });
+    const refused = await saveFailure();
+    expect((refused as StationHttpError).persisted).toBe(false);
+
+    // A status alone, a truthy look-alike and the unknown-outcome answer are
+    // none of them proof that nothing was written.
+    answer(400, { success: false, error: 'Failed to reload connection' });
+    expect(
+      ((await saveFailure()) as StationHttpError).persisted,
+    ).toBeUndefined();
+    answer(400, { success: false, error: 'x', persisted: 'false' });
+    expect(
+      ((await saveFailure()) as StationHttpError).persisted,
+    ).toBeUndefined();
+    answer(500, {
+      success: false,
+      error: 'Station could not confirm whether this connection was saved.',
+      code: 'connection_save_outcome_unknown',
+    });
+    const unknown = (await saveFailure()) as StationHttpError;
+    expect(unknown.status).toBe(500);
+    expect(unknown.persisted).toBeUndefined();
+  });
+
   it('a gateway timeout answered in JSON keeps its 504', async () => {
     answer(504, { success: false, error: 'Gateway Timeout' });
 

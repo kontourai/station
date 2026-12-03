@@ -38,6 +38,11 @@ export function checkRefusalWords(
       ? `Station could not reach ${where}. ${NOTHING_SAVED}`
       : `Station could not reach ${where}, so it could not check the key. ${NOTHING_SAVED}`;
   }
+  if (check.status === 'catalog-unavailable' && check.modelListHidden) {
+    // The provider did list models; Station hid them because they repeated the
+    // key. Say that, in the sentence the server gave, never "lists no models".
+    return `${check.reason?.trim() || "The provider's model list repeated the key, so Station hid it. Enter a default model to finish."} ${NOTHING_SAVED}`;
+  }
   if (check.status === 'catalog-unavailable') {
     return `${name} lists no models, so Station could not tell if the key works. Add a default model under Advanced and check again. ${NOTHING_SAVED}`;
   }
@@ -51,6 +56,32 @@ export function checkRefusalWords(
     .filter(Boolean)
     .join(' ');
 }
+
+/**
+ * A save the Station answered by refusing before it stored anything (the
+ * answer said `persisted: false`), in the refusal's own words through the one
+ * sentence a refused check uses. The Station was reached and said no, so this
+ * never says it could not be reached, whatever the refusal's message looks like.
+ */
+export function savedRefusalWords(
+  error: Error,
+  subject: { name: string },
+): string {
+  return checkRefusalWords(
+    {
+      status: 'failed',
+      reason: error.message,
+      checkedAt: new Date(0).toISOString(),
+      models: [],
+      testMessage: 'not-sent',
+    },
+    subject,
+  );
+}
+
+/** The key was refused before it was written: the saved one is untouched. */
+export const REPLACEMENT_KEY_NOT_SAVED =
+  "Station didn't save the new key. The previous key is still in use.";
 
 /** A check that threw instead of answering, in the same ending words. */
 export function checkErrorWords(error: unknown): string {
