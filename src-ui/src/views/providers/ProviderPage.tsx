@@ -333,7 +333,7 @@ export function ProviderPage({
   const detail = useMemo(
     () => ({
       title: (
-        <span className="provider-page__title">
+        <span className="provider-heading">
           <span className="provider-page__tile" aria-hidden="true">
             <BrandIcon
               name={name}

@@ -19,6 +19,11 @@ import { Empty } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  hostOwnsExternalLinks,
+  openExternalLink,
+} from '../../platform/openExternalLink';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
@@ -47,19 +52,23 @@ const STEPS = ['Choose', 'Add key', 'Check and use'] as const;
 
 /** The three steps, in plain words; the current one is named, the rest are dots on a narrow page. */
 function Steps({ at }: { at: 0 | 1 | 2 }) {
+  const phone = useIsMobile();
   return (
     <ol className="add-provider__steps" aria-label="Add a provider">
       {STEPS.map((label, index) => (
         <li
           key={label}
           className="add-provider__step"
+          aria-label={`${index + 1}. ${label}`}
           aria-current={index === at ? 'step' : undefined}
           data-done={index < at ? 'true' : undefined}
         >
           <span className="add-provider__dot" aria-hidden="true">
             {index + 1}
           </span>
-          <span className="add-provider__step-label">{label}</span>
+          {(!phone || index === at) && (
+            <span className="add-provider__step-label">{label}</span>
+          )}
         </li>
       ))}
     </ol>
@@ -226,7 +235,7 @@ function refusalWords(
   if (check.status === 'unreachable')
     return `Station could not reach ${address || 'the address'}. Nothing was saved.`;
   if (check.status === 'catalog-unavailable')
-    return 'It lists no models, so Station could not tell if the key works. Nothing was saved.';
+    return 'It lists no models, so add a default model under Advanced. Nothing was saved.';
   const hint =
     way.setup.kind === 'connection' ? (way.setup.refusalHint ?? '') : '';
   return `${way.name} refused the key. ${hint} Nothing was saved.`
@@ -341,7 +350,21 @@ function KeyStep({
           <ol className="add-provider__where">
             <li>
               {setup.keyUrl ? (
-                <InlineLink to={setup.keyUrl}>{where}</InlineLink>
+                <a
+                  className="inline-link"
+                  href={setup.keyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    // The desktop app hands a link that leaves Station to the
+                    // computer's browser; a browser follows the anchor itself.
+                    if (!hostOwnsExternalLinks() || !setup.keyUrl) return;
+                    event.preventDefault();
+                    void openExternalLink(setup.keyUrl);
+                  }}
+                >
+                  {where}
+                </a>
               ) : (
                 where
               )}
@@ -404,6 +427,12 @@ function KeyStep({
           />
         </div>
       )}
+      {refusal && (
+        <div id={errorId} className="editor-error" role="alert">
+          {refusal}
+        </div>
+      )}
+
       <div className="add-provider__advanced">
         <DisclosureToggle
           expanded={advancedOpen}
@@ -459,11 +488,6 @@ function KeyStep({
           </div>
         )}
       </div>
-      {refusal && (
-        <div id={errorId} className="editor-error" role="alert">
-          {refusal}
-        </div>
-      )}
       <p className="provider-page__quiet">
         Nothing is saved until{' '}
         {keyless ? 'Station reaches it' : 'the key works'}.

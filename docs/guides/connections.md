@@ -116,11 +116,20 @@ retry its startup handshake. Engine repair actions
 in Agents and New Chat open that connection directly. A past successful chat
 check does not hide a concrete failure observed in the engine's current state.
 
-When adding a provider, **Create** saves it and immediately checks the
-provider. OpenAI's service requires an API key. For a custom endpoint, follow
-that server's authentication requirements; some permit anonymous access or
-host-managed credentials. Blank fields alone do not establish readiness. A
-refused check retains its reason so you can correct the settings and retry.
+**Add provider** (**Customize → Providers → Add provider**) checks first and saves
+after. Choose a service, then paste its key: the catalogue is grouped by service, so a
+Claude subscription and a Claude API key sit side by side under Anthropic, a way already
+added is marked **Added**, and the long tail of OpenAI-compatible services is folded. A
+subscription is signed in on its engine's page, because the engine owns the sign-in. For a
+key, **Check and add** asks the provider with exactly what you typed, and only a check that
+passes creates the provider. A refused, unreachable or model-less answer saves nothing and
+says why in words, with the provider's own reason kept as Technical detail. The address and a
+default model are under **Advanced**. When the check passes, the page says what was proved
+(it answered, the models it listed, and a short test message only when one was sent) and
+**Use it for** names where the provider is used. A provider added as **Proxy or gateway** is
+stored as a proxy, so it is tagged **Proxy** before anything uses it. The check is the
+`POST /api/connections/check` route: it needs the same permission as saving a provider,
+and it stores nothing.
 
 **Test connection** first requests the model catalog. If no usable catalog is
 available, it can send one minimal chat request using the connection's default
@@ -857,7 +866,7 @@ newer profile fields may still require an updated reader.
   together, because two accounts are two allowances. Each bar is the account's tightest
   provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
   Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
-  its engine's page, where the account is chosen. Only an engine whose sign-in Station verified
+  its own page, where the account is chosen. Only an engine whose sign-in Station verified
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
   with that key, so it is listed only when Station reads its own accounts and finds one signed
   in; a person who cannot read accounts does not see it, and it is not counted. When that read
@@ -871,7 +880,7 @@ newer profile fields may still require an updated reader.
 - **Keys and local models** are providers Station keeps, with one key or one address each:
   "1 key", "localhost · 1 key" or "This computer · no key needed". Station never shows
   accounts under a key. Ollama carries a **Local** tag, and a provider an engine is set to
-  connect through carries a **Proxy** tag. Each row also says which models it offers and what
+  connect through, or one added as a proxy, carries a **Proxy** tag. Each row also says which models it offers and what
   uses it (Station, an engine connected through it, or Knowledge's search). A provider that
   needs attention shows the fix as its action, for example **Update key** when the provider
   refused the saved key it uses (the Customize landing card says the same, and Bedrock on AWS
@@ -879,6 +888,20 @@ newer profile fields may still require an updated reader.
   provider's status reads in red. A row with no fix shows a chevron on a computer; a phone taps the
   whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
   cannot manage sign-ins is told they can't see the accounts.
+
+Each provider has a page of its own. A subscription's page lists each account with both
+provider-reported windows and their reset times, one bar per window and never a total, tags the
+account the engine is using, and offers **Use for <engine>** on another one after a
+confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
+unless you choose **Automatically**, and the page says the engine reports the numbers and
+Station does not estimate them. A proxy's page says what is left is not visible to Station and
+shows what Station's own engine sent in the last 7 days, with the cost "Not priced" unless a
+price was reported. A local provider lists its models with what uses each and the size on disk
+Ollama reports, and costs nothing. Only subscriptions show a usage-left bar. When a key provider
+needs attention, one notice names the failure and what it stops, and a rejected or missing key is
+replaced right there with **Save and check**: the new key is checked before it is kept, so a
+refused key leaves the saved one as it was. A model's favourite, order and visibility
+for this device are under **Advanced** until their place in Settings is settled.
 
 Station only switches an engine to another account if you turn that on for that engine. It is
 off until then, and the Providers page says "switches accounts when one runs out" only on a
@@ -918,7 +941,7 @@ connection in the next section.
 ### 4. Add or verify an Ollama connection in the UI
 
 1. Open **Customize**.
-2. Under **Providers**, find **Ollama**. If it says **Setup required**, select **Set up**. If it is absent, select **Add provider** and choose Ollama. Its default server URL is `http://localhost:11434`.
+2. Under **Providers**, select **Add provider** and choose Ollama under **Run your own**. Its default server URL is `http://localhost:11434`, shown for you to change, and nothing is saved until Station reaches it.
 3. The connection lists the models Ollama has pulled. If a model you expect is missing, run `ollama pull <model>` and refresh.
 
 ### 5. Pick a model

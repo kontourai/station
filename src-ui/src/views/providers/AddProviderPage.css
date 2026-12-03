@@ -7,7 +7,6 @@
 }
 
 .add-provider__steps {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -44,13 +43,6 @@
 .add-provider__step[data-done="true"] .add-provider__dot {
   background: var(--k-positive-soft);
 }
-/* On a narrow page only the current step keeps its words. */
-@container (max-width: 26rem) {
-  .add-provider__step:not([aria-current="step"]) .add-provider__step-label {
-    display: none;
-  }
-}
-
 .add-provider__choose,
 .add-provider__key,
 .add-provider__verified {

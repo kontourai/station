@@ -8,7 +8,7 @@
 }
 
 /* The page title: the mark, the name, then its state and tag on the same line. */
-.provider-page__title {
+.provider-heading {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;

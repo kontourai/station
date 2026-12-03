@@ -115,6 +115,10 @@ const expectedDependencies = new Map(
     // it. `presentation`, not `operation-receipt`: it is the user-facing
     // sentence per unavailable reason, not a receipt the composition emits.
     'src-ui/src/app-shell/codingEvidenceUnavailableCopy.ts': 'presentation',
+    // Names "Z.AI Coding Plan", a model service's subscription tier. It is a
+    // catalogue label the Add provider page shows beside other services, and
+    // opens, renders and runs nothing of Station's Coding layout.
+    'src-ui/src/views/providers/provider-catalogue.ts': 'presentation',
     'src-ui/src/components/chat-dock/ChatDock.tsx': 'chat-handoff',
     // The composer "+" offers Open in Coding (the chat's coding layout, which
     // shows this chat) as a row; ChatDock supplies the layout and the open.
