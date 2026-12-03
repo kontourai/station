@@ -216,7 +216,7 @@
   --st-surface: var(--k-panel);
   --st-sunken: color-mix(in oklab, var(--k-text) 5%, var(--k-bg));
   --st-hover: color-mix(in oklab, var(--k-text) 5%, transparent);
-  --st-selected: color-mix(in oklab, var(--k-action) 11%, transparent);
+  --st-selected: color-mix(in oklab, var(--st-accent) 11%, transparent);
   --st-line: var(--k-line);
   --st-line-strong: var(--k-line-strong);
   --st-text: var(--k-text);
@@ -224,43 +224,49 @@
   --st-text-faint: var(--k-text-faint);
 
   /* The accent has four jobs: the one primary button, keyboard focus, the
-     selected indicator and links. The device accent choice is applied to
-     --accent-primary, --text-on-accent and --accent-hover-fill
-     (lib/accent-contrast.ts), so the roles read those: a chosen accent
-     recolours them, and a colour theme reaches them through --k-action. */
-  --st-accent: var(--accent-primary);
-  --st-on-accent: var(--text-on-accent);
-  --st-accent-hover: var(--accent-hover-fill);
+     selected indicator and links. It reads the kit's action role, so a colour
+     theme recolours it. A device accent choice is written onto the root by
+     lib/accent-contrast.ts, which sets these three together with their text
+     and hover partners. */
+  --st-accent: var(--k-action, var(--k-brand));
+  --st-on-accent: var(--k-action-contrast, var(--k-brand-contrast));
+  --st-accent-hover: color-mix(in srgb, var(--st-accent) 85%, var(--k-text));
   --st-link: var(--k-brand);
   --st-focus-ring: 0 0 0 3px
     color-mix(in oklab, var(--k-focus) 28%, transparent);
 
   /* The five state tones, one formula. Dot is the kit tone, ink is the text
      colour, soft is the fill and line is the edge when a tone needs one. The
-     ink is pulled toward the text colour by the weight StatusPill measured,
-     so ink on soft holds 4.5:1 on the page and the panel in every mode and
-     colour theme (color-theme-contrast.test.ts measures each pair). */
+     ink is the tone pulled toward the mode's own text colour (CanvasText:
+     black in a light scheme, white in a dark one), so ink on soft holds 4.5:1
+     on the page and the panel in every mode and colour theme
+     (color-theme-contrast.test.ts measures each pair). Pulling toward the
+     theme's --k-text instead fails in a low-contrast theme such as Tokyo
+     Night day, whose own text on its page is only 5.1:1. */
   --st-success: var(--k-positive);
-  --st-success-ink: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
+  --st-success-ink: color-mix(in srgb, var(--k-positive) 45%, CanvasText);
   --st-success-soft: color-mix(in oklab, var(--k-positive) 13%, transparent);
   --st-success-line: color-mix(in srgb, var(--k-positive) 35%, transparent);
   --st-warning: var(--k-caution);
-  --st-warning-ink: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
+  --st-warning-ink: color-mix(in srgb, var(--k-caution) 45%, CanvasText);
   --st-warning-soft: color-mix(in oklab, var(--k-caution) 14%, transparent);
   --st-warning-line: color-mix(in srgb, var(--k-caution) 35%, transparent);
   --st-danger: var(--k-negative);
-  --st-danger-ink: color-mix(in srgb, var(--k-negative) 55%, var(--k-text));
+  --st-danger-ink: color-mix(in srgb, var(--k-negative) 55%, CanvasText);
   --st-danger-soft: color-mix(in oklab, var(--k-negative) 12%, transparent);
   --st-danger-line: color-mix(in srgb, var(--k-negative) 40%, transparent);
   /* A solid danger fill that carries white text (a confirmation's confirm). */
   --st-danger-fill: color-mix(in srgb, var(--k-negative) 70%, black);
   --st-danger-fill-hover: color-mix(in srgb, var(--k-negative) 56%, black);
+  --st-on-danger-fill: white;
   --st-info: var(--k-active);
-  --st-info-ink: color-mix(in srgb, var(--k-active) 50%, var(--k-text));
+  --st-info-ink: color-mix(in srgb, var(--k-active) 50%, CanvasText);
   --st-info-soft: color-mix(in oklab, var(--k-active) 13%, transparent);
   --st-info-line: color-mix(in srgb, var(--k-active) 35%, transparent);
-  --st-neutral: var(--k-neutral);
-  --st-neutral-ink: var(--k-text-muted);
+  /* The kit's neutral is not themed, so the dot leans on the themed muted
+     text to stay visible on every panel. */
+  --st-neutral: color-mix(in srgb, var(--k-neutral) 50%, var(--k-text-muted));
+  --st-neutral-ink: color-mix(in srgb, var(--k-text-muted) 70%, CanvasText);
   --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
   --st-neutral-line: var(--k-line-strong);
 
@@ -270,7 +276,7 @@
 }
 
 [data-theme="dark"] {
-  --st-selected: color-mix(in oklab, var(--k-action) 14%, transparent);
+  --st-selected: color-mix(in oklab, var(--st-accent) 14%, transparent);
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 

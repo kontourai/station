@@ -1052,6 +1052,18 @@ button:hover:where(:not(:disabled)) {
   border-color: var(--error-text);
 }
 
+/* The one place a danger button is filled: the confirming button of a
+   destructive confirmation. Everywhere else it is the secondary shape in the
+   danger ink. */
+.station-dialog--danger .station-dialog__footer .button--danger {
+  background: var(--st-danger-fill);
+  border-color: transparent;
+  color: var(--st-on-danger-fill);
+}
+.station-dialog--danger .station-dialog__footer .button--danger:hover:not(:disabled) {
+  background: var(--st-danger-fill-hover);
+}
+
 .station-dialog--warning {
   border-color: var(--warning-primary);
 }

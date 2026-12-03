@@ -8,9 +8,10 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * #4692: the density tokens as Chromium applies them from the real index.css,
  * where the shared kit's own `:root { --k-text-sm }` loads after tokens.css.
  * Comfortable (13px) is the default with no attribute and with
- * `data-density="comfortable"`; Compact keeps the sizes Station used before
- * (a 12px `--text-base` and the kit's 12.5px `--k-text-sm`). Reduced motion
- * collapses the motion tokens. The real startup script stamps both choices
+ * `data-density="comfortable"`; Compact is the kit's 12.5px `--k-text-sm` as
+ * body and an 11.5px meta size, and also tightens the rhythm roles (row
+ * padding, control height, gutters) while the 44px touch floor stays. Reduced
+ * motion collapses the motion tokens. The real startup script stamps both choices
  * before first paint.
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -45,7 +46,7 @@ island.dataset.probe = 'island';
 document.getElementById('root').append(island);
 `;
 
-test('#4692: Comfortable is the 13px default; Compact keeps the 12px and 12.5px sizes; Reduced motion collapses motion', async () => {
+test('#4692: Comfortable is the 13px default; Compact is 12.5px body and 11.5px meta; Reduced motion collapses motion', async () => {
   // The kit's own value is what Compact must keep matching.
   expect(KIT_TEXT_SM).toBe(12.5);
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
@@ -85,10 +86,12 @@ test('#4692: Comfortable is the 13px default; Compact keeps the 12px and 12.5px 
     expect(await measure('comfortable')).toMatchObject(comfortable);
     // An unknown value (a newer client's density) reads as the default.
     expect(await measure('roomy')).toMatchObject(comfortable);
+    // Compact is the kit's 12.5px body and a 11.5px meta size (DQ-V4):
+    // the legacy size names are aliases of the type roles.
     expect(await measure('compact')).toMatchObject({
-      base: 12,
+      base: KIT_TEXT_SM,
       body: KIT_TEXT_SM,
-      label: 12,
+      label: 11.5,
     });
 
     // The rhythm roles follow the same attribute (the visual system's
