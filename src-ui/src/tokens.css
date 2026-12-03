@@ -14,19 +14,22 @@
      secondary metadata such as timestamps and counts (#4403). `--text-micro`
      sizes the decorative loading dots, not text. */
   --text-micro: 8px;
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 12px;
-  /* `--text-base` is set per density below (#4692). */
-  --text-md: 13px;
-  --text-lg: 14px;
-  --text-15: 15px;
-  --text-xl: 16px;
-  --text-2xl: 18px;
-  --text-3xl: 20px;
-  --text-4xl: 22px;
-  --text-5xl: 24px;
-  --text-6xl: 32px;
+  /* The scale below is the type roles (--st-*, set per density further down),
+     so a size changes in one place. Several steps collapse onto one role:
+     nothing in the app needs 16, 18 and 15px headings side by side. */
+  --text-2xs: var(--st-label);
+  --text-xs: var(--st-meta);
+  --text-sm: var(--st-meta);
+  --text-base: var(--st-body);
+  --text-md: var(--st-body);
+  --text-lg: var(--st-prose);
+  --text-15: var(--st-heading);
+  --text-xl: var(--st-heading);
+  --text-2xl: var(--st-heading);
+  --text-3xl: var(--st-icon-lg);
+  --text-4xl: var(--st-title);
+  --text-5xl: var(--st-title);
+  --text-6xl: var(--st-hero);
 
   /* Line heights */
   --leading-tight: 1.2;
@@ -65,11 +68,12 @@
   --bp-mobile: 768px;
 
   /* Border radius scale */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-pill: 999px;
+  /* Three radii (--st-radius-*): controls, cards and pills. */
+  --radius-sm: var(--st-radius-control);
+  --radius-md: var(--st-radius-control);
+  --radius-lg: var(--st-radius-card);
+  --radius-xl: var(--st-radius-card);
+  --radius-pill: var(--st-radius-pill);
 
   /* Interactive layer ownership. Feature CSS consumes named roles instead of
      inventing a new high z-index. Passive notices remain below active dialogs;
@@ -128,22 +132,19 @@
 /* Density (#4692). The base text size follows the person's density choice,
    applied as `data-density` on the root (lib/display-preferences.ts,
    public/startup-theme.js). Comfortable is the default, including before the
-   attribute is set; Compact keeps the sizes Station used before it: a 12px
-   `--text-base` and the shared kit's 12.5px `--k-text-sm`, which most body
-   and control text reads. Rows are sized by their text and padding, so their
-   heights follow. Touch targets do not shrink: their 44px floors are set
-   separately (docs/guides/responsive-ui.md).
+   attribute is set. `--st-body` reads the kit's `--k-text-sm`, so Compact is
+   the kit's 12.5px; the rest of the type and rhythm roles change with the same
+   attribute further down. Touch targets do not shrink: their 44px floors are
+   set separately (docs/guides/responsive-ui.md).
 
    Both selectors outrank the kit's own `:root` declaration of `--k-text-sm`,
    which index.css imports after this file. `density-tokens.browser.test.tsx`
    measures them applied. */
 :root:not([data-density="compact"]) {
-  --text-base: 13px;
   --k-text-sm: 13px;
 }
 
 :root[data-density="compact"] {
-  --text-base: 12px;
   --k-text-sm: 12.5px;
 }
 
@@ -252,8 +253,8 @@
   --st-danger-soft: color-mix(in oklab, var(--k-negative) 12%, transparent);
   --st-danger-line: color-mix(in srgb, var(--k-negative) 40%, transparent);
   /* A solid danger fill that carries white text (a confirmation's confirm). */
-  --st-danger-fill: color-mix(in srgb, var(--k-negative) 60%, black);
-  --st-danger-fill-hover: color-mix(in srgb, var(--k-negative) 48%, black);
+  --st-danger-fill: color-mix(in srgb, var(--k-negative) 70%, black);
+  --st-danger-fill-hover: color-mix(in srgb, var(--k-negative) 56%, black);
   --st-info: var(--k-active);
   --st-info-ink: color-mix(in srgb, var(--k-active) 50%, var(--k-text));
   --st-info-soft: color-mix(in oklab, var(--k-active) 13%, transparent);
