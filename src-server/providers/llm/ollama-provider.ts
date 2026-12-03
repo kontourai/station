@@ -152,10 +152,21 @@ export class OllamaLLMProvider extends AiSdkLLMProvider {
       );
     }
     const models = (
-      data as { models: Array<{ name?: unknown }> }
+      data as { models: Array<{ name?: unknown; size?: unknown }> }
     ).models.flatMap((model) =>
       typeof model?.name === 'string'
-        ? [{ id: model.name, name: model.name }]
+        ? [
+            {
+              id: model.name,
+              name: model.name,
+              // `/api/tags` reports each model's size on disk; kept as reported.
+              ...(typeof model.size === 'number' &&
+              Number.isFinite(model.size) &&
+              model.size > 0
+                ? { sizeBytes: model.size }
+                : {}),
+            },
+          ]
         : [],
     );
     const maxEntries = catalogLimit(options);

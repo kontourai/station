@@ -1258,6 +1258,9 @@ export class ConnectionService {
           id: model.id,
           name: model.name,
           originalId: model.id,
+          ...(model.sizeBytes !== undefined
+            ? { sizeBytes: model.sizeBytes }
+            : {}),
           ...(canonicalModelIdentity ? { canonicalModelIdentity } : {}),
         };
       });

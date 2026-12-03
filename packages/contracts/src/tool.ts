@@ -689,6 +689,8 @@ export interface ModelOption {
   id: string;
   name: string;
   originalId: string;
+  /** Size on disk in bytes, when the provider reports it (a local server does). */
+  sizeBytes?: number;
   /** Structured engine catalog fields for display. The selector remains `id`. */
   catalogRoute?: CatalogModelRoute;
   /**
