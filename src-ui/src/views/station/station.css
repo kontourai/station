@@ -192,6 +192,15 @@
 .station-devices__error {
   margin: 0;
   color: var(--k-danger);
+  font-size: var(--k-text-sm);
+}
+
+.station-devices__table td:first-child {
+  min-width: 15rem;
+}
+
+.station-identity__line .button {
+  font-size: inherit;
 }
 
 .station-device-name {

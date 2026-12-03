@@ -40,7 +40,7 @@ export function StationNameControl({
   const [draft, setDraft] = useState<string>();
   // Opened by Rename: the person starts typing without finding the field.
   useEffect(() => {
-    if (autoFocus) document.getElementById('station-name')?.focus();
+    if (autoFocus) document.getElementById('station-name-input')?.focus();
   }, [autoFocus]);
   const value = draft ?? currentName;
   const trimmed = value.trim();
@@ -69,11 +69,11 @@ export function StationNameControl({
       <ManagedSettingBadge provenance={managed} />
       <Field
         label="Station name"
-        htmlFor="station-name"
+        htmlFor="station-name-input"
         hint="Every device sees this name for this Station. Only this Station’s local operator can change it."
       >
         <Input
-          id="station-name"
+          id="station-name-input"
           type="text"
           value={value}
           maxLength={STATION_NAME_MAX_LENGTH}
