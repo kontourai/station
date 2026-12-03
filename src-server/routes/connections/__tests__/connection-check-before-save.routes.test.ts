@@ -1032,39 +1032,6 @@ describe('a short credential never hides a working catalogue', () => {
   });
 
   test('a four-character key leaves ordinary ids that merely contain it unchanged on all five surfaces, and drops only the echo of it', async () => {
-    //  is the placeholder a local server takes. It sits inside both
-    // ordinary ids as letters, never as a whole token.
-    const expected = ['nonetheless-model', 'model-embednoneend'];
-    const provider = await startCatalogueProvider([
-      expected[0],
-      'echo-none',
-      expected[1],
-    ]);
-    try {
-      const { app } = buildApp();
-      const read = await readFiveRoutes(
-        app,
-        keptConnection('none', provider.baseUrl),
-      );
-
-      expect(read.checked.data.status).toBe('passed');
-      for (const [route, ids] of Object.entries(read.ids)) {
-        expect(ids, route).toEqual(expected);
-      }
-      // The check shows the same names as the ids, not a scrubbed rendering.
-      expect(
-        read.checked.data.models.map((model: { name: string }) => model.name),
-      ).toEqual(expected);
-      for (const surface of read.surfaces) {
-        expect(JSON.stringify(surface)).not.toContain('[redacted]');
-        expect(JSON.stringify(surface)).not.toContain('echo-none');
-      }
-    } finally {
-      await provider.close();
-    }
-  });
-
-  test('a four-character key leaves ordinary ids that merely contain it unchanged on all five surfaces, and drops only the echo of it', async () => {
     // `none` is the placeholder a local server takes. It sits inside both
     // ordinary ids as letters, never as a whole token.
     const expected = ['nonetheless-model', 'model-embednoneend'];
