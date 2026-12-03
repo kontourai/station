@@ -27,7 +27,7 @@ const state: {
   usage: Record<string, Usage>;
   active: string | undefined;
   capability: string;
-  automatic: boolean;
+  automatic: boolean | undefined;
   accountsError: boolean;
 } = {
   accounts: [],
@@ -213,6 +213,14 @@ describe('a subscription provider’s page', () => {
       id: 'claude',
       automatic: true,
     });
+  });
+
+  test('a connection with no recorded policy reads as off', () => {
+    state.automatic = undefined;
+    render(<SubscriptionPage engineId="claude" />);
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(
+      'ask',
+    );
   });
 
   test('an account whose limits Station cannot read says why and draws no bar', () => {
