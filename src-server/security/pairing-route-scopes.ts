@@ -147,7 +147,9 @@ export function isDeviceAccessManagementLeaf(request: {
   return (
     (method === 'GET' && path === '/api/pairing/devices') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/scope$/u.test(path)) ||
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+        path,
+      )) ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,

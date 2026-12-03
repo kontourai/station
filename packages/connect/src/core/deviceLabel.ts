@@ -106,7 +106,9 @@ function parseUserAgentString(userAgent: string, hostAppName?: string): string {
     ?.replace(/\s*Build\/.*$/, '')
     .trim();
   const platform =
-    androidModel && androidModel.length > 0
+    // A browser that hides its device model sends a single placeholder
+    // letter ("K"); that names nothing, so it reads as plain Android.
+    androidModel && androidModel.length > 1
       ? androidModel
       : /iPhone/.test(userAgent)
         ? 'iPhone'

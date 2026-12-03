@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { deriveDefaultDeviceName } from '@kontourai/station-connect/device-label';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_PROTOCOL_VERSION,
@@ -555,6 +556,10 @@ export class DevicePairingError extends Error {
       // editing it. Its whole-scope replacement is refused rather than
       // silently reverting someone else's decision.
       | 'scope_changed'
+      // Another live device or pending request already has the name a rename
+      // asked for; two devices a person cannot tell apart is what a rename
+      // exists to end.
+      | 'device_name_taken'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   ) {
@@ -822,6 +827,60 @@ function safeRequesterText(value: string, maxLength: number): boolean {
       return code <= 0x1f || code === 0x7f;
     })
   );
+}
+
+/**
+ * The name a browser gets when a sign-in link pairs it and nobody chose one
+ * ("Windows · Chrome"), read from its own `User-Agent` with the same rules the
+ * pairing form uses for its default. A header that names nothing readable, or
+ * carries something unsafe to print, falls back to "Browser".
+ */
+export async function deviceNameFromUserAgent(
+  userAgent: string | undefined,
+): Promise<string> {
+  const label = userAgent
+    ? (await deriveDefaultDeviceName({ userAgent })).trim()
+    : '';
+  return label && label !== 'This browser' && safeDeviceLabel(label)
+    ? label
+    : 'Browser';
+}
+
+/** Longest device name, shared by pairing requests and a rename. */
+const MAX_DEVICE_NAME_LENGTH = 64;
+
+/**
+ * Text a person typed to name a device. Stricter than a pairing request's
+ * label: the approver and the device list print it back, so a bidirectional
+ * override or other invisible format character (which can make one device
+ * read as another) is refused as well as control characters.
+ */
+function safeDeviceLabel(value: string): boolean {
+  return (
+    safeRequesterText(value, MAX_DEVICE_NAME_LENGTH) && !/[​-‏‪-‮⁠-⁤⁦-⁩﻿]/u.test(value)
+  );
+}
+
+/**
+ * Before a browser's own name was recorded, a sign-in link named every
+ * browser "Station local UI", numbered when names collided. That told nobody
+ * which was which, so those records read as what they are: a browser. The
+ * number is kept (it is the only thing the person could tell them apart by),
+ * and a browser the Station's own computer minted says so.
+ */
+const LEGACY_LOCAL_UI_DEVICE_NAME = /^Station local UI(?: \((\d+)\))?$/u;
+
+function readableLegacyDeviceName(device: {
+  name: string;
+  locality?: 'home-possession';
+}): string {
+  const match = LEGACY_LOCAL_UI_DEVICE_NAME.exec(device.name);
+  if (!match) return device.name;
+  const base =
+    device.locality === 'home-possession'
+      ? "Browser on the Station's computer"
+      : 'Browser';
+  return match[1] ? `${base} (${match[1]})` : base;
 }
 
 /**
@@ -1117,6 +1176,7 @@ function validateRegistry(
       } = rawDevice as typeof rawDevice & { nativePush?: unknown };
       return {
         ...device,
+        name: readableLegacyDeviceName(device),
         // R4/AC3 migration: a pre-scoping device reads as full access, in
         // place, with no forced re-pair.
         scope:
@@ -1439,7 +1499,7 @@ export class DevicePairingService {
     const name = input.deviceName.trim();
     if (
       !name ||
-      name.length > 64 ||
+      name.length > MAX_DEVICE_NAME_LENGTH ||
       (input.clientInstanceId !== undefined &&
         !CLIENT_INSTANCE_ID_PATTERN.test(input.clientInstanceId)) ||
       (input.offerId !== '' && !OFFER_ID_PATTERN.test(input.offerId)) ||
@@ -3888,17 +3948,95 @@ export class DevicePairingService {
     return this.#findActiveCredential(registry, candidate)?.device;
   }
 
-  #uniqueDeviceName(
-    name: string,
-    clientInstanceId?: string,
-    provenance?: PairingProvenance,
-    requestedBinding?: ReplacementBinding,
-    excludeOfferId?: string,
+  /**
+   * Renames a live paired device (#5774). Operator-only, on the same terms as
+   * {@link DevicePairingService.setDeviceScope}: the operator, an operator
+   * passkey, or a current device explicitly granted `access:devices`, and a
+   * delegated administrator may not touch anything but an ordinary device.
+   * It changes the label only: scope, credential and sessions are untouched.
+   * A name another live device or pending request already carries is refused
+   * rather than suffixed, so a rename never leaves two look-alikes.
+   */
+  renameDevice(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
+  ): PairedDevice {
+    const name = this.validateDeviceRename(deviceId, requestedName, approval);
+    const nextRegistry = cloneRegistry(this.#registry);
+    const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
+    if (device.name === name) return publicDevice(device);
+    device.name = name;
+    // Persisted before it is exposed in memory, as a scope change is: a write
+    // fault must not leave the list and the file disagreeing about a name.
+    this.#persistRegistry(nextRegistry);
+    this.#registry = nextRegistry;
+    return publicDevice(device);
+  }
+
+  /**
+   * Preflights a rename under the same policy {@link renameDevice} applies, so
+   * a route can refuse before opening a passkey review. Returns the trimmed
+   * name it would apply.
+   */
+  validateDeviceRename(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
   ): string {
+    if (
+      approval.kind !== 'presented-credential' &&
+      approval.kind !== 'local-grant' &&
+      approval.kind !== 'operator-passkey' &&
+      !(
+        approval.kind === 'device-access' &&
+        this.deviceAccessAdministrator(approval.credential)
+      )
+    )
+      throw new DevicePairingError('approval_requires_operator');
+    const name = requestedName.trim();
+    if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
+    if (!device || device.pendingEnrollmentId !== undefined)
+      throw new DevicePairingError('device_not_found');
+    if (
+      approval.kind === 'device-access' &&
+      this.credentialMayManagePairing(approval.credential) &&
+      device.kind !== 'device'
+    )
+      throw new DevicePairingError('approval_requires_operator');
+    if (device.revokedAt !== null)
+      throw new DevicePairingError('device_revoked');
+    if (
+      device.name !== name &&
+      this.#reservedDeviceNames({ excludeDeviceId: deviceId }).has(name)
+    )
+      throw new DevicePairingError('device_name_taken');
+    return name;
+  }
+
+  /**
+   * The names live devices and still-open pairing requests already hold. With
+   * a `clientInstanceId` and provenance, a device or request that the new
+   * request would replace does not reserve its name (see
+   * {@link DevicePairingService.requestPairing}).
+   */
+  #reservedDeviceNames(
+    input: {
+      clientInstanceId?: string;
+      provenance?: PairingProvenance;
+      requestedBinding?: ReplacementBinding;
+      excludeOfferId?: string;
+      excludeDeviceId?: string;
+    } = {},
+  ): Set<string> {
+    const { clientInstanceId, provenance, requestedBinding, excludeOfferId } =
+      input;
     const existingNames = new Set(
       this.#registry.devices
         .filter(
           (device) =>
+            device.id !== input.excludeDeviceId &&
             device.revokedAt === null &&
             (!clientInstanceId ||
               !provenance ||
@@ -3935,8 +4073,24 @@ export class DevicePairingService {
         existingNames.add(offer.request.deviceName);
       }
     }
+    return existingNames;
+  }
+
+  #uniqueDeviceName(
+    name: string,
+    clientInstanceId?: string,
+    provenance?: PairingProvenance,
+    requestedBinding?: ReplacementBinding,
+    excludeOfferId?: string,
+  ): string {
+    const existingNames = this.#reservedDeviceNames({
+      clientInstanceId,
+      provenance,
+      requestedBinding,
+      excludeOfferId,
+    });
     if (!existingNames.has(name)) return name;
-    const maxLength = 64;
+    const maxLength = MAX_DEVICE_NAME_LENGTH;
     for (let suffix = 2; suffix < 1000; suffix += 1) {
       const suffixText = ` (${suffix})`;
       const base =
@@ -4015,7 +4169,8 @@ export class DevicePairingService {
     );
     const registry = validateRegistry(parsed, this.#environmentId);
     const rawDevices = Array.isArray((parsed as { devices?: unknown })?.devices)
-      ? ((parsed as { devices: Array<{ scope?: unknown }> }).devices ?? [])
+      ? ((parsed as { devices: Array<{ scope?: unknown; name?: unknown }> })
+          .devices ?? [])
       : [];
     // validateRegistry maps devices 1:1 without reordering, so index-aligned
     // comparison against the pre-migration raw scope is safe here.
@@ -4026,7 +4181,14 @@ export class DevicePairingService {
       // The retired pre-release native push field: rewrite now, so the file
       // an older Station may read next is clean without waiting for an
       // unrelated write.
-      rawDevices.some((device) => Object.hasOwn(device, 'nativePush'));
+      rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
+      // Devices a sign-in link once named "Station local UI": rewrite their
+      // readable names now so the file agrees with what the list shows.
+      rawDevices.some(
+        (device) =>
+          typeof device.name === 'string' &&
+          LEGACY_LOCAL_UI_DEVICE_NAME.test(device.name),
+      );
     return registry;
   }
 

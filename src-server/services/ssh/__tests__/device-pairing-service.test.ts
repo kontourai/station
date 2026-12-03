@@ -26,6 +26,7 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.j
 import {
   DevicePairingError,
   DevicePairingService,
+  deviceNameFromUserAgent,
   MANUAL_CODE_ENTROPY_BITS,
   manualCodeFromEntropy,
   type PairingApproval,
@@ -442,6 +443,182 @@ describe('same-device relay credential aliases (station#2386)', () => {
           now: () => 1_000,
         }),
     ).toThrow('Invalid paired-device credential');
+  });
+});
+
+describe('naming a paired device (#5774)', () => {
+  test('the operator renames a device, and the name survives a restart with its access untouched', () => {
+    const { service, homeDir } = harness();
+    const phone = pair(service, 'Windows · Chrome').result;
+
+    const renamed = service.renameDevice(
+      phone.device.id,
+      '  Kitchen laptop ',
+      OPERATOR_APPROVAL,
+    );
+
+    expect(renamed.name).toBe('Kitchen laptop');
+    expect(service.listDevices()[0]?.name).toBe('Kitchen laptop');
+    // A label only: the credential and what it may do are exactly as before.
+    expect(service.verifyCredential(phone.credential)).toBe(true);
+    expect(service.identifyDevice(phone.credential)?.scope).toBe(
+      phone.device.scope,
+    );
+    const restarted = new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+      now: () => 1_000,
+    });
+    expect(restarted.listDevices()[0]?.name).toBe('Kitchen laptop');
+  });
+
+  test('only the operator, a passkey session or a device granted access:devices may rename', () => {
+    const { service } = harness();
+    const phone = pair(service, 'Phone').result;
+    const other = pair(service, 'Other phone').result;
+
+    for (const approval of [
+      FLOOR_APPROVAL,
+      // An ordinary paired device holds no device-administration grant.
+      { kind: 'device-access', credential: other.credential } as const,
+    ]) {
+      expect(() =>
+        service.renameDevice(phone.device.id, 'Mine now', approval),
+      ).toThrow(
+        expect.objectContaining({ code: 'approval_requires_operator' }),
+      );
+    }
+    expect(service.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Other phone',
+    ]);
+    expect(
+      service.renameDevice(phone.device.id, 'Phone (passkey)', {
+        kind: 'operator-passkey',
+        passkeyId: 'passkey',
+        sessionId: 'session',
+      }).name,
+    ).toBe('Phone (passkey)');
+  });
+
+  test('refuses a name another live device or pending request holds, a revoked or unknown device, and unsafe text', () => {
+    const { service } = harness();
+    const phone = pair(service, 'Phone').result;
+    const tablet = pair(service, 'Tablet').result;
+    const pendingOffer = service.createOffer({
+      endpoint: 'https://station.example.test',
+    });
+    service.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: pendingOffer.offerId,
+      proof: pendingOffer.challenge,
+      deviceName: 'Waiting phone',
+    });
+    service.revokeDevice(tablet.device.id, 'operator-credential');
+
+    const code = (id: string, name: string) => {
+      try {
+        service.renameDevice(id, name, OPERATOR_APPROVAL);
+        return 'renamed';
+      } catch (error) {
+        return error instanceof DevicePairingError ? error.code : 'unexpected';
+      }
+    };
+
+    expect(code(phone.device.id, 'Waiting phone')).toBe('device_name_taken');
+    expect(code(phone.device.id, 'Tablet')).toBe('renamed');
+    expect(code(tablet.device.id, 'Revived')).toBe('device_revoked');
+    expect(code('missing-device-id', 'Ghost')).toBe('device_not_found');
+    for (const unsafe of [
+      '',
+      '   ',
+      'x'.repeat(65),
+      'Line\nbreak',
+      'Phone‮gpj.exe',
+      'Zero​width',
+    ])
+      expect(code(phone.device.id, unsafe)).toBe('invalid_request');
+    // Renaming a device to the name it already has is not a collision.
+    expect(code(phone.device.id, 'Tablet')).toBe('renamed');
+  });
+
+  test('a browser a sign-in link once named "Station local UI" reads as a browser, numbered as before, and the file agrees', () => {
+    const { service, homeDir } = harness();
+    const exchangeAs = (name: string, local: boolean) => {
+      const offer = service.createOffer({
+        endpoint: 'https://station.example.test',
+      });
+      const clientInstanceId = crypto.randomUUID();
+      const request = service.requestPairing({
+        requesterPosition: 'unproven',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: name,
+        clientInstanceId,
+        source: 'same-origin',
+      });
+      service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
+      return service.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: request.requestId,
+        clientInstanceId,
+        ...(local
+          ? {
+              locality: 'home-possession' as const,
+              mintKind: 'ui-bootstrap' as const,
+            }
+          : {}),
+      });
+    };
+    const registryPath = join(homeDir, 'security', 'paired-devices.json');
+    const first = exchangeAs('Station local UI', true).device.id;
+    const second = exchangeAs('Station local UI (2)', false).device.id;
+    // The hand-picked name of a person stays exactly as they wrote it.
+    const mine = pair(service, 'Station local UI notes').result.device.id;
+
+    const reopened = new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+      now: () => 1_000,
+    });
+    const names = new Map(
+      reopened.listDevices().map((device) => [device.id, device.name]),
+    );
+    expect(names.get(first)).toBe("Browser on the Station's computer");
+    expect(names.get(second)).toBe('Browser (2)');
+    expect(names.get(mine)).toBe('Station local UI notes');
+    expect(
+      JSON.parse(readFileSync(registryPath, 'utf8')).devices.map(
+        (device: { name: string }) => device.name,
+      ),
+    ).toEqual([
+      "Browser on the Station's computer",
+      'Browser (2)',
+      'Station local UI notes',
+    ]);
+  });
+});
+
+describe('naming a browser from its user agent (#5774)', () => {
+  test('names the system and the browser, and never prints something unreadable or unsafe', async () => {
+    expect(
+      await deviceNameFromUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      ),
+    ).toBe('Windows · Chrome');
+    expect(
+      await deviceNameFromUserAgent(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+      ),
+    ).toBe('Mac · Safari');
+    expect(await deviceNameFromUserAgent(undefined)).toBe('Browser');
+    expect(await deviceNameFromUserAgent('curl/8.0')).toBe('Browser');
+    expect(
+      await deviceNameFromUserAgent(
+        'Mozilla/5.0 (Linux; Android 14; Pixel‮ 8) Chrome/125.0.0.0 Mobile Safari/537.36',
+      ),
+    ).toBe('Browser');
   });
 });
 

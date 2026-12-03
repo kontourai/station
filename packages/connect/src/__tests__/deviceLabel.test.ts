@@ -74,6 +74,14 @@ describe('deriveDefaultDeviceName', () => {
     expect(label).toBe('Pixel 8 · Chrome');
   });
 
+  test('reads the single placeholder letter a reduced Android user agent sends as plain Android', async () => {
+    const label = await deriveDefaultDeviceName({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36',
+    });
+    expect(label).toBe('Android · Chrome');
+  });
+
   test('falls back to a UA-string parse for non-Chromium browsers', async () => {
     const label = await deriveDefaultDeviceName({ userAgent: FIREFOX_MAC_UA });
     expect(label).toBe('Mac · Firefox');

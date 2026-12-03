@@ -2686,6 +2686,146 @@ describe('device scope change (station#3816)', () => {
   });
 });
 
+describe('device rename (#5774)', () => {
+  const rename = (
+    harness: ReturnType<typeof createHarness>,
+    deviceId: string,
+    body: unknown,
+    credential?: string,
+  ) =>
+    harness.request(
+      `/api/pairing/devices/${deviceId}/name`,
+      harness.json(body, credential),
+    );
+
+  test('the operator names a device, the list shows it, and the device keeps exactly the access it had', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Windows · Chrome');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Kitchen laptop' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: paired.device.id,
+      name: 'Kitchen laptop',
+      scope: paired.device.scope,
+    });
+    const listed = await harness.request('/api/pairing/devices', {
+      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
+    });
+    expect(
+      ((await listed.json()) as { devices: PairedDevice[] }).devices.map(
+        (device) => device.name,
+      ),
+    ).toEqual(['Kitchen laptop']);
+    expect(harness.pairing.identifyDevice(paired.credential)?.scope).toBe(
+      paired.device.scope,
+    );
+  });
+
+  test('a paired device cannot rename itself or another device', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    const other = await pairDevice(harness, 'Tablet');
+
+    for (const target of [paired, other]) {
+      const response = await rename(
+        harness,
+        target.device.id,
+        { name: 'Taken over' },
+        paired.credential,
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Tablet',
+    ]);
+    // And a caller with no credential at all is not even asked who it is.
+    expect(
+      (await rename(harness, paired.device.id, { name: 'Anonymous' })).status,
+    ).toBe(401);
+  });
+
+  test('a name already in use is refused with the remedy, not suffixed', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    await pairDevice(harness, 'Tablet');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Tablet' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'device_name_taken' });
+    expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
+  });
+
+  test('a malformed name, a revoked device and an unknown device are refused', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    const revoked = await pairDevice(harness, 'Old phone');
+    harness.pairing.revokeDevice(revoked.device.id, 'operator-credential');
+
+    for (const body of [{}, { name: 7 }, { name: '' }, { name: 'a\nb' }]) {
+      expect(
+        (await rename(harness, paired.device.id, body, MASTER_CREDENTIAL))
+          .status,
+      ).toBe(400);
+    }
+    expect(
+      (
+        await rename(
+          harness,
+          revoked.device.id,
+          { name: 'Revived' },
+          MASTER_CREDENTIAL,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await rename(
+          harness,
+          '00000000-0000-4000-8000-000000000000',
+          { name: 'Ghost' },
+          MASTER_CREDENTIAL,
+        )
+      ).status,
+    ).toBe(404);
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Old phone',
+    ]);
+  });
+
+  test('an operator whose standing lapsed before the commit renames nothing', async () => {
+    let checks = 0;
+    const harness = createHarness({
+      isRequestPrincipalCurrent: () => ++checks === 1,
+    });
+    const paired = await pairDevice(harness, 'Phone');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Too late' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(401);
+    expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
+  });
+});
+
 describe('additive tolerance on the public pairing endpoints (station#1673)', () => {
   // Every route here shares its rate-limit bucket by peer address across the
   // whole test file (the limiter is a module-level map, not reset between

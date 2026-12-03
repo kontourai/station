@@ -913,6 +913,74 @@ describe('explicit remote device administration', () => {
     expect(JSON.stringify(h.deviceAccessAudit)).not.toContain(admin.credential);
   });
 
+  test('naming a device is limited to the people who may change its access, and is recorded', async () => {
+    const h = await createHarness();
+    const admin = await h.pairDevice('Admin laptop');
+    const target = await h.pairDevice('Phone');
+    const bystander = await h.pairDevice(
+      'Guest tablet',
+      DEVICE_WITHOUT_HOST_SHELL,
+    );
+    h.security.devicePairing.setDeviceScope(
+      admin.device.id,
+      ['orchestration:read', 'access:devices'],
+      { kind: 'presented-credential' },
+    );
+    const renameAs = (credential: string, deviceId: string, name: string) =>
+      h.call(
+        `/api/pairing/devices/${deviceId}/name`,
+        {
+          method: 'POST',
+          headers: {
+            ...h.bearer(credential),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name }),
+        },
+        positions.remotePeer,
+      );
+
+    // A device with no administration grant is refused at the boundary.
+    expect(
+      (await renameAs(bystander.credential, target.device.id, 'Mine')).status,
+    ).toBe(403);
+    expect(
+      h.security.devicePairing
+        .listDevices()
+        .find((device) => device.id === target.device.id)?.name,
+    ).toBe('Phone');
+
+    // A device explicitly granted access:devices may, and the record says who.
+    const byAdmin = await renameAs(
+      admin.credential,
+      target.device.id,
+      'Casey phone',
+    );
+    expect(byAdmin.status).toBe(200);
+    expect(h.deviceAccessAudit.at(-1)).toMatchObject({
+      action: 'rename',
+      actor: 'device-access',
+      actorDeviceId: admin.device.id,
+      deviceId: target.device.id,
+    });
+    // The access it was renamed under did not move.
+    expect(h.security.resolveGrantedScope(target.credential)).toBe(
+      target.device.scope,
+    );
+
+    // The operator credential may too, and that use is observed like the rest.
+    const byOperator = await renameAs(
+      h.operatorCredential,
+      target.device.id,
+      'Casey iPhone',
+    );
+    expect(byOperator.status).toBe(200);
+    expect(h.observed.at(-1)).toMatchObject({
+      route: 'POST /api/pairing/devices/:deviceId/name',
+    });
+    expect(JSON.stringify(h.deviceAccessAudit)).not.toContain(admin.credential);
+  });
+
   test('a bound administrator loses administration when their person is demoted to Member', async () => {
     const h = await createHarness();
     const pairing = h.security.devicePairing;
