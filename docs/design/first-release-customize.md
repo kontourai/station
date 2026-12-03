@@ -76,9 +76,11 @@ On a phone: The engine and format table becomes stacked rows. Aside cards move b
 
 ### `customize-05` Local provider (Ollama)
 
-On a phone: Rows are labelled (Kind · Used by · Size).
+On a phone: Rows are labelled (Used by · Size).
 
-1. **Models are listed with their kind (Chat or Embedding) and what uses each.** Model role is the only other classification. _(layout; slice 2.12)_
+Model favourites, order and visibility are this device's picker preferences. They move to Settings › Model picker preferences (follow-up). Until then they sit in the provider page's Advanced settings.
+
+1. **Models are listed with what uses each.** Amended while building: the kind shows only once Station reads it from Ollama (follow-up). Until then each model shows what uses it and its size. _(layout; slice 2.12)_
 2. **Canonical name without version ("Qwen Coder", "Llama", "Gemma"), the Ollama tag and the quantization as an attribute.** Embedding models Station does not recognise, such as nomic-embed-text, appear as Unrecognised. _(server work; not in the first release)_
 3. **Model sizes.** Ollama reports sizes. Backend check: whether Station stores them. _(backend check first; slice 2.12)_
 4. **Usage tiles: tokens, "Free · runs locally", and pieces indexed.** Tokens are existing data with a new UI. Indexed counts come from the existing knowledge status. _(new screen state; slice 2.12)_
@@ -87,7 +89,7 @@ On a phone: Rows are labelled (Kind · Used by · Size).
 
 1. **One notice names the failure, its impact ("chats on Station that use GLM will stop") and the fix.** Today raw errors lead and the fix is hard to find. _(copy, layout; slice 2.13)_
 2. **The fix is inline: paste a new key, then "Save and check".** Today you must find the row and edit a long form. _(new screen state; slice 2.13)_
-3. **"What uses it", with a "Will fail" pill.** The list of chats and automations that picked the model is not built yet and needs a backend check. _(backend check first; slice 2.13)_
+3. **"What uses it", with a "Will fail" pill.** Amended while building: Station does not record which chats and automations picked a model, so the list leads with one "Station chats" row ("Any chat or automation that picks one of its models", no count), then the engines routed through the provider, the agents that picked it and Knowledge search. Counting chats needs server work (follow-up). _(backend check first; slice 2.13)_
 4. **Raw HTTP and JSON are collapsed under "Technical detail".** Plain words first. _(copy; slice 2.13)_
 
 ### `customize-07` Add provider: pick a service
@@ -113,9 +115,9 @@ On a phone: The primary action is sticky above the chat dock.
 ### `customize-09` Add provider: verified
 
 1. **"Verified" states what was proved: answered, listed 2 models, test message sent.** Uses the existing test and smoke checks. _(copy; slice 2.14)_
-2. **"Use it for", with one sensible default checked.** Guided where there is a decision. _(layout; slice 2.14)_
-3. **Claude Code and OpenCode rows are present but disabled, with the reason.** API format appears only as the reason a pairing is unavailable. _(copy; slice 2.14)_
-4. **"Make GLM the default for new chats"** Needs the saved default for new chats. _(server work; slice 2.14)_
+2. **"What can use it" names Station's own engine and the engines that cannot take the provider.** Amended while building: Station's own engine picks up every saved provider, so there is no choice to check. The section is "What can use it". It names Station's own engine with the models it adds to the picker, and shows Claude Code and OpenCode as "Not offered", with the reason. _(layout; slice 2.14)_
+3. **Claude Code and OpenCode rows are present with a "Not offered" pill and the reason.** API format appears only as the reason a pairing is unavailable. _(copy; slice 2.14)_
+4. **"Make GLM the default for new chats"** Amended while building: the saved default for new chats is an Agent, not a model, so this choice waits for a default model on Station's own engine (follow-up). _(server work; not slice 2.14)_
 
 ### `customize-10` Add provider: custom endpoint
 

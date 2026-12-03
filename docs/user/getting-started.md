@@ -479,10 +479,16 @@ runs its own agent loop.
 3. Follow its setup action until it reports **Ready**.
 
 For OpenAI's model service, supply its API key. A custom server may use another
-supported authentication method or need no key. **Create** saves a Model
-connection and checks it immediately; if its model list is unavailable, the
-check may send a small, potentially billable test prompt using the default
-model. Correct a refused check before expecting the connection to run work.
+supported authentication method or need no key. **Add provider** opens a
+catalogue grouped by service: pick the way in, add the key (or the address, or
+the region for Amazon Bedrock), and choose **Check and add**. Nothing is saved
+until the check passes, so a key the provider refuses leaves no half-made
+provider behind. If the provider lists no models, the check may send one small,
+potentially billable test message using the default model. When the check
+passes, the page says what was proved and which engines can use the provider.
+Only the Station operator can run the check. A saved provider that stops working
+shows what is wrong on its own page, with a place to paste a new key that is
+checked the same way before it replaces the old one.
 
 Read the accompanying evidence too. A saved connection or a live model catalog
 does not prove that a chat turn completed. An explicit one-turn smoke supplies
