@@ -2981,14 +2981,18 @@ describe('lifecycle instance state', () => {
       // `localhost` is refused for bearer credentials) and the confirm goes
       // through the saved Station. No bare confirm and no `--api-base`.
       expect(terminalLines).toEqual([
-        '  Or pair a terminal: station stations add <name> http://127.0.0.1:43180 --pair',
-        '  Then confirm: station telemetry confirm --tier lite --station=<name>',
+        '    station stations add <name> http://127.0.0.1:43180 --pair',
+        '    station telemetry confirm --tier lite --station=<name>',
       ]);
+      expect(printed).toContain('  Or pair a terminal:');
+      expect(printed).toContain('  Then confirm:');
       expect(printed).toContain(
         '  To turn sharing off instead, use --tier off in that command.',
       );
       for (const line of terminalLines) {
-        const command = line.slice(line.indexOf('station '));
+        // The whole printed line, as a person copies it: only the command.
+        const command = line.trim();
+        expect(command).toMatch(/^station /);
         // With the name chosen, nothing is left that a shell would read as
         // syntax: no redirects, groups, quotes, expansions or chaining.
         expect(command.replaceAll('<name>', 'mine')).not.toMatch(

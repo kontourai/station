@@ -1173,9 +1173,15 @@ test('the headless startup notice offers the terminal path as commands that run 
     );
     // One command per line, in the saved-Station form, with the note about
     // turning sharing off on its own line.
+    expect(lines).toContain('  Or, from a terminal paired with this Station:');
+    // The command line holds only the command, so copying it whole runs it.
     expect(lines).toContain(
-      '  Or, from a terminal paired with this Station: station telemetry confirm --tier lite --station=<name>',
+      '    station telemetry confirm --tier lite --station=<name>',
     );
+    for (const line of lines.filter((entry) =>
+      /station (stations add|telemetry confirm)/.test(entry),
+    ))
+      expect(line.trim()).toMatch(/^station /);
     expect(lines).toContain(
       '  To turn sharing off instead, use --tier off in that command.',
     );

@@ -395,7 +395,9 @@ export function liteTelemetryNoticeText(
  * The terminal path under the notice. A confirmation names a saved Station
  * (a bare one names none and is refused from a terminal that never paired), so
  * the lines are the pair and the confirm, each a command that runs when copied
- * once `<name>` is chosen, and one prose line for turning sharing off.
+ * once `<name>` is chosen, and one prose line for turning sharing off. Each
+ * label sits on its own line above its command, so copying a whole command
+ * line copies only the command.
  * `pairApiBase` is an endpoint this terminal can reach; without it only the
  * confirm is offered, for a terminal already paired with this Station.
  */
@@ -407,11 +409,14 @@ export function liteTelemetryTerminalLines(pairApiBase?: string): string[] {
   return [
     ...(endpoint
       ? [
-          `  Or pair a terminal: station stations add <name> ${endpoint} --pair`,
-          '  Then confirm: station telemetry confirm --tier lite --station=<name>',
+          '  Or pair a terminal:',
+          `    station stations add <name> ${endpoint} --pair`,
+          '  Then confirm:',
+          '    station telemetry confirm --tier lite --station=<name>',
         ]
       : [
-          '  Or, from a terminal paired with this Station: station telemetry confirm --tier lite --station=<name>',
+          '  Or, from a terminal paired with this Station:',
+          '    station telemetry confirm --tier lite --station=<name>',
         ]),
     '  To turn sharing off instead, use --tier off in that command.',
   ];

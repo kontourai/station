@@ -186,6 +186,29 @@ for (const [label, width, height] of [
         await page.locator('#notification-history-title').waitFor();
         expect(await writes(page)).toEqual([]);
 
+        // A collapsed row's label starts where a normal row's content starts,
+        // so the text does not jump sideways when a row collapses.
+        const insets = await page.evaluate((title) => {
+          const label = document.querySelector(
+            '.notification-history__dismissed-label',
+          );
+          const titleNode = [
+            ...document.querySelectorAll('.notification-history__item *'),
+          ].find((node) => node.textContent?.trim() === title);
+          const item = titleNode?.closest('.notification-history__item');
+          const firstChild = item?.firstElementChild;
+          const left = (node: Element | null | undefined) =>
+            node?.getBoundingClientRect().left ?? Number.NaN;
+          return {
+            collapsed:
+              left(label) -
+              left(label?.closest('.notification-history__dismissed')),
+            normal: left(firstChild) - left(item),
+          };
+        }, FIRST);
+        expect(insets.normal).toBeGreaterThan(0);
+        expect(insets.collapsed).toBeCloseTo(insets.normal, 0);
+
         // The second row was not undone: its write happens when the window ends.
         await expect
           .poll(() => writes(page), { timeout: 25_000 })
