@@ -549,7 +549,7 @@ export function UsageSharingPrompt({
                 <span />
               )}
               <Button
-                variant="primary"
+                variant="secondary"
                 onClick={() => {
                   if (choice === undefined) return;
                   // A choice is confirmed only from choices the person was
