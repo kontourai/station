@@ -250,7 +250,7 @@ for (const [name, viewport] of [
       else {
         await page
           .getByRole('log', { name: 'Conversation transcript' })
-          .evaluate((element) => {
+          .evaluate((element: HTMLElement) => {
             let wheelStart: number | null = null;
             element.addEventListener(
               'wheel',
