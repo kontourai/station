@@ -26,7 +26,20 @@ let modelConnections: unknown[] = [];
 let modelConnectionsError: Error | null = null;
 const refetchModelConnections = vi.fn();
 const readConnectionById = vi.fn();
-const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
+const { navigateMock, queryClientStub } = vi.hoisted(() => ({
+  navigateMock: vi.fn(),
+  // The page tells the saved list when a refused delete turns out to have gone
+  // through; these cases stub the SDK, so there is no cache to tell.
+  queryClientStub: {
+    setQueriesData: vi.fn(),
+    invalidateQueries: vi.fn(),
+  },
+}));
+
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useQueryClient: () => queryClientStub,
+}));
 
 vi.mock('@kontourai/station-sdk', async () => ({
   StationHttpError: (
@@ -341,7 +354,7 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     // its id before the page says it is still there. It is.
     readConnectionById.mockResolvedValue({
       isError: false,
-      data: { id: 'anthropic-1' },
+      data: modelConnections[0],
     });
     await act(async () => {
       deleteMutationOptions.onError!(

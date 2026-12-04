@@ -91,6 +91,8 @@ const station = {
   deleteAnswer: undefined as undefined | { status: number; body: unknown },
   /** Answers handed out, one per read by id, before `byId` takes over. */
   byIdQueue: [] as Array<() => Promise<{ status: number; body: unknown }>>,
+  /** When set, a DELETE of the provider waits for it before it is answered. */
+  holdDelete: null as null | Promise<void>,
   /** When set, every model list read waits for it. */
   holdInventory: null as null | Promise<void>,
   inventoryReads: 0,
@@ -152,6 +154,7 @@ function stubStation() {
             reason: 'Could not read zai.json',
           },
         ];
+        await station.holdDelete;
         if (station.deleteAnswer)
           return respond(
             station.deleteAnswer.body,
@@ -210,6 +213,7 @@ beforeEach(() => {
   station.byId = { status: 200, body: { success: true, data: zai } };
   station.deleteAnswer = undefined;
   station.byIdQueue = [];
+  station.holdDelete = null;
   station.holdInventory = null;
   station.inventoryReads = 0;
   station.byIdReads = 0;
@@ -327,8 +331,9 @@ describe('a provider the saved list leaves out (real query cache)', () => {
     await screen.findByText("Couldn't read this provider");
     // The refusal's own sentence, not a restatement of the title.
     expect(
-      screen.getByText("Station didn't accept this message."),
+      screen.getByText('Station refused this device access.'),
     ).toBeTruthy();
+    expect(screen.queryByText(/message/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
       screen.queryByText('Station could not read this provider.'),
@@ -339,7 +344,8 @@ describe('a provider the saved list leaves out (real query cache)', () => {
 
 describe('an address that is not a provider', () => {
   test.each([
-    ['an engine', engine, 'Go to Engines', '/customize/engines'],
+    // The engine's own page, not the Engines list.
+    ['an engine', engine, 'Open it in Engines', '/customize/engines/zai'],
     [
       'a connection that serves no model',
       embeddingOnly,
@@ -437,6 +443,86 @@ describe('a delete settled while an earlier read is still out', () => {
 
       await waitFor(() => expect(onNavigate).toHaveBeenCalled());
       // Settled by a second read, asked after the delete, not by the first.
+      expect(readsAtLeaving).toBe(2);
+      expect(
+        screen.queryByRole('alert', { name: 'The provider was not deleted' }),
+      ).toBeNull();
+    },
+  );
+});
+
+describe('a delete settled while a read begun during it is still out', () => {
+  test.each([
+    [
+      'a refusal that deleted nothing',
+      {
+        status: 400,
+        body: { success: false, error: 'Refused', persisted: false },
+      },
+      true,
+    ],
+    [
+      'an error after the delete began',
+      {
+        status: 500,
+        body: {
+          success: false,
+          error: 'Could not confirm',
+          code: 'connection_delete_outcome_unknown',
+        },
+      },
+      false,
+    ],
+  ])(
+    'after %s, a read that began while the delete was pending is not the answer',
+    async (_name, answer, holdsRead) => {
+      station.deleteAnswer = answer;
+      const delivered = deferred();
+      station.holdDelete = delivered.promise;
+      const { client } = mountPage();
+      await providerPageShown();
+
+      await confirmDelete();
+      // The delete is sent and not yet answered. A read of the provider by its
+      // id begins now, because the list leaves the provider out.
+      const duringDelete = deferred<{ status: number; body: unknown }>();
+      station.byIdQueue = [
+        () => duringDelete.promise,
+        async () => ({
+          status: 404,
+          body: { success: false, error: "Connection 'zai' not found." },
+        }),
+      ];
+      station.inventory = [other];
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['connections', 'models'] });
+      });
+      await waitFor(() => expect(station.byIdReads).toBe(1));
+
+      let readsAtLeaving = 0;
+      onNavigate.mockImplementation(() => {
+        readsAtLeaving ||= station.byIdReads;
+      });
+      // The delete is answered while that read is still out.
+      delivered.resolve();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      // A refusal leaves that read alone, so settling waits for it; an error
+      // after the delete began makes the SDK drop the read's query.
+      if (holdsRead) expect(onNavigate).not.toHaveBeenCalled();
+
+      // That read now finishes and says the provider is there: it began before
+      // the delete's answer, so it may have answered from before the delete.
+      await act(async () => {
+        duringDelete.resolve({
+          status: 200,
+          body: { success: true, data: zai },
+        });
+      });
+
+      await waitFor(() => expect(onNavigate).toHaveBeenCalled());
+      // Settled by a second read, asked after the answer, not by the first.
       expect(readsAtLeaving).toBe(2);
       expect(
         screen.queryByRole('alert', { name: 'The provider was not deleted' }),

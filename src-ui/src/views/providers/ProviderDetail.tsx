@@ -4,6 +4,7 @@ import {
   useGlobalKnowledgeStatusQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { getPathForView } from '../../app-shell/routing';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { PageCallout, PageCalloutStack } from '../../components/PageCallout';
@@ -51,8 +52,11 @@ export function ProviderDetail({
   loadError: unknown;
   /** The provider was read by its id and the Station holds no such id. */
   gone: boolean;
-  /** The id is held by something that is not a provider: an engine or other. */
-  elsewhere?: 'engine' | 'other' | null;
+  /**
+   * The id is held by something that is not a provider: an engine (named by its
+   * id, so the link reaches its own page) or another kind of connection.
+   */
+  elsewhere?: { engineId: string } | 'other' | null;
   onReload: () => void;
   advanced: ReactNode;
   onRetryCheck: () => void;
@@ -144,7 +148,7 @@ function ProviderMissing({
   loading: boolean;
   loadError: unknown;
   gone: boolean;
-  elsewhere: 'engine' | 'other' | null;
+  elsewhere: { engineId: string } | 'other' | null;
   onReload: () => void;
 }) {
   useCustomizeDetailHeader(NOT_FOUND_HEADER);
@@ -171,15 +175,24 @@ function ProviderMissing({
       variant="compact"
       label="This provider isn't here"
       description={
-        elsewhere === 'engine'
+        elsewhere && elsewhere !== 'other'
           ? 'That address is an engine, not a provider.'
           : elsewhere === 'other'
             ? "That address isn't a model provider."
             : 'It may have been deleted on another device.'
       }
       action={
-        elsewhere === 'engine' ? (
-          <InlineLink to="/customize/engines">Go to Engines</InlineLink>
+        elsewhere && elsewhere !== 'other' ? (
+          <InlineLink
+            to={
+              getPathForView({
+                type: 'connections-engine-edit',
+                id: elsewhere.engineId,
+              }) ?? '/customize/engines'
+            }
+          >
+            Open it in Engines
+          </InlineLink>
         ) : (
           <InlineLink to="/customize/providers">Back to Providers</InlineLink>
         )

@@ -313,6 +313,7 @@ export function ProviderSettingsView({
     },
     onError: (err: Error, id) => {
       if (id !== selectedProviderId) return;
+      deleteRepliedAfterRead.current = readSeq.current;
       setShowDeleteModal(false);
       // The saved name, never an edit that has not been saved.
       const name = provider?.name || 'this provider';
@@ -337,8 +338,12 @@ export function ProviderSettingsView({
     read: Promise<ProviderRead>;
   } | null>(null);
   const readSeq = useRef(0);
-  /** How many reads had begun when the delete was sent. */
-  const deleteSentAfterRead = useRef(0);
+  /**
+   * How many reads had begun when the delete's reply arrived. A read that began
+   * before the reply, even one begun while the delete was still pending, can
+   * answer from before the delete took effect, so settling never reuses it.
+   */
+  const deleteRepliedAfterRead = useRef(0);
   /**
    * The provider by its own id, asked fresh: only a 404 says it is gone and
    * only a 200 says it is still there. Absence from the saved list proves
@@ -347,7 +352,7 @@ export function ProviderSettingsView({
    * already under way is joined: a second refetch of the same query would
    * cancel it and leave one of the two callers with no answer. A read `after`
    * a sequence number never joins one that started at or before it: a read
-   * that began before a delete was sent can answer from before it, so it is
+   * that began before a delete's reply can answer from before it, so it is
    * waited out and a new read is asked. A row that is not a provider is never
    * handed back as one.
    */
@@ -424,9 +429,11 @@ export function ProviderSettingsView({
     setSettlingDelete(true);
     let read: ProviderRead;
     try {
-      // A read that began before the delete was sent can answer from before
-      // it, so it is never reused here.
-      read = await readProviderById(id, { after: deleteSentAfterRead.current });
+      // A read that began before the delete's reply can answer from before the
+      // delete took effect, so it is never reused here.
+      read = await readProviderById(id, {
+        after: deleteRepliedAfterRead.current,
+      });
     } finally {
       setSettlingDelete(false);
     }
@@ -673,7 +680,7 @@ export function ProviderSettingsView({
         elsewhere={
           byIdHere?.outcome === 'elsewhere'
             ? byIdHere.engine
-              ? 'engine'
+              ? { engineId: byIdHere.id }
               : 'other'
             : null
         }
@@ -775,10 +782,7 @@ export function ProviderSettingsView({
         variant="danger"
         role="alertdialog"
         pending={deleteMutation.isPending}
-        onConfirm={() => {
-          deleteSentAfterRead.current = readSeq.current;
-          deleteMutation.mutate(selectedProviderId);
-        }}
+        onConfirm={() => deleteMutation.mutate(selectedProviderId)}
         onCancel={() => setShowDeleteModal(false)}
       />
       <DiscardModal />
