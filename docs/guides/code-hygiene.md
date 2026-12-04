@@ -207,7 +207,12 @@ feature owners retain callbacks, pending state and authority checks. Use
 `Dialog` for standard dialog chrome and `ConfirmModal` for a confirmation.
 `ResponsiveDialogSurface` remains the lower-level behavior/geometry primitive
 for surfaces that deliberately own custom chrome. Inline disclosures and
-composite widget controls are separate interaction patterns.
+composite widget controls are separate interaction patterns. In the shell a
+state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
+`Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
+sizes; `lint:component-style` reads those components through renamed imports,
+namespace imports, one-hop aliases and conditional props, so an alias does not
+hide a kit badge or a retired variant.
 
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old

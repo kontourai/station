@@ -4052,7 +4052,11 @@ size are retired: they still render, as `danger`, `secondary`, `ghost` with
 `tone="link"` and `md`, so existing callers keep working, but new code does not use
 them (`npm run lint:component-style` refuses them in the shell). Geometry and colour
 come from the `--st-*` roles when the host loads them and from the kit tokens they
-derive from otherwise. It owns disabled/busy rendering. It does not dispatch mutations,
+derive from otherwise: the danger ink falls back to the kit's red pulled toward
+the scheme's text colour, and every variant holds 4.5:1 at rest and on hover with
+the kit tokens alone
+([ActionControl.kitOnly.chromium.test.tsx](../../src-ui/src/components/__tests__/ActionControl.kitOnly.chromium.test.tsx)).
+It owns disabled/busy rendering. It does not dispatch mutations,
 choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
