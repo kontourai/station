@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // '../commands/environment.js' only inside `loadCli()`'s per-test module
 // registry, which does not affect this static top-level import.
 import { runEnvironmentCommand } from '../commands/environment.js';
+import { runStationsCommand } from '../commands/profile-command.js';
 import { ENVIRONMENT_ACCESS_ACTIONS } from '../environment-access-actions.js';
 import {
   actionsFor,
@@ -186,9 +187,10 @@ describe('commands that reach a Station by name refuse the local instance select
     expect(refusal.replace('station target --api-base=', '')).not.toContain(
       '--api-base',
     );
-    // Following the advice for the saved list: --api-base is unknown there.
+    // Following that advice for the saved list would fail: the real `stations
+    // list` takes no --api-base (it only reads this device's saved list).
     await expect(
-      runCli(['stations', 'list', '--api-base=http://127.0.0.1:1']),
+      runStationsCommand(['list', '--api-base=http://127.0.0.1:1']),
     ).rejects.toThrow(/Unknown option --api-base/);
   });
 });

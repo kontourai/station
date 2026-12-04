@@ -17,6 +17,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
@@ -50,10 +51,10 @@ const fixture = `
     document.body.dataset.theme = document.documentElement.dataset.theme;
     root = createRoot(document.getElementById('root'));
     root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
-      <NavigationProvider><ToastProvider>
+      <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><ToastProvider>
         <NotificationContainer/>
         <Bell/>
-      </ToastProvider></NavigationProvider>
+      </ToastProvider></NavigationProvider></ConnectionsProvider>
     </QueryClientProvider>);
   };
 `;
@@ -130,7 +131,7 @@ for (const [label, width, height] of [
         await page
           .getByRole('button', { name: 'Undo' })
           .click({ timeout: 3_000 });
-        await page.getByText('Reopened').waitFor();
+        await page.getByText('Reopened').first().waitFor();
 
         // The bell lists the row again, and no acknowledgment was written.
         await page.evaluate(() =>

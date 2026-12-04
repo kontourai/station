@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -18,16 +19,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const fixtureApi = vi.hoisted(() => ({
   saved: { defaultAgent: undefined as string | undefined },
   reads: 0,
+  scope: {
+    apiBase: 'http://localhost:3141',
+    authorityKey: 'project-settings-revalidate-authority',
+    isCurrent: () => true,
+  },
 }));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://localhost:3141',
-    authorityKey: 'project-settings-revalidate-authority',
-    isCurrent: () => true,
-  }),
+  useHostRequestAuthorityScope: () => fixtureApi.scope,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -167,7 +169,12 @@ function savedProject() {
 beforeEach(() => {
   fixtureApi.saved = { defaultAgent: undefined };
   fixtureApi.reads = 0;
-  window.history.replaceState({}, '', '/projects/demo/settings');
+  window.history.replaceState({}, '', '/projects/demo/settings?section=agents');
+  // The host scope's own origin may carry a credential, as it does in the app.
+  setClientCredentialResolver(() => ({
+    origin: fixtureApi.scope.apiBase,
+    requestAuthority: fixtureApi.scope,
+  }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -189,6 +196,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
 
