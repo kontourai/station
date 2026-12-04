@@ -840,13 +840,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
     }) => {
       await mockTaskFirstHome(page);
-      await page.goto('/');
       const continuation = page
         .getByRole('region', { name: 'Continue', exact: true })
         .getByRole('button', {
           name: /^Worker task · task first home\b/,
         });
-      await expect(continuation).toBeVisible();
       let releaseLayouts!: () => void;
       const layoutsReleased = new Promise<void>((resolve) => {
         releaseLayouts = resolve;
@@ -861,8 +859,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
         (request) =>
           new URL(request.url()).pathname === '/api/projects/station/layouts',
       );
-      await continuation.click();
+      await page.goto('/');
       await layoutsRequested;
+      await expect(continuation).toBeVisible();
+      await continuation.click();
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chat'))
         .toBe('task-first-home');
