@@ -2,6 +2,7 @@ import type { EnvironmentRef } from '@kontourai/station-contracts/execution-targ
 import type { ProjectStartIntent } from '@kontourai/station-contracts/project';
 import {
   applyProjectLayout,
+  StationHttpError,
   useCreateProjectMutation,
   useFileSystemBrowseQuery,
 } from '@kontourai/station-sdk';
@@ -94,6 +95,10 @@ interface UseNewProjectSubmitOptions {
     layoutSlug?: string,
     startIntent?: ProjectStartIntent,
   ) => void | Promise<void>;
+}
+
+function wasCreating(creating: boolean, error: unknown): boolean {
+  return creating && error instanceof StationHttpError && error.status === 409;
 }
 
 /**
@@ -234,6 +239,9 @@ export function useNewProjectSubmit({
   ) {
     event.preventDefault();
     setError(null);
+    // True only while the creation POST itself is in flight: a 409 from there
+    // is a possible name collision, a 409 from a later step is not.
+    let creating = false;
     try {
       if (createdProject && createdProject.recoveryKey !== recoveryKey)
         throw new Error(
@@ -294,6 +302,7 @@ export function useNewProjectSubmit({
           startIntent,
           formContinuationId,
         );
+        creating = true;
         const created = await createProjectMutation.mutateAsync(
           pending
             ? {
@@ -303,6 +312,7 @@ export function useNewProjectSubmit({
               }
             : selectedDraft,
         );
+        creating = false;
         // Retained with the created identity so a retry applies the SAME
         // starter this attempt chose, even if the picker moves underneath.
         project = {
@@ -375,6 +385,21 @@ export function useNewProjectSubmit({
         setFinishing(false);
       }
     } catch (err: unknown) {
+      // The creation POST is the authority on a taken name. When it refuses
+      // with a 409, ask the server's list again and show the same Name taken
+      // chip and suggestion the pre-check shows; a 409 the list does not
+      // explain (a lost storage race) keeps its own sentence.
+      if (
+        wasCreating(creating, err) &&
+        verifySlugAvailability &&
+        !recovery.pending
+      ) {
+        const nameConflict = await verifySlugAvailability(draft);
+        if (nameConflict) {
+          setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
+          return;
+        }
+      }
       setError(userFacingErrorMessage(err));
     }
   }

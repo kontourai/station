@@ -1387,6 +1387,49 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
 
+  test('a duplicate the POST itself refuses shows the same Name taken chip and suggestion', async () => {
+    // The pre-check list was stale and said the name is free; the server's 409
+    // is the authority, and the form then reads the list again.
+    projectsRefetchMock
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValue({ data: auditAlphaProjects });
+    createProjectMock.mockRejectedValueOnce(new StationHttpError(409));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Audit Alpha' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Name taken');
+    expect(createProjectMock).toHaveBeenCalledTimes(1);
+    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
+    expect(document.body.textContent).not.toMatch(
+      /HTTP 409|slug|audit-alpha-3/i,
+    );
+    fireEvent.click(useName);
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Audit Alpha 3',
+    );
+    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+  });
+
+  test('a 409 the refreshed list does not explain keeps its own sentence', async () => {
+    projectsRefetchMock.mockResolvedValue({ data: [] });
+    createProjectMock.mockRejectedValueOnce(new StationHttpError(409));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Audit Alpha' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
+    await screen.findByText('HTTP 409');
+    expect(screen.queryByText('Name taken')).toBeNull();
+  });
+
   test('a refresh that answers with no list lets the POST proceed too', async () => {
     projectsQueryState.data = auditAlphaProjects;
     projectsRefetchMock.mockResolvedValue({ data: undefined });

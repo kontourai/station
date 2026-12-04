@@ -102,6 +102,25 @@ describe('ProjectSidebarRow', () => {
       expect(workspaceButton().getAttribute('aria-current')).toBeNull();
     });
 
+    test('a project whose slug is session-board keeps the row on its own page', () => {
+      layoutsQueryMock.mockReturnValue({ data: [] });
+      route.pathname = '/projects/session-board';
+      render(
+        <ProjectSidebarRow
+          project={{ ...project, slug: 'session-board', name: 'Board Club' }}
+          collapsed={false}
+          isActive
+          activeLayout={null}
+        />,
+      );
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Board Club' })
+          .getAttribute('aria-current'),
+      ).toBe('page');
+    });
+
     test('on its Session Board the Board is current, not the row', () => {
       route.pathname = '/projects/demo/session-board';
       renderRow({ isActive: true, activeLayout: null });
