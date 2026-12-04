@@ -95,9 +95,10 @@ Choose **Run in** when you create one:
   jobs and for Stations that do not support running in a chat. It runs on
   Station's own engine only and saves the output to a file.
 
-Each run in a chat is a message from Station, not from you. It says which
-automation is running and when its last successful run was, so recurring
-work can cover only what changed since. The run uses the chat's normal
+Each run in a chat is a message from Station, not from you. It names the
+automation by the name you gave it and says when its last successful run
+was, so recurring work can cover only what changed since. An automation's own
+chat is titled with that name. The run uses the chat's normal
 approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 
