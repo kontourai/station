@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Not installed and Check again passage against the code: on Windows the machine Path must be read and name a folder, and the user Path must be read or simply not set (readWindowsPersistedPath); a blank machine Path now fails the look as unobserved/failed. The other claims in the passage are unchanged and still match.","inputs":["docs/guides/connections.md"]}
+  ]
+}

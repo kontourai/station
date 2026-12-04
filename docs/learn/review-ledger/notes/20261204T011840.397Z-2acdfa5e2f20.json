@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Engine setup handoff and every page that cites the ACP routes: the recheck change keeps one saved-configuration read in flight, reports a configuration error as failed rather than timed_out, and leaves the setup read, its destinations and the CLI counterpart as described.","inputs":["src-server/routes/connections/acp.ts"]}
+  ]
+}
