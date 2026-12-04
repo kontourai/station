@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => {
   const connection = (id: string, name: string, url: string) => ({
@@ -15,6 +15,7 @@ const state = vi.hoisted(() => {
   return {
     name: 'Studio Mac',
     configReadable: true,
+    nameProvenance: undefined as unknown,
     devices: [] as unknown[],
     statusError: false,
     active: 0,
@@ -46,7 +47,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useConfigQuery: () => ({ isSuccess: state.configReadable }),
-  useConfigProvenanceQuery: () => ({ data: {} }),
+  useConfigProvenanceQuery: () => ({
+    data: { stationName: state.nameProvenance },
+  }),
   useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useSystemStatusForApiBaseQuery: () => ({
     isError: state.statusError,
@@ -91,6 +94,12 @@ vi.mock('../../settings/StationNameControl', () => ({
   ),
 }));
 
+import { OPEN_STATION_DETAILS_EVENT } from '../../../components/notifications/stationDetailsEvents';
+import {
+  BANNER_IDS,
+  BANNER_PRIORITY,
+  bannerStore,
+} from '../../../contexts/banner-store';
 import { StationIdentityLine } from '../StationIdentityLine';
 import { StationOverview } from '../StationOverview';
 
@@ -126,9 +135,13 @@ function renderOverview(phone = false) {
   );
 }
 
+afterEach(() => bannerStore.reset());
+
 beforeEach(() => {
+  bannerStore.reset();
   state.name = 'Studio Mac';
   state.configReadable = true;
+  state.nameProvenance = undefined;
   state.statusError = false;
   state.active = 0;
   state.thisDeviceId = undefined;
@@ -219,6 +232,48 @@ describe('the Station page overview', () => {
     state.configReadable = false;
     renderOverview();
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+  });
+
+  it('omits Rename for a name the managed policy fixes, on the page the lock is set from', () => {
+    state.nameProvenance = { source: 'managed', locked: true };
+    renderOverview();
+    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+  });
+
+  it('still offers Rename when the name is managed but not locked', () => {
+    state.nameProvenance = { source: 'managed', locked: false };
+    renderOverview();
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeTruthy();
+  });
+
+  // A lone transient notice never earns the workspace's Review Station, so the
+  // page is its only visible way in besides the header menu.
+  it('offers Review Station for a lone transient notice, and opens the Station details with it', () => {
+    bannerStore.present({
+      id: BANNER_IDS.offline,
+      priority: BANNER_PRIORITY.connectionTransient,
+      tone: 'warning',
+      message: 'Check this Station address.',
+    });
+    const opened = vi.fn();
+    window.addEventListener(OPEN_STATION_DETAILS_EVENT, opened);
+    try {
+      renderOverview();
+      const subtitle = screen.getByTestId('subtitle');
+      act(() => {
+        fireEvent.click(
+          within(subtitle).getByRole('button', { name: 'Review Station' }),
+        );
+      });
+      expect(opened).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(OPEN_STATION_DETAILS_EVENT, opened);
+    }
+  });
+
+  it('offers no Review Station while the Station has no notices', () => {
+    renderOverview();
+    expect(screen.queryByRole('button', { name: 'Review Station' })).toBeNull();
   });
 
   it('says the Station answered, or that it did not', () => {

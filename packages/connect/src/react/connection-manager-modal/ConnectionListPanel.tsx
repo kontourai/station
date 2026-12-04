@@ -271,6 +271,12 @@ function ConnectionRow({
     dotStatus === 'connecting' &&
     !connectionNeedsAccessRequest(connection);
   const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  // A row that needs access draws the menu's triangle, not a red or green dot,
+  // and its one action is Request access, in the action slot. The Station in
+  // use has no action slot, so its button stays in the meta line.
+  const pageNeedsAccess = onPage && pageStateWord === 'Needs access';
+  const pageRequestsAccess =
+    pageNeedsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
   // that carries an action (Request access, Pair again) stays with its button.
   const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
@@ -297,7 +303,10 @@ function ConnectionRow({
           dotStatus === 'idle' && !isLocalServerDown ? true : undefined
         }
       >
-        <ConnectionStatusDot status={dotStatus} size={8} />
+        <ConnectionStatusDot
+          status={pageNeedsAccess ? 'needs-credential' : dotStatus}
+          size={8}
+        />
       </span>
       <div className="station-connect-row__body">
         <div className="station-connect-row__name-line">
@@ -447,7 +456,7 @@ function ConnectionRow({
          * region gets announced as part of the status update, which is not
          * what a live region is for.
          */}
-        {meta && !isPendingApproval && (
+        {meta && !isPendingApproval && !(pageRequestsAccess && !isCurrent) && (
           <div className="station-connect-row__meta station-connect-row__meta--warning">
             {/* On the page the state word says "Needs access" already; only the
                 action stays. */}
@@ -553,11 +562,25 @@ function ConnectionRow({
                 Checking…
               </span>
             )}
+            {pageRequestsAccess && !isCurrent && meta && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRequestAccess(connection);
+                }}
+                aria-label={meta.actionAriaLabel}
+                className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline station-connect-row__main-action"
+              >
+                {meta.actionLabel}
+              </button>
+            )}
             {onPage &&
               !checking &&
               !isCurrent &&
               !isLocalServerDown &&
-              !isPendingApproval && (
+              !isPendingApproval &&
+              !pageRequestsAccess && (
                 <button
                   type="button"
                   onClick={(event) => {

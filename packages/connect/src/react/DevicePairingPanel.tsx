@@ -589,7 +589,7 @@ export function JoinDevicePairingPanel({
     if (!httpConsent.allowed) return;
     if (offer.kind === 'delegation') {
       setError(
-        'This invitation is for a peer Station. Use Connect a Station to request peer access; it cannot pair this device.',
+        'This invitation is for a peer Station. Use Connect a Station to request peer access; it cannot connect this device.',
       );
       return;
     }
@@ -605,7 +605,7 @@ export function JoinDevicePairingPanel({
       });
       if (request.kind === 'delegation')
         throw new Error(
-          'This code grants peer Station access and cannot pair this device.',
+          'This code grants peer Station access and cannot connect this device.',
         );
       const nextPending: PendingPairingExchange = {
         // station#1876: stamped so the app-level gate can show a real
@@ -658,7 +658,7 @@ export function JoinDevicePairingPanel({
       });
       if (request.kind === 'delegation')
         throw new Error(
-          'This code grants peer Station access and cannot pair this device.',
+          'This code grants peer Station access and cannot connect this device.',
         );
       const nextPending: PendingPairingExchange = {
         // station#1876: stamped so the app-level gate can show a real
@@ -1022,7 +1022,7 @@ export function JoinDevicePairingPanel({
         {reviewOffer.kind === 'delegation' ? (
           <p role="alert">
             This invitation is for a peer Station. Use Connect a Station; it
-            cannot pair this device.
+            cannot connect this device.
           </p>
         ) : null}
         <span style={{ color: 'var(--text-secondary, #999)', fontSize: 13 }}>

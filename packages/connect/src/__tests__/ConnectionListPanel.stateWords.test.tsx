@@ -154,6 +154,48 @@ describe('a saved Station row on the Station page', () => {
     ).toBeTruthy();
   });
 
+  it('R5: a row that needs access draws the menu’s triangle, and Request access is its one action, with no Retry', () => {
+    renderPanel('page', [current, refused]);
+    const lab = row('Lab Box');
+    // The same dot the header menu draws for the same Station, not a red one.
+    expect(
+      lab
+        .querySelector('.station-connect-row__status [aria-label]')
+        ?.getAttribute('aria-label'),
+    ).toBe('needs pairing');
+    const request = within(lab).getAllByRole('button', {
+      name: 'Request access to Lab Box',
+    });
+    expect(request).toHaveLength(1);
+    // In the action slot, where Switch and Retry go, not under the name.
+    expect(request[0].closest('.station-connect-row__actions')).not.toBeNull();
+    expect(request[0].closest('.station-connect-row__meta')).toBeNull();
+    expect(
+      within(lab).queryByRole('button', { name: 'Retry Lab Box' }),
+    ).toBeNull();
+    expect(
+      within(lab).queryByRole('button', { name: 'Switch to Lab Box' }),
+    ).toBeNull();
+  });
+
+  it('R5: the Station in use that needs access has the triangle too, and keeps its one Request access beside its name', () => {
+    const refusedCurrent = saved('studio', 'Studio Mac', {
+      credentialState: 'required',
+    });
+    renderPanel('page', [refusedCurrent, online]);
+    const studio = row('Studio Mac');
+    expect(
+      studio
+        .querySelector('.station-connect-row__status [aria-label]')
+        ?.getAttribute('aria-label'),
+    ).toBe('needs pairing');
+    const request = within(studio).getAllByRole('button', {
+      name: 'Request access to Studio Mac',
+    });
+    expect(request).toHaveLength(1);
+    expect(request[0].closest('.station-connect-row__meta')).not.toBeNull();
+  });
+
   it('C3: a different Station answering keeps its explanation, which no state word carries', () => {
     renderPanel('page', [current, mismatch]);
     const mirror = row('Mirror');
