@@ -2588,7 +2588,11 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
           });
           const payload: unknown = await response.json();
           expect(payload).toMatchObject({ success: true });
-          return { endpoint, payload };
+          return {
+            endpoint,
+            payload,
+            requestStartedAt: response.request().timing().startTime,
+          };
         }),
       );
     const initialReads = waitForRefreshReads();
@@ -2649,7 +2653,16 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const initialCorpusPath = testInfo.outputPath(
       'home-initial-authority-corpus.json',
     );
-    writeFileSync(initialCorpusPath, JSON.stringify(await initialReads));
+    const initialAuthority = await initialReads;
+    writeFileSync(
+      initialCorpusPath,
+      JSON.stringify(
+        initialAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
     await testInfo.attach('home-initial-authority-corpus', {
       path: initialCorpusPath,
       contentType: 'application/json',
@@ -2709,7 +2722,11 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await refresh.scrollIntoViewIfNeeded();
     const observeRefreshClick = () =>
       refresh.evaluateHandle((element) => {
-        const observation = { clickedAt: Number.POSITIVE_INFINITY };
+        const observation = {
+          clickedAt: Number.POSITIVE_INFINITY,
+          documentTimeOrigin: performance.timeOrigin,
+          documentUrl: location.href,
+        };
         element.addEventListener(
           'click',
           () => {
@@ -2732,7 +2749,11 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       createdAt: '2026-07-12T00:00:00Z',
       updatedAt: '2026-07-13T00:00:00Z',
     };
-    const refreshedAuthority: { endpoint: string; payload: unknown }[] = [];
+    const refreshedAuthority: {
+      endpoint: string;
+      payload: unknown;
+      requestStartedAt: number;
+    }[] = [];
     await profileJourney(
       page,
       testInfo,
@@ -2763,9 +2784,46 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const refreshedCorpusPath = testInfo.outputPath(
       'home-refreshed-authority-corpus.json',
     );
-    writeFileSync(refreshedCorpusPath, JSON.stringify(refreshedAuthority));
+    writeFileSync(
+      refreshedCorpusPath,
+      JSON.stringify(
+        refreshedAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
     await testInfo.attach('home-refreshed-authority-corpus', {
       path: refreshedCorpusPath,
+      contentType: 'application/json',
+    });
+    const refreshClock = await measuredClick.evaluate((observation) => ({
+      ...observation,
+      completedDocumentTimeOrigin: performance.timeOrigin,
+      completedDocumentUrl: location.href,
+      completedAt: performance.timeOrigin + performance.now(),
+      fixedDateNow: Date.now(),
+    }));
+    const refreshTimingPath = testInfo.outputPath(
+      'home-refresh-request-timing.json',
+    );
+    writeFileSync(
+      refreshTimingPath,
+      JSON.stringify({
+        ...refreshClock,
+        initialReads: initialAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({
+            endpoint,
+            requestStartedAt,
+          }),
+        ),
+        refreshedReads: refreshedAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({ endpoint, requestStartedAt }),
+        ),
+      }),
+    );
+    await testInfo.attach('home-refresh-request-timing', {
+      path: refreshTimingPath,
       contentType: 'application/json',
     });
     await measuredClick.dispose();
