@@ -54,7 +54,7 @@ export function CustomizeItemLink({
       {item.count !== null ? (
         <>
           {' '}
-          <Count value={item.count} className="customize-item__count" />
+          <Count value={item.count} quiet className="customize-item__count" />
         </>
       ) : null}
       {item.needsAttention ? (

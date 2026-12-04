@@ -107,8 +107,10 @@ function rules(
     );
   }
   // The five state tones of the role layer (--st-*, tokens.css): the ink on
-  // its soft fill over the page and the panel, and the ink on the page and
-  // the panel themselves, in every flavor. The kit's neutral is not a catalog
+  // its soft fill over the page, the panel and the raised panel, and the ink
+  // on those surfaces themselves, in every flavor. A Count pill is the
+  // neutral and warning tones' ink on their soft fills, so it is rated here;
+  // Count.chromium.test.tsx measures the painted result. The kit's neutral is not a catalog
   // role, so it is the kit's own value for the flavor's mode.
   const kit = {
     ...r,
@@ -124,8 +126,12 @@ function rules(
       {
         '--k-bg': r['--k-bg'],
         '--k-panel': r['--k-panel'],
+        '--k-panel-raised': r['--k-panel-raised'],
         [`--st-${tone}-soft on --k-bg`]: colours.softOn(r['--k-bg']),
         [`--st-${tone}-soft on --k-panel`]: colours.softOn(r['--k-panel']),
+        [`--st-${tone}-soft on --k-panel-raised`]: colours.softOn(
+          r['--k-panel-raised'],
+        ),
       },
       TEXT,
     );

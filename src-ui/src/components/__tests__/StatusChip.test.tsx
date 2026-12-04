@@ -65,15 +65,24 @@ describe('Tag and Count', () => {
     expect(screen.getByText('This device').className).toBe('tag row__scope');
   });
 
-  test('a Count is quiet unless it needs the person', () => {
+  test('a Count is a pill, a quiet numeral or an attention pill', () => {
     render(
       <>
         <Count value={3} className="nav__count" />
         <Count value="9+" attention />
+        <Count value={12} quiet className="row__count" />
+        <Count value={4} quiet attention />
       </>,
     );
     expect(screen.getByText('3').className).toBe('count-pill nav__count');
     expect(screen.getByText('9+').className).toBe(
+      'count-pill count-pill--attention',
+    );
+    expect(screen.getByText('12').className).toBe(
+      'count-pill count-pill--quiet row__count',
+    );
+    // Attention wins: a count that needs the person is never the faint look.
+    expect(screen.getByText('4').className).toBe(
       'count-pill count-pill--attention',
     );
   });
