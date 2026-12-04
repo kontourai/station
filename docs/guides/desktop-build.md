@@ -159,8 +159,9 @@ installer), and the packaged server runs none of them. Its esbuild edge (used
 only to rebuild those bundles) is still not followed.
 npm alias dependencies, such as Flow Agents' `@kontourai/surface-knowledge`
 (`npm:@kontourai/surface@…`), are staged under the alias name and verified
-against the real package the declaring manifest names. The 512 MiB runtime
-ceiling remains enforced.
+against the real package the declaring manifest names. The 640 MiB runtime
+ceiling remains enforced; it was raised from 512 MiB when the Claude Agent
+SDK's bundled binary grew (#5802).
 node-pty keeps every architecture's prebuilds for the staging operating system
 and omits prebuilds for other operating systems. Release packages use pinned
 Node, but desktop debug builds select Node from the login PATH; its architecture
