@@ -80,11 +80,17 @@ const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
 const Z_INDEX_KEYWORD = /^(?:auto|inherit|initial|unset|revert(?:-layer)?)$/i;
 const LOCAL_Z_INDEX = /^(?:-1|0|1)$/;
 const MASK_PROPERTY = /^(?:-webkit-)?mask(?:-|$)/;
+// CSS number syntax: an optional sign, digits with an optional fraction, and an
+// optional exponent (`1e2`, `.5E-1`). An `e` that no digit follows starts the
+// unit instead (`1em`), so the exponent group is tried first and may be empty.
+const CSS_NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
 // A number with a unit of any kind, or a math function.
-const FONT_SIZE_LITERAL =
-  /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)$|^(?:calc|clamp|min|max)\(/i;
+const FONT_SIZE_LITERAL = new RegExp(
+  `^${CSS_NUMBER}(?:[a-z]+|%)$|^(?:calc|clamp|min|max)\\(`,
+  'i',
+);
 const HEAVY_KEYWORD = /^(?:bold|bolder)$/i;
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+const NUMBER = new RegExp(`^${CSS_NUMBER}$`, 'i');
 const HEAVY_FROM = 650;
 const RADIUS_PROPERTY =
   /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;

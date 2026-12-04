@@ -52,51 +52,77 @@ const REMEDIES = Object.freeze({
 });
 
 const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
+// The modules that own a Button: the shell's re-export, the SDK's control, the
+// SDK package and the components barrel. A namespace import of one of these
+// supplies `NS.Button`; any other module's `Button` is not this component.
+const BUTTON_MODULE =
+  /(?:^|\/)(?:Button|ActionControl|components)$|^@kontourai\/station-sdk(?:\/|$)/;
+
+/** An expression without the parentheses and type assertions around it. */
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current)
+  )
+    current = current.expression;
+  return current;
+}
 
 /**
  * The local names a file gives the components these rules are about, so a
  * renamed import (`import { Badge as Marker }`), a namespace import
- * (`Kit.Badge`) and a one-hop alias (`const Action = Button`) are read as what
- * they are. A name the file does not import is still matched by its own
- * spelling, as before. `badge` maps a local name to the kit component.
+ * (`Kit.Badge`, `UI.Button`) and a one-hop alias (`const Action = Button`,
+ * written at the top level or inside a function) are read as what they are. A
+ * name the file does not import is still matched by its own spelling, as
+ * before. `badge` maps a local name to the kit component.
  */
 function componentBindings(ast) {
   const badge = new Map();
   const button = new Set();
   const kitNamespaces = new Set();
+  // Namespace imports of a module that owns a Button (see BUTTON_MODULE).
+  const namespaces = new Set();
   const aliases = [];
   for (const statement of ast.statements) {
-    if (ts.isImportDeclaration(statement)) {
-      const kit =
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        KIT_MODULE.test(statement.moduleSpecifier.text);
-      const bindings = statement.importClause?.namedBindings;
-      if (!bindings) continue;
-      if (ts.isNamespaceImport(bindings)) {
-        if (kit) kitNamespaces.add(bindings.name.text);
-        continue;
-      }
-      for (const element of bindings.elements) {
-        const imported = (element.propertyName ?? element.name).text;
-        if (kit && KIT_STATE_BADGE.test(imported))
-          badge.set(element.name.text, imported);
-        if (BUTTON_TAG.test(imported)) button.add(element.name.text);
-      }
-    } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations)
-        if (
-          ts.isIdentifier(declaration.name) &&
-          declaration.initializer &&
-          (ts.isIdentifier(declaration.initializer) ||
-            (ts.isPropertyAccessExpression(declaration.initializer) &&
-              ts.isIdentifier(declaration.initializer.expression)))
-        )
-          aliases.push([
-            declaration.name.text,
-            declaration.initializer.getText(ast),
-          ]);
+    if (!ts.isImportDeclaration(statement)) continue;
+    const kit =
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      KIT_MODULE.test(statement.moduleSpecifier.text);
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings) continue;
+    if (ts.isNamespaceImport(bindings)) {
+      if (BUTTON_MODULE.test(statement.moduleSpecifier.text))
+        namespaces.add(bindings.name.text);
+      if (kit) kitNamespaces.add(bindings.name.text);
+      continue;
+    }
+    for (const element of bindings.elements) {
+      const imported = (element.propertyName ?? element.name).text;
+      if (kit && KIT_STATE_BADGE.test(imported))
+        badge.set(element.name.text, imported);
+      if (BUTTON_TAG.test(imported)) button.add(element.name.text);
     }
   }
+  const collectAliases = (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer
+    ) {
+      const target = unwrapExpression(node.initializer);
+      if (
+        ts.isIdentifier(target) ||
+        (ts.isPropertyAccessExpression(target) &&
+          ts.isIdentifier(target.expression))
+      )
+        aliases.push([node.name.text, target.getText(ast)]);
+    }
+    ts.forEachChild(node, collectAliases);
+  };
+  collectAliases(ast);
   for (let changed = true; changed; ) {
     changed = false;
     for (const [name, target] of aliases) {
@@ -114,7 +140,11 @@ function componentBindings(ast) {
         changed = true;
       }
       if (
-        (button.has(target) || BUTTON_TAG.test(target)) &&
+        (button.has(target) ||
+          BUTTON_TAG.test(target) ||
+          (member !== undefined &&
+            namespaces.has(namespace) &&
+            BUTTON_TAG.test(member))) &&
         !button.has(name)
       ) {
         button.add(name);
@@ -122,12 +152,16 @@ function componentBindings(ast) {
       }
     }
   }
-  return { badge, button, kitNamespaces };
+  return { badge, button, kitNamespaces, namespaces };
 }
 
 /**
- * Every string a JSX attribute value can evaluate to through a conditional,
- * `&&`, `||`, `??`, parentheses or a type assertion.
+ * Every string a JSX attribute value can evaluate to. Only operands that can
+ * supply the value are read: both branches of a conditional, both sides of
+ * `||` and `??`, the right side of `&&` and of a comma. A comparison, the
+ * condition of a conditional and the left side of `&&` (a guard, or a truthy
+ * literal that the right side replaces) never become the prop's value, so
+ * `mode === "link" && "primary"` is `primary`.
  */
 function literalAttributeValues(initializer) {
   const values = [];
@@ -146,8 +180,18 @@ function literalAttributeValues(initializer) {
       walk(node.whenTrue);
       walk(node.whenFalse);
     } else if (ts.isBinaryExpression(node)) {
-      walk(node.left);
-      walk(node.right);
+      const operator = node.operatorToken.kind;
+      if (
+        operator === ts.SyntaxKind.BarBarToken ||
+        operator === ts.SyntaxKind.QuestionQuestionToken
+      ) {
+        walk(node.left);
+        walk(node.right);
+      } else if (
+        operator === ts.SyntaxKind.AmpersandAmpersandToken ||
+        operator === ts.SyntaxKind.CommaToken
+      )
+        walk(node.right);
     }
   };
   walk(initializer);
@@ -209,7 +253,16 @@ export function inspectComponentStyle(file, source) {
         : undefined;
     return KIT_STATE_BADGE.test(tag) ? tag : undefined;
   };
-  const isButton = (tag) => bindings.button.has(tag) || BUTTON_TAG.test(tag);
+  const isButton = (tag) => {
+    if (bindings.button.has(tag) || BUTTON_TAG.test(tag)) return true;
+    const [namespace, member, ...more] = tag.split('.');
+    return (
+      more.length === 0 &&
+      member !== undefined &&
+      bindings.namespaces.has(namespace) &&
+      BUTTON_TAG.test(member)
+    );
+  };
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
     // A hand-rolled error surface with its own retry/recovery action is the

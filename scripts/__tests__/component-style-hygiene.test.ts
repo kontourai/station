@@ -229,6 +229,57 @@ const row = <><Kit.Badge value="Off" /><Kit.StatusBadge status="x" /><Marker val
       { kind: 'retired-button', key: 'variant="link"' },
       { kind: 'retired-button', key: 'variant="success"' },
     ]);
+    // A namespace import of a Button owner and an alias written inside a
+    // function are read like the top-level forms.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components/Button';
+import * as Sdk from '@kontourai/station-sdk/action-control';
+import { Button } from '../components/Button';
+export function Row() {
+  const Edit = Button;
+  const Remove = UI.Button;
+  return <><UI.Button variant="link" /><Sdk.ActionControl size="lg" /><Edit variant="danger-outline" /><Remove variant="success" /></>;
+}`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'size="lg"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+    ]);
+    // Only an expression that can supply the prop value counts: the guard of
+    // `&&`, a comparison and a conditional's condition never become it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `<><Button variant={mode === "link" && "primary"} /><Button variant={mode === "link" ? "primary" : "ghost"} /><Button size={size === "lg" ? "md" : "sm"} /><Button variant={"link" && variant} /></>`,
+      ),
+    ).toEqual([]);
+    // The right of `&&`, both sides of `||` and `??`, and a comma's last value
+    // can supply it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `<><Button variant={open && "link"} /><Button variant={mode ?? "danger-outline"} /><Button variant={"success" || mode} /><Button variant={(touch(), "link")} /></>`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
+    // A Button from a namespace that is not a Button owner, or from a name the
+    // file never imported, is not this component.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Forms from '../forms';
+const Edit = Forms.Button;
+const row = <><Forms.Button variant="link" /><Edit size="lg" /></>;`,
+      ),
+    ).toEqual([]);
     // A renamed Badge that is not the kit's, and a current variant behind a
     // conditional, stay clean.
     for (const source of [

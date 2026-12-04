@@ -222,6 +222,37 @@ describe('UI CSS slop policy', () => {
     ];
     for (const [css, expected] of cases)
       expect(kinds(css), css).toEqual(expected);
+    // CSS number syntax allows an exponent: Chromium reads `1e2%` as a size of
+    // 100% and `7e2` as a weight of 700, so both are literals.
+    const exponents: Array<[string, string[]]> = [
+      [
+        '.a { font-size: 1e2%; } .b { font-size: .5E1rem } .c { font-size: 1.5e+1px }',
+        ['font-size-literal', 'font-size-literal', 'font-size-literal'],
+      ],
+      [
+        '.a { font-weight: 7e2; } .b { font-weight: 6.6E2 } .c { font-weight: 1e3 }',
+        ['heavy-weight', 'heavy-weight', 'heavy-weight'],
+      ],
+      [
+        '.a { font: 7e2 1e1px Inter; } .b { font: 1e1px Inter }',
+        ['font-size-literal', 'heavy-weight', 'font-size-literal'],
+      ],
+      [
+        '.a { font-size: var(--st-body, 1e2%); font-weight: var(--st-w-strong, 7e2); }',
+        ['font-size-literal', 'heavy-weight'],
+      ],
+    ];
+    for (const [css, expected] of exponents)
+      expect(kinds(css), css).toEqual(expected);
+    // An exponent that is not a heavy weight, a unitless size (not a valid
+    // font-size) and an `e` that starts a unit are not the exponent forms
+    // above, and tokens stay clean.
+    for (const css of [
+      '.a { font-weight: 6e2; } .b { font-weight: 5e1 } .c { font-weight: 4.5E2 }',
+      '.a { font-size: 1e2; }',
+      '.a { font-size: var(--st-body, var(--k-text-sm)); font-weight: var(--st-w-strong); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
     // Tokens, with or without a token fallback, stay clean, and a legacy call
     // leaves its fallback to component-style-hygiene.
     for (const css of [
