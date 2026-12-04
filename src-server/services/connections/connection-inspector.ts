@@ -52,6 +52,7 @@ import {
   buildRuntimeCapabilityInventory,
   buildRuntimeCatalogStatus,
   credentialRecoveryProjectionForAdapter,
+  legacyAcpConnectionDefaultModel,
   mergeRuntimeConfig,
   projectControlPlaneObservation,
   providerLabelForAdapter,
@@ -725,7 +726,9 @@ function savedDefaultModel(
     appConfig,
     acpConnectionSettingsId(connectionId),
   ).config?.defaultModel;
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : legacyAcpConnectionDefaultModel(appConfig.agentConnections, connectionId);
 }
 
 /** Creates the deep inspection Module at the connection composition Seam. */

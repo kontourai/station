@@ -197,6 +197,7 @@ async function acpFixture(
     registryEntries,
     configLoader,
     appJsonPath,
+    bridge,
   };
 }
 
@@ -360,6 +361,84 @@ describe('saving a user ACP engine connection through its engine route', () => {
       'Fixture engine',
     );
   });
+
+  test('a record write that fails takes the model written for the same request back, and the answer is a failure', async () => {
+    const f = await acpFixture();
+    await f.saveThroughAcp(f.id, { config: { defaultModel: 'model-before' } });
+    vi.spyOn(f.configLoader, 'saveACPConfig').mockRejectedValueOnce(
+      new Error('acp.json is read-only'),
+    );
+
+    const response = await f.saveThroughAcp(f.id, {
+      name: 'Renamed engine',
+      config: { defaultModel: 'model-after' },
+    });
+
+    expect(response.ok).toBe(false);
+    // Neither half of the request stands: not the new model, not the name.
+    expect((await f.read()).config.defaultModel).toBe('model-before');
+    expect(f.appJson().agentConnections[f.id]).toEqual({
+      config: { defaultModel: 'model-before' },
+    });
+    expect((await f.configLoader.loadACPConfig()).connections[0].name).toBe(
+      'Fixture engine',
+    );
+  });
+
+  test('taking the model back for a failed record write leaves a peer commit to another key alone', async () => {
+    const f = await acpFixture();
+    await f.settle();
+    vi.spyOn(f.configLoader, 'saveACPConfig').mockImplementationOnce(
+      async () => {
+        await f.configLoader.mutateAppConfig((current) => ({
+          agentConnections: {
+            ...current.agentConnections,
+            'peer-engine': { config: { defaultModel: 'review-model-peer' } },
+          },
+        }));
+        throw new Error('acp.json is read-only');
+      },
+    );
+
+    const response = await f.saveThroughAcp(f.id, {
+      name: 'Renamed engine',
+      config: { defaultModel: 'model-after' },
+    });
+
+    expect(response.ok).toBe(false);
+    expect(f.appJson().agentConnections).toEqual({
+      'peer-engine': { config: { defaultModel: 'review-model-peer' } },
+    });
+  });
+
+  test('a model-only save never connects or registers, even for a saved but unregistered connection', async () => {
+    const f = await acpFixture({ registered: false });
+    await f.settle();
+
+    const response = await f.saveThroughAcp(f.id, {
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(f.bridge.addConnection).not.toHaveBeenCalled();
+    expect(await f.registryEntries()).toHaveLength(0);
+  });
+
+  test('a save that also changes the record connects a saved but unregistered connection and registers it', async () => {
+    const f = await acpFixture({ registered: false });
+    await f.settle();
+    expect(await f.registryEntries()).toHaveLength(0);
+
+    const response = await f.saveThroughAcp(f.id, {
+      enabled: true,
+      name: 'Renamed engine',
+      config: { defaultModel: 'review-model-b' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(f.bridge.addConnection).toHaveBeenCalled();
+    expect(await f.registryEntries()).toHaveLength(1);
+  });
 });
 
 describe('the generic connection save for a user ACP engine connection', () => {
@@ -453,5 +532,89 @@ describe('an engine connection whose id is "acp"', () => {
     expect((await json(generic)).code).toBe('use_engine_route');
     expect(f.appJson().agentConnections.acp).toBeUndefined();
     expect((await f.readConnection(OTHER_ID)).enabled).toBe(true);
+  });
+
+  describe('with the model an earlier version saved under the global adapter entry', () => {
+    /** The shape the previous writer left: the switch and the model, together. */
+    async function withLegacyModel() {
+      const f = await acpFixture({ id: 'acp' });
+      await f.configLoader.updateAppConfig({
+        agentConnections: {
+          acp: {
+            name: 'Station ACP',
+            enabled: true,
+            config: { defaultModel: 'legacy-model' },
+          },
+        },
+      } as never);
+      return f;
+    }
+
+    test('reads it as the default model of the connection while its own key is absent', async () => {
+      const f = await withLegacyModel();
+
+      expect((await f.read()).config.defaultModel).toBe('legacy-model');
+      // The switch stays in the global slot, where it was.
+      expect(f.appJson().agentConnections.acp.enabled).toBe(true);
+      expect(
+        f.appJson().agentConnections['acp-connection:acp'],
+      ).toBeUndefined();
+    });
+
+    test('moves it to the own key of the connection on the next save that names settings, and keeps the switch global', async () => {
+      const f = await withLegacyModel();
+
+      const response = await f.saveThroughAcp('acp', { config: {} });
+
+      expect(response.status).toBe(200);
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: { defaultModel: 'legacy-model' },
+      });
+      expect(f.appJson().agentConnections.acp.enabled).toBe(true);
+      expect((await f.read()).config.defaultModel).toBe('legacy-model');
+    });
+
+    test('a changed model replaces it, and the old one is not read again', async () => {
+      const f = await withLegacyModel();
+
+      await f.saveThroughAcp('acp', { config: { defaultModel: 'new-model' } });
+
+      expect((await f.read()).config.defaultModel).toBe('new-model');
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: { defaultModel: 'new-model' },
+      });
+    });
+
+    test('a model the person clears stays cleared on every later read', async () => {
+      const f = await withLegacyModel();
+
+      const response = await f.saveThroughAcp('acp', {
+        config: { defaultModel: '   ' },
+      });
+
+      expect(response.status).toBe(200);
+      expect((await f.read()).config.defaultModel).toBeUndefined();
+      // A second, unrelated save and a fresh read bring nothing back.
+      await f.saveThroughAcp('acp', { name: 'Renamed engine' });
+      expect((await f.read()).config.defaultModel).toBeUndefined();
+    });
+
+    test('a failed record write puts the legacy model back where it was read from', async () => {
+      const f = await withLegacyModel();
+      vi.spyOn(f.configLoader, 'saveACPConfig').mockRejectedValueOnce(
+        new Error('acp.json is read-only'),
+      );
+
+      const response = await f.saveThroughAcp('acp', {
+        name: 'Renamed engine',
+        config: { defaultModel: '' },
+      });
+
+      expect(response.ok).toBe(false);
+      expect((await f.read()).config.defaultModel).toBe('legacy-model');
+      expect(
+        f.appJson().agentConnections['acp-connection:acp'],
+      ).toBeUndefined();
+    });
   });
 });

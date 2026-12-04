@@ -292,6 +292,26 @@ export function acpConnectionSettingsId(connectionId: string): string {
     : connectionId;
 }
 
+/**
+ * The default model an earlier writer saved for a connection called `acp`
+ * under the global ACP adapter's own entry, the only key it had. It belongs to
+ * the individual connection (the global entry keeps no overrides), so it is
+ * read as that connection's model until the connection has its own settings
+ * key: from then on the connection's key answers alone, and a model the person
+ * cleared is never read back from here. `undefined` for every other id.
+ */
+export function legacyAcpConnectionDefaultModel(
+  agentConnections: AppConfig['agentConnections'],
+  connectionId: string,
+): string | undefined {
+  const settingsId = acpConnectionSettingsId(connectionId);
+  if (settingsId === connectionId || settingsId in (agentConnections ?? {})) {
+    return undefined;
+  }
+  const value = agentConnections?.[connectionId]?.config?.defaultModel;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 export function sanitizeRuntimeConfig(
   id: string,
   config: Record<string, unknown>,

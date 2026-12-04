@@ -3674,13 +3674,32 @@ nothing is registered. The ACP route writes the settings it was sent as a merge
 of only that connection's `config` keys into the stored settings, under the
 settings file's own mutation authority, so a commit a peer made since the
 request began is never overwritten; it writes nothing when the merge changes
-nothing, and a settings write that fails answers 500 with nothing else
-changed. The default model is read back on `GET /api/connections/:id` as
+nothing. The default model is read back on `GET /api/connections/:id` as
 `config.defaultModel`. These settings live under the connection's own key in
 the stored settings (its id, or `acp-connection:acp` for a connection that is
 itself called `acp`), never under the global ACP adapter's `acp` entry, so
-saving a connection can never turn every ACP engine off. Registering a
-connection is a separate act: the ACP route's reconnect, not a settings save.
+saving a connection can never turn every ACP engine off. A default model an
+earlier version saved for a connection called `acp` under the global entry is
+still read as that connection's model until the connection has its own key; its
+next save through this route moves the model to the new key, and a model the
+person then clears is not read back from the old entry.
+
+What the ACP route does beyond the settings depends on what the request changes:
+
+- A request that changes only `config.defaultModel` writes settings alone. It
+  never connects the engine and never registers it, whether or not the
+  connection is registered. If the settings write fails, the answer is 500 with
+  nothing changed.
+- A request that also changes the connection's own record (`name`, `enabled`,
+  `command`, `args`, `cwd`, `icon` or `provideToolServers`) saves `acp.json`,
+  reconnects the engine and, once it connects, can register it, as
+  [#5833](https://github.com/kontourai/station/issues/5833) describes. The
+  settings are written first; if the `acp.json` write then fails, the settings
+  write is taken back (only this connection's keys, so a peer's commit stands)
+  and the answer is 500, so a failed save leaves no model committed.
+
+Registering a connection is otherwise a separate act: the ACP route's
+reconnect.
 
 For a native engine, a PUT whose identity cannot be registered (the retired
 `default` id, an Agent that owns the id, a registry conflict) is refused with

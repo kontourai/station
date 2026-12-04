@@ -57,6 +57,7 @@ import {
 } from '../../services/acp/public-agent-registry-catalog.js';
 import {
   acpConnectionSettingsId,
+  legacyAcpConnectionDefaultModel,
   sanitizeRuntimeConfig,
 } from '../../services/connections/connection-service-helpers.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
@@ -562,29 +563,62 @@ async function unregisterPersistedACPConnection(
  * runs, under the settings file's own mutation authority, so a commit a peer
  * made since this request began is never overwritten. It writes nothing when
  * the merge changes nothing, and it registers nothing.
+ *
+ * It answers how to take its write back: the connection's own keys only, as
+ * they were when this write ran, so a peer's commit to anything else stands.
+ * The caller uses it when the record write that follows fails, so the model is
+ * never committed beside a response that says nothing was saved.
  */
 async function saveACPConnectionSettings(
   ctx: RuntimeContext,
   id: string,
   config: Record<string, unknown>,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const loader = ctx.configLoader as Partial<ConfigLoader>;
   if (typeof loader.mutateAppConfig !== 'function') {
     throw new Error('This Station cannot save connection settings.');
   }
   const settingsId = acpConnectionSettingsId(id);
   const sanitized = sanitizeRuntimeConfig(settingsId, config);
+  let before:
+    | {
+        hadEntry: boolean;
+        config: Record<string, unknown>;
+        touched: string[];
+      }
+    | undefined;
   await loader.mutateAppConfig((current) => {
+    before = undefined;
     const settings = current.agentConnections ?? {};
     const entry = settings[settingsId] ?? {};
     const merged: Record<string, unknown> = { ...(entry.config ?? {}) };
+    // A model an earlier writer kept for this connection under the global
+    // adapter's entry moves to the connection's own key with this save, so
+    // that a model the person clears here is not read back from there.
+    const legacyModel = legacyAcpConnectionDefaultModel(settings, id);
+    if (legacyModel !== undefined) merged.defaultModel = legacyModel;
     // A key this request named and the sanitizer dropped (an emptied default
     // model) is cleared.
     for (const key of Object.keys(config)) {
       if (key in sanitized) merged[key] = sanitized[key];
       else delete merged[key];
     }
-    if (isDeepStrictEqual(merged, entry.config ?? {})) return {};
+    if (
+      legacyModel === undefined &&
+      isDeepStrictEqual(merged, entry.config ?? {})
+    ) {
+      return {};
+    }
+    before = {
+      hadEntry: settingsId in settings,
+      config: { ...(entry.config ?? {}) },
+      touched: [
+        ...new Set([
+          ...Object.keys(config),
+          ...(legacyModel !== undefined ? ['defaultModel'] : []),
+        ]),
+      ],
+    };
     return {
       agentConnections: {
         ...settings,
@@ -592,6 +626,26 @@ async function saveACPConnectionSettings(
       },
     };
   });
+  const written = before;
+  return async () => {
+    if (!written) return;
+    await loader.mutateAppConfig?.((current) => {
+      const settings = current.agentConnections ?? {};
+      const entry = settings[settingsId] ?? {};
+      const restored: Record<string, unknown> = { ...(entry.config ?? {}) };
+      for (const key of written.touched) {
+        if (key in written.config) restored[key] = written.config[key];
+        else delete restored[key];
+      }
+      const { [settingsId]: _removed, ...others } = settings;
+      return {
+        agentConnections:
+          !written.hadEntry && Object.keys(restored).length === 0
+            ? others
+            : { ...settings, [settingsId]: { ...entry, config: restored } },
+      };
+    });
+  };
 }
 
 function isRegisteredRuntimeConnection(
@@ -1362,10 +1416,15 @@ export function createACPRoutes(
             // of them: a failure here has changed nothing, so the record is
             // untouched and a second save repeats the whole change. Saving
             // settings registers nothing.
+            let takeBackSettings: (() => Promise<void>) | undefined;
             if (settingsConfig !== undefined) {
               beginMutation();
               try {
-                await saveACPConnectionSettings(ctx, id, settingsConfig);
+                takeBackSettings = await saveACPConnectionSettings(
+                  ctx,
+                  id,
+                  settingsConfig,
+                );
               } catch (error) {
                 ctx.logger?.warn?.('ACP connection settings were not saved', {
                   id,
@@ -1388,7 +1447,20 @@ export function createACPRoutes(
               });
             }
             config.connections[idx] = next;
-            await ctx.configLoader.saveACPConfig(config);
+            try {
+              await ctx.configLoader.saveACPConfig(config);
+            } catch (error) {
+              // The record was not written, so the settings written for this
+              // same request go back too: the response fails, and nothing of
+              // it may stay committed.
+              await takeBackSettings?.().catch((restoreError) =>
+                ctx.logger?.warn?.(
+                  'ACP connection settings could not be put back',
+                  { id, error: errorMessage(restoreError) },
+                ),
+              );
+              throw error;
+            }
             beginMutation();
             if (changesAny(updates, previous, ['command', 'args', 'cwd'])) {
               engineSignIn()?.forget(id);
