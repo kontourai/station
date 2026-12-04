@@ -679,10 +679,15 @@ export function useSaveAgentConnectionMutation(
           body: JSON.stringify(connection),
         },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to save agent connection'),
+      // A refusal keeps its status and machine `code` (`use_engine_route`
+      // names a user ACP connection saved through the wrong route), so a
+      // caller can send it to the right one instead of reading a sentence.
+      const result = await response.json().catch(() => undefined);
+      if (!response.ok || !result?.success) {
+        throw envelopeError(
+          response,
+          result,
+          'Failed to save agent connection',
         );
       }
       return result.data as AgentConnectionView;

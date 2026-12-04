@@ -2015,6 +2015,9 @@ describe('AgentConnectionView', () => {
 
   test('a saved engine that never connected opens its repairs', async () => {
     unregisteredConnections = [failedAdd];
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
     await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
@@ -2061,6 +2064,20 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByText('Stale saved row')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchConnection).toHaveBeenCalledTimes(1);
+  });
+
+  test('an initial canonical read that has not happened yet is not read as absence', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    // Paused before its fetch: no data, no error, and not loading.
+    connectionQueryData = null;
+    connectionQueryError = null;
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.queryByText('Stale saved row')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    expect(screen.getByLabelText('Loading this engine')).toBeTruthy();
   });
 
   test('a canonical read that failed without a status is not read as absence either', async () => {
@@ -2146,6 +2163,10 @@ describe('AgentConnectionView', () => {
 
   test('a successful repair keeps its Ready result until Done despite runtime registration', async () => {
     unregisteredConnections = [failedAdd];
+    // Not registered yet: the canonical read's own answer is a 404.
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
     const connected = {
       ...failedAdd,
       status: 'available',
@@ -2161,6 +2182,7 @@ describe('AgentConnectionView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
 
+    connectionQueryError = null;
     connectionQueryData = {
       id: 'lab',
       kind: 'agent',
@@ -2532,6 +2554,105 @@ describe('AgentConnectionView', () => {
       ).toBeTruthy();
       // The switch shows what Station really has, not what was asked.
       expect(exposeSwitch().checked).toBe(true);
+    });
+
+    test('a registered engine whose ACP inventory comes back empty is still saved by the ACP owner', async () => {
+      updateAcpAnswer = { ...opencode(), enabled: false };
+      // The canonical detail is registered; the separate ACP inventory is
+      // empty (slow, failed or stale). The detail alone decides the route.
+      acpBridgeConnections = [];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('an engine the detail says is not a user ACP connection is saved by the generic save, whatever the ACP inventory lists', async () => {
+      connectionQueryData = museMissingBinaryConnection();
+      acpBridgeConnections = [{ id: 'muse', name: 'Muse Code' }];
+      saveResult = museMissingBinaryConnection();
+      await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+    });
+
+    test('Save is off, with its reason, while the detail that says where it saves could not be read', async () => {
+      connectionQueryData = opencode();
+      connectionQueryError = Object.assign(new Error('Gateway Timeout'), {
+        status: 504,
+      });
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+
+      const saveButton = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Save',
+      });
+      expect(saveButton.disabled).toBe(true);
+      expect(
+        screen.getByText(/Save is off because Station couldn't read where/),
+      ).toBeTruthy();
+      fireEvent.click(saveButton);
+      expect(save).not.toHaveBeenCalled();
+      expect(updateAcp).not.toHaveBeenCalled();
+    });
+
+    test('a use_engine_route refusal that still reaches the page is retried through the ACP route once, and says so', async () => {
+      // A detail that does not say ACP, for a connection the server owns as
+      // one: the refusal is the server's, and it is answered, not shown.
+      connectionQueryData = museMissingBinaryConnection();
+      updateAcpAnswer = { ...museMissingBinaryConnection(), name: 'My Muse' };
+      saveFailure = Object.assign(
+        new Error(
+          "Muse Code's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
+        ),
+        { status: 400, code: 'use_engine_route' },
+      );
+      await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'muse',
+        updates: { name: 'My Muse' },
+      });
+      expect(
+        screen.getByText(/saved these changes through this engine's own setup/),
+      ).toBeTruthy();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
     });
 
     test('a rename that leaves the switch alone is saved by the ACP owner without the switch', async () => {

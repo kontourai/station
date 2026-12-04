@@ -48,6 +48,7 @@ import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useModelPickerCatalogQuery,
+  useSaveAgentConnectionMutation,
 } from '../query-domains/workspaceConnections';
 import {
   credentialRecoveryQueryKey,
@@ -794,5 +795,59 @@ describe('an engine detail read keeps the status it failed with', () => {
         payload: { success: true, data: { id: 'lab' } },
       }),
     ).resolves.toEqual({ id: 'lab' });
+  });
+});
+
+describe('an engine save keeps the refusal it came back with', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function save(response: {
+    ok: boolean;
+    status: number;
+    payload?: unknown;
+  }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        headers: new Headers(),
+        json: async () => {
+          if (response.payload === undefined) throw new SyntaxError('not JSON');
+          return response.payload;
+        },
+        ok: response.ok,
+        status: response.status,
+      }),
+    );
+    renderHook(() => useSaveAgentConnectionMutation());
+    return lastMutationOptions<{ connection: { id: string } }>().mutationFn({
+      connection: { id: 'lab' },
+    });
+  }
+
+  it('a use_engine_route refusal is an error carrying its status and code, not a plain Error', async () => {
+    await expect(
+      save({
+        ok: false,
+        status: 400,
+        payload: {
+          success: false,
+          error: 'Lab is saved through its engine setup.',
+          code: 'use_engine_route',
+        },
+      }),
+    ).rejects.toMatchObject({
+      name: 'StationHttpError',
+      status: 400,
+      code: 'use_engine_route',
+      message: 'Lab is saved through its engine setup.',
+    });
+  });
+
+  it('a gateway failure that is not JSON is an error carrying its status', async () => {
+    await expect(save({ ok: false, status: 502 })).rejects.toMatchObject({
+      status: 502,
+    });
   });
 });

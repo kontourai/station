@@ -61,6 +61,8 @@ describe('CLI surface commands over HTTP', () => {
     registryInstalls: [] as Array<{ tab: string; id: string }>,
     feedbackRatings: [] as any[],
     acpConnections: [] as any[],
+    /** Every connection update the CLI sent, on either route. */
+    connectionUpdates: [] as Array<{ path: string; body: unknown }>,
     voiceSessions: [] as any[],
     flowStartBodies: [] as any[],
     flowCommandBodies: [] as any[],
@@ -706,6 +708,26 @@ describe('CLI surface commands over HTTP', () => {
         sendJson(200, { success: true, data: body });
         return;
       }
+      // A user ACP connection: the generic save refuses it before any write,
+      // exactly as the server does, and its own route takes the update.
+      if (method === 'PUT' && url.pathname === '/api/connections/acp-demo') {
+        state.connectionUpdates.push({ path: url.pathname, body });
+        sendJson(400, {
+          success: false,
+          error:
+            "Demo's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
+          code: 'use_engine_route',
+        });
+        return;
+      }
+      if (method === 'PUT' && url.pathname === '/acp/connections/acp-demo') {
+        state.connectionUpdates.push({ path: url.pathname, body });
+        sendJson(200, {
+          success: true,
+          data: { id: 'acp-demo', ...(body as object) },
+        });
+        return;
+      }
       if (method === 'PUT' && url.pathname === '/acp/connections/demo-acp') {
         state.acpConnections = state.acpConnections.map((entry) =>
           entry.id === 'demo-acp' ? { ...entry, ...body } : entry,
@@ -831,6 +853,7 @@ describe('CLI surface commands over HTTP', () => {
     state.registryInstalls = [];
     state.feedbackRatings = [];
     state.acpConnections = [];
+    state.connectionUpdates = [];
     state.voiceSessions = [];
     state.flowStartBodies = [];
     state.flowCommandBodies = [];
@@ -838,6 +861,95 @@ describe('CLI surface commands over HTTP', () => {
     state.credentialRecoveryCalls = [];
     state.credentialRecoveryApplyOutcome = undefined;
     state.authorizationHeaders = [];
+  });
+
+  describe('connections update for a user ACP connection', () => {
+    const fullRecord = {
+      id: 'acp-demo',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Renamed demo',
+      enabled: false,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: { engineId: 'acp', defaultModel: 'fast', acpProbeStatus: 'x' },
+    };
+
+    test('a full record is saved through the ACP route with only the fields it supports', async () => {
+      const { runCli } = await import('../cli.js');
+      await runCli([
+        'connections',
+        'update',
+        'acp-demo',
+        `--api-base=${apiBase}`,
+        `--data=${JSON.stringify(fullRecord)}`,
+      ]);
+      // The generic route refused it before any write; the update then went to
+      // the ACP route with the name, switch and model alone.
+      expect(state.connectionUpdates).toEqual([
+        { path: '/api/connections/acp-demo', body: fullRecord },
+        {
+          path: '/acp/connections/acp-demo',
+          body: {
+            name: 'Renamed demo',
+            enabled: false,
+            config: { defaultModel: 'fast' },
+          },
+        },
+      ]);
+    });
+
+    test('a model-only edit is saved through the ACP route', async () => {
+      const { runCli } = await import('../cli.js');
+      await runCli([
+        'connections',
+        'update',
+        'acp-demo',
+        `--api-base=${apiBase}`,
+        '--data={"config":{"defaultModel":"fast"}}',
+      ]);
+      expect(state.connectionUpdates.at(-1)).toEqual({
+        path: '/acp/connections/acp-demo',
+        body: { config: { defaultModel: 'fast' } },
+      });
+    });
+
+    test('a field only the ACP route owns is refused, naming the dedicated command, and nothing is sent to it', async () => {
+      const { runCli } = await import('../cli.js');
+      await expect(
+        runCli([
+          'connections',
+          'update',
+          'acp-demo',
+          `--api-base=${apiBase}`,
+          '--data={"name":"Demo","command":"/opt/demo"}',
+        ]),
+      ).rejects.toThrow(/station acp connections update acp-demo/);
+      expect(
+        state.connectionUpdates.filter(
+          (update) => update.path === '/acp/connections/acp-demo',
+        ),
+      ).toEqual([]);
+    });
+
+    test('a record that carries no setting the ACP route saves is refused, not sent as an empty update', async () => {
+      const { runCli } = await import('../cli.js');
+      await expect(
+        runCli([
+          'connections',
+          'update',
+          'acp-demo',
+          `--api-base=${apiBase}`,
+          '--data={"id":"acp-demo","status":"ready"}',
+        ]),
+      ).rejects.toThrow(/Nothing was saved/);
+      expect(
+        state.connectionUpdates.filter(
+          (update) => update.path === '/acp/connections/acp-demo',
+        ),
+      ).toEqual([]);
+    });
   });
 
   test('supports connections, tools, notifications, monitoring, schedule, runs, and knowledge surfaces', async () => {

@@ -327,6 +327,58 @@ function announceMutationTarget(parsed: ParsedCoreArgs): void {
   if (parsed.flags.verbose !== true) printResolvedTarget();
 }
 
+/**
+ * The fields of an ACP connection that `station acp connections update` owns
+ * and `station connections update` cannot carry: they change what the
+ * connection runs, not how it is named, switched or which model it starts on.
+ */
+const ACP_RECORD_ONLY_FIELDS = [
+  'command',
+  'args',
+  'cwd',
+  'icon',
+  'provideToolServers',
+] as const;
+
+/**
+ * `station connections update <id>` for a user ACP connection: its name,
+ * on/off switch and default model go to its own route; any field only that
+ * route owns is refused, by name, before anything is sent. Every other key of a
+ * full connection record (identity and live status) is the record's echo, not
+ * a setting, and is not sent.
+ */
+async function updateAcpConnectionFromRecord(
+  apiBase: string,
+  id: string,
+  body: unknown,
+): Promise<void> {
+  const record = isRecord(body) ? body : {};
+  const acpOnly = ACP_RECORD_ONLY_FIELDS.filter((field) => field in record);
+  if (acpOnly.length > 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model; to change ${acpOnly.join(', ')}, use \`station acp connections update ${id}\`. Nothing was saved.`,
+    );
+  }
+  const updates: JsonRecord = {};
+  if (typeof record.name === 'string') updates.name = record.name;
+  if (typeof record.enabled === 'boolean') updates.enabled = record.enabled;
+  if (
+    isRecord(record.config) &&
+    typeof record.config.defaultModel === 'string'
+  ) {
+    updates.config = { defaultModel: record.config.defaultModel };
+  }
+  if (Object.keys(updates).length === 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model, and none was given; use \`station acp connections update ${id}\` for its other settings. Nothing was saved.`,
+    );
+  }
+  await requestAndPrint(apiBase, `/acp/connections/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
 async function runConnectionsCommand(args: string[]) {
   const parsed = parseCoreArgs(args);
   const apiBase = resolveSurfaceApiBase(parsed);
@@ -363,14 +415,23 @@ async function runConnectionsCommand(args: string[]) {
       const id = requirePositional(parsed, 1, 'connection id');
       const body = await loadJsonPayload(parsed);
       announceMutationTarget(parsed);
-      await requestAndPrint(
-        apiBase,
-        `/api/connections/${encodeURIComponent(id)}`,
-        {
-          method: 'PUT',
-          body: JSON.stringify(body),
-        },
-      );
+      try {
+        await requestAndPrint(
+          apiBase,
+          `/api/connections/${encodeURIComponent(id)}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          },
+        );
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== 'use_engine_route') {
+          throw error;
+        }
+        // A user ACP connection is saved by its own route, which the server
+        // names with this refusal before anything is written.
+        await updateAcpConnectionFromRecord(apiBase, id, body);
+      }
       return;
     }
     case 'delete': {

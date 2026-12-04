@@ -232,13 +232,18 @@ export function AgentConnectionView({
   // once the canonical read has confirmed that absence. A read that failed any
   // other way (a timeout, a server error) says nothing about the engine: the
   // saved row must not stand in for an engine that may well be registered.
-  const runtimeReadFailed =
-    !!runtimeReadError &&
-    (runtimeReadError as { status?: number }).status !== 404;
+  const runtimeReadStatus = (runtimeReadError as { status?: number } | null)
+    ?.status;
+  const runtimeReadFailed = !!runtimeReadError && runtimeReadStatus !== 404;
+  // Absence is an explicit 404, never a missing error: a query that is paused
+  // before its fetch has no data and no error, and says nothing about the engine.
+  // No data and no error is a read that has not happened yet (loading, or
+  // paused before its fetch), not an engine that is absent.
+  const runtimeNotYetRead =
+    !!selectedEngineConnectionId && !runtime && !runtimeReadError;
   const selectedNeverConnected =
-    !runtimeLoading &&
     !runtime &&
-    !runtimeReadFailed &&
+    runtimeReadStatus === 404 &&
     notConnected.some(
       (engine) => engine.connection.id === selectedEngineConnectionId,
     );
@@ -300,6 +305,15 @@ export function AgentConnectionView({
       onNavigate({ type: 'connections-engine-edit', id: saved.id });
     },
     onError: (mutationError: Error) => {
+      // A user ACP connection that reached the generic save is refused before
+      // anything is written. Its supported fields go through the ACP route,
+      // once; that route's own failure is shown as it is.
+      if ((mutationError as { code?: string }).code === 'use_engine_route') {
+        saveThroughAcp(
+          "Station saved these changes through this engine's own setup, because the first save was sent to the wrong place.",
+        );
+        return;
+      }
       setError(describeStationFailure(mutationError).body);
     },
   });
@@ -379,31 +393,51 @@ export function AgentConnectionView({
   };
   const queryClient = useQueryClient();
   /**
-   * Saves the form. A user ACP engine's name, Enabled switch and default model
-   * all belong to its ACP route (the generic connection save refuses it), so
-   * they are sent there together, in one request, and the form settles from
-   * what it answered, the effective switch included. Every other engine's
-   * settings are saved by the generic connection save.
+   * Where a save goes is read from the connection's own canonical detail, never
+   * from the ACP inventory (a separate read that can lag, fail or come back
+   * empty): a user ACP engine's name, Enabled switch and default model belong
+   * to its ACP route, and every other engine's settings are saved by the
+   * generic connection save. Until the detail is read (still loading, or its
+   * read failed) the owner is unknown, and Save says so instead of guessing.
    */
-  function saveForm() {
-    if (!form) return;
-    if (!selectedAcpConnection || !runtime) {
-      saveMutation.mutate({ connection: form, isNew: false });
-      return;
-    }
-    const acpUpdates: Record<string, unknown> = {};
-    if (form.enabled !== runtime.enabled) acpUpdates.enabled = form.enabled;
-    if (form.name !== runtime.name) acpUpdates.name = form.name;
-    const savedModel = String(runtime.config?.defaultModel ?? '');
-    const formModel = String(form.config?.defaultModel ?? '').trim();
-    if (formModel !== savedModel.trim()) {
-      acpUpdates.config = { defaultModel: formModel };
-    }
+  const saveOwner: 'acp' | 'generic' | 'unknown' =
+    !form || !runtime || runtime.id !== form.id || runtimeReadFailed
+      ? 'unknown'
+      : runtime.type === 'acp'
+        ? 'acp'
+        : 'generic';
+  const saveBlockedReason =
+    saveOwner !== 'unknown'
+      ? null
+      : runtimeReadFailed
+        ? "Save is off because Station couldn't read where this engine saves. Retry reading it."
+        : 'Save is off until Station has read where this engine saves.';
+  const [routeNotice, setRouteNotice] = useState<string | null>(null);
+
+  /** The fields the ACP route saves, as the form differs from the saved record. */
+  function acpUpdatesFor(
+    current: AgentConnectionViewData,
+    saved: AgentConnectionViewData,
+  ) {
+    const updates: Record<string, unknown> = {};
+    if (current.enabled !== saved.enabled) updates.enabled = current.enabled;
+    if (current.name !== saved.name) updates.name = current.name;
+    const savedModel = String(saved.config?.defaultModel ?? '').trim();
+    const formModel = String(current.config?.defaultModel ?? '').trim();
+    if (formModel !== savedModel) updates.config = { defaultModel: formModel };
+    return updates;
+  }
+
+  function saveThroughAcp(notice: string | null) {
+    if (!form || !runtime) return;
+    const acpUpdates = acpUpdatesFor(form, runtime);
     if (Object.keys(acpUpdates).length === 0) {
       setDirty(false);
       setError(null);
+      setRouteNotice(null);
       return;
     }
+    const formModel = String(form.config?.defaultModel ?? '').trim();
     updateAcp.mutate(
       { id: form.id, updates: acpUpdates },
       {
@@ -415,6 +449,7 @@ export function AgentConnectionView({
           };
           if ('enabled' in acpUpdates && updated?.enabled !== form.enabled) {
             setForm(settled);
+            setRouteNotice(null);
             setError(
               `Station couldn't turn ${form.name} ${form.enabled ? 'on' : 'off'}. It is still ${updated?.enabled === false ? 'off' : 'on'}.`,
             );
@@ -444,11 +479,24 @@ export function AgentConnectionView({
           setDirty(false);
           seededConnectionId.current = settled.id;
           setError(null);
+          setRouteNotice(notice);
         },
-        onError: (mutationError: Error) =>
-          setError(describeStationFailure(mutationError).body),
+        onError: (mutationError: Error) => {
+          setRouteNotice(null);
+          setError(describeStationFailure(mutationError).body);
+        },
       },
     );
+  }
+
+  function saveForm() {
+    if (!form || saveOwner === 'unknown') return;
+    setRouteNotice(null);
+    if (saveOwner === 'acp') {
+      saveThroughAcp(null);
+      return;
+    }
+    saveMutation.mutate({ connection: form, isNew: false });
   }
   // #4520: what the machine's managed policy says about each engine row.
   const managedStateFor = useManagedEngineStateFor();
@@ -1148,7 +1196,11 @@ export function AgentConnectionView({
                   disabled={
                     saveMutation.isPending ||
                     updateAcp.isPending ||
-                    resetMutation.isPending
+                    resetMutation.isPending ||
+                    saveOwner === 'unknown'
+                  }
+                  aria-describedby={
+                    saveBlockedReason ? 'agent-save-blocked' : undefined
                   }
                 >
                   {saveMutation.isPending || updateAcp.isPending
@@ -1203,6 +1255,16 @@ export function AgentConnectionView({
                   {describeStationFailure(testMutation.error).body}
                 </p>
               )}
+              {saveBlockedReason && (
+                <p className="editor-help" id="agent-save-blocked">
+                  {saveBlockedReason}
+                </p>
+              )}
+              {routeNotice && (
+                <p className="editor-help" role="status">
+                  {routeNotice}
+                </p>
+              )}
               {error && <p className="editor-error">{error}</p>}
             </div>
           </div>
@@ -1223,7 +1285,10 @@ export function AgentConnectionView({
             onNavigate({ type: 'connections-engines' } as NavigationView)
           }
         />
-      ) : runtimeLoading || isLoading || unregisteredPending ? (
+      ) : runtimeLoading ||
+        isLoading ||
+        unregisteredPending ||
+        runtimeNotYetRead ? (
         <SkeletonBlock count={3} label="Loading this engine" />
       ) : runtimesError || runtimeReadFailed ? (
         <ErrorState
