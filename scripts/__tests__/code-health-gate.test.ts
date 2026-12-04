@@ -300,3 +300,106 @@ test('claiming findings while reporting no changed file is still refused', () =>
   value.changed_files_count = 0;
   expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow();
 });
+
+/**
+ * #5839. Fallow 3.48 attributes duplication per clone REGION: the audit merges
+ * clone groups whose instances overlap and counts the regions, while
+ * `summary.duplication_clone_groups` still counts groups. This is the shape of
+ * the real 3.48.0 merge-group report (30 groups in 27 regions, 1 + 26 = 27),
+ * reduced to five groups in three regions: [0, 1, 2] and [3] inherited, [4]
+ * introduced.
+ */
+function regionReport() {
+  const value: any = report();
+  const group = (region: number, introduced = false) => ({
+    instances: [],
+    introduced,
+    region,
+  });
+  value.summary.duplication_clone_groups = 5;
+  value.attribution.duplication_introduced = 1;
+  value.attribution.duplication_inherited = 2;
+  value.duplication = {
+    clone_groups: [group(0), group(0), group(0), group(1), group(2, true)],
+    clone_regions: [
+      { grade: 'inherited', introduced: false, groups: [0, 1, 2] },
+      { grade: 'inherited', introduced: false, groups: [3] },
+      { grade: 'introduced', introduced: true, groups: [4] },
+    ],
+  };
+  return value;
+}
+
+test('a fallow 3.48 report whose region holds several clone groups is attributed by region', () => {
+  expect(evaluateCodeHealthAudit(regionReport(), base, head)).toMatchObject({
+    passed: true,
+    introduced: { duplication: 1 },
+    duplicationUnit: 'clone regions',
+    summary: { duplication_clone_groups: 5 },
+  });
+});
+
+test('a fallow 3.48 report with a region missing from attribution is refused', () => {
+  const value = regionReport();
+  value.attribution.duplication_inherited = 1;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication attribution',
+  );
+});
+
+test('a fallow 3.48 report that counts an introduced region as inherited is refused', () => {
+  const value = regionReport();
+  value.attribution.duplication_introduced = 0;
+  value.attribution.duplication_inherited = 3;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication attribution',
+  );
+});
+
+test('a report with no clone regions still attributes duplication by clone group', () => {
+  const value = regionReport();
+  delete value.duplication.clone_regions;
+  // Five groups, counted as groups: the pre-3.48 report.
+  value.attribution.duplication_introduced = 1;
+  value.attribution.duplication_inherited = 4;
+  expect(evaluateCodeHealthAudit(value, base, head)).toMatchObject({
+    passed: true,
+    introduced: { duplication: 1 },
+    duplicationUnit: 'clone groups',
+  });
+  // The region total is not a group total: without regions it is refused.
+  value.attribution.duplication_inherited = 2;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication attribution',
+  );
+});
+
+test.each([
+  'group-in-two-regions',
+  'group-in-no-region',
+  'group-index-out-of-range',
+  'empty-region',
+  'region-without-flag',
+  'group-names-another-region',
+  'regions-emptied',
+  'groups-missing',
+])(
+  'a report with clone regions that do not partition its groups is refused: %s',
+  (kind) => {
+    const value = regionReport();
+    const regions = value.duplication.clone_regions;
+    if (kind === 'group-in-two-regions') regions[1].groups = [3, 2];
+    if (kind === 'group-in-no-region') regions[0].groups = [0, 1];
+    if (kind === 'group-index-out-of-range') regions[1].groups = [3, 5];
+    if (kind === 'empty-region')
+      regions.push({ introduced: false, groups: [] });
+    if (kind === 'region-without-flag') delete regions[2].introduced;
+    if (kind === 'group-names-another-region')
+      value.duplication.clone_groups[3].region = 0;
+    if (kind === 'regions-emptied') value.duplication.clone_regions = [];
+    if (kind === 'groups-missing') delete value.duplication.clone_groups;
+    expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+      'Code-health report has incomplete duplication',
+    );
+  },
+);

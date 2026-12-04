@@ -36,6 +36,68 @@ function complexityCounts(report, totalRows) {
 }
 
 /**
+ * Fallow 3.48 attributes duplication by clone REGION, not by clone group. The
+ * detector keeps each maximal repeat, so one paste can be several groups whose
+ * instances overlap; the audit merges those into one region, grades the
+ * region, and counts regions in `duplication_introduced` and
+ * `duplication_inherited` (fallow-rs/fallow crates/api/src/audit_run/
+ * clone_regions.rs and audit_keys.rs `duplication_introduced_count`). Only when
+ * it graded no region does it fall back to counting groups. `summary.
+ * duplication_clone_groups` always counts groups, so the two totals differ
+ * whenever a region holds more than one group (#5839).
+ *
+ * `null` means the report carries no `clone_regions`: the group rule applies,
+ * as it did for every report before regions. A report that does carry them
+ * must partition its groups: each group in exactly one region, each region
+ * flagged, and each group's own `region` index agreeing with the region that
+ * lists it. Anything else is refused rather than counted.
+ */
+function duplicationRegionCounts(report, totalGroups) {
+  const regions = report.duplication?.clone_regions;
+  if (regions === undefined) return null;
+  const groups = report.duplication.clone_groups;
+  const incomplete = () =>
+    new Error(
+      'Code-health report has incomplete duplication region attribution',
+    );
+  if (
+    !Array.isArray(regions) ||
+    !Array.isArray(groups) ||
+    groups.length !== totalGroups
+  )
+    throw incomplete();
+  const owner = new Array(totalGroups).fill(-1);
+  let introduced = 0;
+  for (const [index, region] of regions.entries()) {
+    if (
+      typeof region?.introduced !== 'boolean' ||
+      !Array.isArray(region.groups) ||
+      region.groups.length === 0
+    )
+      throw incomplete();
+    for (const group of region.groups) {
+      if (
+        !Number.isSafeInteger(group) ||
+        group < 0 ||
+        group >= totalGroups ||
+        owner[group] !== -1
+      )
+        throw incomplete();
+      owner[group] = index;
+    }
+    if (region.introduced) introduced++;
+  }
+  if (
+    owner.includes(-1) ||
+    groups.some(
+      (group, i) => group?.region !== undefined && group.region !== owner[i],
+    )
+  )
+    throw incomplete();
+  return { introduced, inherited: regions.length - introduced };
+}
+
+/**
  * An EMPTY comparison: the analyzer was asked for everything changed since a
  * commit and found no changed file at all, so it emits no `dead_code` section
  * rather than an empty one. That is not a malformed report — there was nothing
@@ -78,6 +140,7 @@ export function evaluateCodeHealthAudit(report, base, head) {
       'Code-health report lacks the requested base/head attribution',
     );
   const introduced = {};
+  let duplicationUnit = 'clone groups';
   for (const [kind, total] of [
     ['dead_code', summary.dead_code_issues],
     ['complexity', summary.complexity_findings],
@@ -85,15 +148,22 @@ export function evaluateCodeHealthAudit(report, base, head) {
   ]) {
     const added = report.attribution[`${kind}_introduced`];
     const inherited = report.attribution[`${kind}_inherited`];
-    const complexity =
-      kind === 'complexity' ? complexityCounts(report, total) : null;
+    // Complexity and duplication attribute per row / per region; the rest
+    // count against the summary total.
+    const rows =
+      kind === 'complexity'
+        ? complexityCounts(report, total)
+        : kind === 'duplication'
+          ? duplicationRegionCounts(report, total)
+          : null;
+    if (kind === 'duplication' && rows) duplicationUnit = 'clone regions';
     if (
       !Number.isSafeInteger(added) ||
       added < 0 ||
       !Number.isSafeInteger(inherited) ||
       inherited < 0 ||
-      (complexity
-        ? added !== complexity.introduced || inherited !== complexity.inherited
+      (rows
+        ? added !== rows.introduced || inherited !== rows.inherited
         : added + inherited !== total)
     )
       throw new Error(`Code-health report has incomplete ${kind} attribution`);
@@ -123,6 +193,9 @@ export function evaluateCodeHealthAudit(report, base, head) {
     passed: blockers.length === 0,
     emptyComparison,
     introduced,
+    // What `introduced.duplication` counts: regions on fallow 3.48 and later,
+    // groups on a report with no `clone_regions`.
+    duplicationUnit,
     blockers,
     summary,
   };
@@ -208,7 +281,7 @@ if (invokedDirectly(import.meta.url)) {
         process.env.GITHUB_STEP_SUMMARY,
         result.emptyComparison
           ? `\n### Code-health change review\n\nNo changed file between base ${result.base} and source ${result.head}, so nothing was analyzed. The zeroes below are the absence of a comparison, not the absence of findings.\n`
-          : `\n### Code-health change review\n\nNew candidates: ${result.introduced.dead_code} dead/dependency, ${result.introduced.complexity} complexity, ${result.introduced.duplication} clone groups. Unused export/type blockers: ${result.blockers.length}.\n\nSource: ${result.head}; base: ${result.base}. Full report: ${result.report} in the fast-feedback artifact. Counts describe candidates, not confirmed defects.\n`,
+          : `\n### Code-health change review\n\nNew candidates: ${result.introduced.dead_code} dead/dependency, ${result.introduced.complexity} complexity, ${result.introduced.duplication} ${result.duplicationUnit} (${result.summary.duplication_clone_groups} clone groups in all). Unused export/type blockers: ${result.blockers.length}.\n\nSource: ${result.head}; base: ${result.base}. Full report: ${result.report} in the fast-feedback artifact. Counts describe candidates, not confirmed defects.\n`,
       );
     process.exitCode = result.passed ? 0 : 1;
   } catch (error) {
