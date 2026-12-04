@@ -1074,7 +1074,7 @@ button and a link to the install guide, and **Check again** repeats the lookup
 after you install it. Every Check again reads the path again, however recently
 Station last did, so an install finished a moment ago is searched. On macOS and Linux that re-reads your login shell's `PATH`
 so a directory the installer added there is searched too; on Windows it re-reads
-the saved user and machine `Path` (both must be readable, or the look is not made), and also looks in `%USERPROFILE%\.local\bin`
+the saved user and machine `Path` (the machine `Path` must be readable and name a folder, and the user `Path` must be readable or simply not set, or the look is not made), and also looks in `%USERPROFILE%\.local\bin`
 and in your npm prefix's folder. A paired device needs permission to operate
 Station for that re-read; without it, the card says so and shows what Station
 last found. After the re-read, Check again uses what that one look saw, which the

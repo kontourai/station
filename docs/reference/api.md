@@ -6976,10 +6976,17 @@ it and then reads the `PATH` and looks for itself, so it is never answered from 
 earlier check's sample. A check waits its turn for at most the look's two-second
 budget and then works for at most that long before its look; one that runs out
 answers `detection: { status: 'unobserved', reason: 'timed_out' }` with an empty
-`data` list and releases its turn, even when a read it was waiting on is stuck. A
-request whose caller has gone while it is still queued never reads the `PATH` or
-looks. When the `PATH` cannot be read again (the read fails or comes back empty, or on
-Windows only one of the machine and user `Path` could be read) the reply carries
+`data` list and releases its turn, even when a read it was waiting on is stuck.
+The saved engine configuration is read by one check at a time: a check that
+arrives while that read is still pending waits on it and never starts another, so
+repeated retries against a stalled disk leave one read pending. A check whose
+configuration cannot be read (a malformed or unreadable file) answers `reason:
+'failed'`, not `timed_out`; `timed_out` means the deadline passed. A request
+whose caller has gone while it is still queued never reads the `PATH` or
+looks. When the `PATH` cannot be read again (the read fails or comes back empty or
+with no folder in it, or on Windows the machine `Path` is blank or only one of the
+machine and user `Path` could be read; a user `Path` that is simply not set is a
+real read) the reply carries
 `detection: { status: 'unobserved', reason: 'failed' }` rather than a look taken
 against the `PATH` Station held before the install or against half of the new one.
 
