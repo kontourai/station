@@ -604,18 +604,18 @@ async function saveACPConnectionSettings(
       if (key in sanitized) merged[key] = sanitized[key];
       else delete merged[key];
     }
-    // The global adapter's entry never keeps a connection's model once this
-    // write ran: it moved above or an own edit superseded it, so it is
-    // consumed, and nothing is left behind to hide it. The entry's switch and
+    // The global adapter's entry never keeps a connection's model once any
+    // changing save ran: it moved above, an own edit superseded it, or the
+    // connection already holds its own value and this one is stale. Either
+    // way it is consumed, so no config write that later removes the own key
+    // can bring it back. The own value stays as it is; the entry's switch and
     // every other field stay.
     const globalEntry = settingsId !== id ? settings[id] : undefined;
     const globalConfig = globalEntry?.config as
       | Record<string, unknown>
       | undefined;
     const globalHeldModel =
-      globalConfig !== undefined &&
-      'defaultModel' in globalConfig &&
-      (legacyModel !== undefined || 'defaultModel' in config);
+      globalConfig !== undefined && 'defaultModel' in globalConfig;
     if (!globalHeldModel && isDeepStrictEqual(merged, entry.config ?? {})) {
       return {};
     }

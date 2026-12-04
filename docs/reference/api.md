@@ -3683,9 +3683,12 @@ earlier version saved for a connection called `acp` under the global entry is
 still read as that connection's model until the connection has its own key. The
 first save through this route that changes anything, including a rename alone,
 moves the model: it is written to the new key and removed from the global
-entry's `config.defaultModel` in the same locked write, so no copy remains. The
-global entry keeps its `enabled` switch and every other field. A save that sets
-a default model removes a leftover one there the same way. No empty placeholder
+entry's `config.defaultModel` in the same locked write, so no copy remains. Every
+later save through this route that changes anything, a rename or a settings-only
+save included, removes a model left on the global entry the same way, even when
+the connection already has its own key: the own value stays as it is, and the
+leftover one cannot return if a config write later removes the own key. The
+global entry keeps its `enabled` switch and every other field. No empty placeholder
 entry is kept for the connection: a key left with no settings is removed, so a
 cleared model stays cleared, including after a `PUT /api/config/app` that sends
 the settings map back as it was read, and a connection added later under the

@@ -809,6 +809,74 @@ describe('an engine connection whose id is "acp"', () => {
       expect(f.bridge.removeConnection).not.toHaveBeenCalled();
     });
 
+    /** Both keys at once: an own model, and a stale one under the global entry. */
+    async function withOwnAndStaleModel() {
+      const f = await acpFixture({ id: 'acp' });
+      await f.configLoader.updateAppConfig({
+        agentConnections: {
+          acp: {
+            name: 'Station ACP',
+            enabled: true,
+            config: { defaultModel: 'legacy-model' },
+          },
+          'acp-connection:acp': { config: { defaultModel: 'own-model' } },
+        },
+      } as never);
+      return f;
+    }
+
+    test('a rename alone consumes a stale global model beside an own one, so removing the own key shows none', async () => {
+      const f = await withOwnAndStaleModel();
+      expect((await f.read()).config.defaultModel).toBe('own-model');
+
+      const response = await f.saveThroughAcp('acp', {
+        name: 'Renamed engine',
+      });
+
+      expect(response.status).toBe(200);
+      // The own value is unchanged, and the global entry keeps its switch.
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: { defaultModel: 'own-model' },
+      });
+      expect(f.appJson().agentConnections.acp).toEqual({
+        name: 'Station ACP',
+        enabled: true,
+      });
+      expect(JSON.stringify(await f.configAgentConnections())).not.toContain(
+        'legacy-model',
+      );
+
+      // A client that sends the map back with the own key removed.
+      const { 'acp-connection:acp': _own, ...withoutOwn } =
+        await f.configAgentConnections();
+      const put = await f.send('PUT', '/config/app', {
+        agentConnections: withoutOwn,
+      });
+
+      expect(put.status).toBe(200);
+      expect((await f.read()).config.defaultModel).toBeUndefined();
+      expect(JSON.stringify(f.appJson().agentConnections)).not.toContain(
+        'legacy-model',
+      );
+    });
+
+    test('a settings-only save beside an own model consumes the stale global one and keeps the own', async () => {
+      const f = await withOwnAndStaleModel();
+
+      // A settings save that names no model: nothing of the own value changes.
+      const response = await f.saveThroughAcp('acp', { config: {} });
+
+      expect(response.status).toBe(200);
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: { defaultModel: 'own-model' },
+      });
+      expect(f.appJson().agentConnections.acp).toEqual({
+        name: 'Station ACP',
+        enabled: true,
+      });
+      expect((await f.read()).config.defaultModel).toBe('own-model');
+    });
+
     test('a model the person clears stays cleared on every later read', async () => {
       const f = await withLegacyModel();
 

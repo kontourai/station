@@ -3106,7 +3106,8 @@ connection called `acp` under the global entry is read as that connection's
 model until it has its own key, and moves to it on the first save that changes
 anything (a rename included): that locked write also removes it from the global
 entry, which keeps its switch and other fields, and leaves no empty placeholder
-key, so nothing can bring a cleared model back. A failed record write restores
+key, so nothing can bring a cleared model back. Every later changing save removes
+a model left on the global entry the same way and keeps the own value. A failed record write restores
 both model fields and keeps a peer's commit to other keys.
 The inspector projects the default model back on the connection. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry

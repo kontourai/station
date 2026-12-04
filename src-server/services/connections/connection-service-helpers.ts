@@ -300,7 +300,8 @@ export function acpConnectionSettingsId(connectionId: string): string {
  * key. The first save through the connection's route that changes anything
  * moves it: it is written to the own key and removed from here, so no copy
  * remains that a later config write or a new connection with the same id could
- * bring back. `undefined` for every other id.
+ * bring back. Every later changing save removes a model left here too, and
+ * keeps the own value. `undefined` for every other id.
  */
 export function legacyAcpConnectionDefaultModel(
   agentConnections: AppConfig['agentConnections'],
