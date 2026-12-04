@@ -371,6 +371,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'read-only Connections UI against the runner-owned temporary Station; trust refusal occurs before server enrollment, with only this browser context’s request observation and local page state',
     'tests/buffered-answer-delivery.spec.ts':
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
+    'tests/task-first-home.spec.ts':
+      'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
