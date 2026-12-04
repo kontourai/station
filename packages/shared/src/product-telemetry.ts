@@ -380,10 +380,16 @@ export const LITE_TELEMETRY_INVENTORY_REVISION = createHash('sha256')
   .update(renderLiteTelemetryInventory())
   .digest('hex');
 
+/**
+ * The notice text. `choose` is the sentence that says where to choose; a
+ * caller that prints its own ready-to-run commands (the start banner, whose
+ * command must name the Station it launched) passes the in-app path alone.
+ */
 export function liteTelemetryNoticeText(
   _publisher?: 'kontour' | 'operator',
+  choose = 'Choose in Privacy & sharing or run station telemetry confirm [--tier lite|off].',
 ): string {
-  return 'Station usage sharing: Anonymous usage counts are paused until you confirm. Lite sends one aggregate per active day to configured destinations, with app and device categories, feature use, customization, setup and connection outcomes, and coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No installation ID, account or content. Choose in Privacy & sharing or run station telemetry confirm [--tier lite|off]. You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.';
+  return `Station usage sharing: Anonymous usage counts are paused until you confirm. Lite sends one aggregate per active day to configured destinations, with app and device categories, feature use, customization, setup and connection outcomes, and coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No installation ID, account or content. ${choose} You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.`;
 }
 
 /** Checks the stored presentation revision for older clients. */

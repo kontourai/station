@@ -2961,19 +2961,28 @@ describe('lifecycle instance state', () => {
           String(message).includes('Station usage sharing:'),
         ),
       ).toHaveLength(state === 'saved' ? 0 : 1);
-      // The confirm command it points at works as printed: it names the
-      // Station this start launched and says what the terminal needs first.
-      const hints = stderr.mock.calls
-        .map(([message]) => String(message))
-        .filter((message) => message.includes('--api-base='));
-      if (state === 'saved') expect(hints).toHaveLength(0);
+      // The printed terminal commands work as printed: pairing uses an
+      // IP-literal loopback endpoint (a bare `localhost` is refused for
+      // bearer credentials) and the confirm goes through the saved Station.
+      // The notice itself carries no bare confirm command (it names no
+      // Station and is refused from an unpaired terminal) and no `--api-base`.
+      const printed = stderr.mock.calls.map(([message]) => String(message));
+      const terminalLines = printed.filter((message) =>
+        /station (stations add|telemetry confirm)/.test(message),
+      );
+      if (state === 'saved') expect(terminalLines).toHaveLength(0);
       else {
-        expect(hints).toHaveLength(1);
-        expect(hints[0]).toMatch(
-          /station telemetry confirm --tier lite --api-base=http:\/\/[^\s:]+:43180\b/,
+        expect(terminalLines).toEqual([
+          '  Or from a terminal: station stations add <name> http://127.0.0.1:43180 --pair',
+          '  then: station telemetry confirm --tier lite --station=<name> (--tier off to not share)',
+        ]);
+        expect(printed.join('\n')).not.toContain('--api-base');
+        expect(printed.join('\n')).not.toContain('localhost');
+        const notice = printed.find((message) =>
+          message.includes('Station usage sharing:'),
         );
-        expect(hints[0]).toContain('station stations add <name> http://');
-        expect(hints[0]).toContain('--pair');
+        expect(notice).toContain('Choose in Privacy & sharing.');
+        expect(notice).not.toContain('station telemetry confirm');
       }
     },
   );

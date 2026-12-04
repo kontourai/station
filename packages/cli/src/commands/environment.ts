@@ -30,7 +30,10 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
-import { ENVIRONMENT_ACCESS_ACTIONS } from '../environment-access-actions.js';
+import {
+  ENVIRONMENT_ACCESS_ACTIONS,
+  environmentAccessRoute,
+} from '../environment-access-actions.js';
 import {
   activeLocalStationPath,
   readActiveLocalStation,
@@ -1589,7 +1592,7 @@ async function runAccessRequestCommand(
   const parsed = parseCoreArgs(normalizedArgs);
   if (
     parsed.positionals[0] !== 'access' ||
-    parsed.positionals[1] !== 'request'
+    environmentAccessRoute(parsed.positionals[1]) !== 'pairing'
   ) {
     return false;
   }
@@ -2094,13 +2097,7 @@ async function runLocalAccessCommand(
   if (parsed.positionals[0] !== 'access') return false;
 
   const action = parsed.positionals[1];
-  if (
-    !ENVIRONMENT_ACCESS_ACTIONS.some(
-      (candidate) => candidate.local && candidate.action === action,
-    )
-  ) {
-    throw usageError();
-  }
+  if (environmentAccessRoute(action) !== 'local') throw usageError();
   // #1796: the device-scope verbs. Validated in full, and the scope change
   // computed from the vocabulary, before any Station is contacted.
   if (action === 'scopes') {

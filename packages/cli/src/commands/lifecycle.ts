@@ -5731,12 +5731,20 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         // The running server also reports outstanding choices in its log.
       }
       if (!hasSavedChoices) {
-        console.error(liteTelemetryNoticeText());
-        // The notice's own command names no Station, and a terminal that was
-        // never paired with this one is refused (`authentication_required`).
-        // Print the form that works as written, and what it needs first.
+        // A bare `station telemetry confirm` names no Station and is refused
+        // (`authentication_required`) from a terminal that never paired with
+        // this one, and `--api-base` alone carries no credential. So the
+        // notice points at the app, and the terminal path is the pair that
+        // works as printed: an IP-literal loopback endpoint (bearer
+        // credentials refuse a bare `localhost`), then the saved Station.
         console.error(
-          `  From a terminal paired with this Station: station telemetry confirm --tier lite --api-base=http://${healthHost}:${serverPort} (use --tier off to not share). Pair it first with: station stations add <name> http://${healthHost}:${serverPort} --pair`,
+          liteTelemetryNoticeText(undefined, 'Choose in Privacy & sharing.'),
+        );
+        console.error(
+          `  Or from a terminal: station stations add <name> ${activeLocalApiBase(host, serverPort)} --pair`,
+        );
+        console.error(
+          '  then: station telemetry confirm --tier lite --station=<name> (--tier off to not share)',
         );
       }
     }

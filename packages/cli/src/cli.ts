@@ -1596,25 +1596,29 @@ async function runCoreCliAction(
  * instance selectors `start`, `stop` and `open` use. Given `--instance` or
  * `--home` they used to ignore it: `target` printed usage, `stations` said
  * "Unknown option", and `telemetry` asked a default port that was not the
- * instance meant. Refused here, before any request, naming the form that works.
+ * instance meant. Refused here, before any request, naming the form that works
+ * for that command. `stations` only reads this device's saved list (it takes
+ * no `--api-base`), so it points at `station target` for a running instance.
  */
-const COMMANDS_WITHOUT_LOCAL_INSTANCE_SELECTORS: ReadonlySet<string> = new Set([
-  'target',
-  'stations',
-  'telemetry',
-]);
+const LOCAL_INSTANCE_SELECTOR_ADVICE: Readonly<Record<string, string>> = {
+  target: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+  stations:
+    'It lists the Stations saved on this device. To check a running instance, run station target --api-base=http://127.0.0.1:<port>.',
+  telemetry: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+};
 
 function refuseLocalInstanceSelectors(
   command: string,
   args: readonly string[],
 ): void {
-  if (!COMMANDS_WITHOUT_LOCAL_INSTANCE_SELECTORS.has(command)) return;
+  const advice = LOCAL_INSTANCE_SELECTOR_ADVICE[command];
+  if (advice === undefined) return;
   const given = ['--instance', '--home'].filter((flag) =>
     args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)),
   );
   if (given.length === 0) return;
   throw new Error(
-    `station ${command} does not take ${given.join(' or ')}. It reaches a Station by name or address: use --station=<name>, or --api-base=<url> with that instance's server address (http://127.0.0.1:<port>).`,
+    `station ${command} doesn't take ${given.join(' or ')}. ${advice}`,
   );
 }
 

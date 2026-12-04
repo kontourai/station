@@ -66,3 +66,19 @@ export const ENVIRONMENT_ACCESS_ACTIONS: ReadonlyArray<{
     local: true,
   },
 ];
+
+/**
+ * Which handler owns `station environment access <action>`: the requester-side
+ * pairing (`request`) or this Station's own device administration. The parser
+ * dispatches through this, so a verb the list names always reaches a handler
+ * and a verb it does not name reaches neither.
+ */
+export function environmentAccessRoute(
+  action: string | undefined,
+): 'pairing' | 'local' | undefined {
+  const entry = ENVIRONMENT_ACCESS_ACTIONS.find(
+    (candidate) => candidate.action === action,
+  );
+  if (!entry) return undefined;
+  return entry.local ? 'local' : 'pairing';
+}

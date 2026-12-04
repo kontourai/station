@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // '../commands/environment.js' only inside `loadCli()`'s per-test module
 // registry, which does not affect this static top-level import.
 import { runEnvironmentCommand } from '../commands/environment.js';
+import { ENVIRONMENT_ACCESS_ACTIONS } from '../environment-access-actions.js';
 import {
   actionsFor,
   commandHelpText,
@@ -146,30 +147,49 @@ test('plugin recovery-backups prints the inventory returned by the Station API',
 
 describe('commands that reach a Station by name refuse the local instance selectors', () => {
   test.each([
-    ['target', ['--instance=lane-a']],
-    ['stations', ['list', '--home=/tmp/lane-home']],
-    ['telemetry', ['status', '--instance=lane-a', '--home=/tmp/lane-home']],
+    [
+      'target',
+      ['--instance=lane-a'],
+      /station target doesn't take --instance\. Use --station=<name> or --api-base=http:\/\/127\.0\.0\.1:<port>\./,
+    ],
+    [
+      'stations',
+      ['list', '--home=/tmp/lane-home'],
+      // `stations list` takes no --api-base: it says what it lists and names
+      // the separate command for a running instance.
+      /station stations doesn't take --home\. It lists the Stations saved on this device\. To check a running instance, run station target --api-base=http:\/\/127\.0\.0\.1:<port>\.$/,
+    ],
+    [
+      'telemetry',
+      ['status', '--instance=lane-a', '--home=/tmp/lane-home'],
+      /station telemetry doesn't take --instance or --home\. Use --station=<name> or --api-base=/,
+    ],
   ])(
     'station %s says what works, before any request',
-    async (command, args) => {
+    async (command, args, message) => {
       const fetchMock = vi.spyOn(globalThis, 'fetch');
       const { runCli } = await loadCli();
 
-      await expect(runCli([command, ...args])).rejects.toThrow(
-        new RegExp(
-          `station ${command} does not take --(instance|home).*--station=<name>.*--api-base=<url>`,
-        ),
-      );
+      await expect(runCli([command, ...args])).rejects.toThrow(message);
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
 
-  test('names both selectors when both are given', async () => {
+  test('never recommends --api-base for a command that rejects it', async () => {
     const { runCli } = await loadCli();
 
+    const refusal = await runCli(['stations', 'list', '--instance=a']).then(
+      () => '',
+      (error: Error) => error.message,
+    );
+    // `--api-base` appears only inside the separate `station target` command.
+    expect(refusal.replace('station target --api-base=', '')).not.toContain(
+      '--api-base',
+    );
+    // Following the advice for the saved list: --api-base is unknown there.
     await expect(
-      runCli(['telemetry', 'status', '--instance=a', '--home=/h']),
-    ).rejects.toThrow('does not take --instance or --home');
+      runCli(['stations', 'list', '--api-base=http://127.0.0.1:1']),
+    ).rejects.toThrow(/Unknown option --api-base/);
   });
 });
 
@@ -453,6 +473,57 @@ describe('environment access family: help.ts and environment.ts agree (station#4
         [...fromHelpTs[verb]!].sort(),
         `help.ts advertises different flags than environment.ts parses for access ${verb}`,
       ).toEqual([...fromEnvironmentTs[verb]!].sort());
+    }
+  });
+
+  const quiet = {
+    projectHome: '/tmp/station-home',
+    stdout: () => {},
+    stderr: () => {},
+    isInteractive: false,
+  };
+
+  test('the parser dispatches every verb through the shared list, `request` included', async () => {
+    // `request` reaches its own handler (which asks for --api-base), not the
+    // generic usage error.
+    await expect(
+      runEnvironmentCommand(['access', 'request'], quiet),
+    ).rejects.toThrow(/requires --api-base=<host-url>/);
+    // A local verb reaches its handler: `scopes` needs no Station.
+    const lines: string[] = [];
+    await runEnvironmentCommand(['access', 'scopes'], {
+      ...quiet,
+      stdout: (line: string) => void lines.push(line),
+    });
+    expect(lines.join('\n').length).toBeGreaterThan(0);
+    // A verb the list does not name reaches no handler.
+    await expect(
+      runEnvironmentCommand(['access', 'frobnicate'], quiet),
+    ).rejects.toThrow(/Usage:/);
+  });
+
+  test('a verb dropped from the shared list is refused by the parser, not still accepted', async () => {
+    const index = ENVIRONMENT_ACCESS_ACTIONS.findIndex(
+      (entry) => entry.action === 'request',
+    );
+    const [removed] = (
+      ENVIRONMENT_ACCESS_ACTIONS as Array<
+        (typeof ENVIRONMENT_ACCESS_ACTIONS)[number]
+      >
+    ).splice(index, 1);
+    try {
+      await expect(
+        runEnvironmentCommand(['access', 'request'], quiet),
+      ).rejects.toThrow(/Usage:/);
+      await expect(
+        runEnvironmentCommand(['access', 'request'], quiet),
+      ).rejects.not.toThrow(/requires --api-base/);
+    } finally {
+      (
+        ENVIRONMENT_ACCESS_ACTIONS as Array<
+          (typeof ENVIRONMENT_ACCESS_ACTIONS)[number]
+        >
+      ).splice(index, 0, removed!);
     }
   });
 
