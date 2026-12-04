@@ -1859,7 +1859,7 @@ function ChatMessageListComponent({
               (event.deltaY ?? 0) > 0 &&
               element.scrollTop + (event.deltaY ?? 0) >=
                 element.scrollHeight - element.clientHeight - 2 &&
-              (externalScrollContainerRef ||
+              (Boolean(externalScrollContainerRef) ||
                 wheelTargetsTranscript(event.target, element))));
       }
       const now = performance.now();
