@@ -302,6 +302,29 @@ export interface StationRowInput {
   probe?: StationProbe;
 }
 
+/**
+ * The one word a "Switch to" row ends with. A Station is `Online`, `Needs
+ * access` or `Unreachable`; every state that means "choosing it would fail"
+ * (recovering behind its proxy, not running, a saved failure) reads
+ * `Unreachable`, and a row still being checked keeps `Checking…`. The longer
+ * reasons live on the Station page.
+ */
+export function switchRowWord(label: string): string {
+  switch (label) {
+    case 'Recovering':
+    case "Can't connect":
+    case 'Failed to start':
+    case 'Not running':
+      return 'Unreachable';
+    // Something answered, but not as a Station this page may read: this app
+    // is not admitted there, which is a matter of access.
+    case 'Not confirmed':
+      return 'Needs access';
+    default:
+      return label;
+  }
+}
+
 function join(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' · ');
 }

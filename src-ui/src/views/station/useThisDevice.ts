@@ -1,6 +1,4 @@
-import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
-import { useQuery } from '@tanstack/react-query';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useThisDeviceGrant } from '../../hooks/useThisDeviceAccess';
 
 /**
  * The id this browser's own device record has on the Station, from the
@@ -10,21 +8,6 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
  * guess.
  */
 export function useThisDeviceId(): string | undefined {
-  const scope = useHostRequestAuthorityScope();
-  const observation = useQuery({
-    queryKey: ['station-this-device', scope?.apiBase, scope?.authorityKey],
-    enabled: Boolean(scope?.isCurrent()),
-    staleTime: 60_000,
-    retry: false,
-    queryFn: ({ signal }) => {
-      if (!scope?.isCurrent())
-        throw new Error('Reconnect to this Station first.');
-      return getAuthorityObservation(scope.apiBase, {
-        requestScope: scope,
-        signal,
-      });
-    },
-  });
-  const grant = observation.data?.grant;
+  const grant = useThisDeviceGrant();
   return grant?.kind === 'device' ? grant.deviceId : undefined;
 }

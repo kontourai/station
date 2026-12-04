@@ -231,6 +231,7 @@ async function renderMarkupForState(state: ChipState): Promise<string> {
       onCloseOverflow={() => {}}
       onHelpPrompt={() => {}}
       onOpenConnections={() => {}}
+      onOpenStation={() => {}}
       onOpenProfile={() => {}}
       onOpenHelp={() => {}}
       onOpenNotifications={() => {}}

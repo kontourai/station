@@ -96,36 +96,24 @@ import {
   OPEN_CONNECTIONS_MODAL_EVENT,
 } from '../lib/connectionModalEvents';
 import { readRecentStations } from '../lib/stationSwitcher';
-import { clipboardAbsent, clipboardWrites } from './clipboard-stubs';
 
-test("the chooser's current Station says why its health check failed and when it ran", async () => {
+test("the menu's header says the Station in use is reconnecting, and when it was last checked", async () => {
   connectionStatus = 'error';
   connectionReason = 'timeout';
   connectionFailureStreak = 1;
   connectionCheckedAt = Date.now() - 2 * 60_000;
   try {
     renderHeader();
-    const writeText = clipboardWrites();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Manage Stations — Reconnecting/ }),
-    );
-    expect(
-      await screen.findByRole('menuitemradio', {
-        name: /· no answer in time · checked 2m ago · last connected/,
+      screen.getByRole('button', {
+        name: 'Default, Reconnecting…, Station menu',
       }),
-    ).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole('menuitem', { name: 'Copy diagnostics' }),
-      );
-    });
-    expect(JSON.parse(writeText.mock.calls[0][0])).toEqual({
-      status: 'connecting',
-      reason: 'timeout',
-      checkedAt: new Date(connectionCheckedAt).toISOString(),
-    });
+    );
+    await screen.findByRole('menu', { name: 'Choose Station' });
+    const state = document.querySelector('.station-switcher__state');
+    expect(state?.textContent).toContain('Reconnecting… · ');
+    expect(state?.textContent).toContain('checked 2m ago');
   } finally {
-    clipboardAbsent();
     connectionStatus = 'connected';
     connectionReason = null;
     connectionFailureStreak = 0;
@@ -136,27 +124,27 @@ test("the chooser's current Station says why its health check failed and when it
   }
 });
 
-test('Manage hands the manager a surviving header opener', async () => {
-  const onOpenConnections = vi.fn(() => document.activeElement);
+test('Manage Station opens the Station page and hands focus back to a surviving header opener', async () => {
+  const onOpenStation = vi.fn(() => document.activeElement);
   try {
-    renderHeader(vi.fn(), onOpenConnections);
-    const trigger = screen.getByRole('button', { name: /^Choose Station/ });
+    renderHeader(vi.fn(), vi.fn(), onOpenStation);
+    const trigger = screen.getByRole('button', { name: /Station menu$/ });
     trigger.focus();
     fireEvent.click(trigger);
     const manage = await screen.findByRole('menuitem', {
-      name: 'Manage Stations',
+      name: 'Manage Station',
     });
     manage.focus();
     fireEvent.click(manage);
-    expect(onOpenConnections).toHaveBeenCalledOnce();
-    expect(onOpenConnections.mock.results[0]?.value).toBe(trigger);
+    expect(onOpenStation).toHaveBeenCalledOnce();
+    expect(onOpenStation.mock.results[0]?.value).toBe(trigger);
     expect(screen.queryByRole('menu', { name: 'Choose Station' })).toBeNull();
   } finally {
     cleanup();
   }
 });
 
-test('Pair phone opens the existing host invitation flow directly from the Station chooser', async () => {
+test('Connect a device opens the existing host invitation flow directly from the Station menu', async () => {
   const opened = vi.fn((event: Event) => ({
     focus: document.activeElement,
     detail: event instanceof CustomEvent ? event.detail : undefined,
@@ -164,10 +152,12 @@ test('Pair phone opens the existing host invitation flow directly from the Stati
   window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, opened);
   try {
     renderHeader();
-    const trigger = screen.getByRole('button', { name: /^Choose Station/ });
+    const trigger = screen.getByRole('button', { name: /Station menu$/ });
     trigger.focus();
     fireEvent.click(trigger);
-    const pair = await screen.findByRole('menuitem', { name: 'Pair phone' });
+    const pair = await screen.findByRole('menuitem', {
+      name: 'Connect a device',
+    });
     pair.focus();
     fireEvent.click(pair);
     expect(opened).toHaveBeenCalledTimes(1);
@@ -203,7 +193,7 @@ test('the Switch Station shortcut opens the chooser on the previous Station, onc
     fireEvent.keyDown(window, chord);
     await screen.findByRole('menu', { name: 'Choose Station' });
     expect(document.activeElement).toBe(
-      screen.getByRole('menuitemradio', { name: /^Laptop/ }),
+      screen.getByRole('menuitem', { name: /^Laptop/ }),
     );
     fireEvent.keyDown(window, chord);
     expect(screen.queryByRole('menu', { name: 'Choose Station' })).toBeNull();
@@ -226,6 +216,7 @@ test('records the active Station as most recently used', () => {
 function renderHeader(
   onOpenNotifications = vi.fn(),
   onOpenConnections = vi.fn(),
+  onOpenStation = vi.fn(),
 ) {
   render(
     <HeaderActions
@@ -239,6 +230,7 @@ function renderHeader(
       onCloseOverflow={vi.fn()}
       onHelpPrompt={vi.fn()}
       onOpenConnections={onOpenConnections}
+      onOpenStation={onOpenStation}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={onOpenNotifications}
@@ -253,7 +245,7 @@ function renderHeader(
 function renderConnButton() {
   renderHeader();
   return screen.getByRole('button', {
-    name: /^(Manage Stations|Choose Station)/,
+    name: /Station menu/,
   });
 }
 
@@ -333,14 +325,12 @@ describe('HeaderActions — self-describing connection surface', () => {
     pendingApprovalRecord = null;
   });
 
-  test('holding shows the name; tapping opens the chooser before managing', async () => {
+  test('holding shows the name; tapping opens the menu before managing', async () => {
     vi.useFakeTimers();
     try {
-      const openConnections = vi.fn();
-      renderHeader(vi.fn(), openConnections);
-      const button = screen.getByRole('button', {
-        name: /^(Manage Stations|Choose Station)/,
-      });
+      const openStation = vi.fn();
+      renderHeader(vi.fn(), vi.fn(), openStation);
+      const button = screen.getByRole('button', { name: /Station menu/ });
       const startPress = () =>
         fireEvent(
           button,
@@ -362,38 +352,35 @@ describe('HeaderActions — self-describing connection surface', () => {
       expect(screen.getByRole('tooltip').textContent).toBe('Default');
       fireEvent.pointerUp(button);
       fireEvent.click(button);
-      expect(openConnections).not.toHaveBeenCalled();
+      expect(openStation).not.toHaveBeenCalled();
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('tooltip')).toBeNull();
       vi.useRealTimers();
       fireEvent.click(button);
       await screen.findByRole('menu', { name: 'Choose Station' });
-      expect(openConnections).not.toHaveBeenCalled();
-      fireEvent.click(
-        screen.getByRole('menuitem', { name: 'Manage Stations' }),
-      );
-      expect(openConnections).toHaveBeenCalledTimes(1);
+      expect(openStation).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Manage Station' }));
+      expect(openStation).toHaveBeenCalledTimes(1);
     } finally {
       cleanup();
       vi.useRealTimers();
     }
   });
 
-  test('keeps the healthy Station chip compact and visibly names its saved profile', () => {
+  test('shows a healthy Station as its name and a chevron, with no state word', () => {
     const button = renderConnButton();
 
     expect(button.querySelector('.app-toolbar__conn-state')).toBeNull();
-    expect(button.querySelector('.app-toolbar__conn-name')).toBeNull();
     expect(button.querySelector('.app-toolbar__conn-label')?.textContent).toBe(
       'Default',
     );
+    // The chip is a button that opens a menu, and says so with a chevron.
+    expect(button.querySelector('.choice-caret')).not.toBeNull();
     expect(button.classList).toContain('app-toolbar__conn--compact');
     // No 'Default'-name special-casing: identity is always named.
-    expect(button.getAttribute('aria-label')).toBe(
-      'Choose Station — Connected · Default',
-    );
-    expect(button.title).toBe('Choose Station — Connected · Default');
+    expect(button.getAttribute('aria-label')).toBe('Default, Station menu');
+    expect(button.title).toBe('Default, Station menu');
     // The dot is still the state channel that survives a device with no hover.
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connected',
@@ -409,7 +396,7 @@ describe('HeaderActions — self-describing connection surface', () => {
 
     expect(button.classList).toContain('app-toolbar__conn--compact');
     expect(button.textContent).toContain('Default');
-    expect(button.getAttribute('aria-label')).toContain('Connected');
+    expect(button.getAttribute('aria-label')).toBe('Default, Station menu');
   });
 
   test('does not put local sidecar lifetime in the active connection header', () => {
@@ -431,8 +418,8 @@ describe('HeaderActions — self-describing connection surface', () => {
   // renders NO visible label, which the test above pins on its own terms. The
   // invariant here is about the states that still show text.
   test.each([
-    ['connecting', null, 'Reconnecting'],
-    ['error', 'unreachable', 'Reconnecting'],
+    ['connecting', null, 'Reconnecting…'],
+    ['error', 'unreachable', 'Reconnecting…'],
     ['error', 'authentication-failed', 'Pair'],
     // archive#4512: an identity mismatch is a host that answered, not one
     // that stopped answering — it gets its own remedy word, not the generic
@@ -491,29 +478,26 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     pendingApprovalRecord = null;
   });
 
-  test('keeps the healthy control reachable by the name the E2E selectors key on', () => {
+  test('keeps the healthy control reachable by the name the E2E selectors key on: the Station, then Station menu', () => {
     renderHeader();
     // archive#3311 put the state and identity in the accessible name, so the
     // name is no longer the bare string. It is the NAME the E2E selectors key
-    // on (`/^Manage Stations/`, tests/connect-modal.spec.ts), not the title —
+    // on (`/Station menu$/`, tests/connect-modal.spec.ts), not the title —
     // and the healthy compact chip now keeps its saved label in visible text
     // and the name for assistive technology.
-    const button = screen.getByRole('button', {
-      name: /^(Manage Stations|Choose Station)/,
-    });
-    expect(button.title).toBe('Choose Station — Connected · Default');
+    const button = screen.getByRole('button', { name: /Station menu$/ });
+    expect(button.title).toBe('Default, Station menu');
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connected',
     );
   });
 
-  test('a still-labelled state keeps the bare archive#3297 tooltip', () => {
+  test('a state that shows its word names it in the tooltip too', () => {
     connectionStatus = 'error';
     connectionReason = 'unreachable';
     renderHeader();
     const button = document.querySelector<HTMLElement>('.app-toolbar__conn');
-    // `connectionIndicatorLabel`'s own wording for the state, unchanged.
-    expect(button?.title).toBe('Manage Stations — Reconnecting');
+    expect(button?.title).toBe('Default, Reconnecting…, Station menu');
   });
 
   test('hands the dot a distinct state, not just a different tooltip', () => {
@@ -524,13 +508,13 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'needs-credential',
     );
-    // And the accessible name names the remedy, not just the state.
+    // And the accessible name carries the visible word.
     expect(
-      screen.getByRole('button', { name: /^Pair this device again/ }),
+      screen.getByRole('button', { name: 'Default, Pair, Station menu' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: /^Pair this device again/ }).title,
-    ).toBe('Pair this device again');
+      screen.getByRole('button', { name: 'Default, Pair, Station menu' }).title,
+    ).toBe('Default, Pair, Station menu');
   });
 
   test('does not claim a credential problem for an ordinary reconnect', () => {
@@ -540,27 +524,21 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connecting',
     );
-    expect(
-      screen.queryByRole('button', { name: /^Pair this device again/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /, Pair, / })).toBeNull();
   });
 
   test('re-probes on tap for a recoverable failure, and never for a blocked credential', () => {
     connectionStatus = 'error';
     connectionReason = 'unreachable';
     renderHeader();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^(Manage Stations|Choose Station)/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Station menu$/ }));
     expect(recheck).toHaveBeenCalledTimes(1);
 
     recheck.mockClear();
     cleanup();
     connectionReason = 'authentication-failed';
     renderHeader();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Pair this device again/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /, Pair, / }));
     expect(recheck).not.toHaveBeenCalled();
   });
 });
@@ -612,7 +590,7 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Manage Stations — Awaiting approval/,
+        name: /Awaiting approval, Station menu$/,
       }),
     );
     expect(recheck).toHaveBeenCalledTimes(1);
@@ -624,12 +602,7 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     // (unresolved) authentication failure takes back over.
     pendingApprovalRecord = null;
     renderHeader();
-    // `needs-credential` renames the control to its remedy ("Pair this
-    // device again"), so it no longer starts with "Manage Stations" —
-    // `renderConnButton` would not find it.
-    const button = screen.getByRole('button', {
-      name: /^Pair this device again/,
-    });
+    const button = screen.getByRole('button', { name: /, Pair, / });
     expect(button.textContent).not.toContain('Awaiting approval');
     expect(button.className).not.toContain(
       'app-toolbar__conn--awaiting-approval',
@@ -669,7 +642,7 @@ describe('HeaderActions — an identity mismatch is distinguished from a dead ho
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Manage Stations — Needs re-pairing/,
+        name: /Needs re-pairing, Station menu$/,
       }),
     );
     expect(recheck).not.toHaveBeenCalled();
@@ -691,9 +664,7 @@ describe('HeaderActions — desktop sidecar state', () => {
     bundledStatus = { ownership: 'sidecar' };
     const button = renderConnButton();
     expect(screen.queryByTestId('desktop-sidecar-indicator')).toBeNull();
-    expect(button.getAttribute('aria-label')).toBe(
-      'Choose Station — Connected · Kontour',
-    );
+    expect(button.getAttribute('aria-label')).toBe('Kontour, Station menu');
     expect(button.title).toBe(button.getAttribute('aria-label'));
   });
 
@@ -724,9 +695,7 @@ describe('HeaderActions — a device with no Station saved', () => {
     expect(button.textContent).toContain('No Station');
     expect(button.textContent).not.toContain('Reconnecting');
     expect(button.className).toContain('app-toolbar__conn--idle');
-    expect(button.getAttribute('aria-label')).toBe(
-      'Manage Stations — No Station',
-    );
+    expect(button.getAttribute('aria-label')).toBe('No Station, Station menu');
     expect(screen.getByTestId('connection-status').dataset.state).toBe('idle');
   });
 
@@ -769,9 +738,7 @@ describe('HeaderActions — connection state precedence', () => {
     connectionStatus = 'error';
     connectionReason = 'authentication-failed';
     renderHeader();
-    const button = screen.getByRole('button', {
-      name: /^Pair this device again/,
-    });
+    const button = screen.getByRole('button', { name: /, Pair, / });
     expect(button.textContent).toContain('Pair');
     expect(button.textContent).not.toContain('No Station');
     expect(button.className).toContain('app-toolbar__conn--needs-credential');
@@ -787,9 +754,8 @@ describe('HeaderActions — connection state precedence', () => {
   test('connected outranks idle, and names the connection it reached', () => {
     connectionStatus = 'connected';
     const button = renderConnButton();
-    expect(button.getAttribute('aria-label')).toContain('Connected');
-    expect(button.getAttribute('aria-label')).toContain(
-      'Station on this device',
+    expect(button.getAttribute('aria-label')).toBe(
+      'Station on this device, Station menu',
     );
     expect(button.className).toContain('app-toolbar__conn--connected');
   });
@@ -801,11 +767,9 @@ describe('HeaderActions — connection state precedence', () => {
     // qualify a Station the sentence beside them says does not exist.
     expect(button.textContent).not.toContain('Station on this device');
     expect(screen.queryByTestId('desktop-sidecar-indicator')).toBeNull();
-    expect(button.getAttribute('aria-label')).toBe(
-      'Manage Stations — No Station',
-    );
+    expect(button.getAttribute('aria-label')).toBe('No Station, Station menu');
     // Not connectionIndicatorLabel('idle') ("Not running"), which describes a
     // supervised local server that was stopped, not a device with no Station.
-    expect(button.title).toBe('Manage Stations — No Station');
+    expect(button.title).toBe('No Station, Station menu');
   });
 });

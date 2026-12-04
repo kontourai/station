@@ -108,6 +108,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
       onCloseOverflow={vi.fn()}
       onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
+      onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={vi.fn()}
@@ -128,6 +129,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
         onCloseOverflow={vi.fn()}
         onHelpPrompt={vi.fn()}
         onOpenConnections={vi.fn()}
+        onOpenStation={() => {}}
         onOpenProfile={vi.fn()}
         onOpenHelp={vi.fn()}
         onOpenNotifications={vi.fn()}

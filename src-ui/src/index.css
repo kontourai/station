@@ -6257,10 +6257,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex-wrap: nowrap;
   }
 
-  /* Phone connection chrome is a touchable status dot, with the Station's
-     short name beside it when healthy. Its full accessible name and
-     long-press hint are owned by HeaderActions; control-surfaces.css sizes it. */
-  .app-toolbar__conn-name,
+  /* Phone connection chrome is a touchable status dot and chevron. Its full
+     accessible name and long-press hint are owned by HeaderActions;
+     control-surfaces.css sizes it. */
   .app-toolbar__conn-state {
     display: none;
   }

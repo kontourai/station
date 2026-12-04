@@ -63,6 +63,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     helpPrompts,
     openConnectionModal,
     openProfile,
+    openStation,
     showHelp,
     showNotifications,
     showOverflow,
@@ -241,6 +242,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         onCloseOverflow={closeOverflow}
         onHelpPrompt={handleHelpPrompt}
         onOpenConnections={openConnectionModal}
+        onOpenStation={openStation}
         onOpenProfile={openProfile}
         onOpenHelp={openHelp}
         onOpenNotifications={openNotifications}

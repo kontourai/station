@@ -125,6 +125,7 @@ function Header() {
       onCloseOverflow={vi.fn()}
       onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
+      onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={() => setShowNotifications(true)}

@@ -314,15 +314,6 @@
   line-height: 1;
 }
 
-.app-toolbar__conn-name {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-
 /* A held status dot must reach the name hint rather than WebKit's
    text-selection callout. Keep scrolling and pinch zoom available. */
 .app-toolbar__conn {
@@ -330,6 +321,9 @@
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
+  /* Bordered, so the chip reads as the button that opens the Station menu. */
+  border-color: var(--k-line);
+  color: var(--k-text);
 }
 
 .app-toolbar__conn-tooltip.tooltip {
@@ -351,55 +345,15 @@
   font-weight: 600;
 }
 
-/* On desktop a state that needs action shows its state/remedy text and the
-   identity instead of the compact name; the phone block below shows the name
-   in every state. */
-.app-toolbar__conn:not(.app-toolbar__conn--compact) .app-toolbar__conn-label {
-  display: none;
-}
-
-/* archive#3311: the connection surface is self-describing — the state is
-   visible text beside the dot, with the identity after it.
-   station#4474: `connStateLabel` (HeaderActions.tsx) is one of five strings
-   of different lengths ("Connected", "Reconnecting", "Can't connect",
-   "No Station", "Pair") depending on connection state, and this had no
-   reserved width — so every OTHER control in `.app-toolbar__actions`
-   (notifications, profile, help, overflow, settings) shifted horizontally
-   each time the connection flipped state, on every page, since this chip is
-   mounted app-wide. `.app-toolbar__conn-name` (the identity) is not a second
-   variable, because index.css hides it entirely under the mobile
-   breakpoint — this label is the one thing that has to hold still.
-   station#4512 added two longer labels ("Awaiting approval", "Needs
-   re-pairing" — the chip now distinguishes a pending access request and an
-   identity mismatch from a genuinely unreachable host instead of collapsing
-   both into "Can't connect"), and re-measured all seven strings the same
-   way: a headless Chromium page with the real self-hosted DM Sans face at
-   this font-size/weight, `getBoundingClientRect().width`. "Awaiting
-   approval" is now the widest at ~102px (up from "Can't connect"'s ~81px);
-   `min-width` is that measurement plus the same proportional headroom the
-   original 92px used (~1.135x) — these labels are English-only (the i18n
-   catalog covers only route-shell copy), so cross-locale width is not a
-   live concern, and the headroom is just an
-   unmeasured margin against ordinary engine-to-engine font-metric variance
-   (WKWebView, WebView2, WebKitGTK), not a verified number for any of them.
-   `text-align: center` keeps a shorter label centered in the reserved slot
-   rather than flush left against empty trailing space.
-   #4692: the measurement was at a 12px `--text-base`, and a label's width
-   scales with its font size, so the reservation is written in `em`: exactly
-   116px at Compact's 12px and ~125.7px at Comfortable's 13px, keeping the
-   same headroom for "Awaiting approval" in both densities. */
+/* The chip is the Station menu's button: dot, name, a state word only while
+   the Station is not connected, then a chevron. The state word is muted by
+   default; a state that needs the reader's action is warning ink, and a
+   Station that cannot be reached is danger ink. The chip's width follows its
+   state, as the agreed render draws it. */
 .app-toolbar__conn-state {
-  min-width: calc(116em / 12);
   font-size: var(--text-base);
   font-weight: 500;
-  /* #1536 C3: END, not centre. The reserved width above exists so a state
-     flip cannot shift the controls after it — but centring the label inside
-     that reservation left ~23px of empty box between "Connected" and the
-     "· Default" that follows, so the separator read as leading the identity
-     with nothing on its left. Aligning to the end keeps the reservation and
-     puts its slack between the status dot and the label, where it separates a
-     glyph from its text rather than splitting one sentence in two. */
-  text-align: end;
+  color: var(--k-text-muted);
   white-space: nowrap;
 }
 
@@ -407,27 +361,21 @@
   color: var(--warning-text);
 }
 
-/* #1536 F / #2406: the steady state stays compact, with a visible Station
-   label so the status dot is an understood control. */
-.app-toolbar__conn--compact {
-  /* #1552 D1: the same 32px as its three siblings. It was 44px on every pointer,
-     which made the smallest-content control the LARGEST box in the row — the one
-     inconsistency a reader notices first. The 44px floor still applies where it
-     is a WCAG 2.5.5 obligation: the mobile block below sizes every
-     `.app-toolbar__icon-btn`, this one included, and it is what that floor is
-     for. */
+.app-toolbar__conn-state--danger {
+  color: var(--error-text);
+}
+
+/* The chip's own rhythm: dot, name, state word, chevron. #1552 D1: the same
+   32px as its three siblings; the mobile block below lifts every
+   `.app-toolbar__icon-btn`, this one included, to the 44px touch floor. */
+.app-toolbar__conn {
   gap: var(--space-2);
   justify-content: center;
 }
 
-/* Presentational "State · Name" separators; kept out of the text
-   content so the accessible name and tests read clean strings.
-   #1536 C3: each is attached to the part BEFORE it and printed only when a
-   part actually FOLLOWS, so the dot can never appear with nothing on its
-   left. `:has()` cannot see `display: none`, so every breakpoint that hides a
-   following part suppresses these too — see the mobile block below. */
-.app-toolbar__conn-state:has(+ .app-toolbar__conn-name)::after {
-  content: " · ";
+.app-toolbar__conn .choice-caret {
+  flex: 0 0 auto;
+  color: var(--k-text-muted);
 }
 
 /* Inside a `.menu-row__glyph` the chip takes the family's 16px slot rather than
@@ -1187,11 +1135,6 @@
   .system-event__action.system-event__action,
   .system-event__troubleshoot.system-event__troubleshoot,
   .interrupted-turn-continue .button.button {
-    min-height: 44px;
-  }
-  /* Qualified to outrank the base rule, which comes later in this file. */
-  .station-switcher__item .station-switcher__remove {
-    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -1965,15 +1908,6 @@
     opacity: 1;
     pointer-events: auto;
   }
-  /* The Station switcher's forget control appears with its row; without
-     hover it stays visible, since there is nothing to reveal it. */
-  .station-switcher__remove:not(.station-switcher__remove--armed) {
-    opacity: 0;
-  }
-  .station-switcher__item:hover .station-switcher__remove,
-  .station-switcher__item:focus-within .station-switcher__remove {
-    opacity: 1;
-  }
 }
 .message-details__actions :is(.message__trace, .message__rating) {
   position: static;
@@ -2044,81 +1978,68 @@
   max-height: min(52vh, calc(100dvh - 180px));
   overflow-y: auto;
 }
-.station-switcher__item {
-  position: relative;
+/* The Station in use: its name beside its dot, and one muted line under it. */
+.station-switcher__header {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-3) var(--k-space-3);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  margin-bottom: var(--k-space-2);
+}
+.station-switcher__current {
   display: flex;
   align-items: center;
+  gap: var(--k-space-2);
+  min-width: 0;
+  font-weight: 600;
+}
+.station-switcher__state {
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+/* "Switch to" and how many Stations this browser saved. */
+.station-switcher__scope {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-3);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
 }
 .station-switcher__row {
   min-height: 44px;
 }
-.station-switcher__identity {
-  display: grid;
+.station-switcher__name {
   flex: 1;
   min-width: 0;
-}
-.station-switcher__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The check mark says which is current; the shared accent text on the
-   selected fill is under contrast in the light theme. */
-.station-switcher__row[aria-checked="true"] .station-switcher__name {
-  color: var(--k-text);
+.station-switcher__current > .station-switcher__name {
+  flex: 0 1 auto;
 }
-.station-switcher__status {
+/* The one state word a row ends with. */
+.station-switcher__word {
+  flex: 0 0 auto;
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
 }
-/* Over the row's trailing edge, so the row keeps its full hit area. */
-.station-switcher__remove {
-  position: absolute;
-  right: var(--k-space-1);
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0 var(--k-space-2);
-  border: 0;
-  border-radius: var(--k-radius-sm);
-  background: transparent;
+.station-switcher__word--muted {
+  color: var(--k-text-faint);
+}
+/* What the filter hid, and the way to all of it. */
+.station-switcher__more {
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  font-size: var(--k-text-sm);
   color: var(--k-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.station-switcher__remove:hover {
-  background: color-mix(in srgb, var(--k-text) 5%, var(--k-bg));
-  color: var(--status-error);
-}
-.station-switcher__remove--armed,
-.station-switcher__remove--armed:hover {
-  background: var(--error-fill);
-  color: var(--station-danger-contrast);
-}
-.station-switcher__item:has(.station-switcher__remove) .station-switcher__row {
-  padding-right: 44px;
-}
-.station-switcher__bulk--armed,
-.station-switcher__bulk--armed:hover,
-.station-switcher__bulk--armed:focus-visible {
-  background: var(--error-fill);
-  color: var(--station-danger-contrast);
 }
 .station-switcher__footer {
-  display: flex;
-  /* A phone's "Connect another device" is longer than "Pair phone": a row
-     wraps whole rather than breaking a label over three lines. */
-  flex-wrap: wrap;
+  display: grid;
   margin-top: var(--k-space-2);
-}
-.station-switcher__footer > .menu-row {
-  /* Basis from the label, not `.menu-row`'s full width, so the three share
-     one row whenever their labels fit. */
-  flex: 1 0 max-content;
-  width: auto;
-  justify-content: center;
-  padding: 0 var(--k-space-2);
-  color: var(--k-text-muted);
-  white-space: nowrap;
+  padding-top: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
 }
 
 /* Compact actions keep their names reachable by hover, focus and touch hold. */
@@ -2303,10 +2224,9 @@
        `.chat-dock__mobile-conn`). */
     padding: 4px 6px;
   }
-  /* Keep the Station name visible in every state, capped so long names
-     truncate before the row grows. Holding the chip reveals its full name. */
-  .app-toolbar__conn,
-  .app-toolbar__conn.app-toolbar__conn--compact {
+  /* A phone's chip is the dot and the chevron: the name and the state are in
+     its accessible name, and holding the chip reveals the name. */
+  .app-toolbar__conn {
     box-sizing: border-box;
     width: auto;
     min-width: 44px;
@@ -2314,12 +2234,8 @@
     justify-content: center;
     padding-inline: var(--k-space-2);
   }
-  .app-toolbar__conn .app-toolbar__conn-label,
-  .app-toolbar__conn:not(.app-toolbar__conn--compact) .app-toolbar__conn-label {
-    display: inline-block;
-    min-width: 0;
-    max-width: min(28vw, 120px);
-    text-align: start;
+  .app-toolbar__conn .app-toolbar__conn-label {
+    display: none;
   }
   /* The notice mark overlays the dot instead of taking inline width, so a
      Station with notices keeps the same chip width as one without. */
@@ -2334,7 +2250,6 @@
     line-height: 1;
     pointer-events: none;
   }
-  .app-toolbar__conn-name,
   .app-toolbar__conn-state {
     display: none;
   }

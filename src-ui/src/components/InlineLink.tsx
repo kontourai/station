@@ -10,12 +10,15 @@ export function InlineLink({
   to,
   className,
   label,
+  onNavigate,
   children,
 }: {
   to: string;
   className?: string;
   /** An accessible name that begins with the visible words. */
   label?: string;
+  /** Runs just before the page changes in place, such as closing a menu. */
+  onNavigate?: () => void;
   children: ReactNode;
 }) {
   const { navigate } = useNavigation();
@@ -23,6 +26,7 @@ export function InlineLink({
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
+    onNavigate?.();
     navigate(to);
   };
   return (
