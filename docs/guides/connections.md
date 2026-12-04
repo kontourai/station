@@ -1165,6 +1165,7 @@ succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it. Its
 **Default model** is saved with **Save**, together with a new name or the
 on/off switch when those change too, and reads back on the page afterwards.
+An engine whose ID is `acp` may still hold a default model that an earlier version saved under the global ACP setting. The first saved change, a rename included, moves that model to the engine's own settings and removes it from the global one, which keeps its on/off switch and every other field. Nothing is left behind, so a model you clear stays cleared, even after a config write that sends the settings back unchanged, and an engine added later under the same ID starts with none.
 **Save** is off until the page has read the engine itself, because that read says where the save goes.
 If Station still refuses a save because the engine saves another way, nothing is sent again: the page says so and offers **Reload**, which only reads the engine again, and you save once more from there.
 In the Add catalogue, an app that still needs setup offers **Add and set up**:

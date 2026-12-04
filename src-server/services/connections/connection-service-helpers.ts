@@ -297,8 +297,10 @@ export function acpConnectionSettingsId(connectionId: string): string {
  * under the global ACP adapter's own entry, the only key it had. It belongs to
  * the individual connection (the global entry keeps no overrides), so it is
  * read as that connection's model until the connection has its own settings
- * key: from then on the connection's key answers alone, and a model the person
- * cleared is never read back from here. `undefined` for every other id.
+ * key. The first save through the connection's route that changes anything
+ * moves it: it is written to the own key and removed from here, so no copy
+ * remains that a later config write or a new connection with the same id could
+ * bring back. `undefined` for every other id.
  */
 export function legacyAcpConnectionDefaultModel(
   agentConnections: AppConfig['agentConnections'],

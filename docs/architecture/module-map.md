@@ -3103,8 +3103,11 @@ fails, the route takes its own settings keys back, so a failed save leaves no
 model committed. A model-only save never touches `acp.json`, and a record save
 normalizes only the fields it sent. A model an earlier version saved for a
 connection called `acp` under the global entry is read as that connection's
-model until it has its own key, moves to it on the first save that changes
-anything (a rename included), and is not read back once cleared.
+model until it has its own key, and moves to it on the first save that changes
+anything (a rename included): that locked write also removes it from the global
+entry, which keeps its switch and other fields, and leaves no empty placeholder
+key, so nothing can bring a cleared model back. A failed record write restores
+both model fields and keeps a peer's commit to other keys.
 The inspector projects the default model back on the connection. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned

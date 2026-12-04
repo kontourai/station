@@ -585,6 +585,8 @@ async function saveACPConnectionSettings(
         hadEntry: boolean;
         config: Record<string, unknown>;
         touched: string[];
+        /** The global entry's model this write consumed, as it was. */
+        consumedGlobalModel?: { value: unknown };
       }
     | undefined;
   await loader.mutateAppConfig((current) => {
@@ -593,8 +595,7 @@ async function saveACPConnectionSettings(
     const entry = settings[settingsId] ?? {};
     const merged: Record<string, unknown> = { ...(entry.config ?? {}) };
     // A model an earlier writer kept for this connection under the global
-    // adapter's entry moves to the connection's own key with this save, so
-    // that a model the person clears here is not read back from there.
+    // adapter's entry moves to the connection's own key with this save.
     const legacyModel = legacyAcpConnectionDefaultModel(settings, id);
     if (legacyModel !== undefined) merged.defaultModel = legacyModel;
     // A key this request named and the sanitizer dropped (an emptied default
@@ -603,10 +604,19 @@ async function saveACPConnectionSettings(
       if (key in sanitized) merged[key] = sanitized[key];
       else delete merged[key];
     }
-    if (
-      legacyModel === undefined &&
-      isDeepStrictEqual(merged, entry.config ?? {})
-    ) {
+    // The global adapter's entry never keeps a connection's model once this
+    // write ran: it moved above or an own edit superseded it, so it is
+    // consumed, and nothing is left behind to hide it. The entry's switch and
+    // every other field stay.
+    const globalEntry = settingsId !== id ? settings[id] : undefined;
+    const globalConfig = globalEntry?.config as
+      | Record<string, unknown>
+      | undefined;
+    const globalHeldModel =
+      globalConfig !== undefined &&
+      'defaultModel' in globalConfig &&
+      (legacyModel !== undefined || 'defaultModel' in config);
+    if (!globalHeldModel && isDeepStrictEqual(merged, entry.config ?? {})) {
       return {};
     }
     before = {
@@ -618,28 +628,28 @@ async function saveACPConnectionSettings(
           ...(legacyModel !== undefined ? ['defaultModel'] : []),
         ]),
       ],
+      ...(globalHeldModel
+        ? { consumedGlobalModel: { value: globalConfig.defaultModel } }
+        : {}),
     };
-    // A key left holding nothing is removed, not kept as an empty shell: unless
-    // the global adapter's entry still holds an older model for this
-    // connection, which only an own key keeps from being read back.
-    const globalModel = settings[id]?.config?.defaultModel;
+    const { [settingsId]: _own, ...others } = settings;
+    const next: typeof settings = { ...others };
+    // A key left holding nothing is removed, not kept as an empty shell.
     const holdsNothing =
       Object.keys(merged).length === 0 &&
       Object.keys(entry).every((key) => key === 'config');
-    const hidesGlobalModel =
-      settingsId !== id &&
-      typeof globalModel === 'string' &&
-      globalModel.trim() !== '';
-    if (holdsNothing && !hidesGlobalModel) {
-      const { [settingsId]: _emptied, ...others } = settings;
-      return { agentConnections: others };
+    if (!holdsNothing) next[settingsId] = { ...entry, config: merged };
+    if (globalHeldModel && globalEntry) {
+      const { defaultModel: _consumed, ...otherConfig } = globalConfig;
+      const { config: _config, ...otherFields } = globalEntry;
+      const kept =
+        Object.keys(otherConfig).length > 0
+          ? { ...otherFields, config: otherConfig }
+          : otherFields;
+      if (Object.keys(kept).length > 0) next[id] = kept;
+      else delete next[id];
     }
-    return {
-      agentConnections: {
-        ...settings,
-        [settingsId]: { ...entry, config: merged },
-      },
-    };
+    return { agentConnections: next };
   });
   const written = before;
   return async () => {
@@ -653,12 +663,29 @@ async function saveACPConnectionSettings(
         else delete restored[key];
       }
       const { [settingsId]: _removed, ...others } = settings;
-      return {
-        agentConnections:
-          !written.hadEntry && Object.keys(restored).length === 0
-            ? others
-            : { ...settings, [settingsId]: { ...entry, config: restored } },
-      };
+      const next: typeof settings =
+        !written.hadEntry && Object.keys(restored).length === 0
+          ? { ...others }
+          : { ...settings, [settingsId]: { ...entry, config: restored } };
+      // The model this write took from the global entry goes back, unless a
+      // peer has written one there since.
+      if (written.consumedGlobalModel) {
+        const globalEntry = next[id] ?? {};
+        const globalConfig = (globalEntry.config ?? {}) as Record<
+          string,
+          unknown
+        >;
+        if (!('defaultModel' in globalConfig)) {
+          next[id] = {
+            ...globalEntry,
+            config: {
+              ...globalConfig,
+              defaultModel: written.consumedGlobalModel.value,
+            },
+          };
+        }
+      }
+      return { agentConnections: next };
     });
   };
 }

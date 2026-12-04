@@ -3682,8 +3682,16 @@ saving a connection can never turn every ACP engine off. A default model an
 earlier version saved for a connection called `acp` under the global entry is
 still read as that connection's model until the connection has its own key. The
 first save through this route that changes anything, including a rename alone,
-moves the model to the new key; a model the person then clears is not read back
-from the old entry.
+moves the model: it is written to the new key and removed from the global
+entry's `config.defaultModel` in the same locked write, so no copy remains. The
+global entry keeps its `enabled` switch and every other field. A save that sets
+a default model removes a leftover one there the same way. No empty placeholder
+entry is kept for the connection: a key left with no settings is removed, so a
+cleared model stays cleared, including after a `PUT /api/config/app` that sends
+the settings map back as it was read, and a connection added later under the
+same ID starts with none. If the `acp.json` write then fails, both the new key
+and the global model go back as they were, and a peer's commit to any other key
+stands.
 
 What the ACP route does beyond the settings depends on what the request changes:
 
