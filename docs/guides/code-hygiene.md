@@ -213,12 +213,17 @@ state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 sizes; `lint:component-style` reads those components through renamed imports,
 namespace imports (of a module that owns a `Button`, or the kit for badges)
 and one-hop aliases (`const Action = Button`, `const Action = UI . Button`).
-An alias resolves in the scope it is written in: the nearest enclosing
-declaration of a name wins, so an alias in one function never reaches a
-same-named parameter or variable in another, and an inner declaration hides an
-outer alias. Namespace and member names are read from the syntax tree, so
-spacing and line breaks around the dot do not matter. A name the file does not
-declare is matched by its own spelling. The operands that can supply a prop's
+An alias resolves in the scope it is written in. The nearest enclosing block,
+function or file that declares the name wins, so an alias in one function never
+reaches a same-named parameter or variable in another, and an inner `const`,
+`let`, import or parameter hides an outer alias. The resolver treats `var` as
+block-scoped, so a `var` declared inside a nested block does not hide an outer
+alias for code after that block. Station's TSX declares no `var`. Namespace and
+member names are read from the syntax tree, so spacing and line breaks around
+the dot do not matter. A name that is not a named or namespace import or a
+one-hop alias is matched by its own spelling. That covers an undeclared name, a
+default import, a parameter, a destructured binding, and a local function or
+class, so a parameter named `Button` is read as a Button. The operands that can supply a prop's
 value are both conditional branches, both sides of `||` and `??`, and the right
 side of `&&` and of a comma expression; the condition of a conditional, a
 comparison and the left side of `&&` never become the value, so an alias does
