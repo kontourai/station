@@ -581,8 +581,8 @@ outputs are **NOT_VERIFIED** by the deterministic fixture suite.
 
 ### Delivery API route audit
 
-The mounted route owners are `runtime-routes.ts:3219` (`/agents`), `:3251`
-(`/api/skills`) and `:3912` (`/integrations`). Setup requires an operator
+The mounted route owners are `runtime-routes.ts:4911` (`/agents`), `:4943`
+(`/api/skills`) and `:5922` (`/integrations`, the tool routes). Setup requires an operator
 credential with authority to author command-backed integrations; the integration
 management middleware and command-choice gate are not bypassed by a probe.
 `validate()` parses JSON and applies the named schema
