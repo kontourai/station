@@ -311,6 +311,10 @@ export function legacyAcpConnectionDefaultModel(
   if (settingsId === connectionId || settingsId in (agentConnections ?? {})) {
     return undefined;
   }
+  // Rollback and roll-forward support covers released builds only. An empty
+  // own-key marker (`{ config: {} }`) beside a global model came only from
+  // unreleased intermediate builds of this change, whose homes are not
+  // supported.
   const value = agentConnections?.[connectionId]?.config?.defaultModel;
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
