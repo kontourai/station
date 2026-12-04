@@ -39,6 +39,43 @@ const call = (page: Page, name: string, arg?: unknown) =>
 const scrollToBottom = (page: Page) =>
   page.getByRole('button', { name: 'Scroll to bottom' });
 
+const isPhone = (viewport: { width: number }) => viewport.width === PHONE.width;
+
+/**
+ * 1 while the reader is away from the end (held on a row or scrolled up), 0
+ * once they are back. On a pointer device that is the Scroll to bottom button.
+ * On touch the button waits until the latest user message is below the visible
+ * transcript (docs/design/chat-composer.md, "Chat controls and attention"), and
+ * a row held at the end leaves that message in view, so the count of buttons
+ * cannot say it: the list's own report of where the reader is does.
+ */
+const awayFromEnd = (page: Page, viewport: { width: number }) =>
+  isPhone(viewport)
+    ? page.evaluate(() =>
+        (window as unknown as { __readerPlace?: { away: boolean } })
+          .__readerPlace?.away
+          ? 1
+          : 0,
+      )
+    : scrollToBottom(page).count();
+
+/**
+ * The reader back at the end by their own input: the button where there is
+ * one, a wheel on the transcript where touch holds it back.
+ */
+async function backToEnd(page: Page, viewport: { width: number }) {
+  if (!isPhone(viewport)) {
+    await scrollToBottom(page).click();
+    return;
+  }
+  // A transcript still growing under the wheel needs the reader's next wheel.
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    await wheelOver(page, 100_000);
+    await frames(page);
+    if ((await distanceFromEnd(page)) <= 1) break;
+  }
+}
+
 /** The newest answer keeps streaming, a few words every 40ms. */
 function startStream(page: Page) {
   return page.evaluate(() => {
@@ -201,9 +238,9 @@ for (const [name, viewport] of [
         await frames(page);
         await page.waitForTimeout(300);
         expect(await rowTop(page), 'a new answer').toBeCloseTo(before, 0);
-        await expect.poll(() => scrollToBottom(page).count()).toBe(1);
+        await expect.poll(() => awayFromEnd(page, viewport)).toBe(1);
         // Back at the end, the tail is followed again.
-        await scrollToBottom(page).click();
+        await backToEnd(page, viewport);
         await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
       } finally {
@@ -229,9 +266,9 @@ for (const [name, viewport] of [
         opened,
         0,
       );
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       // Back at the end, the stream is followed again.
-      await scrollToBottom(page).click();
+      await backToEnd(page, viewport);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
       await page.waitForTimeout(500);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
@@ -251,7 +288,7 @@ for (const [name, viewport] of [
       expect(await distanceFromEnd(page)).toBeGreaterThan(100);
       await call(page, '__sendUser', 'My own new question');
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       // Their answer streams in and is followed.
       await call(page, '__answer', 'The answer to my question.');
       for (let i = 0; i < 10; i += 1)
@@ -273,7 +310,7 @@ for (const [name, viewport] of [
       await call(page, '__setRequest', 'approval');
       await frames(page);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       const card = page.locator('.pending-approvals').last();
       await card.waitFor();
       const log = (await page
@@ -341,7 +378,7 @@ for (const [name, viewport] of [
       // The end is in view again, nothing says otherwise, and the next
       // tokens are followed.
       expect(await distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      expect(await scrollToBottom(page).count()).toBe(0);
+      expect(await awayFromEnd(page, viewport)).toBe(0);
       for (let i = 0; i < 10; i += 1)
         await call(page, '__streamTail', ' and more words after closing');
       await frames(page);
@@ -365,7 +402,7 @@ for (const [name, viewport] of [
       await frames(page);
       const closed = await rowTop(page);
       // Not at the end: they are scrolled up like any reader, and told so.
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       await call(page, '__streamTail', ' more words below');
       await frames(page);
       expect(await rowTop(page)).toBeCloseTo(closed, 0);
@@ -388,7 +425,7 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await rowTop(page), 'not moved').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -407,7 +444,7 @@ for (const [name, viewport] of [
       // followed, as for any holding reader.
       await call(page, '__sendUser', 'My own new question');
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -433,7 +470,7 @@ for (const [name, viewport] of [
       await frames(page);
       await call(page, '__deliver', 'Also check the release notes.');
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -451,12 +488,12 @@ for (const [name, viewport] of [
       await page.waitForTimeout(400);
       await frames(page);
       expect(await rowTop(page), 'queueing alone').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       await call(page, '__setLive', false);
       await frames(page);
       await call(page, '__deliver', 'Also check the release notes.');
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -495,7 +532,7 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await rowTop(page), 'still held').toBeCloseTo(held, 0);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(1);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -522,7 +559,7 @@ for (const [name, viewport] of [
       await page.waitForTimeout(400);
       await frames(page);
       expect(await rowTop(page), 'not moved').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -618,7 +655,7 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await distanceFromEnd(page), 'not moved').toBeGreaterThan(100);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -634,7 +671,7 @@ for (const [name, viewport] of [
       await call(page, '__switchSession');
       await frames(page);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       for (let i = 0; i < 10; i += 1)
         await call(page, '__streamTail', ' words in the other chat');
       await frames(page);
@@ -688,7 +725,7 @@ for (const [name, viewport] of [
       await call(page, '__redrawLast');
       await frames(page);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(0);
+      await expect.poll(() => awayFromEnd(page, viewport)).toBe(0);
       await call(page, '__answer', 'The next answer arrives.');
       for (let i = 0; i < 10; i += 1)
         await call(page, '__streamTail', ' and more words of it');
@@ -931,6 +968,33 @@ test('(desktop) a row opened in a transcript that still fits shows no Scroll to 
     // The opened row still fits: there is nothing below to scroll to.
     expect(await distanceFromEnd(page)).toBeLessThanOrEqual(1);
     expect(await scrollToBottom(page).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('(phone) a held row shows Scroll to bottom only once the latest message is below the transcript', async () => {
+  const { browser, page, errors } = await tailFixture(PHONE, 30);
+  try {
+    await settledAtTail(page);
+    await openAndGrow(page);
+    // Held, away from the end, and the reader's latest message is in view or
+    // above it: touch leaves the button out.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __readerPlace?: { away: boolean } })
+              .__readerPlace?.away,
+        ),
+      )
+      .toBe(true);
+    expect(await scrollToBottom(page).count()).toBe(0);
+    // Wheeled far up, that message is below the transcript: now it shows.
+    await wheelOver(page, -3000);
+    await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(2_000);
+    await expect.poll(() => scrollToBottom(page).count()).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
