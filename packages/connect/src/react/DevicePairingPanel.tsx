@@ -615,6 +615,7 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: offer.challenge,
         requestId: request.requestId,
+        deviceName: request.deviceName,
         expiresAt: offer.expiresAt,
         expectedEnvironmentId: offer.environmentId,
         browserSession: canUseBrowserSession(offer.endpoint),
@@ -667,6 +668,7 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: manualCode.trim().toUpperCase(),
         requestId: request.requestId,
+        deviceName: request.deviceName,
         expiresAt: Date.now() + 5 * 60_000,
         browserSession: canUseBrowserSession(endpoint),
         requestKind: 'code',
@@ -789,6 +791,8 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: request.proof,
         requestId: request.requestId,
+        // A Station that predates the field omits it; the form value stands.
+        ...(request.deviceName ? { deviceName: request.deviceName } : {}),
         expiresAt: request.expiresAt,
         expectedEnvironmentId: request.environmentId,
         // A served-from-Station request keeps its same-origin browser session;
@@ -884,6 +888,9 @@ export function JoinDevicePairingPanel({
     const pendingLabel = directLabel || pending.targetConnectionLabel;
     const target = pendingLabel || 'this Station';
     const approveCommand = `${pending.operatorCli ?? 'station'} environment access approve ${pending.requestId}`;
+    // The name the approver sees: the Station's accepted one, which differs
+    // from the form value when that name was taken.
+    const approvalName = pending.deviceName || deviceName;
     return (
       <div className="pairing-wait">
         <strong className="pairing-wait__status" role="status">
@@ -912,13 +919,13 @@ export function JoinDevicePairingPanel({
         <p className="pairing-wait__instruction">
           {accountBoundDeviceRequest ? (
             <>
-              The Station owner can approve <strong>“{deviceName}”</strong> in
+              The Station owner can approve <strong>“{approvalName}”</strong> in
               Notifications. Your shared work opens after approval.
             </>
           ) : (
             <>
               On <strong>{target}</strong>, approve{' '}
-              <strong>“{deviceName}”</strong> to connect{' '}
+              <strong>“{approvalName}”</strong> to connect{' '}
               {hostAppName ? 'this device' : 'this browser'}.
             </>
           )}

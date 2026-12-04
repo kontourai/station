@@ -2605,6 +2605,26 @@ describe('DevicePairingService', () => {
     ]);
   });
 
+  test('an access request answers with the name it was accepted under when the asked name is taken', () => {
+    const { service } = harness();
+    const requestAccess = () =>
+      service.requestAccess({
+        requesterPosition: 'off-box',
+        endpoint: 'https://station.example.test',
+        deviceName: 'Station local UI',
+      });
+
+    const first = requestAccess();
+    const second = requestAccess();
+
+    expect(first.deviceName).toBe('Station local UI');
+    expect(second.deviceName).toBe('Station local UI (2)');
+    expect(
+      service.listRequests().find((item) => item.requestId === second.requestId)
+        ?.deviceName,
+    ).toBe(second.deviceName);
+  });
+
   test('denies a pending request and makes that decision final for exchange', () => {
     const { service } = harness();
     const access = service.requestAccess({

@@ -8545,9 +8545,11 @@ A Station that predates the field omits it: read that as `false`.
 Every response, list and approval that names a device gives its name exactly as
 the Station stores it. A browser an earlier release paired through a sign-in
 link may still be stored as `Station local UI` or `Station local UI (n)`; it
-is listed under that name, and the CLI and SDK select it by that same name,
-until someone renames it. Nothing is rewritten when the Station starts, so an
-earlier release reads the same registry as before. A new browser is named at
+is listed under that name until someone renames it. The SDK's list query
+returns the stored `name`, and exact-name selection is a CLI feature: the CLI
+selects the device by that same name. Starting the Station keeps every stored
+name unchanged. It can still clean obsolete fields out of the registry, so the
+file may be rewritten at startup without any name changing. A new browser is named at
 issuance from its system and browser (for example `Windows · Chrome`), and any
 name a person types is accepted or refused by the rules above alone.
 
@@ -8724,7 +8726,10 @@ orchestration:operate terminal:operate` (Standard), plus optionally
 `invalid_request`. Omitted, the request still receives the historical default
 grant, `access:manage` included. Its 202 response carries `operatorCli`, the
 operator CLI command on this host (`npx @kontourai/station-cli@nightly` on a
-nightly build, otherwise `npx @kontourai/station-cli@latest`).
+nightly build, otherwise `npx @kontourai/station-cli@latest`), and `deviceName`,
+the name the request was accepted under. That differs from the requested name
+when it was taken (`Browser (2)`), and it is the name the approver sees. A
+Station that predates the field omits it.
 
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only

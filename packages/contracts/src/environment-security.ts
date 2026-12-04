@@ -942,6 +942,12 @@ export interface DevicePairingAccessRequestResponse {
   proof: string;
   requestId: string;
   expiresAt: number;
+  /**
+   * The name the Station accepted the request under, which differs from the
+   * requested one when that was taken (`Browser (2)`). Absent from a Station
+   * that predates it; a client then shows the name it asked for.
+   */
+  deviceName?: string;
   accountCandidate?: DeviceAccountBindingCandidate;
   requireAccountBinding?: true;
   /**

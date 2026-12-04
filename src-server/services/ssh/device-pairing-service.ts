@@ -1617,6 +1617,7 @@ export class DevicePairingService {
         proof: offer.challenge,
         requestId: request.requestId,
         expiresAt: offer.expiresAt,
+        deviceName: request.deviceName,
         ...(request.accountCandidate
           ? { accountCandidate: structuredClone(request.accountCandidate) }
           : {}),
@@ -4247,7 +4248,10 @@ export class DevicePairingService {
       // unrelated write.
       rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
       // The same for a built pre-release revision's `nameSettled` marker,
-      // which an earlier release's validator refuses.
+      // which an earlier release's validator refuses. Rollback is supported
+      // to released builds only: an intermediate build of this work was never
+      // released, and is not a supported rollback target, so the cleanup does
+      // not try to keep that build's marker protection.
       rawDevices.some((device) => Object.hasOwn(device, 'nameSettled'));
     return registry;
   }
