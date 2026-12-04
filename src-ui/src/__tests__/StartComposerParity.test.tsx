@@ -11,7 +11,12 @@
  * - the project chip rebinds the dock, so both surfaces open on it.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { STTProvider, STTState } from '@kontourai/station-sdk';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -58,9 +63,10 @@ function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return renderView(
+  const view = renderView(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 vi.mock('../contexts/AccountPreferencesContext', () => ({
@@ -87,6 +93,7 @@ const state = vi.hoisted(() => ({
   /** The chat the dock shows (`?chat=`), or null for an empty dock. */
   activeChat: null as string | null,
   agents: [] as unknown[],
+  stt: null as STTProvider | null,
   projects: [] as unknown[],
   projectsLoading: false,
   projectsError: false,
@@ -134,13 +141,13 @@ vi.mock('@kontourai/station-sdk', () => ({
     isSuccess: true,
     isError: false,
   }),
-  useAgentsQuery: () => ({
-    data: state.agents,
-    isFetching: false,
-    error: null,
-    dataUpdatedAt: 0,
-    refetch: async () => ({}),
-  }),
+  useAgentsQuery: () =>
+    useQuery({
+      queryKey: ['parity-agents'],
+      queryFn: async () => state.agents,
+      initialData: state.agents,
+      staleTime: Infinity,
+    }),
   // The error shape is the real one: no data, not loading, not success.
   useProjectRunLocationsQuery: () => ({
     data: state.runLocations,
@@ -256,6 +263,40 @@ vi.mock('../contexts/NavigationContext', () => ({
 vi.mock('../contexts/ActiveChatsContext', () => ({
   activeChatsStore: { getSnapshot: () => ({}) },
 }));
+vi.mock('../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () =>
+    state.stt ? { activeSTT: state.stt } : null,
+}));
+
+class DraftDictation implements STTProvider {
+  readonly id = 'draft-dictation';
+  readonly name = 'Draft dictation';
+  readonly isSupported = true;
+  state: STTState = 'idle';
+  transcript = '';
+  private listeners = new Set<() => void>();
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  private emit() {
+    for (const listener of this.listeners) listener();
+  }
+  startListening() {
+    this.transcript = '';
+    this.state = 'listening';
+    this.emit();
+  }
+  stopListening() {
+    this.state = 'transcribing';
+    this.emit();
+  }
+  finish(transcript: string) {
+    this.transcript = transcript;
+    this.state = 'idle';
+    this.emit();
+  }
+}
 
 const {
   HomeStartComposer,
@@ -309,6 +350,7 @@ beforeEach(() => {
   sessionStorage.clear();
   deviceSettingsStore.set('chatDockProjectSlug', null);
   state.agents = [CLAUDE, CODEX];
+  state.stt = null;
   state.projects = [STATION];
   state.projectsLoading = false;
   state.projectsError = false;
@@ -1140,6 +1182,13 @@ describe('Home and the dock start the same way', () => {
   test('a pick on Home does not pin Home against a later pick in the dock', async () => {
     const ui = renderBoth();
     const home = screen.getByTestId('home');
+    const draft = within(formOf(home)).getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    fireEvent.change(draft, { target: { value: 'Keep this draft' } });
+    fireEvent.change(draft, {
+      target: { value: 'Keep this draft while choosing' },
+    });
     const pick = async (root: HTMLElement, slug: string) => {
       fireEvent.click(agentChip(root));
       const menu = await screen.findByRole(
@@ -1168,8 +1217,47 @@ describe('Home and the dock start the same way', () => {
     expect(agentChip(ui.dock()).getAttribute('aria-label')).toBe(
       'Agent: Claude · Opus',
     );
+    expect((draft as HTMLTextAreaElement).value).toBe(
+      'Keep this draft while choosing',
+    );
     ui.cleanupListener();
   }, 30_000);
+
+  test('Home refreshes its advertised Agent without losing a mounted nonempty draft', async () => {
+    const taken: CustomEvent[] = [];
+    window.addEventListener('station:open-new-chat', (event) => {
+      event.preventDefault();
+      taken.push(event as CustomEvent);
+    });
+    const ui = renderHomeUnder('ns-1');
+    const home = screen.getByTestId('home');
+    expect(agentChip(home).getAttribute('aria-label')).toBe(
+      'Agent: Claude · Opus',
+    );
+    const draft = within(formOf(home)).getByRole('textbox', {
+      name: 'What would you like done?',
+    }) as HTMLTextAreaElement;
+    draft.focus();
+    fireEvent.change(draft, { target: { value: 'Keep typing' } });
+    fireEvent.change(draft, {
+      target: { value: 'Keep typing after a catalog update' },
+    });
+    act(() => ui.client.setQueryData(['parity-agents'], [CODEX]));
+    await waitFor(() =>
+      expect(agentChip(home).getAttribute('aria-label')).toBe(
+        'Agent: Codex · GPT 5.4',
+      ),
+    );
+    expect(document.activeElement).toBe(draft);
+    expect(draft.value).toBe('Keep typing after a catalog update');
+    fireEvent.click(
+      within(formOf(home)).getByRole('button', { name: 'Start' }),
+    );
+    expect(taken.at(-1)!.detail.initialPrompt).toBe(
+      'Keep typing after a catalog update',
+    );
+    expect(taken.at(-1)!.detail.selection.agentSlug).toBe('codex');
+  });
 
   test('a Model chosen in the dock is remembered and is what Home names next', async () => {
     const ui = renderBoth();
@@ -2101,10 +2189,48 @@ describe('Home and the dock start the same way', () => {
       renderHome();
       fireEvent.change(field(), { target: { value: 'First' } });
       await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.change(field(), { target: { value: 'First, ready to send' } });
       fireEvent.click(startButton());
+      expect(taken.at(-1)!.detail.initialPrompt).toBe('First, ready to send');
       fireEvent.change(field(), { target: { value: 'First, and then more' } });
+      fireEvent.change(field(), {
+        target: { value: 'First, and then more while waiting' },
+      });
       act(() => taken.at(-1)!.detail.onClosed('started'));
-      expect(field().value).toBe('First, and then more');
+      expect(field().value).toBe('First, and then more while waiting');
+    });
+
+    test('late dictation appends to the latest Home draft before send and after admission', async () => {
+      const stt = new DraftDictation();
+      state.stt = stt;
+      const taken: CustomEvent[] = [];
+      window.addEventListener('station:open-new-chat', (event) => {
+        event.preventDefault();
+        taken.push(event as CustomEvent);
+      });
+      renderHome();
+      fireEvent.change(field(), { target: { value: 'First' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+      fireEvent.change(field(), {
+        target: { value: 'First, edited while listening' },
+      });
+      act(() => stt.finish('with dictation'));
+      expect(field().value).toBe(
+        'First, edited while listening with dictation',
+      );
+      fireEvent.click(startButton());
+      expect(taken.at(-1)!.detail.initialPrompt).toBe(
+        'First, edited while listening with dictation',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+      fireEvent.change(field(), {
+        target: { value: 'Next, edited while sending' },
+      });
+      act(() => stt.finish('and dictated later'));
+      act(() => taken.at(-1)!.detail.onClosed('started'));
+      expect(field().value).toBe(
+        'Next, edited while sending and dictated later',
+      );
     });
 
     // Second review F3: what comes back is the dock's edited text, not the
