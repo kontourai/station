@@ -251,10 +251,24 @@ for (const [name, viewport] of [
         await page
           .getByRole('log', { name: 'Conversation transcript' })
           .evaluate((element) => {
+            let wheelStart: number | null = null;
+            element.addEventListener(
+              'wheel',
+              (event) => {
+                if (event.target === element && event.deltaY > 0)
+                  wheelStart = element.scrollTop;
+              },
+              { capture: true, once: true },
+            );
             window.addEventListener(
               'scroll',
               (event) => {
-                if (event.target !== element || element.dataset.interleaved)
+                if (
+                  event.target !== element ||
+                  wheelStart === null ||
+                  element.scrollTop <= wheelStart ||
+                  element.dataset.interleaved
+                )
                   return;
                 const previousHeight = element.scrollHeight;
                 const late = document.createElement('div');
