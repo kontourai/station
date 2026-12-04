@@ -237,6 +237,21 @@ The syntax checker has deliberate limits: it recognizes the listed AST shapes, n
 
 ### Profiling
 
+Home history profiles pin the fixture epoch and the browser's `Date.now()` and
+zero-argument `Date` behavior so the recent and mixed-age corpora do not age
+between samples. Explicit date arguments, native performance clocks and timers
+remain unchanged; this cohort does not qualify clock progression or expiry.
+The path attachments `home-initial-authority-corpus.json` and
+`home-refreshed-authority-corpus.json` retain the four selected successful
+response payloads. `home-refresh-request-timing.json` separately retains their
+request start times, the real click time, and native document time origins and
+URLs before and after refresh. Its `completedAt` is observed after corpus
+attachment, not the profiler endpoint or refresh latency. These are selected
+responses, not a complete request census. Timing metadata adds runner-side work;
+compare only matched instrumentation and establish a fresh baseline when it
+changes. Corpus files exclude that metadata so payload equality is independently
+checkable across widths and repeats.
+
 UI-only captures accept `--trace=off`, `--trace=on`, or `--trace=retain-on-failure`; the default remains `retain-on-failure`. For example, use `npm run test:journeys:profile -- --ui-only --group=long-transcript-stream --samples=3 --trace=off` to measure without Playwright action snapshots. Ordinary E2E diagnostics are unchanged. Receipts record the effective Playwright trace mode and version, rather than echoing a requested environment setting. Summaries reject mixed trace modes for a journey; historical receipts without the mode remain `unknown`, not implicitly `off`. Compare matched workloads and instrumentation modes. A reduction caused by disabling profiler snapshots measures observer overhead, not an application improvement.
 
 Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-dirty` is an explicit diagnostic escape hatch; it cannot produce a clean-revision observation. The command uses the canonical isolated E2E lifecycle and writes a fresh `.kontourai/journey-profiles/<run>/` directory. Never reuse a summary from another revision or hardware/build mode as current evidence.
@@ -1936,9 +1951,13 @@ Two consequences worth stating plainly:
   `vX.Y.Z-noble` tag alone.
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
-  **version** in the image reference equals the `@playwright/test` version
-  resolved in `pnpm-lock.yaml` (the lockfile, not the caret range in
-  `package.json`, so a resolved minor bump cannot slip past). The local test
+  **version** in every Playwright image reference under `.github/workflows/`
+  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  equals the `@playwright/test` and `playwright-core` version resolved in
+  `pnpm-lock.yaml` (the lockfile, not the caret range in
+  `package.json`, so a resolved minor bump cannot slip past). A dependency bump
+  that leaves either image behind fails that test, instead of failing every PR
+  Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
   config against their content digests. That registry check is separate from

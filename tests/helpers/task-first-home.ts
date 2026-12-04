@@ -90,6 +90,7 @@ export async function mockTaskFirstHome(
     sessionEvents?: Array<Record<string, unknown>>;
     historyCount?: number;
     historyAge?: 'recent' | 'mixed';
+    historyUpdatedAt?: number;
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
@@ -126,7 +127,7 @@ export async function mockTaskFirstHome(
       mode: 'isolated-child',
     },
   };
-  const historyUpdatedAt = Date.now();
+  const historyUpdatedAt = options.historyUpdatedAt ?? Date.now();
   const historyCount = options.historyCount ?? 0;
   const historySessions = historyCount
     ? Array.from({ length: historyCount }, (_, index) => {

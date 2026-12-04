@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -3464,6 +3464,62 @@ describe('CI verification workflow contracts', () => {
     expect(recovery).toContain('github-token: $' + '{{ github.token }}');
     expect(recovery).not.toContain('physical-host-capacity@');
     expect(recovery).toContain('cancel-in-progress: false');
+  });
+});
+
+/**
+ * #5802 moved `@playwright/test` to 1.65.1 while both Gallery workflows still
+ * ran the v1.65.0 container, so every PR Gallery died before capturing with
+ * `Executable doesn't exist at /ms-playwright/chromium_headless_shell-1255`
+ * (#3508). The nightly pin was already compared with the lockfile above, but
+ * the PR workflow was not, and a new workflow could pin an image nobody
+ * compared. This reads every workflow instead of naming the two files.
+ */
+describe('every pinned Playwright image matches the lockfile', () => {
+  const imagePattern =
+    /mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+@sha256:[0-9a-f]{64}/g;
+  const pinsByFile = () =>
+    readdirSync(resolve(root, '.github/workflows'))
+      .filter((name) => /\.ya?ml$/.test(name))
+      .map((name) => ({
+        name,
+        versions: [...workflow(name).matchAll(imagePattern)].map(
+          (match) => match[1],
+        ),
+      }))
+      .filter(({ versions }) => versions.length > 0);
+
+  it('pins both Gallery workflows to the resolved playwright-core version', () => {
+    const lockfile = readPnpmLockfile(root) as {
+      importers: Record<
+        string,
+        { devDependencies?: Record<string, { version?: unknown }> }
+      >;
+      packages: Record<string, unknown>;
+    };
+    const resolvedTest = String(
+      lockfile.importers['.']?.devDependencies?.['@playwright/test']?.version,
+    ).replace(/\(.*$/, '');
+    // The browser revision the image ships is the one `playwright-core`
+    // expects, so that is the version the image tag must equal.
+    const coreVersions = Object.keys(lockfile.packages)
+      .filter((key) => key.startsWith('playwright-core@'))
+      .map((key) => key.slice('playwright-core@'.length));
+    expect(coreVersions).toEqual([resolvedTest]);
+
+    const pins = pinsByFile();
+    // A workflow that drops its pin must fail here, not silently narrow the
+    // set this loop checks.
+    expect(pins.map(({ name }) => name).sort()).toEqual([
+      'gallery-pr-check.yml',
+      'nightly-gallery.yml',
+    ]);
+    for (const { name, versions } of pins) {
+      expect({ name, versions }).toEqual({
+        name,
+        versions: [resolvedTest],
+      });
+    }
   });
 });
 
