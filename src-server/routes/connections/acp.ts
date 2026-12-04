@@ -619,6 +619,21 @@ async function saveACPConnectionSettings(
         ]),
       ],
     };
+    // A key left holding nothing is removed, not kept as an empty shell: unless
+    // the global adapter's entry still holds an older model for this
+    // connection, which only an own key keeps from being read back.
+    const globalModel = settings[id]?.config?.defaultModel;
+    const holdsNothing =
+      Object.keys(merged).length === 0 &&
+      Object.keys(entry).every((key) => key === 'config');
+    const hidesGlobalModel =
+      settingsId !== id &&
+      typeof globalModel === 'string' &&
+      globalModel.trim() !== '';
+    if (holdsNothing && !hidesGlobalModel) {
+      const { [settingsId]: _emptied, ...others } = settings;
+      return { agentConnections: others };
+    }
     return {
       agentConnections: {
         ...settings,
@@ -1395,11 +1410,14 @@ export function createACPRoutes(
               const commandRefused = refuseUngrantedCommandChoice(c);
               if (commandRefused) return commandRefused;
             }
-            // Edit setup sends every field: an empty folder means none, an
-            // empty icon means the default.
-            const next: ACPConnectionConfig = { ...previous, ...updates, id };
-            if (next.cwd === '') delete next.cwd;
-            if (next.icon === '') next.icon = '🔌';
+            // Only the fields this request sent are normalized, and the record
+            // is otherwise kept exactly as it is stored: a save that sends the
+            // model alone must not rewrite a supported record (an empty folder
+            // or icon on disk), nor reconnect it. A sent empty folder means
+            // none, and a sent empty icon means the default.
+            const next: ACPConnectionConfig = { ...stored, ...updates, id };
+            if ('cwd' in updates && next.cwd === '') delete next.cwd;
+            if ('icon' in updates && next.icon === '') next.icon = '🔌';
             if (changesAny(updates, previous, ['command', 'args'])) {
               delete next.publicRegistry;
             }
@@ -1416,14 +1434,24 @@ export function createACPRoutes(
             // of them: a failure here has changed nothing, so the record is
             // untouched and a second save repeats the whole change. Saving
             // settings registers nothing.
+            // A record edit that names no settings still runs the same locked
+            // merge with an empty patch where the connection can hold a model
+            // an earlier writer kept under the global adapter's entry (id
+            // `acp`): the merge moves that model to the connection's own key
+            // with this first save, and writes nothing when there is none.
+            const settingsPatch =
+              settingsConfig ??
+              (recordChanged && acpConnectionSettingsId(id) !== id
+                ? {}
+                : undefined);
             let takeBackSettings: (() => Promise<void>) | undefined;
-            if (settingsConfig !== undefined) {
+            if (settingsPatch !== undefined) {
               beginMutation();
               try {
                 takeBackSettings = await saveACPConnectionSettings(
                   ctx,
                   id,
-                  settingsConfig,
+                  settingsPatch,
                 );
               } catch (error) {
                 ctx.logger?.warn?.('ACP connection settings were not saved', {

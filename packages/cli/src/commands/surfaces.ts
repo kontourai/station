@@ -341,6 +341,39 @@ const ACP_RECORD_ONLY_FIELDS = [
 ] as const;
 
 /**
+ * Whether the connection is a user ACP connection, from its own canonical
+ * detail. A saved engine that never registered has no detail (a 404): the ACP
+ * repair read lists it. Any other failure is the caller's to see, not a guess.
+ */
+async function isUserAcpConnection(
+  apiBase: string,
+  id: string,
+): Promise<boolean> {
+  try {
+    const detail = await requestJson<unknown>(
+      apiBase,
+      `/api/connections/${encodeURIComponent(id)}`,
+    );
+    return isRecord(detail) && detail.type === 'acp';
+  } catch (error) {
+    if ((error as { status?: unknown }).status !== 404) throw error;
+  }
+  try {
+    const unregistered = await requestJson<unknown>(
+      apiBase,
+      '/acp/connections/unregistered',
+    );
+    return (
+      Array.isArray(unregistered) &&
+      unregistered.some((entry) => isRecord(entry) && entry.id === id)
+    );
+  } catch (error) {
+    if ((error as { status?: unknown }).status === 404) return false;
+    throw error;
+  }
+}
+
+/**
  * `station connections update <id>` for a user ACP connection: its name,
  * on/off switch and default model go to its own route; any field only that
  * route owns is refused, by name, before anything is sent. Every other key of a
@@ -415,23 +448,21 @@ async function runConnectionsCommand(args: string[]) {
       const id = requirePositional(parsed, 1, 'connection id');
       const body = await loadJsonPayload(parsed);
       announceMutationTarget(parsed);
-      try {
-        await requestAndPrint(
-          apiBase,
-          `/api/connections/${encodeURIComponent(id)}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify(body),
-          },
-        );
-      } catch (error) {
-        if ((error as { code?: unknown }).code !== 'use_engine_route') {
-          throw error;
-        }
-        // A user ACP connection is saved by its own route, which the server
-        // names with this refusal before anything is written.
+      // Who saves the connection is read before anything is sent: a user ACP
+      // connection's own route takes the update, and the generic route's
+      // schema would reject a partial one before it could say so.
+      if (await isUserAcpConnection(apiBase, id)) {
         await updateAcpConnectionFromRecord(apiBase, id, body);
+        return;
       }
+      await requestAndPrint(
+        apiBase,
+        `/api/connections/${encodeURIComponent(id)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(body),
+        },
+      );
       return;
     }
     case 'delete': {

@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -264,7 +264,8 @@ describe('saving a user ACP engine connection through its engine route', () => {
 
     expect(response.status).toBe(200);
     expect((await f.read()).config.defaultModel).toBeUndefined();
-    expect(f.appJson().agentConnections[f.id]).toEqual({ config: {} });
+    // Nothing is left behind: no shell of a key that holds nothing.
+    expect(f.appJson().agentConnections[f.id]).toBeUndefined();
   });
 
   test('a peer commit made while the save is in flight survives it', async () => {
@@ -422,6 +423,83 @@ describe('saving a user ACP engine connection through its engine route', () => {
     expect(response.status).toBe(200);
     expect(f.bridge.addConnection).not.toHaveBeenCalled();
     expect(await f.registryEntries()).toHaveLength(0);
+  });
+
+  describe('an acp.json record with an empty folder and an empty icon', () => {
+    /** The shape the loader accepts and the guide documents as editable. */
+    async function withEmptyOptionalFields(
+      options: Parameters<typeof acpFixture>[0] = {},
+    ) {
+      const f = await acpFixture(options);
+      await f.settle();
+      const acpJsonPath = join(dirname(f.appJsonPath), 'acp.json');
+      const stored = JSON.parse(readFileSync(acpJsonPath, 'utf8'));
+      stored.connections = stored.connections.map(
+        (connection: Record<string, unknown>) => ({
+          ...connection,
+          cwd: '',
+          icon: '',
+        }),
+      );
+      writeFileSync(acpJsonPath, JSON.stringify(stored, null, 2));
+      f.bridge.addConnection.mockClear();
+      f.bridge.removeConnection.mockClear();
+      return { ...f, acpJsonPath, acpBytes: () => readFileSync(acpJsonPath) };
+    }
+
+    test('stays byte-identical after a model-only save, which never reconnects', async () => {
+      const f = await withEmptyOptionalFields();
+      const before = sha256(f.acpBytes());
+
+      const response = await f.saveThroughAcp(f.id, {
+        config: { defaultModel: 'review-model-b' },
+      });
+
+      expect(response.status).toBe(200);
+      expect((await f.read()).config.defaultModel).toBe('review-model-b');
+      expect(sha256(f.acpBytes())).toBe(before);
+      expect(f.bridge.removeConnection).not.toHaveBeenCalled();
+      expect(f.bridge.addConnection).not.toHaveBeenCalled();
+    });
+
+    test('is not registered by a model-only save of a saved but unregistered connection', async () => {
+      const f = await withEmptyOptionalFields({ registered: false });
+      const before = sha256(f.acpBytes());
+
+      const response = await f.saveThroughAcp(f.id, {
+        config: { defaultModel: 'review-model-b' },
+      });
+
+      expect(response.status).toBe(200);
+      expect(sha256(f.acpBytes())).toBe(before);
+      expect(f.bridge.addConnection).not.toHaveBeenCalled();
+      expect(await f.registryEntries()).toHaveLength(0);
+    });
+
+    test('keeps the fields a rename did not send, while the renamed field changes', async () => {
+      const f = await withEmptyOptionalFields();
+
+      const response = await f.saveThroughAcp(f.id, { name: 'Renamed engine' });
+
+      expect(response.status).toBe(200);
+      const saved = JSON.parse(f.acpBytes().toString('utf8')).connections[0];
+      expect(saved).toMatchObject({
+        name: 'Renamed engine',
+        cwd: '',
+        icon: '',
+      });
+    });
+
+    test('normalizes the folder and icon a request does send', async () => {
+      const f = await withEmptyOptionalFields();
+
+      const response = await f.saveThroughAcp(f.id, { cwd: '', icon: '' });
+
+      expect(response.status).toBe(200);
+      const saved = JSON.parse(f.acpBytes().toString('utf8')).connections[0];
+      expect(saved.cwd).toBeUndefined();
+      expect(saved.icon).toBe('🔌');
+    });
   });
 
   test('a save that also changes the record connects a saved but unregistered connection and registers it', async () => {
@@ -583,6 +661,73 @@ describe('an engine connection whose id is "acp"', () => {
       expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
         config: { defaultModel: 'new-model' },
       });
+    });
+
+    test('moves it on a rename that names no settings, the first save the person makes', async () => {
+      const f = await withLegacyModel();
+
+      const response = await f.saveThroughAcp('acp', {
+        name: 'Renamed engine',
+      });
+
+      expect(response.status).toBe(200);
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: { defaultModel: 'legacy-model' },
+      });
+      expect(f.appJson().agentConnections.acp.enabled).toBe(true);
+      expect(await f.read()).toMatchObject({
+        name: 'Renamed engine',
+        config: { defaultModel: 'legacy-model' },
+      });
+    });
+
+    test('a model cleared after a rename moved it stays cleared, and the global entry is not read back', async () => {
+      const f = await withLegacyModel();
+      await f.saveThroughAcp('acp', { name: 'Renamed engine' });
+
+      const response = await f.saveThroughAcp('acp', {
+        config: { defaultModel: '' },
+      });
+
+      expect(response.status).toBe(200);
+      expect((await f.read()).config.defaultModel).toBeUndefined();
+      // The model the global entry still holds is hidden by the connection's
+      // own key, which stays only for that reason.
+      expect(f.appJson().agentConnections['acp-connection:acp']).toEqual({
+        config: {},
+      });
+    });
+
+    test('a rename that fails to write the record puts the legacy model back where it was read from', async () => {
+      const f = await withLegacyModel();
+      vi.spyOn(f.configLoader, 'saveACPConfig').mockRejectedValueOnce(
+        new Error('acp.json is read-only'),
+      );
+
+      const response = await f.saveThroughAcp('acp', {
+        name: 'Renamed engine',
+      });
+
+      expect(response.ok).toBe(false);
+      expect(
+        f.appJson().agentConnections['acp-connection:acp'],
+      ).toBeUndefined();
+      expect((await f.read()).config.defaultModel).toBe('legacy-model');
+    });
+
+    test('a save that changes nothing writes nothing, and a model-only save of the legacy connection takes the settings path alone', async () => {
+      const f = await withLegacyModel();
+      const before = sha256(
+        readFileSync(join(dirname(f.appJsonPath), 'acp.json')),
+      );
+
+      await f.saveThroughAcp('acp', { name: 'Fixture engine' });
+      await f.saveThroughAcp('acp', { config: { defaultModel: 'new-model' } });
+
+      expect(
+        sha256(readFileSync(join(dirname(f.appJsonPath), 'acp.json'))),
+      ).toBe(before);
+      expect(f.bridge.removeConnection).not.toHaveBeenCalled();
     });
 
     test('a model the person clears stays cleared on every later read', async () => {
