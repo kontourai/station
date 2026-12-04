@@ -260,7 +260,8 @@ test('actual delegation creates three sessions and first turns, joins their dura
   const group = await create(f);
   const response = await f.app.request(
     `/api/orchestration/session-groups/${group.groupId}/run`,
-    { method: 'POST', signal: AbortSignal.timeout(5000) },
+    // #5846: no request abort; the 30 s test timeout bounds it (a 5 s abort on a loaded shard came back as 403).
+    { method: 'POST' },
   );
   expect(response.status, await response.clone().text()).toBe(200);
   const final = ((await response.json()) as { data: CliSessionGroupView }).data;
