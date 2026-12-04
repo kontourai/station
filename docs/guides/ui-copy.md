@@ -90,7 +90,9 @@ owner", "built-in assistant", "default assistant" and "credential entry",
 then the phrases the [first-release design](../design/first-release.md#words-that-change)
 retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
-enforces it. Single words that design also retires (Connections, Plugins,
+enforces it. The pairing words ("Pair a device", "Pair phone", "Connect another
+device", "Approve another device") are enforced: the action is "Connect a
+device". Single words that design also retires (Connections, Plugins,
 Layout, Basis, Settle) are not listed, because they keep legitimate uses the
 gate cannot tell apart. The shell is the exception for three of them: the
 destination registry, the Customize frame and every file of the sidebar and the

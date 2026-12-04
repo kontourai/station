@@ -384,10 +384,10 @@ Without `remote`:
 - **Nothing new can pair.** Pairing codes, access requests, relay setup and
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
-  stays off and cannot be turned on. **Pair device** in Settings, **Pair
-  phone** in the header, **Connect another device** in Connections, and **Control this Station from another device** under
-  Add a computer are disabled and show the policy's message, with a **Get
-  help** link when the policy has a support link.
+  stays off and cannot be turned on. **Connect a device** in the Station
+  menu, on the Station page and under Add a computer is disabled and shows the
+  policy's message, with a **Get help** link when the policy has a support
+  link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,
   relay links and personal access tokens stop working, and they get no
   notifications. Paired devices lists each one as, for example,

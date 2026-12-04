@@ -629,10 +629,10 @@ native-device qualification; retain that limit in release evidence.
 
 The Station chip turns yellow for the first two status checks that time out or
 cannot reach the Station. On the third failure it turns red and the client
-shows one reconnect toast. The Station menu shows the latest check reason and
-time beside the Station, along with the last recorded successful connection
-when available. Copy diagnostics exports the status, reason and check time.
-Pairing and identity errors show their remedy immediately.
+shows one reconnect toast. The Station menu's header shows the state, how the
+Station is reached and when it was last checked, and leads with Retry while the
+Station cannot be reached. Pairing and identity errors show their remedy
+immediately.
 
 Health checks use the public handshake and authenticated identity endpoints.
 Browser requests carry a high-priority hint. The desktop broker already

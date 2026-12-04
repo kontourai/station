@@ -266,8 +266,8 @@ but that native boundary is not yet qualified; the review conservatively asks
 the person to treat enabled code as having access to app data and saved
 credentials. The consent dialog explains the applicable loading mode.
 
-- **The user-facing noun is just "Station."** The switcher and manager list
-  *Stations*; the affordances are "Connect a Station", "Edit Station", and
+- **The user-facing noun is just "Station."** The Station menu, the Station
+  page's saved Stations and the manager list *Stations*; the affordances are "Connect a Station", "Edit Station", and
   **"Forget Station"** — the Wi-Fi pattern: *forget* says the removal is
   local to this device, so no separate record-noun ("profile", "host",
   "connection") is needed to distinguish the entry from the server.

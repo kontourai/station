@@ -371,7 +371,9 @@ Project access administration still requires Project IAM. See the
 
 ## Saved Station addresses
 
-Choose **Manage Stations**, then **Connect a Station**; a phone with no saved
+Open **Stations you can open** on the Station page and add one with **Open
+another Station**, or choose **Connect a Station** in the Stations dialog; a
+phone with no saved
 Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
@@ -453,47 +455,56 @@ in the background while its list is being read, every few seconds while the
 **Runs on** list is open), so that list greys out one that is recovering, unreachable or answering as a
 different Station, and delegation to it fails at once with that reason.
 
-Tap the Station chip (its dot and name, in every state) on a phone, or the
-connection name on desktop, to
-choose a Station, or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere)
-once two are saved. The current Station comes first with a checkmark and its
-live status; the rest follow most recently used first, and focus starts on the
-previous one, so the shortcut and Enter flip back. With five or more Stations,
-type to filter; Enter switches to the first match. The current Station's row
-uses the name the chip shows. Holding the phone's chip shows the full name
-without switching or opening the chooser. On a phone the chooser offers
-**Connect another device** where a computer offers **Pair phone**.
+Open the Station menu from the Station chip (a bordered button: its dot, the
+Station's name and a chevron on a desktop; the dot and chevron on a phone), or
+press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
+state word follows the name only while the Station is not connected:
+**Reconnecting…**, **Can't connect** or **Awaiting approval**. The chip's name
+for assistive technology is the Station's name, then the state word, then
+**Station menu**.
+
+The menu's header names the Station in use, with its state, how it is reached
+and when it was last checked ("Connected · over Tailscale · checked just now").
+When the Station cannot be reached the menu leads with **Retry**. **Switch to**
+lists the other Stations this browser saved (**on this device · n**), most
+recently used first, each ending in one state word; focus starts on the
+previous one, so the shortcut and Enter flip back. With five or more saved
+Stations a filter (**Find a Station**) appears: type to filter, and Enter
+switches to the first match. Stations that do not match fold into one line,
+"n more don't match", with a link to the Station page. **Connect a device**
+opens the **Connect a phone or computer** step. **Manage Station** opens the
+Station page. On a phone that is itself a paired device the header reads **This
+phone has Standard access** (its own level) in place of how it is reached, and
+there is no **Connect a device**. Holding the phone's chip shows the full name
+without opening the menu. Forgetting a Station, a Station's details and its
+notices live on the Station page, not in the menu.
 
 For the current Station, one or two missed health checks show yellow
-**Reconnecting**. A third consecutive timeout or unreachable check turns the
-chip red. The current row shows the reason, check time, and last recorded
-connection. **Copy diagnostics** copies the status, reason, and check time.
-Pairing and identity problems show their remedy as soon as Station detects them.
+**Reconnecting…**. A third consecutive timeout or unreachable check turns the
+chip red (**Can't connect**). Pairing and identity problems show their remedy
+as soon as Station detects them.
 
-Opening the chooser checks each other Station's public handshake, from this
+Opening the menu checks each other Station's public handshake, from this
 device, without credentials, and checks again every 15 seconds while it stays
 open. Each row reads **Checking…** until its answer arrives, then **Online**
-only when a Station handshake answered; **Recovering** when the Station's own
-proxy answered that its server is down or restarting; **Not confirmed** when
-something answered but not as a Station this page can read (its address does
-not admit this app, or something else answers there); or **Unreachable**. Each
-says why and when: "no answer in time" or "nothing answered", "checked just
-now", and when this device last connected to it. **Recovering** and
+only when a Station handshake answered; **Needs access** when this device was
+refused, or when something answered but not as a Station this page can read
+(its address does not admit this app, or something else answers there); or
+**Unreachable** when nothing answered, when the Station's own proxy answered
+that its server is down or restarting, or when its local server is not running.
 **Unreachable** rows are greyed out and cannot be chosen until a later check
-finds them answering; they can still be forgotten. **Online** proves only that
-the server is serving, not that this device still has access. Stations reached through a
-broker route are not checked, nor, from an HTTPS page, a plain-HTTP address
-other than loopback, which the browser would block; those rows show the last
-failure this device saved and how old it is, or **Not checked**. A Station that
-refused this device reads **Needs access**, with when it refused where that is
-known, and keeps its needs-pairing mark even when its handshake answers. The
-current Station's row shows its live status, why its last check failed if it
-did, and when it was checked. Station checks the current Station every 10
-seconds while it is healthy; while it is failing it retries sooner, backing off
-to every 10 seconds, except after a refused credential, which waits for a
-manual retry, a credential change or the network returning. It also checks
-whenever the app returns to the foreground. The app's own supervised local
-Station is not probed, so its row has no check time.
+finds them answering. **Online** proves only that the server is serving, not
+that this device still has access. Stations reached through a broker route are
+not checked, nor, from an HTTPS page, a plain-HTTP address other than loopback,
+which the browser would block; those rows show the last failure this device
+saved, or **Not checked**. A Station that refused this device keeps its
+needs-pairing mark even when its handshake answers. The Station page's saved
+Stations use the same words and say why. Station checks the current Station
+every 10 seconds while it is healthy; while it is failing it retries sooner,
+backing off to every 10 seconds, except after a refused credential, which waits
+for a manual retry, a credential change or the network returning. It also
+checks whenever the app returns to the foreground. The app's own supervised
+local Station is not probed, so its row has no check time.
 
 After you choose a Station, the app shows the launch screen's mark and
 animation with "Connecting to" the Station's name, its address, and the step it
@@ -506,18 +517,16 @@ request deadline. In the desktop and phone apps, a Station that answered but is
 still loading its data says so after six seconds and offers **Back to** and
 **Manage Stations**.
 
-Forget a Station on this device with the × beside it (Delete on a focused
-row) and confirm. With two or more unreachable, **Forget N unreachable**
-forgets them together after a confirmation that names each one. Forgetting leaves
-the menu open, with focus on the next Station (else the previous one). The current Station cannot be
-forgotten here. On the desktop app, Stations other channels or development
-instances left in the shared profile file can be forgotten like any other;
-only the app's own local Station is refused, and the × is not offered for it.
-If the app cannot identify its own local Station at startup (its local service
-did not start, for example), every local-service profile stays protected until
-the app is restarted.
+Forget a Station on this device from its row's **More actions** menu under
+**Stations you can open** on the Station page, and confirm. The current Station
+cannot be forgotten here. On the desktop app, Stations other channels or
+development instances left in the shared profile file can be forgotten like any
+other; only the app's own local Station is refused. If the app cannot identify
+its own local Station at startup (its local service did not start, for example),
+every local-service profile stays protected until the app is restarted.
 
-Choose **Manage Stations** to inspect saved connections. Tap a row to reveal
+Open **Stations you can open** on the Station page, or **Manage Stations** from a
+connection notice, to inspect saved connections. Tap a row to reveal
 **Switch to this Station** and **Edit Station**; inspecting a row does not
 switch the active connection. Switching respects unsaved-work decisions.
 Each address wraps on narrow screens so its port stays visible. The row's

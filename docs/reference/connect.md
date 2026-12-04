@@ -695,11 +695,11 @@ an invitation, a pending request's final approved scope, or another Device's
 permissions. Ordinary Device-use grants, including running commands and full
 access, remain available; protected promotions keep their separate operator path.
 
-In the Connections modal, choose **Connect another device** to invite a phone
-to the selected Station server. A host that cannot pair other devices (its
+In the Station menu, choose **Connect a device** to open the **Connect a phone or
+computer** step and invite a device to the selected Station server. A host that cannot pair other devices (its
 [managed policy](../guides/managed-policy.md#network-exposure) allows no
 remote clients) passes its explanation as `pairingRefusal`: the modal then
-disables **Connect another device** and **Approve another device**, and shows
+disables **Connect a device** in the Station menu and the Devices list, and shows
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
 routes (`GET /api/system/routes`) and opens straight to a pre-approved code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
@@ -718,7 +718,9 @@ as the field's starting value the next time (#2228).
 Scan the code with the phone camera to open the selected
 installed Station channel, then redeem the invitation. Creating it approves
 the selected access; no second approval is needed. For Station’s in-app scanner, select **Scanner inside Station** under **More options**.
-**Paired devices → Approve another device** also opens the invitation panel.
+**Paired devices → Connect a device** also opens the invitation panel. The step
+ends with **Done**, and says new devices appear in **Devices with access** once
+approved; on a phone it is a full-height sheet.
 The selected client channel controls both the app-opening QR and any published
 mobile download links. Public store and TestFlight invitation URLs are maintained in
 `packages/connect/src/core/mobileAppDownloads.ts`; absent destinations have no
@@ -735,7 +737,7 @@ created it. Use a reachable HTTPS endpoint for that scan flow. Browser camera
 and mixed-content restrictions still apply. The
 QR contains that offer only—never a bearer credential. A 10-character manual
 code plus the Station address is available when camera access is unavailable.
-Where the browser has no camera API, **Manage Stations** does not offer **Scan
+Where the browser has no camera API, the Stations dialog does not offer **Scan
 a QR code** and says to use the Station address or a pairing code, the pairing
 dialog is titled **Enter a pairing code** and opens on code entry, and the
 Connect Station dialog has no **Scan QR** method. Only when the page is not a
@@ -774,7 +776,7 @@ approval, the dialog stays open on a waiting view that names the Station,
 counts down to the request's expiry and offers **Stop waiting**. The
 application shell owns the exchange from that point
 (`src-ui/src/components/PendingPairingReconciler.tsx`): it keeps polling with
-the existing backoff while **Manage Stations** is open, the dialog is closed,
+the existing backoff while the Stations dialog is open, the dialog is closed,
 or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. On approval the device connects without further action
 and the waiting dialog closes.

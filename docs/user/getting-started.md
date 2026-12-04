@@ -157,12 +157,11 @@ replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
 2. Open the Station name at the top of the computer’s window and choose
-   **Pair phone**. Station opens straight to a pairing code on a reachable
+   **Connect a device**. Station opens straight to a pairing code on a reachable
    HTTPS address, and lists any other HTTPS addresses to switch to.
    **Connect a device** on the Station page (open it from **Settings →
    Devices**) opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. On a
-   phone the same choice reads **Connect another device**. If your
+   paired devices with full access can do this, not only the computer. If your
    organization's policy allows only this computer to connect, these are
    turned off and say so.
 3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
