@@ -247,7 +247,11 @@ Review new advisory findings in each PR and record a fix or an evidence-backed
 reason to retain them. Do not extract pass-through wrappers to reduce a score.
 The gate reads all three analyzer baselines from the immutable upstream commit,
 so candidate rebaselining cannot hide its new findings. Missing or incomplete
-analysis fails the gate. Required CI logs the result, writes a job summary, and
+analysis fails the gate. Fallow 3.48 and later attribute duplication per clone
+region, where overlapping clone groups form one region, so the introduced and
+inherited duplication counts can be smaller than the clone-group total. The gate
+checks them against the regions and refuses a report whose regions do not cover
+each group once; a report without regions keeps the per-group check. Required CI logs the result, writes a job summary, and
 retains the full report in its fast-feedback artifact under `.kontourai/code-health/`.
 Configured public APIs and entrypoints remain explicit analysis limits.
 
