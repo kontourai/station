@@ -8653,7 +8653,7 @@ canonical HTTPS origins, or an empty list when no mapping can be established.
 The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
-mapping evidence or change Tailscale settings. The **Pair phone** panel lists the
+mapping evidence or change Tailscale settings. The **Connect a device** step lists the
 HTTPS routes below and these Serve origins, and opens a pre-approved code on the
 first one. A pairing code carries a secret and the phone's decoder accepts only
 HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,

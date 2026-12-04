@@ -29,7 +29,9 @@
 ## Connection status placement
 
 The Station control owns connection repair and pairing state. **Station details**
-keeps these facts and local-service recovery readable when the Station is offline;
+(opened from a Station notice, the workspace's Review Station action or the phone
+connection control; the Station menu no longer lists it) keeps these facts and
+local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
 the connection indicator. After three failed checks, a toast names the previously
 connected Station and its loss reason, without showing its address. It remains

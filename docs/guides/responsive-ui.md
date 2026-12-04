@@ -417,11 +417,10 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and the connected Station's name in
-every state. The app wordmark wraps away whole before the Station name yields
-space, and the home logo stays. The Station name can then ellipsize to keep
-the toolbar's controls inside the side gutters. Holding the Station chip
-reveals the full name. The notification badge shows `9+` above nine, and the
+On a phone the Station chip shows its dot and a chevron in every state; its
+accessible name carries the Station's name and any state word. The app wordmark
+wraps away whole before the chip yields space, and the home logo stays.
+Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
 button's accessible name states the exact count.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks

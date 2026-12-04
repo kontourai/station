@@ -25,7 +25,7 @@ Station; peer enrollment stores its credential only on the controlling server.
 The peer ceremony requires that server's operator authority and the receiver's
 trusted approval. It does not elevate an ordinary paired device.
 
-**Pair a device** — device reaches Station. Another device (a phone, a
+**Connect a device** — device reaches Station. Another device (a phone, a
 browser, a CLI) is granted a scoped credential and drives **this** Station.
 You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
