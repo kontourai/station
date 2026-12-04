@@ -14,6 +14,10 @@ import {
   vi,
 } from 'vitest';
 import {
+  acpConnectionUpdateSchema,
+  connectionUpdateSchema,
+} from '../../../../src-server/routes/schemas/schema-definitions/runtime.js';
+import {
   getProfileCredentialStore,
   setProfileCredentialStore,
 } from '../commands/profile-credentials.js';
@@ -63,6 +67,7 @@ describe('CLI surface commands over HTTP', () => {
     acpConnections: [] as any[],
     /** Every connection update the CLI sent, on either route. */
     connectionUpdates: [] as Array<{ path: string; body: unknown }>,
+    connectionReads: [] as string[],
     voiceSessions: [] as any[],
     flowStartBodies: [] as any[],
     flowCommandBodies: [] as any[],
@@ -710,8 +715,78 @@ describe('CLI surface commands over HTTP', () => {
       }
       // A user ACP connection: the generic save refuses it before any write,
       // exactly as the server does, and its own route takes the update.
+      // Both routes validate with the REAL schemas of the routes they stand
+      // for, so a body the server rejects first is rejected here first too.
+      const validationRefusal = (
+        schema:
+          | typeof connectionUpdateSchema
+          | typeof acpConnectionUpdateSchema,
+      ) => {
+        const parsed = schema.safeParse(body);
+        if (parsed.success) return false;
+        sendJson(400, {
+          success: false,
+          error: 'Validation failed',
+          details: parsed.error.flatten(),
+        });
+        return true;
+      };
+      if (method === 'GET' && url.pathname === '/api/connections/acp-demo') {
+        state.connectionReads.push(url.pathname);
+        sendJson(200, {
+          success: true,
+          data: {
+            id: 'acp-demo',
+            kind: 'agent',
+            type: 'acp',
+            name: 'Demo',
+            enabled: true,
+            capabilities: ['agent-runtime'],
+            config: {},
+          },
+        });
+        return;
+      }
+      // An engine that is not an ACP connection saves through the generic route.
+      if (url.pathname === '/api/connections/native-demo') {
+        if (method === 'GET') {
+          state.connectionReads.push(url.pathname);
+          sendJson(200, {
+            success: true,
+            data: { id: 'native-demo', kind: 'agent', type: 'claude' },
+          });
+          return;
+        }
+        if (method === 'PUT') {
+          state.connectionUpdates.push({ path: url.pathname, body });
+          if (validationRefusal(connectionUpdateSchema)) return;
+          sendJson(200, { success: true, data: body });
+          return;
+        }
+      }
+      // A saved ACP engine that never registered: no detail, listed by the
+      // repair read.
+      if (method === 'GET' && url.pathname === '/api/connections/saved-acp') {
+        state.connectionReads.push(url.pathname);
+        sendJson(404, { success: false, error: 'Connection not found' });
+        return;
+      }
+      if (
+        method === 'GET' &&
+        url.pathname === '/acp/connections/unregistered'
+      ) {
+        sendJson(200, { success: true, data: [{ id: 'saved-acp' }] });
+        return;
+      }
+      if (method === 'PUT' && url.pathname === '/acp/connections/saved-acp') {
+        state.connectionUpdates.push({ path: url.pathname, body });
+        if (validationRefusal(acpConnectionUpdateSchema)) return;
+        sendJson(200, { success: true, data: { id: 'saved-acp', ...body } });
+        return;
+      }
       if (method === 'PUT' && url.pathname === '/api/connections/acp-demo') {
         state.connectionUpdates.push({ path: url.pathname, body });
+        if (validationRefusal(connectionUpdateSchema)) return;
         sendJson(400, {
           success: false,
           error:
@@ -722,6 +797,7 @@ describe('CLI surface commands over HTTP', () => {
       }
       if (method === 'PUT' && url.pathname === '/acp/connections/acp-demo') {
         state.connectionUpdates.push({ path: url.pathname, body });
+        if (validationRefusal(acpConnectionUpdateSchema)) return;
         sendJson(200, {
           success: true,
           data: { id: 'acp-demo', ...(body as object) },
@@ -854,6 +930,7 @@ describe('CLI surface commands over HTTP', () => {
     state.feedbackRatings = [];
     state.acpConnections = [];
     state.connectionUpdates = [];
+    state.connectionReads = [];
     state.voiceSessions = [];
     state.flowStartBodies = [];
     state.flowCommandBodies = [];
@@ -876,7 +953,7 @@ describe('CLI surface commands over HTTP', () => {
       config: { engineId: 'acp', defaultModel: 'fast', acpProbeStatus: 'x' },
     };
 
-    test('a full record is saved through the ACP route with only the fields it supports', async () => {
+    test('a full record is saved through the ACP route with only the fields it supports, and no generic save is sent', async () => {
       const { runCli } = await import('../cli.js');
       await runCli([
         'connections',
@@ -885,10 +962,11 @@ describe('CLI surface commands over HTTP', () => {
         `--api-base=${apiBase}`,
         `--data=${JSON.stringify(fullRecord)}`,
       ]);
-      // The generic route refused it before any write; the update then went to
-      // the ACP route with the name, switch and model alone.
+      // The connection's own detail said who saves it: the update went to the
+      // ACP route with the name, switch and model alone, and nothing was sent
+      // to the generic route first.
+      expect(state.connectionReads).toEqual(['/api/connections/acp-demo']);
       expect(state.connectionUpdates).toEqual([
-        { path: '/api/connections/acp-demo', body: fullRecord },
         {
           path: '/acp/connections/acp-demo',
           body: {
@@ -900,7 +978,7 @@ describe('CLI surface commands over HTTP', () => {
       ]);
     });
 
-    test('a model-only edit is saved through the ACP route', async () => {
+    test('a model-only patch is accepted by the ACP route schema and saved there', async () => {
       const { runCli } = await import('../cli.js');
       await runCli([
         'connections',
@@ -909,10 +987,82 @@ describe('CLI surface commands over HTTP', () => {
         `--api-base=${apiBase}`,
         '--data={"config":{"defaultModel":"fast"}}',
       ]);
-      expect(state.connectionUpdates.at(-1)).toEqual({
-        path: '/acp/connections/acp-demo',
-        body: { config: { defaultModel: 'fast' } },
-      });
+      expect(state.connectionUpdates).toEqual([
+        {
+          path: '/acp/connections/acp-demo',
+          body: { config: { defaultModel: 'fast' } },
+        },
+      ]);
+    });
+
+    test('a name and switch patch is accepted by the ACP route schema and saved there', async () => {
+      const { runCli } = await import('../cli.js');
+      await runCli([
+        'connections',
+        'update',
+        'acp-demo',
+        `--api-base=${apiBase}`,
+        '--data={"name":"Renamed demo","enabled":false}',
+      ]);
+      expect(state.connectionUpdates).toEqual([
+        {
+          path: '/acp/connections/acp-demo',
+          body: { name: 'Renamed demo', enabled: false },
+        },
+      ]);
+    });
+
+    test('a saved engine that never registered is found by the repair read and saved through the ACP route', async () => {
+      const { runCli } = await import('../cli.js');
+      await runCli([
+        'connections',
+        'update',
+        'saved-acp',
+        `--api-base=${apiBase}`,
+        '--data={"config":{"defaultModel":"fast"}}',
+      ]);
+      expect(state.connectionUpdates).toEqual([
+        {
+          path: '/acp/connections/saved-acp',
+          body: { config: { defaultModel: 'fast' } },
+        },
+      ]);
+    });
+
+    test('an engine that is not an ACP connection is saved through the generic route', async () => {
+      const { runCli } = await import('../cli.js');
+      const record = {
+        kind: 'agent',
+        type: 'claude',
+        name: 'Native demo',
+        enabled: true,
+        capabilities: [],
+        config: {},
+      };
+      await runCli([
+        'connections',
+        'update',
+        'native-demo',
+        `--api-base=${apiBase}`,
+        `--data=${JSON.stringify(record)}`,
+      ]);
+      expect(state.connectionUpdates).toEqual([
+        { path: '/api/connections/native-demo', body: record },
+      ]);
+    });
+
+    test('a command-only patch is refused with the dedicated-command instruction, not a validation error, and nothing is sent', async () => {
+      const { runCli } = await import('../cli.js');
+      await expect(
+        runCli([
+          'connections',
+          'update',
+          'acp-demo',
+          `--api-base=${apiBase}`,
+          '--data={"command":"/opt/demo"}',
+        ]),
+      ).rejects.toThrow(/station acp connections update acp-demo/);
+      expect(state.connectionUpdates).toEqual([]);
     });
 
     test('a field only the ACP route owns is refused, naming the dedicated command, and nothing is sent to it', async () => {
@@ -926,11 +1076,7 @@ describe('CLI surface commands over HTTP', () => {
           '--data={"name":"Demo","command":"/opt/demo"}',
         ]),
       ).rejects.toThrow(/station acp connections update acp-demo/);
-      expect(
-        state.connectionUpdates.filter(
-          (update) => update.path === '/acp/connections/acp-demo',
-        ),
-      ).toEqual([]);
+      expect(state.connectionUpdates).toEqual([]);
     });
 
     test('a record that carries no setting the ACP route saves is refused, not sent as an empty update', async () => {
@@ -946,11 +1092,7 @@ describe('CLI surface commands over HTTP', () => {
       ).rejects.toThrow(
         /none was given.*station acp connections update acp-demo/,
       );
-      expect(
-        state.connectionUpdates.filter(
-          (update) => update.path === '/acp/connections/acp-demo',
-        ),
-      ).toEqual([]);
+      expect(state.connectionUpdates).toEqual([]);
     });
   });
 
