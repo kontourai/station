@@ -1135,9 +1135,16 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
    */
   async function renderAndDelete() {
     const { StationHttpError } = await import('@kontourai/station-sdk');
-    render(
+    const view = render(
       <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
     );
+    rerenderPage = () =>
+      view.rerender(
+        <ProviderSettingsView
+          selectedProviderId="zai"
+          onNavigate={onNavigate}
+        />,
+      );
     expect(screen.queryByLabelText('Name')).toBeNull();
     chooseDeleteProvider();
     fireEvent.click(
@@ -1151,12 +1158,26 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     return StationHttpError;
   }
 
+  /** Mounts the page again over whatever the saved list now holds. */
+  let rerenderPage = () => {};
+  /**
+   * The saved list as the Station answers after a delete that errored: a partial
+   * read that names the provider under `failures` and leaves it out of the rows.
+   * It reaches the mounted page the way a refetch does, as the list's new data.
+   */
+  async function deliverPartialInventory() {
+    modelConnections = [{ ...provider, id: 'other', name: 'Other' }];
+    await act(async () => {
+      rerenderPage();
+    });
+  }
+
   /** What reading the provider by its id answered. */
   const readsAs = {
     stillThere: () =>
       readConnectionById.mockResolvedValue({
         isError: false,
-        data: { id: 'zai' },
+        data: provider,
       }),
     gone: (
       StationHttpError: typeof import('@kontourai/station-sdk').StationHttpError,
@@ -1174,25 +1195,25 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
       }),
   };
 
-  test('a delete the Station refused before deleting says so on the page, without reading anything or opening Advanced', async () => {
+  test('a delete the Station refused, for a provider reading it by id says is still there, quotes the refusal on the page without opening Advanced', async () => {
     const StationHttpError = await renderAndDelete();
+    readsAs.stillThere();
     await act(async () => {
       deleteMutationOptions.onError!(
-        new StationHttpError(400, 'Connection not found', {
+        new StationHttpError(400, 'Name is locked', {
           persisted: false,
         }),
         'zai',
       );
     });
 
-    expect(refetchModelConnections).not.toHaveBeenCalled();
-    expect(readConnectionById).not.toHaveBeenCalled();
+    expect(readConnectionById).toHaveBeenCalledTimes(1);
     expect(onNavigate).not.toHaveBeenCalled();
     const result = screen.getByRole('alert', {
       name: 'The provider was not deleted',
     });
     expect(result.textContent).toBe(
-      'Station didn\'t delete Z.AI. It said: "Connection not found". The provider is still set up.',
+      'Station didn\'t delete Z.AI. It said: "Name is locked". The provider is still set up.',
     );
     expect(screen.queryByLabelText('Name')).toBeNull();
     expect(
@@ -1200,8 +1221,54 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     ).toBeNull();
   });
 
+  test('a delete the Station refused because another client already deleted the provider returns to Providers with no message', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.gone(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(400, "Connection 'zai' not found.", {
+          persisted: false,
+        }),
+        'zai',
+      );
+    });
+
+    expect(readConnectionById).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-models' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.body.textContent).not.toContain('still set up');
+    expect(document.body.textContent).not.toContain("Connection 'zai'");
+  });
+
+  test('a delete the Station refused, when reading the provider by id fails, says it could not confirm, never quotes the reason, and offers Refresh', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.failed(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(400, "Connection 'zai' not found.", {
+          persisted: false,
+        }),
+        'zai',
+      );
+    });
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    const result = screen.getByRole('alert', {
+      name: 'The delete could not be confirmed',
+    });
+    expect(result.textContent).toContain(
+      "Station didn't delete Z.AI, and couldn't confirm whether it's still set up. Refresh to check.",
+    );
+    expect(result.textContent).not.toContain('It said');
+    expect(result.textContent).not.toContain('not found');
+    expect(
+      within(result).getByRole('button', { name: 'Refresh' }),
+    ).toBeTruthy();
+  });
+
   test('a refusal quotes only a scrubbed reason, never a path or a credential marker', async () => {
     const StationHttpError = await renderAndDelete();
+    readsAs.stillThere();
     await act(async () => {
       deleteMutationOptions.onError!(
         new StationHttpError(
@@ -1304,26 +1371,192 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     expect(document.body.textContent).not.toContain('sk-secretsecret');
   });
 
-  test('a partial inventory that leaves the target out is not proof of a delete: the provider is read by its id', async () => {
+  const outcomeUnknown500 = (
+    StationHttpError: typeof import('@kontourai/station-sdk').StationHttpError,
+  ) =>
+    new StationHttpError(500, 'Could not confirm', {
+      code: 'connection_delete_outcome_unknown',
+    });
+
+  test('a delete that errored, then a partial inventory that leaves the provider out, keeps the page and the result: it is read by its id and still there', async () => {
     const StationHttpError = await renderAndDelete();
-    // The list read answers 200 with the surviving rows only (the target
-    // named in `failures`), so the target is absent from it.
-    refetchModelConnections.mockResolvedValue({ data: [], isError: false });
     readsAs.stillThere();
     await act(async () => {
       deleteMutationOptions.onError!(
-        new StationHttpError(500, 'Could not confirm', {
-          code: 'connection_delete_outcome_unknown',
-        }),
+        outcomeUnknown500(StationHttpError),
         'zai',
       );
     });
+    await deliverPartialInventory();
 
+    // The inventory no longer holds it, and the page still does.
     expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByText("This provider isn't here")).toBeNull();
     expect(
       screen.getByRole('alert', { name: 'The provider was not deleted' })
         .textContent,
     ).toBe("Station didn't delete Z.AI. The provider is still set up.");
+    expect(screen.getByRole('region', { name: 'What uses it' })).toBeTruthy();
+  });
+
+  test('a delete result no read could settle survives a partial inventory, and Refresh reads the provider by its id again', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.failed(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        outcomeUnknown500(StationHttpError),
+        'zai',
+      );
+    });
+    await deliverPartialInventory();
+
+    // Neither the partial inventory nor the 503 reads that followed it say
+    // anything about the provider, so the callout stays and so does the page.
+    expect(screen.queryByText("This provider isn't here")).toBeNull();
+    const alert = screen.getByRole('alert', {
+      name: 'The delete could not be confirmed',
+    });
+    const readsBefore = readConnectionById.mock.calls.length;
+
+    readsAs.stillThere();
+    await act(async () => {
+      fireEvent.click(within(alert).getByRole('button', { name: 'Refresh' }));
+    });
+
+    expect(readConnectionById.mock.calls.length).toBeGreaterThan(readsBefore);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByText("This provider isn't here")).toBeNull();
+    expect(
+      screen.getByRole('alert', { name: 'The provider was not deleted' })
+        .textContent,
+    ).toBe("Station didn't delete Z.AI. The provider is still set up.");
+  });
+
+  test('Refresh that is again inconclusive keeps the unknown callout and its Refresh button', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.failed(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        outcomeUnknown500(StationHttpError),
+        'zai',
+      );
+    });
+    await deliverPartialInventory();
+    const readsBefore = readConnectionById.mock.calls.length;
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    });
+
+    expect(readConnectionById.mock.calls.length).toBeGreaterThan(readsBefore);
+    const alert = screen.getByRole('alert', {
+      name: 'The delete could not be confirmed',
+    });
+    expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(screen.queryByText("This provider isn't here")).toBeNull();
+  });
+
+  test('Refresh that finds the provider gone by its id completes the delete', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.failed(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        outcomeUnknown500(StationHttpError),
+        'zai',
+      );
+    });
+    readsAs.gone(StationHttpError);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    });
+
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-models' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('a visit when the saved list leaves the provider out', () => {
+    function visit() {
+      modelConnections = [{ ...provider, id: 'other', name: 'Other' }];
+      render(
+        <ProviderSettingsView
+          selectedProviderId="zai"
+          onNavigate={onNavigate}
+        />,
+      );
+    }
+
+    test('reads the provider by its id and shows it when that finds it, never the missing-provider message', async () => {
+      readsAs.stillThere();
+      await act(async () => visit());
+
+      expect(readConnectionById).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("This provider isn't here")).toBeNull();
+      expect(screen.getByRole('region', { name: 'What uses it' })).toBeTruthy();
+    });
+
+    test("says the provider isn't here only when the read by its id answers 404", async () => {
+      const { StationHttpError } = await import('@kontourai/station-sdk');
+      readsAs.gone(StationHttpError);
+      await act(async () => visit());
+
+      expect(screen.getByText("This provider isn't here")).toBeTruthy();
+    });
+
+    test('says it could not read the provider, not that it is gone, when the read by its id fails', async () => {
+      const { StationHttpError } = await import('@kontourai/station-sdk');
+      readsAs.failed(StationHttpError);
+      await act(async () => visit());
+
+      expect(screen.queryByText("This provider isn't here")).toBeNull();
+      expect(screen.getByText("Couldn't read this provider")).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    });
+
+    test('shows no missing-provider message while that read is still under way', async () => {
+      readConnectionById.mockReturnValue(new Promise(() => {}));
+      await act(async () => visit());
+
+      expect(screen.queryByText("This provider isn't here")).toBeNull();
+    });
+  });
+
+  test('a provider the list held and then dropped is kept, and shown as gone only once its read by id says 404', async () => {
+    const { StationHttpError } = await import('@kontourai/station-sdk');
+    const view = render(
+      <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,
+    );
+    rerenderPage = () =>
+      view.rerender(
+        <ProviderSettingsView
+          selectedProviderId="zai"
+          onNavigate={onNavigate}
+        />,
+      );
+    expect(screen.getByRole('region', { name: 'What uses it' })).toBeTruthy();
+
+    let answerFirstRead!: (answer: unknown) => void;
+    readConnectionById.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerFirstRead = resolve;
+      }),
+    );
+    await deliverPartialInventory();
+    // Asked, and not yet answered: the last-known row stays.
+    expect(readConnectionById).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("This provider isn't here")).toBeNull();
+    expect(screen.getByRole('region', { name: 'What uses it' })).toBeTruthy();
+
+    await act(async () => {
+      answerFirstRead({ isError: false, data: provider });
+    });
+    expect(screen.getByRole('region', { name: 'What uses it' })).toBeTruthy();
+
+    // A new omission is asked again, and a 404 now settles it.
+    readsAs.gone(StationHttpError);
+    modelConnections = [provider];
+    await act(async () => rerenderPage());
+    await deliverPartialInventory();
+    expect(screen.getByText("This provider isn't here")).toBeTruthy();
   });
 
   test('a 500 followed by a failed read by id says Station could not confirm the delete, with Advanced folded', async () => {
@@ -1351,7 +1584,7 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     ).toBeNull();
   });
 
-  test('the could-not-confirm callout has a Refresh button that reads the providers again and clears the alert', async () => {
+  test('the could-not-confirm callout has a Refresh button that reads the providers and the provider by its id again', async () => {
     const StationHttpError = await renderAndDelete();
     readsAs.failed(StationHttpError);
     await act(async () => {
@@ -1366,13 +1599,17 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
       data: [provider],
       isError: false,
     });
+    readsAs.stillThere();
 
     const alert = screen.getByRole('alert', {
       name: 'The delete could not be confirmed',
     });
-    fireEvent.click(within(alert).getByRole('button', { name: 'Refresh' }));
+    await act(async () => {
+      fireEvent.click(within(alert).getByRole('button', { name: 'Refresh' }));
+    });
 
     expect(refetchModelConnections).toHaveBeenCalledTimes(1);
+    expect(readConnectionById).toHaveBeenCalledTimes(2);
     expect(
       screen.queryByRole('alert', {
         name: 'The delete could not be confirmed',

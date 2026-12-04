@@ -39,11 +39,18 @@ import { ProviderDetail } from './providers/ProviderDetail';
 import { ProvidersPage } from './providers/ProvidersPage';
 import {
   checkRefusalWords,
+  deleteRefusalUnknownWords,
   deleteRefusalWords,
   deleteUnconfirmedWords,
   saveRefusalWords,
 } from './providers/provider-check-words';
 import { useProviderCheck } from './providers/useProviderCheck';
+
+/** What reading one provider by its own id answered. */
+interface ProviderRead {
+  outcome: 'gone' | 'there' | 'unknown';
+  row?: ProviderConnection;
+}
 
 interface Props {
   selectedProviderId?: string;
@@ -65,7 +72,12 @@ export function ProviderSettingsView({
     id: string;
     words: string;
     unconfirmed: boolean;
+    /** The Station's own refusal, kept so a later read can quote it. */
+    refusal?: Error;
   } | null>(null);
+  const deleteErrorRef = useRef(deleteError);
+  deleteErrorRef.current = deleteError;
+  const [settlingDelete, setSettlingDelete] = useState(false);
 
   const {
     data: providers = [],
@@ -84,6 +96,34 @@ export function ProviderSettingsView({
   );
   const { data: systemStatus } = useSystemStatusQuery();
   const modelProviders = providers as ProviderConnection[];
+
+  // The provider this page is about. The saved list is one source and not an
+  // authority on absence: a partial read lists the rows it could read and
+  // leaves out the rest. So a row the list once held is kept, and the list
+  // omitting it sends a read of the provider by its own id, whose 404 alone
+  // says it is gone.
+  const inventoryRow = modelProviders.find((p) => p.id === selectedProviderId);
+  const lastKnownRow = useRef<ProviderConnection | null>(null);
+  if (inventoryRow) lastKnownRow.current = inventoryRow;
+  const [byId, setById] = useState<{
+    id: string;
+    outcome: ProviderRead['outcome'];
+    row?: ProviderConnection;
+  } | null>(null);
+  const byIdHere = byId?.id === selectedProviderId ? byId : null;
+  const gone = !inventoryRow && byIdHere?.outcome === 'gone';
+  const knownRow =
+    lastKnownRow.current?.id === selectedProviderId
+      ? lastKnownRow.current
+      : undefined;
+  const provider = gone
+    ? undefined
+    : (inventoryRow ?? knownRow ?? byIdHere?.row);
+  const lookupWanted =
+    !!selectedProviderId &&
+    selectedProviderId !== 'new' &&
+    !isLoading &&
+    !inventoryRow;
   const hasOllamaProvider = modelProviders.some(
     (provider) => provider.type === 'ollama',
   );
@@ -131,7 +171,7 @@ export function ProviderSettingsView({
   // Keep the form in sync with server state without discarding in-progress
   // edits.
   //
-  // The modelProviders dependency is load-bearing: the query can resolve after
+  // The provider dependency (the saved row, from the list) is load-bearing: the query can resolve after
   // the selection is already set, so without it the form never seeds on a cold
   // load. But React Query returns a new array identity on every refetch, and a
   // refetch follows every Test Connection (a background one can also land
@@ -149,7 +189,7 @@ export function ProviderSettingsView({
       dirtyFields.current.clear();
       return;
     }
-    const conn = modelProviders.find((p) => p.id === selectedProviderId);
+    const conn = provider;
     if (!conn) return;
 
     const isNewSelection = seededProviderId.current !== selectedProviderId;
@@ -178,7 +218,7 @@ export function ProviderSettingsView({
         ? fromServer
         : mergeServerIntoEdit(fromServer, current, dirtyFields.current),
     );
-  }, [modelProviders, selectedProviderId]);
+  }, [provider, selectedProviderId]);
 
   // A provider refetch follows a connection test. Clear transient feedback
   // only when the user changes selection, not when fresh provider data lands.
@@ -254,55 +294,94 @@ export function ProviderSettingsView({
       if (id !== selectedProviderId) return;
       setShowDeleteModal(false);
       // The saved name, never an edit that has not been saved.
-      const name =
-        modelProviders.find((provider) => provider.id === id)?.name ||
-        'this provider';
-      // The Station said it deleted nothing: the provider is still there. Its
-      // reason is the one answer here that is quoted.
-      if (err instanceof StationHttpError && err.persisted === false) {
-        setDeleteError({
-          id,
-          words: deleteRefusalWords(name, err),
-          unconfirmed: false,
-        });
-        return;
-      }
+      const name = provider?.name || 'this provider';
+      // The Station said it deleted nothing, which says nothing about whether
+      // the id exists: another client may have deleted it already. So even this
+      // answer reads the provider by its id before it says what is still true.
       // Any other failure may have followed the delete, so the person is told
-      // what is true only once the provider itself has been read by its id.
-      void settleUnconfirmedDelete(id, name);
+      // what is true only once the provider itself has been read the same way.
+      void settleUnconfirmedDelete(
+        id,
+        name,
+        err instanceof StationHttpError && err.persisted === false
+          ? err
+          : undefined,
+      );
     },
   });
 
+  const inFlightRead = useRef<{
+    id: string;
+    read: Promise<ProviderRead>;
+  } | null>(null);
   /**
    * The provider by its own id, asked fresh: only a 404 says it is gone and
    * only a 200 says it is still there. Absence from the saved list proves
    * nothing, as a partial read lists the rows it could read and leaves out
-   * the ones it could not; any other answer, or none, is unknown.
+   * the ones it could not; any other answer, or none, is unknown. A read
+   * already under way is joined: a second refetch of the same query would
+   * cancel it and leave one of the two callers with no answer.
    */
-  async function readProviderById(
-    id: string,
-  ): Promise<'gone' | 'there' | 'unknown'> {
-    try {
-      const answer = await readConnectionById();
-      if (answer.isError) {
-        const failure = answer.error;
-        return failure instanceof StationHttpError && failure.status === 404
-          ? 'gone'
-          : 'unknown';
+  function readProviderById(id: string): Promise<ProviderRead> {
+    if (inFlightRead.current?.id === id) return inFlightRead.current.read;
+    const entry = {
+      id,
+      read: Promise.resolve<ProviderRead>({ outcome: 'unknown' }),
+    };
+    inFlightRead.current = entry;
+    entry.read = (async (): Promise<ProviderRead> => {
+      try {
+        const answer = await readConnectionById();
+        if (answer.isError) {
+          const failure = answer.error;
+          return {
+            outcome:
+              failure instanceof StationHttpError && failure.status === 404
+                ? 'gone'
+                : 'unknown',
+          };
+        }
+        return answer.data && answer.data.id === id
+          ? { outcome: 'there', row: answer.data as ProviderConnection }
+          : { outcome: 'unknown' };
+      } catch {
+        return { outcome: 'unknown' };
+      } finally {
+        if (inFlightRead.current === entry) inFlightRead.current = null;
       }
-      return answer.data && answer.data.id === id ? 'there' : 'unknown';
-    } catch {
-      return 'unknown';
-    }
+    })();
+    return entry.read;
   }
 
-  async function settleUnconfirmedDelete(id: string, name: string) {
-    const outcome = await readProviderById(id);
-    if (outcome === 'gone') {
-      // It is gone: the delete went through, whatever the answer said.
-      dirtyFields.current.clear();
-      setForm(null);
-      setDeleteCompleted(true);
+  function finishDelete() {
+    // It is gone: the delete went through, whatever the answer said.
+    dirtyFields.current.clear();
+    setForm(null);
+    setDeleteError(null);
+    setDeleteCompleted(true);
+  }
+
+  /**
+   * Settles a delete whose result is not known: after an error that may have
+   * followed the delete, a refusal, or a Refresh. The result stays on the
+   * provider's page until a read by id replaces it; nothing about the saved
+   * list clears it. `refusal` is the Station's own refusal, whose reason is
+   * quoted only when the read says the provider is still there.
+   */
+  async function settleUnconfirmedDelete(
+    id: string,
+    name: string,
+    refusal?: Error,
+  ) {
+    setSettlingDelete(true);
+    let read: ProviderRead;
+    try {
+      read = await readProviderById(id);
+    } finally {
+      setSettlingDelete(false);
+    }
+    if (read.outcome === 'gone') {
+      finishDelete();
       return;
     }
     // Shown on the provider's own page, where the person chose Delete, never
@@ -310,12 +389,36 @@ export function ProviderSettingsView({
     setDeleteError({
       id,
       words:
-        outcome === 'there'
-          ? deleteRefusalWords(name)
-          : deleteUnconfirmedWords(name),
-      unconfirmed: outcome === 'unknown',
+        read.outcome === 'there'
+          ? deleteRefusalWords(name, refusal)
+          : refusal
+            ? deleteRefusalUnknownWords(name)
+            : deleteUnconfirmedWords(name),
+      unconfirmed: read.outcome === 'unknown',
+      refusal,
     });
   }
+
+  // Asking about the provider by its id when the saved list leaves it out. The
+  // latest answer wins: a slower, earlier one is dropped.
+  const lookupSeq = useRef(0);
+  function lookUpProvider(id: string) {
+    const seq = ++lookupSeq.current;
+    setById(null);
+    void readProviderById(id).then((read) => {
+      if (seq !== lookupSeq.current) return;
+      setById({ id, ...read });
+      // A delete that could not be confirmed, and now the provider is not
+      // held: the delete went through.
+      if (read.outcome === 'gone' && deleteErrorRef.current?.id === id)
+        finishDelete();
+    });
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list omitting the provider is the signal; the read is an on-demand refetch.
+  useEffect(() => {
+    if (!lookupWanted || deleteCompleted || !selectedProviderId) return;
+    lookUpProvider(selectedProviderId);
+  }, [lookupWanted, deleteCompleted, selectedProviderId]);
 
   function handleSelect(id: string) {
     if (id === selectedProviderId) return;
@@ -504,13 +607,30 @@ export function ProviderSettingsView({
   return (
     <>
       <ProviderDetail
-        provider={modelProviders.find((p) => p.id === selectedProviderId)}
-        loading={isLoading}
-        loadError={providersError}
+        provider={provider}
+        // Waiting until the list, or the read by id that follows a list that
+        // leaves the provider out, has answered.
+        loading={isLoading || (!provider && !gone && !byIdHere)}
+        loadError={
+          !provider && byIdHere?.outcome === 'unknown'
+            ? (providersError ?? true)
+            : null
+        }
+        gone={gone}
         onReload={() => {
-          setDeleteError(null);
           void refetchProviders();
+          if (selectedProviderId) lookUpProvider(selectedProviderId);
         }}
+        onSettleDelete={() => {
+          if (!deleteError) return;
+          void refetchProviders();
+          void settleUnconfirmedDelete(
+            deleteError.id,
+            provider?.name || 'this provider',
+            deleteError.refusal,
+          );
+        }}
+        settlingDelete={settlingDelete}
         onRetryCheck={() => testMutation.mutate(selectedProviderId)}
         retrying={testMutation.isPending}
         retryError={testError}

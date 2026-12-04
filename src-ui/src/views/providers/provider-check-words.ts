@@ -114,6 +114,15 @@ export function deleteRefusalWords(name: string, error?: Error): string {
     .join(' ');
 }
 
+/**
+ * The Station refused a delete, and reading the provider by its id then said
+ * nothing either way. The refusal's reason is not quoted: without the read it
+ * cannot be set beside a claim about the provider.
+ */
+export function deleteRefusalUnknownWords(name: string): string {
+  return `Station didn't delete ${name}, and couldn't confirm whether it's still set up. Refresh to check.`;
+}
+
 /** A delete whose outcome neither the answer nor a fresh read could settle. */
 export function deleteUnconfirmedWords(name: string): string {
   return `Station couldn't confirm whether ${name} was deleted. Refresh to check.`;
