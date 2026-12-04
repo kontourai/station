@@ -117,7 +117,7 @@ function usesClause(uses: readonly ProviderUse[]): string {
 }
 
 /** Whether this provider's key is something a person pastes in. */
-export function takesPastedKey(
+function takesPastedKey(
   provider: Pick<ProviderConnection, 'type' | 'config'>,
 ): boolean {
   if (provider.type === 'bedrock')
