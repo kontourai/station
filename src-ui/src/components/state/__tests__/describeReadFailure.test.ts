@@ -1,5 +1,6 @@
 import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { describe, expect, test } from 'vitest';
+import type { StationConnection } from '../../../connections/station-connection';
 import {
   describeReadFailure,
   READ_FAILURE_FALLBACK,
@@ -13,10 +14,27 @@ import {
  * allowed to show lives here rather than being retyped per view.
  */
 describe('describeReadFailure', () => {
-  test('uses target context for an access refusal without leaking the machine code', () => {
+  test('names who refused a read, never calling it a message, without leaking the machine code', () => {
     expect(
       describeReadFailure(new ChatHttpError(403, 'insufficient_scope')),
-    ).toBe("Station didn't accept this message.");
+    ).toBe('Station refused this device access.');
+  });
+  test('says a refused relayed read was refused by the source Station, and keeps the 401 sentence', () => {
+    const relay = {
+      stationName: 'Receiver',
+      environmentId: 'receiver',
+      routeKind: 'relay',
+      isCurrent: () => true,
+    } as unknown as StationConnection;
+    expect(
+      describeReadFailure(new ChatHttpError(403, 'insufficient_scope'), relay),
+    ).toBe('The source Station refused this device access.');
+    expect(
+      describeReadFailure(new ChatHttpError(401, 'insufficient_scope'), relay),
+    ).toBe('Reconnect to the source Station.');
+    expect(describeReadFailure(new ChatHttpError(401, 'unauthorized'))).toBe(
+      'Reconnect to Station.',
+    );
   });
   test('keeps an unknown diagnostic out of user copy', () => {
     expect(describeReadFailure(new Error('skills read failed'))).toBe(

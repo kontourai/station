@@ -167,6 +167,26 @@ describe('Station authority failure translation', () => {
       }
     },
   );
+  it('names who refused on a 403 only, and keeps the send sentence', () => {
+    const refused = describeStationFailure(
+      new ChatHttpError(403, 'insufficient_scope'),
+      connection('direct'),
+    );
+    expect(refused.refusedBy).toBe('Receiver');
+    expect(refused.body).toBe("Receiver didn't accept this message.");
+    const relayed = describeStationFailure(
+      new ChatHttpError(403, 'insufficient_scope'),
+      connection('relay'),
+    );
+    expect(relayed.refusedBy).toBe('The source Station');
+    expect(relayed.body).toBe("The source Station didn't accept this message.");
+    expect(
+      describeStationFailure(
+        new ChatHttpError(401, 'insufficient_scope'),
+        connection('direct'),
+      ).refusedBy,
+    ).toBeUndefined();
+  });
   it.each([401, 403])(
     'keeps source %i separate from receiver credentials',
     (status) => {

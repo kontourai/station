@@ -465,6 +465,9 @@ authority and delivery disposition. All UI sinks consume the translated result.
 Examples: `Reconnect to <Station>` for target 401;
 `<Station> didn't accept this message.` for target 403;
 `Reconnect to <source>` for source 401.
+A 403 also returns `refusedBy`, the Station that refused. A failed read shows
+`<Station> refused this device access.` from it (`The source Station` for a
+relay), since nothing was sent; sends keep the message sentence.
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
 diagnostic data, never UI copy. Preserve domain-specific safe hints and their
 capability gates.
