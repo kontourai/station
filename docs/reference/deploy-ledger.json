@@ -1,5 +1,41 @@
 [
   {
+    "timestampUtc": "2026-12-04T20:06:42Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261204.47413043058",
+    "sha": "65708271e495bc9f68093cc5b8eeba013942b97e",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47413043058",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261204.47413043058 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#5853](https://github.com/kontourai/station/pull/5853) fix(ci): attribute fallow 3.48 duplication by clone region",
+          "[#5854](https://github.com/kontourai/station/pull/5854) fix(ui): preserve newer intent during delayed Home continuation"
+        ],
+        "ci": [
+          "[#5835](https://github.com/kontourai/station/pull/5835) ci(fast-checks): give very large plans enough shards to finish inside the shard budget",
+          "[#5844](https://github.com/kontourai/station/pull/5844) ci(gallery): run the Gallery on the Playwright 1.65.1 image"
+        ],
+        "docs": [],
+        "other": [
+          "[#5852](https://github.com/kontourai/station/pull/5852) test(ui): include initial Home responses in load profiling",
+          "[#5841](https://github.com/kontourai/station/pull/5841) test(ui): make Home profiling cohorts deterministic and inspectable"
+        ]
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
     "timestampUtc": "2026-12-04T12:23:08Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261204",
