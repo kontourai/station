@@ -316,7 +316,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 /**
  * Interface density (#4692). `comfortable`, the default, reads at a 13px base;
- * `compact` keeps the 12px sizes Station used before. Applied as
+ * `compact` reads at a 12.5px base with 12px detail text. Applied as
  * `data-density` on the document root (src-ui/src/lib/display-preferences.ts).
  */
 export type DensityPreference = 'comfortable' | 'compact';
