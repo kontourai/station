@@ -925,7 +925,8 @@ test('(desktop) opening a row keeps its header in place when a scrollbar appears
   });
   try {
     await page.addStyleTag({
-      content: '.chat-messages::-webkit-scrollbar { width: 16px; }',
+      content:
+        '.chat-messages { scrollbar-width: auto; } .chat-messages::-webkit-scrollbar { width: 16px; }',
     });
     const row = lastToolRow(page);
     await row.waitFor();
