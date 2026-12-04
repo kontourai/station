@@ -835,6 +835,70 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeVisible();
   });
 
+  test('a delayed desktop continuation preserves a newer same-URL New chat draft', async ({
+    page,
+  }) => {
+    await mockTaskFirstHome(page);
+    await page.goto('/');
+    const continuation = page
+      .getByRole('region', { name: 'Continue', exact: true })
+      .getByRole('button', {
+        name: 'Worker task · task first home, station',
+        exact: true,
+      });
+    await expect(continuation).toBeVisible();
+    let releaseLayouts!: () => void;
+    const layoutsReleased = new Promise<void>((resolve) => {
+      releaseLayouts = resolve;
+    });
+    await page.route('**/api/projects/station/layouts', async (route) => {
+      await layoutsReleased;
+      await route.fulfill(
+        json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
+      );
+    });
+    const layoutsRequested = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === '/api/projects/station/layouts',
+    );
+    await continuation.click();
+    await layoutsRequested;
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('chat'))
+      .toBe('task-first-home');
+    const focusedUrl = page.url();
+    const { draft } = await openNewChatDraft(page);
+    await expect(page).toHaveURL(focusedUrl);
+    const input = draft.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await input.fill('Keep this newer draft');
+    const layoutsReceived = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/projects/station/layouts',
+    );
+    releaseLayouts();
+    const response = await layoutsReceived;
+    expect(await response.finished()).toBeNull();
+    expect(await response.json()).toEqual([
+      { id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' },
+    ]);
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    });
+    await expect(page).toHaveURL(focusedUrl);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Keep this newer draft');
+    await input.press('End');
+    await input.pressSequentially(' and keep typing');
+    await expect(input).toHaveValue('Keep this newer draft and keep typing');
+  });
+
   test('desktop prioritizes continuation, guided actions, concrete identity, and customization deep links', async ({
     page,
   }) => {
