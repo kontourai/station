@@ -370,7 +370,7 @@ its intended subdirectory or temporary repository instead of inheriting the
 pushed repository's index and Git directory. A failed check still rejects the push.
 
 In hosted CI, `fast-checks` (reconciled by the required `Source verification
-policy` context; the ruleset lists required contexts) aggregates the affected-test plan, zero to four planned
+policy` context; the ruleset lists required contexts) aggregates the affected-test plan, zero to sixteen planned
 shards, and `fast-checks-statics`. It checks both job outcomes and receipts
 bound to the plan and source revision. Local `ci:fast` still runs its whole
 bounded lane; `STATION_CI_FAST_SCOPE=statics` is the hosted split's explicit
