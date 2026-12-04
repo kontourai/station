@@ -33,10 +33,13 @@ export function StationIdentityLine({
   // the editor would be wholly disabled, so Rename is not offered; Settings ›
   // System says who sets the name.
   const configRead = useConfigQuery().isSuccess;
-  const nameLocked = isManagedLock(
-    useConfigProvenanceQuery().data?.stationName,
-  );
-  const canRename = configRead && !nameLocked;
+  // Offered only once the lock question is answered, so Rename never shows
+  // for a moment and then goes.
+  const provenance = useConfigProvenanceQuery();
+  const canRename =
+    configRead &&
+    provenance.isSuccess &&
+    !isManagedLock(provenance.data?.stationName);
   // Every notice the header chip counts opens in the Station details dialog;
   // this is the way in from the page, whatever the notice.
   const hasNotices = useStationConditions().length > 0;

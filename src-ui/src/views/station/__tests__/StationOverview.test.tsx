@@ -16,6 +16,7 @@ const state = vi.hoisted(() => {
     name: 'Studio Mac',
     configReadable: true,
     nameProvenance: undefined as unknown,
+    provenanceReadable: true,
     devices: [] as unknown[],
     statusError: false,
     active: 0,
@@ -48,7 +49,10 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useConfigQuery: () => ({ isSuccess: state.configReadable }),
   useConfigProvenanceQuery: () => ({
-    data: { stationName: state.nameProvenance },
+    isSuccess: state.provenanceReadable,
+    data: state.provenanceReadable
+      ? { stationName: state.nameProvenance }
+      : undefined,
   }),
   useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useSystemStatusForApiBaseQuery: () => ({
@@ -142,6 +146,7 @@ beforeEach(() => {
   state.name = 'Studio Mac';
   state.configReadable = true;
   state.nameProvenance = undefined;
+  state.provenanceReadable = true;
   state.statusError = false;
   state.active = 0;
   state.thisDeviceId = undefined;
@@ -234,8 +239,14 @@ describe('the Station page overview', () => {
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
 
-  it('omits Rename for a name the managed policy fixes, on the page the lock is set from', () => {
+  it('omits Rename for a name the managed policy fixes', () => {
     state.nameProvenance = { source: 'managed', locked: true };
+    renderOverview();
+    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+  });
+
+  it('offers no Rename until the Station has said whether the name is locked', () => {
+    state.provenanceReadable = false;
     renderOverview();
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
