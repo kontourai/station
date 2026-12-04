@@ -2561,6 +2561,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const historyWorkload: Record<string, number> = {
       sessions: 1000,
       historyUpdatedAt,
+      authoritativeReads: 4,
     };
     if (historyAge === 'mixed') {
       historyWorkload.agedSessions = 996;
@@ -2611,6 +2612,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         const sessions = (await (await response).json()).data;
         expect(sessions).toHaveLength(1000);
         expect(Date.parse(sessions[0].updatedAt)).toBe(historyUpdatedAt);
+        await initialReads;
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
