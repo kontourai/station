@@ -82,10 +82,16 @@
 }
 
 /* Danger: the secondary shape in the danger ink. Only a confirmation dialog
-   fills it (index.css, `.station-dialog--danger`). */
+   fills it (index.css, `.station-dialog--danger`). The fallback ink is the
+   same mix the role makes (the kit's red pulled toward the scheme's text
+   colour), because the bare kit red is 4.1:1 on its own hover tint in the
+   light mode. */
 .button--danger {
   background: var(--st-surface, var(--k-panel));
-  color: var(--st-danger-ink, var(--k-negative));
+  color: var(
+    --st-danger-ink,
+    color-mix(in srgb, var(--k-negative) 55%, CanvasText)
+  );
   border-color: var(--st-line-strong, var(--k-line-strong));
 }
 
@@ -120,7 +126,7 @@
 
 .button--small {
   min-height: var(--st-control-h-sm, calc(var(--k-space-1) * 6.5));
-  padding: 0 var(--k-space-2);
+  padding: 0 calc(var(--k-space-1) * 2.5);
   font-size: var(--st-meta, var(--k-text-xs));
 }
 .button--small.button--ghost,
