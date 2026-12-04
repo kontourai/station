@@ -5333,7 +5333,10 @@ for (const destination of ['inbox', 'another chat'] as const) {
       await expect(
         page.locator('.message-delivery__glyph[data-glyph="sending"]'),
       ).toBeVisible();
-      await page.locator('.chat-dock__inbox-toggle').click();
+      await page
+        .getByRole('region', { name: 'Chat dock', exact: true })
+        .getByRole('button', { name: 'Chats', exact: true })
+        .click();
       const inbox = page.getByRole('region', { name: 'Chats', exact: true });
       await expect(inbox).toBeVisible();
       if (destination === 'another chat') {
