@@ -163,6 +163,18 @@ for (const [label, width, height] of [
         await page.locator('#notification-history-title').waitFor();
         expect(await writes(page)).toEqual([]);
 
+        // The window is the notice's 12 seconds, not the bell's own 4 second
+        // fade: a held row stays fully readable, and its Undo is a full target.
+        const held = await collapsed(page)
+          .first()
+          .evaluate((row) => ({
+            animation: getComputedStyle(row).animationName,
+            undo: row.querySelector('button')?.getBoundingClientRect(),
+          }));
+        expect(held.animation).toBe('none');
+        expect(held.undo?.width).toBeGreaterThanOrEqual(44);
+        expect(held.undo?.height).toBeGreaterThanOrEqual(44);
+
         // A real press on the first row's own Undo: it is not covered, and it
         // takes the row back without any write. The bell stays open.
         await collapsed(page)

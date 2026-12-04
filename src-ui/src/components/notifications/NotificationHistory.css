@@ -382,6 +382,7 @@
 }
 
 .notification-history__undo {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-3);
   border: none;
@@ -390,6 +391,12 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* A row held behind the notice's Undo window (12s) is not on the bell's own
+   4s fade: it stays fully readable, Undo included, until the write runs. */
+.notification-history__dismissed--held {
+  animation: none;
 }
 
 .notification-history__undo:hover,

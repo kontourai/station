@@ -403,6 +403,7 @@ export function NotificationHistory({
                 key={item.id}
                 id={item.id}
                 activity={false}
+                held
                 onUndo={
                   phase === 'pending'
                     ? () => {
@@ -638,10 +639,13 @@ function useClickOutside(
 function DismissedRow({
   id,
   activity,
+  held = false,
   onUndo,
 }: {
   id: string;
   activity: boolean;
+  /** Held behind the shared notice's window rather than the bell's own timer. */
+  held?: boolean;
   onUndo?: () => void;
 }) {
   const message = activity
@@ -653,7 +657,7 @@ function DismissedRow({
       : 'Marking done…';
   return (
     <div
-      className="notification-history__dismissed"
+      className={`notification-history__dismissed${held ? ' notification-history__dismissed--held' : ''}`}
       role="status"
       data-dismissal-id={id}
     >
