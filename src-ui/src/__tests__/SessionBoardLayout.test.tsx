@@ -59,7 +59,7 @@ test('adapts the published Console board view instead of re-implementing it', ()
   );
 });
 
-test('an existing view says "Waiting for a Builder run" and removes itself back to the project', () => {
+test('an existing view says "Needs a Builder run", mounts no board, and removes itself back to the project', () => {
   hoisted.availability = { hasBuilderRun: false };
   render(
     <SessionBoardLayout
@@ -69,7 +69,10 @@ test('an existing view says "Waiting for a Builder run" and removes itself back 
     />,
   );
 
-  expect(screen.getByText('Waiting for a Builder run')).toBeTruthy();
+  expect(screen.getByText('Needs a Builder run')).toBeTruthy();
+  // One state, one look: the board (and its own empty card) is not mounted.
+  expect(screen.queryByText('Canonical console board')).toBeNull();
+  expect(consoleBoardView).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Remove view' }));
   expect(hoisted.removeView).toHaveBeenCalledWith('session-board');
 
@@ -89,6 +92,6 @@ test('a project with a Builder run shows its board with no notice', () => {
   );
 
   expect(screen.getByText('Canonical console board')).toBeTruthy();
-  expect(screen.queryByText('Waiting for a Builder run')).toBeNull();
+  expect(screen.queryByText('Needs a Builder run')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Remove view' })).toBeNull();
 });

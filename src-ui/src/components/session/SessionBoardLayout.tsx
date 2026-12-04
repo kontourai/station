@@ -24,8 +24,9 @@ import './SessionBoardLayout.css';
  * Decisions 5-7).
  *
  * A project with no Builder run is not offered this view (the layout catalog
- * hides it). A link that already exists stays open, says why the board is
- * empty and lets the person remove the view.
+ * hides it). A link that already exists shows only a notice that says what the
+ * view needs and lets the person remove it; the board is not mounted under it,
+ * so the state has one look.
  */
 export function SessionBoardLayout({
   projectSlug,
@@ -40,25 +41,25 @@ export function SessionBoardLayout({
   const removeView = useDeleteProjectLayoutMutation(projectSlug, {
     onSuccess: () => setProject(projectSlug),
   });
+  if (availability && !availability.hasBuilderRun) {
+    return (
+      <div className="session-board-layout__notice">
+        <StatusPill tone="neutral">Needs a Builder run</StatusPill>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={removeView.isPending}
+          onClick={() => removeView.mutate(layoutSlug)}
+        >
+          Remove view
+        </Button>
+        {removeView.isError ? (
+          <StatusPill tone="negative">Couldn't remove it</StatusPill>
+        ) : null}
+      </div>
+    );
+  }
   return (
-    <>
-      {availability && !availability.hasBuilderRun ? (
-        <div className="session-board-layout__notice">
-          <StatusPill tone="neutral">Waiting for a Builder run</StatusPill>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={removeView.isPending}
-            onClick={() => removeView.mutate(layoutSlug)}
-          >
-            Remove view
-          </Button>
-          {removeView.isError ? (
-            <StatusPill tone="negative">Couldn't remove it</StatusPill>
-          ) : null}
-        </div>
-      ) : null}
-      <ConsoleBoardView projectSlug={projectSlug} requireBuilderRun={false} />
-    </>
+    <ConsoleBoardView projectSlug={projectSlug} requireBuilderRun={false} />
   );
 }
