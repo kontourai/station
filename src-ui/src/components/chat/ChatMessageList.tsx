@@ -350,6 +350,21 @@ const TURN_REVEAL_MAX_FRAMES = 60;
 const STATION_MESSAGE_HASH = /^#station-message=/;
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
+function wheelTargetsTranscript(
+  target: EventTarget | null,
+  scroller: HTMLElement,
+) {
+  let element = target instanceof Element ? target : null;
+  while (element && element !== scroller) {
+    if (element.scrollHeight > element.clientHeight) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return false;
+    }
+    element = element.parentElement;
+  }
+  return element === scroller;
+}
+
 function sameLandmarks(
   left: readonly TranscriptTurnLandmark[],
   right: readonly TranscriptTurnLandmark[],
@@ -580,6 +595,7 @@ function ChatMessageListComponent({
     at: number;
   } | null>(null);
   const lastClientHeightRef = useRef<number | null>(null);
+  const lastContainerWidthRef = useRef<number | null>(null);
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(preserveReading);
   const [scrollAnchorVersion, setScrollAnchorVersion] = useState(0);
   const [readerRestoreRequest, setReaderRestoreRequest] = useState<
@@ -1296,6 +1312,8 @@ function ChatMessageListComponent({
     if (!el || typeof ResizeObserver === 'undefined') return;
     visibleAnchorRef.current = captureChatScrollAnchor(el);
     lastClientHeightRef.current = el.clientHeight;
+    lastContainerWidthRef.current = el.offsetWidth;
+    let observedWidth = el.offsetWidth;
     const reanchorGate = createResizeReanchorGate(
       el.clientHeight,
       RESIZE_REANCHOR_THRESHOLD_PX,
@@ -1311,7 +1329,11 @@ function ChatMessageListComponent({
       }
       const returning = lastClientHeightRef.current === 0;
       lastClientHeightRef.current = el.clientHeight;
-      const resized = reanchorGate.shouldReanchor(el.clientHeight);
+      const widthChanged = observedWidth !== el.offsetWidth;
+      observedWidth = el.offsetWidth;
+      lastContainerWidthRef.current = observedWidth;
+      const resized =
+        reanchorGate.shouldReanchor(el.clientHeight) || widthChanged;
       if (scrollAnimationRef.current) return;
       if (!returning && !resized) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
@@ -1597,11 +1619,15 @@ function ChatMessageListComponent({
       return;
     }
     const previousClientHeight = lastClientHeightRef.current;
+    const previousContainerWidth = lastContainerWidthRef.current;
     const resized =
-      previousClientHeight !== null &&
-      Math.abs(target.clientHeight - previousClientHeight) >=
-        RESIZE_REANCHOR_THRESHOLD_PX;
+      (previousClientHeight !== null &&
+        Math.abs(target.clientHeight - previousClientHeight) >=
+          RESIZE_REANCHOR_THRESHOLD_PX) ||
+      (previousContainerWidth !== null &&
+        target.offsetWidth !== previousContainerWidth);
     lastClientHeightRef.current = target.clientHeight;
+    lastContainerWidthRef.current = target.offsetWidth;
     if (scrollAnimationRef.current) return;
     // A dock/keyboard resize can dispatch `scroll` before ResizeObserver gets
     // its turn. Preserve the reader's prior intent during that event: an
@@ -1713,9 +1739,12 @@ function ChatMessageListComponent({
         target.scrollTop - previousTop - (height - scrollHeightRef.current),
       ) <= 1;
     const reachedOldTail =
-      externalScrollContainerRef &&
+      (externalScrollContainerRef || readerScrolling()) &&
       previousTop !== null &&
-      ((tailIntentRef.current && target.scrollTop >= previousTop) ||
+      ((tailIntentRef.current &&
+        (externalScrollContainerRef
+          ? target.scrollTop >= previousTop
+          : target.scrollTop > previousTop && !anchored)) ||
         (target.scrollTop > previousTop &&
           !anchored &&
           shortBy <= growthDeltaRef.current + 2));
@@ -1725,7 +1754,10 @@ function ChatMessageListComponent({
       (shortBy <= (externalScrollContainerRef ? 2 : PINNED_TOLERANCE_PX) ||
         reachedOldTail) &&
       !readerMovingUp;
-    if (reachedOldTail) writeProgrammaticScroll(target, height);
+    if (reachedOldTail) {
+      releaseReaderHold();
+      writeProgrammaticScroll(target, height);
+    }
     isUserScrolledUpRef.current = !isAtBottom;
     setIsUserScrolledUp(!isAtBottom);
     visibleAnchorRef.current = isAtBottom
@@ -1772,9 +1804,11 @@ function ChatMessageListComponent({
     }) => {
       const input = readerInputRef.current;
       const element = messagesContainerRef.current;
+      tailIntentRef.current = false;
       if (
         element &&
         (externalScrollContainerRef ||
+          event.type === 'wheel' ||
           (event.type === 'keydown' &&
             event.key === 'End' &&
             event.target === element))
@@ -1824,7 +1858,9 @@ function ChatMessageListComponent({
               event.deltaMode === 0 &&
               (event.deltaY ?? 0) > 0 &&
               element.scrollTop + (event.deltaY ?? 0) >=
-                element.scrollHeight - element.clientHeight - 2));
+                element.scrollHeight - element.clientHeight - 2 &&
+              (Boolean(externalScrollContainerRef) ||
+                wheelTargetsTranscript(event.target, element))));
       }
       const now = performance.now();
       if (
