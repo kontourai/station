@@ -1591,7 +1591,7 @@ Agent detail views use the branded engine namespace. Model detail views can use
 
 #### Agent connection mutations
 
-`useSaveAgentConnectionMutation()` (always a PUT of the existing registration: an engine connection is adapter-owned and `POST /api/connections` is create-only, so its input no longer offers `isNew: true`), `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string.
+`useSaveAgentConnectionMutation()` (always a PUT of the existing registration: an engine connection is adapter-owned and `POST /api/connections` is create-only, so its input no longer offers `isNew: true`), `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string. A refused save throws `StationHttpError` with its status and machine `code`, so a caller can branch on `use_engine_route` (a command-backed connection saved through the wrong route) instead of reading its sentence.
 
 The writable payload stays on the existing editable fields (`name`, `enabled`, `config`). The read-only `runtimeCatalog` projection should not be treated as user-editable input.
 

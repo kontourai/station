@@ -1165,6 +1165,7 @@ succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it. Its
 **Default model** is saved with **Save**, together with a new name or the
 on/off switch when those change too, and reads back on the page afterwards.
+**Save** is off until the page has read the engine itself, because that read says where the save goes.
 In the Add catalogue, an app that still needs setup offers **Add and set up**:
 after its confirm step it is added, and **Finish setup** opens its page, where
 setup continues. A **Setup required** result also offers **Sign in to** the
