@@ -3583,11 +3583,13 @@ to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
 Every shard of an ordinary PR still takes one of the five shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
-twenty-minute budget plus setup. Four waves leave the merge queue's
-120-minute response window no margin once the plan job and about eight
-minutes of setup per wave are counted, so a plan of up to twelve legs (three
-waves, 4,800 files) is the largest that fits with room; the 2,758-file plan
-takes two waves. Hosted runs must
+twenty-minute budget plus setup. Four waves fit the merge queue's 120-minute
+response window: setup measured 1.3 to 1.7 minutes per leg and the plan job
+at most 2.9 minutes across recent hosted runs, so sixteen legs take about
+2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and even five minutes of setup per
+wave stays at 103. The runner-enforced twenty-minute shard budget, not the
+70-minute job fence, bounds a wave; waiting for a hosted runner is the one
+term the arithmetic cannot bound. The 2,758-file plan takes two waves. Hosted runs must
 establish the actual savings. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
