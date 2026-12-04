@@ -2301,11 +2301,14 @@ station connections profile-apply <id> <profile-ref> --confirm [--timeout-ms=<ms
 
 `station connections update` for a command-backed (ACP) engine connection saves
 its name, on/off switch and default model (`config.defaultModel`) through that
-connection's own route, `PUT /acp/connections/<id>`, after the server refuses
-the generic save with `use_engine_route`; the rest of a full connection record
-is a read-only echo and is not sent. A record that names `command`, `args`,
-`cwd`, `icon` or `provideToolServers`, or none of the three settings, is
-refused with nothing saved: change those with `station acp connections update`.
+connection's own route, `PUT /acp/connections/<id>`. It reads the connection
+first (`GET /api/connections/<id>`, or the saved-but-unregistered list when the
+connection has no detail yet) and, when that read says it is an ACP connection,
+sends the update there directly, whether the patch is a full record or only a
+model, or a name and switch; the rest of a full connection record is a
+read-only echo and is not sent. A patch that names `command`, `args`, `cwd`,
+`icon` or `provideToolServers`, or none of the three settings, is refused
+before anything is sent: change those with `station acp connections update`.
 
 `station connections models` lists the catalog the Station currently knows.
 A listed model may still be rejected when the provider runs a turn. An

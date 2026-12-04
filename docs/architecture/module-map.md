@@ -3100,9 +3100,11 @@ authority, registers nothing when only settings change, and keeps them under
 connection called `acp`) so they never land in the global ACP adapter's entry.
 The settings are written before the connection's record; if the record write
 fails, the route takes its own settings keys back, so a failed save leaves no
-model committed. A model an earlier version saved for a connection called `acp`
-under the global entry is read as that connection's model until it has its own
-key, moves to it on the next settings save, and is not read back once cleared.
+model committed. A model-only save never touches `acp.json`, and a record save
+normalizes only the fields it sent. A model an earlier version saved for a
+connection called `acp` under the global entry is read as that connection's
+model until it has its own key, moves to it on the first save that changes
+anything (a rename included), and is not read back once cleared.
 The inspector projects the default model back on the connection. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned

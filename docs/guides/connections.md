@@ -1166,6 +1166,7 @@ it reported when it connected and the tool servers Station passes to it. Its
 **Default model** is saved with **Save**, together with a new name or the
 on/off switch when those change too, and reads back on the page afterwards.
 **Save** is off until the page has read the engine itself, because that read says where the save goes.
+If Station still refuses a save because the engine saves another way, nothing is sent again: the page says so and offers **Reload**, which only reads the engine again, and you save once more from there.
 In the Add catalogue, an app that still needs setup offers **Add and set up**:
 after its confirm step it is added, and **Finish setup** opens its page, where
 setup continues. A **Setup required** result also offers **Sign in to** the
