@@ -189,6 +189,56 @@ describe('component and style policy', () => {
       ).toEqual([]);
     }
   });
+  it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
+    const file = 'src-ui/src/views/Panel.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Badge as StateMarker, StatusBadge as Marker } from '@kontourai/ui/react';
+import { Button as Action } from '../components/Button';
+const row = <><StateMarker value="Off" tone="neutral" /><Marker status="x" /><Action variant="link" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Kit from '@kontourai/ui/react';
+import { Button } from '../components/Button';
+const Marker = Kit.Badge;
+const Edit = Button;
+const row = <><Kit.Badge value="Off" /><Kit.StatusBadge status="x" /><Marker value="y" /><Edit size="lg" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'retired-button', key: 'size="lg"' },
+    ]);
+    // A retired value behind a conditional, `||`, a cast or a template literal.
+    expect(
+      inspectComponentStyle(
+        file,
+        '<><Button variant={open ? "danger-outline" : "ghost"} /><Button variant={(mode || "link") as ButtonVariant} /><Button variant={`success`} /></>',
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+    ]);
+    // A renamed Badge that is not the kit's, and a current variant behind a
+    // conditional, stay clean.
+    for (const source of [
+      `import { Badge as Marker } from './Local';
+const row = <Marker />;`,
+      `import { Button as Action } from '../components/Button';
+const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
+    ])
+      expect(inspectComponentStyle(file, source), source).toEqual([]);
+  });
   describe('as a child process against a disposable repository', () => {
     const makeTempDir = trackTempDirs({ lifetime: 'test' });
     const runGate = (

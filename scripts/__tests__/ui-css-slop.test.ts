@@ -155,7 +155,7 @@ describe('UI CSS slop policy', () => {
     for (const css of [
       '.a { font-size: var(--st-meta); }',
       '.a { font-size: var(--k-text-sm); }',
-      '.a { font-size: inherit; } .b { font-size: 1em } .c { font-size: 120% } .d { font-size: smaller }',
+      '.a { font-size: inherit; } .d { font-size: smaller }',
       '.a { font-weight: 400; } .b { font-weight: 500 } .c { font-weight: 600 } .d { font-weight: inherit }',
       '.a { border-radius: var(--st-radius-card); }',
       '.a { border-radius: 0; } .b { border-radius: 50%; } .c { border-radius: inherit }',
@@ -167,6 +167,72 @@ describe('UI CSS slop policy', () => {
         css,
       ).toEqual([]);
     }
+  });
+
+  it('counts the valid CSS forms that carry the same literals', () => {
+    // A relative size, a heavier weight, a literal beside a token and a literal
+    // in a var() fallback are each a value the role layer does not own.
+    const cases: Array<[string, string[]]> = [
+      [
+        '.a { font-size: 1em; } .b { font-size: 120% }',
+        ['font-size-literal', 'font-size-literal'],
+      ],
+      [
+        '.a { font-size: .875REM; } .b { font-size: +12px }',
+        ['font-size-literal', 'font-size-literal'],
+      ],
+      ['.a { font-size: var(--st-body, 17px); }', ['font-size-literal']],
+      [
+        '.a { font-size: var(--k-text-sm, var(--k-text-md, 1.1em)); }',
+        ['font-size-literal'],
+      ],
+      [
+        '.a { font-weight: 800; } .b { font-weight: 650.5 } .c { font-weight: BOLD }',
+        ['heavy-weight', 'heavy-weight', 'heavy-weight'],
+      ],
+      ['.a { font-weight: var(--st-w-strong, 700); }', ['heavy-weight']],
+      [
+        '.a { font: bold 12px/1.4 Inter, sans-serif; }',
+        ['font-size-literal', 'heavy-weight'],
+      ],
+      [
+        '.a { font: 400 var(--st-body)/1.5 var(--k-font-ui); } .b { font: 600 13px x }',
+        ['font-size-literal'],
+      ],
+      [
+        '.a { border-radius: var(--st-radius-control) 17px; }',
+        ['radius-literal'],
+      ],
+      [
+        '.a { border-radius: 4px / 8px; } .b { border-radius: calc(var(--st-radius-card) - 2px) }',
+        ['radius-literal', 'radius-literal'],
+      ],
+      [
+        '.a { border-radius: var(--st-radius-card, 12px); }',
+        ['radius-literal'],
+      ],
+      [
+        '.a { box-shadow: var(--st-elev-1, 0 2px 5px black); }',
+        ['shadow-literal'],
+      ],
+      [
+        '.a { box-shadow: var(--st-elev-1), 0 0 0 1px var(--k-line); }',
+        ['shadow-literal'],
+      ],
+    ];
+    for (const [css, expected] of cases)
+      expect(kinds(css), css).toEqual(expected);
+    // Tokens, with or without a token fallback, stay clean, and a legacy call
+    // leaves its fallback to component-style-hygiene.
+    for (const css of [
+      '.a { font-size: var(--st-body, var(--k-text-sm)); }',
+      '.a { font-weight: var(--st-w-strong, 600); }',
+      '.a { font: 400 var(--st-body)/1.5 var(--k-font-ui); } .b { font: inherit }',
+      '.a { border-radius: var(--st-radius-card, var(--k-radius-md)); }',
+      '.a { box-shadow: var(--st-elev-1, none); } .b { box-shadow: var(--st-elev-1), var(--st-elev-2) }',
+      '.a { font-size: var(--text-lg, 14px); border-radius: var(--radius-md, 6px); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
   });
 
   it('counts one finding per kind per declaration', () => {

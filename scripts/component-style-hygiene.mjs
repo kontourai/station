@@ -51,6 +51,109 @@ const REMEDIES = Object.freeze({
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
 });
 
+const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
+
+/**
+ * The local names a file gives the components these rules are about, so a
+ * renamed import (`import { Badge as Marker }`), a namespace import
+ * (`Kit.Badge`) and a one-hop alias (`const Action = Button`) are read as what
+ * they are. A name the file does not import is still matched by its own
+ * spelling, as before. `badge` maps a local name to the kit component.
+ */
+function componentBindings(ast) {
+  const badge = new Map();
+  const button = new Set();
+  const kitNamespaces = new Set();
+  const aliases = [];
+  for (const statement of ast.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const kit =
+        ts.isStringLiteral(statement.moduleSpecifier) &&
+        KIT_MODULE.test(statement.moduleSpecifier.text);
+      const bindings = statement.importClause?.namedBindings;
+      if (!bindings) continue;
+      if (ts.isNamespaceImport(bindings)) {
+        if (kit) kitNamespaces.add(bindings.name.text);
+        continue;
+      }
+      for (const element of bindings.elements) {
+        const imported = (element.propertyName ?? element.name).text;
+        if (kit && KIT_STATE_BADGE.test(imported))
+          badge.set(element.name.text, imported);
+        if (BUTTON_TAG.test(imported)) button.add(element.name.text);
+      }
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations)
+        if (
+          ts.isIdentifier(declaration.name) &&
+          declaration.initializer &&
+          (ts.isIdentifier(declaration.initializer) ||
+            (ts.isPropertyAccessExpression(declaration.initializer) &&
+              ts.isIdentifier(declaration.initializer.expression)))
+        )
+          aliases.push([
+            declaration.name.text,
+            declaration.initializer.getText(ast),
+          ]);
+    }
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [name, target] of aliases) {
+      const [namespace, member] = target.split('.');
+      const kitName =
+        badge.get(target) ??
+        (member !== undefined &&
+        kitNamespaces.has(namespace) &&
+        KIT_STATE_BADGE.test(member)
+          ? member
+          : undefined) ??
+        (KIT_STATE_BADGE.test(target) ? target : undefined);
+      if (kitName && !badge.has(name)) {
+        badge.set(name, kitName);
+        changed = true;
+      }
+      if (
+        (button.has(target) || BUTTON_TAG.test(target)) &&
+        !button.has(name)
+      ) {
+        button.add(name);
+        changed = true;
+      }
+    }
+  }
+  return { badge, button, kitNamespaces };
+}
+
+/**
+ * Every string a JSX attribute value can evaluate to through a conditional,
+ * `&&`, `||`, `??`, parentheses or a type assertion.
+ */
+function literalAttributeValues(initializer) {
+  const values = [];
+  const walk = (node) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      values.push(node.text);
+    else if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
+    else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node)
+    )
+      walk(node.expression);
+    else if (ts.isConditionalExpression(node)) {
+      walk(node.whenTrue);
+      walk(node.whenFalse);
+    } else if (ts.isBinaryExpression(node)) {
+      walk(node.left);
+      walk(node.right);
+    }
+  };
+  walk(initializer);
+  return values;
+}
+
 /** The literal text of a string-valued JSX attribute initializer, if any. */
 function literalAttributeText(initializer) {
   const literal = ts.isStringLiteral(initializer)
@@ -93,6 +196,20 @@ export function inspectComponentStyle(file, source) {
     true,
     ts.ScriptKind.TSX,
   );
+  const bindings = componentBindings(ast);
+  /** The kit component a tag names (`Badge` or `StatusBadge`), by any local name. */
+  const kitBadge = (tag) => {
+    const named = bindings.badge.get(tag);
+    if (named) return named;
+    const [namespace, member, ...more] = tag.split('.');
+    if (more.length === 0 && member !== undefined)
+      return bindings.kitNamespaces.has(namespace) &&
+        KIT_STATE_BADGE.test(member)
+        ? member
+        : undefined;
+    return KIT_STATE_BADGE.test(tag) ? tag : undefined;
+  };
+  const isButton = (tag) => bindings.button.has(tag) || BUTTON_TAG.test(tag);
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
     // A hand-rolled error surface with its own retry/recovery action is the
@@ -126,19 +243,22 @@ export function inspectComponentStyle(file, source) {
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
-      if (KIT_STATE_BADGE.test(tag) && file.startsWith('src-ui/')) {
-        findings.push({ kind: 'state-badge', key: tag });
+      const badgeName = kitBadge(tag);
+      if (badgeName && file.startsWith('src-ui/')) {
+        // The key names the kit component, not the local alias.
+        findings.push({ kind: 'state-badge', key: badgeName });
       }
-      if (BUTTON_TAG.test(tag)) {
+      if (isButton(tag)) {
         for (const attribute of node.attributes.properties) {
           if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
           const name = attribute.name.getText(ast);
-          const value = literalAttributeText(attribute.initializer);
-          if (value !== undefined && RETIRED_BUTTON_PROPS[name]?.has(value))
-            findings.push({
-              kind: 'retired-button',
-              key: `${name}="${value}"`,
-            });
+          if (!RETIRED_BUTTON_PROPS[name]) continue;
+          for (const value of literalAttributeValues(attribute.initializer))
+            if (RETIRED_BUTTON_PROPS[name].has(value))
+              findings.push({
+                kind: 'retired-button',
+                key: `${name}="${value}"`,
+              });
         }
       }
       if (/^[a-z]/.test(tag) && !tag.includes('.')) {
