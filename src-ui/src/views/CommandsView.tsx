@@ -1,6 +1,7 @@
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { Button } from '../components/Button';
+import { newChatFallbackAgent } from '../components/modals/new-chat-modal-utils';
 import { PageRow } from '../components/PageRow';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
@@ -64,11 +65,12 @@ export function CommandsView() {
     models,
   );
 
-  // The chat a command is used in: the open one, else a new one on the default
-  // Agent. One answer, read by each row's status, its Use in chat and whether
-  // that is enabled, so a row never says Available beside a dead button.
-  const fallbackAgent =
-    agents.find((agent) => agent.slug === 'station') ?? agents[0];
+  // The chat a command is used in: the open one, else a new one on the Agent
+  // New chat would start on (the first runnable Agent in its fixed order, never
+  // one that cannot run). One answer, read by each row's status, its Use in
+  // chat and whether that is enabled, so a row never says Available beside a
+  // dead button.
+  const fallbackAgent = newChatFallbackAgent(agents);
   const hasChatTarget = activeSessionId !== null || fallbackAgent !== undefined;
 
   function stageInChat(command: string) {

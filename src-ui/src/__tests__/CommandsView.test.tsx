@@ -193,6 +193,46 @@ describe('CommandsView', () => {
         expect((button as HTMLButtonElement).disabled).toBe(true);
     });
 
+    test('an agent that cannot run is not a chat target, so nothing reads Available', () => {
+      agentsMock.list = [
+        { slug: 'station', name: 'Station', available: false },
+      ] as never;
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+
+      expect(screen.queryByText('Available')).toBeNull();
+      expect(screen.getAllByText('Needs an agent')).toHaveLength(2);
+      for (const button of screen.getAllByRole('button', {
+        name: 'Use in chat',
+      }))
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    test('a new chat starts on the Agent New chat would pick, not list position', () => {
+      agentsMock.list = [
+        { slug: 'station', name: 'Station' },
+        {
+          slug: 'claude',
+          name: 'Claude Code',
+          engineId: 'claude',
+          engineDefault: true,
+        },
+      ] as never;
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Use in chat' })[0] as Element,
+      );
+
+      expect(createChatSession).toHaveBeenCalledWith('claude', 'Claude Code');
+    });
+
     test('and an agent, an available command is offered and starts a new chat', () => {
       render(
         <ActiveChatsProvider>
