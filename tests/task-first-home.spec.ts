@@ -865,60 +865,75 @@ test.describe('Task-first Home (#332, mocked)', () => {
           json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
         );
       });
-      const layoutsRequested = page.waitForRequest(
-        (request) =>
-          new URL(request.url()).pathname === '/api/projects/station/layouts',
-      );
-      await continuation.click();
-      await layoutsRequested;
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('chat'))
-        .toBe('task-first-home');
-      if (!newerDraft) {
-        releaseLayouts();
+      try {
+        const layoutsRequested = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === '/api/projects/station/layouts',
+        );
+        await continuation.click();
+        await layoutsRequested;
         await expect
-          .poll(() => new URL(page.url()).pathname)
-          .toBe('/projects/station/layouts/coding');
-        await expect(
-          page
-            .getByRole('region', { name: 'Chat', exact: true })
-            .getByRole('button', {
-              name: /^Worker task · task first home\b/,
-            }),
-        ).toHaveAttribute('aria-current', 'true');
-        return;
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe('task-first-home');
+        expect(new URL(page.url()).pathname).toBe('/');
+        if (!newerDraft) {
+          releaseLayouts();
+          await expect
+            .poll(() => new URL(page.url()).pathname)
+            .toBe('/projects/station/layouts/coding');
+          await expect(
+            page
+              .getByRole('region', { name: 'Chat', exact: true })
+              .getByRole('button', {
+                name: /^Worker task · task first home\b/,
+              }),
+          ).toHaveAttribute('aria-current', 'true');
+          return;
+        }
+        const focusedUrl = page.url();
+        await page
+          .getByRole('region', { name: 'Dock', exact: true })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click();
+        const draft = page
+          .getByRole('region', { name: 'New chat', exact: true })
+          .getByRole('form', { name: 'Start work' });
+        await expect(draft).toBeVisible();
+        await expect(page).toHaveURL(focusedUrl);
+        const input = draft.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await input.fill('Keep this newer draft');
+        const layoutsReceived = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+            '/api/projects/station/layouts',
+        );
+        releaseLayouts();
+        const response = await layoutsReceived;
+        expect(await response.finished()).toBeNull();
+        expect(await response.json()).toEqual([
+          { id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' },
+        ]);
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+        });
+        await expect(page).toHaveURL(focusedUrl);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('Keep this newer draft');
+        await input.press('End');
+        await input.pressSequentially(' and keep typing');
+        await expect(input).toHaveValue(
+          'Keep this newer draft and keep typing',
+        );
+      } finally {
+        releaseLayouts();
       }
-      const focusedUrl = page.url();
-      const { draft } = await openNewChatDraft(page);
-      await expect(page).toHaveURL(focusedUrl);
-      const input = draft.getByRole('textbox', {
-        name: 'What would you like done?',
-      });
-      await input.fill('Keep this newer draft');
-      const layoutsReceived = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/projects/station/layouts',
-      );
-      releaseLayouts();
-      const response = await layoutsReceived;
-      expect(await response.finished()).toBeNull();
-      expect(await response.json()).toEqual([
-        { id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' },
-      ]);
-      await page.evaluate(async () => {
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve()),
-        );
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve()),
-        );
-      });
-      await expect(page).toHaveURL(focusedUrl);
-      await expect(input).toBeFocused();
-      await expect(input).toHaveValue('Keep this newer draft');
-      await input.press('End');
-      await input.pressSequentially(' and keep typing');
-      await expect(input).toHaveValue('Keep this newer draft and keep typing');
     });
   }
 
