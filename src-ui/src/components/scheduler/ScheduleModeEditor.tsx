@@ -297,9 +297,7 @@ export function ScheduleModeEditor({
         </div>
       )}
 
-      {mode === 'cron' && (
-        <CronEditor value={value} onChange={onChange} timezone={timezone} />
-      )}
+      {mode === 'cron' && <CronEditor value={value} onChange={onChange} />}
     </div>
   );
 }

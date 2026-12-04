@@ -444,13 +444,6 @@
 }
 
 /* ── Mobile responsive ── */
-.cron-editor__tz-note {
-  display: block;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-top: 0.25rem;
-}
-
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   /* Small editable text makes iOS zoom the dialog beyond its viewport. */
   .schedule__field input,

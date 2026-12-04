@@ -47,12 +47,9 @@ function validateCronField(
 export function CronEditor({
   value,
   onChange,
-  timezone,
 }: {
   value: string;
   onChange: (cron: string) => void;
-  /** The schedule's zone: the one place the hour in these fields is read. */
-  timezone: string;
 }) {
   const parts = (value || '* * * * *').split(/\s+/);
   while (parts.length < 5) parts.push('*');
@@ -128,7 +125,6 @@ export function CronEditor({
           </div>
         );
       })()}
-      <span className="cron-editor__tz-note">Times are in {timezone}</span>
     </div>
   );
 }
