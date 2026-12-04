@@ -116,9 +116,10 @@ describe('POST /registry/recheck queue', () => {
       return { connections: [] };
     });
     // The five retries take longer than the read's ceiling in real time. The
-    // clock is held still so they all fall before it: past it, the read is
-    // retired and replaced (acp-recheck-read-ceiling.test.ts).
-    vi.useFakeTimers({ toFake: ['Date'] });
+    // clocks are held still so they all fall before it: past it, the read is
+    // retired and replaced (acp-recheck-read-ceiling.test.ts). The read's age
+    // is on the monotonic clock, so that one is held too.
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     try {
       for (let retry = 1; retry <= 5; retry += 1) {
         const reply = await check();
