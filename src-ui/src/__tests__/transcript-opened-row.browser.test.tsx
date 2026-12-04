@@ -1,8 +1,8 @@
 /**
  * A row the reader opens at the end of the transcript stays where it is,
  * including as what it opened finishes rendering, an answer still streaming
- * and a new answer arriving: Scroll to bottom shows while it is held, and the
- * tail is followed again once the reader is back at the end. What needs the
+ * and a new answer arriving. The tail is followed again once the reader is
+ * back at the end. What needs the
  * reader ends the hold (their own message, a request), and so does closing
  * the row or switching chats.
  */
@@ -73,12 +73,23 @@ async function openAndGrow(page: Page) {
   return row;
 }
 
-/** Wheels over the middle of the transcript. */
+/** Wheels over the transcript's gutter, outside nested output scrollers. */
 async function wheelOver(page: Page, deltaY: number) {
-  const log = (await page
-    .getByRole('log', { name: 'Conversation transcript' })
-    .boundingBox())!;
-  await page.mouse.move(log.x + log.width / 2, log.y + log.height / 2);
+  const log = page.getByRole('log', { name: 'Conversation transcript' });
+  const point = await log.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    for (let left = Math.floor(box.right) - 1; left > box.left; left -= 1)
+      for (const top of [
+        box.top + box.height / 2,
+        box.top + 12,
+        box.bottom - 12,
+      ])
+        if (document.elementFromPoint(left, top) === element)
+          return { x: left, y: top };
+    return null;
+  });
+  expect(point, 'a point on the transcript itself').not.toBeNull();
+  await page.mouse.move(point!.x, point!.y);
   await page.mouse.wheel(0, deltaY);
 }
 
@@ -195,15 +206,17 @@ for (const [name, viewport] of [
         });
         await frames(page);
         expect(await rowTop(page), 'late detail growth').toBeCloseTo(before, 0);
-        // A new answer arriving while held is not followed either: Scroll to
-        // bottom tells the reader it is there.
+        // A new answer arriving while held is not followed either.
         await call(page, '__answer', 'A new answer arrives at the tail.');
         await frames(page);
         await page.waitForTimeout(300);
         expect(await rowTop(page), 'a new answer').toBeCloseTo(before, 0);
-        await expect.poll(() => scrollToBottom(page).count()).toBe(1);
+        await expect
+          .poll(() => scrollToBottom(page).count())
+          .toBe(name === 'desktop' ? 1 : 0);
         // Back at the end, the tail is followed again.
-        await scrollToBottom(page).click();
+        if (name === 'desktop') await scrollToBottom(page).click();
+        else await wheelOver(page, 100_000);
         await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
       } finally {
@@ -229,11 +242,65 @@ for (const [name, viewport] of [
         opened,
         0,
       );
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       // Back at the end, the stream is followed again.
-      await scrollToBottom(page).click();
+      if (name === 'desktop') await scrollToBottom(page).click();
+      else {
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .evaluate((element: HTMLElement) => {
+            let wheelStart: number | null = null;
+            element.addEventListener(
+              'wheel',
+              (event) => {
+                if (event.target === element && event.deltaY > 0)
+                  wheelStart = element.scrollTop;
+              },
+              { capture: true, once: true },
+            );
+            window.addEventListener(
+              'scroll',
+              (event) => {
+                if (
+                  event.target !== element ||
+                  wheelStart === null ||
+                  element.scrollTop <= wheelStart ||
+                  element.dataset.interleaved
+                )
+                  return;
+                const previousHeight = element.scrollHeight;
+                const late = document.createElement('div');
+                late.style.flex = '0 0 64px';
+                element.insertBefore(late, element.lastElementChild);
+                element.dataset.interleaved = String(
+                  element.scrollHeight - previousHeight,
+                );
+              },
+              { capture: true },
+            );
+          });
+        await wheelOver(page, 100_000);
+        await expect
+          .poll(() =>
+            page
+              .getByRole('log', { name: 'Conversation transcript' })
+              .getAttribute('data-interleaved')
+              .then(Number),
+          )
+          .toBeGreaterThanOrEqual(64);
+      }
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      const height = await page
+        .getByRole('log', { name: 'Conversation transcript' })
+        .evaluate((element) => element.scrollHeight);
       await page.waitForTimeout(500);
+      expect(
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .evaluate((element) => element.scrollHeight),
+      ).toBeGreaterThan(height);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
       expect(await rowTop(page), 'followed again').toBeLessThan(opened - 20);
       await stopStream(page);
@@ -364,8 +431,11 @@ for (const [name, viewport] of [
       await page.waitForTimeout(1_200);
       await frames(page);
       const closed = await rowTop(page);
-      // Not at the end: they are scrolled up like any reader, and told so.
-      expect(await scrollToBottom(page).count()).toBe(1);
+      // Not at the end: they are scrolled up like any reader.
+      expect(await distanceFromEnd(page)).toBeGreaterThan(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       await call(page, '__streamTail', ' more words below');
       await frames(page);
       expect(await rowTop(page)).toBeCloseTo(closed, 0);
@@ -388,7 +458,9 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await rowTop(page), 'not moved').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -451,7 +523,9 @@ for (const [name, viewport] of [
       await page.waitForTimeout(400);
       await frames(page);
       expect(await rowTop(page), 'queueing alone').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       await call(page, '__setLive', false);
       await frames(page);
       await call(page, '__deliver', 'Also check the release notes.');
@@ -495,7 +569,9 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await rowTop(page), 'still held').toBeCloseTo(held, 0);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(1);
+      await expect
+        .poll(() => scrollToBottom(page).count())
+        .toBe(name === 'desktop' ? 1 : 0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -522,7 +598,9 @@ for (const [name, viewport] of [
       await page.waitForTimeout(400);
       await frames(page);
       expect(await rowTop(page), 'not moved').toBeCloseTo(held, 0);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -555,11 +633,11 @@ for (const [name, viewport] of [
     try {
       await settledAtTail(page);
       await openAndGrow(page);
-      const log = (await page
-        .getByRole('log', { name: 'Conversation transcript' })
-        .boundingBox())!;
-      await page.mouse.move(log.x + log.width / 2, log.y + log.height / 2);
-      await page.mouse.wheel(0, -2000);
+      const previousTop = await transcriptTop(page);
+      await wheelOver(page, -2000);
+      await expect
+        .poll(() => transcriptTop(page))
+        .toBeLessThan(previousTop - 1500);
       await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(2_000);
       await page.waitForTimeout(400);
       await frames(page);
@@ -618,7 +696,9 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await distanceFromEnd(page), 'not moved').toBeGreaterThan(100);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await scrollToBottom(page).count()).toBe(
+        name === 'desktop' ? 1 : 0,
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -864,6 +944,29 @@ for (const [name, viewport] of [
 // Smooth keyboard scrolling and the glide, as a desktop reader has them.
 const SMOOTH = { reducedMotion: 'no-preference' } as const;
 
+test('(phone) scrolling nested output does not turn a later transcript drag into a jump to the end', async () => {
+  const { browser, page, errors } = await tailFixture(PHONE);
+  try {
+    await settledAtTail(page);
+    await openAndGrow(page);
+    const output = page.locator('.tool-call__code--scrollable').last();
+    await output.hover();
+    const before = await transcriptTop(page);
+    await page.mouse.wheel(0, 100_000);
+    await expect
+      .poll(() => output.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await transcriptTop(page)).toBe(before);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(100);
+    await dragScroller(page, 20);
+    expect(await transcriptTop(page)).toBeCloseTo(before + 20, 0);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(100);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('(desktop) holding a row shows Scroll to bottom without moving the row', async () => {
   const { browser, page, errors } = await tailFixture(DESKTOP, SMOOTH);
   try {
@@ -912,6 +1015,43 @@ test('(desktop) with a row held, Scroll to bottom reaches the end', async () => 
     await frames(page);
     expect(await distanceFromEnd(page)).toBeLessThanOrEqual(1);
     expect(await scrollToBottom(page).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('(desktop) opening a row keeps its header in place when a scrollbar appears', async () => {
+  const { browser, page, errors } = await tailFixture(DESKTOP, {
+    turns: 1,
+    dockHeight: 500,
+    classicScrollbars: true,
+  });
+  try {
+    const row = lastToolRow(page);
+    await row.waitFor();
+    await frames(page);
+    const dimensions = () =>
+      page
+        .getByRole('log', { name: 'Conversation transcript' })
+        .evaluate((element) => ({
+          clientWidth: element.clientWidth,
+          offsetWidth: (element as HTMLElement).offsetWidth,
+          overflowing: element.scrollHeight > element.clientHeight,
+        }));
+    const before = await dimensions();
+    expect(before.overflowing).toBe(false);
+    const top = await rowTop(page);
+    await row.click();
+    await expect.poll(() => row.getAttribute('aria-expanded')).toBe('true');
+    await frames(page);
+    const after = await dimensions();
+    expect(after.overflowing).toBe(true);
+    expect(after.offsetWidth).toBe(before.offsetWidth);
+    expect(after.clientWidth).toBeLessThan(before.clientWidth);
+    expect(Math.abs((await rowTop(page)) - top)).toBeLessThanOrEqual(
+      READ_ROW_DRIFT_PX,
+    );
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
