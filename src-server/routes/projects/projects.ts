@@ -1358,7 +1358,7 @@ export function createProjectRoutes(
         return c.json(
           {
             success: false,
-            error: describeProjectSlugConflict(name),
+            error: describeProjectSlugConflict(name, conflict),
             data: conflict,
           },
           409,
