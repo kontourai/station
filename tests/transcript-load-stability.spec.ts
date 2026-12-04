@@ -441,9 +441,13 @@ test('the composer measuring itself never opens a gap under the newest message',
     (mark) => mark.label === 'rows-visible',
   )!.t;
   const framed = timeline.frames.filter(
-    (frame) => frame.t >= rowsVisible && frame.log && frame.composer,
+    (frame) => frame.t >= rowsVisible && frame.log,
   );
   expect(framed.length).toBeGreaterThan(0);
+  expect(
+    framed.filter((frame) => !frame.composer).map((frame) => frame.t),
+    'frames with a transcript but no measurable composer surface',
+  ).toEqual([]);
   expect(
     framed
       .filter((frame) => frame.distanceFromBottom > 1)
@@ -456,8 +460,11 @@ test('the composer measuring itself never opens a gap under the newest message',
         (frame) =>
           Math.abs(frame.composer!.top - frame.composer!.regionBottom) > 0.5,
       )
-      .map((frame) => frame.t),
-    'frames where the composer came loose from the transcript',
+      .map((frame) => ({
+        t: frame.t,
+        offset: frame.composer!.top - frame.composer!.regionBottom,
+      })),
+    'frames where the visible composer edge came loose from the transcript',
   ).toEqual([]);
   await expect(transcript).toBeVisible();
 });
