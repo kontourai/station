@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -18,9 +18,11 @@ import {
   readWorkflowDocuments,
 } from '../actionlint-gate.mjs';
 import {
+  FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PLAN_BUDGET_MS,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksShardCount,
 } from '../lib/fast-checks-shards.mjs';
 import { readPnpmLockfile } from '../lib/pnpm-lockfile.mjs';
 import {
@@ -2248,6 +2250,33 @@ describe('CI verification workflow contracts', () => {
     // Literal beside the derived value: a change to the constant must be a
     // deliberate edit here too.
     expect(FAST_CHECKS_SHARD_COUNT).toBe(4);
+    // #5829: the matrix follows the planned count, so the planner's ceiling
+    // is the matrix ceiling; the required status contexts name no shard.
+    expect(FAST_CHECKS_MAX_SHARD_COUNT).toBe(16);
+    expect(fastChecksShardCount(2758)).toBe(7);
+    expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
+    // #5829: every ordinary-PR leg 1-16 maps into the five shared slots, so
+    // each of the five rows names all sixteen legs and the PR source bound
+    // stays five. `queue: max` holds an extra leg as pending; GitHub bounds
+    // that at 100 pending jobs per group and cancels any additional job when
+    // the queue is full. One run keeps four legs in flight, the concurrency the integration reserve was
+    // measured against.
+    const shardGroup = String(shard.concurrency?.group);
+    for (let leg = 1; leg <= 16; leg++)
+      expect(
+        shardGroup.match(
+          new RegExp(`matrix\\.shard == ${leg} && 'ci-pr-shards-[a-z]+'`, 'g'),
+        ),
+        `leg ${leg}`,
+      ).toHaveLength(5);
+    expect(shardGroup).not.toContain('matrix.shard == 17');
+    expect(shard.concurrency?.queue).toBe('max');
+    expect(shard.concurrency?.['cancel-in-progress']).toBe(false);
+    expect(
+      (shard.strategy as { 'max-parallel'?: number } | undefined)?.[
+        'max-parallel'
+      ],
+    ).toBe(4);
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,
@@ -3435,6 +3464,62 @@ describe('CI verification workflow contracts', () => {
     expect(recovery).toContain('github-token: $' + '{{ github.token }}');
     expect(recovery).not.toContain('physical-host-capacity@');
     expect(recovery).toContain('cancel-in-progress: false');
+  });
+});
+
+/**
+ * #5802 moved `@playwright/test` to 1.65.1 while both Gallery workflows still
+ * ran the v1.65.0 container, so every PR Gallery died before capturing with
+ * `Executable doesn't exist at /ms-playwright/chromium_headless_shell-1255`
+ * (#3508). The nightly pin was already compared with the lockfile above, but
+ * the PR workflow was not, and a new workflow could pin an image nobody
+ * compared. This reads every workflow instead of naming the two files.
+ */
+describe('every pinned Playwright image matches the lockfile', () => {
+  const imagePattern =
+    /mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+@sha256:[0-9a-f]{64}/g;
+  const pinsByFile = () =>
+    readdirSync(resolve(root, '.github/workflows'))
+      .filter((name) => /\.ya?ml$/.test(name))
+      .map((name) => ({
+        name,
+        versions: [...workflow(name).matchAll(imagePattern)].map(
+          (match) => match[1],
+        ),
+      }))
+      .filter(({ versions }) => versions.length > 0);
+
+  it('pins both Gallery workflows to the resolved playwright-core version', () => {
+    const lockfile = readPnpmLockfile(root) as {
+      importers: Record<
+        string,
+        { devDependencies?: Record<string, { version?: unknown }> }
+      >;
+      packages: Record<string, unknown>;
+    };
+    const resolvedTest = String(
+      lockfile.importers['.']?.devDependencies?.['@playwright/test']?.version,
+    ).replace(/\(.*$/, '');
+    // The browser revision the image ships is the one `playwright-core`
+    // expects, so that is the version the image tag must equal.
+    const coreVersions = Object.keys(lockfile.packages)
+      .filter((key) => key.startsWith('playwright-core@'))
+      .map((key) => key.slice('playwright-core@'.length));
+    expect(coreVersions).toEqual([resolvedTest]);
+
+    const pins = pinsByFile();
+    // A workflow that drops its pin must fail here, not silently narrow the
+    // set this loop checks.
+    expect(pins.map(({ name }) => name).sort()).toEqual([
+      'gallery-pr-check.yml',
+      'nightly-gallery.yml',
+    ]);
+    for (const { name, versions } of pins) {
+      expect({ name, versions }).toEqual({
+        name,
+        versions: [resolvedTest],
+      });
+    }
   });
 });
 

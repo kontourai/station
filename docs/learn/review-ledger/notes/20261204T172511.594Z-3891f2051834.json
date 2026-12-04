@@ -1,0 +1,9 @@
+{
+  "revision": "4814b35db59d2f8a4ea67a9de746c0e6a4370bcc",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Reviewed direct-chat and Project concepts and first-chat instructions against Home's Continue owner. Synchronous chat focus, shared composer and Project choice remain unchanged; a delayed Coding layout callback now requires the captured authority and original interaction/navigation intent, and retires on newer input, action, selection or unmount. Fixed browser controls pass at ff9a94334, pre-fix owner fails at late Coding URL, exact restoration passes. Browser fixture correctness only, no native, phone or speedup claim; prose remains accurate.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed direct-chat and Project concepts and first-chat instructions against Home's Continue owner. Synchronous chat focus, shared composer and Project choice remain unchanged; a delayed Coding layout callback now requires the captured authority and original interaction/navigation intent, and retires on newer input, action, selection or unmount. Fixed browser controls pass at ff9a94334, pre-fix owner fails at late Coding URL, exact restoration passes. Browser fixture correctness only, no native, phone or speedup claim; prose remains accurate.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

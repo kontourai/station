@@ -178,12 +178,11 @@
       "font-size-literal": 3
     },
     "src-ui/src/components/chat/chat.css": {
-      "radius-literal": 25,
-      "heavy-weight": 3,
-      "font-size-literal": 15,
-      "infinite-animation": 2,
-      "hex-color": 2,
-      "gradient": 1
+      "radius-literal": 7,
+      "font-size-literal": 13,
+      "heavy-weight": 1,
+      "gradient": 1,
+      "infinite-animation": 1
     },
     "src-ui/src/components/chat/share-target-picker.css": {
       "font-size-literal": 5,
@@ -218,6 +217,12 @@
     },
     "src-ui/src/components/coding-layout/PullRequestReviewPanel.css": {
       "radius-literal": 1
+    },
+    "src-ui/src/components/control-surfaces.css": {
+      "radius-literal": 18,
+      "heavy-weight": 2,
+      "font-size-literal": 2,
+      "infinite-animation": 1
     },
     "src-ui/src/components/conversation/SharedTaskHistoryList.css": {
       "shadow-literal": 1

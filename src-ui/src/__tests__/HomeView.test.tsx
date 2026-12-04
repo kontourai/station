@@ -24,6 +24,7 @@ import {
   vi,
 } from 'vitest';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
 import {
   resetStartChoicesForTests,
@@ -367,8 +368,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ).StationHttpError,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
-    fixtures.listProjectLayouts(slug);
-    return Promise.resolve(fixtures.layoutsBySlug[slug] ?? []);
+    return (
+      fixtures.listProjectLayouts(slug) ??
+      Promise.resolve(fixtures.layoutsBySlug[slug] ?? [])
+    );
   },
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -377,7 +380,6 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => fixtures.agents,
   useAgentsLoaded: () => fixtures.agentsLoaded,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
@@ -438,7 +440,6 @@ vi.mock('../components/UsageTelemetryDisclosure', () => ({
   }),
   UsageTelemetryDisclosureStep: () => null,
   UsageTelemetryDisclosure: () => null,
-  dismissUsageTelemetryDisclosure: vi.fn(),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),
@@ -902,7 +903,38 @@ describe('HomeView', () => {
    * is still focused first (the same shared action as every other row), and
    * a project with no Coding layout, or no project, stays in the dock.
    */
-  test('opening a row whose project has a Coding layout routes to that layout after focusing the chat', async () => {
+  test.each([
+    'current selection',
+    'cold focus',
+    'unrelated presentation update',
+    'another route',
+    'away and back',
+    'cleared chat selection',
+    'later pointer input',
+    'later keyboard input',
+    'another Home action',
+    'unmounted Home',
+    'retired authority',
+    'absent authority',
+  ] as const)('a delayed Home Coding layout honors %s', async (selection) => {
+    navigationStore.navigate('/', { chat: 'previous-thread', dock: null });
+    const previousAuthority = authorityRef.current;
+    let authorityCurrent = true;
+    authorityRef.current = {
+      apiBase: 'http://station.test',
+      authorityKey: 'home-continuation-authority',
+      isCurrent: () => authorityCurrent,
+    };
+    if (selection === 'absent authority') authorityRef.current = undefined;
+    let resolveLayouts!: (
+      layouts: Array<{ slug: string; type: string }>,
+    ) => void;
+    const layouts = new Promise<Array<{ slug: string; type: string }>>(
+      (resolve) => {
+        resolveLayouts = resolve;
+      },
+    );
+    fixtures.listProjectLayouts.mockReturnValueOnce(layouts);
     fixtures.continueDecoy = true;
     fixtures.layoutsBySlug = {
       station: [
@@ -931,11 +963,16 @@ describe('HomeView', () => {
       },
     ];
     const focus = vi.fn();
+    if (selection !== 'cold focus') {
+      focus.mockImplementationOnce(() => {
+        navigationStore.updateParams({ chat: 'coding-thread', dock: 'open' });
+      });
+    }
     const unregister = openChatsStore.registerNavigation({
       focus,
     });
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    const home = renderHomeView({ continuation: null, onNavigate });
     // The row itself, by keyboard: Enter on the focused row is a click.
     const row = within(
       screen.getByRole('region', { name: 'Recent work' }),
@@ -949,15 +986,56 @@ describe('HomeView', () => {
       conversationId: 'coding-thread',
       agentSlug: 'codex-agent',
     });
-    await waitFor(() =>
-      expect(onNavigate).toHaveBeenCalledWith({
-        type: 'layout',
-        projectSlug: 'station',
-        layoutSlug: 'coding',
-      }),
-    );
     expect(fixtures.listProjectLayouts).toHaveBeenCalledWith('station');
-    unregister();
+    expect(onNavigate).not.toHaveBeenCalled();
+    try {
+      await act(async () => {
+        if (selection === 'another route' || selection === 'away and back') {
+          navigationStore.navigate('/settings');
+          if (selection === 'away and back') navigationStore.navigate('/');
+        } else if (selection === 'cleared chat selection') {
+          navigationStore.updateParams({ chat: null });
+        } else if (selection === 'cold focus') {
+          navigationStore.updateParams({ chat: 'coding-thread' });
+          navigationStore.updateParams({ dock: 'open' });
+        } else if (selection === 'unrelated presentation update') {
+          navigationStore.updateParams({ fontSize: '16' });
+        } else if (selection === 'later pointer input') {
+          fireEvent.pointerDown(row);
+        } else if (selection === 'later keyboard input') {
+          fireEvent.keyDown(row, { key: 'Tab' });
+        } else if (selection === 'another Home action') {
+          fireEvent.click(continueRow());
+          expect(focus).toHaveBeenLastCalledWith({
+            sessionId: 'continue-decoy',
+          });
+        } else if (selection === 'unmounted Home') {
+          home.unmount();
+        } else if (selection === 'retired authority') {
+          authorityCurrent = false;
+        }
+        resolveLayouts(fixtures.layoutsBySlug.station);
+        await layouts;
+      });
+      if (
+        selection === 'current selection' ||
+        selection === 'cold focus' ||
+        selection === 'unrelated presentation update'
+      ) {
+        expect(onNavigate).toHaveBeenCalledExactlyOnceWith({
+          type: 'layout',
+          projectSlug: 'station',
+          layoutSlug: 'coding',
+        });
+      } else {
+        expect(onNavigate).not.toHaveBeenCalled();
+      }
+    } finally {
+      unregister();
+      home.unmount();
+      authorityRef.current = previousAuthority;
+      navigationStore.navigate('/', { chat: null, dock: null, fontSize: null });
+    }
   });
 
   test('a row whose project has no Coding layout stays in the dock', async () => {

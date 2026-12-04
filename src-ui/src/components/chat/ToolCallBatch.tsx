@@ -18,6 +18,7 @@ import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
 import { useRunWithObservedRunningCalls } from './useObservedRunningToolCalls';
 import './chat.css';
+import '../control-surfaces.css';
 import './ToolCallBatch.css';
 
 // The sheet body (ResponsiveDialogSurface + per-row ToolCallDisplay detail)

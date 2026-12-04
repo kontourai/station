@@ -52,6 +52,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
 const css = [
   '../index.css',
   '../components/SplitPaneLayout.css',
+  '../components/control-surfaces.css',
   '../components/chat/chat.css',
   '../components/project-sidebar/ProjectSidebar.css',
 ]

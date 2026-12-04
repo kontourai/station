@@ -24,7 +24,7 @@ allowBuilds:
   esbuild@0.28.1: true
   esbuild@0.28.2: true
   fsevents@2.3.3: true
-  koffi@3.3.7: false
+  koffi@3.3.8: false
   libxmljs2@0.37.0: false
   node-pty@1.2.0-beta.18: true
   protobufjs@7.6.5: false
@@ -58,7 +58,7 @@ overrides:
   # transport, which Station never uses (copilot-sdk-port.ts). Share the one
   # reviewed koffi (config/dependency-lifecycle-allowlist.json) instead of
   # adding a second, unreviewed install hook.
-  '@github/copilot-sdk>koffi': 3.3.7
+  '@github/copilot-sdk>koffi': 3.3.8
   '@kontourai/survey>@modelcontextprotocol/server': 2.4.0
   http-cache-semantics: 4.3.0
   '@modelcontextprotocol/client': 2.4.0
@@ -107,7 +107,7 @@ overrides:
   express-rate-limit>ip-address: ^10.5.1
   socks>ip-address: ^10.5.1
   "@kontourai/bearing>csv-parse": ^7.0.2
-  "@voltagent/server-hono>@hono/node-server": 2.1.7
+  "@voltagent/server-hono>@hono/node-server": 2.1.11
   cacache@20>glob: ^14.0.3
   cacache@21: ^21.0.2
 patchedDependencies:

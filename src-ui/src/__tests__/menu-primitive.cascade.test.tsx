@@ -267,6 +267,7 @@ import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
 /**
  * The Boards menu's own sheet, composed in beside the two above because it
@@ -645,7 +646,7 @@ function fixtureHtml(): string {
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>

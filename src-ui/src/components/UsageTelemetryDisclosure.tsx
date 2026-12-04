@@ -187,7 +187,7 @@ function readDismissal(): string | undefined {
  * Every dismissal route — "Not now", ✕, Escape, a backdrop click, and the
  * first-run chapter closing over the disclosure step — lands here.
  */
-export function dismissUsageTelemetryDisclosure(
+function dismissUsageTelemetryDisclosure(
   inventoryRevision: string | undefined,
 ): void {
   if (

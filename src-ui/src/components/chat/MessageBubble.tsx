@@ -82,6 +82,7 @@ import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
+import '../control-surfaces.css';
 import { StatusChip } from '../StatusChip';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own

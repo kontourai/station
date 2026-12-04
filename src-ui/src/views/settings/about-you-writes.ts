@@ -44,7 +44,7 @@ export const EMPTY_ABOUT_YOU_SNAPSHOT: AboutYouSnapshot = {
   loadError: null,
 };
 
-export const profileOf = (
+const profileOf = (
   stored: UserProfileSettings | undefined,
 ): AboutYouProfile => ({
   ...(stored?.role ? { role: stored.role } : {}),
@@ -74,7 +74,7 @@ const sameProfile = (a: AboutYouProfile, b: AboutYouProfile) =>
  *   issued before the last acknowledged write is discarded, whenever it lands,
  *   because it may describe the state before that write.
  */
-export class AboutYouWrites {
+class AboutYouWrites {
   private snapshot: AboutYouSnapshot = EMPTY_ABOUT_YOU_SNAPSHOT;
   private listeners = new Set<() => void>();
   private waiting: AboutYouProfile | null = null;
@@ -248,7 +248,7 @@ const ownerKey = (authority: AboutYouAuthority) =>
   JSON.stringify([authority.apiBase, authority.authorityKey]);
 
 /** Retires every owner whose authority is gone (switched, signed out, replaced). */
-export function evictRetiredAboutYouWrites() {
+function evictRetiredAboutYouWrites() {
   for (const [key, owner] of owners) {
     if (owner.isRetired || !owner.authority.isCurrent()) {
       owner.retire();

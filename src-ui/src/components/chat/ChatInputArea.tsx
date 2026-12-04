@@ -94,6 +94,7 @@ import {
   useUnconfirmedDiscardDisclosure,
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
+import '../control-surfaces.css';
 import { SkeletonBlock, SkeletonList } from '../state';
 
 const SessionModelPicker = React.lazy(() =>

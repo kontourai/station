@@ -4,6 +4,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { SettingsGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 
 const loadSheet = () =>
   import('./AcpSessionModeSheet').then((module) => ({

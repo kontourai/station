@@ -1,5 +1,191 @@
 [
   {
+    "timestampUtc": "2026-12-04T12:23:08Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261204",
+    "sha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+    "artifactBuiltAt": "2026-12-04T11:23:04.003Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47323782060",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47323782060)"
+    ],
+    "changelog": {
+      "previousSha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming",
+          "[#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission",
+          "[#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)"
+        ]
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
+    "timestampUtc": "2026-12-04T12:23:08Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261204",
+    "sha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+    "artifactBuiltAt": "2026-12-04T11:22:44.510Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47323782060",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47323782060)"
+    ],
+    "changelog": {
+      "previousSha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming",
+          "[#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission",
+          "[#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)"
+        ]
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
+    "timestampUtc": "2026-12-04T11:24:50Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261204.47323782060",
+    "sha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47323782060",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261204.47323782060 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+      "groups": {
+        "feat": [],
+        "fix": [
+          "[#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming",
+          "[#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission",
+          "[#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)"
+        ]
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
+    "timestampUtc": "2026-12-03T23:01:47Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261203",
+    "sha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+    "artifactBuiltAt": "2026-12-03T22:05:55.470Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47210808233",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47210808233)"
+    ],
+    "changelog": {
+      "previousSha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent"
+        ]
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
+    "timestampUtc": "2026-12-03T23:01:47Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261203",
+    "sha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+    "artifactBuiltAt": "2026-12-03T21:55:03.588Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47210808233",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47210808233)"
+    ],
+    "changelog": {
+      "previousSha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent"
+        ]
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
+    "timestampUtc": "2026-12-03T21:58:01Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261203.47210808233",
+    "sha": "384bbaacea704bb26d2783cae24fa794b7bdaedf",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47210808233",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261203.47210808233 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent"
+        ]
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
     "timestampUtc": "2026-12-02T23:12:12Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261202.1",

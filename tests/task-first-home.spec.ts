@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import type {
   AccountPreferencesPatch,
   AccountPreferencesView,
@@ -842,6 +843,109 @@ test.describe('Task-first Home (#332, mocked)', () => {
       ),
     ).toBeVisible();
   });
+
+  for (const newerDraft of [false, true]) {
+    test(`a delayed desktop continuation ${newerDraft ? 'preserves a newer same-URL New chat draft' : 'completes cold chat focus'}`, async ({
+      page,
+    }) => {
+      await mockTaskFirstHome(page);
+      const now = Date.now();
+      await page.clock.setFixedTime(now);
+      const initialLayouts = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/projects/station/layouts',
+      );
+      await page.goto('/');
+      expect(await (await initialLayouts).finished()).toBeNull();
+      const continuation = page
+        .getByRole('region', { name: 'Continue', exact: true })
+        .getByRole('button', {
+          name: /^Worker task · task first home\b/,
+        });
+      await expect(continuation).toBeVisible();
+      await page.clock.setFixedTime(now + 61_000);
+      let releaseLayouts!: () => void;
+      const layoutsReleased = new Promise<void>((resolve) => {
+        releaseLayouts = resolve;
+      });
+      await page.route('**/api/projects/station/layouts', async (route) => {
+        await layoutsReleased;
+        await route.fulfill(
+          json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
+        );
+      });
+      try {
+        const layoutsRequested = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === '/api/projects/station/layouts',
+        );
+        await continuation.click();
+        await layoutsRequested;
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe('task-first-home');
+        expect(new URL(page.url()).pathname).toBe('/');
+        if (!newerDraft) {
+          releaseLayouts();
+          await expect
+            .poll(() => new URL(page.url()).pathname)
+            .toBe('/projects/station/layouts/coding');
+          await expect(
+            page
+              .getByRole('region', { name: 'Chat', exact: true })
+              .getByRole('button', {
+                name: /^Worker task · task first home\b/,
+              }),
+          ).toHaveAttribute('aria-current', 'true');
+          return;
+        }
+        const focusedUrl = page.url();
+        await page
+          .getByRole('region', { name: 'Dock', exact: true })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click();
+        const draft = page
+          .getByRole('region', { name: 'New chat', exact: true })
+          .getByRole('form', { name: 'Start work' });
+        await expect(draft).toBeVisible();
+        await expect(page).toHaveURL(focusedUrl);
+        const input = draft.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await input.fill('Keep this newer draft');
+        const layoutsReceived = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+            '/api/projects/station/layouts',
+        );
+        releaseLayouts();
+        const response = await layoutsReceived;
+        expect(await response.finished()).toBeNull();
+        expect(await response.json()).toEqual({
+          success: true,
+          data: [{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }],
+        });
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+        });
+        await expect(page).toHaveURL(focusedUrl);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('Keep this newer draft');
+        await input.press('End');
+        await input.pressSequentially(' and keep typing');
+        await expect(input).toHaveValue(
+          'Keep this newer draft and keep typing',
+        );
+      } finally {
+        releaseLayouts();
+      }
+    });
+  }
 
   test('desktop prioritizes continuation, guided actions, concrete identity, and customization deep links', async ({
     page,
@@ -2542,6 +2646,18 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
+    const historyUpdatedAt = Date.parse('2026-12-04T12:00:00.000Z');
+    await page.addInitScript((epoch) => {
+      const nativeDate = Date;
+      const now = () => epoch;
+      globalThis.Date = new Proxy(nativeDate, {
+        apply: () => new nativeDate(epoch).toString(),
+        construct: (target, args, newTarget) =>
+          Reflect.construct(target, args.length ? args : [epoch], newTarget),
+        get: (target, property, receiver) =>
+          property === 'now' ? now : Reflect.get(target, property, receiver),
+      });
+    }, historyUpdatedAt);
     await installJourneyProfile(page);
     const historyRefresh: HomeHistoryRefresh = {
       rowTitle: 'History session 1',
@@ -2550,10 +2666,14 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await mockTaskFirstHome(page, {
       historyCount: 1000,
       historyAge,
+      historyUpdatedAt,
       historyRefresh,
     });
     const profileSuffix = historyAge === 'mixed' ? '-mixed-age' : '';
-    const historyWorkload: Record<string, number> = { sessions: 1000 };
+    const historyWorkload: Record<string, number> = {
+      sessions: 1000,
+      historyUpdatedAt,
+    };
     if (historyAge === 'mixed') {
       historyWorkload.agedSessions = 996;
       historyWorkload.oldestAgeDays = 90;
@@ -2578,7 +2698,13 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
                 response.request().timing().startTime >= (await clickTime()))
             );
           });
-          expect(await response.json()).toMatchObject({ success: true });
+          const payload: unknown = await response.json();
+          expect(payload).toMatchObject({ success: true });
+          return {
+            endpoint,
+            payload,
+            requestStartedAt: response.request().timing().startTime,
+          };
         }),
       );
     const initialReads = waitForRefreshReads();
@@ -2596,6 +2722,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await page.goto('/');
         const sessions = (await (await response).json()).data;
         expect(sessions).toHaveLength(1000);
+        expect(Date.parse(sessions[0].updatedAt)).toBe(historyUpdatedAt);
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
@@ -2635,7 +2762,23 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         }
       },
     );
-    await initialReads;
+    const initialCorpusPath = testInfo.outputPath(
+      'home-initial-authority-corpus.json',
+    );
+    const initialAuthority = await initialReads;
+    writeFileSync(
+      initialCorpusPath,
+      JSON.stringify(
+        initialAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
+    await testInfo.attach('home-initial-authority-corpus', {
+      path: initialCorpusPath,
+      contentType: 'application/json',
+    });
     const composer = page
       .getByRole('form', { name: 'Start work' })
       .getByRole('textbox', { name: 'What would you like done?' });
@@ -2691,7 +2834,11 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await refresh.scrollIntoViewIfNeeded();
     const observeRefreshClick = () =>
       refresh.evaluateHandle((element) => {
-        const observation = { clickedAt: Number.POSITIVE_INFINITY };
+        const observation = {
+          clickedAt: Number.POSITIVE_INFINITY,
+          documentTimeOrigin: performance.timeOrigin,
+          documentUrl: location.href,
+        };
         element.addEventListener(
           'click',
           () => {
@@ -2714,6 +2861,11 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       createdAt: '2026-07-12T00:00:00Z',
       updatedAt: '2026-07-13T00:00:00Z',
     };
+    const refreshedAuthority: {
+      endpoint: string;
+      payload: unknown;
+      requestStartedAt: number;
+    }[] = [];
     await profileJourney(
       page,
       testInfo,
@@ -2724,7 +2876,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
           measuredClick.evaluate((observation) => observation.clickedAt),
         );
         await refresh.click();
-        await refreshedReads;
+        refreshedAuthority.push(...(await refreshedReads));
         await expect(
           recentWork.getByText(freshTitle, { exact: true }),
         ).toBeVisible();
@@ -2741,6 +2893,52 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await expect(refresh).toBeFocused();
       },
     );
+    const refreshedCorpusPath = testInfo.outputPath(
+      'home-refreshed-authority-corpus.json',
+    );
+    writeFileSync(
+      refreshedCorpusPath,
+      JSON.stringify(
+        refreshedAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
+    await testInfo.attach('home-refreshed-authority-corpus', {
+      path: refreshedCorpusPath,
+      contentType: 'application/json',
+    });
+    const refreshClock = await measuredClick.evaluate((observation) => ({
+      ...observation,
+      completedDocumentTimeOrigin: performance.timeOrigin,
+      completedDocumentUrl: location.href,
+      completedAt: performance.timeOrigin + performance.now(),
+      fixedDateNow: Date.now(),
+    }));
+    const refreshTimingPath = testInfo.outputPath(
+      'home-refresh-request-timing.json',
+    );
+    writeFileSync(
+      refreshTimingPath,
+      JSON.stringify({
+        ...refreshClock,
+        initialReads: initialAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({
+            endpoint,
+            requestStartedAt,
+          }),
+        ),
+        refreshedReads: refreshedAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({ endpoint, requestStartedAt }),
+        ),
+      }),
+    );
+    await testInfo.attach('home-refresh-request-timing', {
+      path: refreshTimingPath,
+      contentType: 'application/json',
+    });
+    expect(refreshClock.fixedDateNow).toBe(historyUpdatedAt);
     await measuredClick.dispose();
     historyRefresh.failTasks = true;
     let releaseTaskResponse = () => {};

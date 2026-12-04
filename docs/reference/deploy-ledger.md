@@ -28,6 +28,12 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-04T12:23:08Z | nightly-desktop | 0.2.0-nightly.20261204 | `9e722b2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47323782060) |
+| 2026-12-04T12:23:08Z | nightly-android | 0.2.0-nightly.20261204 | `9e722b2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47323782060) |
+| 2026-12-04T11:24:50Z | nightly-npm | 0.12.0-nightly.20261204.47323782060 | `9e722b2` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47323782060) |
+| 2026-12-03T23:01:47Z | nightly-desktop | 0.2.0-nightly.20261203 | `384bbaa` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47210808233) |
+| 2026-12-03T23:01:47Z | nightly-android | 0.2.0-nightly.20261203 | `384bbaa` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47210808233) |
+| 2026-12-03T21:58:01Z | nightly-npm | 0.12.0-nightly.20261203.47210808233 | `384bbaa` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47210808233) |
 | 2026-12-02T23:12:12Z | nightly-desktop | 0.2.0-nightly.20261202.1 | `b4b8a2b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
 | 2026-12-02T23:12:12Z | nightly-android | 0.2.0-nightly.20261202.1 | `b4b8a2b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
 | 2026-12-02T22:11:42Z | nightly-npm | 0.12.0-nightly.20261202.46981051861 | `b4b8a2b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/46981051861) |
@@ -599,6 +605,114 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-04T12:23:08Z · nightly-desktop · 0.2.0-nightly.20261204
+
+- Ship SHA: `9e722b22eca1e9bb716410947b3ed952ab2b9a26`
+- Artifact built at: `2026-12-04T11:23:04.003Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47323782060)
+
+### Changelog
+
+Commits since `384bbaa` ([full sha](https://github.com/kontourai/station/commit/384bbaacea704bb26d2783cae24fa794b7bdaedf)):
+
+**Fixes**
+
+- [#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming
+- [#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions
+
+**Other**
+
+- [#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission
+- [#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)
+
+## 2026-12-04T12:23:08Z · nightly-android · 0.2.0-nightly.20261204
+
+- Ship SHA: `9e722b22eca1e9bb716410947b3ed952ab2b9a26`
+- Artifact built at: `2026-12-04T11:22:44.510Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47323782060)
+
+### Changelog
+
+Commits since `384bbaa` ([full sha](https://github.com/kontourai/station/commit/384bbaacea704bb26d2783cae24fa794b7bdaedf)):
+
+**Fixes**
+
+- [#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming
+- [#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions
+
+**Other**
+
+- [#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission
+- [#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)
+
+## 2026-12-04T11:24:50Z · nightly-npm · 0.12.0-nightly.20261204.47323782060
+
+- Ship SHA: `9e722b22eca1e9bb716410947b3ed952ab2b9a26`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261204.47323782060 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `384bbaa` ([full sha](https://github.com/kontourai/station/commit/384bbaacea704bb26d2783cae24fa794b7bdaedf)):
+
+**Fixes**
+
+- [#5838](https://github.com/kontourai/station/pull/5838) fix(ui): preserve transcript reader intent through reflow and streaming
+- [#5834](https://github.com/kontourai/station/pull/5834) fix(ui): defer conversation styles without cold-control regressions
+
+**Other**
+
+- [#5840](https://github.com/kontourai/station/pull/5840) test(ui): preserve mobile reader intent through delayed send admission
+- [#5802](https://github.com/kontourai/station/pull/5802) build(deps): weekly runtime/UI updates with Koffi 3.3.8 reviewed (supersedes #5622)
+
+## 2026-12-03T23:01:47Z · nightly-desktop · 0.2.0-nightly.20261203
+
+- Ship SHA: `384bbaacea704bb26d2783cae24fa794b7bdaedf`
+- Artifact built at: `2026-12-03T22:05:55.470Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47210808233)
+
+### Changelog
+
+Commits since `b4b8a2b` ([full sha](https://github.com/kontourai/station/commit/b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60)):
+
+**Other**
+
+- [#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent
+
+## 2026-12-03T23:01:47Z · nightly-android · 0.2.0-nightly.20261203
+
+- Ship SHA: `384bbaacea704bb26d2783cae24fa794b7bdaedf`
+- Artifact built at: `2026-12-03T21:55:03.588Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47210808233)
+
+### Changelog
+
+Commits since `b4b8a2b` ([full sha](https://github.com/kontourai/station/commit/b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60)):
+
+**Other**
+
+- [#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent
+
+## 2026-12-03T21:58:01Z · nightly-npm · 0.12.0-nightly.20261203.47210808233
+
+- Ship SHA: `384bbaacea704bb26d2783cae24fa794b7bdaedf`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261203.47210808233 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `b4b8a2b` ([full sha](https://github.com/kontourai/station/commit/b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60)):
+
+**Other**
+
+- [#5823](https://github.com/kontourai/station/pull/5823) perf(ui): defer chat entry tools without losing send intent
 
 ## 2026-12-02T23:12:12Z · nightly-desktop · 0.2.0-nightly.20261202.1
 
