@@ -356,6 +356,48 @@ test('a fallow 3.48 report that counts an introduced region as inherited is refu
   );
 });
 
+test('an inherited region that contains an introduced group is refused', () => {
+  // Region 0 is flipped to inherited with its totals kept consistent, while
+  // group 4 (alone in region 2) stays introduced: the region and its group
+  // disagree, and only the group-to-region check can see it.
+  const value = regionReport();
+  value.duplication.clone_regions[2].introduced = false;
+  value.attribution.duplication_introduced = 0;
+  value.attribution.duplication_inherited = 3;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication region attribution',
+  );
+});
+
+test('an introduced region containing both old and new groups is accepted', () => {
+  const value = regionReport();
+  value.duplication.clone_groups[1].introduced = true;
+  value.duplication.clone_regions[0].introduced = true;
+  value.attribution.duplication_introduced = 2;
+  value.attribution.duplication_inherited = 1;
+  expect(evaluateCodeHealthAudit(value, base, head)).toMatchObject({
+    passed: true,
+    introduced: { duplication: 2 },
+    duplicationUnit: 'clone regions',
+  });
+});
+
+test('a clone group with no region is refused when the report has clone regions', () => {
+  const value = regionReport();
+  delete value.duplication.clone_groups[4].region;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication region attribution',
+  );
+});
+
+test('a clone group whose region does not resolve is refused', () => {
+  const value = regionReport();
+  value.duplication.clone_groups[4].region = 9;
+  expect(() => evaluateCodeHealthAudit(value, base, head)).toThrow(
+    'Code-health report has incomplete duplication region attribution',
+  );
+});
+
 test('a report with no clone regions still attributes duplication by clone group', () => {
   const value = regionReport();
   delete value.duplication.clone_regions;

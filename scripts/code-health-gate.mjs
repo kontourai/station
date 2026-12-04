@@ -49,8 +49,9 @@ function complexityCounts(report, totalRows) {
  * `null` means the report carries no `clone_regions`: the group rule applies,
  * as it did for every report before regions. A report that does carry them
  * must partition its groups: each group in exactly one region, each region
- * flagged, and each group's own `region` index agreeing with the region that
- * lists it. Anything else is refused rather than counted.
+ * flagged, each group carrying a `region` index that names the region listing
+ * it, and each region's flag agreeing with its groups (introduced exactly when
+ * any group in it is). Anything else is refused rather than counted.
  */
 function duplicationRegionCounts(report, totalGroups) {
   const regions = report.duplication?.clone_regions;
@@ -90,10 +91,20 @@ function duplicationRegionCounts(report, totalGroups) {
   if (
     owner.includes(-1) ||
     groups.some(
-      (group, i) => group?.region !== undefined && group.region !== owner[i],
+      (group, i) =>
+        !group ||
+        group.region !== owner[i] ||
+        typeof group.introduced !== 'boolean',
     )
   )
     throw incomplete();
+  // Fallow grades a region introduced exactly when one of its groups adds
+  // duplication, so an inherited region cannot hold an introduced group, and an
+  // introduced region may still hold inherited ones.
+  for (const region of regions) {
+    if (region.groups.some((g) => groups[g].introduced) !== region.introduced)
+      throw incomplete();
+  }
   return { introduced, inherited: regions.length - introduced };
 }
 
