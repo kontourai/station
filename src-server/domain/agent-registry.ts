@@ -23,6 +23,7 @@ import {
   STATION_AGENT_ID,
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import type { ConfigLoader } from './config-loader.js';
 import {
   canonicalStationHome,
@@ -403,7 +404,7 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  await ensureStationHomeSchema(homeDir);
+  await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();
     const signature = await registrySignature(homeDir);

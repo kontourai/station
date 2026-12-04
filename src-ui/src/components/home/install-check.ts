@@ -22,7 +22,12 @@ import type { EngineRecheck } from '../../hooks/useSystemStatus';
  * look (the look failed, ran out of time, or the host reported nothing from it).
  * Only a look that saw the engine's lookup complete says it is not there.
  */
-export type InstallCheck = 'looking' | 'not-found' | 'could-not-check';
+export type InstallCheck =
+  | 'looking'
+  | 'not-found'
+  | 'could-not-check'
+  /** Like `could-not-check`, and asking again will not help until a restart. */
+  | 'settings-unreadable';
 
 type Checks = Readonly<Record<string, InstallCheck | undefined>>;
 
@@ -82,7 +87,10 @@ function checkAfter(
   engineId: string,
   result: EngineRecheck,
 ): InstallCheck | undefined {
-  if (!result.observed) return 'could-not-check';
+  if (!result.observed)
+    return result.settingsUnreadable
+      ? 'settings-unreadable'
+      : 'could-not-check';
   const seen = result.engines.find((engine) => engine.engineId === engineId);
   // Not among the engines the look completed for: no evidence either way.
   if (!seen) return 'could-not-check';

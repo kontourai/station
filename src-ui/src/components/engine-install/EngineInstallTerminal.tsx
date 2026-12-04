@@ -98,6 +98,8 @@ interface Lookup {
    * found": the view says it could not check and offers to try again.
    */
   couldNotCheck?: boolean;
+  /** With `couldNotCheck`: the host could not read its own settings. */
+  settingsUnreadable?: boolean;
   checkAgain: () => void;
 }
 
@@ -368,6 +370,7 @@ function ScopedInstaller({
                 <CouldNotCheckInstall
                   hostName={hostName}
                   onTryAgain={lookup?.checkAgain ?? (() => undefined)}
+                  settingsUnreadable={lookup?.settingsUnreadable === true}
                 />
               ) : notFound ? (
                 <InstalledButNotFound

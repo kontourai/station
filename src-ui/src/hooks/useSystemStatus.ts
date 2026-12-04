@@ -27,7 +27,14 @@ export function useSystemStatus(pollInterval?: number) {
  */
 export type EngineRecheck =
   | { observed: true; engines: readonly ExternalEngineReadinessProjection[] }
-  | { observed: false };
+  | {
+      observed: false;
+      /**
+       * The host could not read its own saved settings and earlier reads are
+       * stuck: asking again will not help until Station restarts.
+       */
+      settingsUnreadable?: true;
+    };
 
 /**
  * Asks the host to look for the engines again, after something changed what is
@@ -41,7 +48,11 @@ export function useEngineRecheck() {
     const result = await recheckACPConnectionRegistry().catch(() => undefined);
     const detection =
       result?.status === 'rechecked' ? result.detection : undefined;
-    if (detection?.status !== 'observed') return { observed: false };
+    if (detection?.status !== 'observed')
+      return detection?.status === 'unobserved' &&
+        detection.cause === 'settings_unreadable'
+        ? { observed: false, settingsUnreadable: true }
+        : { observed: false };
     applyObservation(detection.engines);
     return { observed: true, engines: detection.engines };
   }, [applyObservation]);

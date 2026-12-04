@@ -513,7 +513,16 @@ export type ACPEngineDetection =
       observedAt: string;
       engines: ExternalEngineReadinessProjection[];
     }
-  | { status: 'unobserved'; reason: 'timed_out' | 'failed' | 'earlier_scan' };
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+      /**
+       * Why a `failed` look will not mend by asking again: the host's saved
+       * settings could not be read and earlier reads are still stuck. A
+       * reader that does not know it treats the reply as an ordinary `failed`.
+       */
+      cause?: 'settings_unreadable';
+    };
 
 export type ACPConnectionRegistryRecheck =
   | {

@@ -8,6 +8,7 @@ import { EngineInstallHint } from '../engine-install/EngineInstallHint';
 import {
   InstalledButNotFound,
   LookingForEngine,
+  SETTINGS_UNREADABLE_LINE,
 } from '../engine-install/InstalledButNotFound';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
@@ -195,6 +196,20 @@ function NativeCard({
           docsUrl={recipe?.docsUrl}
           onCheckAgain={() => installCheck.look(engine.id)}
         />
+      ) : check === 'settings-unreadable' ? (
+        // The host could not read its own settings: nothing says the program
+        // is missing, and looking again will not mend it until a restart.
+        <div className="engine-choice__action">
+          <p id={noInstallId} className="engine-choice__line" role="status">
+            {SETTINGS_UNREADABLE_LINE}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => installCheck.look(engine.id)}
+          >
+            Try again
+          </Button>
+        </div>
       ) : state.readError || check === 'could-not-check' ? (
         // Whose install this is stays unknown (or the look for the program
         // could not be made), so Install is never offered and nothing says the

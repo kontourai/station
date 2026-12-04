@@ -28,6 +28,14 @@ export function LookingForEngine({
 }
 
 /**
+ * What Home says when the host could not read its own saved settings and earlier
+ * reads are still stuck: nothing says the program is missing, and looking again
+ * waits on the same settings.
+ */
+export const SETTINGS_UNREADABLE_LINE =
+  'Station couldn’t read its engine settings. Restart Station if this keeps happening.';
+
+/**
  * The look for the program after a good install could not be made, so nothing
  * says whether it is there. Install is not offered again over a program that may
  * be installed; the one way on is to look again.
@@ -35,15 +43,24 @@ export function LookingForEngine({
 export function CouldNotCheckInstall({
   hostName,
   onTryAgain,
+  settingsUnreadable,
 }: {
   hostName: string;
   onTryAgain: () => void;
+  /** Station could not read its own settings, so the look was never made. */
+  settingsUnreadable?: boolean;
 }) {
   return (
     <div className="engine-install-failure">
       <p role="status">
-        Station couldn’t check this install on{' '}
-        <span className="engine-install__host">{hostName}</span>.
+        {settingsUnreadable ? (
+          SETTINGS_UNREADABLE_LINE
+        ) : (
+          <>
+            Station couldn’t check this install on{' '}
+            <span className="engine-install__host">{hostName}</span>.
+          </>
+        )}
       </p>
       <ActionRow
         overflowLabel="More install options"

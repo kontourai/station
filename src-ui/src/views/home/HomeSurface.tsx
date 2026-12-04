@@ -322,7 +322,10 @@ export function HomeSurface({
             lookup: {
               looking: installCheck.checks[installing.id] === 'looking',
               couldNotCheck:
-                installCheck.checks[installing.id] === 'could-not-check',
+                installCheck.checks[installing.id] === 'could-not-check' ||
+                installCheck.checks[installing.id] === 'settings-unreadable',
+              settingsUnreadable:
+                installCheck.checks[installing.id] === 'settings-unreadable',
               checkAgain: () => installCheck.look(installing.id),
             },
           }}

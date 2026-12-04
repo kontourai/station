@@ -66,6 +66,10 @@ import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { sanitizedTransportError } from '../../utils/outward-error.js';
 import {
+  createExpiringSharedRead,
+  SharedReadBackedUpError,
+} from '../../utils/shared-read.js';
+import {
   acpConnectionSchema,
   acpDisableProviderSchema,
   acpSetProviderSchema,
@@ -86,6 +90,16 @@ import {
   changesAny,
   refuseUngrantedCommandChoice,
 } from '../working-directory-authority.js';
+
+/**
+ * How long the re-check's shared configuration read may stay pending, in
+ * multiples of the request deadline, before the next check retires it and reads
+ * afresh. Well past one deadline, so ordinary slow reads are joined, not
+ * replaced.
+ */
+const RECHECK_READ_CEILING_FACTOR = 4;
+/** Retired reads allowed to stay unsettled before no new read begins. */
+const RECHECK_MAX_RETIRED_READS = 2;
 
 function getProviderConnections(): ACPConnectionConfig[] {
   return listProviders('acpConnections').flatMap((entry: any) =>
@@ -205,11 +219,20 @@ export async function acpConnectionMayStart(
   return appConfig.agentConnections?.acp?.enabled !== false;
 }
 
-async function installedACPConnections(configLoader: {
-  loadACPConfig: () => Promise<{ connections: ACPConnectionConfig[] }>;
-}): Promise<ACPConnectionConfig[]> {
-  const config = await configLoader.loadACPConfig();
-  const registeredIds = await registeredRuntimeConnectionIds(configLoader);
+async function installedACPConnections(
+  configLoader: {
+    loadACPConfig: (
+      signal?: AbortSignal,
+    ) => Promise<{ connections: ACPConnectionConfig[] }>;
+  },
+  signal?: AbortSignal,
+): Promise<ACPConnectionConfig[]> {
+  const config = await configLoader.loadACPConfig(signal);
+  throwIfAborted(signal);
+  const registeredIds = await registeredRuntimeConnectionIds(
+    configLoader,
+    signal,
+  );
   return mergeACPConnections(
     config.connections,
     getProviderConnections(),
@@ -534,15 +557,20 @@ function isRegisteredRuntimeConnection(
   return registeredIds === null || registeredIds.has(id);
 }
 
-async function registeredRuntimeConnectionIds(configLoader: {
-  loadACPConfig?: unknown;
-  getProjectHomeDir?: unknown;
-}): Promise<Set<string> | null> {
+async function registeredRuntimeConnectionIds(
+  configLoader: {
+    loadACPConfig?: unknown;
+    getProjectHomeDir?: unknown;
+  },
+  signal?: AbortSignal,
+): Promise<Set<string> | null> {
   if (typeof (configLoader as any).getProjectHomeDir !== 'function') {
     return null;
   }
   const registry = await loadOrCreateAgentRegistry(
     configLoader as ConfigLoader,
+    {},
+    signal,
   );
   return new Set(registry.engineConnections.map(({ id }) => String(id)));
 }
@@ -846,30 +874,37 @@ export function createACPRoutes(
   // released. A check whose caller has gone while it waits never starts.
   const recheckBudgetMs =
     options.recheckBudgetMs ?? STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
-  const recheckUnobserved = (reason: 'timed_out' | 'failed') => ({
+  const recheckUnobserved = (
+    reason: 'timed_out' | 'failed',
+    cause?: 'settings_unreadable',
+  ) => ({
     success: true,
     // The list is not what a check that gave up can answer; callers read it
     // again, and only `detection` says what the look saw.
     data: [] as ACPConnectionRegistryEntry[],
-    detection: { status: 'unobserved' as const, reason },
+    detection: {
+      status: 'unobserved' as const,
+      reason,
+      // Why a `failed` look will not mend on its own: Station's saved settings
+      // cannot be read, and earlier reads are still stuck. Older readers of
+      // the reply see an ordinary `failed`.
+      ...(cause ? { cause } : {}),
+    },
   });
   // The saved configuration is read by at most one check at a time: a check
   // that arrives while the read is pending joins it (it is a read of the same
   // files) instead of starting another, so a stalled disk cannot gather one
   // pending read per retry. A check whose deadline passes stops waiting on the
-  // read; the read itself is the one in flight until it settles.
-  let installedRead: Promise<ACPConnectionConfig[]> | undefined;
-  const readInstalledOnce = () => {
-    if (!installedRead) {
-      const read = installedACPConnections(ctx.configLoader);
-      const settled = () => {
-        if (installedRead === read) installedRead = undefined;
-      };
-      read.then(settled, settled);
-      installedRead = read;
-    }
-    return installedRead;
-  };
+  // read and holds nothing on it. The read has a life of its own: once it is
+  // older than the ceiling, the next check retires it (its abort signal
+  // reaches the file read and the registry lookup) and starts a fresh one, and
+  // with `RECHECK_MAX_RETIRED_READS` retired reads still unsettled no more
+  // begin, so repeated stalls cannot pile up reads.
+  const installedRead = createExpiringSharedRead({
+    start: (signal) => installedACPConnections(ctx.configLoader, signal),
+    ceilingMs: recheckBudgetMs * RECHECK_READ_CEILING_FACTOR,
+    maxRetired: RECHECK_MAX_RETIRED_READS,
+  });
   let recheckTurn: Promise<void> = Promise.resolve();
   app.post('/registry/recheck', async (c) => {
     const gone = c.req.raw.signal;
@@ -913,12 +948,15 @@ export function createACPRoutes(
         return c.json(
           await raceWithSignal(recheckRegistry(stop, beginLook), stop),
         );
-      } catch {
+      } catch (error) {
         // `timed_out` only when the deadline timer fired. Work that rejected
         // (an unreadable or malformed configuration) failed, and says so.
         return c.json(
           recheckUnobserved(
             !gone.aborted && ran.signal.aborted ? 'timed_out' : 'failed',
+            error instanceof SharedReadBackedUpError
+              ? 'settings_unreadable'
+              : undefined,
           ),
         );
       } finally {
@@ -943,7 +981,7 @@ export function createACPRoutes(
     // before the change this check is about.
     const began = options.engineDiscovery?.scansBegun();
     const entries = getRegistryEntries(
-      await raceWithSignal(readInstalledOnce(), signal),
+      await installedRead.join(signal),
       publicRegistry,
     );
     // The check has given up (its deadline passed or its caller left) while a

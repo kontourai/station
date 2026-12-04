@@ -144,4 +144,27 @@ describe('a look that was not made is not an observation', () => {
       cachedStatus,
     );
   });
+
+  test('the host could not read its own settings: still not an observation, and it says why', async () => {
+    answer = {
+      status: 200,
+      body: {
+        success: true,
+        data: [],
+        detection: {
+          status: 'unobserved',
+          reason: 'failed',
+          cause: 'settings_unreadable',
+        },
+      },
+    };
+    const { client, recheck } = setup();
+    await expect(recheck()).resolves.toEqual({
+      observed: false,
+      settingsUnreadable: true,
+    });
+    expect(client.getQueryData(['system-status', API_BASE])).toEqual(
+      cachedStatus,
+    );
+  });
 });

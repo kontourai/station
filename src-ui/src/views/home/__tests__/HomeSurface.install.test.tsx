@@ -662,6 +662,40 @@ describe('Home with nothing installed', () => {
     });
   });
 
+  test('a host that cannot read its own settings says so, never that the program is missing: the card says to restart, and Try again looks once more', async () => {
+    page.recheck.mockResolvedValueOnce({
+      observed: false,
+      settingsUnreadable: true,
+    });
+    serve({ before: { engine: 'claude', exitCode: 0 } });
+    renderHome();
+    const claude = () =>
+      screen
+        .getByRole('heading', { name: 'Claude Code' })
+        .closest('li') as HTMLElement;
+    expect(
+      await within(claude()).findByText(
+        'Station couldn’t read its engine settings. Restart Station if this keeps happening.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(claude()).queryByText(/couldn’t check this install/),
+    ).toBeNull();
+    expect(within(claude()).queryByText(/doesn’t see/)).toBeNull();
+    expect(
+      within(claude()).queryByRole('button', { name: 'Install Claude Code' }),
+    ).toBeNull();
+    fireEvent.click(
+      within(claude()).getByRole('button', { name: 'Try again' }),
+    );
+    expect(
+      await within(claude()).findByText(
+        'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
+      ),
+    ).toBeTruthy();
+    expect(page.recheck).toHaveBeenCalledTimes(2);
+  });
+
   test('a look that is refused or fails outright is a check Station could not make, in the dialog as on the card', async () => {
     page.recheck.mockRejectedValueOnce(new Error('503'));
     const host = serve();

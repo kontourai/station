@@ -56,6 +56,7 @@ export function HomeInstallDialog({
   lookup: {
     looking: boolean;
     couldNotCheck?: boolean;
+    settingsUnreadable?: boolean;
     checkAgain: () => void;
   };
 }) {

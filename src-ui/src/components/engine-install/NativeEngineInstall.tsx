@@ -26,6 +26,8 @@ export function NativeEngineInstall({
   // The last look ended without the engine's lookup completing: it is not an
   // answer, so the view says it could not check instead of "not found".
   const [couldNotCheck, setCouldNotCheck] = useState(false);
+  // The host could not read its own settings, so the look was never made.
+  const [settingsUnreadable, setSettingsUnreadable] = useState(false);
   // One look at a time: a second press while one runs joins it.
   const running = useRef(false);
   const row = status.data?.externalEngines?.find(
@@ -46,13 +48,18 @@ export function NativeEngineInstall({
     running.current = true;
     setLooking(true);
     setCouldNotCheck(false);
+    setSettingsUnreadable(false);
     void recheck()
       .then(
-        (result) =>
+        (result) => {
+          setSettingsUnreadable(
+            !result.observed && result.settingsUnreadable === true,
+          );
           setCouldNotCheck(
             !result.observed ||
               !result.engines.some((engine) => engine.engineId === engineId),
-          ),
+          );
+        },
         () => setCouldNotCheck(true),
       )
       .finally(() => {
@@ -67,7 +74,7 @@ export function NativeEngineInstall({
       installNeeded={missing}
       installedButFailing={installedButFailing}
       onFinished={look}
-      lookup={{ looking, couldNotCheck, checkAgain: look }}
+      lookup={{ looking, couldNotCheck, settingsUnreadable, checkAgain: look }}
     />
   );
 }
