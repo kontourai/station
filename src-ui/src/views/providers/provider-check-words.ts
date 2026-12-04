@@ -10,13 +10,18 @@ import {
   ConnectionCheckUnsupportedError,
   StationHttpError,
 } from '@kontourai/station-sdk';
+import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import { describeStationFailure } from '../../utils/stationFailure';
 
 const NOTHING_SAVED = 'Nothing was saved.';
 
-/** A provider's own words are quoted only while they stay one short line. */
+/**
+ * A provider's or the Station's own words are quoted only while they stay one
+ * short line, and only after the shared scrubber has taken out credential
+ * shapes, addresses and file paths: a refusal's text is somebody else's text.
+ */
 function shortReason(reason: string | undefined): string | undefined {
-  const line = reason?.trim() ?? '';
+  const line = reason ? sanitizeFreeText(reason).trim() : '';
   return line && line.length <= 120 && !/[\n{}]/.test(line) ? line : undefined;
 }
 
@@ -90,12 +95,16 @@ export function saveRefusalWords(
 
 /**
  * A delete that did not remove the provider, in the same pattern: who answered,
- * what it said, what is still true. `error` is the Station's own answer when it
- * gave one; any other failure said nothing, so nothing is quoted.
+ * what it said, what is still true. Pass `error` only for the Station's own
+ * refusal (`persisted: false`): that is the one answer that is a reason. Any
+ * other failure (a 500, a transport error, a reply nobody classified) can carry
+ * text that is not meant for a person, so it is never quoted.
  */
-export function deleteRefusalWords(error: Error, name: string): string {
+export function deleteRefusalWords(name: string, error?: Error): string {
   const said =
-    error instanceof StationHttpError ? shortReason(error.message) : undefined;
+    error instanceof StationHttpError && error.persisted === false
+      ? shortReason(error.message)
+      : undefined;
   return [
     `Station didn't delete ${name}.`,
     said ? `It said: "${said}".` : undefined,
@@ -108,6 +117,20 @@ export function deleteRefusalWords(error: Error, name: string): string {
 /** A delete whose outcome neither the answer nor a fresh read could settle. */
 export function deleteUnconfirmedWords(name: string): string {
   return `Station couldn't confirm whether ${name} was deleted. Refresh to check.`;
+}
+
+/**
+ * An add whose save reply was lost. Station never decides, from a row it finds
+ * afterwards, that this attempt is what saved it, so it says only what it
+ * knows and sends the person to the list.
+ */
+export function addUnconfirmedWords(name: string): string {
+  return `Station couldn't confirm whether ${name} was added. Check Providers to see if it's there.`;
+}
+
+/** The same lost reply, when the re-read found a provider under that id. */
+export function addFoundWords(name: string): string {
+  return `${name} is in your providers now. Open it to check it.`;
 }
 
 /** A check that threw instead of answering, in the same ending words. */

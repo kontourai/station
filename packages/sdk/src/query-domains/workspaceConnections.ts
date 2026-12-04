@@ -560,7 +560,9 @@ export function useConnectionQuery(
       );
       const result = await response.json();
       if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to load connection'));
+        // Keeps the status: a 404 says this id is not held, which no other
+        // failure does, and a caller reading by id to settle a delete needs it.
+        throw envelopeError(response, result, 'Failed to load connection');
       }
       return result.data as ConnectionConfig;
     },

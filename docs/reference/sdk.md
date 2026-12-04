@@ -1584,7 +1584,7 @@ invalidate the query.
 Returns a single connection from `GET /api/connections/:id`.
 
 Agent detail views use the branded engine namespace. Model detail views can use
-`useConnectionQuery(id)` for a generic connection read.
+`useConnectionQuery(id)` for a generic connection read. A failed read rejects with a `StationHttpError` that keeps the observed `status`, so a caller reading one provider to settle a delete can tell a 404 (the Station holds no such id) from any other failure, which says nothing about the row. Pass `{ enabled: false, retry: false }` and call `refetch()` for a single read on demand.
 
 #### Agent connection mutations
 
@@ -1600,7 +1600,7 @@ The writable payload stays on the existing editable fields (`name`, `enabled`, `
 
 A refused save rejects with a `StationHttpError` that keeps the observed `status` and the envelope's `code`, and it is still an `Error` with the same message. Only the error's `persisted` field tells a caller that nothing was written: it is `false` when the route said, in its own answer, that it refused the save before storing anything, and absent otherwise. A status does not say so: a 4xx without the marker, a 5xx (the Station's `connection_save_outcome_unknown` after a write that began), a gateway timeout, a reply that is not JSON and a failed request all leave the outcome unknown, so read the saved list again before saying anything about it. Never decide from the words of the message. A check that would have passed on a catalogue Station hid because it repeated the key answers `catalog-unavailable` with `modelListHidden: true`.
 
-A failed `useDeleteModelConnectionMutation()` rejects the same way, with a `StationHttpError` that keeps the status, `code` and `persisted` marker. `persisted: false` says the Station deleted nothing, and the provider lists stay as they are. Any other failure, including a 500 `connection_delete_outcome_unknown`, may have followed the delete, so the mutation refreshes the provider lists and the caller reads them before it says the provider still exists.
+A failed `useDeleteModelConnectionMutation()` rejects the same way, with a `StationHttpError` that keeps the status, `code` and `persisted` marker. `persisted: false` says the Station deleted nothing, and the provider lists stay as they are. Any other failure, including a 500 `connection_delete_outcome_unknown`, may have followed the delete, so the mutation refreshes the provider lists and the caller reads the provider by its id (`useConnectionQuery`) before it says anything: a 404 means it was deleted, a 200 means it is still there, and anything else is unknown. Absence from the model list proves nothing, as a partial read leaves out the rows it could not read.
 
 ---
 

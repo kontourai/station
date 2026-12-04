@@ -9,9 +9,12 @@
  * - A check that is still running is abandoned when the person leaves, or when
  *   this window is pointed at another Station. The request is aborted, and
  *   nothing is saved after it, even if its answer arrives late and passing.
- * - A save that fails is reconciled against the saved record unless the Station
- *   itself said it stored nothing (`persisted: false`), because a lost response
- *   or a late error can follow a write that landed.
+ * - A save that fails without the Station saying it stored nothing
+ *   (`persisted: false`) has an unknown outcome, because a lost response or a
+ *   late error can follow a write that landed. Station never guesses it from a
+ *   row it finds afterwards: it answers `unconfirmed`, and the person is sent
+ *   to the list. A row found under the new id only changes the sentence; its
+ *   check result is never reused for it.
  * - The check after the save is reported as it came out. A failure there is not
  *   a pass.
  *
@@ -52,10 +55,18 @@ export type CheckGate =
 export type CheckedSave =
   | CheckGate
   | { kind: 'choose-model'; options: ModelOption[]; message: string }
-  | { kind: 'unconfirmed' }
+  | {
+      kind: 'unconfirmed';
+      /**
+       * A provider the saved list holds under the new id after the reply was
+       * lost. Only its identity: it may be this attempt's or an earlier one's,
+       * and nothing here says which.
+       */
+      found?: { id: string; name: string };
+    }
   | {
       kind: 'saved';
-      /** The save response, or the record found when the response was lost. */
+      /** The save response, which holds no key. */
       saved: ProviderConnection;
       check: ConnectionPreSaveCheck;
       recheck: Recheck;
@@ -80,96 +91,6 @@ function writeWasRefused(error: unknown): error is StationHttpError {
     error.status >= 400 &&
     error.status < 500 &&
     error.persisted === false
-  );
-}
-
-const SECRET_SHAPED_KEY =
-  /key|secret|token|password|passphrase|credential|authorization/i;
-
-/** An address is the same address with or without a trailing slash. */
-const ADDRESS_KEY = /url|uri|endpoint|address/i;
-
-/**
- * Whether what the Station holds for one submitted value is that value, with
- * the value's own type: a string against a string, a boolean against a boolean,
- * a number against a number, and a list or nested setting entry by entry.
- * Anything else, including a value the Station does not hold at all, is doubt,
- * and doubt is not a match. A nested secret-shaped entry is skipped like a
- * top-level one: the saved row never carries it.
- */
-function sameValue(key: string, submitted: unknown, held: unknown): boolean {
-  if (typeof submitted === 'string') {
-    if (typeof held !== 'string') return false;
-    return ADDRESS_KEY.test(key)
-      ? submitted.trim().replace(/\/+$/, '') === held.trim().replace(/\/+$/, '')
-      : submitted.trim() === held.trim();
-  }
-  if (typeof submitted === 'boolean' || typeof submitted === 'number')
-    return held === submitted;
-  if (Array.isArray(submitted))
-    return (
-      Array.isArray(held) &&
-      held.length === submitted.length &&
-      submitted.every((item, index) => sameValue(key, item, held[index]))
-    );
-  if (submitted !== null && typeof submitted === 'object')
-    return (
-      held !== null &&
-      typeof held === 'object' &&
-      !Array.isArray(held) &&
-      settingsHold(
-        submitted as Record<string, unknown>,
-        held as Record<string, unknown>,
-      )
-    );
-  // Nothing was submitted for it (null or undefined), so nothing is compared.
-  return submitted === null || submitted === undefined;
-}
-
-/**
- * Every non-secret value that was submitted is held, unchanged. What the
- * Station holds beyond that (a default it filled in, a flag saying a key is
- * present) counts for nothing, because the person never submitted it.
- */
-function settingsHold(
-  submitted: Record<string, unknown>,
-  held: Record<string, unknown>,
-): boolean {
-  return Object.entries(submitted).every(
-    ([key, value]) =>
-      SECRET_SHAPED_KEY.test(key) || sameValue(key, value, held[key]),
-  );
-}
-
-/** Two lists hold the same members, whatever the order. */
-const sameMembers = (a: readonly string[], b: readonly string[] | undefined) =>
-  Array.isArray(b) &&
-  a.length === b.length &&
-  a.every((item) => b.includes(item));
-
-/**
- * Whether a saved row provably belongs to the attempt that was just made: the
- * same kind, type, name, on/off state and capabilities, and every non-secret
- * setting that was submitted holds the same value with the same type (the
- * address and the proxy flag included). An id alone proves nothing, as an
- * earlier provider may hold it. The key is never compared: the saved row
- * carries none.
- */
-function rowIsThisAttempt(
-  row: ProviderConnection,
-  candidate: ProviderConnection,
-): boolean {
-  return (
-    row.id === candidate.id &&
-    row.kind === candidate.kind &&
-    row.type === candidate.type &&
-    row.name.trim() === candidate.name.trim() &&
-    row.enabled === candidate.enabled &&
-    sameMembers(candidate.capabilities, row.capabilities) &&
-    settingsHold(
-      candidate.config as Record<string, unknown>,
-      (row.config ?? {}) as Record<string, unknown>,
-    )
   );
 }
 
@@ -283,14 +204,16 @@ export function useProviderCheck() {
           };
         }
         // Anything else may have landed before the answer was lost, whatever
-        // its status. A new provider has an id of its own, so its presence
-        // settles it, provided the row is provably this attempt's. A replaced
-        // key lands on an id that was already there, so nothing can settle it
-        // from the list.
+        // its status, and nothing found afterwards can say that this attempt
+        // is what landed: an earlier provider may hold the id, or a first
+        // attempt whose reply was lost may. So no row ever completes the add,
+        // and none is checked or shown as verified. A key replacement lands on
+        // an id that was already there and has nothing to read at all.
         if (!options.isNew) return { kind: 'unconfirmed' };
-        // The server may still be finishing the write, and a read can fail on
-        // its own, so neither an absent record nor a failed read settles
-        // anything. Read again a few times before saying it is unconfirmed.
+        // The reads only tell "is in the list" from "is not", for the
+        // sentence. The server may still be finishing the write, and a read can
+        // fail on its own, so an absent or failed read is read again a few
+        // times before the sentence says nothing was found.
         let found = await savedRecord(candidate.id);
         for (const delay of RECONCILE_DELAYS_MS) {
           if (
@@ -301,16 +224,9 @@ export function useProviderCheck() {
           await new Promise((resolve) => setTimeout(resolve, delay));
           found = await savedRecord(candidate.id);
         }
-        // Still nothing after the last read is still not "never saved", and a
-        // row that is not this attempt's is not evidence that it was saved.
-        if (
-          found === 'absent' ||
-          found === 'unknown' ||
-          !rowIsThisAttempt(found, candidate)
-        )
-          return { kind: 'unconfirmed' };
-        // The record the Station holds, never the candidate: it has no key.
-        saved = found;
+        return found === 'absent' || found === 'unknown'
+          ? { kind: 'unconfirmed' }
+          : { kind: 'unconfirmed', found: { id: found.id, name: found.name } };
       } finally {
         mutations.current.save.reset();
       }

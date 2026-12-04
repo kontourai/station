@@ -2,6 +2,7 @@ import './ProviderSettingsView.css';
 import {
   ConnectionModelSelectionError,
   StationHttpError,
+  useConnectionQuery,
   useDeleteModelConnectionMutation,
   useModelConnectionsQuery,
   useSaveModelConnectionMutation,
@@ -73,6 +74,14 @@ export function ProviderSettingsView({
     error: providersError,
     refetch: refetchProviders,
   } = useModelConnectionsQuery();
+  // Read on demand only (after a delete whose outcome is unknown), by id and
+  // once: a retry would hide the status the answer settles it with.
+  const { refetch: readConnectionById } = useConnectionQuery(
+    selectedProviderId && selectedProviderId !== 'new'
+      ? selectedProviderId
+      : undefined,
+    { enabled: false, retry: false },
+  );
   const { data: systemStatus } = useSystemStatusQuery();
   const modelProviders = providers as ProviderConnection[];
   const hasOllamaProvider = modelProviders.some(
@@ -248,33 +257,48 @@ export function ProviderSettingsView({
       const name =
         modelProviders.find((provider) => provider.id === id)?.name ||
         'this provider';
-      // The Station said it deleted nothing: the provider is still there.
+      // The Station said it deleted nothing: the provider is still there. Its
+      // reason is the one answer here that is quoted.
       if (err instanceof StationHttpError && err.persisted === false) {
         setDeleteError({
           id,
-          words: deleteRefusalWords(err, name),
+          words: deleteRefusalWords(name, err),
           unconfirmed: false,
         });
         return;
       }
       // Any other failure may have followed the delete, so the person is told
-      // the provider still exists only once the saved list says so.
-      void settleUnconfirmedDelete(id, err, name);
+      // what is true only once the provider itself has been read by its id.
+      void settleUnconfirmedDelete(id, name);
     },
   });
 
-  async function settleUnconfirmedDelete(id: string, err: Error, name: string) {
-    let stillThere: boolean | undefined;
+  /**
+   * The provider by its own id, asked fresh: only a 404 says it is gone and
+   * only a 200 says it is still there. Absence from the saved list proves
+   * nothing, as a partial read lists the rows it could read and leaves out
+   * the ones it could not; any other answer, or none, is unknown.
+   */
+  async function readProviderById(
+    id: string,
+  ): Promise<'gone' | 'there' | 'unknown'> {
     try {
-      const answer = await refetchProviders();
-      if (!answer.isError && answer.data)
-        stillThere = (answer.data as ProviderConnection[]).some(
-          (provider) => provider.id === id,
-        );
+      const answer = await readConnectionById();
+      if (answer.isError) {
+        const failure = answer.error;
+        return failure instanceof StationHttpError && failure.status === 404
+          ? 'gone'
+          : 'unknown';
+      }
+      return answer.data && answer.data.id === id ? 'there' : 'unknown';
     } catch {
-      stillThere = undefined;
+      return 'unknown';
     }
-    if (stillThere === false) {
+  }
+
+  async function settleUnconfirmedDelete(id: string, name: string) {
+    const outcome = await readProviderById(id);
+    if (outcome === 'gone') {
       // It is gone: the delete went through, whatever the answer said.
       dirtyFields.current.clear();
       setForm(null);
@@ -282,13 +306,14 @@ export function ProviderSettingsView({
       return;
     }
     // Shown on the provider's own page, where the person chose Delete, never
-    // under Advanced.
+    // under Advanced. The failure's own text is never shown here.
     setDeleteError({
       id,
-      words: stillThere
-        ? deleteRefusalWords(err, name)
-        : deleteUnconfirmedWords(name),
-      unconfirmed: !stillThere,
+      words:
+        outcome === 'there'
+          ? deleteRefusalWords(name)
+          : deleteUnconfirmedWords(name),
+      unconfirmed: outcome === 'unknown',
     });
   }
 
@@ -482,7 +507,10 @@ export function ProviderSettingsView({
         provider={modelProviders.find((p) => p.id === selectedProviderId)}
         loading={isLoading}
         loadError={providersError}
-        onReload={() => void refetchProviders()}
+        onReload={() => {
+          setDeleteError(null);
+          void refetchProviders();
+        }}
         onRetryCheck={() => testMutation.mutate(selectedProviderId)}
         retrying={testMutation.isPending}
         retryError={testError}

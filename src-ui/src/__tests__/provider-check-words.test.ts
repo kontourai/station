@@ -3,14 +3,23 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   checkErrorWords,
   checkRefusalWords,
+  deleteRefusalWords,
   saveRefusalWords,
 } from '../views/providers/provider-check-words';
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async () => ({
   ConnectionCheckUnsupportedError: class extends Error {},
+  StationHttpError: (
+    await vi.importActual<typeof import('@kontourai/station-sdk/client')>(
+      '@kontourai/station-sdk/client',
+    )
+  ).StationHttpError,
 }));
 
-import { ConnectionCheckUnsupportedError } from '@kontourai/station-sdk';
+import {
+  ConnectionCheckUnsupportedError,
+  StationHttpError,
+} from '@kontourai/station-sdk';
 
 function check(
   status: ConnectionPreSaveCheck['status'],
@@ -124,5 +133,41 @@ describe('one sentence for one situation', () => {
     expect(checkErrorWords(new ConnectionCheckUnsupportedError())).toBe(
       'This Station needs updating before it can check a provider this way. Nothing was saved.',
     );
+  });
+
+  test('a delete refusal quotes only a marked refusal, and an unmarked failure is never quoted', () => {
+    expect(
+      deleteRefusalWords(
+        'Z.AI',
+        new StationHttpError(400, 'In use by a chat', { persisted: false }),
+      ),
+    ).toBe(
+      'Station didn\'t delete Z.AI. It said: "In use by a chat". The provider is still set up.',
+    );
+    for (const failure of [
+      new StationHttpError(500, 'Station could not confirm the delete.'),
+      new StationHttpError(400, 'Unmarked 4xx'),
+      new TypeError('fetch failed'),
+      undefined,
+    ]) {
+      expect(deleteRefusalWords('Z.AI', failure)).toBe(
+        "Station didn't delete Z.AI. The provider is still set up.",
+      );
+    }
+  });
+
+  test('a quoted reason has paths and credential markers scrubbed first', () => {
+    const words = deleteRefusalWords(
+      'Z.AI',
+      new StationHttpError(
+        500,
+        'ENOENT /home/someone/station/providers.json C:\\Users\\someone\\providers.json apiKey=sk-secretsecretsecret123',
+        { persisted: false },
+      ),
+    );
+    expect(words).not.toContain('someone');
+    expect(words).not.toContain('providers.json');
+    expect(words).not.toContain('sk-secretsecret');
+    expect(words).toContain("Station didn't delete Z.AI.");
   });
 });

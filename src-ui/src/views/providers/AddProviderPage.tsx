@@ -22,7 +22,7 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
-import { PageCallout } from '../../components/PageCallout';
+import { PageCallout, PageCalloutStack } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusPill } from '../../components/StatusPill';
@@ -49,7 +49,11 @@ import {
   PROVIDER_CATALOGUE,
   savedProviderFor,
 } from './provider-catalogue';
-import { checkRefusalWords } from './provider-check-words';
+import {
+  addFoundWords,
+  addUnconfirmedWords,
+  checkRefusalWords,
+} from './provider-check-words';
 import { type Recheck, useProviderCheck } from './useProviderCheck';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './AddProviderPage.css';
@@ -312,7 +316,11 @@ function KeyStep({
   );
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  /** A save whose reply was lost, and the provider found under its id, if any. */
+  const [unconfirmed, setUnconfirmed] = useState<{
+    found?: { id: string; name: string };
+  } | null>(null);
+  const { navigate } = useNavigation();
   const [choices, setChoices] = useState<ModelOption[] | null>(null);
   const [busy, setBusy] = useState(false);
   const { checkedSave } = useProviderCheck();
@@ -350,7 +358,7 @@ function KeyStep({
     event.preventDefault();
     if (!setup || missing || busy) return;
     setRefusal(null);
-    setUnconfirmed(false);
+    setUnconfirmed(null);
     setBusy(true);
     const config: Record<string, unknown> = {
       ...(address.trim() ? { baseUrl: address.trim() } : {}),
@@ -412,7 +420,7 @@ function KeyStep({
           setChoices(outcome.options);
           return;
         case 'unconfirmed':
-          setUnconfirmed(true);
+          setUnconfirmed({ found: outcome.found });
           return;
         case 'saved':
           onVerified(outcome.saved, outcome.check, outcome.recheck);
@@ -658,17 +666,33 @@ function KeyStep({
         )}
       </div>
       {unconfirmed && (
-        <PageCallout
-          calloutId="provider-add-unconfirmed"
-          tone="warning"
-          role="alert"
-          icon={<WarningGlyph />}
-          ariaLabel="Station could not confirm the save"
-          title="Station could not confirm whether it was added"
-        >
-          <InlineLink to="/customize/providers">Open Providers</InlineLink> to
-          see whether {name.trim() || way.name} is there.
-        </PageCallout>
+        <PageCalloutStack>
+          <PageCallout
+            calloutId="provider-add-unconfirmed"
+            tone="warning"
+            role="alert"
+            icon={<WarningGlyph />}
+            ariaLabel="Station could not confirm the save"
+            action={
+              <Button
+                size="sm"
+                onClick={() =>
+                  navigate(
+                    unconfirmed.found
+                      ? `/customize/providers/${unconfirmed.found.id}`
+                      : '/customize/providers',
+                  )
+                }
+              >
+                {unconfirmed.found ? 'Open provider page' : 'Open Providers'}
+              </Button>
+            }
+          >
+            {unconfirmed.found
+              ? addFoundWords(unconfirmed.found.name)
+              : addUnconfirmedWords(name.trim() || way.name)}
+          </PageCallout>
+        </PageCalloutStack>
       )}
       <p className="provider-page__quiet">
         {usesKey

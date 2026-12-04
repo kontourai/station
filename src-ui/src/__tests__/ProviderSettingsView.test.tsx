@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ let deleteMutationState = { isPending: false };
 let modelConnections: unknown[] = [];
 let modelConnectionsError: Error | null = null;
 const refetchModelConnections = vi.fn();
+const readConnectionById = vi.fn();
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
 vi.mock('@kontourai/station-sdk', async () => ({
@@ -51,6 +52,7 @@ vi.mock('@kontourai/station-sdk', async () => ({
     refetch: refetchModelConnections,
   }),
   useConnectionsQuery: () => ({ data: [] }),
+  useConnectionQuery: () => ({ refetch: readConnectionById }),
   useEngineConnectionsQuery: () => ({ data: [], isLoading: false }),
   useAgentsQuery: () => ({ data: [] }),
   useUsageRollupQuery: () => ({
@@ -335,11 +337,11 @@ describe('ProviderSettingsView — Ollama dedup client debounce (#191 R5)', () =
     );
     expect(deleteMutate).toHaveBeenCalledWith('anthropic-1');
 
-    // The answer does not say nothing was deleted, so the list is read before
-    // the page says the provider is still there. It is.
-    refetchModelConnections.mockResolvedValue({
-      data: modelConnections,
+    // The answer does not say nothing was deleted, so the provider is read by
+    // its id before the page says it is still there. It is.
+    readConnectionById.mockResolvedValue({
       isError: false,
+      data: { id: 'anthropic-1' },
     });
     await act(async () => {
       deleteMutationOptions.onError!(
@@ -1091,6 +1093,7 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     deleteMutate.mockReset();
     onNavigate.mockReset();
     refetchModelConnections.mockReset();
+    readConnectionById.mockReset();
     saveMutationOptions = {};
     deleteMutationOptions = {};
     deleteMutationState = { isPending: false };
@@ -1148,7 +1151,30 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     return StationHttpError;
   }
 
-  test('a delete the Station refused before deleting says so on the page, without reading the list or opening Advanced', async () => {
+  /** What reading the provider by its id answered. */
+  const readsAs = {
+    stillThere: () =>
+      readConnectionById.mockResolvedValue({
+        isError: false,
+        data: { id: 'zai' },
+      }),
+    gone: (
+      StationHttpError: typeof import('@kontourai/station-sdk').StationHttpError,
+    ) =>
+      readConnectionById.mockResolvedValue({
+        isError: true,
+        error: new StationHttpError(404, 'Connection not found'),
+      }),
+    failed: (
+      StationHttpError: typeof import('@kontourai/station-sdk').StationHttpError,
+    ) =>
+      readConnectionById.mockResolvedValue({
+        isError: true,
+        error: new StationHttpError(503, 'Service Unavailable'),
+      }),
+  };
+
+  test('a delete the Station refused before deleting says so on the page, without reading anything or opening Advanced', async () => {
     const StationHttpError = await renderAndDelete();
     await act(async () => {
       deleteMutationOptions.onError!(
@@ -1160,6 +1186,7 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     });
 
     expect(refetchModelConnections).not.toHaveBeenCalled();
+    expect(readConnectionById).not.toHaveBeenCalled();
     expect(onNavigate).not.toHaveBeenCalled();
     const result = screen.getByRole('alert', {
       name: 'The provider was not deleted',
@@ -1173,9 +1200,31 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     ).toBeNull();
   });
 
-  test('a delete whose outcome is unknown, for a provider the list no longer holds, is a delete that went through', async () => {
+  test('a refusal quotes only a scrubbed reason, never a path or a credential marker', async () => {
     const StationHttpError = await renderAndDelete();
-    refetchModelConnections.mockResolvedValue({ data: [], isError: false });
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(
+          409,
+          'Cannot remove C:\\Users\\someone\\station\\providers.json apiKey=sk-secretsecretsecret123',
+          { persisted: false },
+        ),
+        'zai',
+      );
+    });
+
+    const text = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    }).textContent;
+    expect(text).toContain("Station didn't delete Z.AI.");
+    expect(text).not.toContain('someone');
+    expect(text).not.toContain('providers.json');
+    expect(text).not.toContain('sk-secretsecret');
+  });
+
+  test('a delete whose outcome is unknown, for a provider that reading it by id says is gone, is a delete that went through', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.gone(StationHttpError);
     await act(async () => {
       deleteMutationOptions.onError!(
         new StationHttpError(500, 'Could not confirm', {
@@ -1185,18 +1234,82 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
       );
     });
 
-    expect(refetchModelConnections).toHaveBeenCalledTimes(1);
+    expect(readConnectionById).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-models' });
     expect(document.body.textContent).not.toContain('still set up');
     expect(document.body.textContent).not.toContain("couldn't confirm");
   });
 
-  test('a 500 with the row still present says Station did not delete it, on the page with Advanced folded', async () => {
+  test('a 500 with the provider still there by its id says Station did not delete it, without the 500 text', async () => {
     const StationHttpError = await renderAndDelete();
-    refetchModelConnections.mockResolvedValue({
-      data: [provider],
-      isError: false,
+    readsAs.stillThere();
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(
+          500,
+          'Station could not confirm whether this provider was deleted.',
+          { code: 'connection_delete_outcome_unknown' },
+        ),
+        'zai',
+      );
     });
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    const result = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    });
+    expect(result.textContent).toBe(
+      "Station didn't delete Z.AI. The provider is still set up.",
+    );
+    expect(result.textContent).not.toContain('Could not confirm');
+    expect(result.textContent).not.toContain('could not confirm');
+    expect(screen.queryByLabelText('Name')).toBeNull();
+  });
+
+  test('a transport failure with the provider still there by its id says so, and never quotes the failure', async () => {
+    await renderAndDelete();
+    readsAs.stillThere();
+    await act(async () => {
+      deleteMutationOptions.onError!(new TypeError('fetch failed'), 'zai');
+    });
+
+    const result = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    });
+    expect(result.textContent).toBe(
+      "Station didn't delete Z.AI. The provider is still set up.",
+    );
+  });
+
+  test('a 500 whose body carries a path and a credential marker shows neither', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.stillThere();
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(
+          500,
+          'ENOENT C:\\Users\\someone\\station\\providers\\zai.json apiKey=sk-secretsecretsecret123',
+        ),
+        'zai',
+      );
+    });
+
+    const text = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    }).textContent;
+    expect(text).not.toContain('someone');
+    expect(text).not.toContain('zai.json');
+    expect(text).not.toContain('sk-secretsecret');
+    expect(text).not.toContain('ENOENT');
+    expect(document.body.textContent).not.toContain('sk-secretsecret');
+  });
+
+  test('a partial inventory that leaves the target out is not proof of a delete: the provider is read by its id', async () => {
+    const StationHttpError = await renderAndDelete();
+    // The list read answers 200 with the surviving rows only (the target
+    // named in `failures`), so the target is absent from it.
+    refetchModelConnections.mockResolvedValue({ data: [], isError: false });
+    readsAs.stillThere();
     await act(async () => {
       deleteMutationOptions.onError!(
         new StationHttpError(500, 'Could not confirm', {
@@ -1207,21 +1320,15 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     });
 
     expect(onNavigate).not.toHaveBeenCalled();
-    const result = screen.getByRole('alert', {
-      name: 'The provider was not deleted',
-    });
-    expect(result.textContent).toBe(
-      `Station didn't delete Z.AI. It said: "Could not confirm". The provider is still set up.`,
-    );
-    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(
+      screen.getByRole('alert', { name: 'The provider was not deleted' })
+        .textContent,
+    ).toBe("Station didn't delete Z.AI. The provider is still set up.");
   });
 
-  test('a 500 followed by failed reads says Station could not confirm the delete, on the page with Advanced folded', async () => {
+  test('a 500 followed by a failed read by id says Station could not confirm the delete, with Advanced folded', async () => {
     const StationHttpError = await renderAndDelete();
-    refetchModelConnections.mockResolvedValue({
-      data: undefined,
-      isError: true,
-    });
+    readsAs.failed(StationHttpError);
     await act(async () => {
       deleteMutationOptions.onError!(
         new StationHttpError(500, 'Could not confirm', {
@@ -1235,12 +1342,57 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
     const result = screen.getByRole('alert', {
       name: 'The delete could not be confirmed',
     });
-    expect(result.textContent).toBe(
+    expect(result.textContent).toContain(
       "Station couldn't confirm whether Z.AI was deleted. Refresh to check.",
     );
     expect(screen.queryByLabelText('Name')).toBeNull();
     expect(
       screen.queryByRole('alert', { name: 'The provider was not saved' }),
     ).toBeNull();
+  });
+
+  test('the could-not-confirm callout has a Refresh button that reads the providers again and clears the alert', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.failed(StationHttpError);
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(500, 'Could not confirm', {
+          code: 'connection_delete_outcome_unknown',
+        }),
+        'zai',
+      );
+    });
+    refetchModelConnections.mockResolvedValue({
+      data: [provider],
+      isError: false,
+    });
+
+    const alert = screen.getByRole('alert', {
+      name: 'The delete could not be confirmed',
+    });
+    fireEvent.click(within(alert).getByRole('button', { name: 'Refresh' }));
+
+    expect(refetchModelConnections).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('alert', {
+        name: 'The delete could not be confirmed',
+      }),
+    ).toBeNull();
+  });
+
+  test('a delete the provider survived has no Refresh button', async () => {
+    const StationHttpError = await renderAndDelete();
+    readsAs.stillThere();
+    await act(async () => {
+      deleteMutationOptions.onError!(
+        new StationHttpError(500, 'Could not confirm'),
+        'zai',
+      );
+    });
+
+    const alert = screen.getByRole('alert', {
+      name: 'The provider was not deleted',
+    });
+    expect(within(alert).queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 });

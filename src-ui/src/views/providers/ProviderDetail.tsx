@@ -6,7 +6,7 @@ import {
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
-import { PageCallout } from '../../components/PageCallout';
+import { PageCallout, PageCalloutStack } from '../../components/PageCallout';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import type { ProviderConnection } from '../provider-settings/types';
@@ -53,31 +53,40 @@ export function ProviderDetail({
     return <ProviderMissing {...{ loading, loadError, onReload }} />;
   return (
     <>
-      {retryError && (
-        <PageCallout
-          calloutId="provider-check-error"
-          tone="error"
-          role="alert"
-          ariaLabel="The check could not run"
-          title="The check could not run"
-        >
-          {retryError}
-        </PageCallout>
-      )}
-      {deleteError && (
-        <PageCallout
-          calloutId="provider-delete-result"
-          tone="error"
-          role="alert"
-          ariaLabel={
-            deleteError.unconfirmed
-              ? 'The delete could not be confirmed'
-              : 'The provider was not deleted'
-          }
-        >
-          {deleteError.words}
-        </PageCallout>
-      )}
+      <PageCalloutStack>
+        {retryError && (
+          <PageCallout
+            calloutId="provider-check-error"
+            tone="error"
+            role="alert"
+            ariaLabel="The check could not run"
+            title="The check could not run"
+          >
+            {retryError}
+          </PageCallout>
+        )}
+        {deleteError && (
+          <PageCallout
+            calloutId="provider-delete-result"
+            tone="error"
+            role="alert"
+            ariaLabel={
+              deleteError.unconfirmed
+                ? 'The delete could not be confirmed'
+                : 'The provider was not deleted'
+            }
+            action={
+              deleteError.unconfirmed ? (
+                <Button size="sm" onClick={onReload}>
+                  Refresh
+                </Button>
+              ) : undefined
+            }
+          >
+            {deleteError.words}
+          </PageCallout>
+        )}
+      </PageCalloutStack>
       <ProviderPage
         provider={provider}
         engines={engines.data ?? []}
