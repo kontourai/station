@@ -255,6 +255,17 @@ export function AgentConnectionView({
   const [dirty, setDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(dirty);
   const seededConnectionId = useRef<string | null>(null);
+  // The engine the form shows now, and whether its last save was refused
+  // because the engine saves another way. A late refusal is shown only for the
+  // engine that was submitted.
+  const shownConnectionId = useRef<string | null>(null);
+  const [routeRefused, setRouteRefused] = useState(false);
+
+  useEffect(() => {
+    shownConnectionId.current = form?.id ?? null;
+    // A refusal belongs to the engine it was shown for.
+    setRouteRefused(false);
+  }, [form?.id]);
 
   useEffect(() => {
     if (!runtime) {
@@ -304,14 +315,16 @@ export function AgentConnectionView({
       setError(null);
       onNavigate({ type: 'connections-engine-edit', id: saved.id });
     },
-    onError: (mutationError: Error) => {
+    onError: (mutationError: Error, submitted) => {
       // A user ACP connection that reached the generic save is refused before
-      // anything is written. Its supported fields go through the ACP route,
-      // once; that route's own failure is shown as it is.
+      // anything is written. Nothing is sent again: the person reloads what
+      // Station knows about the engine and saves again from there. A refusal
+      // for an engine that is no longer on screen is not this view's to show.
       if ((mutationError as { code?: string }).code === 'use_engine_route') {
-        saveThroughAcp(
-          "Station saved these changes through this engine's own setup, because the first save was sent to the wrong place.",
-        );
+        if (submitted?.connection.id === shownConnectionId.current) {
+          setError(null);
+          setRouteRefused(true);
+        }
         return;
       }
       setError(describeStationFailure(mutationError).body);
@@ -412,7 +425,6 @@ export function AgentConnectionView({
       : runtimeReadFailed
         ? "Save is off because Station couldn't read where this engine saves. Retry reading it."
         : 'Save is off until Station has read where this engine saves.';
-  const [routeNotice, setRouteNotice] = useState<string | null>(null);
 
   /** The fields the ACP route saves, as the form differs from the saved record. */
   function acpUpdatesFor(
@@ -428,13 +440,12 @@ export function AgentConnectionView({
     return updates;
   }
 
-  function saveThroughAcp(notice: string | null) {
+  function saveThroughAcp() {
     if (!form || !runtime) return;
     const acpUpdates = acpUpdatesFor(form, runtime);
     if (Object.keys(acpUpdates).length === 0) {
       setDirty(false);
       setError(null);
-      setRouteNotice(null);
       return;
     }
     const formModel = String(form.config?.defaultModel ?? '').trim();
@@ -448,8 +459,8 @@ export function AgentConnectionView({
             name: updated?.name ?? form.name,
           };
           if ('enabled' in acpUpdates && updated?.enabled !== form.enabled) {
+            if (shownConnectionId.current !== settled.id) return;
             setForm(settled);
-            setRouteNotice(null);
             setError(
               `Station couldn't turn ${form.name} ${form.enabled ? 'on' : 'off'}. It is still ${updated?.enabled === false ? 'off' : 'on'}.`,
             );
@@ -475,14 +486,16 @@ export function AgentConnectionView({
               };
             },
           );
+          // The engine on screen may have changed while this was in flight:
+          // the saved record above is updated, the form below is not.
+          if (shownConnectionId.current !== settled.id) return;
           setForm(settled);
           setDirty(false);
           seededConnectionId.current = settled.id;
           setError(null);
-          setRouteNotice(notice);
         },
         onError: (mutationError: Error) => {
-          setRouteNotice(null);
+          if (shownConnectionId.current !== form.id) return;
           setError(describeStationFailure(mutationError).body);
         },
       },
@@ -491,9 +504,9 @@ export function AgentConnectionView({
 
   function saveForm() {
     if (!form || saveOwner === 'unknown') return;
-    setRouteNotice(null);
+    setRouteRefused(false);
     if (saveOwner === 'acp') {
-      saveThroughAcp(null);
+      saveThroughAcp();
       return;
     }
     saveMutation.mutate({ connection: form, isNew: false });
@@ -1260,10 +1273,23 @@ export function AgentConnectionView({
                   {saveBlockedReason}
                 </p>
               )}
-              {routeNotice && (
-                <p className="editor-help" role="status">
-                  {routeNotice}
-                </p>
+              {routeRefused && (
+                <div className="editor-row" role="alert">
+                  <p className="editor-error">
+                    Station saves this engine&apos;s settings another way.
+                    Reload the page and save again.
+                  </p>
+                  <button
+                    type="button"
+                    className="editor-btn"
+                    onClick={() => {
+                      setRouteRefused(false);
+                      void refetchRuntime();
+                    }}
+                  >
+                    Reload
+                  </button>
+                </div>
               )}
               {error && <p className="editor-error">{error}</p>}
             </div>

@@ -63,6 +63,13 @@ const deleteProfileMutate = vi.fn();
 const resetMutate = vi.fn();
 const importProfileMutate = vi.fn();
 let saveFailure: Error | null = null;
+/** A save answer that arrives only when the test releases it, as a slow server's does. */
+let holdSaveAnswer = false;
+let heldSaveAnswer: (() => void) | null = null;
+let latestSaveOptions: {
+  onError?: (error: Error, variables: unknown) => void;
+  onSuccess?: (saved: unknown) => void;
+} | null = null;
 /** What a successful save answers; null leaves the save unanswered. */
 let saveResult: unknown = null;
 const checkConnection = vi.fn();
@@ -335,17 +342,27 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useSaveAgentConnectionMutation: (options: {
-    onError?: (error: Error) => void;
+    onError?: (error: Error, variables: unknown) => void;
     onSuccess?: (saved: unknown) => void;
-  }) => ({
-    mutate: (variables: unknown) => {
-      save(variables);
-      if (saveFailure) options.onError?.(saveFailure);
-      else if (saveResult) options.onSuccess?.(saveResult);
-    },
-    isPending: false,
-    variables: undefined,
-  }),
+  }) => {
+    latestSaveOptions = options;
+    return {
+      mutate: (variables: unknown) => {
+        save(variables);
+        if (saveFailure) {
+          const failure = saveFailure;
+          // A held answer arrives later, through the options of the latest
+          // render, as a pending mutation's callbacks do.
+          if (holdSaveAnswer)
+            heldSaveAnswer = () =>
+              latestSaveOptions?.onError?.(failure, variables);
+          else options.onError?.(failure, variables);
+        } else if (saveResult) options.onSuccess?.(saveResult);
+      },
+      isPending: false,
+      variables: undefined,
+    };
+  },
   useDeleteAgentConnectionMutation: () => ({
     mutate: resetMutate,
     isPending: false,
@@ -582,6 +599,8 @@ describe('AgentConnectionView', () => {
     deleteProfileMutate.mockReset();
     importProfileMutate.mockReset();
     saveFailure = null;
+    holdSaveAnswer = false;
+    heldSaveAnswer = null;
     saveResult = null;
     agentConnections = DEFAULT_AGENT_CONNECTIONS;
     agentCatalog = DEFAULT_AGENT_CATALOG;
@@ -2623,17 +2642,21 @@ describe('AgentConnectionView', () => {
       expect(updateAcp).not.toHaveBeenCalled();
     });
 
-    test('a use_engine_route refusal that still reaches the page is retried through the ACP route once, and says so', async () => {
-      // A detail that does not say ACP, for a connection the server owns as
-      // one: the refusal is the server's, and it is answered, not shown.
-      connectionQueryData = museMissingBinaryConnection();
-      updateAcpAnswer = { ...museMissingBinaryConnection(), name: 'My Muse' };
-      saveFailure = Object.assign(
+    const engineRouteRefusal = () =>
+      Object.assign(
         new Error(
           "Muse Code's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
         ),
         { status: 400, code: 'use_engine_route' },
       );
+    const REFUSED_TEXT =
+      "Station saves this engine's settings another way. Reload the page and save again.";
+
+    test('a use_engine_route refusal sends nothing more: it says to reload, and Reload only re-reads the detail', async () => {
+      // A detail that does not say ACP, for a connection the server owns as
+      // one: the server refuses before it writes, and no request follows.
+      connectionQueryData = museMissingBinaryConnection();
+      saveFailure = engineRouteRefusal();
       await render(
         <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
       );
@@ -2643,16 +2666,55 @@ describe('AgentConnectionView', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+      expect(screen.getByText(REFUSED_TEXT)).toBeTruthy();
+      expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+      // Exactly the one refused request: no ACP save, no second generic save.
       expect(save).toHaveBeenCalledTimes(1);
-      expect(updateAcp).toHaveBeenCalledTimes(1);
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'muse',
-        updates: { name: 'My Muse' },
+      expect(updateAcp).not.toHaveBeenCalled();
+
+      refetchConnection.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+      expect(refetchConnection).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
+    });
+
+    test('a refusal that arrives after another engine was opened is not shown there, and sends nothing', async () => {
+      connectionQueryData = museMissingBinaryConnection();
+      saveFailure = engineRouteRefusal();
+      holdSaveAnswer = true;
+      const { rerender } = await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
       });
-      expect(
-        screen.getByText(/saved these changes through this engine's own setup/),
-      ).toBeTruthy();
-      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(heldSaveAnswer).not.toBeNull();
+
+      connectionQueryData = {
+        ...museMissingBinaryConnection(),
+        id: 'codex',
+        name: 'Codex',
+      };
+      rerender(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Typed on the second engine' },
+      });
+      await act(async () => {
+        heldSaveAnswer?.();
+      });
+
+      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Typed on the second engine',
+      );
     });
 
     test('a rename that leaves the switch alone is saved by the ACP owner without the switch', async () => {
