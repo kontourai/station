@@ -3742,8 +3742,18 @@ because a local or LAN Ollama and a self-hosted gateway are real providers. A
 redirect is never followed; the check reports it as the provider's address
 moving.
 
+The `reason` is always one of a fixed set of sentences, chosen by the kind of the
+failure and never text taken from it: an HTTP status class (the key refused,
+`429`, `5xx`, no model list route, a named model not found), a network failure
+named by its error code (the address not found, the connection refused or lost,
+no answer in time, the secure connection not set up), a reply Station could not
+read, a refused destination, or a generic "Station could not finish the check"
+for a failure that names none of those. A transport error's host, path or token,
+and a provider's own error text, are never part of the answer; they stay in the
+server log, redacted.
+
 The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
-`unreachable` or `catalog-unavailable`), a redacted `reason`, `checkedAt`, the
+`unreachable` or `catalog-unavailable`), a `reason`, `checkedAt`, the
 first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
 and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
 carries the submitted key is dropped, and is not counted; the

@@ -514,8 +514,10 @@ export function createConnectionRoutes(
    *
    * The address is held to the check's destination policy: link-local and
    * cloud metadata addresses are refused, and a redirect is never followed.
-   * The answer is a bounded, redacted projection, and an unexpected failure
-   * says nothing of its cause.
+   * The answer is a bounded projection. Its `reason` is a fixed sentence chosen
+   * by the kind of failure (`provider-check-words.ts`), never text taken from a
+   * transport error or a provider, and an unexpected failure says nothing of
+   * its cause.
    */
   app.post(
     '/check',

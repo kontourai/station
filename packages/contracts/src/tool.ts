@@ -847,7 +847,10 @@ export interface ConnectionCheckEvidence {
  */
 export interface ConnectionPreSaveCheck {
   status: Exclude<ConnectionCheckEvidence['status'], 'not-checked'>;
-  /** The provider's own refusal or failure, redacted against what was sent. */
+  /**
+   * Why the check did not pass, as one of Station's fixed sentences chosen by
+   * the kind of failure. Never the provider's or the transport's own text.
+   */
   reason?: string;
   checkedAt: string;
   /**

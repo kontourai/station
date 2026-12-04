@@ -171,6 +171,17 @@ import {
   assertProviderCheckDestination,
   createProviderCheckFetch,
 } from './provider-check-destination.js';
+import {
+  CATALOG_ABSENT_WORDS,
+  CATALOG_EMPTY_WORDS,
+  CHAT_NO_RESPONSE_WORDS,
+  CHAT_TIMED_OUT_WORDS,
+  MODEL_NOT_FOUND_WORDS,
+  NO_MODEL_WORDS,
+  providerCheckChatChunkWords,
+  providerCheckFailureWords,
+  providerCheckFlattenedCatalogWords,
+} from './provider-check-words.js';
 import type {
   ProviderLaunchabilitySnapshot,
   ProviderService,
@@ -573,7 +584,7 @@ function describeChatProbeFailure(
     // is redacted out of a surfaced reason (see
     // `connection-refusal-redaction.ts`), so naming it would print
     // "[redacted]" where the useful word should be.
-    return `The provider has no such model on this endpoint (HTTP 404). Check this connection's default model, then test it again. ${detail}`;
+    return `${MODEL_NOT_FOUND_WORDS} ${detail}`;
   }
   return detail;
 }
@@ -630,6 +641,12 @@ const MODEL_LIST_HIDDEN_REASON =
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
   reason?: string;
+  /**
+   * What a check before a save may say of this outcome: fixed sentences chosen
+   * by the failure's kind (`provider-check-words.ts`), never text taken from
+   * the failure. `reason` stays for the saved record's own redacted receipt.
+   */
+  publicReason?: string;
   /** The models a live catalogue listed, when the check read one. */
   models?: Array<{ id: string; name: string }>;
   /** Whether the one-token chat request ran and how it came out. */
@@ -3544,7 +3561,13 @@ export class ConnectionService {
       candidate,
       signal,
     );
-    let { status, reason, testMessage } = outcome;
+    // What this answer says of a failure is only ever a fixed sentence chosen
+    // by the failure's kind. `outcome.reason` is the saved record's redacted
+    // diagnostic and is not read here: redaction removes the values Station
+    // knows, and a transport error carries hosts, paths and tokens it does not.
+    let { status, testMessage } = outcome;
+    let reason = outcome.publicReason;
+    let diagnostic = outcome.reason;
     const namedModel =
       typeof candidate.config.defaultModel === 'string' &&
       candidate.config.defaultModel.trim() !== '';
@@ -3582,19 +3605,24 @@ export class ConnectionService {
       } else if (chat.status === 'failed') {
         testMessage = 'failed';
         status = 'failed';
-        reason = this.redactProviderReason(
-          chat.reason ?? 'The test message did not succeed.',
-          candidate,
-        );
+        reason = chat.publicReason;
+        diagnostic = this.redactProviderReason(chat.reason ?? '', candidate);
       } else {
         // The probe was required and did not finish: it timed out, or it
         // produced nothing to judge. Station gave up, which is not a pass.
         status = 'unreachable';
-        reason = this.redactProviderReason(
-          chat.reason ?? 'The test message produced no answer to judge.',
-          candidate,
-        );
+        reason = chat.publicReason;
+        diagnostic = this.redactProviderReason(chat.reason ?? '', candidate);
       }
+    }
+    // The cause stays on the server, in the log, redacted against what this
+    // check was sent. It is never part of the answer.
+    if (status !== 'passed' && diagnostic) {
+      logger.debug('A provider check before a save did not pass', {
+        type: candidate.type,
+        status,
+        diagnostic,
+      });
     }
     return {
       status,
@@ -3649,6 +3677,8 @@ export class ConnectionService {
     signal?: AbortSignal,
   ): Promise<ModelCheckOutcome> {
     let catalogNote: string;
+    // The same note in the words a check before a save may show.
+    let catalogWords: string;
     try {
       const catalog = provider.listModelCatalog
         ? await provider.listModelCatalog(signal ? { signal } : undefined)
@@ -3681,22 +3711,31 @@ export class ConnectionService {
               'Station could not complete a model-catalog request with these settings.',
             connection,
           ),
+          publicReason: providerCheckFlattenedCatalogWords(
+            catalog.reasonKind,
+            catalog.reason,
+          ),
         };
       }
       catalogNote =
         catalog.source === 'live'
           ? 'The provider answered with an empty model catalog.'
           : (catalog.reason ?? 'This provider offers no model catalog.');
+      catalogWords =
+        catalog.source === 'live' ? CATALOG_EMPTY_WORDS : CATALOG_ABSENT_WORDS;
     } catch (error) {
       const message = errorMessage(error);
       const reasonKind = classifyCatalogFailure(error);
+      const publicReason = providerCheckFailureWords(error, 'catalog');
       if (reasonKind !== 'no-catalog') {
         return {
           status: MODEL_CHECK_STATUS_BY_REASON_KIND[reasonKind],
           reason: this.redactProviderReason(message, connection),
+          publicReason,
         };
       }
       catalogNote = message;
+      catalogWords = publicReason;
     }
 
     const chat = await this.probeChatCompletion(provider, connection, signal);
@@ -3710,6 +3749,7 @@ export class ConnectionService {
           chat.reason ?? 'The minimal chat request did not succeed.',
           connection,
         ),
+        publicReason: chat.publicReason,
       };
     }
     return {
@@ -3718,6 +3758,7 @@ export class ConnectionService {
         `${catalogNote} ${chat.reason ?? ''}`.trim(),
         connection,
       ),
+      publicReason: `${catalogWords} ${chat.publicReason}`,
       ...(chat.cause === 'incomplete' ? { chatProbeIncomplete: true } : {}),
     };
   }
@@ -3745,15 +3786,23 @@ export class ConnectionService {
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
     callerSignal?: AbortSignal,
-  ): Promise<{
-    status: 'passed' | 'failed' | 'skipped';
-    reason?: string;
-    /**
-     * Why a `skipped` probe was skipped: no model was named to send it to, or a
-     * named model's request timed out, was aborted or finished empty.
-     */
-    cause?: 'no-model' | 'incomplete';
-  }> {
+  ): Promise<
+    | { status: 'passed' }
+    | {
+        status: 'failed' | 'skipped';
+        reason?: string;
+        /**
+         * `reason` in the fixed sentences a check before a save may show.
+         * Chosen by the failure's kind, never taken from its text.
+         */
+        publicReason: string;
+        /**
+         * Why a `skipped` probe was skipped: no model was named to send it to,
+         * or a named model's request timed out, was aborted or finished empty.
+         */
+        cause?: 'no-model' | 'incomplete';
+      }
+  > {
     const model =
       typeof connection.config.defaultModel === 'string'
         ? connection.config.defaultModel.trim()
@@ -3762,6 +3811,7 @@ export class ConnectionService {
       return {
         status: 'skipped',
         cause: 'no-model',
+        publicReason: NO_MODEL_WORDS,
         reason:
           // Names the field, not just the concept (review M1): every provider
           // form that can reach this now HAS a "Default model" field, and an
@@ -3789,6 +3839,10 @@ export class ConnectionService {
           return {
             status: 'failed',
             reason: describeChatProbeFailure(chunk.error, chunk.errorStatus),
+            publicReason: providerCheckChatChunkWords(
+              chunk.errorStatus,
+              chunk.error,
+            ),
           };
         }
         // A stream torn down by the timeout or the caller ends with a bare
@@ -3812,12 +3866,14 @@ export class ConnectionService {
           status: 'skipped',
           cause: 'incomplete',
           reason: 'The chat check timed out before the provider answered.',
+          publicReason: CHAT_TIMED_OUT_WORDS,
         };
       }
       return {
         status: 'skipped',
         cause: 'incomplete',
         reason: 'The chat check produced no response to judge.',
+        publicReason: CHAT_NO_RESPONSE_WORDS,
       };
     } catch (error) {
       if (controller.signal.aborted || callerSignal?.aborted) {
@@ -3825,6 +3881,7 @@ export class ConnectionService {
           status: 'skipped',
           cause: 'incomplete',
           reason: 'The chat check timed out before the provider answered.',
+          publicReason: CHAT_TIMED_OUT_WORDS,
         };
       }
       return {
@@ -3833,6 +3890,7 @@ export class ConnectionService {
           errorMessage(error),
           providerHttpErrorStatus(error),
         ),
+        publicReason: providerCheckFailureWords(error, 'chat'),
       };
     } finally {
       clearTimeout(timer);

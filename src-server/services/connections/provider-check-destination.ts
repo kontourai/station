@@ -46,6 +46,15 @@ const PUBLIC_WORDS: Readonly<Record<ProviderCheckDestinationReason, string>> =
       'That address redirected somewhere else. Station does not follow a redirect when it checks a key, so enter the address it redirects to.',
   });
 
+/**
+ * The text itself when it is, whole, one of the fixed sentences above. A
+ * provider adapter that flattened a refused destination to its message lets a
+ * caller recognise it without trusting any other text.
+ */
+export function fixedDestinationWords(text: string): string | undefined {
+  return Object.values(PUBLIC_WORDS).find((words) => words === text);
+}
+
 /** A destination the check refuses, with a fixed sentence safe to show the person. */
 export class ProviderCheckDestinationError extends Error {
   readonly reason: ProviderCheckDestinationReason;

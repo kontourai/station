@@ -561,6 +561,241 @@ describe('POST /check: what the answer carries', () => {
   });
 });
 
+describe('POST /check: a failure is said in fixed sentences, never in its own words', () => {
+  // Text a transport error carries and Station does not know: it is not the
+  // key and not the address the person typed, so redaction cannot remove it.
+  const HOST = 'vault-7.internal.example';
+  const FILE = '/srv/station/secrets/app.pem';
+  const TOKEN = 'tkn_transport_only_9f31c2';
+  const LAN = 'http://192.168.1.50:8080/v1';
+  const LEAKS = [HOST, FILE, TOKEN];
+
+  const NO_MODEL =
+    'Set a default model on this connection — its "Default model" field — so Station can verify chat directly.';
+  const ABSENT = 'This provider offers no model catalog.';
+  const KEY_REFUSED = 'The provider did not accept the key (HTTP 401 or 403).';
+  const GENERIC =
+    'Station could not finish the check. Check the address and the key, then try again.';
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A network failure the way `fetch` raises it: the code sits on the cause. */
+  const networkFailure = (code: string | undefined, name = 'Error') => {
+    const root = Object.assign(
+      new Error(`connect to ${HOST} failed, read ${FILE}, sent ${TOKEN}`),
+      { name, ...(code ? { code } : {}) },
+    );
+    return Object.assign(
+      new TypeError(`fetch failed ${HOST} ${FILE} ${TOKEN}`),
+      { cause: root },
+    );
+  };
+
+  const sentinelBody = JSON.stringify({
+    error: { message: `denied ${HOST} ${FILE} ${TOKEN}` },
+  });
+
+  /** Runs the real route, service and adapter against a stubbed transport. */
+  async function checkAgainst(
+    transport: (url: string) => Response | Promise<Response>,
+    config: Record<string, unknown> = {},
+  ) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      transport(
+        typeof input === 'string' ? input : (input as Request | URL).toString(),
+      ),
+    );
+    const { app, stored } = buildApp();
+    const response = await check(app, {
+      config: { baseUrl: LAN, apiKey: GOOD_KEY, ...config },
+    });
+    const text = await response.text();
+    return { response, text, body: JSON.parse(text), stored };
+  }
+
+  function expectNoneOfItsOwnWords(text: string) {
+    for (const leak of LEAKS) expect(text).not.toContain(leak);
+    expect(text).not.toContain(GOOD_KEY);
+  }
+
+  test.each([
+    [
+      'the address is not found',
+      'ENOTFOUND',
+      'The address could not be found. Check the host name in the address.',
+    ],
+    [
+      'the connection is refused',
+      'ECONNREFUSED',
+      'Nothing accepted the connection at that address. Check the address and port.',
+    ],
+    [
+      'the connection is cut',
+      'ECONNRESET',
+      'The connection closed before the provider answered. Try again.',
+    ],
+    [
+      'the connection times out',
+      'UND_ERR_CONNECT_TIMEOUT',
+      'The provider did not answer in time.',
+    ],
+    [
+      'the certificate is refused',
+      'DEPTH_ZERO_SELF_SIGNED_CERT',
+      'The secure connection could not be set up. Check the address.',
+    ],
+  ])(
+    'when %s, the reason is its fixed sentence and none of the error text is in the answer',
+    async (_label, code, sentence) => {
+      const { response, text, body, stored } = await checkAgainst(() => {
+        throw networkFailure(code);
+      });
+
+      expect(response.status).toBe(200);
+      expect(body.data.status).toBe('unreachable');
+      expect(body.data.reason).toBe(sentence);
+      expectNoneOfItsOwnWords(text);
+      expect(stored).toHaveLength(0);
+    },
+  );
+
+  test('a timeout that names itself and carries no code is the timeout sentence', async () => {
+    const { body, text } = await checkAgainst(() => {
+      throw networkFailure(undefined, 'TimeoutError');
+    });
+
+    expect(body.data.status).toBe('unreachable');
+    expect(body.data.reason).toBe('The provider did not answer in time.');
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('a failure that names nothing gets the generic sentence, and none of its text', async () => {
+    const { body, text } = await checkAgainst(() => {
+      throw networkFailure(undefined);
+    });
+
+    expect(body.data.status).toBe('unreachable');
+    expect(body.data.reason).toBe(GENERIC);
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test.each([
+    [401, KEY_REFUSED],
+    [403, KEY_REFUSED],
+    [429, 'The provider is limiting requests right now (HTTP 429).'],
+    [503, 'The provider had a problem on its side (HTTP 5xx).'],
+  ])(
+    'a catalogue answered with HTTP %i is its fixed sentence, and the provider’s own body is not said',
+    async (status, sentence) => {
+      const { body, text } = await checkAgainst(
+        () => new Response(sentinelBody, { status }),
+      );
+
+      expect(body.data.status).toBe('failed');
+      expect(body.data.reason).toBe(sentence);
+      expectNoneOfItsOwnWords(text);
+    },
+  );
+
+  test('a catalogue route that is not there says so, and still asks for a model', async () => {
+    const { body, text } = await checkAgainst(
+      () => new Response(sentinelBody, { status: 404 }),
+    );
+
+    expect(body.data.status).toBe('catalog-unavailable');
+    expect(body.data.reason).toBe(`${ABSENT} ${NO_MODEL}`);
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('a reply that is not a catalogue is said to be unreadable, without quoting it', async () => {
+    const { body, text } = await checkAgainst(
+      () =>
+        new Response(`<html>${HOST} ${FILE} ${TOKEN}</html>`, {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+    );
+
+    expect(body.data.status).toBe('catalog-unavailable');
+    expect(body.data.reason).toBe(
+      `The provider answered, but not in a form Station could read. ${NO_MODEL}`,
+    );
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('a test message the provider refuses is its fixed sentence, and the provider’s own body is not said', async () => {
+    const { body, text } = await checkAgainst(
+      (url) =>
+        url.endsWith('/models')
+          ? new Response(null, { status: 404 })
+          : new Response(sentinelBody, {
+              status: 401,
+              headers: { 'content-type': 'application/json' },
+            }),
+      { defaultModel: 'glm-5.3' },
+    );
+
+    expect(body.data.status).toBe('failed');
+    expect(body.data.testMessage).toBe('failed');
+    expect(body.data.reason).toBe(KEY_REFUSED);
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('a named model the endpoint does not have is said so, in the fixed sentence', async () => {
+    const { body, text } = await checkAgainst(
+      (url) =>
+        url.endsWith('/models')
+          ? new Response(null, { status: 404 })
+          : new Response(sentinelBody, {
+              status: 404,
+              headers: { 'content-type': 'application/json' },
+            }),
+      { defaultModel: 'glm-5.3' },
+    );
+
+    expect(body.data.status).toBe('failed');
+    expect(body.data.reason).toBe(
+      "The provider has no such model on this endpoint (HTTP 404). Check this connection's default model, then test it again.",
+    );
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('a test message that fails in transit gets the generic sentence, and none of its text', async () => {
+    const { body, text } = await checkAgainst(
+      (url) => {
+        if (url.endsWith('/models')) return new Response(null, { status: 404 });
+        // Not a fetch failure, so the SDK does not retry it.
+        throw new Error(
+          `socket to ${HOST} broke reading ${FILE} with ${TOKEN}`,
+        );
+      },
+      { defaultModel: 'glm-5.3' },
+    );
+
+    expect(body.data.status).toBe('failed');
+    expect(body.data.reason).toBe(GENERIC);
+    expectNoneOfItsOwnWords(text);
+  });
+
+  test('only the documented fields leave the route on a failure', async () => {
+    const { body } = await checkAgainst(() => {
+      throw networkFailure('ENOTFOUND');
+    });
+
+    expect(Object.keys(body)).toEqual(['success', 'data']);
+    expect(Object.keys(body.data).sort()).toEqual([
+      'checkedAt',
+      'modelCount',
+      'models',
+      'reason',
+      'status',
+      'testMessage',
+    ]);
+  });
+});
+
 /** An endpoint with no catalogue whose chat route answers as `chat` says. */
 async function startCataloguelessEndpoint(
   chat: (response: import('node:http').ServerResponse) => void,
