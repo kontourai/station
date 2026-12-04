@@ -1059,6 +1059,31 @@ describe('ProviderSettingsView — a key replaced under Advanced is checked firs
     expect(document.body.textContent).not.toContain(NEW_KEY);
   });
 
+  test('a key check that fails on a rate limit says Station’s sentence and is not a refused key', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'failed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+      reason:
+        'The provider is limiting requests right now. Wait a minute, then try again.',
+    });
+    typeNewKey();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(saveAsync).not.toHaveBeenCalled();
+    const words = screen.getByText(/didn't pass the check/).textContent ?? '';
+    expect(words).toContain(
+      "Z.AI didn't pass the check. The provider is limiting requests right now. Wait a minute, then try again.",
+    );
+    expect(words).toMatch(/Nothing was saved\.$/);
+    expect(words).not.toContain('refused the key');
+    expect(words).not.toContain('It said');
+    expect(words).not.toContain('.".');
+  });
+
   test('an edit that does not replace the key saves as it always did, with no check', () => {
     render(
       <ProviderSettingsView selectedProviderId="zai" onNavigate={onNavigate} />,

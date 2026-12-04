@@ -3744,11 +3744,13 @@ moving.
 
 The `reason` is always one of a fixed set of sentences, chosen by the kind of the
 failure and never text taken from it: an HTTP status class (the key refused,
-`429`, `5xx`, no model list route, a named model not found), a network failure
-named by its error code (the address not found, the connection refused or lost,
-no answer in time, the secure connection not set up), a reply Station could not
-read, a refused destination, or a generic "Station could not finish the check"
-for a failure that names none of those. A transport error's host, path or token,
+requests limited, a problem on the provider's side, no model list route, a named
+model not found), a network failure named by its error code (the address not
+found, the connection refused or lost, no answer in time, the secure connection
+not set up), a reply Station could not read, a refused destination, or a generic
+"Check the address and the key, then try again." for a failure that names none
+of those. A sentence says what happened and one next step, and never carries an
+HTTP status code. A transport error's host, path or token,
 and a provider's own error text, are never part of the answer; they stay in the
 server log, redacted.
 

@@ -573,9 +573,8 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
   const NO_MODEL =
     'Set a default model on this connection — its "Default model" field — so Station can verify chat directly.';
   const ABSENT = 'This provider offers no model catalog.';
-  const KEY_REFUSED = 'The provider did not accept the key (HTTP 401 or 403).';
-  const GENERIC =
-    'Station could not finish the check. Check the address and the key, then try again.';
+  const KEY_REFUSED = 'The provider did not accept the key.';
+  const GENERIC = 'Check the address and the key, then try again.';
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -629,7 +628,7 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
     [
       'the connection is refused',
       'ECONNREFUSED',
-      'Nothing accepted the connection at that address. Check the address and port.',
+      'Nothing at that address accepted the connection. Check the address and port.',
     ],
     [
       'the connection is cut',
@@ -639,7 +638,7 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
     [
       'the connection times out',
       'UND_ERR_CONNECT_TIMEOUT',
-      'The provider did not answer in time.',
+      'The provider did not answer in time. Try again.',
     ],
     [
       'the certificate is refused',
@@ -667,7 +666,9 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
     });
 
     expect(body.data.status).toBe('unreachable');
-    expect(body.data.reason).toBe('The provider did not answer in time.');
+    expect(body.data.reason).toBe(
+      'The provider did not answer in time. Try again.',
+    );
     expectNoneOfItsOwnWords(text);
   });
 
@@ -684,8 +685,11 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
   test.each([
     [401, KEY_REFUSED],
     [403, KEY_REFUSED],
-    [429, 'The provider is limiting requests right now (HTTP 429).'],
-    [503, 'The provider had a problem on its side (HTTP 5xx).'],
+    [
+      429,
+      'The provider is limiting requests right now. Wait a minute, then try again.',
+    ],
+    [503, 'The provider had a problem on its side. Try again later.'],
   ])(
     'a catalogue answered with HTTP %i is its fixed sentence, and the provider’s own body is not said',
     async (status, sentence) => {
@@ -720,7 +724,7 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
 
     expect(body.data.status).toBe('catalog-unavailable');
     expect(body.data.reason).toBe(
-      `The provider answered, but not in a form Station could read. ${NO_MODEL}`,
+      `The provider answered, but not in a form Station could read. Check that the address is its API address. ${NO_MODEL}`,
     );
     expectNoneOfItsOwnWords(text);
   });
@@ -757,7 +761,7 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
 
     expect(body.data.status).toBe('failed');
     expect(body.data.reason).toBe(
-      "The provider has no such model on this endpoint (HTTP 404). Check this connection's default model, then test it again.",
+      "The provider has no model by that name. Check the provider's default model, then check again.",
     );
     expectNoneOfItsOwnWords(text);
   });

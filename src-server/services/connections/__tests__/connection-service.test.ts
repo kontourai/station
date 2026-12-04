@@ -587,8 +587,8 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       const result = await service.testConnection('anthropic-1');
 
       expect(result.healthy).toBe(false);
-      expect(result.reason).toContain('no such model on this endpoint');
-      expect(result.reason).toContain('HTTP 404');
+      expect(result.reason).toContain('has no model by that name');
+      expect(result.reason).not.toContain('HTTP');
       expect(result.reason).not.toContain('refused a minimal chat request');
     });
 

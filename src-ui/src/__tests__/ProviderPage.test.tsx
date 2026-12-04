@@ -390,7 +390,7 @@ describe('replacing a rejected key', () => {
         checkedAt: 'now',
         models: [],
         testMessage: 'not-sent',
-        reason: 'invalid api key',
+        reason: 'The provider did not accept the key.',
       };
     });
     renderPage();
@@ -398,15 +398,16 @@ describe('replacing a rejected key', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and check' }));
 
     const refusal = await screen.findByText(
-      /Z\.AI Coding Plan refused the key\. It said: "invalid api key"\. Nothing was saved\./,
+      /Z\.AI Coding Plan didn't pass the check\. The provider did not accept the key\. .*Nothing was saved\./,
     );
-    expect(refusal).toBeTruthy();
+    expect(refusal.textContent).not.toContain('It said');
+    expect(refusal.textContent).not.toContain('.".');
     // The refusal sits inside the key's own field, not beside it, is announced
     // as an alert, and is the field's accessible description. The field is
     // drawn invalid with the kit's class, so its border is red.
     expect(refusal.closest('.k-field, [class*="field"]')).toBeTruthy();
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toMatch(/refused the key/);
+    expect(alert.textContent).toMatch(/didn't pass the check/);
     const field = screen.getByLabelText('New key');
     expect(field.getAttribute('aria-describedby')).toBe(alert.id);
     expect(field.classList.contains('control--invalid')).toBe(true);

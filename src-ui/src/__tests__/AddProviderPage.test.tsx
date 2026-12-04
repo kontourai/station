@@ -405,6 +405,47 @@ describe('Add provider: check first, save after', () => {
     await screen.findByText(/A short test message was sent to confirm/);
   });
 
+  test('a check that fails on the provider’s side says so in Station’s sentence, not as a refused key', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'failed',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+      reason: 'The provider had a problem on its side. Try again later.',
+    });
+    openZai();
+    pasteKey();
+    press();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      "Z.AI Coding Plan didn't pass the check. The provider had a problem on its side. Try again later. Check that it is a Coding Plan key, not a pay-per-use API key. Nothing was saved.",
+    );
+    expect(alert.textContent).not.toContain('refused the key');
+    expect(alert.textContent).not.toContain('It said');
+    expect(alert.textContent).not.toContain('.".');
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+
+  test('an unreachable provider says why, in Station’s sentence', async () => {
+    checkAsync.mockResolvedValue({
+      status: 'unreachable',
+      checkedAt: 'now',
+      models: [],
+      testMessage: 'not-sent',
+      reason:
+        'The address could not be found. Check the host name in the address.',
+    });
+    openZai();
+    pasteKey();
+    press();
+
+    expect((await screen.findByText(/could not reach/)).textContent).toBe(
+      'Station could not reach https://api.z.ai/api/coding/paas/v4, so it could not check the key. The address could not be found. Check the host name in the address. Nothing was saved.',
+    );
+    expect(saveAsync).not.toHaveBeenCalled();
+  });
+
   test('a provider that cannot be reached is not saved either', async () => {
     checkAsync.mockResolvedValue({
       status: 'unreachable',

@@ -24,20 +24,19 @@ import {
 } from './provider-check-destination.js';
 
 /** Said when a failure carries nothing Station can name. */
-const UNKNOWN_WORDS =
-  'Station could not finish the check. Check the address and the key, then try again.';
+const UNKNOWN_WORDS = 'Check the address and the key, then try again.';
 
 const DNS_WORDS =
   'The address could not be found. Check the host name in the address.';
 const REFUSED_CONNECTION_WORDS =
-  'Nothing accepted the connection at that address. Check the address and port.';
+  'Nothing at that address accepted the connection. Check the address and port.';
 const CONNECTION_LOST_WORDS =
   'The connection closed before the provider answered. Try again.';
-const TIMEOUT_WORDS = 'The provider did not answer in time.';
+const TIMEOUT_WORDS = 'The provider did not answer in time. Try again.';
 const TLS_WORDS =
   'The secure connection could not be set up. Check the address.';
 const INVALID_RESPONSE_WORDS =
-  'The provider answered, but not in a form Station could read.';
+  'The provider answered, but not in a form Station could read. Check that the address is its API address.';
 
 /** The catalogue answered with no models, or had no route to ask. */
 export const CATALOG_EMPTY_WORDS =
@@ -46,7 +45,7 @@ export const CATALOG_ABSENT_WORDS = 'This provider offers no model catalog.';
 
 /** A named model the endpoint does not have. */
 export const MODEL_NOT_FOUND_WORDS =
-  "The provider has no such model on this endpoint (HTTP 404). Check this connection's default model, then test it again.";
+  "The provider has no model by that name. Check the provider's default model, then check again.";
 
 /** The test message was not sent, or was not answered. */
 export const NO_MODEL_WORDS =
@@ -64,7 +63,7 @@ type Request = 'catalog' | 'chat';
 /** The sentence for an HTTP status, by its class. */
 function statusWords(status: number, request: Request): string {
   if (status === 401 || status === 403) {
-    return 'The provider did not accept the key (HTTP 401 or 403).';
+    return 'The provider did not accept the key.';
   }
   if (
     request === 'catalog' &&
@@ -75,12 +74,12 @@ function statusWords(status: number, request: Request): string {
   }
   if (status === 404) return MODEL_NOT_FOUND_WORDS;
   if (status === 429) {
-    return 'The provider is limiting requests right now (HTTP 429).';
+    return 'The provider is limiting requests right now. Wait a minute, then try again.';
   }
   if (status >= 500 && status <= 599) {
-    return 'The provider had a problem on its side (HTTP 5xx).';
+    return 'The provider had a problem on its side. Try again later.';
   }
-  return 'The provider answered with an unexpected HTTP status.';
+  return 'The provider gave an unexpected answer. Check the address.';
 }
 
 const DNS_CODES: ReadonlySet<string> = new Set([

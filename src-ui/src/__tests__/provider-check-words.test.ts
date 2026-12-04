@@ -37,28 +37,104 @@ function check(
 const subject = { name: 'Z.AI Coding Plan', address: 'https://api.z.ai/v4' };
 
 describe('one sentence for one situation', () => {
-  test('a refused key names the provider, quotes a short reason and the hint, and ends with what was not saved', () => {
+  test("a failed check says Station's sentence as Station's, then the hint, and ends with what was not saved", () => {
     expect(
-      checkRefusalWords(check('failed', 'invalid api key'), {
+      checkRefusalWords(
+        check('failed', 'The provider did not accept the key.'),
+        { ...subject, hint: 'Check that it is a Coding Plan key.' },
+      ),
+    ).toBe(
+      "Z.AI Coding Plan didn't pass the check. The provider did not accept the key. Check that it is a Coding Plan key. Nothing was saved.",
+    );
+  });
+
+  // The check's `reason` is always one of the server's fixed sentences, so a
+  // 5xx or a rate limit must never read as a refused key, and the sentence
+  // must never be wrapped as if the provider had said it.
+  test.each([
+    ['a 5xx', 'The provider had a problem on its side. Try again later.'],
+    [
+      'a 429',
+      'The provider is limiting requests right now. Wait a minute, then try again.',
+    ],
+    [
+      'a wrong default model',
+      "The provider has no model by that name. Check the provider's default model, then check again.",
+    ],
+    ['a timeout', 'The provider did not answer in time. Try again.'],
+    [
+      'a redirect, the longest of them',
+      'That address redirected somewhere else. Station does not follow a redirect when it checks a key, so enter the address it redirects to.',
+    ],
+  ])(
+    "%s is said whole, as Station's sentence, and is not a refused key",
+    (_label, reason) => {
+      const words = checkRefusalWords(check('failed', reason), {
+        ...subject,
+        hint: 'Check that it is a Coding Plan key.',
+      });
+      expect(words).toBe(
+        `Z.AI Coding Plan didn't pass the check. ${reason} Check that it is a Coding Plan key. Nothing was saved.`,
+      );
+      expect(words).not.toContain('refused the key');
+      expect(words).not.toContain('It said');
+      expect(words).not.toContain('"');
+      expect(words).not.toContain('.".');
+      expect(words).not.toMatch(/\.\./);
+    },
+  );
+
+  test('a failed check with no reason keeps the old lead and the hint', () => {
+    expect(
+      checkRefusalWords(check('failed'), {
         ...subject,
         hint: 'Check that it is a Coding Plan key.',
       }),
     ).toBe(
-      'Z.AI Coding Plan refused the key. It said: "invalid api key". Check that it is a Coding Plan key. Nothing was saved.',
+      'Z.AI Coding Plan refused the key. Check that it is a Coding Plan key. Nothing was saved.',
     );
   });
 
-  test('a reason that is long, multi-line or structured is not quoted', () => {
-    for (const reason of ['x'.repeat(121), 'a\nb', '{"code":1}']) {
+  test('a reason that is too long, multi-line or structured is not said, and the lead falls back', () => {
+    for (const reason of ['x'.repeat(201), 'a\nb', '{"code":1}']) {
       expect(checkRefusalWords(check('failed', reason), subject)).toBe(
         'Z.AI Coding Plan refused the key. Nothing was saved.',
       );
     }
+    // 200 is the cap, and fits.
+    const atCap = `${'x'.repeat(199)}.`;
+    expect(checkRefusalWords(check('failed', atCap), subject)).toContain(atCap);
   });
 
-  test('an unreachable provider names where Station tried, and a keyless one stops at the address', () => {
+  test('an unreachable provider names where Station tried, says why, and a keyless one stops at the address', () => {
     expect(checkRefusalWords(check('unreachable'), subject)).toBe(
       'Station could not reach https://api.z.ai/v4, so it could not check the key. Nothing was saved.',
+    );
+    expect(
+      checkRefusalWords(
+        check(
+          'unreachable',
+          'The address could not be found. Check the host name in the address.',
+        ),
+        subject,
+      ),
+    ).toBe(
+      'Station could not reach https://api.z.ai/v4, so it could not check the key. The address could not be found. Check the host name in the address. Nothing was saved.',
+    );
+    expect(
+      checkRefusalWords(
+        check(
+          'unreachable',
+          'Nothing at that address accepted the connection. Check the address and port.',
+        ),
+        {
+          name: 'Ollama',
+          address: 'http://localhost:11434',
+          keyless: true,
+        },
+      ),
+    ).toBe(
+      'Station could not reach http://localhost:11434. Nothing at that address accepted the connection. Check the address and port. Nothing was saved.',
     );
     expect(
       checkRefusalWords(check('unreachable'), {

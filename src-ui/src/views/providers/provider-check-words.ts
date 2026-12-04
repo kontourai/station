@@ -1,8 +1,8 @@
 /**
  * What a check says when it does not pass, in one place. The Add provider page
  * and the inline key fix both end a check the same way, so the person reads one
- * sentence for one situation: who answered, what it said, what to try, and that
- * nothing was saved.
+ * sentence for one situation: which provider, what happened, what to try, and
+ * that nothing was saved.
  */
 
 import type { ConnectionPreSaveCheck } from '@kontourai/station-contracts/tool';
@@ -16,14 +16,26 @@ import { describeStationFailure } from '../../utils/stationFailure';
 const NOTHING_SAVED = 'Nothing was saved.';
 
 /**
- * A provider's or the Station's own words are quoted only while they stay one
- * short line, and only after the shared scrubber has taken out credential
- * shapes, addresses and file paths: a refusal's text is somebody else's text.
+ * A reason is said only while it stays one short line, and only after the
+ * shared scrubber has taken out credential shapes, addresses and file paths: a
+ * refusal's text can be somebody else's text.
  */
-function shortReason(reason: string | undefined): string | undefined {
+function shortReason(
+  reason: string | undefined,
+  limit = 120,
+): string | undefined {
   const line = reason ? sanitizeFreeText(reason).trim() : '';
-  return line && line.length <= 120 && !/[\n{}]/.test(line) ? line : undefined;
+  return line && line.length <= limit && !/[\n{}]/.test(line)
+    ? line
+    : undefined;
 }
+
+/**
+ * The longest a check's reason may be and still be said. Every fixed sentence
+ * a check gives fits (the longest, a redirect, is about 135 characters); an
+ * older Station that still sends a provider's own text meets the same guard.
+ */
+const CHECK_REASON_LIMIT = 200;
 
 /**
  * Why a check did not pass. `subject.name` is the provider; `address` is where
@@ -42,9 +54,15 @@ export function checkRefusalWords(
   const { name, address, hint, keyless } = subject;
   if (check.status === 'unreachable') {
     const where = address?.trim() || name;
-    return keyless
-      ? `Station could not reach ${where}. ${NOTHING_SAVED}`
-      : `Station could not reach ${where}, so it could not check the key. ${NOTHING_SAVED}`;
+    return [
+      keyless
+        ? `Station could not reach ${where}.`
+        : `Station could not reach ${where}, so it could not check the key.`,
+      shortReason(check.reason, CHECK_REASON_LIMIT),
+      NOTHING_SAVED,
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
   if (check.status === 'catalog-unavailable' && check.modelListHidden) {
     // The provider did list models; Station hid them because they repeated the
@@ -54,10 +72,13 @@ export function checkRefusalWords(
   if (check.status === 'catalog-unavailable') {
     return `${name} lists no models, so Station could not tell if the key works. Add a default model under Advanced and check again. ${NOTHING_SAVED}`;
   }
-  const said = shortReason(check.reason);
+  // `reason` is one of Station's own fixed sentences, not the provider's words.
+  // It is said as Station's, and the lead names no cause it cannot know: a 5xx
+  // or a rate limit is not a refused key.
+  const said = shortReason(check.reason, CHECK_REASON_LIMIT);
   return [
-    `${name} refused the key.`,
-    said ? `It said: "${said}".` : undefined,
+    said ? `${name} didn't pass the check.` : `${name} refused the key.`,
+    said,
     hint?.trim() || undefined,
     NOTHING_SAVED,
   ]
