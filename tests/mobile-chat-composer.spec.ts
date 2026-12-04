@@ -7,6 +7,7 @@ import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -5294,6 +5295,23 @@ for (const destination of ['inbox', 'another chat'] as const) {
       releaseSend = resolve;
     });
     const requests: Record<string, unknown>[] = [];
+    await page.route(
+      `**/api/orchestration/conversations/${encodeURIComponent(sessionId)}/turn-deliveries/*`,
+      async (route) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        const clientTurnId = new URL(route.request().url()).pathname
+          .split('/')
+          .at(-1)!;
+        expect(clientTurnId).toBe(requests[0]?.clientTurnId);
+        const data: TurnDeliveryInspection = {
+          outcome: 'received',
+          conversationId: sessionId,
+          clientTurnId,
+        };
+        await route.fulfill(json({ success: true, data }));
+      },
+    );
     await page.route('**/api/orchestration/chat', async (route) => {
       if (route.request().method() !== 'POST')
         return rejectUnexpectedFixtureRequest(route);
@@ -5313,7 +5331,7 @@ for (const destination of ['inbox', 'another chat'] as const) {
         message: 'Send without moving the reader.',
       });
       await expect(
-        page.locator('[data-delivery-state="sending"]'),
+        page.locator('.message-delivery__glyph[data-glyph="sending"]'),
       ).toBeVisible();
       await page.locator('.chat-dock__inbox-toggle').click();
       const inbox = page.getByRole('region', { name: 'Chats', exact: true });
@@ -5333,7 +5351,7 @@ for (const destination of ['inbox', 'another chat'] as const) {
           .toBe('delegated-review');
         await closeRunSetup(page);
         await page
-          .locator('textarea[placeholder*="Type a message"]')
+          .getByRole('textbox', { name: 'Message', exact: true })
           .fill('Keep this other draft.');
       }
       const readerUrl = page.url();
@@ -5364,7 +5382,7 @@ for (const destination of ['inbox', 'another chat'] as const) {
           page.getByRole('log', { name: 'Conversation transcript' }),
         ).toContainText('Delegated review is ready.');
         await expect(
-          page.locator('textarea[placeholder*="Type a message"]'),
+          page.getByRole('textbox', { name: 'Message', exact: true }),
         ).toHaveValue('Keep this other draft.');
       }
     } finally {
