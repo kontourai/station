@@ -550,9 +550,40 @@ async function loadStyleChunk(
       const cssPaths = [...source.matchAll(/assets\/[A-Za-z0-9_-]+\.css/g)].map(
         (match) => match[0],
       );
-      for (const path of [...new Set(cssPaths)]) {
+      const seenCss = new Set<string>();
+      for (const path of new Set(cssPaths)) {
+        seenCss.add(path);
         const css = await (await fetch(`/${path}`)).text();
         if (css.includes(`.${selector}`)) return `/${path}`;
+      }
+      // Some lazy stylesheets are named only by a lazy script chunk (the chat
+      // dock names the share-target picker's, the pane registry names the
+      // coding layout's), not by the main table. Follow the script chunks the
+      // table names, breadth first, until a shipped stylesheet carries the rule.
+      const seenJs = new Set<string>([`assets/${mainFile}`]);
+      let frontier = [
+        ...new Set(
+          [...source.matchAll(/assets\/[A-Za-z0-9_-]+\.js/g)].map(
+            (match) => match[0],
+          ),
+        ),
+      ].filter((path) => !seenJs.has(path));
+      for (let depth = 0; depth < 3 && frontier.length > 0; depth += 1) {
+        const next: string[] = [];
+        for (const path of frontier) {
+          if (seenJs.has(path)) continue;
+          seenJs.add(path);
+          const script = await (await fetch(`/${path}`)).text();
+          for (const match of script.matchAll(/assets\/[A-Za-z0-9_-]+\.css/g)) {
+            if (seenCss.has(match[0])) continue;
+            seenCss.add(match[0]);
+            const css = await (await fetch(`/${match[0]}`)).text();
+            if (css.includes(`.${selector}`)) return `/${match[0]}`;
+          }
+          for (const match of script.matchAll(/assets\/[A-Za-z0-9_-]+\.js/g))
+            if (!seenJs.has(match[0])) next.push(match[0]);
+        }
+        frontier = next;
       }
       throw new Error(
         `the built styles contain neither a ${name} chunk nor .${selector} — these probes would measure nothing`,
