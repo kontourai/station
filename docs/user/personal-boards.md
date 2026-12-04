@@ -8,10 +8,9 @@ Tasks, approvals or conversations into it.
 ## Browse Apps
 
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
-choose **Browse apps** in the **Apps** section. In the collapsed rail,
-choose **Apps** first. On a phone, open the navigation drawer. With the
-**Quiet sidebar** preview on, **Browse apps** is not shown: **Discover**
-takes its place.
+choose **Browse apps** in the **Apps** section. On a phone, open the
+navigation drawer first. The collapsed rail has no **Browse apps** button:
+**Discover** is how apps are added.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -39,9 +38,11 @@ remain available.
 
 ## Create and edit
 
-Choose **+** beside **Apps**, name the Board, and open it. With the **Quiet
-sidebar** preview on, **Apps** has no **+**: choose **New Board** in the
-command palette instead. Start with
+Choose **New Board** in the command palette. Station creates an Untitled Board
+and opens it. With the sidebar expanded on a desktop, its name is ready to type
+in **Apps**; otherwise rename it from the row's **⋯** menu (on a phone, open
+the navigation drawer first; on the collapsed rail, expand the sidebar first). **Apps** has no
+**+**: **Discover** finds apps to add. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 

@@ -1079,16 +1079,16 @@ the UI and REST API. Payload-bearing commands accept JSON via:
 - piped stdin
 
 
-### Guided engine setup
+### Engine setup
 
-`station acp setup` reads the safe engine setup catalog on a personal Station
-with the **Guided engine setup** Feature Preview enabled. It returns each
+`station acp setup` reads the safe engine setup catalog on a personal Station.
+It returns each
 engine's `setupPath`, next action, recorded handshake time and advertised HTTP
 tool channel. It runs no engine, installation or sign-in. The Station Control
 counterpart is `list_engine_setup`; `open_engine_setup` navigates the person's
 client to that same destination. An older host can answer 404 without supporting
 this journey; use Customize → Engines or update the host. Preserve any
-preview or authority refusal rather than editing configuration. See the
+authority refusal rather than editing configuration. See the
 [ACP guide](../guides/acp.md#set-up-an-engine-from-chat).
 
 `station acp connections reconnect <id>` also recovers a saved connection without
@@ -2318,7 +2318,7 @@ with the offending variable names when the saved overlay breaks the rules;
 `create`, `update` and `delete` print the resolved target to stderr
 (`Target: station=… endpoint=… source=…`) before the request, because the
 default target can be a saved remote Station. `create` refuses an `id` that
-already names a Model connection on that Station; use `update` instead.
+already names a provider on that Station; use `update` instead.
 
 ### `flow`
 

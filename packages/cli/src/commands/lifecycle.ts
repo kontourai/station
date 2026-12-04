@@ -5702,6 +5702,18 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       )
     ) {
       let hasSavedChoices = false;
+      // A usage-sharing choice that did not finish is undone by the server on
+      // its next start, so what it saved does not count as a choice yet: while
+      // its journal stands (anything but a clear absence) the notice is
+      // printed. The server's own stderr goes to the instance log, never to
+      // this terminal.
+      let choiceUnfinished = false;
+      try {
+        statSync(join(projectHome, 'config', 'telemetry-consent-pending.json'));
+        choiceUnfinished = true;
+      } catch (error) {
+        choiceUnfinished = (error as NodeJS.ErrnoException)?.code !== 'ENOENT';
+      }
       try {
         const config = JSON.parse(
           readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
@@ -5710,6 +5722,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           (config.telemetryTier?.kontour !== undefined &&
             config.telemetryTier?.operator !== undefined) ||
           typeof config.telemetryEnabled === 'boolean';
+        if (choiceUnfinished) hasSavedChoices = false;
       } catch {
         // The running server also reports outstanding choices in its log.
       }

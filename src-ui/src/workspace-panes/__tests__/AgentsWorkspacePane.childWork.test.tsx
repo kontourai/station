@@ -320,7 +320,9 @@ test('a delegate from the session read model shows in All with its provenance an
   ).toBeTruthy();
   // The row itself opens the delegate's session.
   expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Open Nightly audit' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open .*Nightly audit/ }),
+  );
   expect(showSurface).toHaveBeenCalledWith('chat', {
     session: 'delegate-cli',
   });
@@ -385,7 +387,7 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
   // A tap opens the delegate over the chat that started it.
   fireEvent.click(
-    screen.getByRole('button', { name: 'Open Audit the dependencies' }),
+    screen.getByRole('button', { name: /^Open Audit the dependencies/ }),
   );
   expect(showSurface).toHaveBeenCalledWith('chat', {
     session: CHAT,
@@ -923,7 +925,7 @@ test('All chats lists every row each chat lists, grouped by chat with the curren
     ]);
 
     // A group's title opens its chat (the caret beside it only folds).
-    fireEvent.click(screen.getByRole('button', { name: 'Open Release prep' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open Release prep/ }));
     expect(showSurface).toHaveBeenCalledWith('chat', { session: OTHER_CHAT });
   } finally {
     activeChatsStore.removeChat(OTHER_CHAT);
@@ -1160,7 +1162,7 @@ test('a group opens its chat by the chat’s id, even when its first row is a su
   });
   localStorage.setItem('station.agents-pane.scope', 'all');
   render(<AgentsWorkspacePane />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open Morning triage' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Open Morning triage/ }));
   expect(showSurface).toHaveBeenCalledWith('chat', { session: 'conv-2459' });
 });
 
@@ -1234,7 +1236,7 @@ test('group controls have distinct names and the chat title is a heading', () =>
       screen.getByRole('button', { name: 'Expand Release prep' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Open Release prep' }),
+      screen.getByRole('button', { name: /^Open Release prep/ }),
     ).toBeTruthy();
   } finally {
     activeChatsStore.removeChat(OTHER_CHAT);

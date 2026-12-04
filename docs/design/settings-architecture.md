@@ -150,6 +150,21 @@ or Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
 
+The Customize items a person pinned to the sidebar (`customizePins`, an ordered list
+of item ids) are an account preference with no Settings row: the Customize page's
+cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in
+a sibling file (`.sidebar`) so an older server, which parses the main file strictly,
+never opens the key. The list is never written whole: a change is one operation
+(`customizePinOp`: pin, unpin, or place an item immediately before or after another, so a repeated move is a no-op) that the server applies
+to the list it holds under the sibling file's lock, so a device that read the list
+earlier cannot write it back over what another device did since. An empty list stores
+nothing, a pin past 32 is refused with 422, an operation sent with any other preference
+is refused whole with 400 and writes nothing, and every read answers with the list (empty
+for none), so a Station that leaves it out is one that cannot store pins. The ids are
+parsed as ids, not checked against the items this server's UI offers, so a newer
+client's pin survives an older server and is skipped, not dropped, by a client that
+lacks the item.
+
 Device scope retains microphone and output providers, push permission, haptics,
 Return behavior, keyboard shortcuts, panel dimensions/placement and navigation
 state, connection credentials and device grants. Project model/workspace defaults
@@ -420,13 +435,13 @@ The project selector appears only alongside model/workspace defaults and
 permissions. Device settings still save immediately; Station and Project drafts
 keep their existing Save and discard guard.
 
-The sidebar footer places **Automations** and **Customize** on the left, with
-an icon-only **Updates** control immediately before the profile button on the
-right. Updates keeps its status in its accessible name and tooltip and shows
-an indicator when update details need attention. Live work and the separate
-Settings gear no longer appear in the footer. A collapsed workspace map puts
-Automations and Customize in its Sidebar utilities popup, while Updates and the
-profile button remain on the rail. The obsolete Open chats/Drafts section
+The sidebar footer places labelled **Customize** and **Settings** rows at the
+bottom, with an icon-only **Updates** control and the profile button beside
+Settings. Updates keeps its status in its accessible name and tooltip and shows
+an indicator when update details need attention. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. **Automations** sits above the
+Projects. A collapsed workspace map keeps each row as an icon, with Updates and
+the profile button below them. The obsolete Open chats/Drafts section
 toggles no longer appear in Appearance; existing device values remain compatible.
 Customize opens the Customize page (`/customize`), whose list is Agents and
 Skills, Engines and Providers, and Tools and Knowledge (first-release slice

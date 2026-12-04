@@ -2151,7 +2151,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       .getSnapshot()
       [sessionId]?.ephemeralMessages?.at(-1)?.content;
     expect(notice).toContain('This chat can’t continue');
-    expect(notice).not.toMatch(/Model connection/i);
+    expect(notice).not.toMatch(/Provider/i);
     expect(
       activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages?.at(-1)
         ?.action,

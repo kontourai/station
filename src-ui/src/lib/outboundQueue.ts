@@ -1,4 +1,5 @@
 import { describeStationFailure } from '../utils/stationFailure';
+
 /**
  * Durable offline message dispatch.
  *
@@ -18,6 +19,10 @@ import { describeStationFailure } from '../utils/stationFailure';
  * names the open turn exactly (`completeAcceptedTurnsNotOpen`).
  */
 
+import type {
+  ExpectedCredentialSelection,
+  ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type TurnDeliveryInspection,
@@ -48,6 +53,16 @@ export interface QueuedOutboundTurn {
   executionAgentId?: string;
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
+  /**
+   * What a chat's first send was shown, kept with its row so a replay of the
+   * same text states it again unchanged: the engine the composer's snapshot
+   * showed the Agent on, and the account the person signed in to. Preconditions
+   * only: the server refuses a replay whose selection is no longer this one
+   * (`execution_engine_changed`, `execution_credential_changed`), and nothing
+   * here ever chooses an engine or an account. Absent on every follow-up.
+   */
+  expectedEngine?: ResolvedExecutionEngine;
+  expectedCredential?: ExpectedCredentialSelection;
   conversationId?: string;
   /**
    * The Project the chat was sending in, so a chat restored from this row
@@ -2199,6 +2214,12 @@ async function merge(
     if (nextTurn.status !== 'pending')
       throw mutationRefusal(nextTurn, 'merged');
     if (current.heldBy || nextTurn.heldBy) throw heldCopyRefusal('merged');
+    // A first send carries what it was shown; a merge keeps the earlier row's
+    // and would silently drop the later one's, so it is refused instead.
+    if (nextTurn.expectedEngine || nextTurn.expectedCredential)
+      throw new Error(
+        'A message held for the engine or account it was shown cannot be merged under another.',
+      );
     if (
       current.sessionId !== nextTurn.sessionId ||
       !sameOwner(current, nextTurn)

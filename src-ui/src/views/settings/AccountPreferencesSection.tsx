@@ -22,6 +22,7 @@ import {
   approvalModeLabel,
 } from '../../utils/approvalMode';
 import { connectionEngineId } from '../../utils/execution';
+import { AboutYouSettings } from './AboutYouSettings';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
@@ -232,6 +233,7 @@ export function AccountPreferencesSection() {
         );
       })}
       <ManagedApprovalCeilingNote className="editor-hint" />
+      <AboutYouSettings />
       <ConfirmModal
         isOpen={confirmEngine !== null}
         title="Save full access default?"

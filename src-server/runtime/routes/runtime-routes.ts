@@ -290,6 +290,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
+import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
 import {
   isSupervisedEnvironment,
@@ -828,10 +829,7 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import type {
-  FeaturePreviewRegistry,
-  FeaturePreviewSelector,
-} from '../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -1068,6 +1066,7 @@ import {
 import { createStarterSessionOwner } from '../../services/starter-work/starter-session-owner.js';
 import { StarterWorkModule } from '../../services/starter-work/starter-work-module.js';
 import { publicIngressOriginResolver } from '../../services/tailscale/public-ingress-origin.js';
+import { TelemetryLocalState } from '../../services/telemetry-local-state.js';
 import {
   admittedTelemetryProducer,
   TelemetryProducerStore,
@@ -1086,11 +1085,15 @@ import {
 import { TerminalRunRequests } from '../../services/terminal/terminal-runs.js';
 import {
   confineTerminalDirectory,
+  ENGINE_INSTALL_PROJECT_ID,
   TerminalSessionRefusal,
   TerminalSessions,
 } from '../../services/terminal/terminal-sessions.js';
 import { TerminalTickets } from '../../services/terminal/terminal-tickets.js';
-import type { UsageTelemetryService } from '../../services/usage-telemetry-service.js';
+import {
+  TelemetryConsentRecoveryPendingError,
+  type UsageTelemetryService,
+} from '../../services/usage-telemetry-service.js';
 import { InboundWebhookConfigurationStore } from '../../services/webhooks/inbound-webhook-store.js';
 import { FlowAgentsWorkItemProvider } from '../../services/work-item-providers/flow-agents-work-item-provider.js';
 import {
@@ -1487,7 +1490,11 @@ export interface ConfigureRuntimeRoutesContext {
   voiceService: any;
   ptyAdapter: IPtyAdapter;
   /** Filled once the terminal routes mount; shutdown disposes it. */
-  scopedTerminals: { sessions?: TerminalSessions<Request> };
+  scopedTerminals: {
+    sessions?: TerminalSessions<Request>;
+    /** The live terminal decision for a request: credential, scope, current. */
+    allows?: (request: Request, operation: 'observe' | 'operate') => boolean;
+  };
   activeAgents: Map<string, Agent>;
   agentMetadataMap: Map<string, any>;
   memoryAdapters: Map<string, any>;
@@ -4790,7 +4797,17 @@ export function configureRuntimeRoutes(
       context.configLoader,
       async () => {
         const acpConfig = await context.configLoader.loadACPConfig();
-        await context.acpBridge.startAll(acpConfig.connections);
+        const registry = await loadOrCreateAgentRegistry(context.configLoader);
+        await context.acpBridge.startAll(
+          admitBackgroundACPConnections(acpConfig.connections, {
+            registeredIds: new Set(
+              registry.engineConnections.map(({ id }) => String(id)),
+            ),
+            acpSwitchOn:
+              (await context.configLoader.loadAppConfig()).agentConnections?.acp
+                ?.enabled !== false,
+          }),
+        );
       },
       context.reloadSkillsAndAgents,
       context.skillService,
@@ -6515,7 +6532,6 @@ export function configureRuntimeRoutes(
             checkScheduled: () => checkStarterAgentReadiness('station'),
           },
           createStarterSessionOwner(context.orchestrationService),
-          context.getLiveAppConfig,
           owners,
           scheduledChecks,
         )
@@ -8914,21 +8930,20 @@ export function configureRuntimeRoutes(
     }),
   );
 
-  const engineSetupPreview: FeaturePreviewSelector = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'guided-engine-setup',
-        label: 'Guided engine setup',
-        description:
-          'Let chat find engine setup pages. Install, sign in and choose Station tools from one pane.',
-      })
-    : { select: (branches) => branches.disabled() };
   context.app.route(
     '/acp',
     createEngineSetupActionsRoutes({
       configLoader: context.configLoader,
-      preview: engineSetupPreview,
       personalHost: isPersonalHost,
       terminals: () => scopedTerminals.sessions,
+      terminalAllows: (request, operation) =>
+        scopedTerminals.allows?.(request, operation) ?? false,
+      operateAllows: (request, method) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method, path: new URL(request.url).pathname },
+        ),
       apply: runtimeContext.applyAgentConfigurationMutation,
       reconnect: async (config) => {
         if (!config.enabled) return false;
@@ -8972,7 +8987,6 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
       ),
       personalHost: isPersonalHost,
-      engineSetupPreview,
     }),
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
@@ -11091,9 +11105,14 @@ export function configureRuntimeRoutes(
         async () => (await context.configLoader.loadAppConfig()).terminalShell,
       ),
       {
-        authorize: (request, _scope, operation) =>
+        authorize: (request, scope, operation) =>
           authorizeTerminalRequest(request) &&
-          terminalScopeAllows(terminalScopeFor(request), operation),
+          terminalScopeAllows(terminalScopeFor(request), operation) &&
+          // An engine installer's terminal is the Station operator's to
+          // watch: their own credential or one of their own paired devices,
+          // never an agent. (The service itself refuses to operate it.)
+          (scope.projectId !== ENGINE_INSTALL_PROJECT_ID ||
+            isOperatorInPersonNotAgent(request)),
         legacyProjectSlug: async (_request, scope) => {
           const project = context.storageAdapter
             .listProjects()
@@ -11206,6 +11225,9 @@ export function configureRuntimeRoutes(
         ),
     );
     scopedTerminals.sessions = terminalSessions;
+    scopedTerminals.allows = (request, operation) =>
+      authorizeTerminalRequest(request) &&
+      terminalScopeAllows(terminalScopeFor(request), operation);
     context.app.get(TERMINAL_SOCKET_PATH, (c) =>
       authorizeTerminalRequest(c.req.raw)
         ? c.body(null, 204)
@@ -13246,6 +13268,25 @@ export function configureRuntimeRoutes(
           ),
         ).problem(directory),
       () => context.consentChannel.publication !== undefined,
+      async (request) => {
+        const telemetry = context.getUsageTelemetry?.();
+        if (!telemetry) throw new Error('Usage telemetry is not ready.');
+        return telemetry.beginConsent(request);
+      },
+      // A tier write that is not a Home choice takes the same per-home lock.
+      (work) => {
+        const telemetry = context.getUsageTelemetry?.();
+        if (telemetry) return telemetry.withChoiceWriteLock(work);
+        // HTTP listens before the service is built, and startup recovery runs
+        // after that. A journal that stands now would be undone over a tier
+        // saved in between, so a tier change is refused while it does.
+        const pending = new TelemetryLocalState(
+          context.configLoader.getProjectHomeDir(),
+        ).pendingConsent();
+        return work(
+          pending ? new TelemetryConsentRecoveryPendingError() : undefined,
+        );
+      },
       (request) => {
         if (!readDelegationGrants || !isRequestPrincipalCurrent(request))
           return undefined;

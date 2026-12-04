@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
+import { LazyBoundary } from '../components/LazyBoundary';
 import { PageFrame } from '../components/page-frame/PageFrame';
 import { ErrorState, SkeletonList } from '../components/state';
 import type { AgentSummary, NavigationView } from '../types';
@@ -15,6 +16,12 @@ import {
   customizeItemForView,
 } from './destination-registry';
 import { RouteViewBoundary } from './RouteViewBoundary';
+
+// A pinned item's page carries "Unpin from sidebar" in its header. The chunk
+// loads on a Customize item's own page and draws nothing unless the item is
+// pinned, so this eager file reads no preference.
+const loadUnpinHeaderAction = () =>
+  import('../views/customize/UnpinHeaderAction');
 
 const ProjectAdminRoute = lazy(() =>
   import('./ProjectAdminRoute').then((module) => ({
@@ -201,6 +208,14 @@ export function AppViewContent(props: AppViewContentProps) {
   // arriving page looks like — which is the whole of archive#3660.
   const frameSpec = resolvePageFrame(props.currentView);
   const customizeItem = customizeItemForView(props.currentView);
+  // On the item's own page, not on a page inside it (an edit form, a new one):
+  // the destination lists its root view first.
+  const itemRoot =
+    customizeItem !== null &&
+    APP_DESTINATION_REGISTRY.get(customizeItem)?.managementViewTypes?.[0] ===
+      props.currentView.type
+      ? customizeItem
+      : null;
   const page = (
     // The frame is the outermost thing a route renders, above the boundary
     // and above Suspense: the page keeps its header while its chunk loads and
@@ -210,6 +225,15 @@ export function AppViewContent(props: AppViewContentProps) {
     // Connections list/edit pair can preserve its detail root; the boundary
     // below keeps the exact route identity for errors and pending state.
     <PageFrame spec={frameSpec} routeIdentity={surfaceKey}>
+      {itemRoot ? (
+        <LazyBoundary
+          // One per route: a header action belongs to the route it mounted for.
+          key={surfaceKey}
+          load={loadUnpinHeaderAction}
+          pending={null}
+          componentProps={{ id: itemRoot }}
+        />
+      ) : null}
       <RouteViewBoundary
         routeKey={routeKey}
         pendingSurfaceId={pendingSurfaceId}
@@ -313,7 +337,7 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-models') {
     return (
-      <CustomizeSectionFrame sectionId="providers">
+      <CustomizeSectionFrame sectionId="providers" phoneAdd="inline">
         <ProviderSettingsView onNavigate={onNavigate} />
       </CustomizeSectionFrame>
     );

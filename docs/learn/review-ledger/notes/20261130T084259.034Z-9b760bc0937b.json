@@ -1,0 +1,7 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Amended the Save choice sentence for the lock, the journal covering the tier and receipts, the scope of what it holds, and the sentence for a failed rollback. Checked against beginConsent, undoJournal, restoreTier, the publisher admission checks and the consent tests.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

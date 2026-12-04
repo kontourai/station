@@ -198,6 +198,11 @@ export type SessionCommandInternalOptions = {
   /** Server-owned execution policy for independent review sessions. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
   /**
+   * The credential selection a foreground first send was shown, judged where
+   * the adapter selects its credential. Refuse-only; never accepted from a body.
+   */
+  expectedCredential?: ProviderSessionStartInput['expectedCredential'];
+  /**
    * archive#2821 hardening L3: re-stamps `metadata.sessionVisibility =
    * 'ephemeral'` after `stripReservedCapabilityMetadata` removes any
    * caller-supplied value. Only the foreground webhook execution seam sets

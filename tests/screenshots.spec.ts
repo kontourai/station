@@ -791,57 +791,25 @@ async function _fulfillSessionsFilteredEmptyFixture(
 }
 
 /**
- * Marker query param on this screen's own `path` (`/?${ONBOARDING_SETUP_RESET_MARKER}=1`)
- * — see `onboardingSetupBannerSettleHooks`'s doc comment for why the
- * storage-clearing init script gates on it rather than running
- * unconditionally on every navigation.
- */
-const ONBOARDING_SETUP_RESET_MARKER = 'e2e-onboarding-setup-reset';
-
-/**
- * Forces the SetupLauncher onboarding banner (`OnboardingGate.tsx`'s
- * `SetupLauncher`, rendered when `shouldRenderSetupLauncher` reads the
- * system status as unconfigured and the banner has not been dismissed this
- * session) — the mobile-onboarding screen's own state. On THIS suite's real
- * host the ambient `/api/system/status` answer does not trip that predicate
- * (a real dev machine tends to have at least one engine CLI installed), so
- * the desktop/mobile screens above never show it; this mirrors
- * `tests/onboarding-setup-banner.spec.ts`'s own "only vectordb providers
- * configured" fixture (its first case) rather than inventing a shape.
+ * Stages the first-run Home for the mobile-onboarding-setup screen: a Station
+ * with no projects and no engine Station found, so Home shows its first
+ * conversation and the two plain links. The ambient answers on this suite's
+ * real host would not (a real dev machine has projects and engines), so the
+ * system status, the project list and the engine connections are pinned for
+ * this one screen.
  *
  * Same race as `armConnectionsHubBadgeSettle` above: the universal 1200ms
- * post-navigation settle wait has no signal that THIS query is still in
- * flight (no `.skeleton` guards it), so a shot can fire before
- * `/api/system/status` has answered and `shouldRenderSetupLauncher` has had
- * a chance to flip — measured live, intermittently, in consecutive-run
- * checks. Returns a fresh `{ beforeGoto, waitSettled,
- * cleanup }` triple, the same arm-before-navigate shape
- * `connectionsHubBadgeSettleHooks` uses, so the wait is armed before the
- * response it is racing can occur.
+ * post-navigation settle wait has no signal that the status query is still
+ * in flight, so a shot can fire before `/api/system/status` has answered.
+ * Returns a fresh `{ beforeGoto, waitSettled, cleanup }` triple, the same
+ * arm-before-navigate shape `connectionsHubBadgeSettleHooks` uses, so the
+ * wait is armed before the response it is racing can occur.
  *
- * Both registrations below must not leak past this one
- * screen for the rest of the page-long-lived run —
- *  - the `**\/api/system/status` route, exactly `withRoute`'s documented
- *    leak class (see its own doc comment above): fixed the same way, by
- *    handing the caller a named cleanup to `page.unroute` in `afterGoto`'s
- *    `finally`.
- *  - the storage-clearing `page.addInitScript`, which has NO removal API at
- *    all (`page.route`/`addInitScript` both "ACCUMULATE across every
- *    `beforeGoto` in this same, page-long-lived gallery run" —
- *    `clearDockGalleryStorage`'s doc comment) — left unconditional, it
- *    would silently wipe `station-device-settings-v1` on EVERY later
- *    navigation in the run, not just this screen's own, resetting any
- *    later screen's onboarding-dismissed/device-settings state out from
- *    under it. Self-gated instead, on the `ONBOARDING_SETUP_RESET_MARKER`
- *    query param this screen's own `path` carries: the init script reads
- *    `location.search` at document-start (before the app's router has run,
- *    so the ORIGINAL requested URL, not whatever the client-side router
- *    might later normalize it to) and only clears storage when the marker
- *    is present — true only for a navigation to THIS screen's own URL, so
- *    the accumulated script is an inert no-op on every subsequent
- *    navigation to any other screen's path.
+ * The routes must not leak past this one screen for the rest of the
+ * page-long-lived run: `cleanup` unregisters them in the screen's own
+ * `afterGoto` `finally` (see `withRoute`'s doc comment).
  */
-function onboardingSetupBannerSettleHooks(): {
+function firstRunHomeSettleHooks(): {
   beforeGoto: (page: Page) => Promise<void>;
   /** Await inside a screen's own `afterGoto`, before its own assertions. */
   waitSettled: () => Promise<void>;
@@ -858,14 +826,7 @@ function onboardingSetupBannerSettleHooks(): {
         acp: { connected: false, connections: [] },
         providers: {
           configuredChatReady: false,
-          configured: [
-            {
-              id: 'lancedb-builtin',
-              type: 'lancedb',
-              enabled: true,
-              capabilities: ['vectordb'],
-            },
-          ],
+          configured: [],
           detected: { ollama: false, bedrock: false },
         },
         recommendation: {
@@ -879,6 +840,8 @@ function onboardingSetupBannerSettleHooks(): {
         clis: {},
       },
     });
+  const emptyList = (route: Route) =>
+    route.fulfill({ json: { success: true, data: [] } });
   return {
     beforeGoto: async (page) => {
       const armed = page
@@ -891,35 +854,21 @@ function onboardingSetupBannerSettleHooks(): {
         .then(() => undefined)
         .catch(() => {
           console.warn(
-            '[screenshots.spec] onboardingSetupBannerSettleHooks: no GET ' +
+            '[screenshots.spec] firstRunHomeSettleHooks: no GET ' +
               '*/api/system/status response observed within 15s — the ' +
               'settle guard did not fire. Proceeding without it.',
           );
           return undefined;
         });
       settle = () => armed;
-      unroute = await withRoute(page, '**/api/system/status', statusHandler);
-      await page.addInitScript((marker) => {
-        if (!new URLSearchParams(location.search).has(marker)) return;
-        // Clears BOTH the legacy flat key (`onboarding-setup-banner.spec.ts`'s
-        // own recipe) AND the durable envelope key
-        // (`station-device-settings-v1`,
-        // src-ui/src/lib/device-settings-store.ts) that legacy key
-        // one-time-migrates into. The runner's own Playwright
-        // `storageState` (tests/helpers/e2e-browser-storage-state.ts)
-        // seeds the legacy key to '1' for every screen in this suite, and
-        // `deviceSettingsStore`'s migration runs (and deletes the legacy
-        // key) on whichever screen constructs it FIRST in this shared
-        // page's run — measured live: with `mobile-connections` captured
-        // before this screen, the legacy key was already gone and the
-        // envelope already carried `onboardingSetupDismissed: true` by
-        // the time this screen's `beforeGoto` ran, so clearing only the
-        // legacy key here was a no-op and the launcher never appeared.
-        // Clearing the envelope too makes this screen's own state
-        // independent of which screens ran before it.
-        window.localStorage.removeItem('station:onboarding-setup-dismissed');
-        window.localStorage.removeItem('station-device-settings-v1');
-      }, ONBOARDING_SETUP_RESET_MARKER);
+      const unroutes = [
+        await withRoute(page, '**/api/system/status', statusHandler),
+        await withRoute(page, '**/api/projects', emptyList),
+        await withRoute(page, '**/api/connections/agents', emptyList),
+      ];
+      unroute = async () => {
+        for (const undo of unroutes.reverse()) await undo();
+      };
     },
     waitSettled: () => settle(),
     cleanup: () => unroute(),
@@ -1164,6 +1113,19 @@ function orchestrationSessionFixture(session: {
     });
 }
 
+/**
+ * Opens the phone's Chats list from an open conversation: the arrow at the
+ * start of the dock header, named "Chats" (title "Back to Chats"). The capture
+ * used to look the button up as "Inbox" or "Back to chat"; neither names the
+ * header's control, so the lookup is scoped to the header and says "Chats".
+ */
+async function openMobileChatsFromHeader(page: Page): Promise<void> {
+  await page
+    .getByTestId('chat-dock-mobile-header')
+    .getByRole('button', { name: 'Chats', exact: true })
+    .click();
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1198,10 +1160,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     );
     await expect(row.locator('.inbox-row__elapsed')).toHaveCount(0);
   } else {
-    await page
-      .getByTestId('chat-dock-mobile-header')
-      .getByRole('button', { name: 'Chats', exact: true })
-      .click();
+    await openMobileChatsFromHeader(page);
     const picker = page.getByRole('region', { name: 'Chats', exact: true });
     await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
     await expect(picker.getByTestId('inbox-row-status')).toContainText(
@@ -1381,10 +1340,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         animations: 'disabled',
       });
       if (width === 390) {
-        await page
-          .getByTestId('chat-dock-mobile-header')
-          .getByRole('button', { name: 'Chats', exact: true })
-          .click();
+        await openMobileChatsFromHeader(page);
         const picker = page.getByRole('region', { name: 'Chats', exact: true });
         await expect(picker.getByTestId('inbox-row-status')).toBeInViewport();
         // History recovery cannot clear the independent failed inventory.
@@ -1977,6 +1933,58 @@ async function assertSharingRowRhythm(surface: Locator) {
     await expect(label.locator('small')).toBeVisible();
 }
 
+/**
+ * Home's card lays its three choices out by viewport: side by side on a wide
+ * screen (one row, equal heights), and one per row on a phone (full width,
+ * each as tall as its own text, so the short Don't share box is shorter than
+ * the Anonymous one). Either way each is at least 44px and shows its
+ * description.
+ */
+async function assertSharingCardChoices(
+  card: Locator,
+  layout: 'row' | 'stack',
+) {
+  const labels = card.locator('.usage-telemetry-disclosure__choices > label');
+  await expect(labels).toHaveCount(3);
+  const boxes = await labels.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { top, left, width, height, bottom } = node.getBoundingClientRect();
+      return { top, left, width, height, bottom };
+    }),
+  );
+  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+  if (layout === 'row') {
+    for (const box of boxes) {
+      expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
+    }
+    expect(boxes[1].left).toBeGreaterThan(boxes[0].left);
+    expect(boxes[2].left).toBeGreaterThan(boxes[1].left);
+  } else {
+    for (let index = 1; index < boxes.length; index += 1) {
+      expect(boxes[index].top).toBeGreaterThanOrEqual(
+        boxes[index - 1].bottom - 1,
+      );
+      expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(
+        1,
+      );
+      expect(Math.abs(boxes[index].width - boxes[0].width)).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // Content-fit: the one-line Don't share box is shorter than Anonymous.
+    expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
+    // Equal gaps between the stacked boxes.
+    expect(
+      Math.abs(
+        boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
+      ),
+    ).toBeLessThanOrEqual(1);
+  }
+  for (const label of await labels.all())
+    await expect(label.locator('small')).toBeVisible();
+}
+
 function telemetryConsentScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (
@@ -2003,6 +2011,15 @@ function telemetryConsentScreens(): Screen[] {
         mode === 'dialog-endpoint' ||
         mode === 'dialog-detailed' ||
         mode === 'dialog-dnt' ||
+        mode === 'settings-dnt-after-fix' ||
+        mode === 'settings-detailed-expanded';
+      // Kontour's own destination takes Lite only, as an official build's does,
+      // and the sharing choices then disable Detailed ("Available for an
+      // additional receiver in Advanced settings"). These three screens are the
+      // Detailed choice itself (selected, explained, or saved), so their
+      // Kontour destination accepts Detailed too, as a self-hosted build's does.
+      const kontourTakesDetailed =
+        mode === 'dialog-detailed' ||
         mode === 'settings-dnt-after-fix' ||
         mode === 'settings-detailed-expanded';
       const additionalEndpoint = endpoint
@@ -2056,8 +2073,9 @@ function telemetryConsentScreens(): Screen[] {
               tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
               reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
               userChoice: choices.kontour,
+              endpointConfigured: true,
               confirmationTier: choices.kontour,
-              fullAvailable: false,
+              fullAvailable: kontourTakesDetailed,
               source: choices.kontour ? 'config' : 'default',
             },
             operator: {
@@ -2065,6 +2083,8 @@ function telemetryConsentScreens(): Screen[] {
               reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
               userChoice: choices.operator,
               confirmationTier: choices.operator,
+              // The additional destination has an address only where the scenario shows one.
+              endpointConfigured: endpoint,
               fullAvailable: true,
               source: choices.operator ? 'config' : 'default',
             },
@@ -2158,30 +2178,36 @@ function telemetryConsentScreens(): Screen[] {
             localStorage.removeItem(
               'station.usage-telemetry-disclosure.snoozed',
             );
+            // Home's card is closed per browser; each screen starts with none closed.
+            for (const key of Object.keys(localStorage))
+              if (key.includes('station.home-cards.dismissed'))
+                localStorage.removeItem(key);
           });
         },
         afterGoto: async (page) => {
           if (dialogVisible) {
-            await page
-              .getByRole('button', { name: 'Review choices', exact: true })
-              .click();
-            const dialog = page.getByRole('dialog', {
-              name: 'Usage sharing',
-            });
-            await expect(dialog).toBeVisible();
+            // Home's usage-sharing card, in the slot under the composer.
+            const card = page.getByTestId('usage-sharing-card');
+            await expect(card).toBeVisible();
+            await card.scrollIntoViewIfNeeded();
+            if (viewport === MOBILE) {
+              // The shared touch floor, in both dimensions, for the card's own controls.
+              const dismissBox = await card
+                .getByRole('button', {
+                  name: 'Dismiss usage sharing',
+                  exact: true,
+                })
+                .boundingBox();
+              expect(dismissBox?.width).toBeGreaterThanOrEqual(44);
+              expect(dismissBox?.height).toBeGreaterThanOrEqual(44);
+            }
             if (mode !== 'dialog-mixed') {
               await expect(
-                dialog.getByRole('radio', {
+                card.getByRole('radio', {
                   name: 'Anonymous usage counts',
                   exact: true,
                 }),
               ).toBeChecked();
-              await expect(
-                dialog.getByRole('radio', {
-                  name: 'Anonymous usage counts',
-                  exact: true,
-                }),
-              ).toBeFocused();
             }
             for (const name of [
               "Don't share",
@@ -2189,23 +2215,23 @@ function telemetryConsentScreens(): Screen[] {
               'Detailed usage to help improve Station',
             ])
               await expect(
-                dialog.getByRole('radio', { name, exact: true }),
+                card.getByRole('radio', { name, exact: true }),
               ).toBeVisible();
             if (dnt)
               await expect(
-                dialog.getByRole('region', { name: 'Do Not Track' }),
+                card.getByText(/Do Not Track is on, so nothing is shared/),
               ).toBeVisible();
             if (endpoint)
               await expect(
-                dialog.getByText('Also shared with: counts.example.test'),
+                card.getByText('Also shared with: counts.example.test'),
               ).toBeVisible();
             if (mode === 'dialog-detailed') {
-              await dialog
+              await card
                 .getByRole('radio', {
                   name: 'Detailed usage to help improve Station',
                 })
                 .check();
-              const included = dialog.getByRole('region', {
+              const included = card.getByRole('region', {
                 name: "What's included",
               });
               await expect(
@@ -2231,38 +2257,35 @@ function telemetryConsentScreens(): Screen[] {
               await page.evaluate(() =>
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
-            await assertSharingRowRhythm(dialog);
+            await assertSharingCardChoices(
+              card,
+              viewport === MOBILE ? 'stack' : 'row',
+            );
             if (mode === 'dialog-mixed') {
-              await expect(
-                dialog.getByText(/current choices differ/),
-              ).toBeVisible();
-              for (const radio of await dialog.getByRole('radio').all())
+              await expect(card.getByText(/choices differ/)).toBeVisible();
+              for (const radio of await card.getByRole('radio').all())
                 await expect(radio).not.toBeChecked();
-              const first = dialog.getByRole('radio', {
-                name: "Don't share",
+              await expect(
+                card.getByRole('button', {
+                  name: 'Save choice',
+                  exact: true,
+                }),
+              ).toBeDisabled();
+              const dismiss = card.getByRole('button', {
+                name: 'Dismiss usage sharing',
                 exact: true,
               });
-              await expect(first).toBeFocused();
-              await first.press('Enter');
-              for (const radio of await dialog.getByRole('radio').all())
-                await expect(radio).not.toBeChecked();
+              await dismiss.scrollIntoViewIfNeeded();
+              await expect(dismiss).toBeInViewport();
+              return;
             }
-            // Two actions: Not now, and a confirm button named for the
-            // selected choice (Lite, Detailed, or Turn off for Don't share).
-            for (const name of [
-              'Not now',
-              /^(?:Share anonymous counts|Share detailed usage|Turn off)$/,
-            ]) {
-              const button = dialog.getByRole('button', {
-                name,
-                ...(typeof name === 'string' ? { exact: true } : {}),
-              });
+            for (const name of ['Dismiss usage sharing', 'Save choice']) {
+              const button = card.getByRole('button', { name, exact: true });
+              // Scroll each control itself: the card can be taller than the
+              // viewport, so its box being on screen says nothing about them.
+              await button.scrollIntoViewIfNeeded();
               await expect(button).toBeInViewport();
-              // Mixed choices select nothing, so the confirm button waits
-              // for a choice; every other prompt can confirm at once.
-              if (mode === 'dialog-mixed' && typeof name !== 'string')
-                await expect(button).toBeDisabled();
-              else await button.click({ trial: true });
+              await button.click({ trial: true });
             }
             return;
           }
@@ -6363,8 +6386,10 @@ function agentsSheetScreens(): Screen[] {
           const stopBox = (await stop.boundingBox())!;
           expect(stopBox.width).toBeGreaterThanOrEqual(40);
           expect(stopBox.height).toBeGreaterThanOrEqual(40);
+          // The row's name is every word it shows, led by its verb and the
+          // agent's mark: "Open <agent> Slice 1.7 … Running 52m".
           const open = list.getByRole('button', {
-            name: 'Open Slice 1.7 Found on Home (implement)',
+            name: /^Open .*Slice 1\.7 Found on Home \(implement\)/,
           });
           const openBox = (await open.boundingBox())!;
           expect(openBox.height).toBeGreaterThanOrEqual(44);
@@ -7074,14 +7099,20 @@ const SCREENS: Screen[] = [
       await expect(
         page.getByRole('heading', { name: "What's next?" }),
       ).toHaveCount(0);
-      // A fresh gallery home has no other Station to run on, so "Runs on"
-      // names this one as plain text: no control to open.
-      await expect(
-        page.getByText('Runs on Gallery host', { exact: true }),
-      ).toBeVisible();
+      // A fresh gallery home has no other Station to run on, and first-run
+      // Home leaves the "Runs on" row out when nothing else can be chosen
+      // (`hideLocation`): neither the plain text naming this Station nor a
+      // control to open it.
+      await expect(page.getByText(/^Runs on /)).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(
         0,
       );
+      // What first-run Home offers instead: the plain ways on, under the composer.
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Next steps' })
+          .getByRole('button', { name: 'Add a project', exact: true }),
+      ).toBeVisible();
     },
   },
   { name: 'agents', title: 'Agents', path: '/agents', viewport: DESKTOP },
@@ -7254,7 +7285,7 @@ const SCREENS: Screen[] = [
     // reach at all (its `titleAccessory`, and the notRunnable banner, both
     // gate on `!isCreating`). Proves: a short "Not set up" chip beside the
     // title (not the all-caps sentence "wall of yellow text"), and the
-    // banner's "Add model connection" repair.
+    // banner's "Add provider" repair.
     name: 'agent-editor-not-runnable',
     title: 'Agent editor — not runnable',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -7276,16 +7307,18 @@ const SCREENS: Screen[] = [
       });
       try {
         const heading = page.locator('.home-view__welcome h1');
-        const action = page.locator('.home-view__action').nth(1);
+        // First-run Home's last control under the composer is its row of
+        // plain ways on ("Connect something else"); it replaced the action cards.
+        const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
         const dock = page.locator('.chat-dock.is-collapsed');
         await expect(heading).toBeVisible();
-        await expect(action).toBeVisible();
+        await expect(nextSteps).toBeVisible();
         await expect(dock).toBeVisible();
         const headingBox = await heading.boundingBox();
-        const actionBox = await action.boundingBox();
+        const nextStepsBox = await nextSteps.boundingBox();
         const dockBox = await dock.boundingBox();
         expect(headingBox!.height).toBeGreaterThan(35);
-        expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(
+        expect(nextStepsBox!.y + nextStepsBox!.height).toBeLessThanOrEqual(
           dockBox!.y,
         );
       } finally {
@@ -8669,52 +8702,28 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   (() => {
-    const { beforeGoto, waitSettled, cleanup } =
-      onboardingSetupBannerSettleHooks();
+    const { beforeGoto, waitSettled, cleanup } = firstRunHomeSettleHooks();
     return {
       name: 'mobile-onboarding-setup',
-      title: 'Mobile — Onboarding setup banner',
-      // The `ONBOARDING_SETUP_RESET_MARKER` query param is this screen's own
-      // self-gate for its storage-clearing init script — see
-      // `onboardingSetupBannerSettleHooks`'s doc comment. Not read by the app's router (`getLegacyPathRedirect` has no
-      // case for `/`, same as the existing `?dock=open` precedent above).
-      path: `/?${ONBOARDING_SETUP_RESET_MARKER}=1`,
+      title: 'Mobile — First-run Home',
+      path: '/',
       viewport: MOBILE,
       beforeGoto,
       afterGoto: async (page) => {
         try {
           await waitSettled();
           await assertNoStrayProjectModal(page);
-          const launcher = page.getByTestId('setup-launcher');
-          await expect(launcher).toBeVisible({ timeout: 15_000 });
-          // See this screen's `volatile: true` baseline entry (archive#4464's
-          // own hand-curated-exception mechanism) for why this
-          // screen's determinism story ends here rather than in a settle
-          // guard: three hypotheses were tried and DISPROVED (a live
-          // `/api/system/status` race — closed by `waitSettled` above; a
-          // CSS `animation` on the card — it has none, `onboarding-fade-up`
-          // belongs to the unrelated `.onboarding-loading__content`
-          // full-page loading state; a `--dock-slot-size`-driven layout
-          // race — measured byte-identical across 4 repeated runs, both
-          // the custom property and the launcher's own `boundingBox()`)
-          // before concluding the ~30px (0.009%) residual is sub-pixel
-          // rasterization noise at the card's rounded border, surviving
-          // even this project's deterministic-rendering Chromium flags
-          // (`--disable-lcd-text`/`--font-render-hinting=none`/
-          // `--disable-partial-raster`/`--disable-skia-runtime-opts` —
-          // playwright.config.ts). This was independently RE-CONFIRMED: 9
-          // standalone/mixed-order
-          // captures of this one screen (route/init-script order ruled
-          // out as the variable)
-          // landed on two distinct stable sha256 values (6 of 9 vs 3 of
-          // 9), with no correlation found to run order, preceding screen,
-          // or anything else under this suite's control — so the
-          // exemption stays.
+          await expect(
+            page.getByRole('heading', {
+              name: 'Start your first conversation',
+            }),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(page.getByTestId('home-found-engines')).toBeVisible();
+          await expect(page.getByRole('dialog')).toHaveCount(0);
         } finally {
-          // See `withRoute`'s doc comment: the status route registered in
-          // `beforeGoto` must be unregistered here or the "unconfigured"
-          // fixture leaks into every screen captured after this one for
-          // the rest of the run.
+          // See `withRoute`'s doc comment: the routes registered in
+          // `beforeGoto` must be unregistered here or the staged Station
+          // leaks into every screen captured after this one.
           await cleanup();
         }
       },

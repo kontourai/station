@@ -1,0 +1,7 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed ChildWorkRow.tsx (the row button is named by its visible words, led by a screen-reader-only Open, instead of an aria-label) and DockShell.tsx (it imports DockShell.css, which starts a docked side panel's content past its 6px resize strip). The placement, pane-model and Agents-list claims are unchanged; none names the row's accessible name or the panel's inner padding.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/DockShell.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]}
+  ]
+}

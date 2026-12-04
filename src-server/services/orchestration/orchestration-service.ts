@@ -813,6 +813,8 @@ interface OrchestrationDispatchInternalOptions {
   parallelWriterDecision?: ParallelWriterDecision;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
+  /** See `SessionCommandInternalOptions.expectedCredential`. */
+  expectedCredential?: SessionCommandInternalOptions['expectedCredential'];
   /**
    * archive#2821 hardening L3: see the matching field on
    * `SessionCommandInternalOptions`. Threaded here only so
@@ -1312,6 +1314,21 @@ interface OrchestrationServiceOptions {
   readProjectParallelWriterPolicy?: (
     slug: string,
   ) => Promise<ParallelWriterPolicy | undefined>;
+  /**
+   * The credential selection a session on this engine connection would get
+   * with no Agent pin (the active saved account, else the default account and
+   * its opaque namespace), read from the same saved settings the session's
+   * environment is built from. Read by a start that carries an
+   * `expectedCredential`; `undefined` when it cannot be read.
+   */
+  readCredentialSelection?: (connectionId: string) => Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
+  >;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
@@ -9810,6 +9827,7 @@ export class OrchestrationService {
             reviewIsolation: _untrustedReviewIsolation,
             confinement: _untrustedConfinement,
             confinementPlan: _untrustedConfinementPlan,
+            expectedCredential: _untrustedExpectedCredential,
             ...publicStartInput
           } = input as ProviderSessionStartInput;
           const admittedWorktree =
@@ -9906,6 +9924,14 @@ export class OrchestrationService {
             startInput = {
               ...startInput,
               reviewIsolation: internal.reviewIsolation,
+            };
+          }
+          // Only the foreground composition may state which account a first
+          // send was shown; a body's value was removed above.
+          if (internal?.expectedCredential) {
+            startInput = {
+              ...startInput,
+              expectedCredential: internal.expectedCredential,
             };
           }
           // #2493: after the reserved-key strip removed any caller-supplied
@@ -16697,6 +16723,21 @@ export class OrchestrationService {
    */
   acpApprovalControlOf(connectionId: string): AcpApprovalControl | undefined {
     return this.options.acpApprovalControl?.(connectionId);
+  }
+
+  /** See {@link OrchestrationServiceOptions.readCredentialSelection}. */
+  readCredentialSelection(connectionId: string): Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
+  > {
+    return (
+      this.options.readCredentialSelection?.(connectionId) ??
+      Promise.resolve(undefined)
+    );
   }
 
   private acpApprovalControlOfThread(

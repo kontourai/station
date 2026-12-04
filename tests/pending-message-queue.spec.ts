@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
@@ -181,7 +180,6 @@ async function openRuntimeSession(
     localStorage.removeItem('recentAgents');
   });
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
   const add = page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })

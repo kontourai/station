@@ -45,6 +45,15 @@ sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode
 for the current Session from the composer or save it there as your default.
 
+**About you** in Your account preferences is optional. Pick what you do and how
+much technical detail you want back; each choice saves as you make it, and
+**Clear answers** removes them. A choice still being saved when you leave Settings
+is still sent, in order, so the last choice you made is the one that is kept. A choice is
+sent only to the Station and session it was made on: switching Station or signing
+out drops one still waiting rather than sending it anywhere else. Station adds the answers to every chat on its own
+engine on this Station. Unanswered questions add nothing, and external engines
+build their own context.
+
 ## Project settings
 
 Open a Project's settings to change its defaults, sources and access. Desktop
@@ -53,7 +62,7 @@ choose a section from the picker. One section is shown at a time. Section
 links remain bookmarkable, and moving between sections keeps unsaved edits.
 
 **Save** applies project defaults. Layout, source, access and knowledge actions
-apply separately when confirmed, and **Pull requests** saves as you change it. A saved model connection that is no longer
+apply separately when confirmed, and **Pull requests** saves as you change it. A saved provider that is no longer
 available stays visible until you choose a replacement; an unrelated edit does
 not reset it to the Station default.
 
@@ -256,7 +265,6 @@ only when this Station's build can run it; if none is, the section says
 | `github-automation-observations` | GitHub automation observations | Observes configured GitHub workflow runs without starting agents. | Uses GitHub API requests and bounded private delivery storage. Off by default; management configuration is separate. Turning it off stops new observation effects and discards in-flight results; existing history remains. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
 | `task-review` | Task review | Adds Review, Timeline and committed-code review to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
-| `guided-engine-setup` | Guided engine setup | Lets chat find setup pages; you review installation, sign in and choose Station tools in the engine pane. | Personal Stations only. Existing device permissions still apply. Turning it off keeps an existing install visible and stoppable, but starts no new one. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `inbox-task-questions` | Inbox Task questions | Shows a shortcut for open questions in desktop and mobile Inbox Task rows. | Opens the Task’s Plan tab. Existing Task permissions still govern answers. |
@@ -270,7 +278,6 @@ only when this Station's build can run it; if none is, the section says
 | `continue-interrupted-turn` | Continue after restart | Offers **Continue** on a chat turn a Station restart cut off, which sends the agent a short note to pick up where it stopped. | Continue starts an ordinary agent turn, once per interrupted turn; it is never sent on its own. |
 | `project-library` | Project Library | Adds a **Library** to a Project's **Files & connections** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
-| `quiet-sidebar` | Quiet sidebar | Starts the sidebar with **New chat**, puts **Home** and **Automations** above Projects, lists your apps under **Apps** with **Discover** last, and pins labelled **Customize** and **Settings** rows to the bottom of the sidebar and the phone drawer. **Customize** shows a dot when one of its items needs attention. | Only the sidebar changes: every page it opens works with the preview off. Turning it off brings back the current sidebar. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `visual-skills` | Visual skills | Offers installed visual skills in the start composer (**⋯ → Use a visual skill**) and the New Chat agent list. | Only the entry points are the preview: installing, validating and authoring visual skills work either way, and a chat already started with one keeps its skill view and any unsent next stage. Turning it off mid-draft stops New Chat showing or starting a chosen, unsent visual skill; turning it back on restores that choice. |

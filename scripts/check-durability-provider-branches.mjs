@@ -227,7 +227,7 @@ const REVIEWED_PROTOCOL_BRANCHES = [
   },
   {
     file: 'src-server/routes/connections/app-home.ts',
-    expression: "target.engine.provider === 'claude'",
+    expression: "at.engine === 'claude'",
     count: 1,
     reason:
       'Cancels the matching browser-code or device-code sign-in protocol.',

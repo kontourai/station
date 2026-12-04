@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { selectCredentialFromSettings } from '../../../routes/connections/app-home.js';
 import {
   appHomeProfileDir,
   appHomesRootDir,
@@ -382,5 +383,56 @@ describe('credentialProfileEnvForHome', () => {
         realpathSync(configHome),
       ),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('the credential selection a first send is checked against agrees with the session resolver', () => {
+  const settingsWith = (activeProfileRef?: string) => ({
+    credentialRecovery: {
+      profiles: [{ ref: 'work', env: routed }],
+      ...(activeProfileRef ? { activeProfileRef } : {}),
+    },
+  });
+
+  test('with no saved account active both name the default account, and the selection names its namespace', async () => {
+    const resolve = createCredentialProfileAppHomeEnvResolver({
+      engine: 'claude',
+      homeDir: await tempHome(),
+      loadConnectionSettings: async () => settingsWith(),
+    });
+    expect((await resolve())?.profileRef).toBeNull();
+    const selection = selectCredentialFromSettings('claude', settingsWith());
+    expect(selection.activeProfileRef).toBeNull();
+    expect(selection.namespace).toMatch(/^[a-f0-9]{32}$/);
+  });
+
+  test('once a saved account is active both name it, and the selection carries no namespace for the default', async () => {
+    const resolve = createCredentialProfileAppHomeEnvResolver({
+      engine: 'claude',
+      homeDir: await tempHome(),
+      loadConnectionSettings: async () => settingsWith('work'),
+    });
+    expect((await resolve())?.profileRef).toBe('work');
+    expect(
+      selectCredentialFromSettings('claude', settingsWith('work')),
+    ).toEqual({ activeProfileRef: 'work' });
+  });
+
+  test('the namespace moves with the connection’s home settings and not with anything else', () => {
+    const base = selectCredentialFromSettings('codex', { config: {} });
+    const appHome = selectCredentialFromSettings('codex', {
+      config: { useAppHome: true },
+    });
+    const sameAgain = selectCredentialFromSettings('codex', {
+      config: { env: { HTTPS_PROXY: 'http://proxy.test' } },
+    });
+    expect(appHome.namespace).not.toBe(base.namespace);
+    expect(sameAgain.namespace).toBe(base.namespace);
+    // A config home of its own names no namespace Station can vouch for.
+    expect(
+      selectCredentialFromSettings('codex', {
+        config: { configHome: '/somewhere/else' },
+      }).namespace,
+    ).toBeUndefined();
   });
 });

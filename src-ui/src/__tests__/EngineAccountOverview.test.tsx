@@ -381,6 +381,11 @@ test.each([
     }
     if (management) {
       await screen.findByText('26.8% left');
+      // The allowance is the shared meter, named like the Providers page's.
+      const meter = document.querySelector(
+        '.engine-account-overview .allowance-meter',
+      );
+      expect(meter?.getAttribute('aria-label')).toMatch(/: 26.8% left$/);
       expect(screen.getByText('viewer@example.test')).toBeTruthy();
       fireEvent.click(screen.getByText('Account & credits'));
       expect(screen.getByText('12.5')).toBeTruthy();
@@ -571,3 +576,501 @@ test.each([
     client.clear();
   },
 );
+
+/** A signed-out default account, and whether this device may sign engines in. */
+async function renderSignedOutDefault(options: {
+  engineLogin: boolean;
+  terminalSignIn?: boolean;
+  signInUnavailable?: 'own-folder' | 'connect-through' | 'connection-key';
+  login?: 'device-code' | 'browser-code' | 'unavailable';
+  /** What the accounts read says this caller may do; absent = an older server. */
+  allowed?: boolean;
+  /** What the status check read; absent = signed out. */
+  authState?: 'unauthenticated' | 'unknown';
+}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const reply = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path === '/api/auth/authority')
+        return reply({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'test',
+          principal: { kind: 'human', id: 'human:local:device' },
+          grant: {
+            kind: 'device',
+            deviceId: 'device-1',
+            // Reading accounts needs one of the two grants: without sign-in,
+            // credential management is what lets the page show the account.
+            grantedScopes: [
+              'orchestration:read',
+              options.engineLogin ? 'engine:login' : 'access:manage',
+            ],
+          },
+        });
+      if (path.endsWith('/accounts'))
+        return reply({
+          success: true,
+          data: {
+            engine: 'codex',
+            activeProfileRef: null,
+            ...(options.allowed === undefined
+              ? {}
+              : { allowed: { signIn: options.allowed } }),
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: options.authState ?? 'unauthenticated',
+                login: options.login ?? 'device-code',
+                ...(options.terminalSignIn === undefined
+                  ? {}
+                  : { terminalSignIn: options.terminalSignIn }),
+                ...(options.signInUnavailable
+                  ? { signInUnavailable: options.signInUnavailable }
+                  : {}),
+              },
+            ],
+          },
+        });
+      if (path.endsWith('/account-login'))
+        return reply({ success: true, data: { login: null } });
+      // Allowance and activity are not what this test is about: they fail to load.
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  render(
+    <QueryClientProvider client={client}>
+      <EngineAccountOverview connectionId="codex" engine="codex" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText(
+    options.authState === 'unknown' ? 'Status unavailable' : 'Signed out',
+  );
+}
+
+test('a signed-out default account offers Sign in to a device that may sign engines in', async () => {
+  await renderSignedOutDefault({ engineLogin: true });
+
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
+});
+
+test('without the sign-in grant every account, the default included, reads that sign-in is disabled for this device', async () => {
+  await renderSignedOutDefault({ engineLogin: false });
+
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  expect(screen.queryByText('Add an account to sign in here.')).toBeNull();
+});
+
+test('a connection that keeps its sign-in in a folder of its own says so rather than offering a login that cannot run', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+    signInUnavailable: 'own-folder',
+  });
+
+  // Named by the engine, with the way forward; the host is named only when known.
+  expect(
+    await screen.findByText(
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Sign in to Codex the way this connection was set up, then choose Refresh.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/keeps its sign-in/)).toBeNull();
+  // The way forward is the sentence above, not a second line asking for a status check.
+  expect(
+    screen.queryByText(
+      'Choose Refresh to check the account status before signing in.',
+    ),
+  ).toBeNull();
+});
+
+test.each([
+  [
+    'own-folder',
+    [
+      'Codex keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.',
+      'Sign in to Codex the way this connection was set up, then choose Refresh.',
+    ],
+  ],
+  [
+    'connect-through',
+    [
+      'This connection takes Codex through a saved proxy, so its chats use the proxy’s key, not a Codex sign-in.',
+      'Choose Your account under Connect through to sign in here instead.',
+    ],
+  ],
+  [
+    'connection-key',
+    [
+      'This connection’s custom settings give Codex a key of its own, so its chats don’t use a Codex sign-in.',
+      'To sign in here instead, choose Your account under Connect through. That replaces the custom settings.',
+    ],
+  ],
+] as const)(
+  'a signed-out default account whose sign-in is unavailable because of %s says exactly why, and shows no Sign in that can never work',
+  async (reason, lines) => {
+    await renderSignedOutDefault({
+      engineLogin: true,
+      login: 'unavailable',
+      terminalSignIn: false,
+      signInUnavailable: reason,
+    });
+
+    for (const line of lines)
+      expect(await screen.findByText(line)).toBeTruthy();
+    // Neither promise is true for these chats: no dead button, no Refresh.
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    if (reason !== 'own-folder')
+      expect(screen.queryByText(/choose Refresh/)).toBeNull();
+    if (reason === 'own-folder')
+      expect(screen.queryByText(/folder of its own/)).not.toBeNull();
+    else expect(screen.queryByText(/folder of its own/)).toBeNull();
+  },
+);
+
+test('Station’s app home reads terminalSignIn: false and is signed in from here: a signed-out default account shows an enabled Sign in and no "folder of its own" line', async () => {
+  // The accounts read for a connection on Station's app home: the engine's bare
+  // command misses the account, but Station signs it in, so there is no reason.
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'browser-code',
+    terminalSignIn: false,
+  });
+
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
+  expect(screen.queryByText(/choose Refresh/)).toBeNull();
+});
+
+test('Station’s app home whose status could not be read asks for a status check before signing in, with the Refresh that performs it', async () => {
+  // The same accounts read as above, but the login state was unreadable: the
+  // hint is for any connection that can sign in from here, app home included.
+  // Its button is Refresh; Sign in waits for a status that says signed out.
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'browser-code',
+    terminalSignIn: false,
+    authState: 'unknown',
+  });
+
+  expect(
+    await screen.findByText(
+      'Choose Refresh to check the account status before signing in.',
+    ),
+  ).toBeTruthy();
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  await waitFor(() =>
+    expect((refresh as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
+});
+
+test('Station’s app home on an engine too old to sign in keeps its disabled Sign in and says to update the engine', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+  });
+
+  expect(
+    await screen.findByText('Update the engine to enable sign-in.'),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(screen.queryByText(/folder of its own/)).toBeNull();
+});
+
+test('the accounts read decides who may sign in: the person at the host with no grant sees Sign in, an older server falls back to the grant', async () => {
+  // The read says this caller may (the person at the host holds no engine:login).
+  await renderSignedOutDefault({
+    engineLogin: false,
+    allowed: true,
+  });
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(
+    screen.queryByText('Sign-in access is disabled for this device.'),
+  ).toBeNull();
+});
+
+test('a caller who may read accounts but whom the read says may not sign in is told so', async () => {
+  await renderSignedOutDefault({ engineLogin: false, allowed: false });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+});
+
+test('a signed-in account on a device without sign-in access says nothing about sign-in access, while a signed-out one still does', async () => {
+  await renderDefaultAccount({
+    defaultAllowed: true,
+    profiles: [
+      { ref: 'work', signInAllowed: false, authState: 'authenticated' },
+      { ref: 'spare', signInAllowed: false },
+    ],
+  });
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+  const account = screen.getByRole('combobox', { name: 'Account' });
+  fireEvent.change(account, { target: { value: 'work' } });
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull(),
+  );
+  expect(
+    screen.queryByText('Sign-in access is disabled for this device.'),
+  ).toBeNull();
+  fireEvent.change(account, { target: { value: 'spare' } });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+});
+
+test('an engine too old to sign in with an unreadable status says only to update it, not also to choose Refresh', async () => {
+  await renderSignedOutDefault({
+    engineLogin: true,
+    login: 'unavailable',
+    terminalSignIn: false,
+    authState: 'unknown',
+  });
+  expect(
+    await screen.findByText('Update the engine to enable sign-in.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Choose Refresh to check/)).toBeNull();
+});
+
+/** A default account signing in through the routes, recording what is asked of them. */
+async function renderDefaultAccount(options: {
+  /** A login already running on the account that this view did not start. */
+  foreignLogin?: boolean;
+  profiles?: Array<{
+    ref: string;
+    signInAllowed: boolean;
+    authState?: 'authenticated' | 'unauthenticated';
+  }>;
+  defaultAllowed?: boolean;
+}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const calls: Array<{ method: string; path: string; body?: string }> = [];
+  let login: Record<string, unknown> | null = options.foreignLogin
+    ? {
+        engine: 'claude',
+        mechanism: 'browser-code',
+        phase: 'awaiting-code',
+        startedAt: '2026-11-30T00:00:00.000Z',
+        expiresAt: '2026-11-30T00:15:00.000Z',
+        verificationUri:
+          'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+      }
+    : null;
+  let owner: string | null = options.foreignLogin ? 'someone-else' : null;
+  const reply = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: async (url, init) => {
+      const u = new URL(String(url));
+      const method = init?.method ?? 'GET';
+      if (u.pathname === '/api/auth/authority')
+        return reply({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'test',
+          principal: { kind: 'human', id: 'human:local:operator' },
+          grant: { kind: 'operator' },
+        });
+      if (u.pathname.endsWith('/accounts'))
+        return reply({
+          success: true,
+          data: {
+            engine: 'claude',
+            activeProfileRef: null,
+            allowed: { signIn: options.defaultAllowed ?? true },
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'unauthenticated',
+                login: 'browser-code',
+                terminalSignIn: true,
+                signInAllowed: options.defaultAllowed ?? true,
+              },
+              ...(options.profiles ?? []).map((p) => ({
+                ref: p.ref,
+                label: p.ref,
+                authState: p.authState ?? 'unauthenticated',
+                login: 'browser-code',
+                signInAllowed: p.signInAllowed,
+              })),
+            ],
+          },
+        });
+      if (u.pathname.endsWith('/account-login')) {
+        const body = typeof init?.body === 'string' ? init.body : undefined;
+        calls.push({ method, path: u.pathname + u.search, body });
+        const asked =
+          u.searchParams.get('attemptId') ??
+          body?.match(/"attemptId":"([^"]+)"/)?.[1] ??
+          null;
+        if (method === 'POST' && body?.includes('"code"')) {
+          login = { ...login, phase: 'verifying' };
+          return reply({ success: true, data: { login } });
+        }
+        if (method === 'POST') {
+          login = {
+            engine: 'claude',
+            mechanism: 'browser-code',
+            phase: 'awaiting-code',
+            startedAt: '2026-11-30T00:00:00.000Z',
+            expiresAt: '2026-11-30T00:15:00.000Z',
+            verificationUri:
+              'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
+          };
+          owner = asked;
+          return reply({
+            success: true,
+            data: { login, ...(asked ? { attempt: 'yours' } : {}) },
+          });
+        }
+        if (method === 'DELETE') {
+          if (asked && asked === owner)
+            login = { ...login, phase: 'cancelled' };
+          return reply({ success: true, data: { login } });
+        }
+        return reply({
+          success: true,
+          data: {
+            login,
+            ...(asked
+              ? {
+                  attempt: login
+                    ? asked === owner
+                      ? 'yours'
+                      : 'other'
+                    : 'none',
+                }
+              : {}),
+          },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    },
+  }));
+  render(
+    <QueryClientProvider client={client}>
+      <EngineAccountOverview connectionId="claude" engine="claude" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Signed out');
+  return { calls };
+}
+
+/** The Sign in button, once the view has read the account's login. */
+async function signInEnabled() {
+  const button = await screen.findByRole('button', { name: 'Sign in' });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+}
+
+const attemptOf = (call: { path: string; body?: string } | undefined) =>
+  call?.path.match(/attemptId=([^&]+)/)?.[1] ??
+  call?.body?.match(/"attemptId":"([^"]+)"/)?.[1];
+
+test('the default account is signed in as one named attempt: start, code and cancel carry its id', async () => {
+  const { calls } = await renderDefaultAccount({});
+  await signInEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByLabelText('Code from Claude');
+  const id = attemptOf(calls.find((c) => c.method === 'POST'));
+  expect(id).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Code from Claude'), {
+    target: { value: 'AUTH#STATE' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Finish sign-in' }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.body?.includes('AUTH#STATE'))).toBe(true),
+  );
+  expect(attemptOf(calls.find((c) => c.body?.includes('AUTH#STATE')))).toBe(id);
+  // After the start every read is by that id, never by the namespace alone.
+  const afterStart = calls.slice(
+    calls.findIndex((c) => c.method === 'POST') + 1,
+  );
+  for (const read of afterStart.filter((c) => c.method === 'GET'))
+    expect(attemptOf(read)).toBe(id);
+});
+
+test('Cancel stops the attempt this view started, by its id', async () => {
+  const { calls } = await renderDefaultAccount({});
+  await signInEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByRole('button', { name: 'Cancel' });
+  const id = attemptOf(calls.find((c) => c.method === 'POST'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(true),
+  );
+  expect(attemptOf(calls.find((c) => c.method === 'DELETE'))).toBe(id);
+});
+
+test('a sign-in already running that this view did not start is shown as running, with no code field, link or cancel', async () => {
+  const { calls } = await renderDefaultAccount({ foreignLogin: true });
+  expect(
+    await screen.findByText(/A sign-in is already running for Claude Code/),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Code from Claude')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Open Claude sign-in/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  // And nothing was sent that could have stopped it.
+  expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+});
+
+test('each account says its own permission: the default may be signed in while a saved profile is told it may not', async () => {
+  await renderDefaultAccount({
+    defaultAllowed: true,
+    profiles: [{ ref: 'work', signInAllowed: false }],
+  });
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
+    target: { value: 'work' },
+  });
+  expect(
+    await screen.findByText('Sign-in access is disabled for this device.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+});

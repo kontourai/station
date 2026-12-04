@@ -315,7 +315,7 @@ describe('AC5 — a created Agent is in the list and selected, with no reload', 
     expect(result.current.listItems).toHaveLength(1);
   });
 
-  test('an explicitly broken model connection blocks Create and keyboard save', async () => {
+  test('an explicitly broken provider blocks Create and keyboard save', async () => {
     MODEL_CONNECTIONS.push({
       id: 'broken-model',
       kind: 'model',
@@ -1223,7 +1223,7 @@ describe('an Agent with no engine binding edits as a Station-engine Agent (archi
  * seam (`useAgentActions.updateAgent`, the same seam every other save
  * assertion in this file uses).
  */
-describe('the Model connection binding round-trips through Save (station#4521 item 2)', () => {
+describe('the Provider binding round-trips through Save (station#4521 item 2)', () => {
   test('reads the persisted binding into the form on load', () => {
     state.selectedId = 'station';
     state.detail = {

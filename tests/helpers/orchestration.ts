@@ -833,16 +833,6 @@ export async function openHeaderSettings(page: Page): Promise<void> {
     .click({ timeout: 10_000 });
 }
 
-export async function dismissSetupLauncher(page: Page): Promise<void> {
-  const launcher = page.getByTestId('setup-launcher');
-  if (await launcher.isVisible()) {
-    await launcher
-      .getByRole('button', { name: 'Dismiss setup reminder', exact: true })
-      .click();
-    await expect(launcher).toBeHidden();
-  }
-}
-
 export async function seedOrchestrationRoutes(
   page: Page,
   options?: {

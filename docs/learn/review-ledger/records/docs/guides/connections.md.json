@@ -298,8 +298,6 @@
 
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx",
 
-    "src-ui/src/views/provider-settings/ProviderStackOverview.tsx",
-
     "src-ui/src/views/provider-settings/providerCatalog.tsx",
 
     "tests/connections-crud.spec.ts",
@@ -466,7 +464,9 @@
 
     "src-ui/src/views/project-page/__tests__/ProjectWebMcp.test.tsx",
 
-    "src-ui/src/views/integrations/IntegrationEventsSection.tsx"
+    "src-ui/src/views/integrations/IntegrationEventsSection.tsx",
+
+    "src-ui/src/views/providers/ProvidersPage.tsx"
   ],
 
   "checks": [

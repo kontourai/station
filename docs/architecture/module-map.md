@@ -700,8 +700,9 @@ commands/URLs/headers.
 **Intent and Interface.** `createDestinationRegistry(definitions)` composes one
 immutable destination inventory. Callers read registered destinations, advertised
 destinations for an explicit flag set, ordered sidebar, Customize-navigation or
-command-palette projections, exact root routes, and the destination owning a
-`NavigationView`. Labels and badges resolve when projected, after locale, branding, and
+command-palette projections, exact root routes, the destination owning a
+`NavigationView`, and the Customize items a person pinned
+(`resolveCustomizePins`). Labels and badges resolve when projected, after locale, branding, and
 live attention facts exist. The built-in application composition is
 `APP_DESTINATION_REGISTRY`.
 
@@ -709,8 +710,14 @@ live attention facts exist. The built-in application composition is
 exact-route owners, duplicate management-view owners, and duplicate sidebar or palette
 order slots. A destination's `aliases` are retired ids published plugins may still name
 (`registry` for Apps, `connections` for Customize): `get` answers to them, no projection
-lists them, and an alias that is empty or already an id or another alias is rejected. Customize rows have unique order within each group and cannot also be
-sidebar entries or hidden from navigation. The Customize page's groups are
+lists them, and an alias that is empty or already an id or another alias is rejected. Customize rows have unique order within each group and cannot declare a
+static `sidebar` slot or be hidden from navigation, so no Customize item is a sidebar
+row for everyone. A Customize row is a sidebar entry for the person who pinned it:
+`resolveCustomizePins(ids, flags)` maps that person's saved ids onto the advertised
+Customize items, in the order saved, and skips an id that names no advertised
+Customize item (an unknown id, a place that is not a Customize item, a surface whose
+preview is off) or repeats one already listed. The ids are account data
+(`customizePins`, `AccountPreferencesStore`), never part of the registry. The Customize page's groups are
 `CUSTOMIZE_NAV_GROUP_ORDER` (Your agents, What they run on, What they can reach), and its
 projection orders by group, then by order within the group. `customizeItemForView`
 names the item a view belongs to, from the same management ownership, so the page's
@@ -728,13 +735,14 @@ palette after static destination projection.
 **Seam, Implementation, callers, and tests.** The UI shell composes built-in
 descriptors. `routing.ts` consumes exact routes and semantic management ownership;
 `ProjectSidebarNav`, the Customize page (`app-shell/CustomizeShell.tsx` and
-`views/customize/`), the sidebar footer's Customize button, `CommandPalette`, and the
+`views/customize/`), the sidebar footer's Customize button, the sidebar's pinned rows
+(`PinnedRows`, from `useCustomizePins`), `CommandPalette`, and the
 notification header badge consume their ordered projections. Icons are a presentation Adapter keyed by the registry's finite
 icon vocabulary. Future trusted plugin surface contributions must enter at registry
 composition and pass the same validation; there is no mutable global `register()`
 operation or renderer callback in persisted plugin data. Contract coverage is
-`src-ui/src/app-shell/__tests__/destination-registry.test.ts` plus sidebar, palette,
-routing, and header suites. **Do not reintroduce:** component-local static destination
+`src-ui/src/app-shell/__tests__/destination-registry.test.ts` (including the pins'
+resolution) plus sidebar (`PinnedSidebar.test.tsx`), palette, routing, and header suites. **Do not reintroduce:** component-local static destination
 arrays, route-to-sidebar switch statements, hard-coded badge copy outside the registry,
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
@@ -3005,7 +3013,7 @@ worker exit or response completion for accounting settlement.
 ### Engine setup handoff
 
 The [ACP routes](../../src-server/routes/connections/acp.ts) expose a bounded,
-owner-only setup read on personal Stations behind **Guided engine setup**.
+owner-only setup read on personal Stations.
 [engine-setup](../../src-server/services/acp/engine-setup.ts) projects existing
 catalog, saved configuration and recorded probe facts into destinations for the
 existing engine pane, without executable configuration or credential values.
@@ -3058,6 +3066,32 @@ model-catalog and prerequisite inclusion and discovery policy are
 explicit inputs. The boot-time built-in agent binding excludes model discovery and
 commands, because either can start an engine's program and readiness comes from
 prerequisites alone.
+Inspection detects an engine without starting it unless the engine is added and
+turned on. For any other engine (turned off, or in the engine catalogue without
+a registry entry), `ConnectionService` passes `engineAdded` and the inspector asks
+the Adapter for `getPrerequisites({ detectOnly: true })`: the program is found on
+the path and the sign-in is read from files, and no `--version`, sign-in status
+command, SDK query or model-catalogue read runs. The catalogue then says its
+models were not listed, instead of claiming none exist. The system status route
+applies the same rule to the engine readiness and prerequisite reads, passing
+each saved command engine's registration and effective switch
+(`mayStartConnection`) so one saved after a failed first add is not run. The
+inspector checks registry identity before it asks a Station-signed-in command
+engine for its sign-in rows. The account, sign-in-profile, saved-profile and ACP
+sign-in-panel reads and the quota read refuse to start a turned-off or
+unregistered engine and answer from its credential files, the Station vault or
+what was last recorded (a turned-off Codex reads `auth.json`). The connection
+save path reads the connection without inspection, so turning one off starts
+nothing before or after the save. Boot warms Claude Code's probe only when it
+is added and turned on. Background ACP probing (boot, a registry
+reload, the periodic sweep) admits only a registered connection that is turned
+on under a turned-on ACP switch, and `ACPManager.addConnection` retires the
+probe of one that is turned off; the running periodic sweep reads the live ACP switch from the saved
+settings before every round and starts nothing while it is off (`setSwitchReader`); an explicit Add or Retry still runs. The engine
+page's sign-in panel does not check on open for an engine that is turned off
+(`autoCheck`), only its own "Check again" does.
+Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
+`detectOnly`.
 Public connection identity is mapped at the composition Seam from the Adapter's
 canonical EngineId. Partial results state whether facts came from live observation,
 built-in fallback, or neither. Adapter failure cannot throw through the total Interface
@@ -5532,7 +5566,9 @@ Outbox rows, claims, terminal evidence and lookup/flush operations carry Station
 principal and conversation identity. Edit, reorder, merge, undo and discard controls
 pass that same Station and conversation to the durable queue. Dismissing an
 unsent message removes its matching durable copy, without touching colliding
-host or other-conversation keys. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
+host or other-conversation keys. A chat's first-send row also keeps the engine and
+account it was shown, a replay states them again unchanged, and a merge refuses such
+a row rather than drop them. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 exercise these actions against persisted queue state.
 
 [OutboundQueueFlushMount](../../src-ui/src/hooks/OutboundQueueFlushMount.tsx)

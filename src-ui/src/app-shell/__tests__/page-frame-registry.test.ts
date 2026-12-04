@@ -142,7 +142,7 @@ describe('page-frame registry', () => {
   it('gives every split-pane route the same frame shape', () => {
     for (const type of [
       'agents',
-      'connections-models',
+      'connections-model-edit',
       'connections-engines',
       'connections-tools',
       'apps',
@@ -155,6 +155,16 @@ describe('page-frame registry', () => {
         flush: true,
       });
     }
+  });
+
+  it('gives the Providers overview a flow page, with no rail beside it', () => {
+    expect(resolvePageFrame({ type: 'connections-models' })).toMatchObject({
+      width: 'full',
+      body: 'flow',
+    });
+    expect(resolvePageFrame({ type: 'connections-models' })?.flush).not.toBe(
+      true,
+    );
   });
 
   it('gives Add engine a focused flow rather than an unrelated configured-engine rail', () => {

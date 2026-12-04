@@ -519,12 +519,18 @@ export function buildRuntimeCatalogStatus({
   liveDiscoveryFailed,
   allowBuiltInOnDiscoveryFailure,
   now,
+  notRead,
 }: {
   adapter: ProviderAdapterShape;
   liveCatalog?: ProviderAdapterModelCatalog;
   liveDiscoveryFailed: boolean;
   allowBuiltInOnDiscoveryFailure: boolean;
   now: number;
+  /**
+   * The engine is not added and turned on, so its models were not asked for:
+   * the catalogue says so instead of claiming none exists.
+   */
+  notRead?: 'turned-off' | 'not-added';
 }): RuntimeCatalogStatus | undefined {
   // Claude and Codex expose a live catalog. A dated in-repo snapshot here
   // was still shown when that probe was empty or failed, which hid later
@@ -585,7 +591,12 @@ export function buildRuntimeCatalogStatus({
   return {
     source: 'none',
     fetchedAt: null,
-    reason: 'No runtime model catalog is available for this connection.',
+    reason:
+      notRead === 'turned-off'
+        ? 'Station lists this engine’s models once it is turned on.'
+        : notRead === 'not-added'
+          ? 'Station lists this engine’s models once it is added and turned on.'
+          : 'No runtime model catalog is available for this connection.',
     models: [],
     builtInModels: [],
   };

@@ -128,6 +128,12 @@ interface ConnectionInspectorDependencies {
     engineIdValue: EngineId,
   ): InspectedPublicConnection | undefined;
   now(): number;
+  /**
+   * Whether the person has added this engine. Absent, every engine counts as
+   * added. An engine that is not added, or is turned off, is detected from
+   * files and paths only and its program is never started.
+   */
+  engineAdded?(engineIdValue: EngineId): boolean;
   onInspectionFailure?(error: unknown): void;
   observeAdapter?<T>(
     adapter: ProviderAdapterShape,
@@ -256,7 +262,13 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             (config) =>
               (acpSettings.enabled ?? true) &&
               config.enabled !== false &&
-              stationOwnsEngineSignIn(config),
+              stationOwnsEngineSignIn(config) &&
+              // Only a connection the person added is run for its sign-in
+              // rows: a config saved after a failed first add, or listed by
+              // the catalogue alone, is detected, not started.
+              this.dependencies.publicConnection(engineId(config.id)) !==
+                undefined &&
+              this.dependencies.engineAdded?.(engineId(config.id)) !== false,
           )
         : [];
     const gatePartial = new Set<string>();
@@ -406,6 +418,15 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     // #4520: an engine the managed policy does not allow is never probed or
     // asked for its models: both can start the engine's program.
     const managedAllowed = engineAllowedByManagedPolicy(adapter.provider);
+    const settings = runtimeSettingsFor(appConfig, engineIdValue);
+    // #4520: an engine the managed policy does not allow reads as disabled
+    // to every client; its threads are kept and run nothing.
+    const enabled = (settings.enabled ?? true) && managedAllowed;
+    // Only an engine that is added and turned on may have its program started
+    // to be inspected. Any other is detected from files and paths alone, so
+    // listing engines never runs one the person has not asked Station to use.
+    const mayStart =
+      enabled && this.dependencies.engineAdded?.(engineIdValue) !== false;
     const prerequisites = hostDiscoveryDisabled
       ? [
           {
@@ -425,11 +446,8 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             () => {
               probePartial = true;
             },
+            !mayStart,
           );
-    const settings = runtimeSettingsFor(appConfig, engineIdValue);
-    // #4520: an engine the managed policy does not allow reads as disabled
-    // to every client; its threads are kept and run nothing.
-    const enabled = (settings.enabled ?? true) && managedAllowed;
     const readiness = resolveRuntimeAdapterReadiness({
       adapter,
       engineId: engineIdValue,
@@ -441,6 +459,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     const discoverModels =
       !hostDiscoveryDisabled &&
       managedAllowed &&
+      mayStart &&
       request.includeModelCatalog !== false;
     if (discoverModels) {
       try {
@@ -483,6 +502,18 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         allowBuiltInOnDiscoveryFailure:
           request.allowBuiltInOnDiscoveryFailure !== false,
         now: this.dependencies.now(),
+        // Added and turned off reads differently from not added at all.
+        ...(!mayStart &&
+        managedAllowed &&
+        !hostDiscoveryDisabled &&
+        request.includeModelCatalog !== false
+          ? {
+              notRead:
+                this.dependencies.engineAdded?.(engineIdValue) === false
+                  ? ('not-added' as const)
+                  : ('turned-off' as const),
+            }
+          : {}),
       }),
       // A plugin may register any clean engineId, including a built-in's, and
       // wins over the built-in with the same provider. Only a built-in
@@ -492,10 +523,14 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         : undefined,
     );
     // A skipped discovery is not a catalog resolution to count.
-    if (request.includeModelCatalog !== false)
+    if (request.includeModelCatalog !== false && mayStart)
       recordRuntimeCatalogStatus({ adapter, catalog: runtimeCatalog });
     let commands: AdapterCommands = [];
-    if (!hostDiscoveryDisabled && request.includeCommands !== false) {
+    if (
+      !hostDiscoveryDisabled &&
+      mayStart &&
+      request.includeCommands !== false
+    ) {
       try {
         commands = await raceWithSignal(
           this.observeAdapter(
@@ -567,13 +602,18 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     engineIdValue: EngineId,
     signal: AbortSignal | undefined,
     partial: () => void,
+    detectOnly: boolean,
   ): Promise<Prerequisite[]> {
     try {
       const probe = this.observeAdapter(
         adapter,
         'prerequisites',
         signal,
-        () => adapter.getPrerequisites?.({ signal }) ?? Promise.resolve([]),
+        () =>
+          adapter.getPrerequisites?.({
+            signal,
+            ...(detectOnly ? { detectOnly } : {}),
+          }) ?? Promise.resolve([]),
       );
       return getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
         adapter.metadata.abortSettlement === 'await'

@@ -186,7 +186,7 @@ describe('#2081 — the notification bell closes its own popover', () => {
     // always is for this control, so the helper satisfied the assertion
     // whatever the product did. Deleting `applyReturnFocus` from
     // `useMenuFocus` left it green while reddening four tests in
-    // `portalled-menu-focus.test.tsx` and `ProjectSidebarFooter.test.tsx`,
+    // `portalled-menu-focus.test.tsx` and `QuietSidebar.test.tsx`,
     // which is where that contract is actually pinned. A test that retires a
     // question it does not answer is worse than no test.
   });

@@ -95,18 +95,6 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({ activeConnection: null }),
 }));
 
-vi.mock('../../contexts/onboarding-setup-store', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../contexts/onboarding-setup-store')
-  >()),
-  useOnboardingSetupState: () => ({
-    visible: false,
-    isBlockingFullScreen: false,
-    content: null,
-    dismiss: vi.fn(),
-  }),
-}));
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitPaneStorageKey } from '../../components/split-pane-metrics';
@@ -259,7 +247,15 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       expect(shapeOf({ type: 'apps', tab: 'library' }, true)).toBe(
         'split-pane',
       );
-      expect(shapeOf({ type: 'connections-models' }, true)).toBe('split-pane');
+    });
+
+    test('the Providers overview is a page of its own at both widths; its editor is the split pane', () => {
+      // 2.11 made the list a flow page, so there is no rail to hold a place for.
+      expect(shapeOf({ type: 'connections-models' })).toBe('region');
+      expect(shapeOf({ type: 'connections-models' }, true)).toBe('region');
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
+        'split-pane',
+      );
     });
 
     test('the same routes on a desktop viewport keep both panes', () => {
@@ -288,7 +284,11 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('detail-sheet');
 
       persistCollapsed('connections-models');
-      expect(shapeOf({ type: 'connections-models' })).toBe('detail-sheet');
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
+        'detail-sheet',
+      );
+      // The overview has no pane to collapse.
+      expect(shapeOf({ type: 'connections-models' })).toBe('region');
 
       persistCollapsed('connections-agent-apps');
       expect(shapeOf({ type: 'connections-engines' })).toBe('detail-sheet');
@@ -296,7 +296,9 @@ describe('routePendingShape — read off the destination’s own frame', () => {
 
     test('one pane’s collapse says nothing about another’s', () => {
       persistCollapsed('agents');
-      expect(shapeOf({ type: 'connections-models' })).toBe('split-pane');
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
+        'split-pane',
+      );
       // Plugins persists nothing at all — it mounts its pane without an id,
       // so it always starts expanded.
       expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');

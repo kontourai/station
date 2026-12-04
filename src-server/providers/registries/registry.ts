@@ -1050,6 +1050,17 @@ export function getPluginRegistryProviders(): {
 
 export async function getAllPrerequisites(options?: {
   signal?: AbortSignal;
+  /**
+   * True for a provider that must be detected without being started (an
+   * engine that is not added and turned on): it is asked for `detectOnly`
+   * prerequisites.
+   */
+  detectOnly?: (provider: unknown) => boolean;
+  /**
+   * For a provider that runs several saved connections (ACP): whether one is
+   * added and turned on. Handed to every provider's `getPrerequisites`.
+   */
+  connectionMayStart?: (connectionId: string) => boolean;
 }): Promise<
   Array<
     import('@kontourai/station-contracts/tool').Prerequisite & {
@@ -1073,16 +1084,28 @@ export async function getAllPrerequisites(options?: {
   }> = [];
   const collect = async (entry: {
     provider?: {
-      getPrerequisites?: () => Promise<
-        import('@kontourai/station-contracts/tool').Prerequisite[]
-      >;
+      getPrerequisites?: (options?: {
+        detectOnly?: boolean;
+        mayStartConnection?: (connectionId: string) => boolean;
+      }) => Promise<import('@kontourai/station-contracts/tool').Prerequisite[]>;
     };
     source: string;
   }): Promise<SourcedPrerequisite[]> => {
     if (typeof entry.provider?.getPrerequisites !== 'function') return [];
     try {
       const items = await raceWithSignal(
-        entry.provider.getPrerequisites(),
+        entry.provider.getPrerequisites(
+          options?.detectOnly?.(entry.provider) || options?.connectionMayStart
+            ? {
+                ...(options.detectOnly?.(entry.provider)
+                  ? { detectOnly: true }
+                  : {}),
+                ...(options.connectionMayStart
+                  ? { mayStartConnection: options.connectionMayStart }
+                  : {}),
+              }
+            : undefined,
+        ),
         options?.signal,
       );
       return items.map((prerequisite) => ({

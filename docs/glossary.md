@@ -64,7 +64,7 @@ permanent category:
 
 - **Engine** — what executes an agent: **Claude Code**, **Codex**, a custom CLI engine
   (**OpenCode**, **Kiro**, …), or **Station's engine** (VoltAgent/Strands driving a
-  Model connection). Station's engine keeps its name — it is one engine among peers,
+  provider). Station's engine keeps its name — it is one engine among peers,
   not a privileged type.
 - **Agent framework is not a product concept** — VoltAgent or Strands is an
   implementation detail underneath Station's engine. It is persisted for
@@ -95,15 +95,17 @@ keeps `/connections/computers` until the Station page replaces it. "Connection"
 stays the word for a configured model service, engine or tool server.
 
 Within Customize, **Providers** and **Engines** cover model and agent setup.
-**The item owns the noun** (#592): the Providers item still lists **Model connections**
-(list title, add flow, delete confirm — all say "model connection"); the
-Engines item's objects are **Engines**. **Providers** is the item's name, as
-the first-release design records; the objects inside it become providers with
-the Providers slices (2.11 to 2.15), and until then "provider" is not an
-object name inside the item. It also survives as the brand/service word inside
-descriptive copy ("Pick the name you recognize…") and as the internal kind
-vocabulary below. People still choose the thing they recognize first and a
-model second; the items, not an umbrella noun, do the classifying.
+**The item owns the noun** (#592): the Providers item lists **Providers**
+(list title, add flow, delete confirm — all say "provider"); the Engines item's
+objects are **Engines**. A provider is one of two kinds, and the list groups
+them: a **subscription** is a sign-in an engine owns (Claude Code, Codex and
+Muse Code), where Station only reads what is left on each account, one bar per
+account and never a total; a **key or local model** is something Station keeps,
+one key or one address each, with a **Proxy** or **Local** tag where it is one.
+"Model connection" is retired as a user-facing word (it stays in the code as
+`kind: 'model'`, where it is the internal kind below). People still choose the
+thing they recognize first and a model second; the items, not an umbrella noun,
+do the classifying.
 
 The internal connection model retains two kinds where execution needs the
 distinction:
@@ -118,12 +120,13 @@ distinction:
 
 > **The kind vocabulary is internal.** Ollama and Bedrock are model providers
 > (`kind: 'model'`); Claude Code and Codex are agent providers
-> (`kind: 'agent'`). The interface calls the first pair **Model connections**
+> (`kind: 'agent'`). The interface calls the first pair **Providers**
 > and the second pair **Engines**, and reveals setup differences only when
-> they matter.
+> they matter. A sign-in through an engine is also a Provider (a subscription),
+> though the connection behind it is the engine's.
 
 Both engine families can offer model selection. Station's engine selects from
-a Model connection; an external engine can expose its own model and
+a provider; an external engine can expose its own model and
 effort/thinking options. An engine that reports no catalog may use its own
 default. The distinction is which engine owns the loop, not whether its UI has
 a model picker. The [engine capability matrix](../packages/contracts/src/engine-capability-matrix.ts)
@@ -267,7 +270,7 @@ credentials. The consent dialog explains the applicable loading mode.
   credential-recovery profile; never shorten one of those to an unqualified
   “profile” in user-facing Station copy.
 - **"Connection(s)" never names this record in user-facing copy either.**
-  That word is taken by the provider hub (Model and engine connections,
+  That word is taken by the provider hub (provider and engine connections,
   above). The plain-English *connectivity* sense stays legitimate where it
   means reachability, not the record: "checking the connection to this
   Station" is fine; "Edit connection" for the saved entry is not.
@@ -490,9 +493,11 @@ release delivery.
 |---|---|
 | agent run by Station's engine | **"Station" engine chip** + agent name |
 | agent run by an external engine (incl. ACP) | **engine chip** naming the engine ("Claude Code", "Codex", "OpenCode · GLM-4.7") |
-| A configured LLM endpoint | **Model connection** (Customize › Providers) |
+| A configured LLM endpoint, key or local model | **Provider** (Customize › Providers, group **Keys and local models**) |
+| An engine sign-in Station reads the allowance of | **Provider** (Customize › Providers, group **Subscriptions**), one bar per account |
 | A configured agent CLI or custom engine | **Engine** (Customize › Engines) |
 | The page that lists the agents, what they run on and what they can reach | **Customize** (`/customize`), six items in three groups: **Your agents**, **What they run on**, **What they can reach** |
+| A Customize item kept in the sidebar for one person | **Pinned** item (verbs: **Pin** on its Customize card; **Unpin from sidebar**, **Move up**, **Move down** on its row) |
 | A selectable inference option within a connection | **Model** |
 | This device's saved binding to one Station | **Station** (verbs: Add / Edit / **Forget**) |
 | A project's named view | **Layout** |
@@ -550,9 +555,10 @@ can receive the current marker. The production migration registry is empty.
 See the [schema tests](../packages/shared/src/__tests__/station-home-schema.test.ts)
 and [reset command](reference/cli.md#home-reset) for the separate outcomes.
 
-- **User-facing labels:** the Customize item owns the noun (#592) — **Model
-  connection** in Providers, **Engine** in Engines, **Model** for
-  the option selected within a connection. Station/external and model/agent
+- **User-facing labels:** the Customize item owns the noun (#592) —
+  **Provider** in Providers (it replaces **Model connection**, retired by the
+  first-release design; the `noun-consistency-gate` enforces it), **Engine** in
+  Engines, **Model** for the option selected within a provider. Station/external and model/agent
   distinctions remain execution properties.
 - **Guidance → Skills (#2144):** the page a reader reaches at `/guidance` is
   labelled **Skills** — in Customize, in the command palette, and

@@ -221,13 +221,19 @@ export function ChildWorkRow({
         type="button"
         className="child-work-row__main"
         aria-expanded={!openable && expandable ? expanded : undefined}
-        aria-label={openable ? `Open ${row.title}` : undefined}
         title={unavailableHint('view this work')}
         disabled={!openable && !expandable}
         onClick={() =>
           openable ? open() : expandable && setExpanded((current) => !current)
         }
       >
+        {/* The name is what the row shows, led by its verb: a name that stops
+            at the title leaves out words on screen (Label in Name). */}
+        {openable && (
+          <>
+            <span className="sr-only">Open</span>{' '}
+          </>
+        )}
         <span className="child-work-row__glyph">
           {/* A shell command is not an agent: it borrows no engine's mark. */}
           {isAgent ? (

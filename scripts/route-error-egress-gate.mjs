@@ -44,6 +44,17 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   // `EngineCredentialRefusedError`: two fixed sentences, never the key.
   'src-server/routes/connections/acp-sign-in.ts :: function failure :: error.message :: 1',
   'src-server/routes/connections/acp-sign-in.ts :: function failure :: error.message :: 2',
+  // The default-account and saved-profile sign-in start. `error` is narrowed
+  // by `instanceof LoginRefusedError`, whose every construction site is in
+  // `browser-code-login.ts` and passes a sentence authored there as a string
+  // literal ("This account is already signed in.", "Sign-in access changed.",
+  // "Paste the code shown by Claude.", …); none interpolates a caught error,
+  // a path, a child process's output or the request. Any other caught error
+  // answers the fixed sentence beside it.
+  //
+  // What would make this unsafe: constructing `LoginRefusedError` from a
+  // caught error's message, a child process's output or request content.
+  'src-server/routes/connections/app-home.ts :: route POST /agent/:id/account-login :: error.message :: 1',
   // Remote task engine refusals (docs/decisions/remote-task-engines.md).
   // `error` is narrowed by `instanceof RemoteTaskError`; a disabled preview
   // answers the shared preview refusal and anything else a fixed sentence.

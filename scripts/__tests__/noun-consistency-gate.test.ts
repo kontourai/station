@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVE_RETIRED_USER_TERMS,
   BANNED_WORD_PATTERN,
+  listShellDestinationFiles,
   maskExpressions,
   RETIRED_NOUN_PATTERN,
   RETIRED_PRODUCT_NOUN_PATTERN,
@@ -10,6 +12,7 @@ import {
   SCAN_ROOTS,
   scanCopySourceContent,
   scanFileContent,
+  scanShellDestinationNames,
   stripComments,
 } from '../noun-consistency-gate.mjs';
 
@@ -431,6 +434,78 @@ describe('noun-consistency-gate', () => {
     });
   });
 
+  // Registry, Plugins and Connections are not destinations any more: the quiet
+  // sidebar and the Customize page are the only shell. The phrase rules catch
+  // copy that sends a reader there; this catches the shell naming something
+  // with the bare word.
+  describe('retired destination names in the shell', () => {
+    it('flags a destination, row, tab or button named by a retired word', () => {
+      for (const source of [
+        "const D = { id: 'x', label: () => 'Plugins' };",
+        'const D = { title: "Registry" };',
+        "const D = { name: 'Connections' };",
+        'export const V = () => <button aria-label="Connections" />;',
+        "export const V = () => <Row accessibleLabel={'Plugins'} />;",
+        'export const V = () => <span className="x">Registry</span>;',
+        'export const V = () => <span>\n  Plugins\n</span>;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toHaveLength(1);
+    });
+
+    it('leaves the replacement words, ids, routes, other sentences and comments alone', () => {
+      for (const source of [
+        "const D = { id: 'registry', route: '/registry', label: () => 'Apps' };",
+        "const D = { label: () => 'Customize' };",
+        'export const V = () => <span>Reload plugins</span>;',
+        'export const V = () => <span>Plugins are packages</span>;',
+        'export const V = () => <span>Connections to this Station</span>;',
+        "// label: () => 'Plugins'\nconst x = 1;",
+        '/* <span>Registry</span> */\nconst x = 1;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toEqual([]);
+    });
+
+    it('is run by the gate over the shell files it is given', () => {
+      const result = runGate({
+        files: [],
+        shellFiles: ['Shell.tsx'],
+        readFile: () => "const D = { label: () => 'Plugins' };",
+        allowlist: [],
+      });
+      expect(result.unallowlisted).toHaveLength(1);
+      expect(result.unallowlisted[0]?.file).toBe('Shell.tsx');
+    });
+
+    it('passes over the real shell: the destination registry, the sidebar and the Customize page', () => {
+      const files = listShellDestinationFiles();
+      expect(files).toEqual(
+        expect.arrayContaining([
+          'src-ui/src/app-shell/destination-registry.ts',
+          'src-ui/src/app-shell/CustomizeShell.tsx',
+          'src-ui/src/components/project-sidebar/ProjectSidebar.tsx',
+          'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+          'src-ui/src/views/customize/CustomizeLanding.tsx',
+        ]),
+      );
+      const findings = files.flatMap((file) =>
+        scanShellDestinationNames(file, readFileSync(file, 'utf8')),
+      );
+      expect(findings).toEqual([]);
+    });
+  });
+
   describe('runGate', () => {
     it('reports un-allowlisted findings and accepts exact-matched allowlist entries', () => {
       const files = ['Example.tsx'];
@@ -481,6 +556,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Use the built-in assistant',
       'default assistant': 'Set the default assistant',
       'credential entry': 'Remove this credential entry',
+      'Take the tour': 'Take the tour',
+      'Set up Station': 'Set up Station',
+      'Choose your AI': '1 · Choose your AI',
       'model connection': 'Add model connection',
       'Connect through': 'Connect through',
       'Pair a device': 'Pair a device',
@@ -517,6 +595,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Built-in Assistants',
       'default assistant': 'two default assistants',
       'credential entry': 'Credential entries',
+      'Take the tour': 'then take the tour again',
+      'Set up Station': 'Set up Station now',
+      'Choose your AI': '2 · choose your ai',
       'model connection': 'Open model connections',
       'Connect through': 'connect through a proxy',
       'Pair a device': 'choose Pair phone',
@@ -547,6 +628,10 @@ describe('noun-consistency-gate', () => {
     };
     /** Retired by a slice that removed every use, so enforced now. */
     const ACTIVE = [
+      'Take the tour',
+      'Set up Station',
+      'Choose your AI',
+      'model connection',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',

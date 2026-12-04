@@ -351,7 +351,7 @@ beforeEach(() => {
 const FIXTURE_CREDENTIAL = ['fixture', 'invalid', 'marker', '000'].join('-');
 const REPLACEMENT_CREDENTIAL = ['fixture', 'other', 'marker'].join('-');
 
-describe('ConnectionService — model connection check evidence (RT-06)', () => {
+describe('ConnectionService — provider check evidence (RT-06)', () => {
   function refusingProviderService(config: Record<string, unknown>) {
     const connection = {
       id: 'anthropic-1',
@@ -939,6 +939,251 @@ describe('ConnectionService', () => {
     });
   });
 
+  test('reading credential recovery does not inspect the engine, on or off', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({ models: [] }));
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+    };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+    for (const enabled of [true, false]) {
+      await serviceWith(enabled).getCredentialRecovery('codex');
+    }
+    // The route that asks has already resolved the connection; this read adds
+    // no second inspection (no check, no catalogue) of a turned-on engine.
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(listModelCatalog).not.toHaveBeenCalled();
+  });
+
+  test('saving a connection turned off starts its engine for nothing, before or after the save', async () => {
+    const prerequisiteCalls: Array<Record<string, unknown> | undefined> = [];
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites: vi.fn(async (options?: Record<string, unknown>) => {
+        prerequisiteCalls.push(options);
+        return [];
+      }),
+      listModelCatalog,
+      getCommands,
+    };
+    let config: any = { agentConnections: { codex: { enabled: true } } };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () => [adapter] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () => config,
+      vi.fn(async (updates: any) => (config = { ...config, ...updates })),
+      undefined,
+      undefined,
+      [],
+      undefined,
+      { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+    );
+
+    const saved = await service.saveConnection({
+      id: 'codex',
+      kind: 'agent',
+      type: 'codex',
+      name: 'Codex',
+      enabled: false,
+      capabilities: ['agent-runtime'],
+      config: {},
+    } as any);
+
+    expect(saved.enabled).toBe(false);
+    // The engine was on when the save began: reading its row as it was would
+    // have run it. Every read, before and after, only detected it.
+    expect(prerequisiteCalls.length).toBeGreaterThan(0);
+    expect(
+      prerequisiteCalls.every((options) => options?.detectOnly === true),
+    ).toBe(true);
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+  });
+
+  test('does not ask a turned-off engine for its quota, which would start its program', async () => {
+    const readQuotaSnapshot = vi.fn(async (_input: unknown) => ({
+      kind: 'unavailable' as const,
+      reason: 'timeout' as const,
+    }));
+    const getPrerequisites = vi.fn(async () => []);
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () =>
+          [
+            {
+              provider: 'codex' as const,
+              metadata: {
+                displayName: 'Codex',
+                description: 'runtime',
+                capabilities: ['agent-runtime'] as const,
+                builtin: true,
+                engineId: 'codex',
+              },
+              getPrerequisites,
+              readQuotaSnapshot,
+            },
+          ] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+
+    await expect(
+      serviceWith(false).readQuotaSnapshot('codex'),
+    ).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'not-reported',
+      detail: 'This engine is turned off, so Station did not ask it.',
+    });
+    expect(readQuotaSnapshot).not.toHaveBeenCalled();
+
+    await expect(serviceWith(true).readQuotaSnapshot('codex')).resolves.toEqual(
+      { kind: 'unavailable', reason: 'timeout' },
+    );
+    expect(readQuotaSnapshot).toHaveBeenCalledOnce();
+  });
+
+  test('the engine catalogue detects an engine the registry does not hold without starting it', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+      getCommands,
+    };
+    const catalogueFor = async (added: boolean) => {
+      const registry: AgentRegistry = {
+        version: 2,
+        revision: 0,
+        engineConnections: added ? [{ id: engineConnectionId('codex') }] : [],
+        defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+      };
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: {} }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+      return service.listRuntimeConnectionCatalog();
+    };
+
+    // Not added: found, never started, and no models asked of it.
+    const [notAdded] = await catalogueFor(false);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+    expect(notAdded?.runtimeCatalog?.source).toBe('none');
+
+    // Added and on: the full check and its catalogue, as before.
+    getPrerequisites.mockClear();
+    const [added] = await catalogueFor(true);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.not.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).toHaveBeenCalledOnce();
+    expect(added?.runtimeCatalog?.source).toBe('live');
+  });
+
   test('resolves engine identities per Adapter without a live inspection (#3355)', async () => {
     const getPrerequisites = vi.fn(async () => []);
     // A plugin Adapter whose metadata accessor throws: it loses only its own
@@ -1308,7 +1553,7 @@ describe('ConnectionService', () => {
     }
   });
 
-  test('derives the public Station engine readiness from model connections', async () => {
+  test('derives the public Station engine readiness from providers', async () => {
     const stationAdapter = {
       provider: 'station-agent',
       metadata: {
@@ -1747,7 +1992,54 @@ describe('ConnectionService', () => {
     });
   });
 
-  test('saves and deletes model connections through ProviderService', async () => {
+  test('an authentication failure through a saved proxy sends the person to Providers, not Models', async () => {
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () =>
+        [
+          {
+            provider: 'codex',
+            metadata: {
+              displayName: 'Codex Runtime',
+              description: 'Codex app-server runtime.',
+              capabilities: ['agent-runtime'],
+              runtimeId: 'codex',
+              builtin: true,
+              executionClass: 'connected',
+            },
+            getPrerequisites: vi.fn().mockResolvedValue([]),
+          },
+        ] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () =>
+        ({
+          defaultModel: 'gpt-5.5',
+          agentConnections: {
+            codex: { config: { proxyConnectionId: 'home-proxy' } },
+          },
+        }) as any,
+      vi.fn(async (updates: any) => updates),
+      {
+        getFailure: vi.fn(() => ({
+          observedAt: '2026-07-13T12:00:00.000Z',
+          expiresAt: '2026-07-13T12:01:00.000Z',
+        })),
+      },
+    );
+
+    const [connection] = await service.listRuntimeConnections();
+    expect(connection.config.readinessReason).toBe(
+      'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.',
+    );
+  });
+
+  test('saves and deletes providers through ProviderService', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {
@@ -1952,7 +2244,7 @@ describe('ConnectionService', () => {
     expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
   });
 
-  test('lists model connection catalogs when the provider can enumerate models', async () => {
+  test('lists provider catalogs when the provider can enumerate models', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {

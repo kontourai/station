@@ -209,7 +209,7 @@ describe('station policy check', () => {
       "Not covered: A mode a person picks for a conversation, an Agent's own approval default and a person's per-engine default still apply. The hard approval bound is `limits.maxApprovalMode` (#4518).",
     );
     expect(notCovered('region')).toBe(
-      "Not covered: An Agent's own region, then a model connection's region, still apply before this one.",
+      "Not covered: An Agent's own region, then a provider's region, still apply before this one.",
     );
     expect(notCovered('defaultMaxTurns')).toContain('maxSteps');
     expect(notCovered('approvalGuardian')).toBeUndefined();

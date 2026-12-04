@@ -9,7 +9,6 @@ import { buildLongSessionTurns } from './fixtures/long-session';
 import { contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
   seedActiveChats,
@@ -262,7 +261,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.goto(
       `/?dock=open&maximize=true&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
     );
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('heading', { name: 'Child review' }),
     ).toBeVisible();
@@ -382,7 +380,6 @@ for (const viewport of [
       );
       const childUrl = `/?dock=open&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`;
       await page.goto(childUrl);
-      await dismissSetupLauncher(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const log = page.getByRole('log', { name: 'Conversation transcript' });
       const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
@@ -518,14 +515,12 @@ test('tool success has readable contrast in active, parent and child chat cards'
     return ratio;
   };
   await page.goto(`/?dock=open&chat=${parent}`);
-  await dismissSetupLauncher(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const activeContrast = await successContrast();
 
   await page.goto(
     `/?dock=open&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
   );
-  await dismissSetupLauncher(page);
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(trail).toContainText('Review files');
   const childContrast = await successContrast({ batched: true });
@@ -552,7 +547,6 @@ test('a child an earlier session of the working conversation reported opens over
   await page.goto(
     `/?dock=open&chat=${parent}&surface=chat&session=${earlier}&child=child-review&childTitle=Review+files`,
   );
-  await dismissSetupLauncher(page);
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(
     page

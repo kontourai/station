@@ -1,5 +1,10 @@
 import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
-import { EXECUTION_ENGINE_CHANGED_CODE } from '@kontourai/station-contracts/execution-target';
+import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
+  EXECUTION_ENGINE_CHANGED_CODE,
+  type ExpectedCredentialSelection,
+  type ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -447,6 +452,9 @@ export function useSendMessage(
           executionAgentId?: string;
           executionOnCurrentStation?: boolean;
           expectedDefinitionFingerprint?: string;
+          /** What the replayed first send was shown, from its outbox row. */
+          expectedEngine?: ResolvedExecutionEngine;
+          expectedCredential?: ExpectedCredentialSelection;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -1053,6 +1061,35 @@ export function useSendMessage(
         conversationId ??
         sessionId;
 
+      // What this chat's first send was shown, stated only for a chat's first
+      // send: a conversation already bound to an engine continues there. A
+      // replay states what its own row recorded, unchanged, never what the
+      // snapshot shows now: the row is the first send's own record, and the
+      // server refuses it if the engine or account has moved on since.
+      const isFirstSend =
+        currentState?.conversationId === undefined &&
+        conversationId === undefined &&
+        !options?.dispatch;
+      const firstSendEngine = options?.dispatch
+        ? options.executionSnapshot?.expectedEngine
+        : isFirstSend
+          ? observedEngine(
+              queryClient.getQueryData<ObservedAgentCatalog>(
+                connection
+                  ? ['agents', apiBase, connection.requestScope.authorityKey]
+                  : ['agents'],
+              ),
+              (options?.executionSnapshot
+                ? options.executionSnapshot.executionAgentId
+                : currentState?.executionAgentId) ?? agentSlug,
+            )
+          : undefined;
+      const firstSendCredential = options?.dispatch
+        ? options.executionSnapshot?.expectedCredential
+        : isFirstSend
+          ? currentState?.expectedCredential
+          : undefined;
+
       const abortController = new AbortController();
       // Set once the request is about to go out. A failure before that
       // reached nothing, whatever it was.
@@ -1109,6 +1146,10 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
+            ...(firstSendCredential
+              ? { expectedCredential: firstSendCredential }
+              : {}),
             conversationId: sentConversationId,
             projectSlug: currentState?.projectSlug,
             content,
@@ -1288,29 +1329,12 @@ export function useSendMessage(
           expectedDefinitionFingerprint: options?.executionSnapshot
             ? options.executionSnapshot.expectedDefinitionFingerprint
             : currentState?.expectedDefinitionFingerprint,
-          // What the composer's snapshot showed this Agent running on, stated
-          // only for a chat's first send: a conversation already bound to an
-          // engine continues there, and a replayed (offline/queued) send may be
-          // arbitrarily older than the snapshot it would be judged against.
-          expectedEngine:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? observedEngine(
-                  queryClient.getQueryData<ObservedAgentCatalog>(
-                    connection
-                      ? [
-                          'agents',
-                          apiBase,
-                          connection.requestScope.authorityKey,
-                        ]
-                      : ['agents'],
-                  ),
-                  (options?.executionSnapshot
-                    ? options.executionSnapshot.executionAgentId
-                    : currentState?.executionAgentId) ?? agentSlug,
-                )
-              : undefined,
+          // What the composer's snapshot showed this Agent running on, and what
+          // the person signed in to: stated for a chat's first send (above), and
+          // for its replay exactly as its outbox row recorded them. The server
+          // refuses a send whose engine or account is not this one.
+          expectedEngine: firstSendEngine,
+          expectedCredential: firstSendCredential,
           projectSlug: options?.executionSnapshot
             ? options.executionSnapshot.projectSlug
             : currentState?.projectSlug,
@@ -1853,6 +1877,12 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(firstSendEngine
+                    ? { expectedEngine: firstSendEngine }
+                    : {}),
+                  ...(firstSendCredential
+                    ? { expectedCredential: firstSendCredential }
+                    : {}),
                   conversationId: sentConversationId,
                   projectSlug: currentState?.projectSlug,
                   content,
@@ -2164,6 +2194,9 @@ export function useSendMessage(
                   // The chips changed under the user; a blind resend would run
                   // on the new engine without them having looked.
                   err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                  // The account is not the one signed in to: a blind resend
+                  // would run on whichever it is now.
+                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE
@@ -2237,7 +2270,8 @@ export function useSendMessage(
         // actually resolved to.
         if (
           err.code === MODEL_NOT_ADVERTISED_CODE ||
-          err.code === EXECUTION_ENGINE_CHANGED_CODE
+          err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+          err.code === EXECUTION_CREDENTIAL_CHANGED_CODE
         ) {
           invalidate(['agents']);
           invalidate(['acp-connections']);

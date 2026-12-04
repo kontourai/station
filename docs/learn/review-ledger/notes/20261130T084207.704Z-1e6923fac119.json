@@ -1,0 +1,7 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The Usage sharing presentation paragraph now says the host runs a choice under one lock and a journal that records both stores, and that feedback and plugin telemetry are not held by it; the page's own claims do not depend on that.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

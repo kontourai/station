@@ -106,10 +106,10 @@ describe('primary page-action label grammar (station#4463 slice 5)', () => {
     );
   });
 
-  test('Providers: "Add model connection"', () => {
+  test('Providers: "Add provider"', () => {
     expect(
       extractProvidersAddLabel('src-ui/src/views/CustomizeSectionFrame.tsx'),
-    ).toBe('Add model connection');
+    ).toBe('Add provider');
   });
 
   test('all five read as "Verb noun" (capitalized first word, lowercase rest)', () => {

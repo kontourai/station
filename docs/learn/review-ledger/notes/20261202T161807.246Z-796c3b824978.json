@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked against the screenshots.spec comment and first-run-live locator renames; the guide's testing routes, gates and bucket rules are unaffected.","inputs":["docs/guides/testing.md","tests/first-run-live.spec.ts","tests/screenshots.spec.ts"]}
+  ]
+}

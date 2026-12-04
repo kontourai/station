@@ -1,23 +1,45 @@
+import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
 import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { openExternalLink } from '../../platform/openExternalLink';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
+import { DisclosureToggle } from '../DisclosureToggle';
+import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
+import { describeInstallFailure } from './engine-install-failure';
+import '../engine-sign-in/EngineSignInPanel.css';
+import './EngineInstallTerminal.css';
 
 export function EngineInstallTerminal({
   id,
   onFinished,
   installNeeded = true,
+  installedButFailing = false,
+  engineOn = true,
   onRunningChange,
 }: {
   id: string;
   onFinished: () => void;
   installNeeded?: boolean;
+  /**
+   * False for an engine that is turned off: what the installer printed stays
+   * readable and a running install can be stopped, but no install starts.
+   */
+  engineOn?: boolean;
+  /**
+   * The installer finished, and Station finds the program but it will not
+   * start when checked: say that, not "installed".
+   */
+  installedButFailing?: boolean;
   onRunningChange?: (running: boolean) => void;
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -28,6 +50,8 @@ export function EngineInstallTerminal({
       scope={scope}
       onFinished={onFinished}
       installNeeded={installNeeded}
+      installedButFailing={installedButFailing}
+      engineOn={engineOn}
       onRunningChange={onRunningChange}
     />
   ) : null;
@@ -37,16 +61,21 @@ function ScopedInstaller({
   scope,
   onFinished,
   installNeeded,
+  installedButFailing,
+  engineOn,
   onRunningChange,
 }: {
   id: string;
   installNeeded: boolean;
+  installedButFailing: boolean;
+  engineOn: boolean;
   onRunningChange?: (running: boolean) => void;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onFinished: () => void;
 }) {
-  const { query, start, stop, offered } = useEngineInstallTerminal(id, scope);
+  const { query, start, stop } = useEngineInstallTerminal(id, scope);
   const { navigate } = useNavigationActions();
+  const hostName = hostLabel(useDevicePresentation());
   const request = useRef<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     command: string;
@@ -102,8 +131,8 @@ function ScopedInstaller({
       return 'pending';
     },
   });
-  if ((!offered && !terminal) || (!installNeeded && !running)) return null;
-  if (query.isPending) return <SkeletonBlock />;
+  // An engine that is already installed shows nothing while it loads.
+  if (query.isPending) return installNeeded ? <SkeletonBlock /> : null;
   if (query.isError)
     return (
       <ErrorState
@@ -111,7 +140,30 @@ function ScopedInstaller({
         action={<Button onClick={() => void query.refetch()}>Retry</Button>}
       />
     );
+  // No data: the setup is not this viewer's (the host answered operator-only,
+  // or has no installer for this engine), so there is nothing to show.
   if (!view) return null;
+  // An installed engine keeps only what its last installer printed.
+  if (!installNeeded && !running && !terminal) return null;
+  // The installer's own end, said in words. A host that does not classify
+  // what the installer printed sends nothing here, and the old line stands.
+  const failure =
+    !running && terminal?.exitCode !== 0 ? view.failure : undefined;
+  const explained = Boolean(failure) && view.allowed;
+  const chooseAnother = () => navigate('/customize/engines');
+  const review = () => {
+    if (
+      !request.current ||
+      (terminal &&
+        terminal.operationId === request.current &&
+        (terminal.status === 'exited' || terminal.status === 'failed'))
+    )
+      request.current = randomCorrelationId();
+    setConfirmation({
+      command: view.command,
+      operationId: request.current,
+    });
+  };
 
   return (
     <div className="editor-field">
@@ -127,7 +179,24 @@ function ScopedInstaller({
           setConfirmation(null);
         }}
       />
-      {!view.allowed && !terminal ? (
+      {!installNeeded && !running && terminal ? (
+        <>
+          {installedButFailing && terminal.exitCode === 0 ? (
+            <InstalledButFailing
+              engineName={view.name}
+              hostName={hostName}
+              docsUrl={view.docsUrl}
+              onCheckAgain={onFinished}
+            />
+          ) : null}
+          <InstallerOutput
+            terminal={terminal}
+            output={view.output}
+            exitCode={terminal.exitCode}
+            collapsed
+          />
+        </>
+      ) : !view.allowed && !terminal ? (
         <p className="editor-help">
           Allow this device to run and view terminals to install here.
           <Button
@@ -140,7 +209,9 @@ function ScopedInstaller({
       ) : (
         <>
           <p className="editor-help">
-            Review and run this installer on the Station computer.
+            {engineOn || running
+              ? 'Review and run this installer on the Station computer.'
+              : 'Turn this engine on to install it on the Station computer.'}
           </p>
           {running && view.canStop ? (
             <Button
@@ -155,24 +226,8 @@ function ScopedInstaller({
             >
               Stop installation
             </Button>
-          ) : view.allowed && !running ? (
-            <Button
-              pending={start.isPending}
-              onClick={() => {
-                if (
-                  !request.current ||
-                  (terminal &&
-                    terminal.operationId === request.current &&
-                    (terminal.status === 'exited' ||
-                      terminal.status === 'failed'))
-                )
-                  request.current = randomCorrelationId();
-                setConfirmation({
-                  command: view.command,
-                  operationId: request.current,
-                });
-              }}
-            >
+          ) : view.allowed && !running && !explained && engineOn ? (
+            <Button pending={start.isPending} onClick={review}>
               {terminal
                 ? 'Retry installation'
                 : `Install ${view.name} on Station`}
@@ -180,26 +235,32 @@ function ScopedInstaller({
           ) : null}
           {terminal ? (
             <>
-              <p role="status">
-                {running
-                  ? 'Installing…'
-                  : terminal.exitCode === 0
-                    ? 'Installer finished.'
-                    : 'Installation ended. Review the terminal before retrying.'}
-              </p>
-              <div className="engine-sign-in__terminal">
-                <TerminalPanel
-                  projectSlug={terminal.projectSlug}
-                  target={{
-                    projectId: terminal.projectId,
-                    bindingKey: terminal.bindingKey,
-                  }}
-                  terminalId={terminal.terminalId}
-                  workingDir="~"
-                  attachOnly
-                  isActive
+              {failure ? (
+                <InstallFailureNotice
+                  failure={failure}
+                  engineName={view.name}
+                  hostName={hostName}
+                  docsUrl={view.docsUrl}
+                  actions={
+                    view.allowed && engineOn
+                      ? { pending: start.isPending, review, chooseAnother }
+                      : undefined
+                  }
                 />
-              </div>
+              ) : (
+                <p role="status">
+                  {running
+                    ? 'Installing…'
+                    : terminal.exitCode === 0
+                      ? 'Installer finished.'
+                      : 'Installation ended. Review the terminal before retrying.'}
+                </p>
+              )}
+              <InstallerOutput
+                terminal={terminal}
+                output={view.output}
+                exitCode={failure ? terminal.exitCode : null}
+              />
             </>
           ) : null}
         </>
@@ -214,6 +275,237 @@ function ScopedInstaller({
             ) : undefined
           }
         />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The cause and the ways forward when an installer ended badly, with a line
+ * introducing the terminal that holds what it printed.
+ */
+function InstallFailureNotice({
+  failure,
+  engineName,
+  hostName,
+  docsUrl,
+  actions,
+}: {
+  failure: EngineInstallFailure;
+  engineName: string;
+  hostName: string;
+  /** The vendor's install guide, when the host sent one. */
+  docsUrl?: string | undefined;
+  /** Absent when this device may watch the installer but not run it again. */
+  actions?: { pending: boolean; review: () => void; chooseAnother: () => void };
+}) {
+  const words = describeInstallFailure({ failure, engineName, hostName });
+  const nodeDownload = words.nodeDownload;
+  // A failure only the person can fix points at the vendor's guide first.
+  const guide = words.installGuide && docsUrl ? docsUrl : undefined;
+  return (
+    <div className="engine-install-failure">
+      <PageCallout
+        calloutId="engine-install-failure"
+        tone="error"
+        role="alert"
+        icon={<WarningGlyph />}
+        ariaLabel="Installer failure"
+        title={words.title}
+      >
+        {words.body}
+      </PageCallout>
+      {actions ? (
+        guide ? (
+          <ActionRow
+            overflowLabel="More install options"
+            primary={
+              <Button
+                variant="primary"
+                onClick={() => void openExternalLink(guide)}
+              >
+                Install guide
+              </Button>
+            }
+            secondary={
+              <Button onClick={actions.chooseAnother}>
+                Choose another engine
+              </Button>
+            }
+            overflow={[
+              { key: 'again', label: 'Try again', onSelect: actions.review },
+            ]}
+          />
+        ) : (
+          <ActionRow
+            overflowLabel="More install options"
+            primary={
+              <Button
+                variant="primary"
+                pending={actions.pending}
+                onClick={actions.review}
+              >
+                Try again
+              </Button>
+            }
+            secondary={
+              nodeDownload ? (
+                <Button onClick={() => void openExternalLink(nodeDownload)}>
+                  Get Node.js
+                </Button>
+              ) : (
+                <Button onClick={actions.chooseAnother}>
+                  Choose another engine
+                </Button>
+              )
+            }
+            overflow={
+              nodeDownload
+                ? [
+                    {
+                      key: 'another',
+                      label: 'Choose another engine',
+                      onSelect: actions.chooseAnother,
+                    },
+                  ]
+                : []
+            }
+          />
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/** The computer an installer ran on, by its own name; never the viewer's device. */
+function hostLabel(presentation: ReturnType<typeof useDevicePresentation>) {
+  return presentation?.hostName || 'the Station computer';
+}
+
+/**
+ * The installer finished, but when Station checked the program it did not
+ * start: said as that, with the two things a person can do.
+ */
+function InstalledButFailing({
+  engineName,
+  hostName,
+  docsUrl,
+  onCheckAgain,
+}: {
+  engineName: string;
+  hostName: string;
+  docsUrl: string | undefined;
+  onCheckAgain: () => void;
+}) {
+  return (
+    <div className="engine-install-failure">
+      <PageCallout
+        calloutId="engine-install-not-starting"
+        tone="warning"
+        role="status"
+        icon={<WarningGlyph />}
+        ariaLabel="Installed but not starting"
+        title={`Station found ${engineName} on ${hostName}, but it didn’t start when Station checked it.`}
+      >
+        Check again, or reinstall it from its install guide.
+      </PageCallout>
+      <ActionRow
+        overflowLabel="More install options"
+        primary={
+          <Button variant="primary" onClick={onCheckAgain}>
+            Check again
+          </Button>
+        }
+        secondary={
+          docsUrl ? (
+            <Button onClick={() => void openExternalLink(docsUrl)}>
+              Install guide
+            </Button>
+          ) : undefined
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * What the installer printed: the terminal, read only, headed by what Station
+ * kept of it. After a good install the pane is folded away but stays reachable
+ * (the page that shows it can be reopened after a sign-in).
+ */
+function InstallerOutput({
+  terminal,
+  output,
+  exitCode,
+  collapsed = false,
+}: {
+  terminal: {
+    projectSlug: string;
+    projectId: string;
+    bindingKey: string;
+    terminalId: string;
+  };
+  output: 'complete' | 'truncated' | 'unavailable' | undefined;
+  /** Named in the caption when the installer ended badly. */
+  exitCode: number | null;
+  collapsed?: boolean;
+}) {
+  const [open, setOpen] = useState(!collapsed);
+  const label = 'What the installer printed';
+  const heading =
+    exitCode === null || exitCode === 0
+      ? label
+      : `${label} · exit code ${exitCode}`;
+  const notDirect = 'Station didn’t keep what the installer printed.';
+  if (collapsed && output === 'unavailable')
+    return (
+      <div className="engine-install-output">
+        <p className="editor-help">{notDirect}</p>
+      </div>
+    );
+  const notice =
+    output === 'unavailable'
+      ? notDirect
+      : output === 'truncated'
+        ? 'Earlier output wasn’t kept.'
+        : null;
+  return (
+    <div className="engine-install-output">
+      {collapsed ? (
+        <DisclosureToggle
+          className="engine-install-output__toggle"
+          expanded={open}
+          onToggle={() => setOpen((value) => !value)}
+          controls="engine-install-output-pane"
+        >
+          {heading}
+        </DisclosureToggle>
+      ) : (
+        <p className="editor-help">{heading}</p>
+      )}
+      {/* Folded, the notice describes the pane, so it shows with the pane. */}
+      {notice && (!collapsed || open) ? (
+        <p className="editor-help">{notice}</p>
+      ) : null}
+      {open && output !== 'unavailable' ? (
+        <div
+          className="engine-sign-in__terminal"
+          id="engine-install-output-pane"
+        >
+          <TerminalPanel
+            projectSlug={terminal.projectSlug}
+            target={{
+              projectId: terminal.projectId,
+              bindingKey: terminal.bindingKey,
+            }}
+            terminalId={terminal.terminalId}
+            workingDir="~"
+            attachOnly
+            readOnly
+            quietEnd
+            isActive
+          />
+        </div>
       ) : null}
     </div>
   );

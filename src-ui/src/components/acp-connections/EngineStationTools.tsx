@@ -24,10 +24,7 @@ function ScopedTools({
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
-  const { query, enable, repair, offered } = useEngineStationTools(
-    connectionId,
-    scope,
-  );
+  const { query, enable, repair } = useEngineStationTools(connectionId, scope);
   const [confirmation, setConfirmation] = useState<NonNullable<
     NonNullable<typeof query.data>['recommended']
   > | null>(null);
@@ -37,7 +34,7 @@ function ScopedTools({
     if (repair.error && view && !view.recommended) repair.reset();
   }, [enable, repair, view]);
   const errorReconcile = useBackgroundStatusReconciliation({
-    active: Boolean(offered && (repair.error || enable.error)),
+    active: Boolean(repair.error || enable.error),
     resetKey: `${scope.apiBase}:${scope.authorityKey}:${connectionId}:${Boolean(repair.error)}:${Boolean(enable.error)}`,
     initialDelayMs: 1_500,
     intervalsMs: [3_000],
@@ -50,7 +47,6 @@ function ScopedTools({
       return 'pending';
     },
   });
-  if (!offered) return null;
   if (query.isPending) return <SkeletonBlock />;
   if (query.isError)
     return (

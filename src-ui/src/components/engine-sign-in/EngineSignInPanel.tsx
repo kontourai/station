@@ -30,26 +30,43 @@ const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   unknown: 'Not checked',
 };
 
-function when(iso: string | undefined): string {
+/**
+ * " at 10:41" for today; " on 30 Nov at 10:41" for an earlier day. An earlier
+ * answer is shown however old it is, and a bare time would read as today.
+ */
+function whenPhrase(iso: string | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+  if (Number.isNaN(date.getTime())) return '';
+  const time = date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  if (date.toDateString() === new Date().toDateString()) return ` at ${time}`;
+  const day = date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  });
+  return ` on ${day} at ${time}`;
 }
 
 /** Why the status reads as it does, in the person's words. */
-function statusDetail(view: EngineSignInView): string {
+function statusDetail(view: EngineSignInView, engineOff: boolean): string {
   const { status, engineName } = view;
-  const at = when(status.observedAt);
+  const at = whenPhrase(status.observedAt);
   switch (status.source) {
     case 'status-command':
-      return `${engineName}'s own status check said so${at ? ` at ${at}` : ''}.`;
+      return `${engineName}'s own status check said so${at}.`;
     case 'refusal':
-      return `${engineName} refused a chat because it needs a sign-in${at ? ` (${at})` : ''}.`;
+      return `${engineName} refused a chat because it needs a sign-in${at ? ` (${at.trim()})` : ''}.`;
     case 'sign-in':
-      return `${engineName} reported the sign-in from Station as complete${at ? ` at ${at}` : ''}.`;
+      return `${engineName} reported the sign-in from Station as complete${at}.`;
     case 'station-vault':
       return `Station keeps ${engineName}'s sign-in itself.`;
     default:
+      // Off: Station has not asked, which is not the same as not being able to tell.
+      if (engineOff)
+        return `${engineName} is off, so Station has not checked its sign-in. Check again checks it now.`;
       return status.checkable
         ? `Station could not tell whether ${engineName} is signed in.`
         : `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
@@ -227,10 +244,18 @@ function CredentialField({
 export function EngineSignInPanel({
   connectionId,
   onSignedIn,
+  engineOn = true,
 }: {
   connectionId: string;
   /** After a sign-in finishes, e.g. to check the engine again. */
   onSignedIn?: () => void;
+  /**
+   * False for an engine that is turned off. A check runs the engine's
+   * program, so nothing here runs it on its own then (not on open, not for an
+   * earlier finished sign-in), and no sign-in or key can be started: only the
+   * person's "Check again" runs it.
+   */
+  engineOn?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   if (!scope) return null;
@@ -240,6 +265,7 @@ export function EngineSignInPanel({
       connectionId={connectionId}
       scope={scope}
       onSignedIn={onSignedIn}
+      engineOn={engineOn}
     />
   );
 }
@@ -248,15 +274,20 @@ function ScopedEngineSignInPanel({
   connectionId,
   scope,
   onSignedIn,
+  engineOn,
 }: {
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onSignedIn?: () => void;
+  engineOn: boolean;
 }) {
   const presentation = useDevicePresentation();
   const { navigate } = useNavigationActions();
   const view = useEngineSignInQuery(connectionId, scope, true);
   const signInAllowed = view.data?.allowed.signIn === true;
+  // Starting a sign-in or saving a key needs the engine on and the device
+  // allowed; a device that is not allowed still gets its own explanation.
+  const canStart = signInAllowed && engineOn;
   const attempt = useEngineSignInAttemptQuery(
     connectionId,
     scope,
@@ -266,11 +297,13 @@ function ScopedEngineSignInPanel({
   const signIn = useEngineSignInMutation(connectionId, scope);
   const credential = useEngineCredentialMutation(connectionId, scope);
 
-  // Read the engine's sign-in methods once if this Station has not yet.
+  // Read the engine's sign-in methods once if this Station has not yet, for a
+  // caller that allows it (see `engineOn`).
   const autoChecked = useRef(false);
   useEffect(() => {
     if (
       autoChecked.current ||
+      !engineOn ||
       !view.data ||
       view.data.methods ||
       view.data.methodsError ||
@@ -280,20 +313,22 @@ function ScopedEngineSignInPanel({
       return;
     autoChecked.current = true;
     check.mutate();
-  }, [view.data, check]);
+  }, [view.data, check, engineOn]);
 
-  // A finished sign-in changes the status; read it again once.
+  // A finished sign-in changes the status; read it again once. An engine that
+  // is off runs nothing for an earlier finished attempt: it is left unhandled,
+  // so turning the engine on handles it then.
   const current = attempt.data ?? null;
   const finishedId = useRef<string | null>(null);
   useEffect(() => {
-    if (!current || current.state === 'running') return;
+    if (!engineOn || !current || current.state === 'running') return;
     if (finishedId.current === current.id) return;
     finishedId.current = current.id;
     if (current.state === 'succeeded') {
       check.mutate();
       onSignedIn?.();
     }
-  }, [current, check, onSignedIn]);
+  }, [current, check, onSignedIn, engineOn]);
 
   useBackgroundStatusReconciliation({
     active: Boolean(
@@ -356,15 +391,15 @@ function ScopedEngineSignInPanel({
           Check again
         </Button>
       </div>
-      <small>{statusDetail(data)}</small>
+      <small>{statusDetail(data, !engineOn)}</small>
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
       {presentation && data.status.source !== 'station-vault' && (
         <small>{hostActionCopy('engine-sign-in', presentation)}</small>
       )}
       {!signInAllowed && (
         <small>
-          This device is not allowed to sign engines in. The Station's operator
-          can allow it from this device's access settings.
+          Sign-in access is disabled for this device. The Station's operator can
+          allow it from this device's access settings.
           <Button
             size="sm"
             onClick={() => navigate('/settings?view=devices&highlight=pairing')}
@@ -372,6 +407,9 @@ function ScopedEngineSignInPanel({
             Device access
           </Button>
         </small>
+      )}
+      {signInAllowed && !engineOn && (
+        <small>Turn this engine on to sign in or save a key.</small>
       )}
       {data.termsNotice && <TermsNote notice={data.termsNotice} />}
 
@@ -381,6 +419,7 @@ function ScopedEngineSignInPanel({
           engineName={data.engineName}
           hostAuth={data.hostAuth}
           signInAllowed={signInAllowed}
+          engineOn={engineOn}
           scope={scope}
           onSignedIn={() => {
             void view.refetch();
@@ -437,7 +476,7 @@ function ScopedEngineSignInPanel({
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={!signInAllowed || terminalBlocked || running}
+                  disabled={!canStart || terminalBlocked || running}
                   pending={
                     signIn.isPending &&
                     signIn.variables?.kind === 'start' &&
@@ -475,7 +514,7 @@ function ScopedEngineSignInPanel({
               key={field.name}
               name={field.name}
               configured={field.configured}
-              disabled={!signInAllowed}
+              disabled={!canStart}
               pending={
                 credential.isPending &&
                 credential.variables?.name === field.name

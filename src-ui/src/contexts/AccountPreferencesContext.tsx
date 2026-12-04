@@ -12,8 +12,24 @@ interface PreferenceState {
   waitingForConnection: boolean;
   error: boolean;
   conflict: boolean;
+  /**
+   * This Station refused a pin operation as one it does not know (an older
+   * Station that parses its preferences strictly). Remembered for the session,
+   * so Pin says so instead of failing on every press.
+   */
+  pinsRefused?: boolean;
   data?: AccountPreferencesView;
-  save: (patch: AccountPreferencesPatch, onlyMissing?: boolean) => void;
+  /**
+   * `onResult` is told once whether the Station confirmed the write, so a
+   * caller that says something about it (an announcement) says it only when it
+   * is true. It is told `false` for a write that was refused, failed, or never
+   * started.
+   */
+  save: (
+    patch: AccountPreferencesPatch,
+    onlyMissing?: boolean,
+    onResult?: (saved: boolean) => void,
+  ) => void;
   retry: () => void;
   requestScope?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }

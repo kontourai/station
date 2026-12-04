@@ -37,7 +37,7 @@ native chats use a per-turn Agent tool view. See [Project Knowledge and tools](.
 
 Claude Code and Codex engine connections can set
 `agentConnections.<engine>.config.proxyConnectionId` to a saved OpenAI-compatible
-Model connection. The UI exposes this as **Connect through**. The engine uses the
+provider. The UI exposes this as **Connect through**. The engine uses the
 current saved address/key at launch, without copying credentials or changing the
 global CLI configuration. See [proxy setup](../guides/connections.md#route-an-engine-through-a-model-proxy).
 A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
@@ -60,14 +60,14 @@ also validates and migrates `app.json`. Prefer those interfaces to editing a
 running home's file. A machine's [managed policy](../guides/managed-policy.md#settings)
 can fix or default settings: Station applies those values for every reader,
 never writes them to `app.json`, and refuses a change to a locked setting. This page covers the main settings; the registry includes
-additional first-run, workspace, approval, contribution, and preview settings.
+additional workspace, approval, contribution, and preview settings, and the `firstRun` compatibility record (written only by `POST /config/first-run`; Home no longer reads it).
 
 ### core fields
 
 | field | type | description |
 |---|---|---|
-| `defaultModel` | string | Fallback model ID on the selected Model connection when no closer choice supplies one. New homes seed an empty string; the model must exist on that connection. |
-| `defaultLLMProvider` | string | ID of an existing Model connection used when no closer choice names one. This does not create a connection. |
+| `defaultModel` | string | Fallback model ID on the selected provider when no closer choice supplies one. New homes seed an empty string; the model must exist on that connection. |
+| `defaultLLMProvider` | string | ID of an existing provider used when no closer choice names one. This does not create a connection. |
 | `newChatDefault` | `{ agent, reason }` | The Agent new chats start with when nothing closer names one; `reason` is `first-signed-in` or `chosen`. Written only through [`POST /config/new-chat-default`](api.md#default-for-new-chats): `PUT /config/app` and `station config set`, online or `--offline`, refuse it (as they refuse `firstRun`), and settings export skips it. |
 | `invokeModel` | string | Preferred model for the global `/invoke` tool-calling pass; falls back to `defaultModel`. |
 | `structureModel` | string | Preferred model for the global `/invoke` structured-output pass; falls back to the resolved invoke model, then `defaultModel`. This is separate from a named Agent's `/agents/:slug/invoke`. |
@@ -235,7 +235,7 @@ same-named built-ins. External engines do not automatically run this function.
 
 ### Ollama-first example (local, no credentials)
 
-Sets defaults for Station's engine. First add an Ollama Model connection and
+Sets defaults for Station's engine. First add an Ollama provider and
 use its actual ID below; detection alone does not create or enable it. The model
 must already be available there. No region or AWS credentials are needed. See
 the [Connections Guide](../guides/connections.md) and
@@ -282,6 +282,8 @@ connection and account. They do not assert current provider availability.
 tier actually decreases, before applying its new choice (including Off). DNT
 suppresses feedback; feedback failure does not block lowering. This metadata is
 not persisted as a setting. See [Usage telemetry](usage-telemetry.md#local-ledger-and-feedback).
+It also accepts request-only `telemetryConsent` (the receipts a choice records),
+applied with the choice or not at all; see the [API reference](api.md).
 
 Application config changes normally arrive through the native file watcher.
 A five-second safety poll always checks the full `app.json` signature, including
@@ -616,7 +618,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `prompt` | string | yes | Agent instructions. Supports `{{key}}` template variables; delivered through the engine’s system channel where supported, or with the first message on first-turn engines such as Codex. |
 | `description` | string | no | Short description shown in agent pickers |
 | `icon` | string | no | Icon identifier for the UI |
-| `model` | string | no | Legacy model selection fallback. `execution.modelId` and the selected Model connection determine current routing; the ID is not necessarily a Bedrock model. |
+| `model` | string | no | Legacy model selection fallback. `execution.modelId` and the selected provider determine current routing; the ID is not necessarily a Bedrock model. |
 | `region` | string | no | AWS region override for this agent |
 | `maxSteps` | integer or null | no | VoltAgent model steps per turn, including a turn with a model override. Valid values are 1–100. Null or absent uses `defaultMaxTurns` or the finite fallback. Strands and external engines use their own limits. |
 | `tools` | object | no | Tool and MCP server configuration |
@@ -624,7 +626,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `commands` | object | no | Slash commands available in this agent's chat |
 | `ui` | object | no | UI configuration including quick prompts |
 | `skills` | string[] | no | Skill IDs available to this agent |
-| `execution` | object | no | Runtime, model connection, and optional model dispatch policy |
+| `execution` | object | no | Runtime, provider, and optional model dispatch policy |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
 | `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |
@@ -659,7 +661,7 @@ member may do with an admitted Agent today.
 
 ### execution / model dispatch
 
-An agent normally invokes its selected model connection directly. To opt one
+An agent normally invokes its selected provider directly. To opt one
 agent into ordered failover and explicit attempt/cost budgets, configure a
 dispatch policy under `execution.modelOptions`. The selected `modelConnectionId`
 is the first local candidate; the `candidates` array contains local fallbacks.
@@ -718,7 +720,7 @@ but not prompts, credentials, endpoints, connection IDs, or model configuration.
 | `minimumEvidence` | `"unavailable"` \| `"declared"` \| `"confirmed"` | Excludes any candidate graded below this level. Default `"unavailable"` (no evidence-level floor; other admission rules still apply). |
 | `requiredCapabilities` | string[] | Excludes any candidate missing one of these capability strings. Default `[]` (no requirement). |
 
-Each candidate's evidence level comes from its model connection's
+Each candidate's evidence level comes from its provider's
 live readiness state (`discovered` → `prerequisite-ready` → `catalog-ready` →
 `smoke-passed`, the same ladder shown in Customize → Providers), mapped onto
 Dispatch's three-level scale:
@@ -753,7 +755,7 @@ array) — Bedrock, OpenAI-compatible, Anthropic, and Google all leave it
 capability signal (see each adapter's own comment in
 `src-server/providers/llm/` for what was checked). Set
 `requiredCapabilities: ["structured-tools"]` only for an agent whose bound
-model connection can actually earn it; every other connection excludes with
+provider can actually earn it; every other connection excludes with
 a named reason rather than silently failing.
 
 **Evidence is graded lazily, behind a 60-second TTL, not baked in at agent

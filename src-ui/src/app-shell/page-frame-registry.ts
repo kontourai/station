@@ -48,7 +48,9 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Customize',
     subtitle: 'The agents you run, what they run on, and what they can reach.',
   },
-  'connections-models': SPLIT_PANE,
+  // The Providers list is a page of its own; opening one moves to its editor,
+  // which keeps the split pane until the provider pages replace it.
+  'connections-models': { width: 'full', body: 'flow' },
   'connections-model-edit': SPLIT_PANE,
   'connections-engines': SPLIT_PANE,
   'connections-engine-edit': SPLIT_PANE,
@@ -90,7 +92,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   schedule: {
     title: 'Automations',
     subtitle: 'Work an agent does on a schedule',
-    firstRunAnchor: 'schedule',
   },
   // One automation's page. The view publishes the name (with its status),
   // the way back and the creation line; the actions travel to the frame's
@@ -118,9 +119,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     // below are named for exactly these two halves.
     subtitle: 'Things that need you, and what happened',
     width: 'narrow',
-    // #2065: the first-run "Decisions are part of the record" step points
-    // here now that the global review queue is retired.
-    firstRunAnchor: 'notifications',
   },
 
   'project-session-board': { width: 'full', body: 'fill' },

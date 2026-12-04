@@ -1,4 +1,3 @@
-import { dismissSetupLauncher } from './helpers/orchestration';
 /**
  * Plugin update flow — verifies update detection banner and update execution.
  * Uses page.route to mock API responses for isolation from backend state.
@@ -295,7 +294,6 @@ test.describe('Plugin Update Flow', () => {
           }),
     );
     await page.goto('/plugins');
-    await dismissSetupLauncher(page);
     const retry = page.getByRole('button', { name: 'Retry update check' });
     await expect(
       page.getByText('Plugin update check unavailable.'),
@@ -350,7 +348,6 @@ test.describe('Plugin Update Flow', () => {
     );
 
     await page.goto('/plugins');
-    await dismissSetupLauncher(page);
     await expect(page.getByText('1 update available')).toBeVisible({
       timeout: 10000,
     });
@@ -392,7 +389,6 @@ test.describe('Plugin Update Flow', () => {
     );
 
     await page.goto('/plugins');
-    await dismissSetupLauncher(page);
     await expect(page.getByText('1 update available')).toBeVisible({
       timeout: 10000,
     });
@@ -480,7 +476,6 @@ test.describe('Plugin Update Flow', () => {
     );
 
     await page.goto('/plugins');
-    await dismissSetupLauncher(page);
     await page
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();

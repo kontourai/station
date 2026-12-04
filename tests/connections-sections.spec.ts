@@ -95,7 +95,7 @@ const SECTIONS: ReadonlyArray<{
   {
     path: '/customize/providers',
     title: 'Providers',
-    addLabel: 'Add model connection',
+    addLabel: 'Add provider',
     addPath: '/customize/providers/new',
   },
   {
@@ -483,10 +483,10 @@ test.describe('Customize page', () => {
 
     // Drive the real Add affordance: it opens the picker with the
     // OpenAI-Compatible type genuinely reachable.
-    await page.getByRole('button', { name: 'Add model connection' }).click();
+    await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add model connection' }),
+      page.getByRole('heading', { name: 'Add provider' }),
     ).toBeVisible();
     // The "More" group's entry, not the "OpenAI" preset — regex anchored
     // to the start of the accessible name so it cannot match the preset.
@@ -495,7 +495,7 @@ test.describe('Customize page', () => {
     ).toBeVisible();
 
     // Drive the real Test affordance against the seeded connection.
-    await page.getByRole('button', { name: /Custom OpenAI/ }).click();
+    await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
     const testButton = page.getByRole('button', {
@@ -769,7 +769,7 @@ test.describe('Customize items at 390x844', () => {
     await seedRoutes(page, { models: [stub] });
     await page.goto('/customize/providers');
 
-    await page.getByRole('button', { name: 'Add model connection' }).click();
+    await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(
       page.getByRole('button', { name: /^OpenAI-Compatible/ }),
     ).toBeVisible();
@@ -777,7 +777,7 @@ test.describe('Customize items at 390x844', () => {
     // At 390 the list and the open picker occupy separate mobile sheets —
     // return to the list before selecting the existing connection.
     await page.goto('/customize/providers');
-    await page.getByRole('button', { name: /Custom OpenAI/ }).click();
+    await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
     const testButton = page.getByRole('button', {

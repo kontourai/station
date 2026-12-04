@@ -1,0 +1,7 @@
+{
+  "revision": "b0abeac5410a3aa228db2258b2dc89d7eaf0d1a6",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Round 2 sign-off fixes: the Home chooser now gives focus back to Change default only if the chooser still held it, and the neutral pill is visible. Rechecked section 4.1 against FoundEngines.tsx: rows, pills, the links, Change default and the default sentence behave as the section describes.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

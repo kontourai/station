@@ -1185,6 +1185,30 @@ button:hover:where(:not(:disabled)) {
    global reset in tokens.css (animation-duration 0.01ms, iteration-count 1)
    fully collapses it — see mobile-css-ratchet on page-local at-rules. */
 
+/* The bottom sheet, one shared shape. A surface that chose its phone
+   presentation (`data-sheet`) docks to the bottom edge when its consumer adds
+   `responsive-sheet` to its overlay: edge to edge inside the side safe areas,
+   under the top one, with a rounded top. The consumer keeps what is its own:
+   the scrim, the height cap, the fill, the border, the bottom safe-area inset
+   and the content. Declared once here, so a sheet is not restated in each
+   feature's stylesheet.
+
+   The side and top insets stay (a notch or a cutout, an edge-to-edge status
+   bar); `BackgroundTasksSheet` records the bug of dropping them. The bottom
+   inset is the consumer's, as the dialog footer and the room panels already
+   carry it. */
+.responsive-surface-overlay.responsive-sheet[data-sheet] {
+  align-items: flex-end;
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
+}
+.responsive-surface-overlay.responsive-sheet[data-sheet]
+  > .responsive-surface-panel {
+  /* The shared phone panel caps at 720px with `!important`; docked means edge
+     to edge, on a tablet and a landscape phone too. */
+  width: 100% !important;
+  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
+}
+
 /* The phone-sheet drag handle (useResponsiveSheetGesture). The handle is a
    sibling of the panel, fixed by the hook over the panel's top edge: a
    44px-tall hit area reaching 28px above the panel, with the grip drawn just

@@ -769,8 +769,7 @@ describe('station model binding', () => {
       }),
     ).toEqual({
       kind: 'unresolved',
-      reason:
-        'Station needs a ready model connection before it can run this agent.',
+      reason: 'Station needs a ready provider before it can run this agent.',
     });
   });
 
@@ -802,7 +801,7 @@ describe('station model binding', () => {
       }),
     ).toEqual({
       kind: 'unresolved',
-      reason: 'The model connection this agent names is no longer configured.',
+      reason: 'The provider this agent names is no longer configured.',
     });
   });
 });

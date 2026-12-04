@@ -11,7 +11,6 @@ import {
 } from './fixtures/chat-replay-scenarios';
 import { seedMobileTaskSwitcher } from './helpers/chat-shell-fixture';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { inspectReplayStep } from './helpers/replay-inspector';
 
 const json = (body: unknown) => ({
@@ -148,7 +147,6 @@ test('replay correlates each event with the real mobile transcript and a screens
     },
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
     .getByRole('menuitem', { name: 'Chat settings', exact: true })
@@ -186,7 +184,6 @@ async function openReplayScenario(page: Page, tape: SessionTape) {
     ),
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
     .getByRole('menuitem', { name: 'Chat settings', exact: true })

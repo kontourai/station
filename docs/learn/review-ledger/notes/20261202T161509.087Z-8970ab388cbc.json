@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked against the screenshots.spec change, which renames one comment's quoted button label; no motion, timing or transition claim it states is affected.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]}
+  ]
+}

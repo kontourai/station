@@ -374,7 +374,7 @@ value; see [event content spill](../design/event-content-spill.md).
 |---|---|
 | `@kontourai/station-contracts/chat-host-images` | The `chat-host-images` preview ID, the closed refusal vocabulary, a turn's path-to-attachment map, and pure helpers: `hostImagePathFromDestination` (the one path key both the server scan and the client lookup use), `chatHostImageMapFromEvent` and `chatHostImageRefusalText`. The `content.host-images` runtime event carries it; Station emits that event, engines cannot (`ProviderRuntimeEvent` excludes it). It grants no file or attachment access. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
 | `@kontourai/station-contracts/station-control-external-client` | Explicit initial tool selection, bounded lease request and secret-bearing client configuration response; a pure response parser grants no authority. Local operator setup, Session/Project validation and revocation remain server-owned. See [external client setup](session-api.md#external-clients-using-station-tools). |
-| `@kontourai/station-contracts/engine-accounts` | Secret-free engine account, quota, optional identity/credit/model/spending/breakdown metadata and bounded capture-audit projections, plus provider-owned login; runtime validation stays in SDK consumers |
+| `@kontourai/station-contracts/engine-accounts` | Secret-free engine account, quota, optional identity/credit/model/spending/breakdown metadata and bounded capture-audit projections, plus provider-owned login and, for the default account, whether the engine's own command signs it in and (optional `allowed.signIn`, and `signInAllowed` on each account) whether this caller may sign in, and an opaque credential `namespace` for the default account; runtime validation stays in SDK consumers |
 | `@kontourai/station-contracts/engine-sign-in` | Sign-in for engines run as commands: status with its source (`station-vault` when Station's engine host-auth vault answers), offered methods (id, name, kind, terms note), key names (never values), the running attempt and what the caller may do, and `hostAuth` for an engine Station signs in or installs itself (vault status, the identities offered to this caller, with `social` only when the caller's browser is on the Station's computer and `socialSignIn: 'needs-browser-on-host'` otherwise, managed-policy state, the install state as `ManagedInstallStateView`, with no host paths) |
 | `@kontourai/station-contracts/engine-credential-provider` | Reviewed engine-credential binding shapes (credential kind, wire method, delegation arguments), the scope an issue draws on, the issue (access token and expiry, never a refresh token) and its refusal reasons, host sign-in status, login phases and the request (`{ identity: 'social' }` takes no provider: the vendor's page picks it), a failed login's `failure` (`refused`, `expired`, `unavailable`), the hourly cap and refresh margin, and pure helpers (`engineCredentialBucketKey`, `argvDelegatesTo`). The reviewed bindings themselves are the server's; see [the decision](../decisions/engine-credential-provider.md) |
 | `@kontourai/station-contracts/remote-task-engine` | Remote task engine shapes ([the decision](../decisions/remote-task-engines.md)): vendor ids and labels, the per-binding capability flags, normalized task status, tasks, messages, outputs and usage in the vendor's unit, the polling bounds with `remoteTaskPollingProblems` and `nextRemoteTaskPollDelay`, the per-vendor acknowledgement statement and `remoteTaskAcknowledgementCovers`, the refusal codes and the client view of a connection (never a credential) |
@@ -842,6 +842,12 @@ retry that moves to another profile passes none, since the profile is part of
 the binding. Adapters without the opt-in (Claude, Codex) keep their own resume
 rules, because their recorded key can change legitimately: another engine
 home, a deliberate profile switch, or a key an older build computed.
+`ProviderSessionStartInput.expectedCredential` is server-only: the credential
+selection a foreground first send was shown (`ExecutionTarget.expectedCredential`),
+carried to the adapter so it is judged against the settings the spawn environment is
+built from. It can only refuse a start (`execution_credential_changed`, a definitive
+pre-launch refusal) and never selects a credential; the orchestration service removes
+any value a command body supplies and records it in no event or receipt.
 `nativeReturn: 'same-binding'` additionally permits an explicit Agent handoff
 back to an earlier native thread in this Conversation. Station requires the
 same Agent, Environment, connection, working directory and opaque configuration
@@ -1228,6 +1234,7 @@ non-retryable.
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
+| `execution_credential_changed` | `conflict` | `false` |
 | `execution_engine_changed` | `conflict` | `false` |
 | `feature_preview_disabled` | `unavailable` | `true` |
 | `foreground_message_indeterminate` | `indeterminate` | `false` |

@@ -163,7 +163,7 @@ export function AgentEditorStartingPoints({
       <h3 className="agent-editor__template-title">Choose a starting point</h3>
       <div className="template-grid">
         <button type="button" className="template-card" onClick={onStartModel}>
-          <strong>Use a model connection</strong>
+          <strong>Use a provider</strong>
           <small>
             Station’s engine runs your instructions on a model you choose.
           </small>

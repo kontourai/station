@@ -119,7 +119,7 @@ for their ownership and navigation boundaries.
 An Agent is the actor selected to do work. Its engine binding determines what
 executes it and which authored capabilities Station can deliver.
 
-Station's engine runs an Agent against a Model connection and supplies its
+Station's engine runs an Agent against a provider and supplies its
 configured prompt, skills, tools, commands, and model within the runtime's
 supported capabilities and policy.
 
@@ -157,18 +157,18 @@ accepted a particular request.
 
 ## Connections
 
-Connections separates Models and Engines. The Models tab contains Model connections; the Engines tab contains Engines. Choose the service or engine you recognize, then a model within it. Provider remains an implementation term, not the user-facing umbrella for both tabs.
+Customize separates Providers and Engines. Choose the service or engine you recognize, then a model within it.
 
-A model connection is an LLM endpoint — a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
+A provider is what agents run on, in two groups. A subscription is a sign-in an engine owns (Claude Code, Codex or Muse Code); Station reads what is left on each account and never adds accounts together. A key or local model is something Station keeps: an LLM endpoint such as a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
 
 An engine connection is how Station reaches an external engine that runs its
 own loop. Station requests model and mode options supported by that engine and
 projects its reported events; it must not promise that every engine accepts
 the same model, effort, or thinking controls.
 
-Station's engine drives a Model connection directly. External engines run
+Station's engine drives a provider directly. External engines run
 their own loops and may expose their own model catalogs. Their usable choices
-come from the engine's capabilities and inventory, not the Model connection
+come from the engine's capabilities and inventory, not the provider
 list.
 
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
@@ -602,7 +602,7 @@ Station — the product, and also one host instance you connect to. Because ther
 
 Device — what you connect from: a phone, a laptop, a browser. A device pairs with a Station. Do not call a device a "client".
 
-Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Model connection — a configured inference service used by Station's engine. Model — a selectable inference option. Provider — an implementation term; the Connections interface separates Models and Engines.
+Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Provider — what agents run on: a subscription signed in through an engine, or a key or local model Station keeps. Model — a selectable inference option.
 
 Project — the working context an agent operates in. Task — a durable work identity owned by a project. Session — one bounded execution episode. Turn — one interaction inside a session. Run — the execution accounting for work.
 

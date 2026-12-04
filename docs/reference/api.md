@@ -1888,13 +1888,13 @@ DELETE /api/starter-work/:starterId/binding
 
 Starter Work links a bounded onboarding catalog to real Work owners. The catalog
 offers `start-task` and `continue-session`. The five accepted endpoint IDs remain `start-task`, `continue-session`, `inspect-approval`, `inspect-receipt`,
-and `run-scheduled-check`. Binding/launch and inspection candidates require the
-home's completed first-run decision. Catalog/status reads describe readiness
+and `run-scheduled-check`. Binding, launch and inspection candidates check only the
+Agent's readiness, and need no first-run decision. Catalog/status reads describe readiness
 and correlation; they do not make a browser checklist authoritative.
 
 The [routes](../../src-server/routes/starter-work.ts) return
 `{success: true, data}` for successful reads/actions. Unknown starters return 404;
-invalid targets, prerequisites, or conflicting correlation return 409; unavailable
+invalid targets, an unavailable inspection or scheduled-check owner, or conflicting correlation return 409; unavailable
 owner/storage paths return 503. Launch results with state `started`, `continued`,
 or `opened` use 201; other typed dispositions use 200. Always inspect the data:
 HTTP status alone does not prove useful-work completion.
@@ -2057,7 +2057,7 @@ Station-engine map key; use public identities returned by `/api/agents`.
 Its name reads **Station Assistant** (#4388); a home created earlier stores
 `Station`, which `/api/agents` reports as the new name without rewriting it.
 The built-in Agent can be bound to an external engine, or run on Station's own
-engine with a resolvable Model connection and model. A model-less Station still
+engine with a resolvable provider and model. A model-less Station still
 starts its configuration and connection surfaces; that does not prove the
 Station-engine Agent is launchable.
 
@@ -3394,6 +3394,32 @@ enum reason; `skip` and malformed payloads return 400. Feedback requires a recor
 lowering within 10 minutes, no prior reason for that change, and the shared inline
 and standalone budget of one reason per publisher per UTC day; unavailable feedback
 returns 409.
+`PUT /config/app` may also include request-only `telemetryConsent` with a
+`telemetryTier` choice: `{ "acknowledgements": [{ "publisher", "destination"?,
+"inventoryRevision" }], "notices": [{ "publisher", "inventoryRevision" }] }`, at
+most two of each. The host applies the receipts with delivery held, then writes
+the preference, and puts every receipt back if a receipt is refused (409 with a
+`code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
+be written, so the choice and its receipts land together or not at all. The
+saved choice is confirmed as any saved choice is (the `telemetryConfirmation`
+query names `onboarding` or `cli`; otherwise it is recorded as `settings`),
+and a send rests on that confirmation, never on a recorded notice. It
+requires the operator in person or a credential holding `access:manage` (as raising
+a tier does) and refuses agent and plugin-pane principals, and it carries no other
+setting. While the choice is being applied, under one per-home lock, a journal that records the tier and every receipt before and after keeps the daily count and Full
+product usage closed, and a host that restarts mid-choice undoes both the
+receipts and the tier from it. A choice that arrives while an earlier one stands
+un-undone, or finds a journal it cannot read, is refused with 500
+`telemetry_consent_recovery_pending`; a lock a live process holds is refused with
+409 `telemetry_consent_busy`. Plugin telemetry started by Station's daily and Full flush waits while a
+journal stands; built-in and plugin feedback are not held. Every other write
+that can change a usage-sharing tier takes the same lock, and while an
+unfinished choice cannot be undone it is refused the same way if it changes a
+tier. Any other failure of a choice that carries `telemetryConsent` answers 400
+`telemetry_consent_failed` with a fixed sentence. `GET /api/usage-telemetry/status` reports
+`bundledConsent: true` on a host that takes it. The
+`operator` entry of `GET /api/usage-telemetry/status` reports
+`endpointConfigured` for the address in effect now.
 `POST /api/usage-telemetry/lite-notices` records publisher and the
 shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
@@ -3498,7 +3524,7 @@ owns the protocol, saved authority and failure limits.
 
 The [connection routes](../../src-server/routes/connections/connections.ts)
 call [ConnectionService](../../src-server/services/connections/connection-service.ts).
-Model connections configure inference providers. Agent App connections identify
+Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
 
@@ -3510,40 +3536,54 @@ as a write-schema compatibility spelling, not the current row kind.
 
 ### Guided ACP engine setup
 
-On a personal Station with **Guided engine setup** enabled, `GET /acp/setup`
+On a personal Station, `GET /acp/setup`
 returns bounded engine identities, setup destinations, related saved connections
 and recorded handshake/HTTP-channel observations. It admits the owner in person
 or a verified Agent acting for the recorded owner. It returns no executable
 configuration or credential values. A handshake is not a successful chat turn
 or proof of Station-tool delivery.
 
-The following actions require the current owner in person; Agent callers cannot
-perform them. Installation additionally requires command and terminal-operate
-authority. Launch repair requires command authority.
+Only the Station operator can start, watch or stop an installer, from the
+Station computer or from one of the operator’s own paired devices. Station
+checks the credential each request carries, not who is at the keyboard, so a
+program holding the operator’s credential can do the same. Agents, Station
+Control and automations can read setup and open the setup page, but never start
+an installer. Anyone else, including an Agent, is refused with the code
+`operator_only`. Installation additionally requires command and
+terminal-operate authority, and the read reports `allowed` and `canStop` only
+for what the pairing tier of the start and stop routes would admit. The read
+accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
+does not name (other than the five every released client knows) is returned as
+`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+feature-preview list still carries a `transitional` entry for it, marked on, so
+a client released before it graduated keeps its installer and Station-tool
+controls. The station-tools
+and launch-repair routes require the current owner in person; Agent callers
+cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed built-in installer command and retained attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
 | `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
 | `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |
 
-Installation uses only reviewed built-in recipes and a 15-minute lifetime
-enforced by the terminal host. A host without that capability refuses before
-launch. Preview disablement retains installer inspection and Stop while refusing
-new work. These routes have their own owner/permission refusals; they do not
+Installation uses only Station’s own reviewed recipes (built-in engines, Claude
+Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
+without that capability refuses before launch. Every installer starts with a clean
+environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
-[SDK hooks](sdk.md#guided-engine-setup-queries) for the person-driven sequence,
+[SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,
 authority-scoped clients and older-host behavior.
 
-### List Model Connections
+### List providers
 
 `GET /api/connections/models` returns `{success: true, data, failures}`. A row
 that fails discovery is represented in `failures`; an empty `data` array alone
-does not establish that no Model connections exist. Provider-reported
+does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
 
 <a id="list-runtime-connections"></a>
@@ -3565,7 +3605,7 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
-OpenAI-compatible Model connection; its current address/key are resolved at
+OpenAI-compatible provider; its current address/key are resolved at
 launch. `config.modelRoute` is a secret-free discovery projection, not an
 editable credential. Selecting a missing/disabled proxy refuses launch.
 
@@ -3623,7 +3663,7 @@ Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
 `configurationActivation`, as with Agent writes. The returned definition is
 redacted. Invalid saves return a structured 400 response. An
-OpenAI-compatible (`openai-compat`) Model connection without a non-blank
+OpenAI-compatible (`openai-compat`) provider without a non-blank
 `config.baseUrl` is refused on both POST and PUT with 400 and
 `code: "connection_address_required"`, and nothing is stored. One exception:
 a PUT with `enabled: false` is accepted without an address, so a connection
@@ -3631,12 +3671,12 @@ saved before the rule can be turned off; turning it on, a create (even with
 `enabled: false`), and a `/api/providers` PUT that omits `enabled` still need
 the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
-names an existing Model connection returns 409 and changes nothing; replacing
+names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
 
 ### Delete or Reset a Connection
 
-`DELETE /api/connections/:id` deletes a Model connection. For an Agent App it
+`DELETE /api/connections/:id` deletes a provider. For an Agent App it
 removes saved overrides and unregisters the engine connection from the Agent
 registry. This does not uninstall the engine executable. A pending runtime
 reconciliation can return 202 with `configurationActivation`.
@@ -6832,7 +6872,7 @@ a public Agent App connection. Do not derive one from the other. See the
 performs `ListFoundationModels` with an AWS SDK Bedrock client. Its optional
 body region wins over app-config region, then `us-east-1`. This legacy probe
 uses the SDK's default credential resolution; it does not reproduce every
-selected Model connection's auth mode.
+selected provider's auth mode.
 
 The response is plain `{verified: true, region}` or `{verified: false, error}`.
 A caught verification failure still returns 200. Successful listing proves that
@@ -7902,10 +7942,85 @@ consult the selected account's receipt before using an undocumented provider
 endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
-an existing saved profile and `engine:login` or a verified operator. No default
-account login is admitted. POST `{}` starts the observed provider-owned login;
-POST `{code}` relays a Claude browser code to its CLI stdin. GET projects status;
-DELETE cancels. The server checks current authority before private work and
+`engine:login`, a verified operator, or, for the default account only, the person
+at the host (a saved profile is refused for the person at the host in the
+handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
+program Station resolves for the engine, under Station's own scrubbed
+environment plus the credential namespace Station derives (the engine's own
+default home, or Station's app home when the connection uses it). A connection's
+saved environment overlay is never an input, and a connection that keeps a
+config home of its own, or that moves the credential store with
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
+`outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
+`terminalSignIn: false`, `signInUnavailable: own-folder` and no namespace; a connection whose launch
+authenticates with something other than the engine's CLI login: a saved **Connect
+through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
+`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential)
+is marked the same way but with `signInUnavailable: connect-through` (a saved proxy) or
+`connection-key` (an explicit credential). That launch credential is decided first:
+a connection that also keeps a config home of its own says `connect-through` or
+`connection-key`, because the launch would not use that home's login, and
+`own-folder` is only for a launch that would. The config home keeps its restriction
+either way: its login state is not read and no sign-in starts there.
+`OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
+Station launches ignores both and still requires the stored login, so they leave
+the default account sign-in available. The default account's own login state is still read there. A default
+account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account's status with the same resolver (never the connection's saved
+environment overlay), so a connection with a config home of its own answers
+`unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also
+carries `allowed.signIn`, the answer the login routes themselves give this caller
+for the default account, and on each account `signInAllowed`, that account's own
+answer (the default account and a saved profile are admitted by different
+checks), `terminalSignIn`, on the default account that Station does not sign in from
+here `signInUnavailable` (`own-folder`, `connect-through` or `connection-key`: why,
+from the same derivation as the refused start's reason), and on the default account `namespace`, an opaque name
+for the credential namespace it signs in under, which changes when the connection
+is switched to another. Without the query the response is exactly the account
+shape that existed before these fields, so a client that parses it strictly is not
+broken by them. For a saved profile (`?profileRef=`), POST `{}` starts the
+observed provider-owned login and DELETE without an id cancels it. For the
+default account, POST `{attemptId, namespace}` starts it as one attempt
+(`attemptId`: 8 to 64 characters of `A-Za-z0-9_-`; `namespace`: the one the
+accounts read showed). The server compares that namespace with the current one,
+inside the connection's critical section and before it reserves the attempt or
+spawns anything, and refuses a different one with 409 and
+`code: "sign_in_namespace_changed"`. The attempt is pinned to the target it
+started on: connection, account, engine and credential namespace. Every later
+step that names the id (`GET ...?attemptId=`, POST `{code, attemptId}`,
+`DELETE ...?attemptId=`) goes to that pinned target and that attempt's own login,
+even if the connection was edited since, and answers `attempt: yours | other |
+none`: a login somebody else started on the same account is `other`, shown as
+running and never adopted. A cancel by id is effective even before the start has
+registered anything: a cancelled id never starts a process and never stops another
+attempt. The default account is only ever acted on as one named attempt: a start,
+a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
+its own no-id flow, since its folder belongs to it alone). The caller's authority
+and the target are validated before a cancellation id is remembered, and a
+cancellation recorded before any pin exists is scoped to the namespace the caller
+was authorized for, so it never cancels the same id somewhere else, and cancelling
+one id in a second namespace keeps the first's record. A request that
+names a saved account (`profileRef`) does not reach the default account's
+attempt, and the pin is read again after the target is resolved. Every by-id
+lookup in a manager is constrained to the pinned namespace and connection, so an
+id never reaches a login elsewhere. A write that
+changes the credential namespace (`useAppHome`, `configHome`, or the same selector
+saved as `CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in
+the env map) needs sign-in authority (403 otherwise) and is refused (409) while a
+login for that connection is running or still starting. It is the same guard for
+both write entries, `PUT /api/connections/:id` and `POST /api/connections` naming
+an existing engine registration, and both run in the connection's critical section
+with the sign-in start, so a write admitted before a start cannot commit during the
+start's capability probe. `POST /api/connections` is create-only: an engine
+connection is adapter-owned and cannot be created, so it is refused (409) rather
+than updated through that route.
+POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
+a default account's code with no live attempt of its own is refused (409). GET
+without an id projects the account's status; DELETE without an id cancels the
+account's login. A login is identified by its engine and canonical credential
+namespace. The server checks current authority before private work and
 publication. Credentials and private CLI output are never returned. Refused
 starts return a safe reason, with Codex outcomes when available.
 

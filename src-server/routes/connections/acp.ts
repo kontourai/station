@@ -56,7 +56,6 @@ import {
   type PublicRegistryCatalog,
 } from '../../services/acp/public-agent-registry-catalog.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type IntegrationSecretResolution,
@@ -174,6 +173,30 @@ export async function findACPConnection(
   return mergeACPConnections(config.connections, getProviderConnections()).find(
     (connection) => connection.id === id,
   );
+}
+
+/**
+ * Whether an engine command's program may be started to read its state: the
+ * connection is registered (a config saved after a failed first add is
+ * retryable but not an added engine), its own switch is on, and so is the ACP
+ * switch. A loader with no registry or app config carries no evidence and
+ * keeps the legacy reading, as {@link installedACPConnections} does.
+ */
+export async function acpConnectionMayStart(
+  configLoader: {
+    getProjectHomeDir?: unknown;
+    loadAppConfig?: unknown;
+  },
+  config: ACPConnectionConfig,
+): Promise<boolean> {
+  if (config.enabled === false) return false;
+  const registeredIds = await registeredRuntimeConnectionIds(configLoader);
+  if (!isRegisteredRuntimeConnection(config.id, registeredIds)) return false;
+  if (typeof configLoader.loadAppConfig !== 'function') return true;
+  const appConfig = (await configLoader.loadAppConfig()) as {
+    agentConnections?: Record<string, { enabled?: boolean } | undefined>;
+  };
+  return appConfig.agentConnections?.acp?.enabled !== false;
 }
 
 async function installedACPConnections(configLoader: {
@@ -610,7 +633,6 @@ export function createACPRoutes(
   options: {
     /** Absent when this Station does not read the public agent registry. */
     publicAgentRegistry?: PublicAgentRegistrySource;
-    engineSetupPreview?: FeaturePreviewSelector;
     personalHost?: boolean;
   } = {},
 ) {
@@ -634,24 +656,6 @@ export function createACPRoutes(
           success: false,
           code: 'engine_setup_unavailable',
           error: 'Engine setup is available on personal Stations.',
-        },
-        404,
-      );
-    const enabled =
-      options.engineSetupPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false;
-    if (!enabled)
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'guided-engine-setup',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error:
-            'Enable Guided engine setup in Settings → Advanced → Feature previews.',
         },
         404,
       );

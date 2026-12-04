@@ -207,7 +207,7 @@ export function RoomEmojiPicker({
       returnFocusTarget={anchorRef.current}
       // Search first on a desktop; a phone opens on the emoji, not a keyboard.
       initialFocusRef={touch ? undefined : searchRef}
-      overlayClassName="room-sheet-overlay"
+      overlayClassName="room-sheet-overlay responsive-sheet"
       panelClassName="room-sheet-panel room-emoji-picker"
     >
       <ResponsiveDialogHeader
@@ -288,7 +288,7 @@ export function RoomReactionsSheet({
       historyMode="entry"
       anchorRef={anchorRef}
       returnFocusTarget={anchorRef.current}
-      overlayClassName="room-sheet-overlay"
+      overlayClassName="room-sheet-overlay responsive-sheet"
       panelClassName="room-sheet-panel room-reactions-sheet"
     >
       <ResponsiveDialogHeader

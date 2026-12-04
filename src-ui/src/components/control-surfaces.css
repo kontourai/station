@@ -2266,12 +2266,25 @@
   }
 
   /* A phone composer clips what overflows it (index.css), which would clip
-     the status row floating above it too (see `data-status-floats` below):
-     the clip reaches past the composer's edge by the room the row floats in.
+     the status row floating above it too (see `data-status-floats` below).
+     So the room the row floats in is the composer's own: the composer's box
+     reaches up over it (padding, taken back by an equal negative margin so
+     the composer takes no more room in the column), and the row sits inside
+     that box. A clip with an `overflow-clip-margin` would draw the same
+     picture, but the row would then lie outside the box that clips it, where
+     anything that reads a clip from its box (the Gallery's hit-target audit)
+     finds it cut off. The box takes no press itself: the transcript the
+     room overlays keeps its taps, and the composer's own children take theirs.
      It lives in this block because it shares the block's condition. */
   .chat-dock__body[data-status-floats] > .chat-input {
+    --chat-status-float-drop: var(--chat-status-float-room);
     overflow: clip;
-    overflow-clip-margin: var(--chat-status-float-room);
+    margin-block-start: calc(-1 * var(--chat-status-float-room));
+    padding-block-start: var(--chat-status-float-room);
+    pointer-events: none;
+  }
+  .chat-dock__body[data-status-floats] > .chat-input > * {
+    pointer-events: auto;
   }
   .app-toolbar__action--secondary.app-toolbar__action--secondary {
     display: none;
@@ -2711,7 +2724,10 @@ div.chat-input
   ) {
   position: absolute;
   inset-inline: 0;
-  bottom: 100%;
+  /* Its bottom edge is the composer's own top edge. On a phone the composer's
+     box reaches up over the row's room (`--chat-status-float-drop`, above), so
+     the same line is that far down inside it. */
+  bottom: calc(100% - var(--chat-status-float-drop, 0px));
   z-index: var(--layer-sticky);
   pointer-events: none;
 }

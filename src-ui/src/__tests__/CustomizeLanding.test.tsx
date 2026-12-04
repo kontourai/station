@@ -27,9 +27,38 @@ import {
 const flags = vi.hoisted(() => ({ current: new Set<string>() }));
 const navigate = vi.hoisted(() => vi.fn());
 
+const read = { data: [], isSuccess: true, isError: false };
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: [] }),
   useSkillsQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => read,
+  useEngineConnectionsQuery: () => read,
+  useIntegrationsQuery: () => read,
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+  useRecordNewChatDefaultMutation: () => ({ mutate: vi.fn() }),
+  useModelPickerCatalogQuery: () => ({ data: undefined, isLoading: false }),
+  useACPConnectionsQuery: () => ({ data: [] }),
+  useReconnectACPConnectionMutation: () => ({ mutate: vi.fn() }),
+  useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
+  useTestModelConnectionMutation: () => ({ mutate: vi.fn() }),
+  telemetry: { track: vi.fn() },
+}));
+vi.mock('../hooks/useManagedEngines', () => ({
+  useManagedEngineStateFor: () => () => null,
+}));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
+  useAgentsLoaded: () => true,
+}));
+vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => undefined }));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: '' }),
+}));
+vi.mock('../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({ namespace: null }),
+}));
+vi.mock('../hooks/useActiveChatSessions', () => ({
+  useLaunchChat: () => vi.fn(),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags.current,
@@ -37,11 +66,13 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
 vi.mock('../views/connections-hub/connection-section-signals', () => ({
   useConnectionSectionSignals: () => ({
     count: () => null,
+    problems: () => [],
     needsAttention: () => false,
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ setDockState: vi.fn() }),
 }));
 
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
@@ -53,24 +84,20 @@ afterEach(() => {
 });
 
 describe('the Customize landing links to Apps', () => {
-  test.each([
-    ['off', new Set<string>()],
-    ['on', new Set(['quiet-sidebar'])],
-  ])('with the sidebar preview %s', (_state, enabled) => {
-    flags.current = enabled;
+  test('a note beside the cards holds a plain link that opens Apps', () => {
     render(<CustomizeLanding />);
 
     const apps = screen.getByRole('link', { name: 'Apps' });
     expect(apps.getAttribute('href')).toBe('/apps');
-    // A note beside the list, not a seventh item in it.
+    // A note beside the cards, not a seventh card.
     expect(apps.closest('ul')).toBeNull();
     expect(apps.closest('p')?.textContent).toBe(
       'Apps finds screens built for one job and manages the ones you added.',
     );
-    const items = screen
-      .getAllByRole('list')
-      .flatMap((list) => within(list).getAllByRole('link'));
-    expect(items).toHaveLength(6);
+    const cards = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => within(heading).getByRole('link'));
+    expect(cards).toHaveLength(6);
 
     // A plain link, so Tab reaches it and Enter follows it.
     apps.focus();

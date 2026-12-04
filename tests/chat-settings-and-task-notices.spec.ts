@@ -14,7 +14,6 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -169,10 +168,8 @@ async function openChat(page: Page, viewport: { width: number }) {
   if (viewport.width === PHONE.width) {
     // A phone holds Chat in the maximized dock, not a layout region.
     await page.goto(`/?dock=open&maximize=true&chat=${chat}`);
-    await dismissSetupLauncher(page);
   } else {
     await page.goto(`/projects/dev/layouts/code?chat=${chat}`);
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
   }
   await waitForMockOrchestrationSse(page);
@@ -436,7 +433,6 @@ async function openWorkingChat(page: Page, several = false) {
   await page.setViewportSize(DESKTOP);
   await seedChat(page, several);
   await page.goto('/?dock=open&maximize=true&chat=conv-1');
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),

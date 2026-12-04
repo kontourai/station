@@ -91,10 +91,8 @@ import {
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../adapter-shape.js';
-import {
-  CredentialProfileEnvironmentError,
-  type ResolvedAppHome,
-} from '../app-home/app-home-profiles.js';
+import { type ResolvedAppHome } from '../app-home/app-home-profiles.js';
+import { resolveAppHomeEnvForStart } from '../app-home/credential-profile-env.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
   buildCliRuntimePrerequisites,
@@ -223,6 +221,7 @@ export interface MuseAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   /**
    * #1942: the same env, resolved WITHOUT creating anything
@@ -1560,6 +1559,7 @@ export class MuseAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // muse exposes no auth-STATUS surface: its only auth verbs are
     // `muse auth set` (writes a key from stdin) and `muse login` (interactive
@@ -1578,12 +1578,27 @@ export class MuseAdapter implements ProviderAdapterShape {
     // #4515: an engine the managed policy does not allow is never run.
     const managed = managedEnginePrerequisites('muse', 'muse', 'Muse Code');
     if (managed) return managed;
+    // The credential store is read as a file and runs nothing, so one reader
+    // serves both the full check and a detect-only one.
+    const readCredentialStore = async () => {
+      const profileEnv = await this.peekReadinessAppHomeEnv();
+      const env = { ...this.env, ...profileEnv };
+      return museCredentialState(
+        museProfileOmitsApiKey(profileEnv)
+          ? withoutAmbientMuseApiKey(env)
+          : env,
+        this.credentialFileExists,
+      );
+    };
     return buildCliRuntimePrerequisites({
       command: 'muse',
       displayName: 'Muse Code',
       versionArgs: ['--version'],
       authArgs: ['--version'],
       findBinary: this.findBinary,
+      // Not added and turned on: found on the path, and the credential store
+      // read as a file (below), with no `--version`.
+      ...(options?.detectOnly ? { detectOnly: true as const } : {}),
       // The `muse` launcher must answer `--version` without downloading or
       // prompting (MUSE_UNATTENDED_LAUNCHER_ENV).
       runCommand: (command, args, signal) =>
@@ -1597,16 +1612,8 @@ export class MuseAdapter implements ProviderAdapterShape {
       // #1942: the store a fresh session would read: the connection's active
       // credential profile or app home when one applies (peeked, creating
       // nothing), else the user's own.
-      detectAuthState: async () => {
-        const profileEnv = await this.peekReadinessAppHomeEnv();
-        const env = { ...this.env, ...profileEnv };
-        return museCredentialState(
-          museProfileOmitsApiKey(profileEnv)
-            ? withoutAmbientMuseApiKey(env)
-            : env,
-          this.credentialFileExists,
-        );
-      },
+      detectAuthState: readCredentialStore,
+      detectAuthStateFromFiles: readCredentialStore,
       signal: options?.signal,
     });
   }
@@ -1621,22 +1628,19 @@ export class MuseAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      this.options.logger?.warn?.(
-        'Muse app-home profile lookup failed; continuing with the global Muse config.',
-        { reason: errorMessage(error) },
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        this.options.logger?.warn?.(
+          'Muse app-home profile lookup failed; continuing with the global Muse config.',
+          { reason: errorMessage(error) },
+        );
+      },
+    );
   }
 
   /**
@@ -1728,7 +1732,10 @@ export class MuseAdapter implements ProviderAdapterShape {
     // anything is spawned. A selected profile that cannot be prepared refuses
     // the start (see `resolveAppHomeEnv`).
     const appHomeEnv = (
-      await this.resolveAppHomeEnv(input.credentialProfileRef)
+      await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      )
     )?.env;
     // chat-host-images: prepared once, here; the serve host and every exec
     // turn get this one folder, and none is created later in the session.

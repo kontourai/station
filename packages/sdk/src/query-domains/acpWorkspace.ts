@@ -616,6 +616,23 @@ export class EngineStillStartingError extends Error {
   }
 }
 
+/**
+ * The engine was saved but its first probe failed. Carries the probe's own
+ * reason, so a surface can say which kind of failure it was; the message is
+ * the diagnostic the connection recorded, never shown as is.
+ */
+class EngineDidNotConnectError extends Error {
+  constructor(
+    readonly engineName: string,
+    readonly lastError: { message: string; phase: string; code?: string },
+  ) {
+    super(
+      `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
+    );
+    this.name = 'EngineDidNotConnectError';
+  }
+}
+
 export async function connectAndMaterializeACPRegistryEngine(
   id: string,
 ): Promise<ACPRegistryInstallAgentReceipt> {
@@ -645,9 +662,7 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new Error(
-        `${result.data?.name ?? id} did not connect. ${failure.phase}: ${failure.message}`,
-      );
+      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',

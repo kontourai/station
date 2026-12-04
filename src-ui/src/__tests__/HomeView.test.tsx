@@ -230,6 +230,8 @@ vi.mock('../contexts/open-chats-store', async () => {
 });
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // The first-run start asks whether Station can record a default for new chats.
+  useNewChatDefaultCapability: () => ({ data: false }),
   useGitStatusQuery: () => ({ data: undefined, isLoading: false }),
   useSessionInventoryQuery: () => ({ data: undefined, isLoading: false }),
   // #4695: a live Session row reads its agent-reported plan; none here.
@@ -378,7 +380,6 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => fixtures.agents,
   useAgentsLoaded: () => fixtures.agentsLoaded,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
@@ -390,12 +391,10 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     setDeviceSetting: fixtures.setDeviceSetting,
   }),
 }));
-// Home mounts the first-run chapter (UX audit RT-02). These fixtures put the
-// home in the state every test in this file assumes — one that has already
-// been set up — so the chapter renders nothing and Home is what is asserted.
-// `FirstRunHomeChapter.test.tsx` owns the chapter's own behaviour.
+// A home whose first run was never answered, as a fresh home reads: nothing
+// about it may put a dialog, a card or a tour on Home.
 vi.mock('../contexts/ConfigContext', () => ({
-  useConfig: () => ({ firstRun: { status: 'completed' } }),
+  useConfig: () => ({ firstRun: { status: 'pending' } }),
   useConfigSettled: () => true,
   useConfigActions: () => ({
     updateConfig: vi.fn(),
@@ -406,16 +405,32 @@ vi.mock('../contexts/ConfigContext', () => ({
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] }, isLoading: false }),
 }));
-vi.mock('../contexts/onboarding-setup-store', () => ({
-  useOnboardingSetupState: () => ({
-    isBlockingFullScreen: false,
-    launcherWouldShow: false,
+// What Station found is read through the SDK's engine queries, which
+// `FoundEngines.test.tsx` owns. Home's own part is wiring: the lede it hands
+// the composer and the two links it routes.
+vi.mock('../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    lede: 'Station found two coding engines on Test Host, both signed in. You can start right away.',
   }),
-  firstRunChapterPresence: { set: () => {} },
+  FoundEngines: ({
+    onAddProject,
+    onConnectElse,
+  }: {
+    onAddProject: () => void;
+    onConnectElse: () => void;
+  }) => (
+    <nav aria-label="Next steps">
+      <button type="button" onClick={onAddProject}>
+        Add a project
+      </button>
+      <button type="button" onClick={onConnectElse}>
+        Connect something else
+      </button>
+    </nav>
+  ),
 }));
-// The chapter asks the disclosure whether the run has anything to disclose,
-// and that reaches a real API base. Answered here rather than stood up: this
-// home is `completed`, so the chapter renders nothing either way.
+// The disclosure reaches a real API base. Answered here rather than stood up.
 vi.mock('../components/UsageTelemetryDisclosure', () => ({
   useUsageTelemetryDisclosureState: () => ({
     data: undefined,
@@ -425,7 +440,6 @@ vi.mock('../components/UsageTelemetryDisclosure', () => ({
   }),
   UsageTelemetryDisclosureStep: () => null,
   UsageTelemetryDisclosure: () => null,
-  dismissUsageTelemetryDisclosure: vi.fn(),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),
@@ -1606,53 +1620,59 @@ describe('HomeView', () => {
     ).toBeNull();
   });
 
-  test.each([false, true])(
-    'guides a confirmed empty Station to its first chat and keeps all Project starts available (mobile: %s)',
-    (mobile) => {
-      platformRef.mobile = mobile;
-      fixtures.projects = [];
-      const onNavigate = vi.fn();
-      renderHomeView({ continuation: null, onNavigate });
-      expect(
-        screen.getByRole('heading', { name: 'Start your first conversation' }),
-      ).toBeTruthy();
-      expect(screen.queryByText('Nothing here yet')).toBeNull();
-      expect(
-        screen.getAllByRole('textbox', { name: 'What would you like done?' }),
-      ).toHaveLength(1);
-      const agentsCard = screen.getByRole('button', {
-        name: /View available agents/,
-      });
-      // #4405 (A46): the card opens the Agents page, so its copy must not
-      // send the person to "the composer above" instead.
-      expect(agentsCard.textContent).not.toContain('composer above');
-      expect(agentsCard.textContent).toContain('See the agents ready');
-      fireEvent.click(agentsCard);
-      expect(onNavigate).toHaveBeenLastCalledWith({ type: 'agents' });
-      const project = screen.getByRole('button', { name: /New Project/ });
-      expect(project.textContent).toContain(
-        mobile
-          ? 'Repository, documents, tools or blank'
-          : 'Repository, folder, documents or tools',
-      );
-      if (mobile) expect(project.textContent).not.toContain('folder');
-      fireEvent.click(project);
-      expect(onNavigate).toHaveBeenLastCalledWith({ type: 'project-new' });
-      expect(
-        screen.getByText(/ordinary chats can start without a Project/),
-      ).toBeTruthy();
-    },
-  );
-
-  test('routes a confirmed empty Station without agents to engine setup', () => {
+  test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', () => {
     fixtures.projects = [];
-    fixtures.agents = [];
     const onNavigate = vi.fn();
     renderHomeView({ continuation: null, onNavigate });
+    expect(
+      screen.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('textbox', { name: 'What would you like done?' }),
+    ).toHaveLength(1);
+    // The lede names the computer, in the composer, under the heading.
+    expect(
+      screen
+        .getByRole('form', { name: 'Start work' })
+        .textContent?.includes('Station found two coding engines on Test Host'),
+    ).toBe(true);
+    // The numbered setup cards are gone; so is the wizard's re-entry card.
+    expect(screen.queryByText(/Choose your AI/)).toBeNull();
+    expect(screen.queryByText(/Add a Project, if you need one/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /New Project/ })).toBeNull();
+    expect(screen.queryByText('Finish setup')).toBeNull();
+    // The machine is named in the lede and the header: no "Runs on" row when
+    // nothing else can be chosen, and the project picker sits in the composer bar.
+    expect(screen.queryByText(/^Runs on /)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /this chat.s folder/ }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('form', { name: 'Start work' })
+        .querySelector('.start-composer__tools .start-composer__project'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a project' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'project-new' });
     fireEvent.click(
-      screen.getByRole('button', { name: /Set up an agent engine/ }),
+      screen.getByRole('button', { name: 'Connect something else' }),
     );
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      type: 'connections-engines',
+    });
+  });
+
+  test('a Home with work keeps its "Runs on" row', () => {
+    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    expect(screen.getByText(/^Runs on /)).toBeTruthy();
+  });
+
+  test('a fresh home never opens a dialog or leaves Home on its own', () => {
+    fixtures.projects = [];
+    const onNavigate = vi.fn();
+    renderHomeView({ continuation: null, onNavigate });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   test('uses the canonical actionable empty state for first work', () => {

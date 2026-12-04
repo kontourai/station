@@ -9,10 +9,7 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import {
-  dismissSetupLauncher,
-  installMockOrchestrationSse,
-} from './helpers/orchestration';
+import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
   attachTimeline,
   inputFreeFramesAfter,
@@ -246,7 +243,6 @@ async function openThrottledConversation(
     rate: CPU_THROTTLE_RATE,
   });
   await page.goto(`/?dock=open&maximize=true&chat=${THREAD_ID}`);
-  await dismissSetupLauncher(page);
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   // The first page renders rows from their readable source before any late
   // chunk resolves.
@@ -1015,7 +1011,6 @@ test.describe('wheeling back to the newest message', () => {
       });
       await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-      await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
         name: 'Conversation transcript',
       });
@@ -1092,7 +1087,6 @@ test.describe('keyboard End with virtualized history', () => {
       });
       await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-      await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
         name: 'Conversation transcript',
       });

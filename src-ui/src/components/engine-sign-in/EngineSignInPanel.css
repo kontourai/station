@@ -84,6 +84,8 @@
   margin: 0;
 }
 .engine-sign-in__terminal {
+  display: flex;
+  flex-direction: column;
   height: 18rem;
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);

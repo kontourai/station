@@ -718,13 +718,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               description="Choose a connection and model, or follow the Station default."
             >
               <PageRow
-                label="Model connection"
+                label="Provider"
                 description="The connection used for this project’s model."
                 control={
                   <select
                     id="project-default-provider"
                     className="editor-input"
-                    aria-label="Model connection"
+                    aria-label="Provider"
                     value={form.defaultProviderId ?? ''}
                     onChange={(event) => {
                       const providerId = event.target.value;
@@ -798,7 +798,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               {modelConnectionsQuery.isError && (
                 <ErrorState
                   variant="compact"
-                  title="Could not load model connections"
+                  title="Could not load providers"
                   description={userFacingErrorMessage(
                     modelConnectionsQuery.error,
                   )}

@@ -31,7 +31,6 @@ import {
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   seedActiveChats,
@@ -248,7 +247,6 @@ async function openComposer(
     },
   ]);
   await page.goto(`/?dock=open&chat=${encodeURIComponent(sessionId)}`);
-  await dismissSetupLauncher(page);
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
@@ -321,7 +319,6 @@ for (const [slug, name] of [
       turns: () => startedTurns,
     });
     await page.goto('/');
-    await dismissSetupLauncher(page);
     const draft = page.getByRole('form', { name: 'Start work' });
     await expect(draft).toBeVisible({ timeout: 15_000 });
     await (
@@ -595,7 +592,6 @@ test('ChatDock sends scoped file and conversation references while preserving th
     { preserveExisting: true },
   );
   await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: /^(Inbox|Back to chat)$/ }).click();
   const taskSwitcher = page.getByRole('region', { name: 'Chats', exact: true });
   await taskSwitcher
@@ -676,7 +672,6 @@ test('ChatDock sends scoped file and conversation references while preserving th
     activeChats: JSON.parse(sessionStorage.getItem('activeChats') ?? '[]'),
   }));
   await page.reload();
-  await dismissSetupLauncher(page);
   const postReloadIdentity = await page.evaluate(() => {
     return {
       url: window.location.href,
@@ -897,7 +892,6 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   });
 
   await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-  await dismissSetupLauncher(page);
 
   const transcript = page.locator('.chat-messages');
   await expect(transcript).toBeVisible({ timeout: 20_000 });
@@ -2189,7 +2183,6 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
     });
   });
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
   // Wait for the real query to exhaust its one retry, rather than observing
   // the brief pending state before the failure reaches the host.
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
@@ -2245,7 +2238,6 @@ test('switches between mobile tasks and restores the exact active chat context',
   );
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
 
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
@@ -2608,7 +2600,6 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
   ]);
 
   await page.goto('/?dock=open&maximize=true&chat=touch-target-conversation');
-  await dismissSetupLauncher(page);
   await expect(page.locator('#station-main')).toBeHidden();
   await expect(page.locator('#station-main')).toHaveAttribute('inert', '');
   const header = page.getByTestId('chat-dock-mobile-header');
@@ -2861,7 +2852,6 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
     });
   await evictTaskActionChunk();
   await page.reload();
-  await dismissSetupLauncher(page);
   await page
     .getByRole('button', { name: 'Answer details and actions', exact: true })
     .click();
@@ -2981,7 +2971,6 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
   refuseTaskAction = true;
   await evictTaskActionChunk();
   await page.reload();
-  await dismissSetupLauncher(page);
   await page
     .getByRole('button', { name: 'Answer details and actions', exact: true })
     .click();
@@ -3056,7 +3045,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     await seedMobileTaskSwitcher(page);
     await page.goto('/?dock=open&maximize=true&chat=conv-running');
-    await dismissSetupLauncher(page);
     const composer = page.locator('textarea[placeholder*="Type a message"]');
     await expect(composer).toBeVisible();
     await page.reload();
@@ -3144,7 +3132,6 @@ test('Escape dismisses the mobile task switcher without leaving the chat', async
   await seedMobileTaskSwitcher(page);
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
 
   const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
@@ -5124,7 +5111,6 @@ test('a full-height task switcher keeps its dismiss header visible and tappable 
   );
 
   await page.goto('/?dock=open&chat=conv-running');
-  await dismissSetupLauncher(page);
 
   const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
@@ -5176,7 +5162,6 @@ test('dock drag-passthrough surfaces opt out of native touch panning (#1052)', a
     },
   ]);
   await page.goto('/?dock=open&chat=conv-running');
-  await dismissSetupLauncher(page);
 
   const identity = page.locator('.chat-dock__mobile-identity');
   await expect(identity).toBeVisible({ timeout: 15_000 });
@@ -5214,7 +5199,6 @@ test('keeps primary context controls draggable and navigation actions tap-only (
   // toggle too — otherwise that control never appears in this fixture and the
   // sweep below would silently skip it (isMobileChatFullscreen gates it).
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
 
   const header = page.getByTestId('chat-dock-mobile-header');
   await expect(header).toBeVisible({ timeout: 15_000 });
@@ -5425,7 +5409,6 @@ test('profiles switching between authoritative conversations', async ({
   await seedMobileTaskSwitcher(page);
   await installMockOrchestrationSse(page, { generalEvents: true });
   await page.goto('/?dock=open&chat=conv-running');
-  await dismissSetupLauncher(page);
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
@@ -5637,7 +5620,6 @@ test('the mobile Inbox lists chats beyond the first rows', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedMobileTaskSwitcher(page, true);
   await page.goto('/?chat=conv-running');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Toggle menu', exact: true }).click();
   const navigation = page.getByRole('navigation', {
     name: 'Mobile navigation',
@@ -6017,7 +5999,6 @@ async function openReloadedRefusedFirstSend(
   }, id);
 
   await page.goto(`/?dock=open&chat=${id}`);
-  await dismissSetupLauncher(page);
   const textarea = page.locator('.chat-input textarea').last();
   await expect(textarea).toHaveValue(/Third line should stay visible/);
   await expect(page.locator('.composer-attachments__chip')).toHaveCount(2);

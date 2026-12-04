@@ -101,9 +101,9 @@ use limits: for approvals, [`limits.maxApprovalMode`](#approval-mode-ceiling) is
 | Setting | Still applies over a lock |
 | --- | --- |
 | `defaultApprovalMode` | A mode a person picks for a conversation, an Agent's own approval default and a person's per-engine default still apply. The hard approval bound is `limits.maxApprovalMode` (#4518). |
-| `region` | An Agent's own region, then a model connection's region, still apply before this one. |
-| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a model connection's own default model still apply before this one. |
-| `defaultLLMProvider` | An Agent's own model connection and the connection a person picks for a chat still apply. |
+| `region` | An Agent's own region, then a provider's region, still apply before this one. |
+| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a provider's own default model still apply before this one. |
+| `defaultLLMProvider` | An Agent's own provider and the one a person picks for a chat still apply. |
 | `invokeModel` | An invoke request that names its own model still uses it. |
 | `structureModel` | `approvalGuardian`'s own model, `reviewGuideModel` for review guides, and an invoke request that names a structure model still apply first. |
 | `defaultMaxTurns` | On VoltAgent, an Agent's own `maxSteps` still applies first. |
@@ -385,8 +385,7 @@ Without `remote`:
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
   stays off and cannot be turned on. **Pair device** in Settings, **Pair
-  phone** in the header, **Connect another device** in Connections and in
-  first-run setup, and **Control this Station from another device** under
+  phone** in the header, **Connect another device** in Connections, and **Control this Station from another device** under
   Add a computer are disabled and show the policy's message, with a **Get
   help** link when the policy has a support link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,

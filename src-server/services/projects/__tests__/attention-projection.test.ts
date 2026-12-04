@@ -3706,7 +3706,7 @@ describe('versioned attention snooze', () => {
       stationSetupRequirement: {
         agentSlug: 'station',
         agentName: 'Station',
-        reason: 'Configure a model connection',
+        reason: 'Configure a provider',
       },
     });
     const item = (await service.list()).items[0]!;

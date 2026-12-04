@@ -158,10 +158,9 @@ try {
   }
 
   await page.goto(`${uiOrigin}/projects/new`, { waitUntil: 'load' });
-  const visibleSurface = page
-    .getByTestId('setup-launcher')
-    .or(page.getByRole('heading', { name: 'New Project' }));
-  await visibleSurface.waitFor({ state: 'visible', timeout: 20_000 });
+  await page
+    .getByRole('heading', { name: 'New Project' })
+    .waitFor({ state: 'visible', timeout: 20_000 });
 
   console.log(requests.join('\n'));
   console.log(

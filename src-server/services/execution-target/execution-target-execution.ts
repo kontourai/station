@@ -1476,6 +1476,11 @@ export async function executeForegroundMessage(
           ? { workspaceIsolation: conversationWorkspaceIsolation }
           : {}),
         ...(startModelId ? { modelId: startModelId } : {}),
+        // Judged again where the adapter selects its credential: the resolver's
+        // own check and that read are two reads.
+        ...(resolved.expectedCredential
+          ? { expectedCredential: resolved.expectedCredential }
+          : {}),
         ...(continuation?.resumeCursor !== undefined
           ? {
               resumeCursor: continuation.resumeCursor,

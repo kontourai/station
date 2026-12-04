@@ -64,9 +64,9 @@ export function getHelpPrompts(view?: NavigationView): HeaderHelpPrompt[] {
     case 'connections-models':
       return [
         {
-          label: 'Check my model connections',
+          label: 'Check my providers',
           prompt:
-            'Use list_providers and system_status to check my model connections. Which need attention, and why?',
+            'Use list_providers and system_status to check my providers. Which need attention, and why?',
         },
         ...common,
       ];

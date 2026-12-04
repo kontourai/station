@@ -228,6 +228,7 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
+  includePrerequisites?: boolean;
 }
 
 interface ModelCatalogCacheEntry {
@@ -491,7 +492,7 @@ function applyRuntimeAuthenticationFailure<
       : runtime.name;
   const readinessReason =
     typeof runtime.config.proxyConnectionId === 'string'
-      ? 'The last request could not sign in through this proxy. Check the address and key in Models, then run Check connection on this engine to prove recovery.'
+      ? 'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.'
       : `${providerLabel} rejected a real runtime request. Sign in again, then run Check connection on this engine to prove recovery.`;
   return {
     ...runtime,
@@ -1536,6 +1537,18 @@ export class ConnectionService {
       this.agentRegistry && options.registryAuthoritative !== false
         ? await raceWithSignal(this.agentRegistry.load(), options.signal)
         : undefined;
+    // The catalogue lists engines that are not registered too, so it reads the
+    // registry only to tell which of them the person has added. A registry
+    // that cannot be read leaves every engine not added: an engine is never
+    // started on a guess.
+    const addedRegistry =
+      registry ??
+      (this.agentRegistry
+        ? await raceWithSignal(
+            this.agentRegistry.load().catch(() => null),
+            options.signal,
+          )
+        : undefined);
     const inspector = createConnectionInspector({
       adapters: () => adapters,
       appConfig: () => appConfig,
@@ -1543,6 +1556,17 @@ export class ConnectionService {
       acpStatus: () => this.getACPStatus(),
       publicConnection: (engineIdentity) =>
         publicEngineConnection(adapters, registry, engineIdentity),
+      ...(addedRegistry === undefined
+        ? {}
+        : {
+            engineAdded: (engineIdentity) =>
+              addedRegistry !== null &&
+              publicEngineConnection(
+                adapters,
+                addedRegistry,
+                engineIdentity,
+              ) !== undefined,
+          }),
       onInspectionFailure: options.abortOnFailure,
       ...(options.boundAdapterObservations
         ? {
@@ -1588,15 +1612,14 @@ export class ConnectionService {
               config: {
                 ...runtime.config,
                 readinessReason: hasReadyModel
-                  ? 'Station’s engine has an available model connection.'
-                  : 'Station’s engine requires an available model connection.',
+                  ? 'Station’s engine has an available provider.'
+                  : 'Station’s engine requires an available provider.',
               },
               prerequisites: [
                 {
                   id: 'station-model-connection',
-                  name: 'Model connection',
-                  description:
-                    'Station requires at least one ready model connection.',
+                  name: 'Provider',
+                  description: 'Station requires at least one ready provider.',
                   status: hasReadyModel
                     ? ('installed' as const)
                     : ('missing' as const),
@@ -1950,16 +1973,25 @@ export class ConnectionService {
     });
   }
 
-  async getConnection(id: string): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections();
+  /**
+   * One connection by id. Pass inspection options to read it without the
+   * checks that can start an engine (a caller that needs only its saved
+   * settings, or its identity, does not start the program to get them).
+   */
+  async getConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<ConnectionConfig | null> {
+    const connections = await this.listConnections(options);
     return connections.find((connection) => connection.id === id) ?? null;
   }
 
   /**
-   * `createOnly` refuses to replace an existing model connection: a create
-   * that reuses an id would otherwise overwrite that record wholesale,
-   * including its stored secrets. Agent connections are adapter-owned and can
-   * only be updated, so the flag does not apply to them.
+   * `createOnly` refuses to replace an existing connection: a create that
+   * reuses an id would otherwise overwrite that record wholesale, including
+   * its stored secrets. Agent connections are adapter-owned and can only be
+   * updated, never created, so a create-only save of one is always a reuse of
+   * an existing registration and is refused; they are updated through PUT.
    */
   async saveConnection(
     connection: ConnectionConfig,
@@ -1991,6 +2023,10 @@ export class ConnectionService {
       await this.providerService.saveProviderConnection(prepared);
       this.invalidateUnobservedMutation();
     } else {
+      // A create cannot make an adapter-owned engine connection: it can only
+      // reach an existing registration, which is an update's to change.
+      if (options.createOnly)
+        throw new ConnectionAlreadyExistsError(connection.id);
       // Resolve from the raw provider/ACP projection so a previous failed
       // registry CAS can be retried. The public listing remains registry-only.
       const current = (
@@ -1998,6 +2034,13 @@ export class ConnectionService {
           this.listModelConnections(),
           {
             registryAuthoritative: false,
+            // Only the connection's identity and type are read here. Its
+            // readiness is read after the save, as the connection will then
+            // be: inspecting the row as it is now would start the engine of
+            // a connection this save is turning off.
+            includePrerequisites: false,
+            includeModelCatalog: false,
+            includeCommands: false,
           },
         )
       ).find((candidate) => {
@@ -2422,7 +2465,15 @@ export class ConnectionService {
   async getCredentialRecovery(
     connectionId: string,
   ): Promise<CredentialRecoveryGroupProjection> {
-    const connection = await this.getConnection(connectionId);
+    // Only its kind is read: that does not need an inspection, which
+    // would run the engine's checks a second time for a caller that already
+    // resolved the connection.
+    const connection = await this.getConnection(connectionId, {
+      includePrerequisites: false,
+      includeModelCatalog: false,
+      includeCommands: false,
+    });
+
     if (connection?.kind !== 'agent') {
       throw new Error(`Agent connection '${connectionId}' not found`);
     }
@@ -3595,6 +3646,14 @@ export class ConnectionService {
     const engineIdentity = String(registryConnection?.id ?? id);
     const connection = await this.getConnection(publicConnectionId);
     if (!connection) throw new Error(`Connection '${id}' not found`);
+    // The read starts the engine's program, so a turned-off engine is not
+    // asked: it reports nothing, which is not an allowance of zero.
+    if (!connection.enabled)
+      return {
+        kind: 'unavailable',
+        reason: 'not-reported',
+        detail: 'This engine is turned off, so Station did not ask it.',
+      };
     const adapter = this.getProviderAdapters().find(
       (candidate) => engineIdForAdapter(candidate) === engineIdentity,
     );

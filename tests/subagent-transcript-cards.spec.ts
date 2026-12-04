@@ -4,7 +4,6 @@ import capturedCodexEvents from '../src-ui/src/__tests__/fixtures/codex-subagent
 };
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationSse,
@@ -220,7 +219,6 @@ test.describe('subagent transcript cards', () => {
         );
       }, theme);
       await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-      await dismissSetupLauncher(page);
       await openChatRegion(page);
       await waitForMockOrchestrationSse(page);
       await emit(page, {
@@ -356,7 +354,6 @@ test.describe('subagent transcript cards', () => {
     }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 1100 });
       await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-      await dismissSetupLauncher(page);
       await openChatRegion(page);
       await waitForMockOrchestrationSse(page);
       const captured = JSON.parse(
@@ -458,7 +455,6 @@ test.describe('subagent transcript cards', () => {
     // Tall enough that the dock's transcript shows the expanded card whole.
     await page.setViewportSize({ width: 1280, height: 1100 });
     await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
@@ -841,7 +837,6 @@ test.describe('subagent transcript cards', () => {
         await page.goto(
           `/projects/dev/layouts/code?chat=${encodeURIComponent(CONVERSATION_ID)}`,
         );
-        await dismissSetupLauncher(page);
         await waitForMockOrchestrationSse(page);
         await emitShellTurn(page);
         const header = page.getByTestId('chat-dock-mobile-header');
@@ -865,7 +860,6 @@ test.describe('subagent transcript cards', () => {
       }, testInfo) => {
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
-        await dismissSetupLauncher(page);
         await openChatRegion(page);
         await waitForMockOrchestrationSse(page);
         await emitShellTurn(page);

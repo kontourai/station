@@ -86,7 +86,7 @@ export function ChatEmptyState({
   if (status && (shouldShowSetupBanner(status) || runtimeOnlyNeedsModel)) {
     const content = runtimeOnlyNeedsModel
       ? {
-          title: `${agentName} needs a model connection`,
+          title: `${agentName} needs a provider`,
           // The heading and title already say what is missing.
           description: '',
           actionLabel: 'Manage connections',

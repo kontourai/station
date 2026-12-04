@@ -182,10 +182,14 @@ import {
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import {
-  CredentialProfileEnvironmentError,
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import {
+  type ConnectionLaunchGuard,
+  resolveAppHomeEnvForStart,
+} from '../app-home/credential-profile-env.js';
 import {
   type ClaudeAuthStatusProbe,
   detectClaudeAuthState,
@@ -1224,7 +1228,8 @@ export interface ClaudeAdapterOptions {
    * `adoptSession`'s doc comment for why adoption deliberately never applies it.
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -1248,7 +1253,9 @@ export interface ClaudeAdapterOptions {
    * {@link claudeArtifactsSpawnEnv} for what reaches the spawn.
    */
   getArtifactsEnabled?: () => Promise<boolean>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Station#1157 review fix (MEDIUM): the running instance's own
    * station-control operational env (`stationControlSpawnEnv(port)`'s
@@ -1975,16 +1982,32 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           input.threadId,
           input.agent,
         );
+      // A start that was shown an account is judged where the environment is
+      // selected; a resumed source home selects none, so it cannot be.
+      if (sourceCursor && input.expectedCredential)
+        throw new CredentialSelectionChangedError('unreadable');
       const resolvedHome = sourceCursor
         ? undefined
-        : await this.resolveAppHomeEnv(input.credentialProfileRef);
+        : await this.resolveAppHomeEnv(
+            input.credentialProfileRef,
+            input.expectedCredential,
+          );
       const appHomeEnv = resolvedHome?.env;
       // station#2072: the connection env's routing keys apply to every SDK
       // spawn, but its config-home key must NOT apply where the app-home env
       // is deliberately absent (adoption and source-affinity resume —
       // archive#896 decision 2's config-root orphaning concern: running the
       // child under a different config home would strand it there).
-      const connectionLaunch = await this.options.getConnectionLaunch?.();
+      const connectionLaunch = await this.options.getConnectionLaunch?.(
+        input.expectedCredential
+          ? {
+              ...(input.credentialProfileRef
+                ? { credentialProfileRef: input.credentialProfileRef }
+                : {}),
+              expectedCredential: input.expectedCredential,
+            }
+          : undefined,
+      );
       const connectionEnv = claudeConnectionEnvForSpawn(
         connectionLaunch
           ? connectionLaunch.env
@@ -4475,6 +4498,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` (boot priming and system status reach here).
@@ -4484,6 +4508,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       'Claude',
     );
     if (managed) return managed;
+    if (options?.detectOnly) return this.detectPrerequisites(options.signal);
     // #1551: resolve ONCE and hand that single answer to both the
     // install-status derivation (`findBinary`) and the description below, so
     // the executable this reports is the one the spawn path resolves — not a
@@ -4549,6 +4574,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           prerequisite.id === CLAUDE_CLI_PREREQUISITE_ID
             ? {
                 ...prerequisite,
+                // A lookup that failed is not an observation that nothing is
+                // installed, so it is never read as "missing": nothing offers
+                // to install over a program that may be there.
+                ...(executable.reason === 'resolution-failed' &&
+                prerequisite.status === 'missing'
+                  ? { status: 'error' as const }
+                  : {}),
                 description: prerequisite.description
                   ? `${prerequisite.description} ${sentence}`
                   : sentence,
@@ -4560,6 +4592,42 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       CLAUDE_CLI_COMMAND,
       await this.connectionProxyRouteLabel(),
     );
+  }
+
+  /**
+   * Whether `claude` is found and whether its sign-in files say signed in,
+   * without starting any Claude Code program: no `--version` (so no choice
+   * between the installed copy and the bundled one is made), no `auth status`,
+   * no SDK query. For an engine that is not added and turned on.
+   */
+  private async detectPrerequisites(
+    signal: AbortSignal | undefined,
+  ): Promise<Prerequisite[]> {
+    const pinned = managedEngineBinaryPath('claude');
+    const found =
+      (await (this.options.findBinary ?? findCliBinaryAsync)(
+        pinned ?? CLAUDE_CLI_COMMAND,
+      )) ?? null;
+    return buildCliRuntimePrerequisites({
+      command: CLAUDE_CLI_COMMAND,
+      displayName: 'Claude',
+      versionArgs: CLAUDE_VERSION_ARGS,
+      findBinary: () => found,
+      detectOnly: true,
+      // Credentials in the environment or in the config folder, read as files.
+      // No probe is given, so `claude auth status` is never asked.
+      detectAuthStateFromFiles: async () =>
+        detectClaudeAuthState({
+          ...process.env,
+          ...claudeConnectionEnvForSpawn(
+            await this.resolveConnectionEnv(),
+            true,
+          ),
+        }),
+      installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
+      authStep: 'Run `claude auth login` before starting Station.',
+      signal,
+    });
   }
 
   /**
@@ -6236,21 +6304,18 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      (this.options.logger ?? console).warn?.(
-        `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        (this.options.logger ?? console).warn?.(
+          `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
+        );
+      },
+    );
   }
 
   /**

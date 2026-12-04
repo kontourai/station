@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
 import type {
   EngineConnectionId,
   EngineId,
@@ -26,12 +27,14 @@ import {
 } from '../../providers/adapter-identity.js';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import { checkBedrockCredentials } from '../../providers/llm/bedrock.js';
+import { nativeEngineInstall } from '../../providers/llm/native-engine-installs.js';
 import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import {
   onboardingRecommendations,
   systemOps,
@@ -307,6 +310,11 @@ async function resolveRuntimeConnectionState(
 ): Promise<{
   isEnabled: (engineId: EngineId) => boolean;
   connectionIdFor: (engineId: EngineId) => EngineConnectionId | undefined;
+  /**
+   * Whether one saved connection (by its public id) is registered and turned
+   * on. Absent when the live list is unavailable and no answer is known.
+   */
+  connectionMayStart?: (connectionId: string) => boolean;
 }> {
   if (typeof deps.listEngineConnectionStates !== 'function') {
     return {
@@ -328,9 +336,22 @@ async function resolveRuntimeConnectionState(
     return {
       isEnabled: (engineId) => !disabled.has(engineId),
       connectionIdFor: (engineId) => connectionIds.get(engineId),
+      // A saved connection is listed only when it is registered, so one that
+      // is missing here (a config saved after a failed first add) is not
+      // started; a listed one carries its effective switch.
+      connectionMayStart: (connectionId) =>
+        connections.some(
+          (connection) =>
+            String(connection.engineConnectionId) === connectionId &&
+            connection.enabled,
+        ),
     };
   } catch {
-    return { isEnabled: () => false, connectionIdFor: () => undefined };
+    return {
+      isEnabled: () => false,
+      connectionIdFor: () => undefined,
+      connectionMayStart: () => false,
+    };
   }
 }
 
@@ -400,9 +421,17 @@ export async function resolveExternalEngineReadiness(
         // Must match `engineIdForAdapter`, which is the key used for the
         // engine's enabled setting.
         try {
+          // An engine that is not added and turned on is only looked for on
+          // the path and in its sign-in files: listing it never starts it.
+          const mayStart =
+            isRuntimeEnabled(engineId) &&
+            publicEngineConnectionId !== undefined;
           const prerequisites =
             (await raceWithSignal(
-              adapter.getPrerequisites({ signal }),
+              adapter.getPrerequisites({
+                signal,
+                ...(mayStart ? {} : { detectOnly: true }),
+              }),
               signal,
             )) ?? [];
           const adapterReadiness = resolveRuntimeAdapterReadiness({
@@ -411,10 +440,16 @@ export async function resolveExternalEngineReadiness(
             enabled: true,
             prerequisites,
           });
+          // Installed is a fact about the program being there; its health is
+          // the status. A program that was found and then failed its version
+          // check is detected (and not ready), so the page can say so instead
+          // of offering an install over it.
           const detected = adapterReadiness.prerequisites.some(
             (prerequisite) =>
               prerequisite.id.endsWith('-cli') &&
-              prerequisite.status === 'installed',
+              (prerequisite.status === 'installed' ||
+                (prerequisite.status === 'error' &&
+                  prerequisite.found === true)),
           );
           // A connection the user disabled is not a chat-readiness candidate:
           // the agent-manufacture path withholds it. We still probe first so
@@ -459,6 +494,24 @@ export async function resolveExternalEngineReadiness(
               prerequisite.id.endsWith('-auth') &&
               prerequisite.status === 'missing',
           );
+          // An install is offered only on a positive miss: a completed lookup
+          // found no program (a failed or refused one is `error`, never
+          // `missing`), the engine is not disabled (returned above) and the
+          // managed policy lets it run.
+          const install =
+            !detected &&
+            !cannotVerify &&
+            adapterReadiness.prerequisites.some(
+              (prerequisite) =>
+                prerequisite.id.endsWith('-cli') &&
+                prerequisite.status === 'missing',
+            ) &&
+            engineAllowedByManagedPolicy(engineId)
+              ? installRecipeForPlatform(
+                  nativeEngineInstall(engineId)?.install,
+                  process.platform,
+                )
+              : undefined;
           return {
             engineId,
             name,
@@ -466,6 +519,7 @@ export async function resolveExternalEngineReadiness(
             detected,
             ready: false,
             source: null,
+            ...(install ? { install } : {}),
             reason: cannotVerify
               ? 'cannot_verify'
               : completedCliError
@@ -709,8 +763,8 @@ function buildSystemRecommendation(input: {
     return {
       code: 'configured-chat-ready',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'A chat-capable model connection is already configured',
+      actionLabel: 'Review providers',
+      title: 'A chat-capable provider is already configured',
       detail: `Station can already route chat through ${enabledLlmProvider.type}. Review connections if you want to change the default.`,
     };
   }
@@ -742,28 +796,28 @@ function buildSystemRecommendation(input: {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'Choose which model connection Station uses',
+        actionLabel: 'Choose a default provider',
+        title: 'Choose which provider Station uses',
         detail:
-          'More than one model connection is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
+          'More than one provider is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
       };
     }
     if (input.binding?.kind === 'invalid') {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'The default model connection is unavailable',
+        actionLabel: 'Choose a default provider',
+        title: 'The default provider is unavailable',
         detail:
-          'The model connection Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
+          'The provider Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
       };
     }
     return {
       code: 'configured-no-chat',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'No model connection is ready for chat',
-      detail: 'Enable or repair a model connection in Customize → Providers.',
+      actionLabel: 'Review providers',
+      title: 'No provider is ready for chat',
+      detail: 'Enable or repair a provider in Customize → Providers.',
     };
   }
   if (detectedProvider) {
@@ -785,7 +839,7 @@ function buildSystemRecommendation(input: {
     type: 'connections',
     actionLabel: 'Open Customize',
     title: 'Choose what powers Station',
-    detail: 'Add a model connection or engine for chat, agents, or both.',
+    detail: 'Add a provider or engine for chat, agents, or both.',
   };
 }
 
@@ -840,7 +894,10 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
       ).catch(() => ({
         isEnabled: () => false,
         connectionIdFor: () => undefined,
+        connectionMayStart: () => false,
       }));
+      const adapters = getProviderAdapters();
+      const engineAdapters = new Set<unknown>(adapters);
       const unconnectedACPRegistryEntries = await raceWithSignal(
         deps.listUnconnectedACPRegistryEntries?.() ?? Promise.resolve([]),
         controller.signal,
@@ -863,7 +920,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
           deps.checkOllamaAvailability?.() ?? Promise.resolve(false),
         ),
         resolveExternalEngineReadiness(
-          undefined,
+          adapters,
           controller.signal,
           runtimeConnectionState.isEnabled,
           (adapter) =>
@@ -874,7 +931,29 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
               : connectionIdForAdapter(adapter),
           unconnectedACPRegistryEntries,
         ),
-        getAllPrerequisites({ signal: controller.signal }),
+        getAllPrerequisites({
+          signal: controller.signal,
+          // The same rule as the engine readiness above: an engine adapter
+          // that is not added and turned on is detected, never started.
+          ...(runtimeConnectionState.connectionMayStart
+            ? { connectionMayStart: runtimeConnectionState.connectionMayStart }
+            : {}),
+          detectOnly: (provider) => {
+            if (!engineAdapters.has(provider)) return false;
+            const adapter = provider as ProviderAdapterShape;
+            // Saved ACP connections are each added by definition; the adapter
+            // reads each one's own switch.
+            if (adapter.provider === 'acp') return false;
+            const id = engineIdForAdapter(adapter);
+            const connectionId =
+              typeof deps.listEngineConnectionStates === 'function'
+                ? runtimeConnectionState.connectionIdFor(id)
+                : connectionIdForAdapter(adapter);
+            return !(
+              connectionId !== undefined && runtimeConnectionState.isEnabled(id)
+            );
+          },
+        }),
         discoverDeveloperServices(),
       ]);
       snapshot = {
@@ -1047,8 +1126,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },
@@ -1103,8 +1182,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },

@@ -55,8 +55,9 @@ owns the server composition.
 
 ## Connections
 
-Model connections let Station's engine use a model service. Engine connections
-reach an agent app that owns its own loop. The tabs separate those responsibilities.
+Providers are what agents run on: a subscription signed in through an engine,
+or a key or local model Station keeps. Engine connections reach an agent app
+that owns its own loop. Customize lists Providers and Engines separately.
 
 This screenshot uses **sample API responses**. Its Ready label shows how that
 state is presented; it is not a successful test against a live model service.

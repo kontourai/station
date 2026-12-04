@@ -4041,6 +4041,8 @@ export class AcpAdapter implements ProviderAdapterShape {
   async getPrerequisites(options?: {
     signal?: AbortSignal;
     connectionId?: string;
+    detectOnly?: boolean;
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]> {
     const connections = await this.connections();
     if (connections.length === 0) {
@@ -4075,6 +4077,13 @@ export class AcpAdapter implements ProviderAdapterShape {
           command: config.command,
           displayName: config.name,
           versionArgs: ['--version'],
+          // A connection turned off or not added, like a caller that asked to
+          // detect only, is looked for on the path and nothing is run for it.
+          ...(options?.detectOnly ||
+          config.enabled === false ||
+          options?.mayStartConnection?.(config.id) === false
+            ? { detectOnly: true as const }
+            : {}),
           ...(managed
             ? { findBinary: () => managed.runtime, runtime: 'managed' as const }
             : {}),
@@ -4087,6 +4096,15 @@ export class AcpAdapter implements ProviderAdapterShape {
           // said, decides it (engine-auth-status.ts).
           detectAuthState: async () =>
             (await engineSignInStatus(config, { commandOnly: true })).state,
+          // Detecting only: what the vault or an earlier run recorded, never
+          // the status command.
+          detectAuthStateFromFiles: async () =>
+            (
+              await engineSignInStatus(config, {
+                commandOnly: true,
+                detectOnly: true,
+              })
+            ).state,
           unverifiedAuthDescription: engineStatusCheckable(config)
             ? `Station could not tell whether ${config.name} is signed in.`
             : `Station has no way to check whether ${config.name} is signed in. If a chat reports that it needs a sign-in, sign in from this engine's page.`,

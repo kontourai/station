@@ -71,8 +71,9 @@ function baseShape(
  * So the overlap is a consequence, not a definition, and any future route whose
  * pane opens on a detail without changing its identity belongs here and not
  * there. Deliberately a switch and not a truthiness test over unknown fields:
- * `plugins`, `review-queue`, `connections-models`, `connections-engines`,
- * `connections-tools` and bare `agents` name no record and open on their list.
+ * `plugins`, `review-queue`, `connections-engines`, `connections-tools` and
+ * bare `agents` name no record and open on their list. The Providers overview
+ * is a flow page, so it is not a pane and never reaches this question.
  */
 function routeOpensDetailPane(view: NavigationView): boolean {
   switch (view.type) {
@@ -107,7 +108,7 @@ function paneIdForRoute(view: NavigationView): string | null {
     case 'connections-engines':
     case 'connections-engine-edit':
       return CONNECTIONS_ENGINES_PANE_ID;
-    case 'connections-models':
+    // Only the editor mounts the pane; the overview is a flow page.
     case 'connections-model-edit':
       return CONNECTIONS_MODELS_PANE_ID;
     default:

@@ -119,8 +119,8 @@ given; the engineering reading that follows them says where it adds rules.
    package. It names:
    - plugins, with pinned versions and required keys;
    - defaults: the Home layout, project layout templates and default panes;
-   - setup: onboarding steps, and the offered sign-in providers with their
-     configuration;
+   - setup: the offered sign-in providers with their configuration (first run
+     is Home itself, so there are no onboarding steps to name);
    - branding, built on #2902's theming;
    - policy: trust defaults, personal-layout policy and similar.
 
@@ -635,10 +635,12 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The Personal Boards `+` creates an "Untitled Board" and enters rename.
-    The section and its `+` remain visible when no Board exists
+  - The section stays visible when no Board exists, with its hint and Discover
     ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
-  - The palette offers "New Board".
+    (When this was verified it carried a `+` that created an "Untitled Board"
+    and entered rename; the quiet sidebar removed it.)
+  - The palette offers "New Board", which creates an "Untitled Board", opens it
+    and, on an expanded desktop sidebar, enters rename.
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).
@@ -1037,7 +1039,7 @@ the install prompt shows them. It cannot pre-grant:
 | Brand | Typography within the token contract | new (not in the allowlist) | — |
 | Brand | Splash | new | — |
 | Brand | Copy | needs a hook (small catalog, many literal "Station" strings) | [catalog.en-US.ts](../../src-ui/src/i18n/catalog.en-US.ts) |
-| Setup | Onboarding steps and copy | needs a hook (code-defined steps) | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
+| Setup | Onboarding steps and copy | none to hook: first run is Home itself, with no steps. Only the unpaired phone sample keeps a labelled walkthrough | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
 | Setup | Welcome message | exists, unused by any view | `branding.getWelcomeMessage` |
 | Setup | Empty states, help and docs links | needs a hook | e.g. [ChatEmptyState.tsx](../../src-ui/src/components/chat/ChatEmptyState.tsx) |
 | Setup | Sign-in providers and pairing policy (configuration only) | exists as operator deployment configuration; needs a manifest hook | [deployment authentication](../guides/deployment-authentication.md) |
@@ -2302,17 +2304,17 @@ key, and a catalog-equality test for the legacy profile.
 - Manifest sections for brand, setup and defaults, grounded on the existing
   `branding` provider, the theme validator, the OIDC configuration file and
   the profile service.
-- New hooks for favicon, title, onboarding copy, empty states, help links and
-  legal links.
+- New hooks for favicon, title, empty states, help links and legal links. First
+  run is Home itself, so there are no onboarding steps or onboarding copy to
+  hook.
 - A fixed kernel-prompt frame with a provenance line.
 - Use the `validateBrandOverride` path that #2952 landed; add no second
   validator.
 
 Acceptance:
 
-- The acme example changes the product name, logo, favicon, theme tokens and
-  onboarding copy. Each is asserted from the rendered DOM and computed
-  styles.
+- The acme example changes the product name, logo, favicon and theme tokens.
+  Each is asserted from the rendered DOM and computed styles.
 - Under acme branding, the kernel prompts (consent, approval, sign-in
   recovery, safe mode) keep the Station frame and the provenance line
   "acme-distribution by <publisher>". A theme that tries to hide or restyle

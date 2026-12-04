@@ -197,8 +197,15 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation** with the Project picker
-beneath it. Other drafts put the selected Project in **What would you like to do?**
+it. First-run Home uses **Start your first conversation**. Station's one-sentence
+note on what it found on this computer sits under that heading, and the Project
+picker is in the message box's own bar, beside the Agent & model control and
+Start (stacked, each 44 px high, at phone width). The location line is left out
+there while no other Station can be chosen, because the note already names the
+computer. When the Agent shown is an engine that is installed but not signed in, on
+first-run Home, Start reads **Sign in and start**: it opens that engine's sign-in
+and sends the message, kept in the field meanwhile, once the engine can run, to the Station, connection and account that were asked for.
+Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. Compact Home drafts shorten the message box.
 
 On the current Station, **Create project** in the Project picker opens the
@@ -260,7 +267,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
-  prompt, files, choices, a hand-off or a Task replaces it. Text a draft
+  prompt, files, choices, a hand-off or a Task replaces it, except one that asks
+  to fill only an empty draft (Customize's Ask Station to set something up): the
+  pane that takes it looks at its own draft, text and attachments both, fills an
+  empty one and otherwise focuses the draft and keeps it. Text a draft
   held when it closed without starting opens the next plain New chat for the
   same Project: the dock's Project when the draft closed (a Project
   picked inside the draft does not move it), or none; a draft a sender opened hands
@@ -396,8 +406,10 @@ of these routes require separate evidence from the source and controlled tests.
 
 Home keeps a screen-reader page title while the shared composer owns the
 visible start heading. A confirmed empty Station shows a first-conversation
-heading and two next steps: review available agents (or open engine setup when
-none can run), and optionally open a Project. The same compact inline composer
+heading and, beside the composer, a list of the coding engines Station found on
+the computer, each with the one step it needs (sign in, add, or none), plus links
+to change the default for new chats (once one is recorded), add a Project and connect
+something else. The same compact inline composer
 starts the conversation. Empty Recent work is omitted only for this confirmed
 first session; loading and failed reads retain their status and recovery.
 
@@ -560,7 +572,8 @@ drafts readable. See [Station connections](station-connection.md) for the full c
 
 Home and New Chat share the heading with its inline Project picker, optional
 No project action, compact Agent/Model row, and Station/location line below the
-message. They reuse the same menus and selection memory. Responsive browser
+message (the first-run Home puts the Project picker in the message box's bar and
+drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
 promoting this preview.

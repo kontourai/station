@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 103,
+  "pageLocalMediaQueryCeiling": 102,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -13,10 +13,6 @@
       "count": 1,
       "reason": "The shared info-tip trigger shrinks its glyph box at 768px so the tip does not crowd the label it annotates."
     },
-    "src-ui/src/components/OnboardingGate.css": {
-      "count": 1,
-      "reason": "The setup launcher is fixed shell chrome; on a short viewport it is bounded against the live toolbar and dock heights."
-    },
     "src-ui/src/components/PathAutocomplete.css": {
       "count": 1,
       "reason": "The shared path field's dropdown drops absolute positioning on touch so it cannot open off-screen."
@@ -28,6 +24,10 @@
     "src-ui/src/components/TasksLayout.css": {
       "count": 1,
       "reason": "One tighter page gutter at 640px."
+    },
+    "src-ui/src/components/ChoiceTile.css": {
+      "count": 1,
+      "reason": "One block: `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as Toggle.css). The shared choice tile draws its own selected dot as a background, which forced colours repaint as Canvas, so a chosen tile read the same as an unchosen one until this block painted the dot in Highlight. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
     },
     "src-ui/src/components/Toggle.css": {
       "count": 2,
@@ -44,6 +44,10 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/home/HomeSlotNarrow.css": {
+      "count": 1,
+      "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
     },
     "src-ui/src/components/control-surfaces.css": {
       "count": 6,
@@ -89,17 +93,9 @@
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
     },
-    "src-ui/src/components/first-run/AboutYouStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own option touch floor."
-    },
     "src-ui/src/components/first-run/Coachmark.css": {
       "count": 1,
       "reason": "First-run coachmark: its own action touch floors."
-    },
-    "src-ui/src/components/first-run/EnginesStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own row touch floor and centring."
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,

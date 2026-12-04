@@ -740,7 +740,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
     fetchMock.mockReset();
   });
 
-  test('discovers only ready receiver model connections for the Station engine', async () => {
+  test('discovers only ready receiver providers for the Station engine', async () => {
     installRemoteStationFetch(
       '/api/orchestration/delegations',
       {},

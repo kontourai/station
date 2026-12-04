@@ -184,6 +184,8 @@ import { runMuseMcpList } from '../../providers/adapters/muse-mcp-status.js';
 import { runMuseSchemaCommand } from '../../providers/adapters/muse-serve-schema.js';
 import { OllamaAdapter } from '../../providers/adapters/ollama-adapter.js';
 import {
+  assertSettingsCredentialExpectation,
+  type ConnectionLaunchGuard,
   type CredentialProfileAppHomeEnvOptions,
   configuredEngineHomes,
   createCredentialProfileAppHomeEnvPeek,
@@ -193,6 +195,7 @@ import {
 import { normalizeCredentialProfileRegistry } from '../../providers/app-home/credential-profile-registry.js';
 import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { disposeRetainedPreparedPluginProviders } from '../../providers/registries/registry.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { BuildProvenanceSnapshot } from '../../routes/system/build-provenance.js';
 import { createStationConfinementPreflight } from '../../security/confinement/confinement-preflight.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
@@ -962,9 +965,22 @@ export class StationRuntime {
       (await this.configLoader.loadAppConfig()).agentConnections?.claude,
     warn: (message) =>
       (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('claude', settings),
   };
-  private readonly claudeConnectionLaunch = async () => {
+  private readonly claudeConnectionLaunch = async (
+    guard?: ConnectionLaunchGuard,
+  ) => {
     const config = await this.configLoader.loadAppConfig();
+    // The launch environment is built from this read, so a start that was
+    // shown an account is judged against it as well.
+    if (guard)
+      assertSettingsCredentialExpectation(
+        this.claudeAppHomeSettings,
+        config.agentConnections?.claude,
+        guard.credentialProfileRef,
+        guard.expectedCredential,
+      );
     return engineProxyLaunch(
       'claude',
       config.agentConnections?.claude?.config,
@@ -1086,6 +1102,15 @@ export class StationRuntime {
         details,
       ),
   });
+  private readonly codexAppHomeSettings: CredentialProfileAppHomeEnvOptions = {
+    engine: 'codex',
+    loadConnectionSettings: async () =>
+      (await this.configLoader.loadAppConfig()).agentConnections?.codex,
+    warn: (message) =>
+      (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('codex', settings),
+  };
   private codexAdapter = new CodexAdapter({
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
@@ -1144,20 +1169,22 @@ export class StationRuntime {
     // getAppHomeEnv closure above; codex has no `getProvideSkills` analog
     // (skills stay claude/workspace-channel only this wave). As above,
     // selected-profile failures block the spawn instead of falling back.
-    getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
-      engine: 'codex',
-      loadConnectionSettings: async () =>
-        (await this.configLoader.loadAppConfig()).agentConnections?.codex,
-      warn: (message) =>
-        (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(
-          message,
-        ),
-    }),
+    getAppHomeEnv: createCredentialProfileAppHomeEnvResolver(
+      this.codexAppHomeSettings,
+    ),
     // station#2072: codex counterpart of claudeAdapter's getConnectionEnv
     // closure above — same sanitization, same lazy capture, `CODEX_HOME`
     // as the config-home key.
-    getConnectionLaunch: async () => {
+    getConnectionLaunch: async (guard) => {
       const config = await this.configLoader.loadAppConfig();
+      // As the Claude launch above: judged against the read it is built from.
+      if (guard)
+        assertSettingsCredentialExpectation(
+          this.codexAppHomeSettings,
+          config.agentConnections?.codex,
+          guard.credentialProfileRef,
+          guard.expectedCredential,
+        );
       return engineProxyLaunch(
         'codex',
         config.agentConnections?.codex?.config,
@@ -1239,6 +1266,8 @@ export class StationRuntime {
       (await this.configLoader.loadAppConfig()).agentConnections?.muse,
     warn: (message) =>
       (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(message),
+    selectCredential: (settings) =>
+      selectCredentialFromSettings('muse', settings),
   };
   private museAdapter = new MuseAdapter({
     // A host on a schema fingerprint nobody verified is checked against its
@@ -4130,6 +4159,7 @@ export class StationRuntime {
           : undefined,
         homeDir: this.configLoader.getProjectHomeDir(),
         appConfig: snapshot.config,
+        configStore: this.configLoader,
         version: packageJson.version,
         buildProvenance: this.buildProvenanceSnapshot ?? null,
         logger: this.logger,
@@ -5382,11 +5412,46 @@ export class StationRuntime {
     // Signalled like the adoption above (station#1586 M2). Read
     // `enginePrerequisitePrimingAbort`'s doc for what that does and does not
     // stop: it bounds this priming, not a probe child already spawned.
-    void primeEnginePrerequisites({
-      adapters: [this.claudeAdapter],
-      logger: this.logger,
-      signal: this.enginePrerequisitePrimingAbort.signal,
-    });
+    //
+    // Only for Claude Code when it is added and turned on: the probe runs the
+    // program, and a program the person has not asked Station to use is not
+    // started to warm anything.
+    void this.primeClaudePrerequisitesWhenAddedAndOn();
+  }
+
+  /**
+   * Warms Claude Code's prerequisite probe, but only when its engine
+   * connection is added and turned on: the probe runs the program, and an
+   * engine the person has not asked Station to use is not started to warm
+   * anything. Never throws.
+   */
+  private async primeClaudePrerequisitesWhenAddedAndOn(): Promise<void> {
+    try {
+      if (!(await this.claudeIsAddedAndOn())) return;
+      await primeEnginePrerequisites({
+        adapters: [this.claudeAdapter],
+        logger: this.logger,
+        signal: this.enginePrerequisitePrimingAbort.signal,
+      });
+    } catch (error: unknown) {
+      this.logger.warn('Claude prerequisite priming was skipped', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * Whether the Claude Code engine connection is in the registry and not
+   * turned off. Reads the registry and the saved switch only; starts nothing.
+   */
+  private async claudeIsAddedAndOn(): Promise<boolean> {
+    const identities =
+      await this.connectionService.listEngineConnectionIdentities();
+    if (!identities.some((identity) => identity.engineId === 'claude'))
+      return false;
+    const settings = (await this.configLoader.loadAppConfig()).agentConnections
+      ?.claude;
+    return settings?.enabled !== false;
   }
 
   private async cleanupFailedInitialization(error: unknown): Promise<never> {

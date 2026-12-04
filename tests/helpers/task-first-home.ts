@@ -184,17 +184,6 @@ export async function mockTaskFirstHome(
     }),
   );
   /*
-   * archive#3783: `firstRun.status` decides whether Home renders the first-run
-   * setup CARD (`resolveFirstRunOffer`: 'pending'|'skipped' → offered).
-   * Without the key the chapter returns null, so the card's
-   * `.editor-btn--primary "Set up Station"` — 121x34 on a live instance at
-   * 390x844 — was never in the DOM this fixture's geometry assertion scans.
-   *
-   * 'skipped', not 'pending': 'pending' also sets `autoOpen`, which would pop
-   * the chapter DIALOG over the surface the rest of this test measures. The
-   * launcher suppression above is orthogonal — it feeds `launcherWouldShow`,
-   * which gates auto-open, not the card.
-   *
    * Routed by its OWN pattern rather than only inside the `/api/` handler:
    * `useConfigQuery` requests `${apiBase}/config/app`, and when
    * `apiBase` is same-origin that path never enters the `/api/` handler at

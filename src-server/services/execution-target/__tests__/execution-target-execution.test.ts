@@ -225,6 +225,64 @@ describe('executeForegroundMessage', () => {
     expect(deps.sendTurn).not.toHaveBeenCalled();
   });
 
+  test('the credential a first send was shown rides the provider start, and an ordinary start carries none', async () => {
+    const deps = dependencies();
+    deps.getAgent = async () => ({
+      slug: 'station',
+      available: true,
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    });
+    deps.getConnection = async () => ({
+      id: 'claude',
+      name: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      config: { provider: 'claude' },
+      prerequisites: [],
+    });
+    const namespace = 'b'.repeat(32);
+    deps.readCredentialSelection = vi.fn(async () => ({
+      activeProfileRef: null,
+      namespace,
+    }));
+    const target = {
+      environment: { kind: 'current' as const },
+      agent: agentId('station'),
+    };
+
+    await executeForegroundMessage(
+      {
+        target: {
+          ...target,
+          expectedCredential: { profileRef: null, namespace },
+        },
+        message: 'Held until sign-in',
+        userId: 'owner',
+      },
+      deps,
+    );
+    expect(deps.startSession).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        expectedCredential: { profileRef: null, namespace },
+      }),
+    );
+    // Not a field the engine, a receipt or an event records.
+    const [, started] = vi.mocked(deps.startSession).mock.calls.at(-1) ?? [];
+    expect(JSON.stringify(started?.metadata)).not.toContain(namespace);
+
+    await executeForegroundMessage(
+      { target, message: 'An ordinary start', userId: 'owner' },
+      deps,
+    );
+    expect(
+      vi.mocked(deps.startSession).mock.calls.at(-1)?.[1],
+    ).not.toHaveProperty('expectedCredential');
+  });
+
   test.each(['claude', 'station-agent'])(
     'inherited constraints refuse %s before any work starts',
     async (provider) => {

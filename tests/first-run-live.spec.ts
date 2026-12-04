@@ -5,11 +5,7 @@ import { loadavg } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import {
-  type AuthenticatedE2ERequest,
-  expect,
-  test,
-} from './helpers/authenticated-request';
+import { expect, test } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { waitForLazySurface } from './helpers/lazy-surface-readiness';
@@ -49,8 +45,7 @@ const MODEL = 'station-dogfood:latest';
 const REPLY = 'First live Station chat works on mobile.';
 
 // Preserve the existing ceilings until repeated measurements cover the slow hosts.
-const SETUP_LAUNCHER_TIMEOUT_MS = 20_000;
-const SETUP_CHAPTER_TIMEOUT_MS = 20_000;
+const FIRST_HOME_TIMEOUT_MS = 20_000;
 const UNCONFIGURED_COMPOSER_TIMEOUT_MS = 20_000;
 const STATION_AGENT_PICKER_TIMEOUT_MS = 20_000;
 
@@ -225,87 +220,13 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(1500));
 });
 
-async function openSetupWithoutTelemetryEndpoint(
-  page: Page,
-  request: AuthenticatedE2ERequest,
-) {
-  const [disclosure, status] = await Promise.all([
-    request.get('/api/usage-telemetry/disclosure'),
-    request.get('/api/usage-telemetry/status'),
-  ]);
-  await expect(disclosure).toBeOK();
-  await expect(status).toBeOK();
-  expect(await disclosure.json()).toMatchObject({
-    data: { endpointConfigured: false },
-  });
-  const { data: telemetry } = (await status.json()) as {
-    data: {
-      authorEndpoint?: string;
-      publishers: Record<
-        string,
-        { tier: string; reason?: string; userChoice?: string }
-      >;
-      liteInventoryRevision: string;
-      liteNotices?: Record<string, { inventoryRevision: string }>;
-    };
-  };
-  expect(telemetry.authorEndpoint ?? null).toBeNull();
-  const missingNotices: string[] = [];
-  for (const id of ['kontour', 'operator']) {
-    const publisher = telemetry.publishers[id];
-    expect(publisher).toBeDefined();
-    expect(['off', 'lite']).toContain(publisher?.tier);
-    expect(publisher?.reason).not.toBe('DNT');
-    expect(publisher?.userChoice).not.toBe('full');
-    if (
-      publisher?.tier === 'lite' &&
-      telemetry.liteNotices?.[id]?.inventoryRevision !==
-        telemetry.liteInventoryRevision
-    )
-      missingNotices.push(id);
-  }
-
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
-  if (missingNotices.length) {
-    await page.getByRole('button', { name: 'Review choices' }).click();
-    const notice = page.getByTestId('usage-telemetry-disclosure-modal');
-    await notice.getByRole('button', { name: 'Not now' }).click();
-    await expect(notice).toHaveCount(0);
-    await expect
-      .poll(async () => {
-        const response = await request.get('/api/usage-telemetry/status');
-        const { data: current } = (await response.json()) as {
-          data: typeof telemetry;
-        };
-        return missingNotices.every(
-          (id) =>
-            current.liteNotices?.[id]?.inventoryRevision ===
-            current.liteInventoryRevision,
-        );
-      })
-      .toBe(true);
-  }
-
-  await expect(page.getByTestId('first-run-disclosure')).toHaveCount(0);
-  await page
-    .getByTestId('first-run-home-card')
-    .getByRole('button', { name: 'Open setup' })
-    .click();
-  await expect(page.getByTestId('first-run-engines')).toBeVisible({
-    timeout: SETUP_CHAPTER_TIMEOUT_MS,
-  });
-  await expect(page.getByTestId('first-run-disclosure')).toHaveCount(0);
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
-}
-
-function newProjectAction(page: Page) {
+/** The two plain links under what Station found, in place of the numbered cards. */
+function addProjectLink(page: Page) {
   return page
-    .getByRole('region', { name: 'Work actions' })
-    .getByRole('button', { name: /New Project/ });
+    .getByRole('navigation', { name: 'Next steps' })
+    .getByRole('button', {
+      name: 'Add a project',
+    });
 }
 
 // archive#1628: a short, dedicated desktop check that a fresh temp-home server
@@ -341,61 +262,44 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
 
   if (!baseURL) throw new Error('First-run suite requires a UI base URL');
 
-  await recordSurfaceTiming(page, 'desktop-setup-launcher', async () => {
+  await recordSurfaceTiming(page, 'desktop-first-home', async () => {
     await page.goto(baseURL);
-    // The launcher is reachable on the FIRST click now. The usage-telemetry
-    // disclosure used to render over it — `OnboardingGate` mounts it after its
-    // children, so it lands on top of whatever else is up — and this spec had to
-    // find and answer it before it could touch anything. On a `pending` home
-    // that modal is not mounted at all; the disclosure is a step of the run,
-    // below.
-    await expect(page.getByTestId('setup-launcher')).toBeVisible({
-      timeout: SETUP_LAUNCHER_TIMEOUT_MS,
-    });
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
   });
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
   const initialProjects = (await (
     await authenticatedRequest.get('/api/projects')
   ).json()) as { success: boolean; data: unknown[] };
   expect(initialProjects.data).toEqual([]);
 
-  await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-
-  await openSetupWithoutTelemetryEndpoint(page, authenticatedRequest);
-  const chapter = page.getByTestId('first-run-engines');
-  await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(page.getByText('Step 1 of 3')).toBeVisible();
-  await expect(page.getByRole('dialog').filter({ has: chapter })).toBeVisible();
-
-  // Deferring is a decision, and it is written down: the chapter closes, Home
-  // keeps the card that offers it, and a reload does not re-open it.
-  await chapter.getByRole('button', { name: 'Not now' }).click();
-  await expect(chapter).toHaveCount(0);
-  await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-
-  // Polled: the write is deliberately fire-and-forget — closing the chapter is
-  // the user's decision and does not wait on the network — so an immediate read
-  // can beat it.
-  await expect
-    .poll(
-      async () => {
-        const payload = (await (
-          await authenticatedRequest.get('/config/app')
-        ).json()) as { data?: { firstRun?: { status?: string } } };
-        return payload.data?.firstRun?.status;
-      },
-      { timeout: 10_000 },
-    )
-    .toBe('skipped');
+  // Home is the whole first run: no wizard, launcher, setup card, tour or
+  // dialog, and nothing on it writes the home's first-run record.
+  const expectPlainFirstHome = async () => {
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-coachmark')).toHaveCount(0);
+    await expect(page.getByTestId('home-found-engines')).toBeVisible();
+    await expect(page.getByText('Choose your AI')).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/');
+  };
+  await expectPlainFirstHome();
+  const firstRun = async () =>
+    (
+      (await (await authenticatedRequest.get('/config/app')).json()) as {
+        data?: { firstRun?: { status?: string } };
+      }
+    ).data?.firstRun?.status;
+  const recorded = await firstRun();
 
   await page.reload();
-  await expect(page.getByTestId('first-run-home-card')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(chapter).toHaveCount(0);
-  // Deferring setup keeps both telemetry disclosure surfaces absent.
+  await expect(
+    page.getByRole('heading', { name: 'Start your first conversation' }),
+  ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
+  await expectPlainFirstHome();
+  expect(await firstRun()).toBe(recorded);
+  // Deferring nothing keeps both telemetry disclosure surfaces as they were.
   await expect(
     page.getByTestId('usage-telemetry-disclosure-modal'),
   ).toHaveCount(0);
@@ -410,8 +314,8 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
   await expect(startAgent).toBeDisabled();
   await goal.fill('Help me get started');
   await expect(startAgent).toBeEnabled();
-  await expect(newProjectAction(page)).toBeVisible();
-  await expect(newProjectAction(page)).toBeEnabled();
+  await expect(addProjectLink(page)).toBeVisible();
+  await expect(addProjectLink(page)).toBeEnabled();
 
   await expect(page.getByText(/^Error:/)).toHaveCount(0);
   browserHealth.assertHealthy();
@@ -496,15 +400,12 @@ test('phone first run recovers from no provider to a real streamed reply', async
     ollamaServer = ollama.server;
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await recordSurfaceTiming(page, 'phone-setup-launcher', async () => {
+    await recordSurfaceTiming(page, 'phone-first-home', async () => {
       await page.goto(baseURL);
-      await expect(page.getByTestId('setup-launcher')).toBeVisible({
-        timeout: SETUP_LAUNCHER_TIMEOUT_MS,
-      });
+      await expect(
+        page.getByRole('heading', { name: 'Start your first conversation' }),
+      ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
     });
-    await expect(
-      page.getByText('Choose what powers Station', { exact: true }),
-    ).toBeVisible();
     const initialStatus = (await (
       await authenticatedRequest.get('/api/system/status')
     ).json()) as { providers?: { configuredChatReady?: boolean } };
@@ -516,31 +417,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
       await authenticatedRequest.get('/api/projects')
     ).json()) as { success: boolean; data: unknown[] };
     expect(initialProjects.data).toEqual([]);
-    await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-
-    const chapter = page.getByTestId('first-run-engines');
-    const firstRunStatus = (await (
-      await authenticatedRequest.get('/config/app')
-    ).json()) as { data?: { firstRun?: { status?: string } } };
-    if (firstRunStatus.data?.firstRun?.status === 'pending') {
-      await openSetupWithoutTelemetryEndpoint(page, authenticatedRequest);
-      await chapter.getByRole('button', { name: 'Not now' }).click();
-      await expect
-        .poll(
-          async () => {
-            const payload = (await (
-              await authenticatedRequest.get('/config/app')
-            ).json()) as { data?: { firstRun?: { status?: string } } };
-            return payload.data?.firstRun?.status;
-          },
-          { timeout: 10_000 },
-        )
-        .toBe('skipped');
-    } else {
-      expect(firstRunStatus.data?.firstRun?.status).toBe('skipped');
-      await expect(chapter).toHaveCount(0);
-    }
-    await newProjectAction(page).click();
+    await addProjectLink(page).click();
 
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
@@ -629,8 +506,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
       });
     });
     await expect(page.getByText(/^Error:/)).toHaveCount(0);
-    // Dismissing first-run is durable. Recovery remains available where it is
-    // relevant without covering the project workspace with the launcher again.
+    // Recovery stays where it is relevant, and nothing covers the workspace.
     await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
     // archive#3733 gave every Connections section ONE add action, named for what it
     // adds; the picker it opens is a route now, not a dialog (archive#3877 —
@@ -649,7 +525,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     // The phone moves this page action out of the desktop header's slot.
     // The exact button name identifies the real action in either placement.
     const addModelConnection = page.getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
       exact: true,
     });
     await recordSurfaceTiming(page, 'connections-models', async () => {

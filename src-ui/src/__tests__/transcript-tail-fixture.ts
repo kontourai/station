@@ -298,6 +298,8 @@ export async function tailFixture(
   await fixture.page.addStyleTag({ content: appCss() });
   // Stylesheets the app's components import beside the chat's own.
   for (const sheet of [
+    // The composer's control families moved here from chat.css.
+    '../components/control-surfaces.css',
     '../components/status/live-status.css',
     '../components/chat/QueuedMessages.css',
     '../components/chat-dock/ConversationOpenRecoveryNotice.css',

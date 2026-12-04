@@ -28,6 +28,7 @@ import { ConfigLoader } from '../../../domain/config-loader.js';
 import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { FileSecretBindingAdministration } from '../../../services/secrets/secret-binding-administration.js';
+import { TelemetryLocalState } from '../../../services/telemetry-local-state.js';
 import {
   FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
   USAGE_TELEMETRY_EVENTS,
@@ -1420,4 +1421,99 @@ test('runtime telemetry construction carries daily accounting through to the emi
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   }
+});
+
+describe('a sharing tier saved while the usage-telemetry service is not built yet', () => {
+  const loaders: ConfigLoader[] = [];
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const loader of loaders.splice(0)) {
+      await loader.dispose();
+      await loader.whenWatcherClosed();
+    }
+  });
+
+  test('is refused while an unfinished choice stands, so startup recovery cannot put the earlier tier back over it', async () => {
+    const homeDir = makeTempDir('station-boot-tier-');
+    const loader = new ConfigLoader({
+      projectHomeDir: homeDir,
+      watchFiles: false,
+    });
+    loaders.push(loader);
+    // The earlier run chose Don't share: the preference landed (off), and the
+    // run ended before the choice completed. Its journal names Anonymous as
+    // the tier to put back.
+    const landed = await loader.updateAppConfig({
+      telemetryTier: { operator: 'off', kontour: 'off' },
+    });
+    const local = new TelemetryLocalState(homeDir);
+    await local.createConsentJournal({
+      version: 1,
+      id: 'earlier-run',
+      startedAt: '2026-11-20T10:00:00.000Z',
+      tier: {
+        prior: { operator: 'lite', kontour: 'lite' },
+        intended: { operator: 'off', kontour: 'off' },
+      },
+      records: [],
+    });
+    let telemetry: UsageTelemetryService | undefined;
+    const app = new Hono();
+    bindOperatorPrincipal(app);
+    const mounted = configureRuntimeRoutes(
+      runtimeContext(app, homeDir, {
+        configLoader: loader,
+        usageTelemetry: undefined,
+        getUsageTelemetry: () => telemetry,
+      }),
+    );
+    await mounted.kitLifecycleReady;
+    const put = (body: unknown) =>
+      app.request(
+        '/config/app',
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        loopbackEnv(),
+      );
+    const tiers = async () => (await loader.loadAppConfig()).telemetryTier;
+
+    // Boot: HTTP answers, the service does not exist, a journal stands.
+    const refused = await put({ telemetryTier: { operator: 'lite' } });
+    expect(refused.status, 'a tier was saved over a standing journal').toBe(
+      500,
+    );
+    expect(await refused.json()).toMatchObject({
+      code: 'telemetry_consent_recovery_pending',
+    });
+    expect(await tiers()).toEqual(landed.telemetryTier);
+    expect(local.pendingConsent()).toBe(true);
+    // A write that changes no tier is not held up.
+    expect((await put({ telemetryTier: { operator: 'off' } })).status).toBe(
+      200,
+    );
+
+    // The service is built and recovers; the same save then goes through the
+    // lock, after the earlier choice is undone, and is the last word.
+    telemetry = new UsageTelemetryService({
+      homeDir,
+      appConfig: landed,
+      version: '1.2.3',
+      logger: { debug() {}, warn() {} },
+      env: { STATION_STDOUT_HANDSHAKE: '1' },
+      configStore: loader,
+      fetch: vi.fn(),
+    });
+    try {
+      expect((await put({ telemetryTier: { operator: 'off' } })).status).toBe(
+        200,
+      );
+      expect(local.pendingConsent()).toBe(false);
+      expect((await tiers())?.operator).toBe('off');
+    } finally {
+      await telemetry.shutdown();
+    }
+  });
 });

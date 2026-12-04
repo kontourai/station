@@ -6,6 +6,7 @@ import {
   type CustomizeNavGroupId,
 } from '../../app-shell/destination-registry';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import { useConnectionSectionSignals } from '../connections-hub/connection-section-signals';
 import {
   CONNECTION_SECTIONS,
@@ -35,6 +36,8 @@ export interface CustomizeItem {
   icon?: ReactNode;
   /** Null while the item's list has not loaded, or where no number fits. */
   count: number | null;
+  /** The recorded failures behind the dot; none for Agents and Skills. */
+  problems: ConnectionProblem[];
   needsAttention: boolean;
 }
 
@@ -55,11 +58,16 @@ function isConnectionSection(id: string): id is ConnectionSectionId {
  * uses. Agents and Skills carry counts only: nothing records a readiness
  * failure for them.
  */
-export function useCustomizeGroups(): CustomizeGroup[] {
+export function useCustomizeGroups({
+  withCounts = false,
+}: {
+  /** The view draws each item's count (the Customize list), so it pays for them. */
+  withCounts?: boolean;
+} = {}): CustomizeGroup[] {
   const entries = APP_DESTINATION_REGISTRY.getCustomizeNav(
     useSurfaceVisibilityFlags(),
   );
-  const signals = useConnectionSectionSignals();
+  const signals = useConnectionSectionSignals({ providerCount: withCounts });
   const { data: agents } = useAgentsQuery();
   const { data: skills } = useSkillsQuery();
   const item = (entry: (typeof entries)[number]): CustomizeItem => {
@@ -73,13 +81,15 @@ export function useCustomizeGroups(): CustomizeGroup[] {
             ? skills.length
             : null
           : null;
+    const problems = connection ? signals.problems(connection) : [];
     return {
       id: entry.id,
       label: entry.label,
       route: entry.route,
       icon: CUSTOMIZE_ITEM_GLYPHS[entry.id],
       count,
-      needsAttention: connection ? signals.needsAttention(connection) : false,
+      problems,
+      needsAttention: problems.length > 0,
     };
   };
   return CUSTOMIZE_NAV_GROUP_ORDER.map((id) => ({

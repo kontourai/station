@@ -85,7 +85,7 @@ const RUNTIME_ONLY_RECOMMENDATION = {
   actionLabel: 'Review engines',
   title: 'An engine is available',
   detail:
-    'Station detected a ready engine. Ready engines can start a chat without a separate model connection.',
+    'Station detected a ready engine. Ready engines can start a chat without a separate provider.',
 };
 
 describe('ChatEmptyState', () => {
@@ -112,8 +112,8 @@ describe('ChatEmptyState', () => {
       recommendation: {
         code: 'configured-chat-ready',
         type: 'providers',
-        actionLabel: 'Review model connections',
-        title: 'A chat-capable model connection is already configured',
+        actionLabel: 'Review providers',
+        title: 'A chat-capable provider is already configured',
         detail: 'Station can already route chat through ollama.',
       },
       ready: true,
@@ -189,20 +189,20 @@ describe('ChatEmptyState', () => {
         actionLabel: 'Review runtimes',
         title: 'An engine is available before chat is configured',
         detail:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          'Connected runtimes are detectable, but there is still no explicit chat-capable provider configured.',
       },
       clis: { codex: true },
     });
     render(<ChatEmptyState agentSlug="dev-agent" agentName="Dev Agent" />);
 
     expect(screen.getByTestId('chat-empty-state-unconfigured')).toBeTruthy();
-    expect(screen.getByText('Dev Agent needs a model connection')).toBeTruthy();
+    expect(screen.getByText('Dev Agent needs a provider')).toBeTruthy();
     expect(screen.queryByText(/coding engine is available/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Manage connections' }));
     expect(navigate).toHaveBeenCalledWith('/customize/providers');
   });
 
-  test('does not block a connected runtime chat when no model connection exists', () => {
+  test('does not block a connected runtime chat when no provider exists', () => {
     currentStatus = createStatus({
       recommendation: {
         code: 'runtime-only',
@@ -210,7 +210,7 @@ describe('ChatEmptyState', () => {
         actionLabel: 'Review runtimes',
         title: 'An engine is available before chat is configured',
         detail:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          'Connected runtimes are detectable, but there is still no explicit chat-capable provider configured.',
       },
       clis: { codex: true },
     });
@@ -236,7 +236,7 @@ describe('ChatEmptyState', () => {
   // (`agentEngineDescriptor`, the same resolver the engine chip uses) instead
   // of guessing from id shape.
   describe('engine-agnostic readiness gate for user-authored agents (station#1193)', () => {
-    test('does not show "needs a model connection" for a user-authored agent bound to an external engine', () => {
+    test('does not show "needs a provider" for a user-authored agent bound to an external engine', () => {
       currentStatus = createStatus({
         recommendation: RUNTIME_ONLY_RECOMMENDATION,
       });
@@ -261,7 +261,7 @@ describe('ChatEmptyState', () => {
       expect(screen.queryByTestId('chat-empty-state-unconfigured')).toBeNull();
     });
 
-    test('still shows "needs a model connection" for a user-authored Station-engine agent', () => {
+    test('still shows "needs a provider" for a user-authored Station-engine agent', () => {
       currentStatus = createStatus({
         recommendation: RUNTIME_ONLY_RECOMMENDATION,
       });
@@ -276,9 +276,7 @@ describe('ChatEmptyState', () => {
       render(<ChatEmptyState agentSlug="dev-agent" agentName="Dev Agent" />);
 
       expect(screen.getByTestId('chat-empty-state-unconfigured')).toBeTruthy();
-      expect(
-        screen.getByText('Dev Agent needs a model connection'),
-      ).toBeTruthy();
+      expect(screen.getByText('Dev Agent needs a provider')).toBeTruthy();
     });
 
     // archive#1193: `useAgents` alone cannot tell "still
@@ -287,7 +285,7 @@ describe('ChatEmptyState', () => {
     // read a genuine external-engine-bound agent as unresolved and flash the
     // wrong "needs a model connection" copy for one render before
     // self-correcting once the catalog lands.
-    test('does not flash "needs a model connection" while the agent catalog is still loading', () => {
+    test('does not flash "needs a provider" while the agent catalog is still loading', () => {
       currentStatus = createStatus({
         recommendation: RUNTIME_ONLY_RECOMMENDATION,
       });

@@ -7,6 +7,7 @@ import {
   type DelegatedTaskHandle,
   useSkillExperienceInventoryQuery,
 } from '@kontourai/station-sdk';
+import { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import {
   applyReturnFocus,
   captureReturnFocus,
@@ -34,22 +35,30 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
+import {
+  effectiveExecutionStationId,
+  useExecutionStations,
+} from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import {
   trackContextAgent,
   trackRecentAgent,
 } from '../../hooks/useRecentAgents';
+import { clearDeclinedNewChatDefault } from '../../hooks/useRecordNewChatDefault';
 import {
   useBindStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
-import type {
-  NewChatHandoff,
-  NewChatStartSelection,
+import {
+  accountBindingRefusal,
+  type NewChatHandoff,
+  type NewChatStartBinding,
+  type NewChatStartSelection,
+  startBindingRefusal,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
@@ -222,8 +231,24 @@ interface NewChatModalProps {
   handoff?: NewChatHandoff;
   /** Home sent choices that did not parse: say so, keep the message. */
   selectionInvalid?: boolean;
-  /** The draft's text as it changes, so a dismissal can hand it back. */
-  onDraftChange?: (text: string) => void;
+  /**
+   * What a start held for a sign-in was bound to. The automatic start runs only
+   * while the Agent it would start, its connection, the Station it would run on
+   * and the connected Station all still match; otherwise the composer opens
+   * with the message kept and says why.
+   */
+  startBinding?: NewChatStartBinding;
+  /** The binding Home sent did not parse: no automatic start. */
+  startBindingInvalid?: boolean;
+  /** Called once, when the bound start has been checked and is about to start. */
+  onBoundStart?: (result: 'verified' | 'refused') => void;
+  /** The dock already refused the bound start when it took the request. */
+  startRefusal?: string;
+  /**
+   * The draft's text as it changes, so a dismissal can hand it back, and
+   * whether it holds attachments (a draft of files alone is still a draft).
+   */
+  onDraftChange?: (text: string, hasFiles: boolean) => void;
   /**
    * Whether the project chip may rebind the dock (`chatDockProjectSlug`).
    * False for a dock scoped to one project, which never moves the ambient
@@ -277,6 +302,10 @@ export function NewChatModal({
   startSelection,
   handoff,
   selectionInvalid = false,
+  startBinding,
+  startBindingInvalid = false,
+  onBoundStart,
+  startRefusal,
   onDraftChange,
   projectBindable = false,
   projectsLoaded = true,
@@ -337,10 +366,13 @@ export function NewChatModal({
   const startVoice = useStartDictation((text) =>
     setPrompt((current) => appendDictation(current, text)),
   );
-  const reportDraft = useEffectEvent((text: string) => onDraftChange?.(text));
+  const reportDraft = useEffectEvent((text: string, hasFiles: boolean) =>
+    onDraftChange?.(text, hasFiles),
+  );
+  const draftHasFiles = startFiles.length > 0;
   useEffect(() => {
-    reportDraft(prompt);
-  }, [prompt]);
+    reportDraft(prompt, draftHasFiles);
+  }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the
@@ -775,6 +807,8 @@ export function NewChatModal({
       composer?: boolean;
       /** Home's Model choice, used as given (a start from Home). */
       choice?: NewChatModelChoice;
+      /** Called once with whether the dock accepted the start (its handler resolved). */
+      onOutcome?: (accepted: boolean) => void;
     } = {},
   ) => {
     const composer = options.composer === true;
@@ -1067,6 +1101,15 @@ export function NewChatModal({
           ),
         )
           .then(() => {
+            options.onOutcome?.(true);
+            // A chat was started on this engine: if a held start for it did not
+            // go earlier, the ordinary default rule applies to it again.
+            if (taskScope && agent.execution?.agentConnectionId)
+              clearDeclinedNewChatDefault({
+                agentSlug: agent.slug,
+                connectionId: String(agent.execution.agentConnectionId),
+                stationKey: stationIdentityKey(taskScope),
+              });
             try {
               trackContextAgent(namespace, selectedContext, agent.slug);
             } catch {
@@ -1074,6 +1117,7 @@ export function NewChatModal({
             }
           })
           .catch((error) => {
+            options.onOutcome?.(false);
             submitInFlight.current = false;
             startedRef.current = false;
             setSubmitting(false);
@@ -1083,6 +1127,7 @@ export function NewChatModal({
             );
           });
       } catch (error) {
+        options.onOutcome?.(false);
         submitInFlight.current = false;
         startedRef.current = false;
         setSubmitting(false);
@@ -1187,6 +1232,48 @@ export function NewChatModal({
 
   const startWorkingDefaults = useEffectEvent(
     (ready?: AgentData, prepare?: AgentData) => {
+      // The last owner before the chat starts: a start held for a sign-in
+      // checks what it was bound to once more, on what is true now.
+      if (ready && (startBinding || startBindingInvalid)) {
+        const unbound = boundStartRefusal(ready);
+        if (unbound) {
+          refuseBoundStart(unbound);
+          return;
+        }
+        // The account is read here, at the last owner before the chat starts:
+        // the default account must be signed in, chats must run on it, and it
+        // must still be in the credential namespace it was signed in under.
+        // A read that cannot say is a refusal. Only a start the dock accepts is
+        // reported as verified.
+        const binding = startBinding;
+        const scope = taskScope;
+        void (async () => {
+          const refusal = await readBoundAccountRefusal(binding, scope);
+          if (
+            !requestActive.current ||
+            (initialAuthority.current && !initialAuthority.current.isCurrent())
+          )
+            return refuseBoundStart(
+              refusal ?? 'this request is no longer current',
+            );
+          if (refusal) return refuseBoundStart(refusal);
+          let decided = false;
+          // Only a refusal is the dialog's to report: an accepted start is
+          // reported by the dock once the first send is admitted.
+          const decide = (accepted: boolean) => {
+            if (decided) return;
+            decided = true;
+            if (!accepted) onBoundStart?.('refused');
+          };
+          handleSelect(ready, {
+            choice: startSelection?.model,
+            onOutcome: decide,
+          });
+          // A start the dialog turned back (feedback shown, nothing dispatched).
+          if (!startedRef.current) decide(false);
+        })();
+        return;
+      }
       if (ready) handleSelect(ready, { choice: startSelection?.model });
       else if (prepare) void handleEnable(prepare);
     },
@@ -1199,6 +1286,60 @@ export function NewChatModal({
       'The Agent you chose is not ready here. Choose an Agent to continue; your message is kept.',
     );
   });
+
+  // A start held for a sign-in goes ahead only on exactly what it was bound to.
+  // Checked here, where the Agent list and Station choice are, at the moment
+  // the start would be sent.
+  const boundStartRefusal = useEffectEvent((pinned: AgentData | undefined) =>
+    startBinding
+      ? startBindingRefusal(startBinding, {
+          stationKey: taskScope ? stationIdentityKey(taskScope) : '',
+          station: effectiveExecutionStationId(
+            startSelection?.model?.environmentId,
+            selectedProject?.defaultEnvironment,
+          ),
+          connectionId: pinned?.execution?.agentConnectionId,
+          agentSlug: pinned?.slug,
+        })
+      : startBindingInvalid
+        ? 'what the start was bound to could not be read'
+        : undefined,
+  );
+  const readBoundAccountRefusal = async (
+    binding: NewChatStartBinding | undefined,
+    scope: typeof taskScope,
+  ): Promise<string | undefined> => {
+    if (!binding || !scope) return 'Station could not confirm the sign-in';
+    try {
+      const accounts = await fetchEngineAccounts(binding.connectionId, scope);
+      if (
+        !scope.isCurrent() ||
+        stationIdentityKey(scope) !== binding.stationKey
+      )
+        return 'this page is connected to a different Station than the one you signed in on';
+      return accountBindingRefusal(binding, accounts);
+    } catch {
+      return 'Station could not confirm the sign-in';
+    }
+  };
+  const refuseBoundStart = useEffectEvent((reason: string) => {
+    onBoundStart?.('refused');
+    setShowChatOptions(true);
+    setSelectFeedback(
+      `Your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
+    );
+  });
+  // The dock refused a bound start when it took the request: the composer
+  // shows the message and says why, with nothing started.
+  const refusalShown = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shown once per request; the setter is stable.
+  useEffect(() => {
+    if (!startRefusal || refusalShown.current) return;
+    refusalShown.current = true;
+    setSelectFeedback(
+      `Your message was not sent: ${startRefusal}. It is kept here; choose where it should go and press Start.`,
+    );
+  }, [startRefusal]);
 
   const refuseMissingProject = useEffectEvent(() => {
     setShowChatOptions(true);
@@ -1266,9 +1407,14 @@ export function NewChatModal({
       refuseMissingProject();
       return;
     }
-    if (pinnedSlug) {
+    if (pinnedSlug || startBinding || startBindingInvalid) {
       const pinned = flatList.find((agent) => agent.slug === pinnedSlug);
       automaticStartAttempted.current = true;
+      const unbound = boundStartRefusal(pinned);
+      if (unbound) {
+        refuseBoundStart(unbound);
+        return;
+      }
       if (pinned && agentRunnability(pinned).runnable)
         startWorkingDefaults(pinned);
       else refusePinnedStart();
@@ -1309,6 +1455,8 @@ export function NewChatModal({
     projectsLoaded,
     defaultSelection?.agent,
     flatList,
+    startBinding,
+    startBindingInvalid,
   ]);
 
   // A hand-off from Home's composer: run the setup journey (or open visual
@@ -1610,7 +1758,7 @@ export function NewChatModal({
             <Empty
               variant="compact"
               label="Connect an engine"
-              description="Station needs an engine or model connection before it can help."
+              description="Station needs an engine or provider before it can help."
               action={
                 <Button onClick={() => beginSetup('/customize/engines')}>
                   Connect an engine

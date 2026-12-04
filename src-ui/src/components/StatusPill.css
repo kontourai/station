@@ -1,0 +1,60 @@
+/* The status pill: a dot and a soft fill in the tone, the text in its ink. */
+.status-pill {
+  /* Each tone's text ink is pulled toward the text colour so the pair holds
+     4.5:1 on its own soft fill in both themes. Defined here, once. */
+  --k-positive-text: color-mix(in srgb, var(--k-positive) 45%, var(--k-text));
+  --k-caution-text: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
+  --k-negative-text: color-mix(in srgb, var(--k-negative) 45%, var(--k-text));
+  --k-neutral-text: var(--k-text-muted);
+  /* Formed as the kit forms its other soft tones, so the pill is visible on a
+     panel in both themes. */
+  --k-neutral-soft: color-mix(in oklab, var(--k-neutral) 14%, transparent);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding: 0 var(--k-space-2);
+  border-radius: var(--k-radius-pill, 999px);
+  font-size: var(--k-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-pill__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.status-pill--positive {
+  background: var(--k-positive-soft);
+  color: var(--k-positive-text);
+}
+.status-pill--positive .status-pill__dot {
+  background: var(--k-positive);
+}
+
+.status-pill--caution {
+  background: var(--k-caution-soft);
+  color: var(--k-caution-text);
+}
+.status-pill--caution .status-pill__dot {
+  background: var(--k-caution);
+}
+
+.status-pill--neutral {
+  background: var(--k-neutral-soft);
+  color: var(--k-neutral-text);
+}
+.status-pill--neutral .status-pill__dot {
+  background: var(--k-neutral);
+}
+
+.status-pill--negative {
+  background: var(--k-negative-soft);
+  color: var(--k-negative-text);
+}
+.status-pill--negative .status-pill__dot {
+  background: var(--k-negative);
+}

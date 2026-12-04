@@ -28,7 +28,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
@@ -274,6 +274,9 @@ export function StartComposer({
   layout = 'hero',
   heading,
   headingLevel = 2,
+  firstRun = false,
+  hideLocation = false,
+  lede,
   agent,
   onOpenAgents,
   onOpenModel,
@@ -289,6 +292,7 @@ export function StartComposer({
   canStart,
   pending,
   onStart,
+  signInFirst = false,
   note,
   files,
   voice,
@@ -307,6 +311,16 @@ export function StartComposer({
   layout?: 'hero' | 'draft';
   heading?: string;
   headingLevel?: 1 | 2;
+  /** One sentence under the heading: what Station found on first run. */
+  lede?: string;
+  /**
+   * The first-run Home's arrangement: the project chip sits in the composer
+   * bar beside attach and voice, and on a phone the bar stacks into full-width
+   * rows (project, engine, Start).
+   */
+  firstRun?: boolean;
+  /** Leave out the "Runs on …" row (nothing else can be chosen). */
+  hideLocation?: boolean;
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
@@ -324,8 +338,13 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   onStart: () => void;
+  /**
+   * The chosen engine is installed but not signed in: Start becomes "Sign in
+   * and start", and `onStart` opens the sign-in that finishes the start.
+   */
+  signInFirst?: boolean;
   /** One quiet line under the bar: what Start will do when it is unusual. */
-  note?: string;
+  note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
   voice?: StartComposerVoice;
@@ -446,7 +465,7 @@ export function StartComposer({
         drop.onDrop(event);
         if (event.defaultPrevented) event.stopPropagation();
       }}
-      className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}`}
+      className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
@@ -466,9 +485,11 @@ export function StartComposer({
             </>
           )}
         </Heading>
-        {heading ||
-        project.status === 'loading' ||
-        (project.status === 'ready' && project.isGlobal)
+        {firstRun && lede && <p className="start-composer__lede">{lede}</p>}
+        {!firstRun &&
+        (heading ||
+          project.status === 'loading' ||
+          (project.status === 'ready' && project.isGlobal))
           ? projectControl
           : null}
         {!heading &&
@@ -601,6 +622,7 @@ export function StartComposer({
                   triggerClassName="action-overflow__trigger start-composer__more"
                 />
               )}
+              {firstRun && projectControl}
             </span>
             <fieldset
               className="composer-choices start-composer__chips"
@@ -730,26 +752,29 @@ export function StartComposer({
               pending={pending}
               pendingLabel="Starting…"
             >
-              Start
+              {signInFirst && <LockGlyph />}
+              {signInFirst ? 'Sign in and start' : 'Start'}
             </Button>
           </div>
         </div>
       </div>
-      <div className="start-composer__location">
-        {stationControl}
-        {project.status === 'ready' &&
-          project.folder &&
-          (project.folderIsHelp ? (
-            <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
-          ) : (
-            <span
-              className="start-composer__folder"
-              title={project.folderTitle ?? project.folder}
-            >
-              {project.folder}
-            </span>
-          ))}
-      </div>
+      {!hideLocation && (
+        <div className="start-composer__location">
+          {stationControl}
+          {project.status === 'ready' &&
+            project.folder &&
+            (project.folderIsHelp ? (
+              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+            ) : (
+              <span
+                className="start-composer__folder"
+                title={project.folderTitle ?? project.folder}
+              >
+                {project.folder}
+              </span>
+            ))}
+        </div>
+      )}
       {note && <p className="start-composer__note">{note}</p>}
       {children}
     </form>

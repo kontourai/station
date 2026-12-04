@@ -1452,11 +1452,59 @@ reports `DEFAULT_GRANT_PAIRING_SCOPE` for it: the frozen four tokens, excluding
 separate check, not a claim that this credential carries every scope.
 
 The engine sign-in exception admits a currently verified operator to the profile
-index, account metadata, and registered-profile login leaves. A paired device
-needs explicit `engine:login`. Account metadata projects references, labels,
+index, account metadata, and the account-login leaves, and the person at the
+host (the launcher's signed-in session) to the account-login and accounts leaves
+only, not the profile-management ones, and the handler admits that person only
+when no saved profile is addressed: a saved profile's sign-in still needs the
+operator or an explicit `engine:login` grant. One predicate decides this for the
+login routes and for the accounts read's `allowed.signIn`, so the read cannot
+advertise what a route refuses. A paired device needs explicit
+`engine:login`; agents and read-only devices are refused. Account metadata projects references, labels,
 authentication state and observed login support; it excludes paths, commands,
 environment, policy and diagnostics. Current authority is checked before private
-work and publication. No new login route admits a default/global account target.
+work and publication. The account-login leaves also serve an engine's default account (Claude Code and
+Codex, never Muse). What a default login runs and where it writes are not
+steerable by a connection edit: the program is the one Station resolves for the
+engine, its environment is Station's own scrubbed one (Station's boot secrets
+are removed after every overlay) plus the credential namespace Station derives,
+and a connection that keeps a config home of its own, or moves the credential store
+with `CLAUDE_SECURESTORAGE_CONFIG_DIR`, or whose launch authenticates with a Connect
+through proxy key or an explicit credential instead of the engine's CLI login, is refused. A login is
+identified by its engine and canonical credential namespace, and by an attempt
+id the sheet makes, so a cancel is effective before the start has registered
+anything and never reaches another engine or attempt. The attempt is pinned, when
+it starts, to its connection, account, engine and namespace: its status, code and
+cancel use that pin and not the connection's current configuration, and editing the
+namespace settings while it is live is refused. The default account's status check
+runs from the same resolver, never the connection's saved overlay. Which namespace
+a login lands in is chosen by saved connection settings (`useAppHome`, `configHome`,
+and the same selector saved as a variable in the env map), so an edit that changes
+any of them needs sign-in authority (`engine:login` or what the login routes accept
+for the default account; otherwise 403) and is refused (409) while a login for that
+connection is running or still starting. The Connections screen offers the switch
+only to the operator or a device that may manage access, so nothing the screen
+offers is lost; the pin keeps a login that was already started on its namespace.
+Every default-account start, code and cancel names its attempt, a cancellation id
+is remembered only after the caller and target are validated (and scoped to the
+namespace the caller was authorized for), and every manager lookup by id is
+constrained to the pinned namespace and connection. A default-account start also
+names the namespace the person was shown and is refused if it is not the current
+one. The namespace-affecting writes (PUT, and POST naming an existing
+registration) and the sign-in start share one per-connection critical section, so
+a write admitted first cannot commit during the start's capability probe. What a
+held message may run on is enforced where the engine's credential selection is
+made: the first send carries `expectedCredential` and the runtime refuses it, with
+`execution_credential_changed`, when its own selection (the Agent's pin, the
+connection's active saved account, the default account's namespace) differs or
+cannot be read. The check is made again, from the same settings snapshot, where the
+adapter builds the spawn environment (the app-home and the connection launch
+reads), so no change between the early check and the launch can run a held message
+on another account. A replay of the held message from the device's outbox states
+the same account again. The same settings snapshot also says what will authenticate
+the launch: a held first send is refused if the connection was switched to a proxy
+key or an explicit credential after the sign-in was shown, since the account that
+received the sign-in would not be the one the message runs on. Claude's login runs as an
+owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root
 and secure-store root so an ambient Keychain namespace cannot select another
@@ -1491,6 +1539,24 @@ binding, from its engine host-auth vault, for a process it launched from a
 built-in descriptor with that binding's delegation arguments; every other
 credential callback is still refused (ADR 0013, narrowed by the
 [engine credential provider decision](../decisions/engine-credential-provider.md)).
+
+An engine installer (the built-in recipes, Claude Code and Codex) is a
+reviewed command run on the host as the account Station runs as. Only the
+Station operator can start, watch or stop one, from the host's own browser or
+from one of the operator's own paired devices; an agent, an internal caller, an
+automation or another device is refused with `operator_only`. Station checks
+the credential each request carries, not who is at the keyboard, so a program
+that holds the operator's credential can do the same. The terminal it runs in
+lives under the reserved `.engine-install` scope, where `operate` is denied at
+the session service, so a client can read what the installer prints but not
+type into it. Stop checks the caller again inside the terminal service's own queue, just before the process is stopped, and the read reports `allowed` and `canStop` only for the pairing tier the start and stop routes require. Every installer starts with a replacement
+environment (an allow-list per operating system, an empty npm user and global
+config, the public registry and only the person's npm `prefix` carried over),
+so Station's keys and the tokens in the operator's shell never reach them. The
+installers still run with that account's access to its own files, and their
+downloads are the vendor's: Station shows the exact command and checks nothing
+about what the vendor serves. Only one npm install runs at a time, for the whole
+attempt. A managed machine's engine policy decides which installers may run.
 
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts

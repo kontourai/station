@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The acceptance page cites page-layout.css for the shared page layout. The new rules apply only to rows that opt in with a link, so the project task room layout it describes is unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css"]}
+  ]
+}

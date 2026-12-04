@@ -7,6 +7,7 @@ import type {
 } from '@kontourai/station-contracts/product-telemetry';
 import { type Ref, useId } from 'react';
 import { Button } from './Button';
+import './ChoiceTile.css';
 import { PageCallout } from './PageCallout';
 import './UsageTelemetryDisclosure.css';
 
@@ -177,7 +178,11 @@ export function UsageSharingIncluded(
         confirmation?: 'save' | 'host' | 'none';
       }
     | { counts: SharingCounts }
-  ) & { heading?: string },
+  ) & {
+    heading?: string;
+    /** Without its own heading, where the control that opened it names it. */
+    bare?: boolean;
+  },
 ) {
   const daily = 'counts' in props;
   const heading = props.heading ?? "What's included";
@@ -186,7 +191,7 @@ export function UsageSharingIncluded(
       aria-label={heading}
       className="usage-telemetry-disclosure__included-content"
     >
-      <h3>{heading}</h3>
+      {!props.bare && <h3>{heading}</h3>}
       {!daily && props.data.authorDisclosure && (
         <p>
           Shared with Kontour at:{' '}
@@ -305,11 +310,18 @@ export function UsageSharingChoices({
   counts,
   onDetailedIntent,
   firstRun = false,
+  card = false,
   confirmPreselectedLite = false,
   initialChoiceRef,
   selectable,
   confirmation,
 }: {
+  /**
+   * Home's card: the three choices side by side with the counts first, and
+   * no introduction of their own (the card's lede says it). What Anonymous
+   * sends is shown by the card's own "See exactly what is sent".
+   */
+  card?: boolean;
   /** See `UsageSharingIncluded`. */
   confirmation?: 'save' | 'host' | 'none';
   /** Tiers this caller may choose; see `canChooseTelemetryTier`. */
@@ -331,13 +343,15 @@ export function UsageSharingChoices({
   const name = useId();
   return (
     <>
-      <p>
-        Choose what usage information to share with Kontour.
-        {firstRun && ' You can change this in Privacy & sharing.'}
-      </p>
+      {!card && (
+        <p>
+          Choose what usage information to share with Kontour.
+          {firstRun && ' You can change this in Privacy & sharing.'}
+        </p>
+      )}
       {!firstRun && <p>Changes wait until you select Save.</p>}
       {host && <p>Also shared with: {host}</p>}
-      {dnt && (
+      {dnt && !card && (
         <PageCallout
           calloutId="usage-sharing-dnt"
           ariaLabel="Do Not Track"
@@ -348,12 +362,15 @@ export function UsageSharingChoices({
         </PageCallout>
       )}
       <fieldset
-        className="usage-telemetry-disclosure__choices"
+        className={`usage-telemetry-disclosure__choices${card ? ' usage-telemetry-disclosure__choices--cards' : ''}`}
         disabled={disabled}
       >
-        <legend>Usage sharing</legend>
-        {(['off', 'lite', 'full'] as const).map((tier) => (
-          <label key={tier}>
+        <legend className={card ? 'sr-only' : undefined}>Usage sharing</legend>
+        {(card
+          ? (['lite', 'off', 'full'] as const)
+          : (['off', 'lite', 'full'] as const)
+        ).map((tier) => (
+          <label key={tier} className="choice-tile">
             <input
               ref={tier === (value ?? 'off') ? initialChoiceRef : undefined}
               type="radio"
@@ -393,6 +410,7 @@ export function UsageSharingChoices({
       </fieldset>
       {value === 'lite' &&
         counts &&
+        !card &&
         (firstRun ? (
           <UsageSharingIncluded counts={counts} />
         ) : (
@@ -404,7 +422,9 @@ export function UsageSharingChoices({
       {value === 'full' && data?.events && (
         <UsageSharingIncluded
           data={data}
-          saveLabel={firstRun ? 'Share detailed usage' : 'Save'}
+          saveLabel={
+            card ? 'Save choice' : firstRun ? 'Share detailed usage' : 'Save'
+          }
           dnt={dnt}
           confirmation={confirmation}
         />

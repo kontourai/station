@@ -52,6 +52,43 @@ describe('Station authority failure translation', () => {
       'raw_machine_code',
     );
   });
+  it('says why an engine that was saved did not connect, from the probe reason and never its text', () => {
+    const failed = (lastError: Record<string, unknown>) =>
+      Object.assign(new Error('raw_machine_code'), {
+        name: 'EngineDidNotConnectError',
+        engineName: 'Kiro CLI',
+        lastError,
+      });
+    const spawn = describeStationFailure(
+      failed({ phase: 'spawn', message: 'spawn kiro ENOENT /home/raw_path' }),
+    );
+    expect(spawn.body).toBe(
+      "Station couldn't start Kiro CLI. Check that it's installed on the Station computer.",
+    );
+    expect(spawn.body).not.toContain('raw_path');
+    expect(
+      describeStationFailure(
+        failed({ phase: 'initialize', message: 'exited with code 1' }),
+      ).body,
+    ).toBe(
+      "Station couldn't connect to Kiro CLI. Open it in Customize › Engines to see why.",
+    );
+    expect(
+      describeStationFailure(
+        failed({
+          phase: 'spawn',
+          message: 'x',
+          code: 'managed-runtime-not-installed',
+        }),
+      ).body,
+    ).toContain("isn't installed yet");
+    // A shape it cannot read is not trusted: the generic line stands.
+    expect(
+      describeStationFailure(
+        Object.assign(new Error('raw'), { name: 'EngineDidNotConnectError' }),
+      ).body,
+    ).toBe('Try again in a moment.');
+  });
   it('reconstructs typed engine-start and unsupported-history guidance without the diagnostic message', () => {
     const starting = new EngineStillStartingError('Kiro CLI');
     starting.message = 'raw_machine_code';
@@ -125,7 +162,7 @@ describe('Station authority failure translation', () => {
         });
         expect(result.body).toContain('Receiver');
         expect(JSON.stringify(result)).not.toMatch(
-          /insufficient_scope|could not confirm|Model connection/,
+          /insufficient_scope|could not confirm|Provider/,
         );
       }
     },

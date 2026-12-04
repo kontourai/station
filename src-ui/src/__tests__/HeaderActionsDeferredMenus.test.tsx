@@ -2,6 +2,24 @@
  * @vitest-environment jsdom
  */
 
+/**
+ * The header's three dropdowns — notification history, help menu and overflow
+ * menu — are mounted behind `showX && <Suspense>` + `React.lazy` so their markup
+ * stays out of the first-paint chunk (archive#2751). The account menu (#1552 D1)
+ * left this row for the sidebar footer, which defers it the same way
+ * (`QuietSidebar.test.tsx` opens it). Each one already opened
+ * with `if (!isOpen) return null`, so deferring the *mount* is meant to be
+ * invisible: closed still renders nothing, open still renders the panel.
+ *
+ * `HeaderActions.test.tsx` cannot police that. It stubs all three modules to
+ * ` => null` and only ever renders them with `showX={false}`, so forcing any
+ * of the three gates to `false` leaves its 27 assertions green — verified by
+ * injection. This file supplies the missing direction: it renders each surface
+ * *open* and asserts the lazily-imported component actually reaches the DOM, so
+ * a broken gate, a broken dynamic import, or a Suspense boundary that never
+ * resolves fails here instead of shipping as a dropdown that stopped opening.
+ */
+
 import {
   act,
   fireEvent,

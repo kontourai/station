@@ -509,7 +509,8 @@ describe('ChatStatusPill with running subagents', () => {
       />,
     );
     const pill = screen.getByRole('button', {
-      name: `${working()?.label} — open Agents`,
+      // Named by the words it shows, then where it goes.
+      name: new RegExp(`^${working()?.label}\\s*— open Agents$`),
     });
     // It opens somewhere else: it is not a disclosure of its own.
     expect(pill.hasAttribute('aria-expanded')).toBe(false);

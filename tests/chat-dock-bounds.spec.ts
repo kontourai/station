@@ -4,7 +4,6 @@ import { test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
-  dismissSetupLauncher,
   installMockOrchestrationSse,
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -116,7 +115,6 @@ function overlappingPairs(items: { name: string; box: Box }[]): string[] {
 
 async function openDockOnRight(page: Page) {
   await page.goto('/projects/dev?chat=conv-1&dock=open');
-  await dismissSetupLauncher(page);
   const dock = page.locator('#chat-dock');
   await expect(dock).toBeVisible({ timeout: 20_000 });
   await expect(dock.locator('.chat-dock__active-identity-title')).toHaveText(
@@ -268,7 +266,6 @@ test.describe('Coding bar and rail (#4401)', () => {
   test.beforeEach(async ({ page }) => {
     await seed(page);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible({
       timeout: 20_000,
     });

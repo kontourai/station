@@ -2,15 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
+import { loginTargetSettings } from '../../services/connections/connection-env.js';
+import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
 import {
   ConnectionAlreadyExistsError,
   type ConnectionService,
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
+import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -88,6 +93,8 @@ export function createConnectionRoutes(
   connectionService: ConnectionService,
   options: {
     applyConfigurationMutation?: AgentConfigurationMutationRunner;
+    /** Who may choose where an engine keeps its sign-in (the sign-in authority). */
+    maySignIn?: (c: Context) => boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -114,6 +121,53 @@ export function createConnectionRoutes(
     config: ConnectionConfig,
     options?: { createOnly?: boolean },
   ) => mutate(() => connectionService.saveConnection(config, options));
+
+  /**
+   * The one guard for every write that can change an existing engine
+   * connection's settings (PUT, and POST that names an existing registration).
+   * An edit that changes which credential namespace a sign-in lands in (the
+   * app-home switch, a config home, or the same selector saved as a variable)
+   * chooses where a later host sign-in writes, so it needs sign-in authority;
+   * it also waits for a sign-in that is running or still starting, which was
+   * started against the namespace it was pinned to. Run inside the
+   * connection's critical section, so a start cannot begin between this check
+   * and the commit it guards.
+   */
+  const namespaceWriteRefusal = (
+    c: Context,
+    id: string,
+    existing: ConnectionConfig | null | undefined,
+    next: ConnectionConfig,
+  ) => {
+    if (
+      !existing ||
+      existing.kind !== 'agent' ||
+      loginTargetSettings(existing.config) === loginTargetSettings(next.config)
+    )
+      return undefined;
+    if (!(options.maySignIn ?? maySignInEngines)(c))
+      return c.json(
+        {
+          success: false,
+          error:
+            'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+        },
+        403,
+      );
+    if (
+      browserCodeLoginManager().hasLive(id) ||
+      deviceCodeLoginManager().hasLive(id)
+    )
+      return c.json(
+        {
+          success: false,
+          error:
+            'A sign-in for this connection is running. Finish or cancel it before changing where it signs in.',
+        },
+        409,
+      );
+    return undefined;
+  };
 
   const saveErrorPayload = (error: unknown) => ({
     success: false as const,
@@ -245,13 +299,25 @@ export function createConnectionRoutes(
   app.post('/', validateWrite, async (c) => {
     try {
       const body = getBody(c) as ConnectionConfig;
-      const mutation = await saveConnection(
-        restoreConnectionSecrets({
-          ...body,
-          id: body.id || randomUUID(),
-        }),
-        { createOnly: true },
-      );
+      const id = body.id || randomUUID();
+      const outcome = await withConnectionNamespaceLock(id, async () => {
+        // POST is create-only: an engine connection is adapter-owned and is
+        // updated with PUT, so naming an existing registration here is refused
+        // (409) after the same namespace guard PUT meets.
+        const existing = body.id
+          ? await connectionService.getConnection(id)
+          : undefined;
+        const refused = namespaceWriteRefusal(c, id, existing, body);
+        if (refused) return { refused };
+        return {
+          mutation: await saveConnection(
+            restoreConnectionSecrets({ ...body, id }),
+            { createOnly: true },
+          ),
+        };
+      });
+      if ('refused' in outcome) return outcome.refused;
+      const { mutation } = outcome;
       return c.json(
         {
           success: true,
@@ -274,10 +340,25 @@ export function createConnectionRoutes(
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
-      const existing = await connectionService.getConnection(id);
-      const mutation = await saveConnection(
-        restoreConnectionSecrets({ ...body, id }, existing),
-      );
+      const outcome = await withConnectionNamespaceLock(id, async () => {
+        // Only its saved settings are read, to restore secrets the client does
+        // not hold and to guard the namespace. Inspecting the row as it is now
+        // would start the engine of a connection this save is turning off.
+        const existing = await connectionService.getConnection(id, {
+          includePrerequisites: false,
+          includeModelCatalog: false,
+          includeCommands: false,
+        });
+        const refused = namespaceWriteRefusal(c, id, existing, body);
+        if (refused) return { refused };
+        return {
+          mutation: await saveConnection(
+            restoreConnectionSecrets({ ...body, id }, existing),
+          ),
+        };
+      });
+      if ('refused' in outcome) return outcome.refused;
+      const { mutation } = outcome;
       return c.json(
         {
           success: true,

@@ -3356,7 +3356,7 @@ Recommended lane types:
    - prefer temp fixtures or temp plugins
 
 3. **Onboarding e2e**
-   - prove setup launcher, doctor guidance, and reaching a chat-capable path
+   - prove the first-run Home (what Station found), doctor guidance, and reaching a chat-capable path
 
 4. **Cross-engine smoke**
    - Station-engine Agent path

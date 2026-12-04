@@ -1021,12 +1021,12 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'The guided first run resumes where you left it on this device.',
-    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Records
-    // only how far the guided first run got on this device and whether its
-    // automatic presentation was deferred; the About-you ANSWERS are
+    help: 'The sample walkthrough a phone shows before it is paired resumes where you left it on this device.',
+    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Home no
+    // longer has a guided first run or a tour; this records only how far the
+    // unpaired sample walkthrough got on this device. The About-you ANSWERS are
     // server-scope (`AppConfig.userProfile`) because the model reads them.
-    description: 'Guided first-run progress on this device.',
+    description: 'Where the unpaired sample walkthrough got to on this device.',
     defaultValue: DEFAULT_FIRST_RUN_PROGRESS,
   }),
   defineDeviceSetting({

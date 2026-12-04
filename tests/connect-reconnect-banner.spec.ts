@@ -516,7 +516,7 @@ test.describe('compatibility-aware reconnect', () => {
               {
                 title: 'Providers',
                 path: '/customize/providers',
-                add: 'Add model connection',
+                add: 'Add provider',
                 target: '/customize/providers/new',
               },
               {
@@ -591,7 +591,7 @@ test.describe('compatibility-aware reconnect', () => {
               await openCustomizeItem('Providers');
               await page
                 .getByRole('button', {
-                  name: 'Add model connection',
+                  name: 'Add provider',
                   exact: true,
                 })
                 .tap();
@@ -726,7 +726,9 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await modelAdvanced.tap();
               const modelPath = `/api/connections/${modelId}`;
-              const updatedModel = page.getByRole('button', {
+              // The Providers overview lists each saved provider as a link
+              // row (2.11); only its editor is a split pane.
+              const updatedModel = page.getByRole('link', {
                 name: new RegExp(`^Renamed model ${suffix}`),
               });
               await page
@@ -758,12 +760,9 @@ test.describe('compatibility-aware reconnect', () => {
                 data: { name: `Renamed model ${suffix}` },
               });
               await page.getByRole('button', { name: '← Back to list' }).tap();
-              const modelSearch = page.getByPlaceholder(
-                'Search model connections…',
-              );
-              await modelSearch.fill('nothing-matches-this-model');
-              await expect(updatedModel).toHaveCount(0);
-              await modelSearch.clear();
+              // Back lands on the Providers overview, a page of rows with no
+              // search box (the editor's list search left with the rail).
+              await expect(updatedModel).toBeVisible();
               await updatedModel.tap();
               await page
                 .getByRole('button', { name: 'Delete', exact: true })
@@ -1396,10 +1395,9 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(
               account.getByText('Signed out', { exact: true }),
             ).toBeVisible();
+            // The default account signs in from here too.
             await expect(
-              account.getByText('Add an account to sign in here.', {
-                exact: true,
-              }),
+              account.getByRole('button', { name: 'Sign in', exact: true }),
             ).toBeVisible();
             await account
               .getByRole('button', { name: 'Add account', exact: true })
@@ -1451,7 +1449,7 @@ test.describe('compatibility-aware reconnect', () => {
             ).toBeVisible();
             await page
               .getByRole('button', {
-                name: 'Manage proxies in Models',
+                name: 'Manage proxies in Providers',
                 exact: true,
               })
               .tap();

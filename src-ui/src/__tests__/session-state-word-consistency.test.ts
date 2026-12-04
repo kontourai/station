@@ -534,6 +534,9 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
 
 /** Where a retired string may still legitimately appear, and why. */
 const RETIRED_ALLOWED: ReadonlyArray<[file: string, retired: string]> = [
+  // The allowance's own window ("62% of this week left"), not a dated history
+  // sub-heading.
+  ['components/home/FoundEngines.tsx', 'This week'],
   // The banner's one sentence form of the ladder's "No progress · Nm".
   ['components/home/ProgressSilenceObservation.tsx', 'No progress for'],
   // The literal the model resolver returns, filtered OUT here, never shown.

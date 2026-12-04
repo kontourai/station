@@ -579,6 +579,13 @@ export interface Prerequisite {
   name: string;
   description: string;
   status: 'installed' | 'missing' | 'error';
+  /**
+   * Set on a command-line program's own row when a completed lookup found it
+   * on this computer, whatever its health check then said. `status` carries
+   * the health (a program that is there but failed its version check is
+   * `error`); this carries whether it is installed at all.
+   */
+  found?: boolean;
   category: 'required' | 'optional';
   source?: string;
   installGuide?: {

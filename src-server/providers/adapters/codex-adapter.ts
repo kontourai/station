@@ -106,10 +106,14 @@ import {
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import {
-  CredentialProfileEnvironmentError,
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import {
+  type ConnectionLaunchGuard,
+  resolveAppHomeEnvForStart,
+} from '../app-home/credential-profile-env.js';
 import {
   buildCliRuntimePrerequisites,
   type CliAuthState,
@@ -118,6 +122,10 @@ import {
   parseCliAuthState,
   runCliCommand,
 } from '../auth/cli-auth.js';
+import {
+  defaultCodexGlobalConfigDir,
+  detectCodexAuthState,
+} from '../auth/codex-auth.js';
 import {
   effectiveModelMetadata,
   reportedModelMetadata,
@@ -258,6 +266,7 @@ interface CodexAdapterOptions {
    */
   getAppHomeEnv?: (
     credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -274,7 +283,9 @@ interface CodexAdapterOptions {
    * credentials, so it never blocks a spawn.
    */
   getConnectionEnv?: () => Promise<Record<string, string> | undefined>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Readiness seams, injectable so the installed branch and the probe's
    * environment are exercised on any host (a host without `codex` would
@@ -1226,6 +1237,7 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` or `login status`.
@@ -1235,6 +1247,35 @@ export class CodexAdapter implements ProviderAdapterShape {
       'Codex',
     );
     if (managed) return managed;
+    // An engine that is not added and turned on is only looked for on the
+    // path, and its sign-in is read from the credential file in the home the
+    // connection would use, as the Accounts read does. `codex login status`
+    // is the only thing that could answer beyond that file, and it runs the
+    // program, so where the file cannot be read the row reads "could not be
+    // verified".
+    if (options?.detectOnly)
+      return buildCliRuntimePrerequisites({
+        command: CODEX_CLI_COMMAND,
+        displayName: 'Codex',
+        versionArgs: ['--version'],
+        detectOnly: true,
+        detectAuthStateFromFiles: async (): Promise<CliAuthState> => {
+          const launch = await this.resolveConnectionLaunch();
+          // A proxy-routed connection authenticates with the route's key.
+          if (launch.route) return 'authenticated';
+          const home = defaultCodexGlobalConfigDir({
+            ...process.env,
+            ...launch.env,
+          });
+          return detectCodexAuthState(home);
+        },
+        ...(this.options.findBinary
+          ? { findBinary: this.options.findBinary }
+          : {}),
+        installStep: 'Install the Codex CLI and ensure `codex` is on PATH.',
+        authStep: 'Run `codex login` before starting Station.',
+        signal: options.signal,
+      });
     // The `codex login status` probe runs under the connection env, as every
     // `codex app-server` child of this connection does — so a configured
     // configHome (→ CODEX_HOME) is the account readiness reports on. The
@@ -2303,10 +2344,17 @@ export class CodexAdapter implements ProviderAdapterShape {
       };
       appHome = 'source';
     } else {
-      resolvedHome = await this.resolveAppHomeEnv(input.credentialProfileRef);
+      resolvedHome = await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      );
       appHomeEnv = resolvedHome?.env;
       appHome = appHomeEnv ? 'profile' : 'global';
     }
+    // A start shown an account is judged where the environment is selected; a
+    // source home selects none, so it cannot be.
+    if (sourceAffinity && input.expectedCredential)
+      throw new CredentialSelectionChangedError('unreadable');
     const quotaConnectionId = string(input.metadata?.connectionId);
     // #2376 slice 2: with the bound channel on, station-control travels as
     // `dynamicTools` at `bound` and no header token is minted. Codex keeps a
@@ -2369,7 +2417,16 @@ export class CodexAdapter implements ProviderAdapterShape {
     // the ambient env. An explicit configHome lands here exactly when no
     // profile/affinity home did (the runtime resolves only one of
     // configHome/useAppHome into these layers).
-    const connectionLaunch = await this.resolveConnectionLaunch();
+    const connectionLaunch = await this.resolveConnectionLaunch(
+      input.expectedCredential
+        ? {
+            ...(input.credentialProfileRef
+              ? { credentialProfileRef: input.credentialProfileRef }
+              : {}),
+            expectedCredential: input.expectedCredential,
+          }
+        : undefined,
+    );
     const connectionEnv = connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv
@@ -3450,21 +3507,18 @@ export class CodexAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      (this.options.logger ?? console).warn?.(
-        `Codex app-home profile lookup failed; continuing with the global Codex config: ${errorMessage(error)}`,
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        (this.options.logger ?? console).warn?.(
+          `Codex app-home profile lookup failed; continuing with the global Codex config: ${errorMessage(error)}`,
+        );
+      },
+    );
   }
 
   /**
@@ -3474,11 +3528,11 @@ export class CodexAdapter implements ProviderAdapterShape {
    * block a spawn (the credential-profile branch of `resolveAppHomeEnv`
    * above stays the only fail-closed one).
    */
-  private async resolveConnectionLaunch(): Promise<
-    ReturnType<typeof engineProxyLaunch>
-  > {
+  private async resolveConnectionLaunch(
+    guard?: ConnectionLaunchGuard,
+  ): Promise<ReturnType<typeof engineProxyLaunch>> {
     if (this.options.getConnectionLaunch)
-      return this.options.getConnectionLaunch();
+      return this.options.getConnectionLaunch(guard);
     return { env: await this.resolveConnectionEnv(), args: [] };
   }
 

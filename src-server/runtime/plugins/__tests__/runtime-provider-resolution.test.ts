@@ -106,7 +106,7 @@ describe('runtime-provider-resolution', () => {
     expect(model).toEqual({ kind: 'model' });
   });
 
-  test('prefers explicit managed model connections and provider-specific model defaults', async () => {
+  test('prefers explicit managed providers and provider-specific model defaults', async () => {
     vi.mocked(createLLMProvider).mockReturnValue({
       listModels: vi.fn(async () => [
         { id: 'gpt-4.1', name: 'GPT-4.1' },
@@ -679,7 +679,7 @@ describe('runtime-provider-resolution', () => {
         gatedConnectionIds: new Map([['anthropic-1', 'failed' as const]]),
       }),
     ).toBe(
-      "Model connection 'Work Anthropic' was refused by its provider at its last check. Fix its settings and test it again in Customize › Providers.",
+      "Provider 'Work Anthropic' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.",
     );
   });
 
@@ -703,7 +703,7 @@ describe('runtime-provider-resolution', () => {
         gatedConnectionIds: new Map([['anthropic-1', 'unreachable' as const]]),
       }),
     ).toBe(
-      "Model connection 'Work Anthropic' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Customize › Providers.",
+      "Provider 'Work Anthropic' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Customize › Providers.",
     );
   });
 

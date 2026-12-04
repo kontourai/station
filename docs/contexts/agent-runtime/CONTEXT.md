@@ -7,7 +7,7 @@ The [glossary](../../glossary.md) owns product vocabulary; the
 ## Identities and ownership
 
 An Agent is a working identity. Its engine executes it. Station's engine uses
-Model connections; external engines own their agent loop. The reserved Agent
+providers; external engines own their agent loop. The reserved Agent
 named Station can use a separately selected capable engine. An engine name,
 Agent name, and transport name are not interchangeable.
 

@@ -21186,6 +21186,40 @@ describe('OrchestrationService', () => {
     );
   });
 
+  test('the credential a first send was shown reaches the adapter only from the server’s own composition', async () => {
+    const expectedCredential = { profileRef: null, namespace: 'a'.repeat(32) };
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: 'expect-thread', provider: 'claude' },
+      },
+      undefined,
+      { expectedCredential },
+    );
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedCredential }),
+    );
+
+    // A command body that names one is removed, with or without the server's.
+    const forged = {
+      threadId: 'forged-expect-thread',
+      provider: 'claude' as const,
+      expectedCredential,
+    };
+    await service.dispatch({ type: 'startSession', input: forged });
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ expectedCredential: expect.anything() }),
+    );
+    await service.dispatch(
+      { type: 'startSession', input: { ...forged, threadId: 'forged-two' } },
+      undefined,
+      { expectedCredential: { profileRef: 'work' } },
+    );
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedCredential: { profileRef: 'work' } }),
+    );
+  });
+
   test('ordinary session dispatch cannot select a server-owned credential profile', async () => {
     // Simulate an untyped/in-process caller deliberately forging the
     // provider-only field that the public OrchestrationCommand omits.

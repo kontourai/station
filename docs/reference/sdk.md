@@ -1588,13 +1588,13 @@ Agent detail views use the branded engine namespace. Model detail views can use
 
 #### Agent connection mutations
 
-`useSaveAgentConnectionMutation()`, `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string.
+`useSaveAgentConnectionMutation()` (always a PUT of the existing registration: an engine connection is adapter-owned and `POST /api/connections` is create-only, so its input no longer offers `isNew: true`), `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string.
 
 The writable payload stays on the existing editable fields (`name`, `enabled`, `config`). The read-only `runtimeCatalog` projection should not be treated as user-editable input.
 
-#### Model connection mutations
+#### Provider mutations
 
-`useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the Model connection surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
+`useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the provider surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
 
 ---
 
@@ -6857,16 +6857,18 @@ When an attempt turns `succeeded`, a Station-run sign-in turns `completed`, or
 a check answers `authenticated`, these hooks re-read engine readiness (Agents,
 the picker catalog and the connection reads), as the engine status event does.
 
-## Guided engine setup queries
+## Engine setup queries
 
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
-`useEngineStationTools` for the **Guided engine setup** preview. Both take an
-engine id and captured `ApiRequestScope`; cache keys partition host and
-credential authority. They reuse the canonical feature-preview query. The
-installer hook reads status even when the preview is off, so a reloaded client
-can find and stop a retained installation; the server refuses a new installation
-while it is off. The tool-selection query runs only while the preview is on.
-An older host's 404 reads as unsupported.
+`useEngineStationTools`. Both take an engine id and captured
+`ApiRequestScope`; cache keys partition host and credential authority. Both
+read at once; neither waits on a preview. The installer hook finds and stops a
+retained installation after a reload. An older host's 404 reads as unsupported,
+and the `operator_only` refusal reads as nothing to show, since the setup
+belongs to the Station operator. A failure kind this client does not know reads
+as the installer stopping, with its exit code and output. The installer read
+names the kinds this client knows (`failureKinds`), and the preview list drops
+a `transitional` entry, which a host keeps only for older clients.
 
 The installer hook reads the reviewed command and existing terminal, starts
 with `{ command, operationId }` only after the person confirms, and stops with
@@ -6887,8 +6889,34 @@ restrictions. Responses are parsed against the public shapes in
 The additive `@kontourai/station-sdk/engine-accounts` entry exposes account,
 selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
-keys partition API base, authority, engine connection and profile. Login retries
-are disabled and live status polls only while a login is pending. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
+keys partition API base, authority, engine connection and profile.
+`engineAccountsQueryOptions` returns the accounts read's options (it takes the same
+`{ own }`), so a caller can run several reads together, and a read the server
+refused or failed rejects with `EngineAccountRequestError`, which keeps the HTTP
+`status` so a caller can tell a refusal (401, 403) from a failure. Login retries
+are disabled and live status polls only while a login is pending. The login
+mutation's `start`, `code` and `cancel` actions take an optional `attemptId` (8 to 64
+characters of `A-Za-z0-9_-`) naming one attempt: a cancel by id is effective
+even before the server has registered the start, and never stops another
+attempt on the same account. The mutation returns the server's answer
+(`login`, and `attempt`: `yours`, `other` or `none`), and
+`useEngineAccountAttemptQuery` reads one attempt's login by its id, so a caller
+owns an attempt only on the server's acknowledgement. `fetchEngineAccounts` reads
+the accounts once, uncached, for a check made at one moment. A `null` profile
+reference is the engine's default account (Claude Code and Codex), whose account
+entry also says whether the engine's own command signs it in (`terminalSignIn`) and,
+where Station does not sign it in from here, why (`signInUnavailable`: `own-folder`,
+`connect-through` or `connection-key`),
+and the read carries `allowed.signIn` (optional), whether this caller may start,
+answer and cancel it. Each account entry carries its own optional `signInAllowed`
+(the default account and a saved profile are admitted by different checks), and
+the default account entry an opaque `namespace` for the credential namespace it
+signs in under. `useEngineAccountsQuery` takes `{ own }`, a name that gives a reader
+its own cache entry, so a screen that acts on what it reads (a sign-in) never
+counts an answer another view cached earlier. The read asks for the sign-in
+fields (`?fields=sign-in`); an older Station ignores the query, and a Station
+answers a client that does not ask with exactly the account shape it had before
+those fields existed. Quota refresh runs every minute while the account query is mounted and visible, and can also be requested explicitly. Strict contracts live in
 `@kontourai/station-contracts/engine-accounts`. Quota queries strictly parse
 optional account/credit/model, Claude spending/breakdown/limit metadata and
 response-shape audit fields and bounded hourly allowance history on both

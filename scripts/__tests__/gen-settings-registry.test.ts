@@ -232,6 +232,8 @@ const DECLARED_SCOPE: ReadonlyMap<string, string> = new Map(
 const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'account-preference-sync': 'account',
   'chat-default-send-mode': 'account',
+  // On the account preferences page, but stored on the Station (`userProfile`).
+  'about-you': 'station',
   'personal-all-engines-approval': 'account',
   'personal-codex-approval': 'account',
   'personal-claude-approval': 'account',

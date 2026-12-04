@@ -15,10 +15,7 @@ import type { ProjectWorkspacePaneCatalog } from '@kontourai/station-sdk/workspa
 import { expect, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  installMockOrchestrationSse,
-} from './helpers/orchestration';
+import { installMockOrchestrationSse } from './helpers/orchestration';
 
 const closedSession: BrowserSessionView = {
   browserSessionId: 'bs_11111111-1111-4111-8111-111111111111',
@@ -188,7 +185,6 @@ for (const width of [390, 1440]) {
         paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
       );
       await page.goto(panePath(browserInstance));
-      await dismissSetupLauncher(page);
       await expect(
         page.getByText('This session was closed', { exact: true }),
       ).toBeVisible();
@@ -224,7 +220,6 @@ for (const width of [390, 1440]) {
       true,
     );
     await page.goto(panePath(browserInstance));
-    await dismissSetupLauncher(page);
     await expect(
       page.getByText('Couldn’t load this pane', { exact: true }),
     ).toBeVisible();
@@ -284,7 +279,6 @@ for (const width of [390, 1440]) {
       throw new Error('Invalid standard-data pane fixture');
     const shell = await installShell(page, paneCatalog(descriptor, instance));
     await page.goto(panePath(instance));
-    await dismissSetupLauncher(page);
     const view = page.getByRole('region', {
       name: 'Read-only standard data view',
     });
@@ -359,7 +353,6 @@ for (const width of [390, 1440]) {
       });
     });
     await page.goto('/notifications');
-    await dismissSetupLauncher(page);
     await expect(
       page.getByText('Showing 40 of 40 activity items', { exact: true }),
     ).toBeVisible();

@@ -54,6 +54,7 @@ import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
 import { DetailHeader } from '../components/DetailHeader';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -87,7 +88,7 @@ import {
   connectionEngineId,
   connectionStatusLabel,
   prerequisiteCategoryLabel,
-  prerequisiteStatusLabel,
+  prerequisiteChip,
   runtimeCatalogSourceLabel,
   runtimeCatalogSourceSentence,
   runtimeCatalogVisibleModels,
@@ -233,6 +234,10 @@ export function AgentConnectionView({
         !selectedNeverConnected,
     },
   );
+
+  // One predicate for every off-engine sentence on this page: the connection
+  // the page shows is turned off (a switch, or Station's ACP switch).
+  const engineOn = runtime?.enabled !== false;
 
   const [dirty, setDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(dirty);
@@ -414,9 +419,13 @@ export function AgentConnectionView({
             // The row is already named; the facts say what is true of it.
             facts: [
               managedEngineFact(managed),
-              runtimeCatalogSourceSentence(
-                connection.runtimeCatalog?.source ?? 'none',
-              ),
+              connection.enabled === false &&
+              (connection.runtimeCatalog?.source ?? 'none') === 'none' &&
+              runtimeCatalogVisibleModels(connection).length === 0
+                ? 'Models listed when on'
+                : runtimeCatalogSourceSentence(
+                    connection.runtimeCatalog?.source ?? 'none',
+                  ),
             ],
             icon: (
               <BrandIcon
@@ -552,6 +561,11 @@ export function AgentConnectionView({
   ];
   const visibleModels = runtimeCatalogVisibleModels(form);
   const reportedModelCount = visibleModels.length;
+  // Off and nothing listed: the list is empty because Station did not ask.
+  const modelsNotListedWhileOff =
+    !engineOn &&
+    (runtimeCatalog?.source ?? 'none') === 'none' &&
+    reportedModelCount === 0;
 
   if (isAddRoute)
     return (
@@ -728,7 +742,11 @@ export function AgentConnectionView({
               <div>
                 <span className="provider-detail__summary-label">Models</span>
                 <strong>
-                  {reportedModelCount > 0 ? reportedModelCount : 'Not reported'}
+                  {reportedModelCount > 0
+                    ? reportedModelCount
+                    : modelsNotListedWhileOff
+                      ? 'Listed when on'
+                      : 'Not reported'}
                 </strong>
               </div>
               {/*
@@ -760,6 +778,7 @@ export function AgentConnectionView({
                 <EngineAccountOverview
                   connectionId={form.id}
                   engine={form.type}
+                  engineOn={engineOn}
                 />
               )}
             <PublicRegistryUpdateNotice
@@ -772,11 +791,21 @@ export function AgentConnectionView({
             {selectedAcpConnectionId && (
               <EngineSignInPanel
                 connectionId={selectedAcpConnectionId}
+                // A turned-off engine's page runs nothing and starts no
+                // sign-in; its "Check again" runs the check.
+                engineOn={engineOn}
                 onSignedIn={() =>
                   reconnectMutation.mutate(selectedAcpConnectionId)
                 }
               />
             )}
+            {(form.type === 'claude' || form.type === 'codex') &&
+            !form.config.proxyConnectionId ? (
+              <NativeEngineInstall
+                engineId={connectionEngineId(form) ?? form.type}
+                onChecked={() => void refetchRuntimes()}
+              />
+            ) : null}
             {selectedAcpConnection?.installerId ? (
               <EngineInstallTerminal
                 id={selectedAcpConnection.installerId}
@@ -784,6 +813,7 @@ export function AgentConnectionView({
                   selectedAcpConnection.installerDetected !== true &&
                   selectedAcpConnection.status !== 'available'
                 }
+                engineOn={engineOn}
                 onFinished={() => {
                   void refetchRuntimes();
                 }}
@@ -835,11 +865,18 @@ export function AgentConnectionView({
               {dirty && (
                 <p className="editor-help">Save changes before refreshing.</p>
               )}
+              {modelsNotListedWhileOff && (
+                <p className="editor-help">
+                  Turn this engine on to list its models.
+                </p>
+              )}
               <button
                 type="button"
                 className="editor-btn"
                 onClick={() => refreshMutation.mutate(form.id)}
-                disabled={dirty || refreshMutation.isPending}
+                disabled={
+                  dirty || refreshMutation.isPending || modelsNotListedWhileOff
+                }
               >
                 {refreshMutation.isPending ? 'Refreshing…' : 'Refresh models'}
               </button>
@@ -886,9 +923,11 @@ export function AgentConnectionView({
                 <div className="editor-field">
                   <span className="editor-label">Catalog</span>
                   <div className="editor-readonly">
-                    {runtimeCatalogSourceLabel(
-                      runtimeCatalog?.source ?? 'none',
-                    )}
+                    {modelsNotListedWhileOff
+                      ? 'Not read while off'
+                      : runtimeCatalogSourceLabel(
+                          runtimeCatalog?.source ?? 'none',
+                        )}
                   </div>
                   {runtimeCatalog?.reason && (
                     <p className="editor-help">{runtimeCatalog.reason}</p>
@@ -985,6 +1024,7 @@ export function AgentConnectionView({
                   form.type === 'muse') && (
                   <CredentialProfileAccess
                     connectionId={form.id}
+                    engineOn={engineOn}
                     managementOnly
                   >
                     <AppHomeProfileField
@@ -1008,7 +1048,9 @@ export function AgentConnectionView({
                         ? runtimeCatalog.source === 'built-in'
                           ? `${visibleModels.length} built-in models available.`
                           : `${visibleModels.length} live or cached models available.`
-                        : 'No models reported.'}
+                        : modelsNotListedWhileOff
+                          ? 'Not listed while this engine is off.'
+                          : 'No models reported.'}
                     </p>
                     <div className="plugins__caps">
                       {visibleModels.map((model) => (
@@ -1079,63 +1121,66 @@ export function AgentConnectionView({
                   <span className="editor-label">Prerequisites</span>
                   {form.prerequisites.length > 0 ? (
                     <div className="plugins__registry-list">
-                      {form.prerequisites.map((item) => (
-                        <div key={item.id} className="plugins__registry-item">
-                          <div className="plugins__registry-info">
-                            <div className="plugins__registry-name">
-                              {item.name}
-                              <span className="plugins__cap plugins__cap--ref">
-                                {prerequisiteCategoryLabel(item.category)}
-                              </span>
-                              <span
-                                className={`plugins__cap plugins__cap--ref ${item.status === 'installed' ? 'plugins__cap--ok' : 'plugins__cap--error'}`}
-                              >
-                                {prerequisiteStatusLabel(item.status)}
-                              </span>
-                            </div>
-                            {item.description && (
-                              <div className="plugins__registry-desc">
-                                {item.description}
-                              </div>
-                            )}
-                            {item.installGuide && (
-                              <div style={{ marginTop: 8 }}>
-                                <ol
-                                  style={{
-                                    margin: '4px 0 0',
-                                    paddingLeft: 20,
-                                    fontSize: 12,
-                                    color: 'var(--text-secondary)',
-                                  }}
+                      {form.prerequisites.map((item) => {
+                        const chip = prerequisiteChip(item);
+                        return (
+                          <div key={item.id} className="plugins__registry-item">
+                            <div className="plugins__registry-info">
+                              <div className="plugins__registry-name">
+                                {item.name}
+                                <span className="plugins__cap plugins__cap--ref">
+                                  {prerequisiteCategoryLabel(item.category)}
+                                </span>
+                                <span
+                                  className={`plugins__cap plugins__cap--ref${chip.tone === 'neutral' ? '' : ` plugins__cap--${chip.tone}`}`}
                                 >
-                                  {item.installGuide.steps.map((step, i) => (
-                                    <li key={i} style={{ marginBottom: 4 }}>
-                                      {step}
-                                    </li>
-                                  ))}
-                                </ol>
-                                {item.installGuide.links?.map((link, i) => (
-                                  <a
-                                    key={i}
-                                    href={link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  {chip.label}
+                                </span>
+                              </div>
+                              {item.description && (
+                                <div className="plugins__registry-desc">
+                                  {item.description}
+                                </div>
+                              )}
+                              {item.installGuide && (
+                                <div style={{ marginTop: 8 }}>
+                                  <ol
                                     style={{
-                                      display: 'inline-block',
-                                      marginTop: 4,
-                                      marginRight: 12,
+                                      margin: '4px 0 0',
+                                      paddingLeft: 20,
                                       fontSize: 12,
-                                      color: 'var(--accent-primary)',
+                                      color: 'var(--text-secondary)',
                                     }}
                                   >
-                                    Documentation →
-                                  </a>
-                                ))}
-                              </div>
-                            )}
+                                    {item.installGuide.steps.map((step, i) => (
+                                      <li key={i} style={{ marginBottom: 4 }}>
+                                        {step}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  {item.installGuide.links?.map((link, i) => (
+                                    <a
+                                      key={i}
+                                      href={link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{
+                                        display: 'inline-block',
+                                        marginTop: 4,
+                                        marginRight: 12,
+                                        fontSize: 12,
+                                        color: 'var(--accent-primary)',
+                                      }}
+                                    >
+                                      Documentation →
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="editor-help">None reported.</p>

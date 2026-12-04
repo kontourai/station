@@ -6,26 +6,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
-let isBlockingFullScreen = false;
 let providerMounts = 0;
 let providerUnmounts = 0;
-// AppViewContent reads no onboarding state: project creation is never gated
-// by the setup launcher. The hook is still mocked as blocking in the
-// project-new test below, so a gate that starts reading it goes red there.
-vi.mock('../contexts/onboarding-setup-store', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../contexts/onboarding-setup-store')
-  >()),
-  useOnboardingSetupState: () => ({
-    visible: isBlockingFullScreen,
-    isBlockingFullScreen,
-    content: isBlockingFullScreen ? { title: 'Setup' } : null,
-    dismiss: vi.fn(),
-  }),
-}));
-
 vi.mock('@kontourai/station-sdk', () => ({
   FullScreenLoader: ({ label }: { label: string }) => <div>{label}</div>,
+  // Read for the flags that decide which Customize items this Station offers.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
 
 vi.mock('../components/modals/NewProjectModal', () => ({
@@ -160,7 +146,9 @@ vi.mock('../app-shell/ProjectLayoutRenderer', () => ({
   ProjectLayoutRenderer: () => <div>Layout</div>,
 }));
 
+import type { AccountPreferencesPatch } from '@kontourai/station-contracts/account-preferences';
 import { AppViewContent } from '../app-shell/AppViewContent';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
 const baseProps = {
   agents: [],
@@ -262,19 +250,6 @@ describe('AppViewContent — R3 un-stacking', () => {
         .closest('[data-route-key]')
         ?.getAttribute('data-route-key'),
     ).toBe('task:task-beta');
-  });
-  test('a setup reminder cannot suppress explicit project creation', async () => {
-    isBlockingFullScreen = true;
-
-    render(
-      <AppViewContent
-        {...baseProps}
-        currentView={{ type: 'project-new' }}
-        projectsLoading={false}
-      />,
-    );
-
-    expect(await screen.findByTestId('new-project-modal')).toBeTruthy();
   });
 });
 
@@ -534,5 +509,94 @@ describe('AppViewContent — catalogue pages', () => {
       />,
     );
     expect(await screen.findByText('Registry')).toBeTruthy();
+  });
+});
+
+describe('AppViewContent — Unpin from sidebar in a pinned item’s header', () => {
+  const saved: AccountPreferencesPatch[] = [];
+  const withPins = (
+    pins: string[],
+    view: Parameters<typeof AppViewContent>[0]['currentView'],
+  ) => (
+    <AccountPreferencesContext.Provider
+      value={{
+        status: 'account',
+        saving: false,
+        retrying: false,
+        waitingForConnection: false,
+        error: false,
+        conflict: false,
+        data: { schemaVersion: 1, values: { customizePins: pins } },
+        save: (patch) => saved.push(patch),
+        retry: () => {},
+      }}
+    >
+      <AppViewContent {...baseProps} currentView={view} />
+    </AccountPreferencesContext.Provider>
+  );
+  const unpin = () =>
+    screen.queryAllByRole('button', { name: 'Unpin from sidebar' });
+
+  test('sits in the page header of a pinned item, and unpins it', async () => {
+    saved.length = 0;
+    render(withPins(['providers'], { type: 'connections-models' }));
+    const [button] = await screen.findAllByRole('button', {
+      name: 'Unpin from sidebar',
+    });
+    expect(button.closest('.page__actions')).not.toBeNull();
+    fireEvent.click(button);
+    expect(saved).toEqual([
+      { customizePinOp: { op: 'unpin', id: 'providers' } },
+    ]);
+    // The button leaves with the pin; focus goes to the page's own heading,
+    // not to the document.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 1 }),
+    );
+  });
+
+  // The action is a lazy chunk, so "it is not there" cannot be checked after a
+  // fixed wait: that passes whatever the code does if the chunk is slow. Each
+  // case renders a second page that SHOULD carry the action (Tools, pinned) in
+  // the same document and waits for that one. The chunk is shared, so by then a
+  // wrongly placed action on the page under test would be on screen too, and
+  // the one button left is the control's.
+  const alongsideControl = async () => {
+    render(withPins(['tools'], { type: 'connections-tools' }));
+    await screen.findAllByRole('button', { name: 'Unpin from sidebar' });
+    expect(unpin()).toHaveLength(1);
+  };
+
+  test('is not there for an item that is not pinned', async () => {
+    render(withPins(['tools'], { type: 'connections-models' }));
+    await screen.findByText('ProviderSettings');
+    await alongsideControl();
+  });
+
+  test('is not there on a page inside a pinned item', async () => {
+    render(
+      withPins(['providers'], {
+        type: 'connections-model-edit',
+        id: 'x',
+      } as never),
+    );
+    await alongsideControl();
+  });
+
+  test('follows the route between two pinned items, one button each time', async () => {
+    const { rerender } = render(
+      withPins(['providers', 'agents'], { type: 'connections-models' }),
+    );
+    expect(
+      await screen.findAllByRole('button', { name: 'Unpin from sidebar' }),
+    ).toHaveLength(1);
+    rerender(withPins(['providers', 'agents'], { type: 'agents' }));
+    await screen.findByTestId('agents-view');
+    expect(
+      await screen.findAllByRole('button', { name: 'Unpin from sidebar' }),
+    ).toHaveLength(1);
+    rerender(withPins(['providers', 'agents'], { type: 'settings' }));
+    await screen.findByTestId('settings-view');
+    expect(unpin()).toEqual([]);
   });
 });

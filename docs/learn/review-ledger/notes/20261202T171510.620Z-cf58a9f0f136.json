@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked against the connections-crud spec change (a tracked fixme for the Providers row's focus return, and the Add chain kept). The guide makes no claim about focus returning to a provider row after Back, so nothing to reword; the gap is tracked with #5818.","inputs":["docs/guides/connections.md","tests/connections-crud.spec.ts"]}
+  ]
+}

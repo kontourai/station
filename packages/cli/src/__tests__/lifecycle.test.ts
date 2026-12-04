@@ -2887,7 +2887,7 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
-  it.each(['fresh', 'shown', 'saved'] as const)(
+  it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
     'prints confirmation instructions only for an outstanding telemetry choice (%s)',
     async (state) => {
       ensureDir(TEST_CWD);
@@ -2914,7 +2914,7 @@ describe('lifecycle instance state', () => {
           }),
         );
       if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
-      if (state === 'saved')
+      if (state === 'saved' || state === 'unfinished')
         writeFileSync(
           join(TEST_ALT_HOME, 'config', 'app.json'),
           JSON.stringify({
@@ -2923,6 +2923,13 @@ describe('lifecycle instance state', () => {
             structureModel: 'fixture',
             telemetryTier: { kontour: 'lite', operator: 'off' },
           }),
+        );
+      // A choice that did not finish is undone on the next start, so what it
+      // saved is not a choice yet: its journal keeps the instructions printed.
+      if (state === 'unfinished')
+        writeFileSync(
+          join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
+          '{}',
         );
       const spawn = vi
         .fn()
@@ -5388,7 +5395,7 @@ describe('collectDoctorReport', () => {
     // schema, which requires these fields (connectionSchema in
     // src-server/routes/schemas/schema-definitions/runtime.ts).
     const saveOllama = report.fixCommands.find(
-      (fix) => fix.label === 'Save detected Ollama as a model connection',
+      (fix) => fix.label === 'Save detected Ollama as a provider',
     );
     const payload = JSON.parse(
       /--data '(.*)'$/.exec(saveOllama?.command ?? '')?.[1] ?? 'null',
@@ -5404,7 +5411,7 @@ describe('collectDoctorReport', () => {
     expect(report.fixCommands).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Save detected Ollama as a model connection',
+          label: 'Save detected Ollama as a provider',
           command: expect.stringContaining('station connections create'),
         }),
         expect.objectContaining({
@@ -5479,7 +5486,7 @@ describe('collectDoctorReport', () => {
     expect(report.checks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Configured chat model connections',
+          label: 'Configured chat providers',
           status: 'pass',
         }),
       ]),
@@ -5528,7 +5535,7 @@ describe('collectDoctorReport', () => {
         expect.objectContaining({
           label: 'Start a local Ollama runtime',
           command: 'ollama serve',
-          reason: expect.stringContaining('No chat-capable model connection'),
+          reason: expect.stringContaining('No chat-capable provider'),
         }),
         expect.objectContaining({
           label: 'Review connected runtimes',

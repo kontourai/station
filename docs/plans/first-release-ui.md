@@ -52,10 +52,10 @@ Done when: A new user lands on Home with what Station found, a stable default fo
 | 1.5 | #5405 | Build the quiet sidebar behind one preview | `navigation-06` 1, 2, 3, 4; `navigation-07` 1, 2; `navigation-10` 1; `navigation-11` 1; `apps-01` 1; `apps-02` 1, 4 | M | 1.2, 1.4 |
 | 1.6 | #5406 | Let any Customize item be pinned to the sidebar | `navigation-08` 5; `navigation-09` 1, 2, 3 | M | 1.3, 1.5 |
 | 1.7 | #5407 | Replace the setup wizard and tour with what Station found | `first-run-01` 1, 4, 5; `first-run-02` 2, 3; `apps-01` 2 | M | 1.1 |
-| 1.8 | #5408 | Show one card under the Home composer: usage sharing, then the apps tip | `first-run-01` 6; `apps-01` 3 | S | 1.7, 1.4 |
+| 1.8 | #5408 | Show one card under the Home composer: usage sharing, then the Codex import offer, then the apps tip | `first-run-01` 6; `apps-01` 3; `first-run-08` 4 (the offer on a fresh Home) | S | 1.7, 1.4, 1.11 |
 | 1.9 | #5409 | Keep the message while signing in: "Sign in and start" | `first-run-03` 1, 2, 3; `first-run-04` 1, 2, 3 | M | 1.7 |
 | 1.10 | #5410 | Handle nothing installed and a failed install in plain words | `first-run-05` 1, 2, 3; `first-run-06` 1, 2, 3 | M | 1.7 |
-| 1.11 | #5411 | Import Codex prompts as skills, with undo | `first-run-08` 1, 2, 3, 4 | M |  |
+| 1.11 | #5411 | Import Codex prompts as skills, with undo | `first-run-08` 1, 2, 3, 4 (the Skills entry; the Home offer is 1.8) | M |  |
 | 1.12 | #5412 | Turn the quiet sidebar on and delete the old one | defects only | S | 1.3, 1.5, 1.6, 1.7, 1.8 |
 
 ## Phase 2 · Station page, Engines, Providers and Knowledge

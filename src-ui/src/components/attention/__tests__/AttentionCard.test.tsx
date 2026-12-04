@@ -772,9 +772,7 @@ describe('AttentionCard — setup incomplete (#1536 D8)', () => {
       screen.getByText('No enabled LLM provider connection is configured.'),
     ).toBeTruthy();
     expect(
-      screen
-        .getByRole('link', { name: 'Open model connections' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'Open providers' }).getAttribute('href'),
     ).toBe('/connections/models');
   });
 
@@ -1127,7 +1125,7 @@ describe.each(AMBIGUITY_CASES)(
       renderCard(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -1140,12 +1138,10 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open model connections", which opens that list and acknowledges the row', () => {
+    test('offers "Open providers", which opens that list and acknowledges the row', () => {
       renderCard(baseFailure({ body: RAW }));
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
 
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(
@@ -1163,8 +1159,6 @@ describe('AttentionCard: any other failure cause (slice 0.17)', () => {
       'ECONNREFUSED api.example.com:443',
     );
     expect(screen.queryByTestId('attention-raw')).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: 'Open model connections' }),
-    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
   });
 });

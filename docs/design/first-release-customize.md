@@ -47,8 +47,8 @@ On a phone: Rows stack with "Used by ·" labels. Chevrons are dropped and the wh
 
 1. **A Subscriptions group with the sentence "The engine owns the sign-in; Station reads what's left".** Accounts exist only for Claude Code, Codex and Muse sign-ins. The copy states that limit so the UI does not promise control it lacks. _(copy, layout; slice 2.11)_
 2. **One bar per account, never summed.** Usage is shown per provider and account pair. _(layout; slice 2.11)_
-3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. _(layout; slice 2.11)_
-4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. _(copy; slice 2.11)_
+3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. Amended while building: "This computer · no key needed", because the machine Station runs on may not be a Mac. _(layout; slice 2.11)_
+4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. Amended while building: Station records a proxy only when an engine is set to connect through it, so the Proxy tag shows from then on. Add provider (slices 2.14, 2.15) stores the marker when a proxy is added, so a new proxy is tagged before anything uses it. _(copy; slice 2.11)_
 5. **The Z.AI row's primary action is the fix, not a chevron.** A row that needs attention should offer its fix, not a way to go and look for it. _(layout; slice 2.11)_
 6. **Footer sentence: Station only switches accounts if you turn it on.** The opt-in recovery exists and is off by default. There is no silent failover. _(copy; slice 2.11)_
 
@@ -192,8 +192,8 @@ On a phone: A bottom sheet.
 
 ### `customize-20` Customize landing on a fresh install
 
-1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. _(copy; slice 1.3)_
-2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. _(server work, backend check first; slice 1.3)_
+1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. Amended while building: when no Agent can start a chat and nothing needs you, the banner reads "Nothing can start a chat yet. Sign in to an engine, or add a provider so Station's own engine can run." with Open Engines and Add a provider. It is not a problem, so it raises no dot. _(copy; slice 1.3)_
+2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. Amended while building: the line names the stored Agent, with its model when the Agent records one; see `navigation-08` change 3. _(server work, backend check first; slice 1.3)_
 3. **The six Customize items as cards, each saying what is there and the one next step.** The next steps are New agent, Browse skills, Add a provider, Add tool server and Set up search. There is no pre-checked list to opt out of. _(layout; slice 1.3)_
 4. **The Customize list shows no attention dots.** Nothing needs the user. _(layout; slice 1.3)_
 
@@ -252,7 +252,7 @@ On a phone: A real bottom sheet over a dimmed composer, titled "Model", with a c
 | "N of M features, K safety notes" | layout | Derived from the existing capability list. |
 | Add engine | layout | Install runs through the existing install terminal. A copy-the-command fallback exists. |
 | Knowledge status page | layout | "From N projects" needs a backend check. |
-| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview must graduate for the setup-list tool. |
+| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview graduated in slice 1.10b, so the setup-list tool is available. |
 | Secure key dialog from chat | new screen state | Reuses the add flow. |
 | Stable default for new chats | server work | New saved data. |
 | Model catalogue, picker and canonical lists | server work | Maps a provider type and raw id to a canonical model, at read time. Receipts stay raw. An Unrecognised fallback exists. By-model totals apply only to Station's own engine. Usage on outside engines, including through a proxy, is grouped by engine and provider. |
