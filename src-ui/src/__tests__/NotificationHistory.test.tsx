@@ -1328,6 +1328,39 @@ test('dismissing an approval row holds it for Undo', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(screen.getByText('Approve the deploy')).toBeTruthy();
   expect(dismiss).not.toHaveBeenCalled();
+  resetUndoableActionsForTest();
+  toastStore.clear();
+});
+
+test('an approval row marked done uses the shared Undo notice, not a timer of its own', () => {
+  const stamp = new Date().toISOString();
+  attention = {
+    pendingCount: 1,
+    items: [
+      {
+        id: 'approval:notif-s',
+        kind: 'approval',
+        title: 'Approve the release',
+        createdAt: stamp,
+        updatedAt: stamp,
+        source: {
+          notificationId: 'notif-s',
+          notificationSource: 'approval-inbox',
+        },
+        actions: [{ id: 'accept', label: 'Allow', variant: 'primary' }],
+      },
+    ],
+  };
+  toastStore.clear();
+  render(<NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />);
+  chooseRowAction('Mark done');
+  expect(
+    toastStore
+      .getSnapshot()
+      .filter((toast) => toast.id.startsWith('undoable-')),
+  ).toHaveLength(1);
+  resetUndoableActionsForTest();
+  toastStore.clear();
 });
 
 describe('NotificationHistory on a phone (#4404 A43)', () => {
@@ -1435,18 +1468,82 @@ describe('NotificationHistory Mark done offers Undo', () => {
     toastStore.clear();
   });
 
-  test('the row leaves at once, with an Undo notice, and nothing is written yet', () => {
+  test('the row collapses in place with an Undo notice, the bell stays open, and nothing is written yet', () => {
+    const onClose = vi.fn();
     render(
-      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+      <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
 
     expect(screen.queryByText('Upgrade the test runner')).toBeNull();
+    expect(screen.getByText('Marked done')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
     expect(undoNotices()).toHaveLength(1);
     expect(undoNotices()[0]?.message).toBe('Marked done');
     expect(acknowledge).not.toHaveBeenCalled();
     expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  test('the row Undo runs the notice entry: one write cancelled, the notice closed', async () => {
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    expect(undoNotices()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByText('Upgrade the test runner')).toBeTruthy();
+    expect(undoNotices()).toHaveLength(0);
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  test('the notice Undo and the row stay one entry: the row follows the notice', async () => {
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    act(() => {
+      expect(undoLatestAction()).toBe(true);
+    });
+
+    expect(screen.getByText('Upgrade the test runner')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(acknowledge).not.toHaveBeenCalled();
+  });
+
+  test('two rows marked done both collapse in place, and the heading counts neither', () => {
+    attention = {
+      pendingCount: 2,
+      items: [
+        failure,
+        {
+          ...failure,
+          id: 'session-failed:thread-two',
+          title: 'Rotate the keys',
+          source: { threadId: 'thread-two' },
+        },
+      ],
+    };
+    notifications = [];
+    const onClose = vi.fn();
+    render(
+      <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
+    );
+
+    for (const button of screen.getAllByRole('button', { name: 'Mark done' }))
+      fireEvent.click(button);
+
+    expect(screen.getAllByText('Marked done')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Showing/)).toBeNull();
   });
 
   test('Undo brings the row back and writes nothing', async () => {

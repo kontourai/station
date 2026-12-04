@@ -6,13 +6,14 @@ import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
- * Mark done in the bell offers the Notifications page's Undo, and that Undo has
- * to be reachable by a real press. The notice sits below the bell's own layer
- * (a passive notice never covers an open dialog), so a bell left open covers it
- * at desktop width (its tabs) and at phone width (its sheet overlay). jsdom has
- * no hit testing, so this composes the real bell, the real notice stack and the
- * real stylesheet in Chromium and presses Undo the way a person does: Playwright
- * refuses a click whose target another element intercepts.
+ * Mark done in the bell keeps the bell open: the row collapses in place into
+ * "Marked done · Undo", and that Undo is the notice's own entry (one entry, one
+ * write, two buttons onto it). The notice sits below the bell's layer, so an
+ * open bell covers it at desktop width (its tabs) and at phone width (its sheet
+ * overlay); the row's Undo is the one that stays reachable. jsdom has no hit
+ * testing, so this composes the real bell, the real notice stack and the real
+ * stylesheet in Chromium and presses the way a person does: Playwright refuses
+ * a click whose target another element intercepts.
  */
 const fixture = `
   import React from 'react';
@@ -24,30 +25,33 @@ const fixture = `
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
   import {NotificationHistory} from './src-ui/src/components/notifications/NotificationHistory';
   const stamp = new Date().toISOString();
-  window.bell = {
-    attention: {
-      pendingCount: 1,
-      items: [{
-        id: 'session-failed:thread-boom',
-        kind: 'session-failed',
-        title: 'Upgrade the test runner',
-        createdAt: stamp,
-        updatedAt: stamp,
-        openHref: '/?surface=activity&session=thread-boom',
-        source: { threadId: 'thread-boom' },
-      }],
-    },
-    writes: [],
-  };
+  const failed = (slug, title) => ({
+    id: 'session-failed:' + slug,
+    kind: 'session-failed',
+    title,
+    createdAt: stamp,
+    updatedAt: stamp,
+    openHref: '/?surface=activity&session=' + slug,
+    source: { threadId: slug },
+  });
+  window.bell = { attention: { pendingCount: 0, items: [] }, writes: [] };
   function Bell() {
     const [open, setOpen] = React.useState(true);
     window.openBell = () => setOpen(true);
+    window.closeBell = () => setOpen(false);
     return <NotificationHistory isOpen={open} onClose={() => setOpen(false)} onViewAll={() => {}} />;
   }
   let root;
   window.mount = () => {
     root?.unmount();
     window.bell.writes = [];
+    window.bell.attention = {
+      pendingCount: 2,
+      items: [
+        failed('thread-boom', 'Upgrade the test runner'),
+        failed('thread-two', 'Rotate the signing keys'),
+      ],
+    };
     document.body.dataset.theme = document.documentElement.dataset.theme;
     root = createRoot(document.getElementById('root'));
     root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
@@ -82,13 +86,18 @@ function override(filter: RegExp, namespace: string, source: string): Plugin {
   };
 }
 
+// A write takes the row out of the server's list, as the real one does.
 const sdk = override(
   /^@kontourai\/station-sdk$/,
   'bell-sdk',
   `
   export const useAttentionQuery = () => ({ data: window.bell.attention, error: undefined, isLoading: false, refetch: async () => ({}) });
   export const useNotificationsQuery = () => ({ data: [], error: undefined, isLoading: false, refetch: async () => ({}) });
-  export const acknowledgeAttentionItem = async (id) => { window.bell.writes.push(['acknowledge', id]); };
+  export const acknowledgeAttentionItem = async (id) => {
+    window.bell.writes.push(['acknowledge', id]);
+    const items = window.bell.attention.items.filter((item) => item.id !== id);
+    window.bell.attention = { pendingCount: items.length, items };
+  };
   export const dismissNotification = async (id) => { window.bell.writes.push(['dismiss', id]); };
 `,
 );
@@ -98,55 +107,111 @@ const apiBase = override(
   `export const useApiBase = () => ({ apiBase: 'http://station.test', connectionId: 'bell-fixture' });`,
 );
 
-async function rowVisible(page: Page) {
-  return page.getByText('Upgrade the test runner').count();
-}
+const FIRST = 'Upgrade the test runner';
+const SECOND = 'Rotate the signing keys';
+const SECOND_ID = 'session-failed:thread-two';
+
+type Bell = { writes: unknown[] };
+const writes = (page: Page) =>
+  page.evaluate(() => (window as unknown as { bell: Bell }).bell.writes);
+const call = (page: Page, name: 'openBell' | 'closeBell') =>
+  page.evaluate(
+    (fn) => (window as unknown as Record<string, () => void>)[fn]?.(),
+    name,
+  );
+/** The collapsed rows, in the bell's list. */
+const collapsed = (page: Page) =>
+  page.locator('.notification-history__dismissed');
+const rowCount = (page: Page, title: string) => page.getByText(title).count();
 
 for (const [label, width, height] of [
   ['desktop', 1440, 900],
   ['phone', 390, 844],
 ] as const) {
-  test(`${label}: Undo on a row marked done in the bell takes a real press and writes nothing`, async () => {
-    const { page, browser, errors } = await scrollBrowserFixture(fixture, [
-      sdk,
-      apiBase,
-    ]);
-    try {
+  for (const theme of ['light', 'dark']) {
+    const start = async () => {
+      const { page, browser, errors } = await scrollBrowserFixture(fixture, [
+        sdk,
+        apiBase,
+      ]);
       await page.addStyleTag({
         content: resolveCssImports(resolve('src-ui/src/index.css')),
       });
       await page.setViewportSize({ width, height });
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate((theme) => {
-          document.documentElement.dataset.theme = theme;
-          (window as unknown as { mount: () => void }).mount();
-        }, theme);
-        await page.getByText('Upgrade the test runner').waitFor();
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+        (window as unknown as { mount: () => void }).mount();
+      }, theme);
+      await page.getByText(FIRST).waitFor();
+      return { page, browser, errors };
+    };
 
-        await page.getByRole('button', { name: 'Mark done' }).click();
-        // The row is gone at once, and the write waits behind the notice.
-        await expect.poll(() => rowVisible(page)).toBe(0);
+    test(`${label} ${theme}: two rows marked done collapse in place and the bell stays open; the row Undo restores one with no write, the other commits when its window ends`, async () => {
+      const { page, browser, errors } = await start();
+      try {
+        // Each marked row collapses in place, so the next "Mark done" is the
+        // next row's.
+        for (let marked = 1; marked <= 2; marked += 1) {
+          await page.getByRole('button', { name: 'Mark done' }).first().click();
+          await expect.poll(() => collapsed(page).count()).toBe(marked);
+        }
 
-        // A real press: Playwright refuses it when another element intercepts.
+        // Both rows are collapsed where they were, and the bell is still open.
+        await expect.poll(() => collapsed(page).count()).toBe(2);
+        expect(await rowCount(page, FIRST)).toBe(0);
+        expect(await rowCount(page, SECOND)).toBe(0);
+        await page.locator('#notification-history-title').waitFor();
+        expect(await writes(page)).toEqual([]);
+
+        // A real press on the first row's own Undo: it is not covered, and it
+        // takes the row back without any write. The bell stays open.
+        await collapsed(page)
+          .first()
+          .getByRole('button', { name: 'Undo' })
+          .click({ timeout: 3_000 });
+        await page.getByText(FIRST).waitFor();
+        await expect.poll(() => collapsed(page).count()).toBe(1);
+        await page.locator('#notification-history-title').waitFor();
+        expect(await writes(page)).toEqual([]);
+
+        // The second row was not undone: its write happens when the window ends.
+        await expect
+          .poll(() => writes(page), { timeout: 25_000 })
+          .toEqual([['acknowledge', SECOND_ID]]);
+        expect(await rowCount(page, FIRST)).toBe(1);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }, 90_000);
+
+    test(`${label} ${theme}: closing the bell inside the window leaves the notice Undo working on the same entry`, async () => {
+      const { page, browser, errors } = await start();
+      try {
+        await page.getByRole('button', { name: 'Mark done' }).first().click();
+        await expect.poll(() => collapsed(page).count()).toBe(1);
+
+        // Close the bell (its own setter: the click-outside and Escape paths
+        // are covered by the bell's other tests), then press the notice's Undo.
+        await call(page, 'closeBell');
+        await page.locator('#notification-history-title').waitFor({
+          state: 'detached',
+        });
         await page
+          .getByTestId('toast-card')
           .getByRole('button', { name: 'Undo' })
           .click({ timeout: 3_000 });
         await page.getByText('Reopened').first().waitFor();
 
-        // The bell lists the row again, and no acknowledgment was written.
-        await page.evaluate(() =>
-          (window as unknown as { openBell: () => void }).openBell(),
-        );
-        await page.getByText('Upgrade the test runner').waitFor();
-        const writes = await page.evaluate(
-          () =>
-            (window as unknown as { bell: { writes: unknown[] } }).bell.writes,
-        );
-        expect(writes).toEqual([]);
+        await call(page, 'openBell');
+        await page.getByText(FIRST).waitFor();
+        await page.getByText(SECOND).waitFor();
+        expect(await collapsed(page).count()).toBe(0);
+        expect(await writes(page)).toEqual([]);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
       }
-      expect(errors).toEqual([]);
-    } finally {
-      await browser.close();
-    }
-  }, 60_000);
+    }, 60_000);
+  }
 }
