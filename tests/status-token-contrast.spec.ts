@@ -609,10 +609,14 @@ const CONVERTED_SUITES: Array<{
     backdrop: '--bg-primary',
     surfaces: [
       {
+        // The success tint is the role layer's soft fill (--st-success-soft, a
+        // translucent tone), composited by the helper over the page, so this is
+        // a tint, not a solid fill. An undefined token still paints nothing and
+        // fails the translucent-but-painted check.
         name: '.achievements-count',
         chain: ['achievements-count'],
         recolours: true,
-        opaque: true,
+        tinted: true,
       },
       {
         name: '.achievement-unlocked-badge',
@@ -638,7 +642,7 @@ const CONVERTED_SUITES: Array<{
         name: '.achievement-card-unlocked',
         chain: ['achievement-card achievement-card-unlocked'],
         recolours: false,
-        opaque: true,
+        tinted: true,
       },
     ],
   },
