@@ -24,6 +24,7 @@ const sdkMocks = vi.hoisted(() => ({
   isError: false,
   error: undefined as Error | undefined,
   refetch: vi.fn(),
+  useProjectQueryConfig: vi.fn(),
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
   updateFailure: null as Error | null,
@@ -266,13 +267,16 @@ vi.mock('@kontourai/station-sdk', () => ({
     isSuccess: !sdkMocks.peersError && !sdkMocks.peersLoading,
     isError: sdkMocks.peersError,
   }),
-  useProjectQuery: vi.fn(() => ({
-    data: sdkMocks.project,
-    isLoading: sdkMocks.isLoading,
-    isError: sdkMocks.isError,
-    error: sdkMocks.error,
-    refetch: sdkMocks.refetch,
-  })),
+  useProjectQuery: vi.fn((_slug: string, config?: unknown) => {
+    sdkMocks.useProjectQueryConfig(config);
+    return {
+      data: sdkMocks.project,
+      isLoading: sdkMocks.isLoading,
+      isError: sdkMocks.isError,
+      error: sdkMocks.error,
+      refetch: sdkMocks.refetch,
+    };
+  }),
   // The icon picker's artwork discovery; closed by default, so unread.
   useProjectIconCandidatesQuery: (...args: unknown[]) => {
     sdkMocks.iconCandidatesQuery(...args);
@@ -594,6 +598,16 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       expect(sdkMocks.updateProject).toHaveBeenCalledWith(
         expect.objectContaining({ slug: 'demo', workingDirectory: '' }),
       ),
+    );
+  });
+
+  test('opening the form revalidates the project it edits instead of trusting a restored copy', () => {
+    // A copy restored from an earlier visit shows a stale Default agent, and
+    // saving from it would write that stale value back.
+    renderProjectSettings();
+
+    expect(sdkMocks.useProjectQueryConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ refetchOnMount: 'always' }),
     );
   });
 
