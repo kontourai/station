@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -139,5 +140,43 @@ describe('ProjectKnowledgeSection — rules query error threading (#771)', () =>
         .getByText('notes.md: Try again in a moment.')
         .closest('[role="alert"]'),
     ).toBeTruthy();
+  });
+
+  function dropFile(name: string) {
+    const input = document.querySelector('input[type="file"]');
+    expect(input).toBeTruthy();
+    const file = new File(['hello'], name, { type: 'text/markdown' });
+    Object.defineProperty(file, 'text', {
+      value: () => Promise.resolve('hello'),
+    });
+    fireEvent.change(input!, { target: { files: [file] } });
+  }
+
+  test('a 403 on upload says Station did not accept it, never that a device was refused access', async () => {
+    uploadKnowledge.mockRejectedValue(
+      new ChatHttpError(403, 'insufficient_scope'),
+    );
+    renderSection();
+    dropFile('notes.md');
+
+    expect(await screen.findByText("Couldn't upload notes.md")).toBeTruthy();
+    expect(
+      screen.getByText("notes.md: Station didn't accept this message."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/refused this device access/)).toBeNull();
+  });
+
+  test('a 403 on a read still says Station refused this device access', () => {
+    renderSection({
+      docsError: true,
+      docsFailure: new ChatHttpError(403, 'insufficient_scope'),
+      onRetryDocs: vi.fn(),
+    });
+
+    expect(screen.getByText("Couldn't load project knowledge")).toBeTruthy();
+    expect(
+      screen.getByText('Station refused this device access.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/didn't accept this message/)).toBeNull();
   });
 });

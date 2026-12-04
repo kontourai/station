@@ -60,6 +60,7 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskSharingControl } from './ProjectTaskSharingControl';
 import {
   ProjectPullRequestRollup,
@@ -417,7 +418,7 @@ export function ProjectTasksSection({
         });
       } catch (error) {
         setStarterLaunchProblem('unavailable');
-        setStarterLaunchReason(describeReadFailure(error));
+        setStarterLaunchReason(describeStationFailure(error).body);
         return;
       }
       if (launched.state !== 'started') {
@@ -545,7 +546,7 @@ export function ProjectTasksSection({
           await invalidateTasks(taskId);
         } catch (error) {
           toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
+            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeStationFailure(error).body}`,
           );
         } finally {
           setPendingTaskIds((ids) => {
@@ -584,7 +585,7 @@ export function ProjectTasksSection({
         },
       });
     } catch (error) {
-      setStartFromWorkItemError(describeReadFailure(error));
+      setStartFromWorkItemError(describeStationFailure(error).body);
       return;
     }
     // The item's open Task is in another Project: say so here, and stay on
