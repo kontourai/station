@@ -2453,8 +2453,12 @@ for (const surface of ['Home', 'Task'] as const) {
             ),
           ).toBe(true);
           if (width === 390 || width === 844 || width === 1440) {
+            const screenshotPath = testInfo.outputPath(
+              `compact-draft-${width}-${testInfo.attachments.length}.png`,
+            );
+            await page.screenshot({ path: screenshotPath });
             await testInfo.attach(`compact-draft-${width}`, {
-              body: await page.screenshot(),
+              path: screenshotPath,
               contentType: 'image/png',
             });
           }
