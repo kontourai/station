@@ -128,16 +128,18 @@ describe('the mobile collapsed-dock header height matches the shared header (sta
 });
 
 describe('the toolbar connection chip fits the mobile action cluster', () => {
-  const chatCss = read('components/chat/chat.css');
+  const controlCss = read('components/control-surfaces.css');
 
-  /** The one mobile block in chat.css, by the shell breakpoint. */
+  /** The shared controls' mobile block, by the shell breakpoint. */
   function shellMobileBlock(css: string): string {
     css = css.replace(/\/\*[\s\S]*?\*\//g, '');
     let start = css.indexOf(SHELL_MOBILE_QUERY);
     while (start >= 0) {
       const open = css.indexOf('{', start);
       if (open < 0)
-        throw new Error('shell mobile media opener missing in chat.css');
+        throw new Error(
+          'shell mobile media opener missing in control-surfaces.css',
+        );
       let depth = 1;
       let end = open + 1;
       while (end < css.length && depth) {
@@ -146,13 +148,15 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
         end++;
       }
       if (depth !== 0)
-        throw new Error('unterminated shell mobile block in chat.css');
+        throw new Error(
+          'unterminated shell mobile block in control-surfaces.css',
+        );
       const block = css.slice(open + 1, end - 1);
       if (block.includes('.app-toolbar__action--secondary')) return block;
       start = css.indexOf(SHELL_MOBILE_QUERY, end);
     }
     throw new Error(
-      'shell mobile block containing action--secondary not found in chat.css',
+      'shell mobile block containing action--secondary not found in control-surfaces.css',
     );
   }
 
@@ -174,7 +178,7 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
     // state text stay hidden; the healthy compact chip keeps a short visible
     // Station name (a bare dot told a phone user nothing), bounded so it
     // truncates before the header row would grow.
-    const block = shellMobileBlock(chatCss);
+    const block = shellMobileBlock(controlCss);
     for (const part of [
       '.app-toolbar__conn-name',
       '.app-toolbar__conn-state',
@@ -199,13 +203,13 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
     }
     // Truncation comes from the label's base rule, outside the mobile block.
     const base =
-      chatCss.match(/\n\.app-toolbar__conn-label\s*\{([^}]*)\}/)?.[1] ?? '';
+      controlCss.match(/\n\.app-toolbar__conn-label\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(base).toMatch(/text-overflow:\s*ellipsis/);
     expect(base).toMatch(/white-space:\s*nowrap/);
   });
 
   it('keeps the status-dot control at the 44px touch-target floor', () => {
-    const block = shellMobileBlock(chatCss);
+    const block = shellMobileBlock(controlCss);
     const [floor] = ruleBodies(block, '\n  .app-toolbar__icon-btn');
     expect(floor, 'the mobile icon-btn floor must stay').toBeDefined();
     expect(floor).toMatch(/min-width:\s*44px/);
@@ -222,11 +226,11 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
   it('keeps the label bounds where the words still show', () => {
     // The desktop premise the mobile suppression leans on: the full identity,
     // short healthy label, and reserved state slot are bounded where they render.
-    const [name] = ruleBodies(chatCss, '\n.app-toolbar__conn-name');
+    const [name] = ruleBodies(controlCss, '\n.app-toolbar__conn-name');
     expect(name).toMatch(/max-width:\s*\d+px/);
-    const [label] = ruleBodies(chatCss, '\n.app-toolbar__conn-label');
+    const [label] = ruleBodies(controlCss, '\n.app-toolbar__conn-label');
     expect(label).toMatch(/max-width:\s*\d+px/);
-    const [state] = ruleBodies(chatCss, '\n.app-toolbar__conn-state');
+    const [state] = ruleBodies(controlCss, '\n.app-toolbar__conn-state');
     // #4692: the reservation may scale with the density's base size
     // (`calc(<px>em / <base px>)`); either way the slot is reserved.
     expect(state).toMatch(

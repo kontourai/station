@@ -17,6 +17,7 @@ import { MessageContent } from '../chat/message-bubble/MessageContent';
 import { AgentIcon } from '../icons/AgentIcon';
 import { Coachmark } from './Coachmark';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 import { firstRunStore } from './first-run-store';
 import { FIRST_RUN_TOUR_STEPS } from './tour-steps';
 import {

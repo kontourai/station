@@ -45,6 +45,10 @@
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
     },
+    "src-ui/src/components/control-surfaces.css": {
+      "count": 6,
+      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and six responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
+    },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
       "reason": "#3705: the New Task shaping start surface is a chat-dock sheet like BackgroundTasksSheet; on phones it fills the viewport below the toolbar so the page's own Start work composer cannot sit beside the shaping composer. No shared primitive owns chat-dock sheet height."
@@ -62,8 +66,8 @@
       "reason": "The conversation timeline owns its compact mobile history header, 44px scrubber, and four-action row so transcript space remains usable at phone widths."
     },
     "src-ui/src/components/chat/chat.css": {
-      "count": 7,
-      "reason": "Seven surface-owned rules, each depending on chat/toolbar control composition or allocated pane width rather than a page or dialog primitive: 600px mention-chip and picker targets; the phone/coarse touch floors for delivery, attachment, menu and picker controls; 480px toolbar and turn-footer alignment; the hover-only transcript actions; 374px connection-label reachability; the phone/short-coarse composer and toolbar layout; and a 640px composer container query that centres the status and scroll controls."
+      "count": 1,
+      "reason": "The conversation Details sheet keeps its compact title below 374px. Shared composer and transcript-action families, including their responsive overrides, are owned together by control-surfaces.css."
     },
     "src-ui/src/components/coding-layout/BranchToolbar.css": {
       "count": 1,

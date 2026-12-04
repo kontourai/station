@@ -3,6 +3,7 @@
   "shell": [
     "src-ui/index.html",
     "src-ui/src/main.tsx",
+    "src-ui/src/components/control-surfaces.css",
     "src-ui/src/components/DeferredAppOverlays.tsx",
     "src-ui/src/components/CoreUpdateLaunchCheck.tsx",
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"

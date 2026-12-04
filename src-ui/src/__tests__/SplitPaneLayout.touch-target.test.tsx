@@ -68,7 +68,7 @@ const CSS_PATHS = [
   resolve(HERE, '../components/SplitPaneLayout.css'),
   // The shared touch-target block (loaded app-wide through the header) owns
   // the search field's coarse floor, for split panes and modals alike.
-  resolve(HERE, '../components/chat/chat.css'),
+  resolve(HERE, '../components/control-surfaces.css'),
 ];
 const TOUCH_TARGET = 44;
 
