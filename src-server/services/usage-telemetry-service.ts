@@ -1323,11 +1323,18 @@ export class UsageTelemetryService {
       this.buffer.length = 0;
       this.requestAbort?.abort();
     }
-    if (this.started && this.publisher === 'operator' && choiceChanged)
-      void this.refreshLiteConfirmations().catch((error) =>
-        this.warn('Usage sharing confirmation unavailable.', error),
-      );
-    else if (this.started) this.ensureTimer();
+    if (this.started && this.publisher === 'operator' && choiceChanged) {
+      // The refresh writes the daily state beneath the Station home, so it is
+      // registered like every other accepted write: shutdown joins it, and
+      // once shutdown has closed admission nothing new is started.
+      if (this.acceptingTracks) {
+        const refresh = this.refreshLiteConfirmations().catch((error) =>
+          this.warn('Usage sharing confirmation unavailable.', error),
+        );
+        this.tracking.add(refresh);
+        void refresh.finally(() => this.tracking.delete(refresh));
+      }
+    } else if (this.started) this.ensureTimer();
   }
   private async requestCredential(
     signal: AbortSignal,
