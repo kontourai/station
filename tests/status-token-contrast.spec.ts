@@ -500,11 +500,32 @@ async function loadStyleChunk(
 ) {
   const url = await page.evaluate(
     async ({ name, selector }) => {
-      const entry = [...document.querySelectorAll('script[type="module"]')]
-        .map((element) => (element as HTMLScriptElement).src)
-        .find((src) => src.includes('/assets/index-'));
-      if (!entry) throw new Error('no entry module script on the page');
-      const source = await (await fetch(entry)).text();
+      // The boot module (`index-*.js`) only imports the app; the preload table
+      // that names every lazy stylesheet lives in the `main-*.js` chunk it
+      // imports. Reading the boot module found one stylesheet and no chunk
+      // names, so every lazy probe stopped at the lookup.
+      const mainPattern = /assets\/(main-[A-Za-z0-9_-]+\.js)/;
+      const preloaded = [
+        ...document.querySelectorAll('link[rel="modulepreload"]'),
+      ]
+        .map((element) => (element as HTMLLinkElement).href)
+        .find((href) => mainPattern.test(href));
+      let mainFile = preloaded?.match(mainPattern)?.[1];
+      if (!mainFile) {
+        const entry = [...document.querySelectorAll('script[type="module"]')]
+          .map((element) => (element as HTMLScriptElement).src)
+          .find((src) => src.includes('/assets/index-'));
+        if (!entry) throw new Error('no entry module script on the page');
+        mainFile = (await (await fetch(entry)).text()).match(
+          /(main-[A-Za-z0-9_-]+\.js)/,
+        )?.[1];
+      }
+      if (!mainFile) {
+        throw new Error(
+          'the page references no main-*.js preload table, so the shipped stylesheets cannot be resolved',
+        );
+      }
+      const source = await (await fetch(`/assets/${mainFile}`)).text();
       // A chunk of this NAME can exist without holding the rule the probe
       // measures: Vite folds a lazy view's CSS into a differently named shared
       // chunk and leaves the same-named one behind carrying something else
@@ -540,6 +561,46 @@ async function loadStyleChunk(
     { name: baseName, selector: probeClass },
   );
   await page.addStyleTag({ url });
+}
+
+/**
+ * Wait until a stylesheet already in the page carries a rule for `.selector`.
+ * For a lazy route whose stylesheet the route itself injects: the probes must
+ * not be measured until the shipped rule exists, and a rule that never arrives
+ * is a failure, not an unstyled pass.
+ */
+async function waitForStyleRule(
+  page: import('@playwright/test').Page,
+  probeClass: string,
+) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((selector) => {
+          const has = (rules: CSSRuleList): boolean =>
+            [...rules].some(
+              (rule) =>
+                ('selectorText' in rule &&
+                  String((rule as CSSStyleRule).selectorText).includes(
+                    `.${selector}`,
+                  )) ||
+                ('cssRules' in rule &&
+                  has((rule as CSSGroupingRule).cssRules)),
+            );
+          return [...document.styleSheets].some((sheet) => {
+            try {
+              return has(sheet.cssRules);
+            } catch {
+              return false;
+            }
+          });
+        }, probeClass),
+      {
+        message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
+        timeout: 30_000,
+      },
+    )
+    .toBe(true);
 }
 
 async function mountNested(
@@ -755,7 +816,13 @@ for (const suite of CONVERTED_SUITES) {
         content:
           '*, *::before, *::after { transition: none !important; animation: none !important; }',
       });
-      if (suite.chunk !== 'MonitoringView') {
+      if (suite.chunk === 'MonitoringView') {
+        // The route's stylesheet arrives with its lazy chunk, after the
+        // document is attached; measuring before it lands read unstyled
+        // probes. Wait until the shipped rule is in the page, and fail
+        // loudly if it never arrives.
+        await waitForStyleRule(page, suite.surfaces[0].chain.at(-1)!);
+      } else {
         await loadStyleChunk(
           page,
           suite.chunk,
