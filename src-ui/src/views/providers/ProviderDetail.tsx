@@ -7,7 +7,13 @@ import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { PageCallout, PageCalloutStack } from '../../components/PageCallout';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import {
+  describeReadFailure,
+  Empty,
+  ErrorState,
+  SkeletonList,
+} from '../../components/state';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import type { ProviderConnection } from '../provider-settings/types';
 import { ProviderPage } from './ProviderPage';
@@ -28,6 +34,7 @@ export function ProviderDetail({
   loading,
   loadError,
   gone,
+  elsewhere,
   onReload,
   advanced,
   onRetryCheck,
@@ -44,6 +51,8 @@ export function ProviderDetail({
   loadError: unknown;
   /** The provider was read by its id and the Station holds no such id. */
   gone: boolean;
+  /** The id is held by something that is not a provider: an engine or other. */
+  elsewhere?: 'engine' | 'other' | null;
   onReload: () => void;
   advanced: ReactNode;
   onRetryCheck: () => void;
@@ -88,7 +97,10 @@ export function ProviderDetail({
     return (
       <>
         {deleteResult && <PageCalloutStack>{deleteResult}</PageCalloutStack>}
-        <ProviderMissing {...{ loading, loadError, gone, onReload }} />
+        <ProviderMissing
+          {...{ loading, loadError, gone, onReload }}
+          elsewhere={elsewhere ?? null}
+        />
       </>
     );
   return (
@@ -126,11 +138,13 @@ function ProviderMissing({
   loading,
   loadError,
   gone,
+  elsewhere,
   onReload,
 }: {
   loading: boolean;
   loadError: unknown;
   gone: boolean;
+  elsewhere: 'engine' | 'other' | null;
   onReload: () => void;
 }) {
   useCustomizeDetailHeader(NOT_FOUND_HEADER);
@@ -141,11 +155,14 @@ function ProviderMissing({
       <ErrorState
         variant="compact"
         title="Couldn't read this provider"
-        description="Station could not read this provider."
+        description={describeReadFailure(loadError)}
         action={
-          <Button size="sm" onClick={onReload}>
-            Retry
-          </Button>
+          // A refusal (sign-in, permission) is not helped by asking again.
+          describeStationFailure(loadError).retryable !== false ? (
+            <Button size="sm" onClick={onReload}>
+              Retry
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -153,9 +170,19 @@ function ProviderMissing({
     <Empty
       variant="compact"
       label="This provider isn't here"
-      description="It may have been deleted on another device."
+      description={
+        elsewhere === 'engine'
+          ? 'That address is an engine, not a provider.'
+          : elsewhere === 'other'
+            ? "That address isn't a model provider."
+            : 'It may have been deleted on another device.'
+      }
       action={
-        <InlineLink to="/customize/providers">Back to Providers</InlineLink>
+        elsewhere === 'engine' ? (
+          <InlineLink to="/customize/engines">Go to Engines</InlineLink>
+        ) : (
+          <InlineLink to="/customize/providers">Back to Providers</InlineLink>
+        )
       }
     />
   );

@@ -1,4 +1,5 @@
 import './ProviderSettingsView.css';
+import { isLlmModelConnection } from '@kontourai/station-contracts/model-inventory';
 import {
   ConnectionModelSelectionError,
   StationHttpError,
@@ -9,6 +10,7 @@ import {
   useSystemStatusQuery,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
@@ -46,10 +48,28 @@ import {
 } from './providers/provider-check-words';
 import { useProviderCheck } from './providers/useProviderCheck';
 
-/** What reading one provider by its own id answered. */
+/**
+ * What reading one provider by its own id answered. `elsewhere` is a row that
+ * is not a provider (an engine, or a connection that cannot serve a model): the
+ * id is held, but not by anything this page can operate on.
+ */
 interface ProviderRead {
-  outcome: 'gone' | 'there' | 'unknown';
+  outcome: 'gone' | 'there' | 'unknown' | 'elsewhere';
   row?: ProviderConnection;
+  /** The failure of a read that settled nothing, so the page can describe it. */
+  error?: unknown;
+  /** The row an `elsewhere` read found is an engine. */
+  engine?: boolean;
+}
+
+/** The same membership the model inventory applies before it lists a row. */
+function isProviderRow(row: unknown): row is ProviderConnection {
+  const candidate = row as Partial<ProviderConnection> | null | undefined;
+  return (
+    candidate?.kind === 'model' &&
+    Array.isArray(candidate.capabilities) &&
+    isLlmModelConnection({ capabilities: candidate.capabilities })
+  );
 }
 
 interface Props {
@@ -62,6 +82,7 @@ export function ProviderSettingsView({
   onNavigate,
 }: Props) {
   const { navigate } = useNavigation();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<Omit<ProviderConnection, 'id'> | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,13 +126,13 @@ export function ProviderSettingsView({
   const inventoryRow = modelProviders.find((p) => p.id === selectedProviderId);
   const lastKnownRow = useRef<ProviderConnection | null>(null);
   if (inventoryRow) lastKnownRow.current = inventoryRow;
-  const [byId, setById] = useState<{
-    id: string;
-    outcome: ProviderRead['outcome'];
-    row?: ProviderConnection;
-  } | null>(null);
+  const [byId, setById] = useState<({ id: string } & ProviderRead) | null>(
+    null,
+  );
   const byIdHere = byId?.id === selectedProviderId ? byId : null;
-  const gone = !inventoryRow && byIdHere?.outcome === 'gone';
+  const gone =
+    !inventoryRow &&
+    (byIdHere?.outcome === 'gone' || byIdHere?.outcome === 'elsewhere');
   const knownRow =
     lastKnownRow.current?.id === selectedProviderId
       ? lastKnownRow.current
@@ -312,20 +333,38 @@ export function ProviderSettingsView({
 
   const inFlightRead = useRef<{
     id: string;
+    seq: number;
     read: Promise<ProviderRead>;
   } | null>(null);
+  const readSeq = useRef(0);
+  /** How many reads had begun when the delete was sent. */
+  const deleteSentAfterRead = useRef(0);
   /**
    * The provider by its own id, asked fresh: only a 404 says it is gone and
    * only a 200 says it is still there. Absence from the saved list proves
    * nothing, as a partial read lists the rows it could read and leaves out
    * the ones it could not; any other answer, or none, is unknown. A read
    * already under way is joined: a second refetch of the same query would
-   * cancel it and leave one of the two callers with no answer.
+   * cancel it and leave one of the two callers with no answer. A read `after`
+   * a sequence number never joins one that started at or before it: a read
+   * that began before a delete was sent can answer from before it, so it is
+   * waited out and a new read is asked. A row that is not a provider is never
+   * handed back as one.
    */
-  function readProviderById(id: string): Promise<ProviderRead> {
-    if (inFlightRead.current?.id === id) return inFlightRead.current.read;
+  async function readProviderById(
+    id: string,
+    options: { after?: number } = {},
+  ): Promise<ProviderRead> {
+    for (;;) {
+      const earlier = inFlightRead.current;
+      if (earlier?.id !== id) break;
+      if (options.after === undefined || earlier.seq > options.after)
+        return earlier.read;
+      await earlier.read;
+    }
     const entry = {
       id,
+      seq: ++readSeq.current,
       read: Promise.resolve<ProviderRead>({ outcome: 'unknown' }),
     };
     inFlightRead.current = entry;
@@ -334,18 +373,17 @@ export function ProviderSettingsView({
         const answer = await readConnectionById();
         if (answer.isError) {
           const failure = answer.error;
-          return {
-            outcome:
-              failure instanceof StationHttpError && failure.status === 404
-                ? 'gone'
-                : 'unknown',
-          };
+          return failure instanceof StationHttpError && failure.status === 404
+            ? { outcome: 'gone' }
+            : { outcome: 'unknown', error: failure };
         }
-        return answer.data && answer.data.id === id
-          ? { outcome: 'there', row: answer.data as ProviderConnection }
-          : { outcome: 'unknown' };
-      } catch {
-        return { outcome: 'unknown' };
+        const row = answer.data;
+        if (!row || row.id !== id) return { outcome: 'unknown' };
+        return isProviderRow(row)
+          ? { outcome: 'there', row }
+          : { outcome: 'elsewhere', engine: row.kind === 'agent' };
+      } catch (error) {
+        return { outcome: 'unknown', error };
       } finally {
         if (inFlightRead.current === entry) inFlightRead.current = null;
       }
@@ -353,8 +391,18 @@ export function ProviderSettingsView({
     return entry.read;
   }
 
-  function finishDelete() {
-    // It is gone: the delete went through, whatever the answer said.
+  function finishDelete(id: string) {
+    // It is gone: the delete went through, whatever the answer said. A refusal
+    // skips the invalidation a delete's own success makes, so the saved list
+    // is told here, or the row stays on the Providers page it returns to.
+    queryClient.setQueriesData(
+      { queryKey: ['connections', 'models'] },
+      (rows: unknown) =>
+        Array.isArray(rows)
+          ? rows.filter((row) => (row as { id?: string })?.id !== id)
+          : rows,
+    );
+    void queryClient.invalidateQueries({ queryKey: ['connections'] });
     dirtyFields.current.clear();
     setForm(null);
     setDeleteError(null);
@@ -376,12 +424,14 @@ export function ProviderSettingsView({
     setSettlingDelete(true);
     let read: ProviderRead;
     try {
-      read = await readProviderById(id);
+      // A read that began before the delete was sent can answer from before
+      // it, so it is never reused here.
+      read = await readProviderById(id, { after: deleteSentAfterRead.current });
     } finally {
       setSettlingDelete(false);
     }
-    if (read.outcome === 'gone') {
-      finishDelete();
+    if (read.outcome === 'gone' || read.outcome === 'elsewhere') {
+      finishDelete(id);
       return;
     }
     // Shown on the provider's own page, where the person chose Delete, never
@@ -410,8 +460,11 @@ export function ProviderSettingsView({
       setById({ id, ...read });
       // A delete that could not be confirmed, and now the provider is not
       // held: the delete went through.
-      if (read.outcome === 'gone' && deleteErrorRef.current?.id === id)
-        finishDelete();
+      if (
+        (read.outcome === 'gone' || read.outcome === 'elsewhere') &&
+        deleteErrorRef.current?.id === id
+      )
+        finishDelete(id);
     });
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list omitting the provider is the signal; the read is an on-demand refetch.
@@ -613,10 +666,17 @@ export function ProviderSettingsView({
         loading={isLoading || (!provider && !gone && !byIdHere)}
         loadError={
           !provider && byIdHere?.outcome === 'unknown'
-            ? (providersError ?? true)
+            ? (byIdHere.error ?? providersError ?? true)
             : null
         }
         gone={gone}
+        elsewhere={
+          byIdHere?.outcome === 'elsewhere'
+            ? byIdHere.engine
+              ? 'engine'
+              : 'other'
+            : null
+        }
         onReload={() => {
           void refetchProviders();
           if (selectedProviderId) lookUpProvider(selectedProviderId);
@@ -715,7 +775,10 @@ export function ProviderSettingsView({
         variant="danger"
         role="alertdialog"
         pending={deleteMutation.isPending}
-        onConfirm={() => deleteMutation.mutate(selectedProviderId)}
+        onConfirm={() => {
+          deleteSentAfterRead.current = readSeq.current;
+          deleteMutation.mutate(selectedProviderId);
+        }}
         onCancel={() => setShowDeleteModal(false)}
       />
       <DiscardModal />

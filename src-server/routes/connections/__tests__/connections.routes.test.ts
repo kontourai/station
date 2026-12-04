@@ -65,6 +65,12 @@ function createMockConnectionService() {
       async (id: string) =>
         connections.find((connection) => connection.id === id) ?? null,
     ),
+    readConnection: vi.fn(async (id: string) => {
+      const connection = connections.find((candidate) => candidate.id === id);
+      return connection
+        ? { status: 'found' as const, connection }
+        : { status: 'absent' as const };
+    }),
     saveConnection: vi.fn(async (connection: any) => connection),
     deleteConnection: vi.fn().mockResolvedValue(undefined),
     testConnection: vi
@@ -101,8 +107,10 @@ describe('Connection Routes', () => {
       prerequisites: [],
       lastCheckedAt: null,
     };
-    service.getConnection.mockImplementation(async (id: string) =>
-      id === 'codex' ? publicCodexConnection : null,
+    service.readConnection.mockImplementation(async (id: string) =>
+      id === 'codex'
+        ? { status: 'found' as const, connection: publicCodexConnection as any }
+        : { status: 'absent' as const },
     );
     const response = await createConnectionRoutes(service as any).request(
       '/codex',
@@ -113,7 +121,73 @@ describe('Connection Routes', () => {
       success: true,
       data: { id: 'codex', name: 'Codex' },
     });
-    expect(service.getConnection).toHaveBeenCalledWith('codex');
+    expect(service.readConnection).toHaveBeenCalledWith('codex');
+  });
+
+  describe('GET /:id when a saved provider cannot be read', () => {
+    function serviceWithSavedRows(saved: unknown[]) {
+      return createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => saved),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(async () => true),
+        } as any,
+        () => [],
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({}) as any,
+        vi.fn(async (updates: any) => updates),
+      );
+    }
+    const healthy = {
+      id: 'anthropic-1',
+      type: 'anthropic',
+      name: 'Anthropic',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {},
+    };
+    // `toModelConnection` calls `.filter` on `capabilities` and throws, so the
+    // inventory names this row under `failures` and leaves it out of its rows.
+    const malformed = {
+      id: 'broken-1',
+      type: 'openai-compat',
+      name: 'Broken Connection',
+      enabled: true,
+      capabilities: null,
+      config: {},
+    };
+
+    test('answers 503, never 404, for the id of a saved row that could not be read', async () => {
+      const app = createConnectionRoutes(
+        serviceWithSavedRows([malformed, healthy]),
+      );
+
+      const response = await app.request('/broken-1');
+
+      expect(response.status).toBe(503);
+      const body = await json(response);
+      expect(body.success).toBe(false);
+      expect(body.error).toContain('broken-1');
+      expect(body.error).toContain('could not be read');
+    });
+
+    test('still reads the healthy row beside it, and answers 404 only for an id nothing saved holds', async () => {
+      const app = createConnectionRoutes(
+        serviceWithSavedRows([malformed, healthy]),
+      );
+
+      const found = await app.request('/anthropic-1');
+      expect(found.status).toBe(200);
+      expect(await json(found)).toMatchObject({
+        success: true,
+        data: { id: 'anthropic-1' },
+      });
+
+      const absent = await app.request('/never-saved');
+      expect(absent.status).toBe(404);
+    });
   });
 
   test('GET / returns projected connections', async () => {
@@ -320,6 +394,7 @@ describe('Connection Routes', () => {
     expect(body).toEqual({
       success: false,
       error: 'Choose an Ollama model.',
+      persisted: false,
       modelOptions: [
         { id: 'llama3.2', name: 'Llama 3.2', originalId: 'llama3.2' },
         { id: 'qwen3:30b', name: 'Qwen 3 30B', originalId: 'qwen3:30b' },
@@ -631,6 +706,7 @@ describe('Connection Routes', () => {
       success: false,
       error:
         "Connection 'proxy' already exists; update it instead of creating it again.",
+      persisted: false,
     });
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({

@@ -3642,7 +3642,11 @@ not compatibility aliases.
 
 `GET /api/connections/:id` returns `{success: true, data: connection}` or 404 for
 an unknown connection. This read uses the same connection projection and
-secret-redaction path as the merged list.
+secret-redaction path as the merged list. A provider that is saved but whose
+record could not be read (the model inventory names it under `failures`) answers
+503 with the reason, never 404: 404 is reserved for an id nothing saved holds,
+so a client may treat it as proof the connection is gone and may not treat a 503
+that way.
 
 ### Save a Connection
 

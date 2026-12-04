@@ -1795,21 +1795,24 @@ describe('System Routes', () => {
       // its empty "Connection not found" pane instead.
       const engineConnectionId = body.externalEngines[0].engineConnectionId;
       const detail = createConnectionRoutes({
-        getConnection: async (id: string) =>
+        readConnection: async (id: string) =>
           id === 'codex'
             ? {
-                id: 'codex',
-                kind: 'agent',
-                type: 'codex',
-                name: 'Codex',
-                enabled: true,
-                capabilities: ['agent-runtime'],
-                config: {},
-                status: 'missing_prerequisites',
-                prerequisites: [],
-                lastCheckedAt: null,
+                status: 'found',
+                connection: {
+                  id: 'codex',
+                  kind: 'agent',
+                  type: 'codex',
+                  name: 'Codex',
+                  enabled: true,
+                  capabilities: ['agent-runtime'],
+                  config: {},
+                  status: 'missing_prerequisites',
+                  prerequisites: [],
+                  lastCheckedAt: null,
+                },
               }
-            : null,
+            : { status: 'absent' },
       } as any);
       const detailResponse = await detail.request(`/${engineConnectionId}`);
       expect(detailResponse.status).toBe(200);

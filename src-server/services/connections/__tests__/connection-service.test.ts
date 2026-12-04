@@ -5746,6 +5746,22 @@ describe('ConnectionService — per-row inventory isolation (station#3748)', () 
     ]);
   });
 
+  test('reading one connection by id tells an unreadable saved row from an absent id', async () => {
+    const service = serviceWith([malformed, healthy]);
+
+    expect(await service.readConnection('anthropic-1')).toMatchObject({
+      status: 'found',
+      connection: { id: 'anthropic-1' },
+    });
+    expect(await service.readConnection('broken-1')).toMatchObject({
+      status: 'unreadable',
+      failure: { connectionId: 'broken-1', name: 'Broken Connection' },
+    });
+    expect(await service.readConnection('never-saved')).toEqual({
+      status: 'absent',
+    });
+  });
+
   test('an inventory with no readable rows still reports the failure rather than an empty list', async () => {
     const service = serviceWith([malformed]);
 

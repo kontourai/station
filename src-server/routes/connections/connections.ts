@@ -321,13 +321,24 @@ export function createConnectionRoutes(
 
   app.get('/:id', async (c) => {
     try {
-      const connection = await connectionService.getConnection(param(c, 'id'));
-      if (!connection) {
+      const read = await connectionService.readConnection(param(c, 'id'));
+      if (read.status === 'unreadable') {
+        // Saved but unreadable is not absent: a 404 would say it is gone
+        // while its record is still there.
+        return c.json(
+          {
+            success: false,
+            error: `Connection '${read.failure.connectionId}' is saved but could not be read: ${read.failure.reason}`,
+          },
+          503,
+        );
+      }
+      if (read.status === 'absent') {
         return c.json({ success: false, error: 'Connection not found' }, 404);
       }
       return c.json({
         success: true,
-        data: redactConnectionSecrets(connection),
+        data: redactConnectionSecrets(read.connection),
       });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 500);

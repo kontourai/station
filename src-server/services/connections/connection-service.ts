@@ -1186,20 +1186,34 @@ export class ConnectionService {
   async listConnections(
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<ConnectionConfig[]> {
+    return (await this.listConnectionsWithFailures(options)).connections;
+  }
+
+  /** Every connection that could be read, and the model rows that could not. */
+  private async listConnectionsWithFailures(
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<{
+    connections: ConnectionConfig[];
+    failures: ConnectionInventoryFailure[];
+  }> {
     const discoveryPromise = this.discoverModelConnections({
       signal: options.signal,
     });
     const modelsPromise = discoveryPromise.then((discovery) =>
       discovery.sources.map((item) => item.connection),
     );
-    const [models, runtimes] = await Promise.all([
+    const [discovery, models, runtimes] = await Promise.all([
+      discoveryPromise,
       modelsPromise,
       this.listRuntimeConnectionsForModels(modelsPromise, {
         ...options,
         boundAdapterObservations: Boolean(options.signal),
       }),
     ]);
-    return [...models, ...runtimes];
+    return {
+      connections: [...models, ...runtimes],
+      failures: discovery.failures,
+    };
   }
 
   /**
@@ -2053,6 +2067,28 @@ export class ConnectionService {
   ): Promise<ConnectionConfig | null> {
     const connections = await this.listConnections(options);
     return connections.find((connection) => connection.id === id) ?? null;
+  }
+
+  /**
+   * One connection by its id, for a caller that must tell "no such id" from
+   * "that id is saved but could not be read". Discovery drops a row it cannot
+   * read from the connections, so searching them alone would call a saved,
+   * unreadable provider absent.
+   */
+  async readConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<
+    | { status: 'found'; connection: ConnectionConfig }
+    | { status: 'unreadable'; failure: ConnectionInventoryFailure }
+    | { status: 'absent' }
+  > {
+    const { connections, failures } =
+      await this.listConnectionsWithFailures(options);
+    const connection = connections.find((candidate) => candidate.id === id);
+    if (connection) return { status: 'found', connection };
+    const failure = failures.find((candidate) => candidate.connectionId === id);
+    return failure ? { status: 'unreadable', failure } : { status: 'absent' };
   }
 
   /**
