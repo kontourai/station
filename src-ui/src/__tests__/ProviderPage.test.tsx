@@ -161,6 +161,7 @@ function renderPage(
       retryError={null}
       onDelete={vi.fn()}
       deleting={false}
+      deleteError={null}
     />,
   );
 }
@@ -623,6 +624,7 @@ describe('the key fix keeps its promises', () => {
         retryError={null}
         onDelete={vi.fn()}
         deleting={false}
+        deleteError={null}
       />,
     );
     finish({
@@ -732,6 +734,7 @@ describe('the key fix keeps its promises', () => {
         retryError={null}
         onDelete={vi.fn()}
         deleting={false}
+        deleteError={null}
       />,
     );
 
