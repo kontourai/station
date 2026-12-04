@@ -409,8 +409,31 @@ describe('POST /check: where it may send a key', () => {
 
     expect(response.status).toBe(400);
     expect(body.success).toBe(false);
-    expect(body.error).toMatch(/link-local or cloud metadata/);
+    // The one fixed sentence, whole: nothing of the exception rides along.
+    expect(body).toEqual({
+      success: false,
+      error:
+        'Station does not check a provider at a link-local or cloud metadata address.',
+    });
     expect(JSON.stringify(body)).not.toContain(GOOD_KEY);
+    expect(outbound).not.toHaveBeenCalled();
+    expect(stored).toHaveLength(0);
+  });
+
+  test('an address that is not http or https is refused with its own fixed sentence', async () => {
+    const outbound = vi.spyOn(globalThis, 'fetch');
+    const { app, stored } = buildApp();
+
+    const response = await check(app, {
+      config: { baseUrl: 'ftp://models.example/v1', apiKey: GOOD_KEY },
+    });
+    const body = await json(response);
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      success: false,
+      error: 'Station checks only http:// and https:// addresses.',
+    });
     expect(outbound).not.toHaveBeenCalled();
     expect(stored).toHaveLength(0);
   });

@@ -24,11 +24,40 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 
-/** A destination the check refuses, in words safe to show the person. */
+type ProviderCheckDestinationReason =
+  | 'unreadable-address'
+  | 'unsupported-scheme'
+  | 'blocked-destination'
+  | 'redirect';
+
+/**
+ * The only sentences a refused destination ever puts in an answer. Fixed and
+ * reviewed: a route returns one of these by its reason, never the exception's
+ * own message.
+ */
+const PUBLIC_WORDS: Readonly<Record<ProviderCheckDestinationReason, string>> =
+  Object.freeze({
+    'unreadable-address':
+      'Station could not read that address. Check that it starts with http:// or https://.',
+    'unsupported-scheme': 'Station checks only http:// and https:// addresses.',
+    'blocked-destination':
+      'Station does not check a provider at a link-local or cloud metadata address.',
+    redirect:
+      'That address redirected somewhere else. Station does not follow a redirect when it checks a key, so enter the address it redirects to.',
+  });
+
+/** A destination the check refuses, with a fixed sentence safe to show the person. */
 export class ProviderCheckDestinationError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly reason: ProviderCheckDestinationReason;
+  constructor(reason: ProviderCheckDestinationReason) {
+    super(PUBLIC_WORDS[reason]);
     this.name = 'ProviderCheckDestinationError';
+    this.reason = reason;
+  }
+
+  /** The fixed sentence for this refusal: the one text a route may send. */
+  get publicMessage(): string {
+    return PUBLIC_WORDS[this.reason];
   }
 }
 
@@ -47,9 +76,6 @@ const BLOCKED_HOSTS: ReadonlySet<string> = new Set([
   'instance-data.ec2.internal',
   'metadata.azure.internal',
 ]);
-
-const BLOCKED_WORDS =
-  'Station does not check a provider at a link-local or cloud metadata address.';
 
 function addressIsBlocked(address: string): boolean {
   const family = isIP(address);
@@ -76,14 +102,10 @@ export async function assertProviderCheckDestination(
   try {
     url = new URL(address);
   } catch {
-    throw new ProviderCheckDestinationError(
-      'Station could not read that address. Check that it starts with http:// or https://.',
-    );
+    throw new ProviderCheckDestinationError('unreadable-address');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new ProviderCheckDestinationError(
-      'Station checks only http:// and https:// addresses.',
-    );
+    throw new ProviderCheckDestinationError('unsupported-scheme');
   }
   // `[::1]` arrives with its brackets; a trailing dot names the same host.
   const host = url.hostname
@@ -91,7 +113,7 @@ export async function assertProviderCheckDestination(
     .replace(/\.$/, '')
     .toLowerCase();
   if (BLOCKED_HOSTS.has(host) || addressIsBlocked(host)) {
-    throw new ProviderCheckDestinationError(BLOCKED_WORDS);
+    throw new ProviderCheckDestinationError('blocked-destination');
   }
   if (isIP(host) !== 0) return;
   let resolved: string[];
@@ -103,16 +125,13 @@ export async function assertProviderCheckDestination(
     return;
   }
   if (resolved.some(addressIsBlocked)) {
-    throw new ProviderCheckDestinationError(BLOCKED_WORDS);
+    throw new ProviderCheckDestinationError('blocked-destination');
   }
 }
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
   301, 302, 303, 307, 308,
 ]);
-
-const REDIRECT_WORDS =
-  'That address redirected somewhere else. Station does not follow a redirect when it checks a key, so enter the address it redirects to.';
 
 /**
  * A `fetch` that holds every request a check makes to the destination policy
@@ -138,7 +157,7 @@ export function createProviderCheckFetch(
       response.type === 'opaqueredirect'
     ) {
       await response.body?.cancel().catch(() => undefined);
-      throw new ProviderCheckDestinationError(REDIRECT_WORDS);
+      throw new ProviderCheckDestinationError('redirect');
     }
     return response;
   };

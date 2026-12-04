@@ -567,7 +567,7 @@ export function createConnectionRoutes(
         return c.json({ success: true, data });
       } catch (error: unknown) {
         if (error instanceof ProviderCheckDestinationError) {
-          return c.json({ success: false, error: error.message }, 400);
+          return c.json({ success: false, error: error.publicMessage }, 400);
         }
         // Whatever else went wrong, the cause stays out of the answer: it can
         // quote the request, and the request carries a key.
