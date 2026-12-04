@@ -1,5 +1,8 @@
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
-import type { ProjectStartIntent } from '@kontourai/station-contracts/project';
+import {
+  describeProjectSlugConflict,
+  type ProjectStartIntent,
+} from '@kontourai/station-contracts/project';
 import {
   applyProjectLayout,
   StationHttpError,
@@ -99,6 +102,19 @@ interface UseNewProjectSubmitOptions {
 
 function wasCreating(creating: boolean, error: unknown): boolean {
   return creating && error instanceof StationHttpError && error.status === 409;
+}
+
+/**
+ * The server's typed refusal for a taken name: its 409 carries the contract's
+ * one sentence for this draft's name. Any other 409 (a retained operation that
+ * conflicts, a lost storage race) is not a statement about the name.
+ */
+function isTakenNameRefusal(error: unknown, name: string): boolean {
+  return (
+    error instanceof StationHttpError &&
+    error.status === 409 &&
+    error.message === describeProjectSlugConflict(name.trim())
+  );
 }
 
 /**
@@ -242,6 +258,8 @@ export function useNewProjectSubmit({
     // True only while the creation POST itself is in flight: a 409 from there
     // is a possible name collision, a 409 from a later step is not.
     let creating = false;
+    // The saved request this attempt created, if the Station keeps one.
+    let attemptedRequestId: string | undefined;
     try {
       if (createdProject && createdProject.recoveryKey !== recoveryKey)
         throw new Error(
@@ -302,6 +320,7 @@ export function useNewProjectSubmit({
           startIntent,
           formContinuationId,
         );
+        attemptedRequestId = pending?.requestId;
         creating = true;
         const created = await createProjectMutation.mutateAsync(
           pending
@@ -387,16 +406,31 @@ export function useNewProjectSubmit({
     } catch (err: unknown) {
       // The creation POST is the authority on a taken name. When it refuses
       // with a 409, ask the server's list again and show the same Name taken
-      // chip and suggestion the pre-check shows; a 409 the list does not
-      // explain (a lost storage race) keeps its own sentence.
-      if (
-        wasCreating(creating, err) &&
-        verifySlugAvailability &&
-        !recovery.pending
-      ) {
-        const nameConflict = await verifySlugAvailability(draft);
+      // chip and suggestion the pre-check shows. A setup that was saved for
+      // THIS attempt (no earlier one was retained) is settled first when the
+      // refusal is the taken-name sentence and the fresh list agrees: nothing
+      // was created, so the saved request must not keep the form disabled
+      // under the suggestion. Ambiguous failures keep their saved setup.
+      if (wasCreating(creating, err) && !recovery.pending) {
+        const nameConflict =
+          verifySlugAvailability && (await verifySlugAvailability(draft));
         if (nameConflict) {
+          if (attemptedRequestId && isTakenNameRefusal(err, draft.name)) {
+            try {
+              recovery.clear(attemptedRequestId);
+            } catch (settleError) {
+              setError(userFacingErrorMessage(settleError));
+              return;
+            }
+          }
           setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
+          return;
+        }
+        // A refusal the list does not explain (a lost storage race). Without a
+        // saved setup nothing can have been kept; with one, the saved request
+        // is what answers whether it was created, so say no more than before.
+        if (!attemptedRequestId) {
+          setError('Not created. Try again in a moment.');
           return;
         }
       }
