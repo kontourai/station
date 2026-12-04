@@ -7,7 +7,7 @@
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--k-space-2);
+  gap: calc(var(--k-space-1) * 1.5);
   height: var(--st-chip-h);
   padding: 0 var(--k-space-2);
   border-radius: var(--st-radius-pill);

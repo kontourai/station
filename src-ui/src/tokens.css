@@ -26,7 +26,9 @@
   --text-15: var(--st-heading);
   --text-xl: var(--st-heading);
   --text-2xl: var(--st-heading);
-  --text-3xl: var(--st-icon-lg);
+  --text-3xl: var(
+    --st-title
+  ); /* only the Knowledge stat value still reads this */
   --text-4xl: var(--st-title);
   --text-5xl: var(--st-title);
   --text-6xl: var(--st-hero);
@@ -150,9 +152,10 @@
 
 /* Station roles (--st-*): the visual system's one layer between the kit and
    the components. Components read these names
-   only; these names read the kit's --k-* tokens only. Nothing here is a colour
-   literal, so a colour theme, the kit's light and dark modes and the device
-   accent all recolour every role.
+   only; these names read the kit's --k-* tokens only. There is no hex palette
+   here (the few mixes toward black, white or CanvasText and the shadow
+   alphas are not a brand colour), so a colour theme, the kit's light and
+   dark modes and the device accent all recolour every role.
 
    Two blocks, split on purpose. A var()-derived token resolves where it is
    declared, so everything built from --k-* colours is redeclared on every
@@ -285,7 +288,8 @@
 :root[data-density="compact"] {
   --st-title: 20px;
   --st-heading: 14px;
-  --st-meta: 11.5px;
+  /* --st-meta stays 12px: the floor for times, counts and second lines
+     (#4403). Compact fits more through the rhythm below, not smaller meta. */
   --st-space-page: 24px;
   --st-space-section: 20px;
   --st-row-y: 6px;
