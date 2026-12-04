@@ -87,7 +87,10 @@ import {
   lookupProcessBirthFingerprint,
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
-import { liteTelemetryNoticeText } from '@kontourai/station-shared/product-telemetry';
+import {
+  liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
+} from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import {
@@ -2976,6 +2979,16 @@ function hostForUrl(host: string): string {
   return isIP(probeHost) === 6 ? `[${probeHost}]` : probeHost;
 }
 
+/** Whether a listener bound to `host` answers on a loopback address. */
+function listensOnLoopback(host: string): boolean {
+  return (
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    host.startsWith('127.')
+  );
+}
+
 function activeLocalApiBase(
   host: string,
   serverPort: number,
@@ -5736,16 +5749,16 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         // this one, and `--api-base` alone carries no credential. So the
         // notice points at the app, and the terminal path is the pair that
         // works as printed: an IP-literal loopback endpoint (bearer
-        // credentials refuse a bare `localhost`), then the saved Station.
-        console.error(
-          liteTelemetryNoticeText(undefined, 'Choose in Privacy & sharing.'),
-        );
-        console.error(
-          `  Or from a terminal: station stations add <name> ${activeLocalApiBase(host, serverPort)} --pair`,
-        );
-        console.error(
-          '  then: station telemetry confirm --tier lite --station=<name> (--tier off to not share)',
-        );
+        // credentials refuse a bare `localhost`), then the saved Station. A
+        // listener bound only to a non-loopback address cannot be reached on
+        // loopback, so it gets the in-app path alone.
+        console.error(liteTelemetryNoticeText());
+        if (listensOnLoopback(host)) {
+          for (const line of liteTelemetryTerminalLines(
+            activeLocalApiBase(host, serverPort),
+          ))
+            console.error(line);
+        }
       }
     }
     const activeApiBase = activeLocalApiBase(host, serverPort);

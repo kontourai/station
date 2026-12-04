@@ -16,6 +16,7 @@ import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import {
   LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
   mapRuntimeChannelToTelemetryChannel,
   mapRuntimeVersionToTelemetryVersion,
   parseStationDailyPing,
@@ -282,7 +283,9 @@ export class TelemetryPublisherService {
         !resolved[publisher].confirmationTier,
     );
     if (outstanding.length) {
-      writeUserNotice(liteTelemetryNoticeText());
+      writeUserNotice(
+        [liteTelemetryNoticeText(), ...liteTelemetryTerminalLines()].join('\n'),
+      );
       for (const publisher of outstanding) this.announced.add(publisher);
     }
   }

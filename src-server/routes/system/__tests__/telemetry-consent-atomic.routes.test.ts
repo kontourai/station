@@ -1154,6 +1154,41 @@ test('a journal path that cannot be read keeps every send closed', async () => {
   }
 });
 
+test('the headless startup notice offers the terminal path as commands that run when copied', async () => {
+  const h = await host(undefined);
+  try {
+    const publishers = (
+      h.service as unknown as {
+        publishers: { notice: (headless: boolean) => Promise<void> };
+      }
+    ).publishers;
+    const written = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    await publishers.notice(true);
+    const lines = written.mock.calls
+      .map(([chunk]) => String(chunk))
+      .join('')
+      .split('\n');
+    expect(lines.join('\n')).toContain(
+      'Choose in Settings > Privacy & sharing.',
+    );
+    // One command per line, in the saved-Station form, with the note about
+    // turning sharing off on its own line.
+    expect(lines).toContain(
+      '  Or, from a terminal paired with this Station: station telemetry confirm --tier lite --station=<name>',
+    );
+    expect(lines).toContain(
+      '  To turn sharing off instead, use --tier off in that command.',
+    );
+    expect(lines.join('\n')).not.toMatch(
+      /station telemetry confirm(?! --tier lite --station)/,
+    );
+    expect(lines.join('\n')).not.toContain('[--tier lite|off]');
+  } finally {
+    vi.restoreAllMocks();
+    await finish(h);
+  }
+});
+
 test('a separate receipt writer waits for a choice that is being applied, in any process', async () => {
   const h = await host({ operator: 'lite', kontour: 'off' });
   try {
