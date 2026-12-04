@@ -7,6 +7,7 @@ import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -5252,6 +5253,151 @@ for (const width of [320, 390, 600]) {
         (element) => element.scrollWidth <= element.clientWidth + 1,
       ),
     ).toBe(true);
+  });
+}
+
+for (const destination of ['inbox', 'another chat'] as const) {
+  test(`a delayed send admission keeps the mobile reader in ${destination}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installMockOrchestrationSse(page);
+    await mockChatShell(page);
+    const sessionId = 'station:1760000000000';
+    const conversationId = 'draft-send-conversation';
+    await page.route(
+      '**/agents/station/conversations/delegated-review/messages',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: [
+                  {
+                    role: 'user',
+                    parts: [{ type: 'text', text: 'Review this task.' }],
+                  },
+                  {
+                    role: 'assistant',
+                    parts: [
+                      { type: 'text', text: 'Delegated review is ready.' },
+                    ],
+                  },
+                ],
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await mockRuntimeConversation(page, {
+      id: conversationId,
+      agentSlug: 'station',
+      title: 'Accepted background send',
+      provider: 'station-agent',
+      model: 'test-model',
+      canContinue: true,
+      turns: () => [],
+    });
+    let releaseSend!: () => void;
+    const held = new Promise<void>((resolve) => {
+      releaseSend = resolve;
+    });
+    const requests: Record<string, unknown>[] = [];
+    await page.route(
+      `**/api/orchestration/conversations/${encodeURIComponent(sessionId)}/turn-deliveries/*`,
+      async (route) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        const clientTurnId = new URL(route.request().url()).pathname
+          .split('/')
+          .at(-1)!;
+        expect(clientTurnId).toBe(requests[0]?.clientTurnId);
+        const data: TurnDeliveryInspection = {
+          outcome: 'received',
+          conversationId: sessionId,
+          clientTurnId,
+        };
+        await route.fulfill(json({ success: true, data }));
+      },
+    );
+    await page.route('**/api/orchestration/chat', async (route) => {
+      if (route.request().method() !== 'POST')
+        return rejectUnexpectedFixtureRequest(route);
+      requests.push(route.request().postDataJSON() as Record<string, unknown>);
+      await held;
+      await route.fulfill(
+        json(foregroundMessageReceiptEnvelope({ conversationId })),
+      );
+    });
+    try {
+      const originalComposer = await openComposer(page, false, 'station');
+      await originalComposer.fill('Send without moving the reader.');
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect.poll(() => requests.length).toBe(1);
+      expect(requests[0]).toMatchObject({
+        conversationId: sessionId,
+        message: 'Send without moving the reader.',
+      });
+      await expect(
+        page.locator('.message-delivery__glyph[data-glyph="sending"]'),
+      ).toBeVisible();
+      await page
+        .getByRole('region', { name: 'Chat dock', exact: true })
+        .getByRole('button', { name: 'Chats', exact: true })
+        .click();
+      const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+      await expect(inbox).toBeVisible();
+      if (destination === 'another chat') {
+        await inbox
+          .getByRole('button', {
+            name: /^Worker task · delegated review(?:\s|$)/i,
+          })
+          .click();
+        await expect(inbox).toBeHidden();
+        await expect(
+          page.getByRole('log', { name: 'Conversation transcript' }),
+        ).toContainText('Delegated review is ready.');
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe('delegated-review');
+        await closeRunSetup(page);
+        await page
+          .getByRole('textbox', { name: 'Message', exact: true })
+          .fill('Keep this other draft.');
+      }
+      const readerUrl = page.url();
+      releaseSend();
+      await expect
+        .poll(() =>
+          page.evaluate((id) => {
+            const chats: {
+              sessionId: string;
+              conversationId?: string;
+              currentSessionId?: string;
+            }[] = JSON.parse(sessionStorage.getItem('activeChats') ?? '[]');
+            const sent = chats.find((chat) => chat.sessionId === id);
+            return {
+              conversationId: sent?.conversationId,
+              currentSessionId: sent?.currentSessionId,
+            };
+          }, sessionId),
+        )
+        .toEqual({ conversationId, currentSessionId: conversationId });
+      await expect(page).toHaveURL(readerUrl);
+      expect(requests).toHaveLength(1);
+      if (destination === 'inbox') {
+        await expect(inbox).toBeVisible();
+      } else {
+        await expect(inbox).toBeHidden();
+        await expect(
+          page.getByRole('log', { name: 'Conversation transcript' }),
+        ).toContainText('Delegated review is ready.');
+        await expect(
+          page.getByRole('textbox', { name: 'Message', exact: true }),
+        ).toHaveValue('Keep this other draft.');
+      }
+    } finally {
+      releaseSend();
+    }
   });
 }
 
