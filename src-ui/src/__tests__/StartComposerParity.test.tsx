@@ -2101,10 +2101,15 @@ describe('Home and the dock start the same way', () => {
       renderHome();
       fireEvent.change(field(), { target: { value: 'First' } });
       await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.change(field(), { target: { value: 'First, ready to send' } });
       fireEvent.click(startButton());
+      expect(taken.at(-1)!.detail.initialPrompt).toBe('First, ready to send');
       fireEvent.change(field(), { target: { value: 'First, and then more' } });
+      fireEvent.change(field(), {
+        target: { value: 'First, and then more while waiting' },
+      });
       act(() => taken.at(-1)!.detail.onClosed('started'));
-      expect(field().value).toBe('First, and then more');
+      expect(field().value).toBe('First, and then more while waiting');
     });
 
     // Second review F3: what comes back is the dock's edited text, not the
