@@ -2667,7 +2667,7 @@ describe('AgentConnectionView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(screen.getByText(REFUSED_TEXT)).toBeTruthy();
-      expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+      expect(screen.queryByText(/saved through its engine setup/)).toBeNull();
       // Exactly the one refused request: no ACP save, no second generic save.
       expect(save).toHaveBeenCalledTimes(1);
       expect(updateAcp).not.toHaveBeenCalled();

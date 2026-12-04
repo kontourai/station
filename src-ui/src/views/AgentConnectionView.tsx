@@ -1274,22 +1274,22 @@ export function AgentConnectionView({
                 </p>
               )}
               {routeRefused && (
-                <div className="editor-row" role="alert">
-                  <p className="editor-error">
-                    Station saves this engine&apos;s settings another way.
-                    Reload the page and save again.
-                  </p>
-                  <button
-                    type="button"
-                    className="editor-btn"
-                    onClick={() => {
-                      setRouteRefused(false);
-                      void refetchRuntime();
-                    }}
-                  >
-                    Reload
-                  </button>
-                </div>
+                <ErrorState
+                  variant="compact"
+                  title="Nothing was saved"
+                  description="Station saves this engine's settings another way. Reload the page and save again."
+                  action={
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setRouteRefused(false);
+                        void refetchRuntime();
+                      }}
+                    >
+                      Reload
+                    </Button>
+                  }
+                />
               )}
               {error && <p className="editor-error">{error}</p>}
             </div>
