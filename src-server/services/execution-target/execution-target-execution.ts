@@ -249,6 +249,15 @@ export interface ForegroundMessageInput {
    */
   personChatStart?: true;
   /**
+   * The title a server-side starter gives the conversation it creates (a
+   * scheduled automation's dedicated chat is titled with its display name).
+   * Stamped on the start's existing start-title metadata (`delegationTitle`),
+   * which the title projections already read. Server-internal like
+   * `personChatStart`: no route reads it from a request body, and it does not
+   * make the session a delegated one.
+   */
+  startTitle?: string;
+  /**
    * The person's personal per-engine approval default, sent by their
    * composer on a chat's first send as a HINT, not a pick: the server records
    * it only for a new conversation of a person's own chat, and only when no
@@ -1584,6 +1593,7 @@ export async function executeForegroundMessage(
           ...(input.webhookTokenId
             ? { webhookTokenId: input.webhookTokenId }
             : {}),
+          ...(input.startTitle ? { delegationTitle: input.startTitle } : {}),
         },
       };
       const startContext = {

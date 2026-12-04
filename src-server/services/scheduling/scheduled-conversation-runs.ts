@@ -101,6 +101,8 @@ export interface ScheduledConversationRunsPorts {
     agent: string;
     workspace?: Readonly<{ kind: 'project'; projectSlug: string }>;
     message: string;
+    /** The chat's title: the automation's display name. */
+    title: string;
     clientTurnId: string;
     actor: SchedulerAutomationCreator;
   }): Promise<{ conversationId: string; sessionId: string; turnId: string }>;
@@ -116,10 +118,10 @@ export interface ScheduledConversationRunsPorts {
  * it, and the "since" watermark lets a recurring prompt cover only what is
  * new since the last run that succeeded.
  *
- * A dedicated conversation titles itself from this first message, and that
- * title outlives the run. So it opens with the automation's display name (the
- * name a person gave it, never its slug) and states no run state: a chat
- * that says "is running" is wrong the moment the run ends.
+ * The message names the automation by its display name (never its slug) and
+ * states no run state: a chat that says "is running" is wrong the moment the
+ * run ends. It no longer has to double as the chat's title; the dedicated
+ * start passes the display name as the start title.
  */
 export function automationRunMessage(input: {
   jobLabel: string;
@@ -129,7 +131,7 @@ export function automationRunMessage(input: {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
     : 'This is its first successful run, or none has succeeded yet.';
-  return `${input.jobLabel} · automation run. This message is from Station, not the person. ${since}\n\n${input.prompt}`;
+  return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 
 const DEFAULT_POLL_MS = 1_000;
@@ -257,6 +259,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         agent: target.agent,
         ...(target.workspace ? { workspace: target.workspace } : {}),
         message,
+        title: input.jobLabel,
         clientTurnId,
         actor: input.createdBy!,
       });

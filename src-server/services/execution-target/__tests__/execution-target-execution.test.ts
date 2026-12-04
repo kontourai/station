@@ -1503,6 +1503,44 @@ describe('executeForegroundMessage', () => {
     );
   });
 
+  // A server-side starter (a scheduled automation's dedicated chat) names the
+  // conversation it creates. The title rides the start-title metadata the
+  // history projections already read; it is not a delegation.
+  test('a start title is stamped on the start as its start-title metadata, and is not a delegation', async () => {
+    const deps = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: '[Station] This is a run of the automation "Weekly digest".',
+        startTitle: 'Weekly digest',
+      },
+      deps,
+    );
+    const start = vi.mocked(deps.startSession).mock.calls[0]?.[1];
+    expect(start?.metadata).toMatchObject({ delegationTitle: 'Weekly digest' });
+    expect(start?.metadata).not.toHaveProperty('delegation');
+
+    const untitled = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: 'An ordinary chat',
+      },
+      untitled,
+    );
+    expect(
+      vi.mocked(untitled.startSession).mock.calls[0]?.[1]?.metadata,
+    ).not.toHaveProperty('delegationTitle');
+  });
+
   test('continues an existing conversation without starting a second session', async () => {
     const deps = dependencies();
     deps.readSessionBinding = vi.fn(async () => ({

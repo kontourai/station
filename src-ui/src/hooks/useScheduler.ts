@@ -91,8 +91,8 @@ export function isSchedulerDeferralTerminal(
 
 /**
  * The name a person gave the automation, for a toast. An event names its job by
- * slug, so the display name comes from the jobs already loaded; with none
- * loaded the slug is all there is.
+ * slug, so the display name comes from the jobs already loaded. When the job is
+ * not loaded the notice says "An automation" and never shows the slug.
  */
 function eventJobLabel(qc: QueryClient, slug: string): string {
   for (const [, data] of qc.getQueriesData<SchedulerJob[]>({
@@ -103,7 +103,7 @@ function eventJobLabel(qc: QueryClient, slug: string): string {
       : undefined;
     if (job) return jobLabel(job);
   }
-  return slug;
+  return 'An automation';
 }
 
 /** Subscribe to scheduler SSE events with exponential backoff reconnection. */
@@ -163,7 +163,7 @@ export function useSchedulerEvents(enabled = true) {
                 qc.invalidateQueries({ queryKey: ['scheduler'] });
               }, 5 * 60_000),
             );
-            showToast(`Job '${eventJobLabel(qc, evt.job)}' started`);
+            showToast(`${eventJobLabel(qc, evt.job)} started`);
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.completed') {
             runningRef.current.delete(evt.job);
@@ -173,12 +173,12 @@ export function useSchedulerEvents(enabled = true) {
               ? ` (${evt.duration_secs.toFixed(1)}s)`
               : '';
             showToast(
-              `Job '${eventJobLabel(qc, evt.job)}' completed${dur}`,
+              `${eventJobLabel(qc, evt.job)} completed${dur}`,
               undefined,
               8000,
               [
                 {
-                  label: 'View Output',
+                  label: 'View output',
                   onClick: () =>
                     navigate('/automations', {
                       job: evt.job,
@@ -195,12 +195,12 @@ export function useSchedulerEvents(enabled = true) {
             clearRunTimeout(evt.job);
             if (!recentErrorRef.current.has(evt.job)) {
               showToast(
-                `Job '${eventJobLabel(qc, evt.job)}' failed: ${evt.error || 'unknown error'}`,
+                `${eventJobLabel(qc, evt.job)} failed${evt.error ? `: ${evt.error}` : ''}`,
                 undefined,
                 8000,
                 [
                   {
-                    label: 'View Output',
+                    label: 'View output',
                     onClick: () =>
                       navigate('/automations', {
                         job: evt.job,

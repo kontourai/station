@@ -160,9 +160,14 @@ describe('scheduler toasts name the automation by its display name', () => {
     });
 
     emitSchedulerEvent({
+      event: 'job.started',
+      job: 'audit-test-scripted-run',
+    });
+    emitSchedulerEvent({
       event: 'job.completed',
       job: 'audit-test-scripted-run',
       id: 'run-1',
+      duration_secs: 3.2,
     });
     emitSchedulerEvent({
       event: 'job.failed',
@@ -170,13 +175,34 @@ describe('scheduler toasts name the automation by its display name', () => {
       id: 'run-2',
       error: 'boom',
     });
+    // The job is not in the cache: neutral words, never the slug.
+    emitSchedulerEvent({ event: 'job.started', job: 'unlisted-job' });
     emitSchedulerEvent({ event: 'job.completed', job: 'unlisted-job' });
+    emitSchedulerEvent({
+      event: 'job.failed',
+      job: 'unlisted-job',
+      error: 'timed out',
+    });
 
     const messages = showToast.mock.calls.map((call) => call[0]);
     expect(messages).toEqual([
-      "Job 'Audit test scripted run' completed",
-      "Job 'Audit test scripted run' failed: boom",
-      "Job 'unlisted-job' completed",
+      'Audit test scripted run started',
+      'Audit test scripted run completed (3.2s)',
+      'Audit test scripted run failed: boom',
+      'An automation started',
+      'An automation completed',
+      'An automation failed: timed out',
+    ]);
+    expect(messages.join('\n')).not.toContain('unlisted-job');
+    // The toast action is sentence case.
+    const actionLabels = showToast.mock.calls
+      .filter((call) => call[3])
+      .map((call) => (call[3] as Array<{ label: string }>)[0]?.label);
+    expect(actionLabels).toEqual([
+      'View output',
+      'View output',
+      'View output',
+      'View output',
     ]);
     unmount();
   });
