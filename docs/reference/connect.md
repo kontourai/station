@@ -584,7 +584,12 @@ response, and an approval refused with `approval_requires_operator`, carry
 (`npx @kontourai/station-cli@nightly` for a nightly Station, otherwise
 `npx @kontourai/station-cli@latest`). Connect shows it in the approve command
 it prints, and accepts only `station` or the published package through `npx`,
-so a Station cannot put other text in a command a person is asked to run.
+so a Station cannot put other text in a command a person is asked to run. The
+202 response of an access request also carries `deviceName`, the name the
+request was accepted under, which differs from the requested name when that was
+taken (`Browser (2)`). The waiting screen shows it, so the person approving
+sees the same name; a Station that predates the field omits it and the screen
+shows the name the device asked for.
 
 Ordinary Device invitations keep their existing encoded payload shape: default
 Device kind is omitted so older strict invitation parsers remain usable.
