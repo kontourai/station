@@ -632,6 +632,7 @@ describe('noun-consistency-gate', () => {
       'Set up Station',
       'Choose your AI',
       'model connection',
+      'Pair a device',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',
@@ -710,6 +711,8 @@ describe('noun-consistency-gate', () => {
         'Pair your phone',
         'Pair phone',
         'Pair devices',
+        'Connect another device',
+        'Approve another device',
       ]) {
         expect(
           scanFileContent('Pair.tsx', `<p>${text}</p>`, enabled),

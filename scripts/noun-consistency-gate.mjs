@@ -276,11 +276,14 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bconnect through\b/i,
     pending: true,
   },
+  // The label for connecting a device is "Connect a device"; the dialog step
+  // is "Connect a phone or computer". This also retires the two spellings the
+  // Station menu and the paired-devices list used to carry.
   {
     term: 'Pair a device',
     use: 'Connect a device',
-    pattern: /\bpair (?:a |this |another |your )?(?:device|phone)s?\b/i,
-    pending: true,
+    pattern:
+      /\b(?:pair (?:a |this |another |your )?(?:device|phone)s?|connect another device|approve another device)\b/i,
   },
   // Projects area (first-release-projects.md).
   {
