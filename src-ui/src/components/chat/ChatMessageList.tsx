@@ -350,6 +350,21 @@ const TURN_REVEAL_MAX_FRAMES = 60;
 const STATION_MESSAGE_HASH = /^#station-message=/;
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
+function wheelTargetsTranscript(
+  target: EventTarget | null,
+  scroller: HTMLElement,
+) {
+  let element = target instanceof Element ? target : null;
+  while (element && element !== scroller) {
+    if (element.scrollHeight > element.clientHeight) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return false;
+    }
+    element = element.parentElement;
+  }
+  return element === scroller;
+}
+
 function sameLandmarks(
   left: readonly TranscriptTurnLandmark[],
   right: readonly TranscriptTurnLandmark[],
@@ -1724,9 +1739,12 @@ function ChatMessageListComponent({
         target.scrollTop - previousTop - (height - scrollHeightRef.current),
       ) <= 1;
     const reachedOldTail =
-      externalScrollContainerRef &&
+      (externalScrollContainerRef || readerScrolling()) &&
       previousTop !== null &&
-      ((tailIntentRef.current && target.scrollTop >= previousTop) ||
+      ((tailIntentRef.current &&
+        (externalScrollContainerRef
+          ? target.scrollTop >= previousTop
+          : target.scrollTop > previousTop && !anchored)) ||
         (target.scrollTop > previousTop &&
           !anchored &&
           shortBy <= growthDeltaRef.current + 2));
@@ -1736,7 +1754,10 @@ function ChatMessageListComponent({
       (shortBy <= (externalScrollContainerRef ? 2 : PINNED_TOLERANCE_PX) ||
         reachedOldTail) &&
       !readerMovingUp;
-    if (reachedOldTail) writeProgrammaticScroll(target, height);
+    if (reachedOldTail) {
+      releaseReaderHold();
+      writeProgrammaticScroll(target, height);
+    }
     isUserScrolledUpRef.current = !isAtBottom;
     setIsUserScrolledUp(!isAtBottom);
     visibleAnchorRef.current = isAtBottom
@@ -1783,9 +1804,11 @@ function ChatMessageListComponent({
     }) => {
       const input = readerInputRef.current;
       const element = messagesContainerRef.current;
+      tailIntentRef.current = false;
       if (
         element &&
         (externalScrollContainerRef ||
+          event.type === 'wheel' ||
           (event.type === 'keydown' &&
             event.key === 'End' &&
             event.target === element))
@@ -1835,7 +1858,9 @@ function ChatMessageListComponent({
               event.deltaMode === 0 &&
               (event.deltaY ?? 0) > 0 &&
               element.scrollTop + (event.deltaY ?? 0) >=
-                element.scrollHeight - element.clientHeight - 2));
+                element.scrollHeight - element.clientHeight - 2 &&
+              (externalScrollContainerRef ||
+                wheelTargetsTranscript(event.target, element))));
       }
       const now = performance.now();
       if (

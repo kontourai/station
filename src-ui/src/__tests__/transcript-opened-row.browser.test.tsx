@@ -73,12 +73,23 @@ async function openAndGrow(page: Page) {
   return row;
 }
 
-/** Wheels over the middle of the transcript. */
+/** Wheels over the transcript's gutter, outside nested output scrollers. */
 async function wheelOver(page: Page, deltaY: number) {
-  const log = (await page
-    .getByRole('log', { name: 'Conversation transcript' })
-    .boundingBox())!;
-  await page.mouse.move(log.x + log.width / 2, log.y + log.height / 2);
+  const log = page.getByRole('log', { name: 'Conversation transcript' });
+  const point = await log.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    for (let left = Math.floor(box.right) - 1; left > box.left; left -= 1)
+      for (const top of [
+        box.top + box.height / 2,
+        box.top + 12,
+        box.bottom - 12,
+      ])
+        if (document.elementFromPoint(left, top) === element)
+          return { x: left, y: top };
+    return null;
+  });
+  expect(point, 'a point on the transcript itself').not.toBeNull();
+  await page.mouse.move(point!.x, point!.y);
   await page.mouse.wheel(0, deltaY);
 }
 
@@ -236,9 +247,46 @@ for (const [name, viewport] of [
       );
       // Back at the end, the stream is followed again.
       if (name === 'desktop') await scrollToBottom(page).click();
-      else await wheelOver(page, 100_000);
+      else {
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .evaluate((element) => {
+            window.addEventListener(
+              'scroll',
+              (event) => {
+                if (event.target !== element || element.dataset.interleaved)
+                  return;
+                const previousHeight = element.scrollHeight;
+                const late = document.createElement('div');
+                late.style.flex = '0 0 64px';
+                element.insertBefore(late, element.lastElementChild);
+                element.dataset.interleaved = String(
+                  element.scrollHeight - previousHeight,
+                );
+              },
+              { capture: true },
+            );
+          });
+        await wheelOver(page, 100_000);
+        await expect
+          .poll(() =>
+            page
+              .getByRole('log', { name: 'Conversation transcript' })
+              .getAttribute('data-interleaved')
+              .then(Number),
+          )
+          .toBeGreaterThanOrEqual(64);
+      }
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      const height = await page
+        .getByRole('log', { name: 'Conversation transcript' })
+        .evaluate((element) => element.scrollHeight);
       await page.waitForTimeout(500);
+      expect(
+        await page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .evaluate((element) => element.scrollHeight),
+      ).toBeGreaterThan(height);
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
       expect(await rowTop(page), 'followed again').toBeLessThan(opened - 20);
       await stopStream(page);
@@ -571,11 +619,11 @@ for (const [name, viewport] of [
     try {
       await settledAtTail(page);
       await openAndGrow(page);
-      const log = (await page
-        .getByRole('log', { name: 'Conversation transcript' })
-        .boundingBox())!;
-      await page.mouse.move(log.x + log.width / 2, log.y + log.height / 2);
-      await page.mouse.wheel(0, -2000);
+      const previousTop = await transcriptTop(page);
+      await wheelOver(page, -2000);
+      await expect
+        .poll(() => transcriptTop(page))
+        .toBeLessThan(previousTop - 1500);
       await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(2_000);
       await page.waitForTimeout(400);
       await frames(page);
@@ -881,6 +929,29 @@ for (const [name, viewport] of [
 
 // Smooth keyboard scrolling and the glide, as a desktop reader has them.
 const SMOOTH = { reducedMotion: 'no-preference' } as const;
+
+test('(phone) scrolling nested output does not turn a later transcript drag into a jump to the end', async () => {
+  const { browser, page, errors } = await tailFixture(PHONE);
+  try {
+    await settledAtTail(page);
+    await openAndGrow(page);
+    const output = page.locator('.tool-call__code--scrollable').last();
+    await output.hover();
+    const before = await transcriptTop(page);
+    await page.mouse.wheel(0, 100_000);
+    await expect
+      .poll(() => output.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await transcriptTop(page)).toBe(before);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(100);
+    await dragScroller(page, 20);
+    expect(await transcriptTop(page)).toBeCloseTo(before + 20, 0);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(100);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test('(desktop) holding a row shows Scroll to bottom without moving the row', async () => {
   const { browser, page, errors } = await tailFixture(DESKTOP, SMOOTH);
