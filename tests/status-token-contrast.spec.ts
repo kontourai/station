@@ -490,6 +490,25 @@ test.describe('success token family contrast', () => {
  */
 
 /**
+ * The regular expression source for `.selector` as a class selector token: the
+ * dot, the exact name, a character that cannot continue a class name, and a
+ * selector that ends in a rule block (so a name inside a declaration value or
+ * a url does not count). A class that only starts with the name
+ * (`.achievements-count-removed`) must not satisfy a guard for the class
+ * itself. The string is handed to code that runs in the page, so it cannot
+ * close over a helper.
+ */
+function classTokenPattern(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+  return `\\.${escaped}(?![\\w-])`;
+}
+
+/** The class as a token of a selector in stylesheet text (see above). */
+function classSelectorPattern(selector: string): string {
+  return `${classTokenPattern(selector)}[^{};]*\\{`;
+}
+
+/**
  * Inject the built CSS chunk whose name starts with `baseName`, resolved from
  * the entry bundle's own preload table so the hash never has to be guessed.
  */
@@ -499,7 +518,8 @@ async function loadStyleChunk(
   probeClass: string,
 ) {
   const url = await page.evaluate(
-    async ({ name, selector }) => {
+    async ({ name, selector, pattern }) => {
+      const hasSelector = (css: string) => new RegExp(pattern).test(css);
       // The boot module (`index-*.js`) only imports the app; the preload table
       // that names every lazy stylesheet lives in the `main-*.js` chunk it
       // imports. Reading the boot module found one stylesheet and no chunk
@@ -541,7 +561,7 @@ async function loadStyleChunk(
       );
       if (namedMatch) {
         const named = await (await fetch(`/${namedMatch[0]}`)).text();
-        if (named.includes(`.${selector}`)) return `/${namedMatch[0]}`;
+        if (hasSelector(named)) return `/${namedMatch[0]}`;
       }
 
       // Vite may fold a lazy view's CSS into a differently named shared chunk.
@@ -554,7 +574,7 @@ async function loadStyleChunk(
       for (const path of new Set(cssPaths)) {
         seenCss.add(path);
         const css = await (await fetch(`/${path}`)).text();
-        if (css.includes(`.${selector}`)) return `/${path}`;
+        if (hasSelector(css)) return `/${path}`;
       }
       // Some lazy stylesheets are named only by a lazy script chunk (the chat
       // dock names the share-target picker's, the pane registry names the
@@ -578,7 +598,7 @@ async function loadStyleChunk(
             if (seenCss.has(match[0])) continue;
             seenCss.add(match[0]);
             const css = await (await fetch(`/${match[0]}`)).text();
-            if (css.includes(`.${selector}`)) return `/${match[0]}`;
+            if (hasSelector(css)) return `/${match[0]}`;
           }
           for (const match of script.matchAll(/assets\/[A-Za-z0-9_-]+\.js/g))
             if (!seenJs.has(match[0])) next.push(match[0]);
@@ -589,7 +609,11 @@ async function loadStyleChunk(
         `the built styles contain neither a ${name} chunk nor .${selector} — these probes would measure nothing`,
       );
     },
-    { name: baseName, selector: probeClass },
+    {
+      name: baseName,
+      selector: probeClass,
+      pattern: classSelectorPattern(probeClass),
+    },
   );
   await page.addStyleTag({ url });
 }
@@ -603,18 +627,18 @@ async function loadStyleChunk(
 async function waitForStyleRule(
   page: import('@playwright/test').Page,
   probeClass: string,
+  timeout = 30_000,
 ) {
   await expect
     .poll(
       () =>
-        page.evaluate((selector) => {
+        page.evaluate((pattern) => {
+          const token = new RegExp(pattern);
           const has = (rules: CSSRuleList): boolean =>
             [...rules].some(
               (rule) =>
                 ('selectorText' in rule &&
-                  String((rule as CSSStyleRule).selectorText).includes(
-                    `.${selector}`,
-                  )) ||
+                  token.test(String((rule as CSSStyleRule).selectorText))) ||
                 ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
             );
           return [...document.styleSheets].some((sheet) => {
@@ -624,14 +648,43 @@ async function waitForStyleRule(
               return false;
             }
           });
-        }, probeClass),
+        }, classTokenPattern(probeClass)),
       {
         message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
-        timeout: 30_000,
+        timeout,
       },
     )
     .toBe(true);
 }
+
+test.describe('the shipped-stylesheet guards need the exact class', () => {
+  test('the class pattern accepts the class as a selector token and nothing longer', () => {
+    const matches = (css: string) =>
+      new RegExp(classSelectorPattern('achievements-count')).test(css);
+    expect(matches('.achievements-count{color:red}')).toBe(true);
+    expect(matches('.profile .achievements-count:hover,.x{color:red}')).toBe(
+      true,
+    );
+    // Suffix-only, prefix-only and a name inside a value are not the class.
+    expect(matches('.achievements-count-removed{color:red}')).toBe(false);
+    expect(matches('.removed-achievements-count{color:red}')).toBe(false);
+    expect(matches('.achievements-counter{color:red}')).toBe(false);
+    expect(matches('.x{background:url(.achievements-count)}')).toBe(false);
+  });
+
+  test('the monitoring wait refuses a sheet that only has a longer class', async ({
+    page,
+  }) => {
+    await page.setContent(
+      '<style>.achievements-count-removed{color:red}.removed-achievements-count{color:red}</style>',
+    );
+    await expect(
+      waitForStyleRule(page, 'achievements-count', 1_500),
+    ).rejects.toThrow(/never loaded/);
+    await page.addStyleTag({ content: '.achievements-count{color:red}' });
+    await waitForStyleRule(page, 'achievements-count', 5_000);
+  });
+});
 
 async function mountNested(
   page: import('@playwright/test').Page,
