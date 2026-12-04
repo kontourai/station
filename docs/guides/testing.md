@@ -1930,9 +1930,13 @@ Two consequences worth stating plainly:
   `vX.Y.Z-noble` tag alone.
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
-  **version** in the image reference equals the `@playwright/test` version
-  resolved in `pnpm-lock.yaml` (the lockfile, not the caret range in
-  `package.json`, so a resolved minor bump cannot slip past). The local test
+  **version** in every Playwright image reference under `.github/workflows/`
+  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  equals the `@playwright/test` and `playwright-core` version resolved in
+  `pnpm-lock.yaml` (the lockfile, not the caret range in
+  `package.json`, so a resolved minor bump cannot slip past). A dependency bump
+  that leaves either image behind fails that test, instead of failing every PR
+  Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
   config against their content digests. That registry check is separate from
