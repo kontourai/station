@@ -138,6 +138,23 @@ export function ProviderDetail({
   );
 }
 
+/**
+ * Why the provider could not be read. Nothing was sent, so a refused read
+ * (403) says who refused rather than calling it a message. Every other failure,
+ * and a 403 that carries its own copy, keeps the shared sentence. This page
+ * reads the Station it is open on, so the Station is named as "Station".
+ */
+function describeProviderReadFailure(error: unknown): string {
+  const failure = describeStationFailure(error);
+  const status =
+    error instanceof Error && 'status' in error ? error.status : undefined;
+  // Only the permission-refusal branch asks to reconnect; a 403 with its own
+  // domain or application copy takes another branch and keeps that copy.
+  if (status === 403 && failure.recovery === 'reconnect')
+    return 'Station refused this device access.';
+  return describeReadFailure(error);
+}
+
 function ProviderMissing({
   loading,
   loadError,
@@ -159,7 +176,7 @@ function ProviderMissing({
       <ErrorState
         variant="compact"
         title="Couldn't read this provider"
-        description={describeReadFailure(loadError)}
+        description={describeProviderReadFailure(loadError)}
         action={
           // A refusal (sign-in, permission) is not helped by asking again.
           describeStationFailure(loadError).retryable !== false ? (
