@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { runDeviceScopeCommand } from '../../../../packages/cli/src/commands/device-access.js';
 import { execFileSyncBounded } from '../../../../scripts/lib/bounded-capture.mjs';
 import { credentialAuthorizedForScope } from '../../../security/pairing-route-scopes.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
@@ -544,111 +545,89 @@ describe('naming a paired device (#5774)', () => {
     // Renaming a device to the name it already has is not a collision.
     expect(code(phone.device.id, 'Tablet')).toBe('renamed');
   });
-
-  test('refuses every spelling of the label a sign-in link used to generate, at rename and at pairing', () => {
-    const { service, homeDir } = harness();
-    const phone = pair(service, 'Phone').result;
-    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
-
-    for (const reserved of [
-      'Station local UI',
-      'Station local UI (2)',
-      'Station local UI (12)',
-      '  Station local UI  ',
-    ]) {
-      expect(() =>
-        service.renameDevice(phone.device.id, reserved, OPERATOR_APPROVAL),
-      ).toThrow(expect.objectContaining({ code: 'device_name_reserved' }));
-      const offer = service.createOffer({
-        endpoint: 'https://station.example.test',
-      });
-      expect(() =>
-        service.requestPairing({
-          requesterPosition: 'off-box',
-          offerId: offer.offerId,
-          proof: offer.challenge,
-          deviceName: reserved,
-        }),
-      ).toThrow(expect.objectContaining({ code: 'device_name_reserved' }));
-    }
-    // Nothing was stored by the refusals.
-    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
-    // Only the exact spellings are reserved: a name that merely starts with it
-    // is a name a person may choose.
-    for (const allowed of [
-      'Station local UI notes',
-      'Station local UI (2) copy',
-      'Station local UI (x)',
-      'station local ui',
-    ])
-      expect(
-        service.renameDevice(phone.device.id, allowed, OPERATOR_APPROVAL).name,
-      ).toBe(allowed);
-  });
 });
 
-describe('the label a sign-in link used to generate is shown, never stored over (#5774)', () => {
-  test('a stored generated label reads as a browser, numbered as before, and the stored name is the same bytes after every restart', () => {
-    const { service, homeDir } = harness();
-    const host = sameOriginBrowser(service, 'Windows · Chrome', true);
-    const numbered = sameOriginBrowser(service, 'Windows · Edge');
-    const byHand = pair(service, 'Station local UI notes').result.device;
-    // What a build before browser names left in the registry.
-    storeNameAsEarlierBuildDid(homeDir, host.id, 'Station local UI');
-    storeNameAsEarlierBuildDid(homeDir, numbered.id, 'Station local UI (2)');
-    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+describe('device names are shown as stored (#5774)', () => {
+  test('a home the earlier release wrote lists a Browser and a Station local UI as stored, and the CLI resolves each exact name', async () => {
+    const { homeDir } = harness();
+    // Written by the real service of that release: two live devices, one named
+    // `Browser` and one named by the sign-in link.
+    const stored = installRegistryFixture(
+      homeDir,
+      'registry-7e6e3af1a7-browser-and-generated-name.json',
+    );
     vi.mocked(renameSync).mockClear();
 
     for (let start = 0; start < 2; start += 1) {
       const reopened = reopen(homeDir);
-      const names = new Map(
-        reopened.listDevices().map((device) => [device.id, device.name]),
-      );
-      expect(names.get(host.id)).toBe("Browser on the Station's computer");
-      expect(names.get(numbered.id)).toBe('Browser (2)');
-      expect(names.get(byHand.id)).toBe('Station local UI notes');
-      // Every place that prints a device's name prints the same one.
+      const listed = reopened.listDevices();
+      expect(listed.map((device) => device.name)).toEqual([
+        'Browser',
+        'Station local UI',
+      ]);
+      // Every place that prints a device's name prints the stored one.
       expect(
         reopened.listKnownPrincipals().map((principal) => principal.display),
-      ).toEqual([
-        "Browser on the Station's computer",
-        'Browser (2)',
-        'Station local UI notes',
-      ]);
-      // The record on disk is what the earlier build wrote, to the byte, and
-      // starting did not even write it again.
-      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(
-        registryBefore,
-      );
+      ).toEqual(['Browser', 'Station local UI']);
+      // Starting neither rewrote the file nor even wrote it again.
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(stored);
       expect(
         vi
           .mocked(renameSync)
           .mock.calls.filter(([, to]) => String(to).endsWith(REGISTRY_FILE)),
       ).toEqual([]);
+
+      const channel = {
+        target: 'synthetic Station',
+        request: async (path: string) => {
+          expect(path).toBe('/api/pairing/devices');
+          return { devices: reopened.listDevices() };
+        },
+      };
+      for (const device of listed) {
+        const printed: string[] = [];
+        await runDeviceScopeCommand(
+          channel,
+          {
+            selector: device.name,
+            change: { add: ['orchestration:read'] },
+            dryRun: true,
+          },
+          (line) => printed.push(line),
+        );
+        // The exact name picks that device and no other.
+        expect(printed[0]).toBe(
+          `Device "${device.name}" (${device.id.slice(0, 8)}) on synthetic Station`,
+        );
+      }
     }
   });
 
-  test('a device shown as a browser can still be renamed, and a new device never repeats a name on the list', () => {
-    const { service, homeDir } = harness();
-    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
-    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+  test('a stored name that looks generated is taken and released like any other name', () => {
+    const { homeDir } = harness();
+    installRegistryFixture(
+      homeDir,
+      'registry-7e6e3af1a7-browser-and-generated-name.json',
+    );
     const reopened = reopen(homeDir);
-    expect(reopened.listDevices()[0]?.name).toBe('Browser');
+    const [browser, generated] = reopened.listDevices();
 
-    // The list says Browser, so a new browser of that name is numbered past it.
-    const added = pair(reopened, 'Browser').result.device;
-    expect(added.name).toBe('Browser (2)');
+    // Nothing about the spelling is special: it is taken like any other name,
+    // and free once its holder is renamed.
     expect(() =>
-      reopened.renameDevice(added.id, 'Browser', OPERATOR_APPROVAL),
+      reopened.renameDevice(browser!.id, 'Station local UI', OPERATOR_APPROVAL),
     ).toThrow(expect.objectContaining({ code: 'device_name_taken' }));
-
-    // And renaming it to the words it is shown as stores those words.
     expect(
-      reopened.renameDevice(legacy.id, 'Browser', OPERATOR_APPROVAL).name,
-    ).toBe('Browser');
+      reopened.renameDevice(generated!.id, 'Kitchen tablet', OPERATOR_APPROVAL)
+        .name,
+    ).toBe('Kitchen tablet');
     expect(
-      JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8')).devices[0].name,
-    ).toBe('Browser');
+      reopened.renameDevice(browser!.id, 'Station local UI', OPERATOR_APPROVAL)
+        .name,
+    ).toBe('Station local UI');
+    expect(pair(reopened, 'Station local UI').result.device.name).toBe(
+      'Station local UI (2)',
+    );
   });
 
   test('a device that asked for a name with a control or invisible character is refused, like a rename', () => {
@@ -774,10 +753,18 @@ function sameOriginBrowser(
 }
 
 /**
- * The registry as a build before browser names left it: the file this
+ * Puts a registry file a real earlier service wrote (see the fixtures folder)
+ * in a home, as that release left it. Returns the bytes.
+ */
+function installRegistryFixture(homeDir: string, fixture: string) {
+  const text = readFileSync(resolve(__dirname, 'fixtures', fixture), 'utf8');
+  writeFileSync(registryPathOf(homeDir), text, { mode: 0o600 });
+  return text;
+}
+
+/**
+ * The registry as a release before browser names left it: the file this
  * service wrote, with the name its sign-in link generated for one record.
- * (The current service refuses to store that name, so the file is the only
- * way to have one.)
  */
 function storeNameAsEarlierBuildDid(
   homeDir: string,
@@ -788,7 +775,11 @@ function storeNameAsEarlierBuildDid(
   registry.devices.find(
     (device: { id: string }) => device.id === deviceId,
   ).name = name;
-  writeFileSync(registryPathOf(homeDir), `${JSON.stringify(registry)}\n`);
+  writeFileSync(
+    registryPathOf(homeDir),
+    `${JSON.stringify(registry)}
+`,
+  );
 }
 
 function pair(
@@ -3738,7 +3729,7 @@ describe('a stored device name is never rewritten, so a rollback and a return lo
     const legacy = sameOriginBrowser(service, 'Windows · Chrome');
     storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
 
-    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Station local UI');
     expect(previousReleaseReads(homeDir)).toEqual({
       ok: true,
       devices: [{ id: legacy.id, name: 'Station local UI' }],
@@ -3782,9 +3773,9 @@ describe('a stored device name is never rewritten, so a rollback and a return lo
     for (let start = 0; start < 2; start += 1) {
       const returned = reopen(homeDir);
       expect(returned.listDevices().map((device) => device.name)).toEqual([
-        'Browser',
+        'Station local UI',
         'Kitchen tablet',
-        'Browser (2)',
+        'Station local UI (2)',
       ]);
       expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(written);
     }
@@ -3836,8 +3827,8 @@ describe('a stored device name is never rewritten, so a rollback and a return lo
 
     const upgraded = reopen(homeDir);
 
-    // Shown as a browser; stored as the person had it, so no name is gone.
-    expect(upgraded.listDevices()[0]?.name).toBe('Browser');
+    // Shown and stored as the person had it, so no name is gone.
+    expect(upgraded.listDevices()[0]?.name).toBe('Station local UI');
     expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
     expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
     expect(vi.mocked(renameSync)).not.toHaveBeenCalled();
@@ -3854,12 +3845,80 @@ describe('a stored device name is never rewritten, so a rollback and a return lo
     writeFileSync(namesSidecarOf(homeDir), leftover);
 
     const reopened = reopen(homeDir);
-    expect(reopened.listDevices()[0]?.name).toBe('Browser');
+    expect(reopened.listDevices()[0]?.name).toBe('Station local UI');
     pair(reopened, 'Phone');
 
     expect(readFileSync(namesSidecarOf(homeDir), 'utf8')).toBe(leftover);
     expect(
       JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8')).devices[0].name,
     ).toBe('Station local UI');
+  });
+
+  describe('a registry a built pre-release revision wrote (`nameSettled`)', () => {
+    // The real service of that revision renamed a device and wrote
+    // `nameSettled: true` on the record, in a version 3 registry.
+    const FIXTURE = 'registry-028c27ca13-name-settled.json';
+    const storedNames = (text: string) =>
+      (JSON.parse(text) as { devices: Array<{ name: string }> }).devices.map(
+        (device) => device.name,
+      );
+
+    test('loads, lists every name byte for byte, and leaves the earlier release able to read the cleaned file', () => {
+      const { homeDir } = harness();
+      const written = installRegistryFixture(homeDir, FIXTURE);
+      const before = storedNames(written);
+      expect(before).toEqual([
+        'Name written by the built revision',
+        'Station local UI (2)',
+      ]);
+      // The fixture bites: the marker is what the earlier release refuses.
+      expect(JSON.parse(written).devices[0].nameSettled).toBe(true);
+      expect(previousReleaseReads(homeDir)).toEqual({
+        ok: false,
+        error: 'Invalid paired-device record',
+      });
+
+      const reopened = reopen(homeDir);
+      expect(reopened.listDevices().map((device) => device.name)).toEqual(
+        before,
+      );
+
+      // The cleaned shape is on disk now, without waiting for another write,
+      // and no name moved.
+      const cleaned = readFileSync(registryPathOf(homeDir), 'utf8');
+      expect(cleaned).not.toContain('nameSettled');
+      expect(storedNames(cleaned)).toEqual(before);
+      expect(previousReleaseReads(homeDir)).toEqual({
+        ok: true,
+        devices: JSON.parse(written).devices.map(
+          ({ id, name }: { id: string; name: string }) => ({ id, name }),
+        ),
+      });
+      // And it stays that way across another start.
+      reopen(homeDir);
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(cleaned);
+    });
+
+    test('only the historical `true`, and only in the registry version that wrote it, is accepted', () => {
+      const { homeDir } = harness();
+      const registry = JSON.parse(installRegistryFixture(homeDir, FIXTURE));
+
+      for (const value of [false, 'true', 1, null]) {
+        registry.devices[0].nameSettled = value;
+        writeFileSync(registryPathOf(homeDir), JSON.stringify(registry), {
+          mode: 0o600,
+        });
+        expect(() => reopen(homeDir)).toThrow('Invalid paired-device record');
+      }
+
+      // An earlier registry version never carried the marker.
+      registry.devices[0].nameSettled = true;
+      registry.schemaVersion = 2;
+      for (const device of registry.devices) delete device.credentialAliases;
+      writeFileSync(registryPathOf(homeDir), JSON.stringify(registry), {
+        mode: 0o600,
+      });
+      expect(() => reopen(homeDir)).toThrow('Invalid paired-device record');
+    });
   });
 });

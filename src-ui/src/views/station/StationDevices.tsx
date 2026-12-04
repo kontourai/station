@@ -245,8 +245,6 @@ function changeFailure(
   if (status === 404) return `“${deviceName}” is no longer on this Station.`;
   if (code === 'device_name_taken')
     return `Another device is already called “${rename}”. Choose a different name.`;
-  if (code === 'device_name_reserved')
-    return 'That name is reserved. Choose another.';
   if (code === 'invalid_request' && attempted === 'rename')
     return 'A device name needs 1 to 64 characters, with no hidden characters.';
   if (status === 409)

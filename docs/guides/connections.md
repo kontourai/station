@@ -2796,6 +2796,14 @@ full access. A person-bound Device also needs the Admin group ceiling. Account
 sign-in and transport admission remain independent requirements. See the
 [CLI setup](../reference/cli.md#environment).
 
+A Device is listed under the name the Station stores for it, in the **Paired
+devices** panel, the CLI and every approval. A new browser is named from its
+system and browser, for example `Windows · Chrome`. A browser an earlier
+release paired through a sign-in link may still be stored as `Station local UI`
+or `Station local UI (2)`; it keeps that name, and the CLI selects it by that
+name, until someone renames it from **Paired devices**. Starting the Station
+never changes a stored name.
+
 An operator can separately grant **Approve pairing requests** (`access:approve`).
 This allows that Device to list, approve, or deny pending requests, without
 Device-management access. A Device tied to a person keeps it only while that

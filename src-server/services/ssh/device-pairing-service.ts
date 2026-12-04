@@ -186,9 +186,15 @@ const DEVICE_RECORD_KEYS = new Set([
   // registry that older Stations can still read. Registrations now live in
   // `native-push-registrations.json`.
   'nativePush',
+  // Tolerated, never written: a built pre-release revision marked a renamed
+  // record `nameSettled: true` in a current-version registry. It is dropped on
+  // load and the cleaned shape persisted, never reading as a name change.
+  'nameSettled',
 ]);
 const PRE_CREDENTIAL_ALIAS_DEVICE_RECORD_KEYS = new Set(
-  [...DEVICE_RECORD_KEYS].filter((key) => key !== 'credentialAliases'),
+  [...DEVICE_RECORD_KEYS].filter(
+    (key) => key !== 'credentialAliases' && key !== 'nameSettled',
+  ),
 );
 const PRE_ACTIVITY_DEVICE_RECORD_KEYS = new Set([
   'id',
@@ -560,9 +566,6 @@ export class DevicePairingError extends Error {
       // asked for; two devices a person cannot tell apart is what a rename
       // exists to end.
       | 'device_name_taken'
-      // The name is one the Station once generated for a browser and now shows
-      // as something readable instead, so a person can never store it.
-      | 'device_name_reserved'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   ) {
@@ -637,11 +640,7 @@ function manualCode(): string {
  * readers of the same registry end up disagreeing about who a device is.
  */
 function devicePrincipal(device: StoredDevice): PrincipalRef {
-  return humanPrincipal(
-    'device',
-    device.id,
-    displayDeviceName(device).trim() || device.id,
-  );
+  return humanPrincipal('device', device.id, device.name.trim() || device.id);
 }
 
 /** The person who requested a pairing, when the approval recorded one. */
@@ -677,7 +676,6 @@ function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
 }
 
 function publicDevice(device: StoredDevice): PairedDevice {
-  const name = displayDeviceName(device);
   const {
     credentialHash: _credentialHash,
     credentialAliases: _credentialAliases,
@@ -692,7 +690,6 @@ function publicDevice(device: StoredDevice): PairedDevice {
   } = device;
   return {
     ...safe,
-    name,
     ...(safe.requester ? { requester: { ...safe.requester } } : {}),
     revocation: { ...safe.revocation },
     ...(safe.principalBinding
@@ -891,40 +888,6 @@ function firstFreeName(
     if (!taken.has(candidate)) return candidate;
   }
   return null;
-}
-
-/**
- * Before a browser's own name was recorded, a sign-in link named every
- * browser "Station local UI", numbered when names collided. That told nobody
- * which was which, so a record that still holds exactly that label is shown as
- * what it is: a browser, with its number kept (the only thing a person could
- * tell two of them apart by), and "on the Station's computer" when this
- * computer's own sign-in link minted it.
- *
- * It is a label on the way out and nothing else: the stored name is never
- * rewritten, so a Station rolled back to an earlier release reads the record
- * as it always did, and no start-up can take back a name a person chose.
- */
-const GENERATED_LOCAL_UI_DEVICE_NAME = /^Station local UI(?: \((\d+)\))?$/u;
-
-/** The name every list and approval prints for this device. */
-function displayDeviceName(device: Pick<StoredDevice, 'name' | 'locality'>) {
-  const match = GENERATED_LOCAL_UI_DEVICE_NAME.exec(device.name);
-  if (!match) return device.name;
-  const base =
-    device.locality === 'home-possession'
-      ? "Browser on the Station's computer"
-      : 'Browser';
-  return match[1] ? `${base} (${match[1]})` : base;
-}
-
-/**
- * The spellings of the old generated label cannot be stored: the display
- * above would replace them, so a name a person typed would read as something
- * else.
- */
-function isReservedDeviceName(name: string): boolean {
-  return GENERATED_LOCAL_UI_DEVICE_NAME.test(name);
 }
 
 /**
@@ -1145,6 +1108,10 @@ function validateRegistry(
       // A present value that is not the one token is corruption.
       (device.locality !== undefined &&
         device.locality !== 'home-possession') ||
+      // Only the historical `true`: a pre-release revision wrote exactly that.
+      // Any other value is corruption.
+      (Object.hasOwn(deviceRecord, 'nameSettled') &&
+        deviceRecord.nameSettled !== true) ||
       // archive#3677 PR 3, same posture as `locality`: absent on every
       // historical record; a present value outside the two mint kinds is
       // corruption. And a kind WITHOUT the possession proof is refused at
@@ -1216,8 +1183,12 @@ function validateRegistry(
         issuedAt,
         lastUsedAt,
         nativePush: _retiredNativePush,
+        nameSettled: _retiredNameSettled,
         ...device
-      } = rawDevice as typeof rawDevice & { nativePush?: unknown };
+      } = rawDevice as typeof rawDevice & {
+        nativePush?: unknown;
+        nameSettled?: unknown;
+      };
       return {
         ...device,
         // R4/AC3 migration: a pre-scoping device reads as full access, in
@@ -1566,8 +1537,6 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('invalid_request');
     }
-    if (isReservedDeviceName(name))
-      throw new DevicePairingError('device_name_reserved');
     offer.clientInstanceId = input.clientInstanceId;
     offer.accountCandidateSessionId = input.accountCandidateSessionId;
     offer.relayEnrollmentId = input.relayEnrollmentId;
@@ -4042,8 +4011,6 @@ export class DevicePairingService {
     this.#assertMayRename(approval);
     const name = requestedName.trim();
     if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
-    if (isReservedDeviceName(name))
-      throw new DevicePairingError('device_name_reserved');
     const device = this.#assertMayRenameDevice(deviceId, approval);
     if (
       device.name !== name &&
@@ -4150,7 +4117,7 @@ export class DevicePairingService {
               device.clientInstanceId !== clientInstanceId ||
               !isSameReplacementDomain(device, provenance, requestedBinding)),
         )
-        .map(displayDeviceName),
+        .map((device) => device.name),
     );
     const now = this.#now();
     for (const offer of this.#offers.values()) {
@@ -4278,7 +4245,10 @@ export class DevicePairingService {
       // The retired pre-release native push field: rewrite now, so the file
       // an older Station may read next is clean without waiting for an
       // unrelated write.
-      rawDevices.some((device) => Object.hasOwn(device, 'nativePush'));
+      rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
+      // The same for a built pre-release revision's `nameSettled` marker,
+      // which an earlier release's validator refuses.
+      rawDevices.some((device) => Object.hasOwn(device, 'nameSettled'));
     return registry;
   }
 
