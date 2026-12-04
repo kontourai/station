@@ -847,7 +847,10 @@ so, with **Check again**; if it still isn’t found, restart Station. Station sa
 that only when its look found the program missing. If the look could not be made,
 or Station can’t reach the host to ask whether you may install, the card says
 **Station couldn’t check this install on** the computer’s name, with **Try
-again**, and never that the engine isn’t found. Leaving Home and coming back
+again**, and never that the engine isn’t found. If Station can’t read its own
+engine settings (an earlier read of them is stuck), the card says **Station
+couldn’t read its engine settings. Restart Station if this keeps happening.**
+and still offers **Try again**. Leaving Home and coming back
 during the look shows its result when it arrives. Only the
 Station operator, from the Station computer or one of their own paired devices,
 can start, watch or stop an install. On any other device the card shows
