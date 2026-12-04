@@ -1584,7 +1584,7 @@ invalidate the query.
 Returns a single connection from `GET /api/connections/:id`.
 
 Agent detail views use the branded engine namespace. Model detail views can use
-`useConnectionQuery(id)` for a generic connection read. A failed read rejects with a `StationHttpError` that keeps the observed `status`, so a caller reading one provider to settle a delete can tell a 404 (the Station holds no such id) from any other failure, which says nothing about the row. Pass `{ enabled: false, retry: false }` and call `refetch()` for a single read on demand.
+`useConnectionQuery(id)` for a generic connection read. A parsed refusal envelope rejects with a `StationHttpError` that keeps the observed `status`, so a caller reading one provider to settle a delete can tell a 404 (the Station holds no such id) from any other failure, which says nothing about the row. Its message is the one this hook always threw (the envelope's own sentence); only the class is new. A fetch failure or an invalid JSON body can still surface the underlying error instead, and `refetch()` resolves with the result's `error` rather than throwing. Pass `{ enabled: false, retry: false }` and call `refetch()` for a single read on demand.
 
 #### Agent connection mutations
 

@@ -75,6 +75,23 @@ describe('reading a provider by its id keeps the answer’s status', () => {
     expect((outcome.error as Error).message).toBe('Connection not found');
   });
 
+  it('keeps the message this hook threw before the error class changed, even for a structured validation envelope', async () => {
+    answer(400, {
+      success: false,
+      error: 'Validation failed',
+      details: {
+        fieldErrors: { id: ['Required'] },
+        formErrors: ['Read refused'],
+      },
+    });
+
+    const outcome = await readOnce();
+
+    expect(outcome.error).toBeInstanceOf(StationHttpError);
+    expect((outcome.error as StationHttpError).status).toBe(400);
+    expect((outcome.error as Error).message).toBe('Read refused Required');
+  });
+
   it('any other failure carries its own status, which says nothing about the row', async () => {
     answer(503, { success: false, error: 'Unavailable' });
 

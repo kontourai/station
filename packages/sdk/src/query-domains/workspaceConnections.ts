@@ -562,7 +562,10 @@ export function useConnectionQuery(
       if (!result.success) {
         // Keeps the status: a 404 says this id is not held, which no other
         // failure does, and a caller reading by id to settle a delete needs it.
-        throw envelopeError(response, result, 'Failed to load connection');
+        // The message stays what this hook always threw; only the class is new.
+        throw envelopeError(response, result, 'Failed to load connection', {
+          message: apiErrorMessage(result, 'Failed to load connection'),
+        });
       }
       return result.data as ConnectionConfig;
     },
