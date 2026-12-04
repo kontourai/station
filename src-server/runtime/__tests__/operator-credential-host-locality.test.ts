@@ -1633,7 +1633,11 @@ describe('the attention read agrees with the approve and deny routes', () => {
       if (approve || deny)
         expect(shown.item).toMatchObject({
           deviceName: 'Asking device',
-          requestedScope: shapes[shape].scope,
+          // A delegation's scope travels in its own field, never in the one an
+          // older client lets the approver edit.
+          ...(shapes[shape].kind === 'delegation'
+            ? { delegationScope: shapes[shape].scope }
+            : { requestedScope: shapes[shape].scope }),
           requestKind: shapes[shape].kind,
           viewerCanDecide: true,
         });
