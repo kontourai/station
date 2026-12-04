@@ -1,0 +1,7 @@
+{
+  "revision": "568772b51dea991853a89ee78fd358ec7135dae9",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the coverage-matrix dependency after its one-row delayed-send addition. The plan still treats the matrix as representative routing rather than complete journey qualification; the new Chat dock row preserves that boundary and labels its intercepted-browser proof and live-provider/physical-device limits. No lane ownership, acceptance requirement, implementation classification or campaign completion claim changes in this delta.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}
