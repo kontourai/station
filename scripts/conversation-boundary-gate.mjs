@@ -40,7 +40,6 @@ const AMBIENT = new Set([
   'useAgents',
   'useAgent',
   'useAgentsLoaded',
-  'useAgentsSettled',
   'useAgentCatalogRead',
   'useAgentCatalogReconciling',
   'useProjects',

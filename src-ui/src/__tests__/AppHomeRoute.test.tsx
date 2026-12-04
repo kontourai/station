@@ -458,7 +458,6 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgent: () => null,
   useAgents: () => [],
   useAgentsLoaded: () => true,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: homeConnection.apiBase }),

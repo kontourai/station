@@ -377,7 +377,6 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => fixtures.agents,
   useAgentsLoaded: () => fixtures.agentsLoaded,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
@@ -438,7 +437,6 @@ vi.mock('../components/UsageTelemetryDisclosure', () => ({
   }),
   UsageTelemetryDisclosureStep: () => null,
   UsageTelemetryDisclosure: () => null,
-  dismissUsageTelemetryDisclosure: vi.fn(),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),
