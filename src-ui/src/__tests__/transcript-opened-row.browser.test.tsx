@@ -922,12 +922,9 @@ test('(desktop) opening a row keeps its header in place when a scrollbar appears
   const { browser, page, errors } = await tailFixture(DESKTOP, {
     turns: 1,
     dockHeight: 500,
+    classicScrollbars: true,
   });
   try {
-    await page.addStyleTag({
-      content:
-        '.chat-messages { scrollbar-width: auto; } .chat-messages::-webkit-scrollbar { width: 16px; }',
-    });
     const row = lastToolRow(page);
     await row.waitFor();
     await frames(page);
