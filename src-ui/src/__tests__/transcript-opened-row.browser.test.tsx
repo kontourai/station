@@ -929,13 +929,13 @@ test('(desktop) opening a row keeps its header in place when a scrollbar appears
     await row.waitFor();
     await frames(page);
     const dimensions = () =>
-      page.getByRole('log', { name: 'Conversation transcript' }).evaluate(
-        (element) => ({
+      page
+        .getByRole('log', { name: 'Conversation transcript' })
+        .evaluate((element) => ({
           clientWidth: element.clientWidth,
           offsetWidth: (element as HTMLElement).offsetWidth,
           overflowing: element.scrollHeight > element.clientHeight,
-        }),
-      );
+        }));
     const before = await dimensions();
     expect(before.overflowing).toBe(false);
     const top = await rowTop(page);
