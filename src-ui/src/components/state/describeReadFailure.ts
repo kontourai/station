@@ -14,9 +14,5 @@ export function describeReadFailure(
   error: unknown,
   connection?: StationConnection,
 ): string {
-  const failure = describeStationFailure(error, connection);
-  // Nothing was sent, so a refused read does not say "message".
-  return failure.refusedBy
-    ? `${failure.refusedBy} refused this device access.`
-    : failure.body;
+  return describeStationFailure(error, connection).body;
 }

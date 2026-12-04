@@ -2,7 +2,6 @@
  * @vitest-environment jsdom
  */
 
-import { ChatHttpError } from '@kontourai/station-sdk/client';
 import {
   fireEvent,
   render,
@@ -505,57 +504,6 @@ describe('ProjectTasksSection', () => {
         'Existing task',
       ),
     ).toBeTruthy();
-  });
-
-  test('a 403 on Start says Station did not accept it, never that a device was refused access', async () => {
-    dispatchTask.mockRejectedValue(
-      new ChatHttpError(403, 'insufficient_scope'),
-    );
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Start Existing task' }),
-    );
-    await waitFor(() => expect(showToast).toHaveBeenCalledOnce());
-    expect(showToast.mock.calls[0]?.[0]).toBe(
-      "Couldn’t start the Task. Station didn't accept this message.",
-    );
-    expect(showToast.mock.calls[0]?.[0]).not.toMatch(/refused this device/);
-  });
-
-  test('a 403 on Mark done says Station did not accept it, never that a device was refused access', async () => {
-    tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
-    sessions = [summary('run-1', { lifecycleState: 'completed' })];
-    pullRequestFacts = {
-      'task-1': [
-        {
-          provider: 'github',
-          host: 'github.com',
-          repository: { owner: 'acme', name: 'app' },
-          ref: '12',
-          observedAt: '2026-05-03T00:10:00.000Z',
-          status: {
-            state: 'current',
-            pullRequestState: 'MERGED',
-            mergeability: 'unknown',
-          },
-        },
-      ],
-    };
-    updateTaskStatus.mockRejectedValue(
-      new ChatHttpError(403, 'insufficient_scope'),
-    );
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    fireEvent.click(
-      within(screen.getByRole('region', { name: /^Needs you/ })).getByRole(
-        'button',
-        { name: 'Mark done Existing task' },
-      ),
-    );
-    await waitFor(() => expect(showToast).toHaveBeenCalledOnce());
-    expect(showToast.mock.calls[0]?.[0]).toBe(
-      "Couldn’t mark the Task done. Station didn't accept this message.",
-    );
-    expect(showToast.mock.calls[0]?.[0]).not.toMatch(/refused this device/);
   });
 
   test('Mark done on a merged card moves the Task to done', async () => {

@@ -1,6 +1,6 @@
 import type { MobileDeviceHostFailure } from '@kontourai/station-contracts/mobile-device';
 import { MobileDeviceRequestError } from '@kontourai/station-sdk/mobile-device';
-import { describeStationFailure } from '../utils/stationFailure';
+import { describeReadFailure } from '../components/state';
 
 /**
  * The Device pane's typed reasons (#1969, #1970).
@@ -71,7 +71,7 @@ export function describeDeviceActionFailure(
   if (!(error instanceof MobileDeviceRequestError))
     return {
       title: 'The device did not respond',
-      description: describeStationFailure(error).body,
+      description: describeReadFailure(error),
     };
   switch (error.code) {
     case 'device-not-running':
@@ -103,6 +103,6 @@ export function describeDeviceActionFailure(
     };
   return {
     title: 'The device action did not complete',
-    description: describeStationFailure(error).body,
+    description: describeReadFailure(error),
   };
 }

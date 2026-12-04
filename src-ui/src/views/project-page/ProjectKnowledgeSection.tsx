@@ -20,7 +20,6 @@ import {
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { describeReadFailure, ErrorState } from '../../components/state';
 import { plural } from '../../utils/plural';
-import { describeStationFailure } from '../../utils/stationFailure';
 import {
   type KnowledgeScanResult,
   knowledgeScanResultText,
@@ -465,7 +464,7 @@ export function ProjectKnowledgeSection({
               description={uploadFailures
                 .map(
                   ({ filename, error }) =>
-                    `${filename}: ${describeStationFailure(error).body}`,
+                    `${filename}: ${describeReadFailure(error)}`,
                 )
                 .join(' ')}
             />

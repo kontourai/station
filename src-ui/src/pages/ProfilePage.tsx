@@ -37,7 +37,6 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { pluginRegistry } from '../core/PluginRegistry';
-import { describeStationFailure } from '../utils/stationFailure';
 import { StationToolLibraryProvider } from '../views/agent-editor/ToolLibraryContext';
 import './ProfilePage.css';
 import '../views/page-layout.css';
@@ -342,7 +341,7 @@ export function ProfilePage() {
                 <ErrorState
                   variant="compact"
                   title="Usage refresh failed"
-                  description={`Showing the last available snapshot. ${rebuildError ? describeStationFailure(rebuildError).body : describeReadFailure(error)}`}
+                  description={`Showing the last available snapshot. ${describeReadFailure(rebuildError || error)}`}
                   action={
                     <Button
                       size="sm"

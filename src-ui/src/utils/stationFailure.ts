@@ -30,8 +30,6 @@ const TERMINAL_RECOVERY_COPY = new Map([
 export interface StationFailure extends ChatErrorTranslation {
   /** Station had nothing to say about the cause: `body` is the generic retry line. */
   unexplained?: boolean;
-  /** Set on a 403 only: the Station that refused this device. */
-  refusedBy?: string;
   authority: 'source' | 'target' | 'unknown';
   delivery: 'refused' | 'uncertain';
   recovery: 'reconnect' | 'check' | 'retry';
@@ -138,18 +136,13 @@ export function describeStationFailure(
     !applicationCopy &&
     (!domain || domain.title === 'Error')
   ) {
-    const named = target || connection?.routeKind !== 'relay';
     const body =
       remoteStatus === 401
-        ? `Reconnect to ${named ? station : 'the source Station'}.`
-        : `${named ? station : 'The source Station'} didn't accept this message.`;
+        ? `Reconnect to ${target || connection?.routeKind !== 'relay' ? station : 'the source Station'}.`
+        : `${target || connection?.routeKind !== 'relay' ? station : 'The source Station'} didn't accept this message.`;
     return {
       title: refused ? 'Not sent' : 'Access unavailable',
       body,
-      // Who refused, on a 403 only: a read says it without calling it a message.
-      ...(remoteStatus === 403
-        ? { refusedBy: named ? station : 'The source Station' }
-        : {}),
       disclosureRaw: true,
       retryable: false,
       authority,

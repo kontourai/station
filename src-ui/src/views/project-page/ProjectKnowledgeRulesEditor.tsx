@@ -69,7 +69,7 @@ export function ProjectKnowledgeRulesEditor({
             <ErrorState
               variant="compact"
               title="Couldn't save project rules"
-              description={describeStationFailure(rulesSaveFailure).body}
+              description={describeReadFailure(rulesSaveFailure)}
             />
           )}
         </>
@@ -84,4 +84,3 @@ import {
   ErrorState,
   SkeletonBlock,
 } from '../../components/state';
-import { describeStationFailure } from '../../utils/stationFailure';
