@@ -580,6 +580,7 @@ function ChatMessageListComponent({
     at: number;
   } | null>(null);
   const lastClientHeightRef = useRef<number | null>(null);
+  const lastClientWidthRef = useRef<number | null>(null);
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(preserveReading);
   const [scrollAnchorVersion, setScrollAnchorVersion] = useState(0);
   const [readerRestoreRequest, setReaderRestoreRequest] = useState<
@@ -1296,6 +1297,8 @@ function ChatMessageListComponent({
     if (!el || typeof ResizeObserver === 'undefined') return;
     visibleAnchorRef.current = captureChatScrollAnchor(el);
     lastClientHeightRef.current = el.clientHeight;
+    lastClientWidthRef.current = el.clientWidth;
+    let observedWidth = el.clientWidth;
     const reanchorGate = createResizeReanchorGate(
       el.clientHeight,
       RESIZE_REANCHOR_THRESHOLD_PX,
@@ -1311,7 +1314,11 @@ function ChatMessageListComponent({
       }
       const returning = lastClientHeightRef.current === 0;
       lastClientHeightRef.current = el.clientHeight;
-      const resized = reanchorGate.shouldReanchor(el.clientHeight);
+      const widthChanged = observedWidth !== el.clientWidth;
+      observedWidth = el.clientWidth;
+      lastClientWidthRef.current = observedWidth;
+      const resized =
+        reanchorGate.shouldReanchor(el.clientHeight) || widthChanged;
       if (scrollAnimationRef.current) return;
       if (!returning && !resized) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
@@ -1597,11 +1604,15 @@ function ChatMessageListComponent({
       return;
     }
     const previousClientHeight = lastClientHeightRef.current;
+    const previousClientWidth = lastClientWidthRef.current;
     const resized =
-      previousClientHeight !== null &&
-      Math.abs(target.clientHeight - previousClientHeight) >=
-        RESIZE_REANCHOR_THRESHOLD_PX;
+      (previousClientHeight !== null &&
+        Math.abs(target.clientHeight - previousClientHeight) >=
+          RESIZE_REANCHOR_THRESHOLD_PX) ||
+      (previousClientWidth !== null &&
+        target.clientWidth !== previousClientWidth);
     lastClientHeightRef.current = target.clientHeight;
+    lastClientWidthRef.current = target.clientWidth;
     if (scrollAnimationRef.current) return;
     // A dock/keyboard resize can dispatch `scroll` before ResizeObserver gets
     // its turn. Preserve the reader's prior intent during that event: an
