@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import type {
   AccountPreferencesPatch,
   AccountPreferencesView,
@@ -2645,8 +2646,12 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         }
       },
     );
+    const initialCorpusPath = testInfo.outputPath(
+      'home-initial-authority-corpus.json',
+    );
+    writeFileSync(initialCorpusPath, JSON.stringify(await initialReads));
     await testInfo.attach('home-initial-authority-corpus', {
-      body: Buffer.from(JSON.stringify(await initialReads)),
+      path: initialCorpusPath,
       contentType: 'application/json',
     });
     const composer = page
@@ -2755,8 +2760,12 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await expect(refresh).toBeFocused();
       },
     );
+    const refreshedCorpusPath = testInfo.outputPath(
+      'home-refreshed-authority-corpus.json',
+    );
+    writeFileSync(refreshedCorpusPath, JSON.stringify(refreshedAuthority));
     await testInfo.attach('home-refreshed-authority-corpus', {
-      body: Buffer.from(JSON.stringify(refreshedAuthority)),
+      path: refreshedCorpusPath,
       contentType: 'application/json',
     });
     await measuredClick.dispose();
