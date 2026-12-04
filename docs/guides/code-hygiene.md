@@ -211,8 +211,12 @@ composite widget controls are separate interaction patterns. In the shell a
 state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 `Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
 sizes; `lint:component-style` reads those components through renamed imports,
-namespace imports, one-hop aliases and conditional props, so an alias does not
-hide a kit badge or a retired variant.
+namespace imports (of a module that owns a `Button`, or the kit for badges),
+one-hop aliases written anywhere in the file, and the operands that can supply
+a prop's value (both conditional branches, `||`, `??` and the right of `&&`;
+never a comparison or a guard), so an alias does not hide a kit badge or a
+retired variant and a comparison against `"link"` is not one. The CSS ratchet
+reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old
