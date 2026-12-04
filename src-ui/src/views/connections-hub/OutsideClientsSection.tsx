@@ -512,7 +512,7 @@ function OutsideClientRow({
           statusPlacement="label"
           status={
             <StatusChip tone={status === 'active' ? 'positive' : 'neutral'}>
-              {status}
+              {status.charAt(0).toUpperCase() + status.slice(1)}
             </StatusChip>
           }
           control={

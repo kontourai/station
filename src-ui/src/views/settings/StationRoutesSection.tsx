@@ -18,7 +18,7 @@ import {
   useConfigQuery,
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
-import { Field } from '@kontourai/ui/react';
+import { Badge, Field } from '@kontourai/ui/react';
 import { type FormEvent, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -36,7 +36,6 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 import './StationRoutesSection.css';
-import { StatusChip } from '../../components/StatusChip';
 
 function reasonText(reason: ConnectionFailureReason, host: string): string {
   if (reason === 'awaiting-approval') return 'Waiting for approval';
@@ -129,8 +128,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
       action={
         removable.length > 0 ? (
           <Button
-            variant="ghost"
-            tone="link"
+            variant="link"
             size="sm"
             onClick={() => setEditing((value) => !value)}
           >
@@ -186,7 +184,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                   <span className="station-routes__name">
                     {label}
                     {result?.state === 'in-use' && (
-                      <StatusChip tone="positive">In use</StatusChip>
+                      <Badge value="In use" tone="positive" />
                     )}
                   </span>
                   <span className="station-routes__meta">
@@ -195,8 +193,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 </div>
                 {editing && removable.includes(endpoint) && (
                   <Button
-                    variant="ghost"
-                    tone="link"
+                    variant="link"
                     size="sm"
                     className="station-routes__remove"
                     aria-label={`Remove ${label} route ${endpoint.url}`}
@@ -244,16 +241,14 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               />
               <Button
                 type="submit"
-                variant="ghost"
-                tone="link"
+                variant="link"
                 size="sm"
                 disabled={!address.trim()}
               >
                 Add
               </Button>
               <Button
-                variant="ghost"
-                tone="link"
+                variant="link"
                 size="sm"
                 onClick={() => {
                   setAdding(false);
@@ -271,8 +266,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             </form>
           ) : (
             <Button
-              variant="ghost"
-              tone="link"
+              variant="link"
               size="sm"
               className="station-routes__add-route"
               onClick={() => setAdding(true)}
@@ -318,7 +312,7 @@ function RoutePublication({
         separate HTTPS origin.
       </p>
       <p role="status">
-        <StatusChip>{PUBLICATION_STATUS[publication.status]}</StatusChip>
+        <Badge value={PUBLICATION_STATUS[publication.status]} />
       </p>
       <p className="station-routes__meta">
         Approval origin: {publication.consentOrigin ?? 'None available'}

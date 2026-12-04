@@ -213,8 +213,7 @@ export function KnowledgeSection({ slug }: { slug: string }) {
       <p className="knowledge-section__cross-link">
         Looking for your personal knowledge store?{' '}
         <Button
-          variant="ghost"
-          tone="link"
+          variant="link"
           onClick={() =>
             navigate('/settings', {
               view: 'knowledge',
@@ -225,11 +224,7 @@ export function KnowledgeSection({ slug }: { slug: string }) {
           Open Settings → My knowledge store
         </Button>
         . Managing the vector database or embedding model?{' '}
-        <Button
-          variant="ghost"
-          tone="link"
-          onClick={() => navigate('/customize/knowledge')}
-        >
+        <Button variant="link" onClick={() => navigate('/customize/knowledge')}>
           Open Knowledge infrastructure
         </Button>
       </p>
@@ -380,7 +375,7 @@ export function KnowledgeSection({ slug }: { slug: string }) {
       <div className="knowledge-section__status">
         {docs.length > 0 && (
           <Button
-            variant="danger"
+            variant="danger-outline"
             size="sm"
             onClick={() =>
               setPendingRemoval({

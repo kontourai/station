@@ -2261,7 +2261,9 @@
       "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1
     },
     "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "bespoke-action:\"knowledge-section__action-btn\"": 3
+      "bespoke-action:\"knowledge-section__action-btn\"": 3,
+      "retired-button:variant=\"link\"": 2,
+      "retired-button:variant=\"danger-outline\"": 1
     },
     "src-ui/src/views/project-settings/LayoutsSection.tsx": {
       "bespoke-action:\"knowledge-section__action-btn\"": 3
@@ -2640,6 +2642,16 @@
     },
     "src-ui/src/views/SettingsView.tsx": {
       "retired-button:variant=\"link\"": 1
+    },
+    "src-ui/src/views/connections-hub/IntegrationStatusSection.tsx": {
+      "state-badge:Badge": 1
+    },
+    "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": {
+      "retired-button:variant=\"danger-outline\"": 4
+    },
+    "src-ui/src/views/settings/StationRoutesSection.tsx": {
+      "retired-button:variant=\"link\"": 5,
+      "state-badge:Badge": 2
     }
   }
 }
