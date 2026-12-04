@@ -615,8 +615,7 @@ async function waitForStyleRule(
                   String((rule as CSSStyleRule).selectorText).includes(
                     `.${selector}`,
                   )) ||
-                ('cssRules' in rule &&
-                  has((rule as CSSGroupingRule).cssRules)),
+                ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
             );
           return [...document.styleSheets].some((sheet) => {
             try {
