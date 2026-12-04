@@ -62,11 +62,21 @@ import {
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 /**
- * The scope this gate reports on. ONE shared constant, imported from the
- * scope lib alongside the ratchet (gate-scope.test.ts pins that neither gate
- * declares its own) — widening or narrowing is a decision made once, there.
+ * The Connect package's React copy owners. Its pairing, access and Station
+ * dialogs render words the shell shows (the Station menu's vocabulary is the
+ * same vocabulary), but sit outside the shared UI tree, so a retired phrase
+ * written there read clean ("cannot pair this device"). Only this gate adds
+ * it: the ratchets that share `UI_SCAN_ROOTS` count other things.
  */
-export const SCAN_ROOTS = UI_SCAN_ROOTS;
+export const CONNECT_COPY_ROOT = 'packages/connect/src/react';
+
+/**
+ * The scope this gate reports on: the shared UI tree, imported from the scope
+ * lib alongside the ratchet (gate-scope.test.ts pins that the shared part is
+ * the same array), plus the Connect package's copy owners. Widening or
+ * narrowing is a decision made once, here, with the pinned inventory below.
+ */
+export const SCAN_ROOTS = [...UI_SCAN_ROOTS, CONNECT_COPY_ROOT];
 export const SCAN_EXTENSIONS = UI_SCAN_EXTENSIONS;
 
 /**
@@ -153,6 +163,9 @@ export const PINNED_SCOPE_INVENTORY = [
   // outside the gate's only root — the pin keeps a future root-narrowing from
   // re-hiding it.
   'packages/sdk/src/components/LayoutHeader.tsx',
+  // The Connect package's pairing dialog rendered "cannot pair this device"
+  // from outside the shared tree; the pin keeps its root from narrowing away.
+  'packages/connect/src/react/DevicePairingPanel.tsx',
 ];
 
 /**

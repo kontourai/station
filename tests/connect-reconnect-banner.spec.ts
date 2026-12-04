@@ -3,7 +3,10 @@ import { expect, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
-import { openStationDetailsDialog } from './helpers/station-chrome';
+import {
+  openStationDetailsDialog,
+  STATION_CHIP_CONNECTED_NAME,
+} from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -149,8 +152,29 @@ async function installTransport(
   });
 }
 
+/**
+ * Opens the Station details dialog by the app event the Review Station
+ * actions use. It is a seam for specs about what happens once the dialog is
+ * open; the journey that proves a person can reach it clicks the visible
+ * Review Station action instead (`reviewStationFromWorkspace`).
+ */
 async function openStationDetails(page: Page) {
   await openStationDetailsDialog(page);
+  const details = page.getByRole('dialog', {
+    name: 'Station details',
+    exact: true,
+  });
+  await expect(details).toBeVisible();
+  return details;
+}
+
+/**
+ * The workspace's visible Review Station action, which a Station condition
+ * that blocks work earns. It is how a person reaches the Station details; a
+ * fixture without such a condition has no such action.
+ */
+async function reviewStationFromWorkspace(page: Page) {
+  await page.getByRole('button', { name: 'Review Station', exact: true }).tap();
   const details = page.getByRole('dialog', {
     name: 'Station details',
     exact: true,
@@ -194,8 +218,11 @@ test.describe('compatibility-aware reconnect', () => {
     state.bootId = 'boot-2';
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
+    // Connected again: the name alone, with no state word before "Station
+    // menu". Every chip state ends in "Station menu", so only the whole name
+    // says the Station recovered.
     await expect(
-      page.getByRole('button', { name: /Station menu$/ }),
+      page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -217,7 +244,7 @@ test.describe('compatibility-aware reconnect', () => {
     ).toBe(true);
   });
 
-  test('keeps toolbar recheck and Station details reachable on a phone viewport', async ({
+  test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
     page,
   }) => {
     await seedConnection(page);
@@ -241,14 +268,19 @@ test.describe('compatibility-aware reconnect', () => {
     expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(390);
     expect(actionBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(844);
-    const details = await openStationDetails(page);
-    await expect(details).toContainText('No additional Station notices.');
-    await details
-      .getByRole('button', { name: 'Close Station details' })
-      .click();
-    state.healthy = true;
+    // The chip opens the Station menu, which leads with Retry while the
+    // Station cannot connect. This fixture has no notice, so there is no
+    // "Review N Station notices" row to look for.
     await connection.click();
-    await expect(connection).toHaveAttribute('aria-label', /Station menu$/);
+    await expect(
+      page.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
+    ).toHaveCount(0);
+    state.healthy = true;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(connection).toHaveAttribute(
+      'aria-label',
+      STATION_CHIP_CONNECTED_NAME,
+    );
   });
 
   test('selects another saved healthy Station after connection failure on mobile', async ({
@@ -375,7 +407,7 @@ test.describe('compatibility-aware reconnect', () => {
     );
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
       'aria-label',
-      /Station menu$/,
+      STATION_CHIP_CONNECTED_NAME,
     );
     await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
     expect(recoveredStatusRequests).toBeGreaterThanOrEqual(2);
@@ -448,29 +480,41 @@ test.describe('compatibility-aware reconnect', () => {
             );
             const suffix = identityMismatch ? 'notice' : 'healthy';
             const toolId = `phone-tool-${suffix}`;
-            await page.goto('/connections/computers');
+            // Home is a workspace view: a Station condition that blocks work
+            // shows its Review Station action there. That visible action is
+            // the way in; with no condition there is none to click.
+            await page.goto('/');
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
-            await openStationDetailsDialog(page);
-            const details = page.getByRole('dialog', {
-              name: 'Station details',
-            });
             if (identityMismatch) {
+              const details = await reviewStationFromWorkspace(page);
               await expect(
                 details.getByText(/isn't the one this device paired with/),
               ).toBeVisible();
+              await details
+                .getByRole('button', { name: 'Close Station details' })
+                .tap();
+              await expect(details).toBeHidden();
             } else {
               await expect(
-                details.getByText('No additional Station notices.'),
-              ).toBeVisible();
+                page.getByRole('button', {
+                  name: 'Review Station',
+                  exact: true,
+                }),
+              ).toHaveCount(0);
             }
-            await details
-              .getByRole('button', { name: 'Close Station details' })
-              .tap();
-            await expect(details).toBeHidden();
+            await page.goto('/connections/computers');
+            await expect(toolbar).toHaveAttribute(
+              'aria-label',
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
+            );
 
             // Connections is not a destination: its parts are Customize
             // items. On a phone the Customize list is hidden, so an item is
@@ -1259,7 +1303,9 @@ test.describe('compatibility-aware reconnect', () => {
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const db = page.locator('#section-vector-database');
             const directory = db.getByRole('textbox', {
@@ -1404,7 +1450,9 @@ test.describe('compatibility-aware reconnect', () => {
               page.getByTestId('app-toolbar-connection'),
             ).toHaveAttribute(
               'aria-label',
-              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const engineSearch = page.getByPlaceholder('Search engines…');
             const initialRow = page.getByRole('button', {
@@ -1679,7 +1727,9 @@ test.describe('compatibility-aware reconnect', () => {
               page.getByTestId('app-toolbar-connection'),
             ).toHaveAttribute(
               'aria-label',
-              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const delegation = page.getByText(
               'Advanced: delegate to another Station',
@@ -1769,7 +1819,9 @@ test.describe('compatibility-aware reconnect', () => {
             });
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             await openStationDetailsDialog(page);
             if (identityMismatch) {

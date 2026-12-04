@@ -137,12 +137,12 @@ test('an unreachable connection is carried by the indicator, not a banner', asyn
   ).toHaveCount(0);
 });
 
-test('the indicator still offers a real retry, not only navigation', async ({
+test('the Station menu still offers a real Retry, not only navigation', async ({
   page,
 }) => {
-  // The banner's "Try now" went with the banner. Tapping a failing indicator
-  // has to mean "check again now", or transient reachability would have no
-  // user-driven retry at all between backoff intervals.
+  // The banner's "Try now" went with the banner. A failing Station's menu
+  // leads with Retry, or transient reachability would have no user-driven
+  // retry at all between backoff intervals.
   const fixture = await seedUnreachable(page);
   await page.clock.install();
   await page.goto('/');
@@ -152,31 +152,38 @@ test('the indicator still offers a real retry, not only navigation', async ({
 
   // Freeze page timers once the failure shows, so the automatic retry ladder
   // (setTimeout backoff) can no longer probe on its own; let whatever the
-  // jump fired finish. A probe of the saved Station after the click can then
-  // only be the click's recheck. Opening the Station manager on the same
-  // click is intended, and it does not probe a saved Station on open.
+  // jump fired finish.
   await page.clock.pauseAt(Date.now() + 60_000);
-  let lastCount = -1;
-  await expect
-    .poll(
-      () => {
-        const count = fixture.handshakeRequests();
-        const settled = count === lastCount;
-        lastCount = count;
-        return settled;
-      },
-      { intervals: [500] },
-    )
-    .toBe(true);
+  const settle = async () => {
+    let lastCount = -1;
+    await expect
+      .poll(
+        () => {
+          const count = fixture.handshakeRequests();
+          const settled = count === lastCount;
+          lastCount = count;
+          return settled;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+  };
+  await settle();
+
+  // The chip opens the Station menu, not a dialog. Opening it on a failed
+  // Station also checks it again, so let that probe finish before Retry is
+  // judged: a probe after the next click can then only be Retry's.
+  await indicator.click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await settle();
 
   const requestsBeforeRetry = fixture.handshakeRequests();
-  await indicator.click();
+  await retry.click();
   await expect
     .poll(() => fixture.handshakeRequests())
     .toBeGreaterThan(requestsBeforeRetry);
-  // The same click still opens the Station manager once time runs again.
-  await page.clock.resume();
-  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 /**

@@ -492,14 +492,31 @@ test.describe('Connection Manager Modal', () => {
     ).toHaveCount(0, { timeout: 10_000 });
   });
 
-  test('the chip chooser opens the connection manager', async ({ page }) => {
+  test('Manage Station in the chip menu opens the Station page and its Details', async ({
+    page,
+  }) => {
+    await page.getByTestId('app-toolbar-connection').click();
+    await page.getByRole('menuitem', { name: 'Manage Station' }).click();
+    await expect(page).toHaveURL(/\/station(?:\/|$)/);
+    // The page's Details group: where the Station is reached, and its health.
+    const details = page.getByRole('region', { name: /^Details/ });
+    await expect(details).toBeVisible();
+    await expect(details.getByText('Address', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the Stations dialog still lists the saved Station once it is open', async ({
+    page,
+  }) => {
+    // The dialog is opened by the app event here: this test is about what the
+    // dialog shows, not about how a person gets to it.
     await openStationManager(page);
     await expect(page.getByRole('heading', { name: 'Stations' })).toBeVisible();
-    // The existing connection should appear in the modal list. A row's name
-    // renders in two nested elements (`.station-connect-row__name-line` and
-    // its child `.station-connect-row__name`, station#994), so `div`
-    // `hasText` matches both and is a strict-mode violation — the row's own
-    // details control is a stable, unique handle instead.
+    // A row's name renders in two nested elements
+    // (`.station-connect-row__name-line` and its child
+    // `.station-connect-row__name`, station#994), so `div` `hasText` matches
+    // both and is a strict-mode violation — the row's own details control is a
+    // stable, unique handle instead.
     await expect(
       page.getByRole('dialog').getByRole('button', {
         name: 'View details for Dev Server',

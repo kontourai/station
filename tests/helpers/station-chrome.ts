@@ -8,13 +8,21 @@ import type { Page } from '@playwright/test';
 export const STATION_CHIP_NAME = /Station menu$/;
 
 /**
+ * The chip's accessible name while the Station is connected: the name alone,
+ * then "Station menu". Every chip state ends in "Station menu", so a spec that
+ * asserts a recovery matches this, which a state word between the two breaks.
+ */
+export const STATION_CHIP_CONNECTED_NAME = /^[^,]+, Station menu$/;
+
+/**
  * Opens the Stations dialog (the saved Stations, the connect steps).
  *
  * The Station menu's Manage Station opens the Station page, and Details and
  * Forget moved there with it, so the dialog is no longer one click from the
  * chip. This dispatches the app event the connection banners use to open it.
- * It is a named seam, not a user journey: a spec whose subject is the Station
- * page drives that page instead.
+ * It is a seam for specs about what happens after the dialog opens, never a
+ * way to prove a person can open it: on a phone that is More actions →
+ * Connections, and a spec whose subject is the Station page drives that page.
  */
 export async function openStationsDialog(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -28,9 +36,10 @@ export async function openStationsDialog(page: Page): Promise<void> {
 
 /**
  * Opens the Station details dialog (the Station's notices), by the app event
- * the workspace's Review Station action uses. The chip's menu no longer
- * carries a Details entry; its address, version, build and health are on the
- * Station page.
+ * the Review Station actions use. It is a seam for specs about what happens
+ * after the dialog opens, never a way to prove a person can open it: that is
+ * the menu's "Review N Station notices", the Station page's Review Station, or
+ * the workspace's, each with a fixture that earns it.
  */
 export async function openStationDetailsDialog(page: Page): Promise<void> {
   await page.evaluate(() => {

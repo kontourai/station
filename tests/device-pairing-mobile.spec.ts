@@ -66,7 +66,10 @@ function isDeviceSessionCookie({ name }: { name: string }): boolean {
   return /^(?:__Host-)?station-device(?:-[a-f0-9]{16})?$/.test(name);
 }
 
-async function openConnections(page: Page): Promise<Locator> {
+async function openConnections(
+  page: Page,
+  via: 'overflow' | 'event' = 'event',
+): Promise<Locator> {
   // These contexts have a saved Station. Wait for its switcher to mount:
   // the setup reminder can render first, and All connections opens Models.
   const stationSwitcher = page
@@ -75,7 +78,18 @@ async function openConnections(page: Page): Promise<Locator> {
   await expect(stationSwitcher).toBeVisible({
     timeout: CONNECTION_ENTRY_TIMEOUT_MS,
   });
-  await openStationsDialog(page);
+  if (via === 'overflow') {
+    // The way a person opens it on a phone: the toolbar's More actions. A
+    // desktop has no such entry (the Station page and its saved list replace
+    // it), so its journeys open the dialog by the app event, which is a seam
+    // for what the dialog does once open.
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('button', { name: 'Connections', exact: true })
+      .click();
+  } else {
+    await openStationsDialog(page);
+  }
 
   const dialog = page.getByRole('dialog');
   await expect(
@@ -188,7 +202,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   const page = await context.newPage();
 
   await page.goto(baseURL);
-  const connections = await openConnections(page);
+  const connections = await openConnections(page, 'overflow');
   await expect(
     connections.getByRole('button', {
       name: 'Advanced connection options',

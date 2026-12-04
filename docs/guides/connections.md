@@ -459,13 +459,21 @@ Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or
 press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
 state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect** or **Awaiting approval**. The chip's name
-for assistive technology is the Station's name, then the state word, then
-**Station menu**.
+**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+(this device's credential was refused) or **Station changed** (the address now
+answers as a different Station). The chip says a state, never a verb: it opens
+the menu. A small **!** beside the dot means the Station has notices. The
+chip's name for assistive technology is the Station's name, then the state
+word, then **Station menu**.
 
 The menu's header names the Station in use, with its state, how it is reached
 and when it was last checked ("Connected · over Tailscale · checked just now").
-When the Station cannot be reached the menu leads with **Retry**. **Switch to**
+When the Station cannot be reached the menu leads with **Retry** (focus starts
+there) and, under it, **Copy diagnostics**, which copies the status, the
+reason and the check time. When the Station has notices, **Review N Station
+notices** opens the Station details dialog, where each notice and its
+recovery actions are; the Station page has a **Review Station** action for the
+same dialog. **Switch to**
 lists the other Stations this browser saved (**on this device · n**), most
 recently used first, each ending in one state word; focus starts on the
 previous one, so the shortcut and Enter flip back. With five or more saved
@@ -474,10 +482,13 @@ switches to the first match. Stations that do not match fold into one line,
 "n more don't match", with a link to the Station page. **Connect a device**
 opens the **Connect a phone or computer** step. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
-phone has Standard access** (its own level) in place of how it is reached, and
-there is no **Connect a device**. Holding the phone's chip shows the full name
-without opening the menu. Forgetting a Station, a Station's details and its
-notices live on the Station page, not in the menu.
+phone’s access: Standard** (its own level, as the Devices page words it) in
+place of how it is reached, or **Can't connect · This phone’s access:
+Standard** while it cannot connect, and there is no **Connect a device**. A
+phone offers **Connect a device** only once the Station has confirmed it is
+the operator, never while that answer is still on its way. Holding the phone's
+chip shows the full name without opening the menu. Forgetting a Station and
+a Station's details live on the Station page, not in the menu.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
@@ -499,7 +510,8 @@ not checked, nor, from an HTTPS page, a plain-HTTP address other than loopback,
 which the browser would block; those rows show the last failure this device
 saved, or **Not checked**. A Station that refused this device keeps its
 needs-pairing mark even when its handshake answers. The Station page's saved
-Stations use the same words and say why. Station checks the current Station
+Stations use the same words and say why; a row that needs access draws the same
+marker and offers **Request access** as its one action. Station checks the current Station
 every 10 seconds while it is healthy; while it is failing it retries sooner,
 backing off to every 10 seconds, except after a refused credential, which waits
 for a manual retry, a credential change or the network returning. It also
