@@ -912,9 +912,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
         releaseLayouts();
         const response = await layoutsReceived;
         expect(await response.finished()).toBeNull();
-        expect(await response.json()).toEqual([
-          { id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' },
-        ]);
+        expect(await response.json()).toEqual({
+          success: true,
+          data: [{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }],
+        });
         await page.evaluate(async () => {
           await new Promise<void>((resolve) =>
             requestAnimationFrame(() => resolve()),
