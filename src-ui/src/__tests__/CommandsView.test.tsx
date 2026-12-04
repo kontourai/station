@@ -6,24 +6,39 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Profiler } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { navigate, setActiveChat, setDockState, agentsMock, createChatSession } =
-  vi.hoisted(() => ({
-    createChatSession: vi.fn(() => 'new-session'),
-    navigate: vi.fn(),
-    setActiveChat: vi.fn(),
-    setDockState: vi.fn(),
-    agentsMock: {
-      list: [{ slug: 'station', name: 'Station' }] as {
-        slug: string;
-        name: string;
-      }[],
-    },
-  }));
+const {
+  navigate,
+  setActiveChat,
+  setDockState,
+  agentsMock,
+  createChatSession,
+  storedDefault,
+} = vi.hoisted(() => ({
+  createChatSession: vi.fn(() => 'new-session'),
+  navigate: vi.fn(),
+  setActiveChat: vi.fn(),
+  setDockState: vi.fn(),
+  agentsMock: {
+    list: [{ slug: 'station', name: 'Station' }] as {
+      slug: string;
+      name: string;
+    }[],
+  },
+  // What `useNewChatDefaultChoices` reads: the person's stored default Agent,
+  // and whether that Agent can start a chat.
+  storedDefault: {
+    current: undefined as { slug: string; name: string } | undefined,
+    canStart: false,
+  },
+}));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: [] }),
 }));
 vi.mock('../contexts/ModelsContext', () => ({ useModels: () => [] }));
+vi.mock('../components/NewChatDefaultChooser', () => ({
+  useNewChatDefaultChoices: () => storedDefault,
+}));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agentsMock.list,
 }));
@@ -90,6 +105,8 @@ describe('CommandsView', () => {
     setActiveChat.mockReset();
     createChatSession.mockClear();
     agentsMock.list = [{ slug: 'station', name: 'Station' }];
+    storedDefault.current = undefined;
+    storedDefault.canStart = false;
     for (const key of Object.keys(activeChatsStore.getSnapshot()))
       activeChatsStore.removeChat(key);
     activeChatsStore.initChat('session-1', {
@@ -221,6 +238,54 @@ describe('CommandsView', () => {
           engineDefault: true,
         },
       ] as never;
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Use in chat' })[0] as Element,
+      );
+
+      expect(createChatSession).toHaveBeenCalledWith('claude', 'Claude Code');
+    });
+
+    test('a stored default that can start a chat gets the new chat, even when it is not first in New chat order', () => {
+      agentsMock.list = [
+        {
+          slug: 'claude',
+          name: 'Claude Code',
+          engineId: 'claude',
+          engineDefault: true,
+        },
+        { slug: 'reviewer', name: 'Reviewer' },
+      ] as never;
+      storedDefault.current = { slug: 'reviewer', name: 'Reviewer' };
+      storedDefault.canStart = true;
+      render(
+        <ActiveChatsProvider>
+          <CommandsView />
+        </ActiveChatsProvider>,
+      );
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Use in chat' })[0] as Element,
+      );
+
+      expect(createChatSession).toHaveBeenCalledWith('reviewer', 'Reviewer');
+    });
+
+    test('a stored default that cannot start a chat falls back to the first runnable Agent', () => {
+      agentsMock.list = [
+        {
+          slug: 'claude',
+          name: 'Claude Code',
+          engineId: 'claude',
+          engineDefault: true,
+        },
+        { slug: 'reviewer', name: 'Reviewer', available: false },
+      ] as never;
+      storedDefault.current = { slug: 'reviewer', name: 'Reviewer' };
+      storedDefault.canStart = false;
       render(
         <ActiveChatsProvider>
           <CommandsView />

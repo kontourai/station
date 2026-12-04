@@ -2,6 +2,7 @@ import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { Button } from '../components/Button';
 import { newChatFallbackAgent } from '../components/modals/new-chat-modal-utils';
+import { useNewChatDefaultChoices } from '../components/NewChatDefaultChooser';
 import { PageRow } from '../components/PageRow';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
@@ -66,11 +67,15 @@ export function CommandsView() {
   );
 
   // The chat a command is used in: the open one, else a new one on the Agent
-  // New chat would start on (the first runnable Agent in its fixed order, never
-  // one that cannot run). One answer, read by each row's status, its Use in
-  // chat and whether that is enabled, so a row never says Available beside a
-  // dead button.
-  const fallbackAgent = newChatFallbackAgent(agents);
+  // new chats start on: the person's stored default when it can start a chat
+  // (the one Home and Customize name), else the first runnable Agent in New
+  // chat's fixed order, never one that cannot run. One answer, read by each
+  // row's status, its Use in chat and whether that is enabled, so a row never
+  // says Available beside a dead button.
+  const newChatDefault = useNewChatDefaultChoices();
+  const fallbackAgent =
+    (newChatDefault.canStart ? newChatDefault.current : undefined) ??
+    newChatFallbackAgent(agents);
   const hasChatTarget = activeSessionId !== null || fallbackAgent !== undefined;
 
   function stageInChat(command: string) {
