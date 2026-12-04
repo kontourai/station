@@ -340,9 +340,9 @@ One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
 inside the twelve-runner reserve; the reserve stays a planning bound. PR source
-computation is bounded separately at nine slots (five shard, three statics and
-one for the release-bot PR; see [testing](testing.md)). Every leg of a PR's
-plan takes one of the five shard slots, including the legs 5 to 16 of a plan
+computation is bounded separately at nine slots for ordinary PRs (five shard,
+three statics and one for the release-bot PR; see [testing](testing.md)). Every
+leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
 above 1,600 files (#5829), and any one run, merge-group candidates included,
 has at most four shard legs in flight (`max-parallel: 4`), so two candidates
 stay at eight shard jobs. Eleven merge-group jobs,

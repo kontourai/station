@@ -390,8 +390,8 @@ jobs:
       contents: read
     concurrency:
       # Five bounded PR shard groups retain every planned matrix leg. The
-      # group is (last PR digit mod 5 + shard - 1) mod 5, so one PR's shards
-      # never share a group and shard 1, which every plan has, spreads over
+      # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
+      # PR never share a group and shard 1, which every plan has, spreads over
       # all five. Measured 2026-11-12/14, three groups left PR shards waiting
       # a median 44 minutes for a group, the busiest occupied 93% of the time.
       #   last digit | shard 1 | shard 2 | shard 3 | shard 4
@@ -405,9 +405,14 @@ jobs:
       # A plan above 1,600 files runs 5 to 16 legs (#5829). The ring simply
       # continues: leg n takes slot (last digit mod 5 + n - 1) mod 5, so legs
       # 1-4 keep the table above and every leg to 16 stays inside these five
-      # slots. The queue holds an extra leg until its slot is free; it is never
-      # cancelled. PR source shard work therefore never exceeds five slots,
-      # however many legs a plan has. Each row below lists legs 1-16.
+      # slots. Legs 5 and up can share a group with an earlier leg of the same
+      # PR. `queue: max` holds an extra leg as pending until its slot is free,
+      # but GitHub bounds that queue: up to 100 jobs can be pending per
+      # concurrency group, and when the queue is full any additional job is
+      # cancelled. `cancel-in-progress: false` keeps the running job and
+      # `fail-fast: false` stops matrix siblings cancelling each other. PR
+      # source shard work therefore never exceeds five running slots, however
+      # many legs a plan has. Each row below lists legs 1-16.
       # The release-bot PR (same three-part identity as the build-ios.yml
       # heavy-lane guard) is re-pushed on every main push; its shard and
       # statics jobs share one slot of their own and never enter these five.

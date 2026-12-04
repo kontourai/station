@@ -2257,8 +2257,9 @@ describe('CI verification workflow contracts', () => {
     expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
     // #5829: every ordinary-PR leg 1-16 maps into the five shared slots, so
     // each of the five rows names all sixteen legs and the PR source bound
-    // stays five. The queue holds an extra leg; it never cancels one. One run
-    // keeps four legs in flight, the concurrency the integration reserve was
+    // stays five. `queue: max` holds an extra leg as pending; GitHub bounds
+    // that at 100 pending jobs per group and cancels any additional job when
+    // the queue is full. One run keeps four legs in flight, the concurrency the integration reserve was
     // measured against.
     const shardGroup = String(shard.concurrency?.group);
     for (let leg = 1; leg <= 16; leg++)

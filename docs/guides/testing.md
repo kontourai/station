@@ -1090,10 +1090,13 @@ jobs and five affected-test shard jobs run across all PRs. Statics use three
 buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
 7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
 last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
-PR's shards never share a bucket and every plan's first shard spreads across all
+PR's shards 1 to 4 never share a bucket and every plan's first shard spreads across all
 five; a larger plan's legs 5 to 16 continue the same ring through those five
-buckets, so PR source shard work stays within the five shared slots whatever
-the plan size, and a queued leg waits (`queue: max`, never cancelled). The
+buckets, so PR source shard work stays within five running shared slots whatever
+the plan size. A queued leg waits as pending (`queue: max`), but GitHub bounds
+that queue at 100 pending jobs per concurrency group and cancels any additional
+job once it is full; legs 5 and up can share a bucket with an earlier leg of
+the same PR. The
 release-bot PR (head
 `changeset-release/main` from this repository, opened by
 `station-automation[bot]`) is re-pushed whenever a main push changes what it
@@ -3560,9 +3563,11 @@ The `fast-checks` check is an aggregator (#2709); the required `Source
 verification policy` context reconciles it, and the ruleset lists required
 contexts. `fast-checks-plan`
 computes the affected-test selection once; `fast-checks-shard` runs it as one
-to four deterministic round-robin slices. `FAST_CHECKS_FILES_PER_SHARD` in
+to four deterministic round-robin slices, or up to sixteen for a plan above
+1,600 files (#5829, see below). `FAST_CHECKS_FILES_PER_SHARD` in
 `scripts/lib/fast-checks-shards.mjs` sets the threshold at 100 files:
-1–100 use one job, 101–200 two, 201–300 three, and 301+ four. It was 40
+1–100 use one job, 101–200 two, 201–300 three, and 301–1,600 four; above 1,600
+files the adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
@@ -3583,14 +3588,26 @@ to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
 Every shard of an ordinary PR still takes one of the five shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
-twenty-minute budget plus setup. Four waves fit the merge queue's 120-minute
-response window: setup measured 1.3 to 1.7 minutes per leg and the plan job
-at most 2.9 minutes across recent hosted runs, so sixteen legs take about
-2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and even five minutes of setup per
-wave stays at 103. The runner-enforced twenty-minute shard budget, not the
-70-minute job fence, bounds a wave; waiting for a hosted runner is the one
-term the arithmetic cannot bound. The 2,758-file plan takes two waves. Hosted runs must
-establish the actual savings. The matrix creates
+twenty-minute budget plus setup. Four waves are estimated to fit the merge
+queue's 120-minute response window; this is an estimate, not a measured
+result, and it assumes three things: setup of about 1.5 to 1.7 minutes per leg
+(measured 1.3 to 1.7 across recent hosted runs, plan job at most 2.9 minutes),
+hosted runners available promptly, and the twenty-minute budget timer, which
+starts inside the test runner, beginning after checkout, provisioning and
+install. On those assumptions sixteen legs reach receipt upload in about
+2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
+gives 103. The response also includes the downstream tail: the 10-minute
+`fast-checks` aggregate, then the 5-minute final regression and source policy
+jobs in parallel. Charging those fences gives about 105 minutes with measured
+setup and 118 with five minutes of setup, assuming the other prerequisites
+finish in time. Runner queueing is excluded from every figure, and the
+eight-minute actionlint producer, which runs alongside the planner, can become
+the longer prerequisite. The twenty-minute shard budget, not the 70-minute job
+fence, bounds the test run of a wave, but a shard job's setup can exceed five
+minutes under the existing install and Chromium step limits, and waiting for a
+hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
+takes two waves. Hosted runs must establish the actual timing and savings; an
+exact-head 16-leg hosted result is still outstanding. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
 Without that handshake, a new planner retains four shards for the old base

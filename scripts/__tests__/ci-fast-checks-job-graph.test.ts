@@ -1351,8 +1351,9 @@ describe('repository-wide PR source runner ceilings', () => {
   });
   // #5829: a plan above 1,600 files runs 5 to 16 legs. Every ordinary-PR leg
   // stays inside the five shared slots (PR source shard work is bounded at
-  // five, whatever the plan size); `queue: max` holds an extra leg until its
-  // slot frees and never cancels it.
+  // five running jobs, whatever the plan size); `queue: max` holds an extra leg
+  // as pending until its slot frees. GitHub bounds that queue at 100 pending
+  // jobs per concurrency group and cancels any additional job once it is full.
   test('every ordinary-PR leg 1-16, for every last digit, resolves to one of the five shared groups', () => {
     const job = jobs['fast-checks-shard'];
     // Independent restatement: ring position (last digit mod 5 + leg - 1) mod 5.
@@ -1399,7 +1400,7 @@ describe('repository-wide PR source runner ceilings', () => {
           `${digit}/${shard}`,
         ).toBe(`ci-pr-shards-${TODAY[digit % 5][shard - 1]}`);
   });
-  test('the shard job queues extra legs behind a shared slot and never cancels them, with four legs in flight per run', () => {
+  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with four legs in flight per run', () => {
     const job = jobs['fast-checks-shard'];
     expect(job.concurrency?.queue).toBe('max');
     expect(job.concurrency?.['cancel-in-progress']).toBe(false);
