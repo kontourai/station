@@ -719,10 +719,12 @@ describe('UsageTelemetryService', () => {
     const configDir = join((subject as any).options.homeDir, 'config');
     const snapshot = async () =>
       Promise.all(
-        (await readdir(configDir)).sort().map(async (name) => [
-          name,
-          await readFile(join(configDir, name), 'utf8').catch(() => null),
-        ]),
+        (await readdir(configDir))
+          .sort()
+          .map(async (name) => [
+            name,
+            await readFile(join(configDir, name), 'utf8').catch(() => null),
+          ]),
       );
     expect(dailyStarted).toBeGreaterThan(0);
     expect(dailySettled).toBe(dailyStarted);
