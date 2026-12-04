@@ -5206,7 +5206,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
 }
 
 .empty__description {
@@ -5574,7 +5573,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   cursor: pointer;
   padding: 4px;
   color: var(--text-muted);
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   line-height: 1;
 }
 
@@ -6094,7 +6093,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: none;
     border: none;
     color: var(--text-primary);
-    font-size: var(--text-3xl);
+    font-size: var(--st-icon-lg);
     padding: 4px;
     cursor: pointer;
     min-width: 44px;
@@ -6668,7 +6667,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   flex-shrink: 0;
 }
 
