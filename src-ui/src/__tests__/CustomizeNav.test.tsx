@@ -328,6 +328,12 @@ describe('the Customize list', () => {
     expect(count('Providers')).toBe('2');
     expect(count('Tools')).toBe('1');
     expect(count('Knowledge')).toBeNull();
+    // A list row's own count is a plain faint numeral, not a pill.
+    expect(
+      screen
+        .getByRole('link', { name: /^Agents/ })
+        .querySelector('.customize-item__count')?.className,
+    ).toBe('count-pill count-pill--quiet customize-item__count');
   });
 
   describe('the Providers count (review findings 1 and 4)', () => {
