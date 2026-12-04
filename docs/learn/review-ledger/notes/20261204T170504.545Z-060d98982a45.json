@@ -1,0 +1,11 @@
+{
+  "revision": "5e8af3df3a7f9d48ecb007e6a7060a9b0191187b",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the page against this change: ProfilePage now words a failed usage rebuild with the send sentence and keeps the read sentence for the usage read. The page documents usage and telemetry sources and authority, and quotes none of this error copy.","inputs":["docs/guides/monitoring.md","src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the page against this change: a failed starter launch, Task start and Task mark-done now show the send wording on a 403. The page describes launch ledger and continuation behavior and quotes none of this error copy.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the page against this change: it describes a provider-only plugin example and says nothing about the Profile page or its failure copy, so no claim changed.","inputs":["examples/shared-providers/README.md","src-ui/src/pages/ProfilePage.tsx"]}
+  ]
+}
