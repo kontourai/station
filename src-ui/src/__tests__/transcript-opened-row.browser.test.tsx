@@ -918,6 +918,45 @@ test('(desktop) with a row held, Scroll to bottom reaches the end', async () => 
   }
 });
 
+test('(desktop) opening a row keeps its header in place when a scrollbar appears', async () => {
+  const { browser, page, errors } = await tailFixture(DESKTOP, {
+    turns: 1,
+    dockHeight: 500,
+  });
+  try {
+    await page.addStyleTag({
+      content: '.chat-messages::-webkit-scrollbar { width: 16px; }',
+    });
+    const row = lastToolRow(page);
+    await row.waitFor();
+    await frames(page);
+    const dimensions = () =>
+      page.getByRole('log', { name: 'Conversation transcript' }).evaluate(
+        (element) => ({
+          clientWidth: element.clientWidth,
+          offsetWidth: (element as HTMLElement).offsetWidth,
+          overflowing: element.scrollHeight > element.clientHeight,
+        }),
+      );
+    const before = await dimensions();
+    expect(before.overflowing).toBe(false);
+    const top = await rowTop(page);
+    await row.click();
+    await expect.poll(() => row.getAttribute('aria-expanded')).toBe('true');
+    await frames(page);
+    const after = await dimensions();
+    expect(after.overflowing).toBe(true);
+    expect(after.offsetWidth).toBe(before.offsetWidth);
+    expect(after.clientWidth).toBeLessThan(before.clientWidth);
+    expect(Math.abs((await rowTop(page)) - top)).toBeLessThanOrEqual(
+      READ_ROW_DRIFT_PX,
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('(desktop) a row opened in a transcript that still fits shows no Scroll to bottom', async () => {
   const { browser, page, errors } = await tailFixture(DESKTOP, 1);
   try {
