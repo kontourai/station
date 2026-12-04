@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -544,146 +545,110 @@ describe('naming a paired device (#5774)', () => {
     expect(code(phone.device.id, 'Tablet')).toBe('renamed');
   });
 
-  test('a browser a sign-in link once named "Station local UI" reads as a browser, numbered as before, and the file agrees', () => {
+  test('refuses every spelling of the label a sign-in link used to generate, at rename and at pairing', () => {
     const { service, homeDir } = harness();
-    const exchangeAs = (name: string, local: boolean) => {
+    const phone = pair(service, 'Phone').result;
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+
+    for (const reserved of [
+      'Station local UI',
+      'Station local UI (2)',
+      'Station local UI (12)',
+      '  Station local UI  ',
+    ]) {
+      expect(() =>
+        service.renameDevice(phone.device.id, reserved, OPERATOR_APPROVAL),
+      ).toThrow(expect.objectContaining({ code: 'device_name_reserved' }));
       const offer = service.createOffer({
         endpoint: 'https://station.example.test',
       });
-      const clientInstanceId = crypto.randomUUID();
-      const request = service.requestPairing({
-        requesterPosition: 'unproven',
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        deviceName: name,
-        clientInstanceId,
-        source: 'same-origin',
-      });
-      service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-      return service.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId,
-        ...(local
-          ? {
-              locality: 'home-possession' as const,
-              mintKind: 'ui-bootstrap' as const,
-            }
-          : {}),
-      });
-    };
-    const registryPath = join(homeDir, 'security', 'paired-devices.json');
-    const first = exchangeAs('Station local UI', true).device.id;
-    const second = exchangeAs('Station local UI (2)', false).device.id;
-    // The hand-picked name of a person stays exactly as they wrote it.
-    const mine = pair(service, 'Station local UI notes').result.device.id;
-    // These two were issued by a build that had no settled names.
-    asIssuedByEarlierBuild(homeDir);
-
-    const reopened = new DevicePairingService({
-      homeDir,
-      environmentId: ENVIRONMENT_ID,
-      now: () => 1_000,
-    });
-    const names = new Map(
-      reopened.listDevices().map((device) => [device.id, device.name]),
-    );
-    expect(names.get(first)).toBe("Browser on the Station's computer");
-    expect(names.get(second)).toBe('Browser (2)');
-    expect(names.get(mine)).toBe('Station local UI notes');
-    expect(
-      JSON.parse(readFileSync(registryPath, 'utf8')).devices.map(
-        (device: { name: string }) => device.name,
-      ),
-    ).toEqual([
-      "Browser on the Station's computer",
-      'Browser (2)',
+      expect(() =>
+        service.requestPairing({
+          requesterPosition: 'off-box',
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: reserved,
+        }),
+      ).toThrow(expect.objectContaining({ code: 'device_name_reserved' }));
+    }
+    // Nothing was stored by the refusals.
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    // Only the exact spellings are reserved: a name that merely starts with it
+    // is a name a person may choose.
+    for (const allowed of [
       'Station local UI notes',
-    ]);
+      'Station local UI (2) copy',
+      'Station local UI (x)',
+      'station local ui',
+    ])
+      expect(
+        service.renameDevice(phone.device.id, allowed, OPERATOR_APPROVAL).name,
+      ).toBe(allowed);
   });
 });
 
-describe('migrating the generated "Station local UI" name only once (#5774)', () => {
-  const sameOriginBrowser = (service: DevicePairingService, name: string) => {
-    const offer = service.createOffer({
-      endpoint: 'https://station.example.test',
-    });
-    const clientInstanceId = crypto.randomUUID();
-    const request = service.requestPairing({
-      requesterPosition: 'unproven',
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      deviceName: name,
-      clientInstanceId,
-      source: 'same-origin',
-    });
-    service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-    return service.exchange({
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      requestId: request.requestId,
-      clientInstanceId,
-    }).device;
-  };
-  const reopen = (homeDir: string) =>
-    new DevicePairingService({
-      homeDir,
-      environmentId: ENVIRONMENT_ID,
-      now: () => 1_000,
-    });
-
-  test('a record someone named by hand keeps the name even when it spells the generated label', () => {
+describe('the label a sign-in link used to generate is shown, never stored over (#5774)', () => {
+  test('a stored generated label reads as a browser, numbered as before, and the stored name is the same bytes after every restart', () => {
     const { service, homeDir } = harness();
-    const browser = sameOriginBrowser(service, 'Windows · Chrome');
-    service.renameDevice(browser.id, 'Station local UI', OPERATOR_APPROVAL);
+    const host = sameOriginBrowser(service, 'Windows · Chrome', true);
+    const numbered = sameOriginBrowser(service, 'Windows · Edge');
+    const byHand = pair(service, 'Station local UI notes').result.device;
+    // What a build before browser names left in the registry.
+    storeNameAsEarlierBuildDid(homeDir, host.id, 'Station local UI');
+    storeNameAsEarlierBuildDid(homeDir, numbered.id, 'Station local UI (2)');
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+    vi.mocked(renameSync).mockClear();
 
+    for (let start = 0; start < 2; start += 1) {
+      const reopened = reopen(homeDir);
+      const names = new Map(
+        reopened.listDevices().map((device) => [device.id, device.name]),
+      );
+      expect(names.get(host.id)).toBe("Browser on the Station's computer");
+      expect(names.get(numbered.id)).toBe('Browser (2)');
+      expect(names.get(byHand.id)).toBe('Station local UI notes');
+      // Every place that prints a device's name prints the same one.
+      expect(
+        reopened.listKnownPrincipals().map((principal) => principal.display),
+      ).toEqual([
+        "Browser on the Station's computer",
+        'Browser (2)',
+        'Station local UI notes',
+      ]);
+      // The record on disk is what the earlier build wrote, to the byte, and
+      // starting did not even write it again.
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(
+        registryBefore,
+      );
+      expect(
+        vi
+          .mocked(renameSync)
+          .mock.calls.filter(([, to]) => String(to).endsWith(REGISTRY_FILE)),
+      ).toEqual([]);
+    }
+  });
+
+  test('a device shown as a browser can still be renamed, and a new device never repeats a name on the list', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
     const reopened = reopen(homeDir);
+    expect(reopened.listDevices()[0]?.name).toBe('Browser');
 
-    expect(reopened.listDevices().map((device) => device.name)).toEqual([
-      'Station local UI',
-    ]);
-    // And it stays so across every later start, not only the first.
+    // The list says Browser, so a new browser of that name is numbered past it.
+    const added = pair(reopened, 'Browser').result.device;
+    expect(added.name).toBe('Browser (2)');
+    expect(() =>
+      reopened.renameDevice(added.id, 'Browser', OPERATOR_APPROVAL),
+    ).toThrow(expect.objectContaining({ code: 'device_name_taken' }));
+
+    // And renaming it to the words it is shown as stores those words.
     expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Station local UI']);
-  });
-
-  test('a migrated name is taken through the allocator, so it never repeats a name the Station already shows', () => {
-    const { service, homeDir } = harness();
-    pair(service, 'Browser');
-    const legacy = sameOriginBrowser(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
-
-    const names = reopen(homeDir)
-      .listDevices()
-      .map((device) => device.name);
-
-    expect(names).toEqual(['Browser', 'Browser (2)']);
-    expect(new Set(names).size).toBe(names.length);
+      reopened.renameDevice(legacy.id, 'Browser', OPERATOR_APPROVAL).name,
+    ).toBe('Browser');
     expect(
-      reopen(homeDir)
-        .listDevices()
-        .find((device) => device.id === legacy.id)?.name,
-    ).toBe('Browser (2)');
-  });
-
-  test('a migrated record is marked settled: a rename to the same words afterwards is left alone', () => {
-    const { service, homeDir } = harness();
-    const legacy = sameOriginBrowser(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
-    const migrated = reopen(homeDir);
-    expect(migrated.listDevices()[0]?.name).toBe('Browser');
-
-    migrated.renameDevice(legacy.id, 'Station local UI', OPERATOR_APPROVAL);
-
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Station local UI']);
+      JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8')).devices[0].name,
+    ).toBe('Browser');
   });
 
   test('a device that asked for a name with a control or invisible character is refused, like a rename', () => {
@@ -760,15 +725,70 @@ function harness(
   return { service, homeDir, advance: (ms: number) => (current += ms) };
 }
 
-/**
- * The registry as a build with no settled names left it: the devices are
- * there, and nothing says any name is final. (The settled names live beside the
- * registry, so removing that file is what an earlier build's home looks like.)
- */
-function asIssuedByEarlierBuild(homeDir: string) {
-  rmSync(join(homeDir, 'security', 'paired-device-names.json'), {
-    force: true,
+const REGISTRY_FILE = 'paired-devices.json';
+const registryPathOf = (homeDir: string) =>
+  join(homeDir, 'security', REGISTRY_FILE);
+
+function reopen(homeDir: string) {
+  return new DevicePairingService({
+    homeDir,
+    environmentId: ENVIRONMENT_ID,
+    now: () => 1_000,
   });
+}
+
+/**
+ * A browser the Station's sign-in link paired (a same-origin record, with no
+ * requester), optionally minted by this computer's own link.
+ */
+function sameOriginBrowser(
+  service: DevicePairingService,
+  name: string,
+  hostIssued = false,
+) {
+  const offer = service.createOffer({
+    endpoint: 'https://station.example.test',
+  });
+  const clientInstanceId = crypto.randomUUID();
+  const request = service.requestPairing({
+    requesterPosition: 'unproven',
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    deviceName: name,
+    clientInstanceId,
+    source: 'same-origin',
+  });
+  service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
+  return service.exchange({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    requestId: request.requestId,
+    clientInstanceId,
+    ...(hostIssued
+      ? {
+          locality: 'home-possession' as const,
+          mintKind: 'ui-bootstrap' as const,
+        }
+      : {}),
+  }).device;
+}
+
+/**
+ * The registry as a build before browser names left it: the file this
+ * service wrote, with the name its sign-in link generated for one record.
+ * (The current service refuses to store that name, so the file is the only
+ * way to have one.)
+ */
+function storeNameAsEarlierBuildDid(
+  homeDir: string,
+  deviceId: string,
+  name: string,
+) {
+  const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
+  registry.devices.find(
+    (device: { id: string }) => device.id === deviceId,
+  ).name = name;
+  writeFileSync(registryPathOf(homeDir), `${JSON.stringify(registry)}\n`);
 }
 
 function pair(
@@ -3680,11 +3700,11 @@ describe('confirmRequest approval guard (station#1490)', () => {
   });
 });
 
-describe('names that are final survive a rollback and are never taken back (#5774)', () => {
+describe('a stored device name is never rewritten, so a rollback and a return lose nothing (#5774)', () => {
   const READER = resolve(__dirname, 'previous-release-registry-reader.cjs');
-  const registryPathOf = (homeDir: string) =>
-    join(homeDir, 'security', 'paired-devices.json');
-  /** The release before settled names, in its own process, on this home. */
+  const namesSidecarOf = (homeDir: string) =>
+    join(homeDir, 'security', 'paired-device-names.json');
+  /** The release before browser names, in its own process, on this home. */
   const previousReleaseReads = (homeDir: string) => {
     try {
       return JSON.parse(
@@ -3701,35 +3721,8 @@ describe('names that are final survive a rollback and are never taken back (#577
       };
     }
   };
-  const sameOriginAs = (service: DevicePairingService, name: string) => {
-    const offer = service.createOffer({
-      endpoint: 'https://station.example.test',
-    });
-    const clientInstanceId = crypto.randomUUID();
-    const request = service.requestPairing({
-      requesterPosition: 'unproven',
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      deviceName: name,
-      clientInstanceId,
-      source: 'same-origin',
-    });
-    service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-    return service.exchange({
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      requestId: request.requestId,
-      clientInstanceId,
-    }).device;
-  };
-  const reopen = (homeDir: string) =>
-    new DevicePairingService({
-      homeDir,
-      environmentId: ENVIRONMENT_ID,
-      now: () => 1_000,
-    });
 
-  test('the release before settled names reads the registry after a rename', () => {
+  test('the previous release reads the registry after a rename', () => {
     const { service, homeDir } = harness();
     const phone = pair(service, 'Casey phone').result.device;
     service.renameDevice(phone.id, 'Kitchen tablet', OPERATOR_APPROVAL);
@@ -3740,38 +3733,23 @@ describe('names that are final survive a rollback and are never taken back (#577
     });
   });
 
-  test('the release before settled names reads the registry after the startup migration of a generated name', () => {
+  test('the previous release reads the registry of a home with a generated label, with that label as it was', () => {
     const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
 
-    const migrated = reopen(homeDir);
-
-    expect(migrated.listDevices()[0]?.name).toBe('Browser');
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
     expect(previousReleaseReads(homeDir)).toEqual({
       ok: true,
-      devices: [{ id: legacy.id, name: 'Browser' }],
+      devices: [{ id: legacy.id, name: 'Station local UI' }],
     });
   });
 
-  test('a rename survives the rollback and the return: the name is still final afterwards', () => {
-    const { service, homeDir } = harness();
-    const browser = sameOriginAs(service, 'Windows · Chrome');
-    service.renameDevice(browser.id, 'Station local UI', OPERATOR_APPROVAL);
-    expect(previousReleaseReads(homeDir).ok).toBe(true);
-
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Station local UI']);
-  });
-
-  test('the reader is the one that refuses a registry carrying the key (the fixture bites)', () => {
+  test('the reader is the one that refuses a record carrying a key it does not know (the fixture bites)', () => {
     const { service, homeDir } = harness();
     pair(service, 'Casey phone');
     const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
-    registry.devices[0].nameSettled = true;
+    registry.devices[0].aKeyOnlyALaterReleaseWrites = true;
     writeFileSync(registryPathOf(homeDir), JSON.stringify(registry));
 
     expect(previousReleaseReads(homeDir)).toEqual({
@@ -3780,249 +3758,108 @@ describe('names that are final survive a rollback and are never taken back (#577
     });
   });
 
-  test('a registry an earlier revision of this change wrote with the key is read as settled and rewritten without it', () => {
+  test('a rollback and a return never change a stored name, including one the earlier release added', () => {
     const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    pair(service, 'Kitchen tablet');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+    // The rollback: the earlier release starts on this home and issues a
+    // browser of its own, named by its sign-in link as it always did.
+    expect(previousReleaseReads(homeDir).ok).toBe(true);
     const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
-    registry.devices[0].nameSettled = true;
-    writeFileSync(registryPathOf(homeDir), JSON.stringify(registry));
-    asIssuedByEarlierBuild(homeDir);
-
-    const reopened = reopen(homeDir);
-
-    expect(reopened.listDevices()[0]?.name).toBe('Station local UI');
-    expect(previousReleaseReads(homeDir)).toEqual({
-      ok: true,
-      devices: [{ id: legacy.id, name: 'Station local UI' }],
+    registry.devices.push({
+      ...registry.devices[0],
+      id: crypto.randomUUID(),
+      name: 'Station local UI (2)',
+      credentialHash: createHash('sha256')
+        .update('another')
+        .digest('base64url'),
     });
-  });
+    writeFileSync(registryPathOf(homeDir), `${JSON.stringify(registry)}\n`);
+    const written = readFileSync(registryPathOf(homeDir), 'utf8');
 
-  test('a device paired with a name that spells the generated label is not renamed on the next start', () => {
-    const { service, homeDir } = harness();
-    const chosen = sameOriginAs(service, 'Station local UI');
-    const numbered = sameOriginAs(service, 'Station local UI (3)');
-
-    const names = new Map(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => [device.id, device.name]),
-    );
-
-    expect(names.get(chosen.id)).toBe('Station local UI');
-    expect(names.get(numbered.id)).toBe('Station local UI (3)');
-    // And not on any later start either.
+    // The return, and every start after it.
+    for (let start = 0; start < 2; start += 1) {
+      const returned = reopen(homeDir);
+      expect(returned.listDevices().map((device) => device.name)).toEqual([
+        'Browser',
+        'Kitchen tablet',
+        'Browser (2)',
+      ]);
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(written);
+    }
     expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Station local UI', 'Station local UI (3)']);
+      JSON.parse(written).devices.map(
+        (device: { name: string }) => device.name,
+      ),
+    ).toEqual(['Station local UI', 'Kitchen tablet', 'Station local UI (2)']);
+    // And the earlier release still reads it.
+    expect(previousReleaseReads(homeDir).ok).toBe(true);
   });
 
-  test('a record an earlier build issued with that label is still migrated once', () => {
+  test('a rename that fails to write leaves the list, the file and the next start on the name the device had', () => {
     const { service, homeDir } = harness();
-    const issuedEarlier = sameOriginAs(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
-
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .find((device) => device.id === issuedEarlier.id)?.name,
-    ).toBe('Browser');
-  });
-
-  test('an unreadable settled-names file settles every name rather than risk taking one back', () => {
-    const { service, homeDir } = harness();
-    sameOriginAs(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
-    writeFileSync(
-      join(homeDir, 'security', 'paired-device-names.json'),
-      '{ not json',
-    );
-
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Station local UI']);
-  });
-
-  const namesPathOf = (homeDir: string) =>
-    join(homeDir, 'security', 'paired-device-names.json');
-  const readNames = (homeDir: string) =>
-    JSON.parse(readFileSync(namesPathOf(homeDir), 'utf8')) as {
-      schemaVersion: number;
-      settled: Record<string, string>;
-    };
-  /** What a build that never writes the names file leaves: no entry for a record it added. */
-  const asAddedByEarlierBuild = (homeDir: string, deviceId: string) => {
-    const names = readNames(homeDir);
-    delete names.settled[deviceId];
-    writeFileSync(namesPathOf(homeDir), `${JSON.stringify(names)}\n`);
-  };
-
-  test('the settled-names file records the exact name each device settled on', () => {
-    const { service, homeDir } = harness();
-    const phone = pair(service, 'Casey phone').result.device;
-    const tablet = pair(service, 'Kitchen tablet').result.device;
-    service.renameDevice(tablet.id, 'Hall tablet', OPERATOR_APPROVAL);
-
-    expect(readNames(homeDir)).toEqual({
-      schemaVersion: 2,
-      settled: { [phone.id]: 'Casey phone', [tablet.id]: 'Hall tablet' },
-    });
-  });
-
-  test('a migration that stops at the registry write finishes on the next start, and the earlier release still reads the registry', () => {
-    const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
+    const phone = pair(service, 'Synthetic prior name').result.device;
     const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
     vi.mocked(renameSync).mockImplementation((from, to) => {
-      if (String(to).endsWith('paired-devices.json'))
+      if (String(to).endsWith(REGISTRY_FILE))
         throw Object.assign(new Error('i/o error'), { code: 'EIO' });
       return actualRename(from, to);
     });
 
-    expect(() => reopen(homeDir)).toThrow('i/o error');
+    expect(() =>
+      service.renameDevice(phone.id, 'Kitchen tablet', OPERATOR_APPROVAL),
+    ).toThrow('i/o error');
 
-    // Neither file moved: the registry still holds the label, and nothing
-    // vouches for it yet.
-    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
-    expect(existsSync(namesPathOf(homeDir))).toBe(false);
     vi.mocked(renameSync).mockImplementation(actualRename);
-
+    expect(service.listDevices()[0]?.name).toBe('Synthetic prior name');
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Synthetic prior name');
+    // There is no second file for the failure to split the two across.
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
     expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Browser']);
-    expect(readNames(homeDir).settled).toEqual({ [legacy.id]: 'Browser' });
-    expect(previousReleaseReads(homeDir)).toEqual({
-      ok: true,
-      devices: [{ id: legacy.id, name: 'Browser' }],
-    });
-    // And nothing moves again afterwards.
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Browser']);
+      readdirSync(join(homeDir, 'security')).filter((entry) =>
+        entry.endsWith('.tmp'),
+      ),
+    ).toEqual([]);
   });
 
-  test('a migration whose registry write landed but whose names file did not leaves the migrated name and finishes the file', () => {
+  test('a first start on a home last written by an earlier release loses nothing, and writes nothing', () => {
     const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
-    asIssuedByEarlierBuild(homeDir);
-    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
-    // The process stopped between the two writes: the registry is migrated and
-    // the names file was never written.
-    asIssuedByEarlierBuild(homeDir);
+    const explicit = sameOriginBrowser(service, 'Windows · Chrome');
+    // That release stored the name exactly as asked, whatever the person typed,
+    // and kept no other file.
+    storeNameAsEarlierBuildDid(homeDir, explicit.id, 'Station local UI');
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
+    vi.mocked(renameSync).mockClear();
 
-    const restarted = reopen(homeDir);
+    const upgraded = reopen(homeDir);
 
-    expect(restarted.listDevices()[0]?.name).toBe('Browser');
-    expect(readNames(homeDir).settled).toEqual({ [legacy.id]: 'Browser' });
+    // Shown as a browser; stored as the person had it, so no name is gone.
+    expect(upgraded.listDevices()[0]?.name).toBe('Browser');
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
+    expect(vi.mocked(renameSync)).not.toHaveBeenCalled();
   });
 
-  test('a device an earlier release added after a rollback keeps an explicit name that spells the generated label', () => {
+  test('a names file an earlier build of this change left behind is ignored and left where it is', () => {
     const { service, homeDir } = harness();
-    const before = pair(service, 'Kitchen tablet').result.device;
-    const explicit = sameOriginAs(service, 'Station local UI');
-    // The earlier release wrote the registry record and left the names file as
-    // it found it.
-    asAddedByEarlierBuild(homeDir, explicit.id);
-    const namesBefore = readFileSync(namesPathOf(homeDir), 'utf8');
-    expect(JSON.parse(namesBefore).settled[explicit.id]).toBeUndefined();
-
-    const names = new Map(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => [device.id, device.name]),
-    );
-
-    expect(names.get(explicit.id)).toBe('Station local UI');
-    expect(names.get(before.id)).toBe('Kitchen tablet');
-    // The file now vouches for it, so no later start takes it back either.
-    expect(readNames(homeDir).settled[explicit.id]).toBe('Station local UI');
-    expect(
-      reopen(homeDir)
-        .listDevices()
-        .map((device) => device.name),
-    ).toEqual(['Kitchen tablet', 'Station local UI']);
-  });
-
-  test('a record whose settled name differs from the label it carries is migrated', () => {
-    const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
-    const names = readNames(homeDir);
-    names.settled[legacy.id] = 'Browser';
-    writeFileSync(namesPathOf(homeDir), `${JSON.stringify(names)}\n`);
-
-    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Browser');
-  });
-
-  test('a first-version names file (ids only) settles each record on the name it holds', () => {
-    const { service, homeDir } = harness();
-    const legacy = sameOriginAs(service, 'Station local UI');
-    writeFileSync(
-      namesPathOf(homeDir),
-      `${JSON.stringify({ schemaVersion: 1, settled: [legacy.id] })}\n`,
-    );
-
-    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Station local UI');
-    expect(readNames(homeDir)).toEqual({
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+    const leftover = `${JSON.stringify({
       schemaVersion: 2,
-      settled: { [legacy.id]: 'Station local UI' },
-    });
+      settled: { [legacy.id]: 'Something else entirely' },
+    })}\n`;
+    writeFileSync(namesSidecarOf(homeDir), leftover);
+
+    const reopened = reopen(homeDir);
+    expect(reopened.listDevices()[0]?.name).toBe('Browser');
+    pair(reopened, 'Phone');
+
+    expect(readFileSync(namesSidecarOf(homeDir), 'utf8')).toBe(leftover);
+    expect(
+      JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8')).devices[0].name,
+    ).toBe('Station local UI');
   });
-});
-
-describe('the paired-device names file is private to the current user on Windows (#5774)', () => {
-  const win = process.platform === 'win32' ? test : test.skip;
-  const aclOf = (file: string) =>
-    execFileSyncBounded('icacls', [file], {
-      encoding: 'utf8',
-      windowsHide: true,
-    });
-
-  win(
-    'a names file written by the service carries only the current user in a protected ACL',
-    () => {
-      const { service, homeDir } = harness();
-      pair(service, 'Casey phone');
-      const acl = aclOf(join(homeDir, 'security', 'paired-device-names.json'));
-
-      expect(acl).not.toMatch(/Authenticated Users|BUILTIN\\Users|Everyone/u);
-      // `(I)` marks an inherited entry: none remains.
-      expect(acl).not.toMatch(/\(I\)/u);
-      expect(acl).toContain(process.env.USERNAME ?? '');
-    },
-  );
-
-  win(
-    'a names file with a broader ACL is replaced by a private one that still vouches for every name',
-    () => {
-      const { service, homeDir } = harness();
-      const phone = pair(service, 'Station local UI').result.device;
-      const file = join(homeDir, 'security', 'paired-device-names.json');
-      execFileSyncBounded('icacls', [file, '/grant', '*S-1-1-0:(R)'], {
-        encoding: 'utf8',
-        windowsHide: true,
-      });
-      expect(aclOf(file)).toMatch(/Everyone/u);
-
-      const restarted = new DevicePairingService({
-        homeDir,
-        environmentId: ENVIRONMENT_ID,
-      });
-
-      expect(aclOf(file)).not.toMatch(/Everyone/u);
-      expect(restarted.listDevices().map((device) => device.name)).toEqual([
-        'Station local UI',
-      ]);
-      expect(JSON.parse(readFileSync(file, 'utf8')).settled).toEqual({
-        [phone.id]: 'Station local UI',
-      });
-    },
-  );
 });

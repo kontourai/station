@@ -523,6 +523,22 @@ describe('Devices with access', () => {
       expect(field.closest('form')?.contains(alert)).toBe(true);
     });
 
+    it('says a reserved name is reserved, under the field, with what was typed kept', async () => {
+      state.fetch.mockResolvedValueOnce(
+        refused(400, { error: 'device_name_reserved' }),
+      );
+      renderDevices();
+      startRename('Windows · Chrome', 'Station local UI');
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe('That name is reserved. Choose another.');
+      const field = screen.getByLabelText(
+        'New name for Windows · Chrome',
+      ) as HTMLInputElement;
+      expect(field.value).toBe('Station local UI');
+      expect(field.closest('form')?.contains(alert)).toBe(true);
+    });
+
     it('says what a valid name needs when the Station refuses the text', async () => {
       state.fetch.mockResolvedValueOnce(
         refused(400, { error: 'invalid_request' }),

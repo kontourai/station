@@ -8490,7 +8490,7 @@ exact method/path pairs:
 
 - `GET /api/pairing/devices`
 - `POST /api/pairing/devices/:deviceId/scope` with `{ scope: string[], expectedScope?: string, resetFullAccess?: boolean }`
-- `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
+- `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. The spellings `Station local UI` and `Station local UI (n)`, which an earlier sign-in link generated for every browser, are reserved: they are refused with 400 `device_name_reserved` here and when a device asks to pair under one. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
@@ -8539,8 +8539,19 @@ by the route's own rules. The operator and an operator passkey session may name
 any live device. A device holding `access:devices`, a host-issued browser or an
 owner device may name an ordinary device only, and never its own record, a
 delegation, a host-issued browser or the desktop's local grant. The name is the
-caller's to choose, so a taken or malformed one is refused on its own. A Station
-that predates the field omits it: read that as `false`.
+caller's to choose, so a taken, reserved or malformed one is refused on its own.
+A Station that predates the field omits it: read that as `false`.
+
+A device already stored under the old generated label is listed, and named in
+every approval and audience that prints a device name, as `Browser` (or
+`Browser (n)`, keeping its number), or as `Browser on the Station's computer`
+when this computer's own sign-in link minted it. That is a label only: the
+Station never rewrites a stored device name when it starts, so the registry
+keeps the stored name byte for byte and an earlier release reads it as it
+always did. A person who chose exactly that spelling on an earlier release sees
+it listed as `Browser` and can rename the device. The pre-release file
+`paired-device-names.json` is not read; one left in the security directory is
+ignored.
 
 ## Personal access tokens
 

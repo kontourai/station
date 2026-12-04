@@ -2769,6 +2769,23 @@ describe('device rename (#5774)', () => {
     expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
   });
 
+  test('the label a sign-in link used to generate is reserved: a clear 400, and nothing stored', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+
+    for (const reserved of ['Station local UI', 'Station local UI (3)']) {
+      const response = await rename(
+        harness,
+        paired.device.id,
+        { name: reserved },
+        MASTER_CREDENTIAL,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'device_name_reserved' });
+    }
+    expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
+  });
+
   test('a malformed name, a revoked device and an unknown device are refused', async () => {
     const harness = createHarness();
     const paired = await pairDevice(harness, 'Phone');
