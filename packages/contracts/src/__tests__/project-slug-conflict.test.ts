@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   describeProjectSlugConflict,
   findProjectSlugConflict,
-} from '../project';
+} from '../project.js';
 
 describe('the taken-name refusal both halves share', () => {
   const conflict = findProjectSlugConflict('audit-alpha', [
