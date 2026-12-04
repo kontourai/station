@@ -21,6 +21,7 @@ import {
   connectionNeedsAccessRequest,
   injectedConnectionDotStatus,
   injectedConnectionStateLabel,
+  savedStationStateWord,
 } from '../connection-manager-modal-utils';
 import { requestExpiryLabel } from '../DevicePairingPanel';
 import { usePendingPairingApproval } from '../usePendingPairingApproval';
@@ -256,7 +257,23 @@ function ConnectionRow({
   const dotStatus = isPendingApproval
     ? 'connecting'
     : (injectedConnectionDotStatus(connection) ?? getStatus(connection));
-  const meta = connectionCardMeta(connection, isPendingApproval);
+  const onPage = presentation === 'page';
+  const isCurrent = connection.id === activeConnectionId;
+  // On the page a row says one state word (the header menu's words), where
+  // the dialog keeps its longer chip and the sentence under the name.
+  const pageStateWord = savedStationStateWord(connection, dotStatus);
+  // A row still checking has no state word and no Switch yet: it says so, in
+  // muted text, rather than offering a button that cannot work.
+  const checking =
+    onPage &&
+    !isPendingApproval &&
+    !isLocalServerDown &&
+    dotStatus === 'connecting' &&
+    !connectionNeedsAccessRequest(connection);
+  const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  // The page drops the failure sentence the state word already says; a line
+  // that carries an action (Request access, Pair again) stays with its button.
+  const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
   const pendingApproval = usePendingPairingApproval(connection.url);
 
   return (
@@ -285,20 +302,25 @@ function ConnectionRow({
       <div className="station-connect-row__body">
         <div className="station-connect-row__name-line">
           <div className="station-connect-row__name">{display}</div>
-          {!isLocalServerDown && (
+          {!isLocalServerDown && !(checking && !isCurrent) && (
             <span className="station-connect-chip">
-              {connection.id === activeConnectionId ? 'Current · ' : ''}
-              {dotStatus === 'idle'
-                ? 'Not checked'
-                : dotStatus === 'connected'
-                  ? connection.id === activeConnectionId
-                    ? 'Connected'
-                    : 'Reachable'
-                  : dotStatus === 'error'
-                    ? "Can't connect"
-                    : isPendingApproval && meta
-                      ? meta.line
-                      : 'Connecting'}
+              {isCurrent ? 'Current · ' : ''}
+              {onPage && !isPendingApproval
+                ? // The Station in use says Connected, as the header does.
+                  isCurrent && pageStateWord === 'Online'
+                  ? 'Connected'
+                  : (pageStateWord ?? 'Checking…')
+                : dotStatus === 'idle'
+                  ? 'Not checked'
+                  : dotStatus === 'connected'
+                    ? isCurrent
+                      ? 'Connected'
+                      : 'Reachable'
+                    : dotStatus === 'error'
+                      ? "Can't connect"
+                      : isPendingApproval && rawMeta
+                        ? rawMeta.line
+                        : 'Connecting'}
             </span>
           )}
         </div>
@@ -427,7 +449,13 @@ function ConnectionRow({
          */}
         {meta && !isPendingApproval && (
           <div className="station-connect-row__meta station-connect-row__meta--warning">
-            <span role="status">{meta.line}</span>
+            {/* On the page the state word says "Needs access" already; only the
+                action stays. */}
+            {!(
+              onPage &&
+              meta.action === 'request-access' &&
+              pageStateWord === 'Needs access'
+            ) && <span role="status">{meta.line}</span>}
             {meta.action === 'request-access' && (
               <button
                 type="button"
@@ -520,8 +548,14 @@ function ConnectionRow({
           <>
             {/* The row's one main action, in view: Switch when the Station
                 answered, Retry when it did not. The rest stay in the menu. */}
-            {presentation === 'page' &&
-              connection.id !== activeConnectionId &&
+            {checking && !isCurrent && (
+              <span className="station-connect-row__checking" role="status">
+                Checking…
+              </span>
+            )}
+            {onPage &&
+              !checking &&
+              !isCurrent &&
               !isLocalServerDown &&
               !isPendingApproval && (
                 <button

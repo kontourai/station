@@ -393,6 +393,13 @@
   font-size: 12px;
 }
 
+/* A saved Station still being checked: muted text where Switch will go. */
+.station-connect-row__checking {
+  white-space: nowrap;
+  color: var(--text-secondary, #999);
+  font-size: var(--k-text-sm, 13px);
+}
+
 .station-connect-row__url {
   margin-top: 2px;
   pointer-events: none;
