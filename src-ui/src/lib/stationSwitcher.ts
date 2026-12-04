@@ -302,6 +302,13 @@ export interface StationRowInput {
   probe?: StationProbe;
 }
 
+/** What a "Switch to" row ends with, and whether it is still waiting. */
+export interface SwitchRowWord {
+  word: string;
+  /** Still being checked: drawn muted, since it is not an answer yet. */
+  pending: boolean;
+}
+
 /**
  * The one word a "Switch to" row ends with. A Station is `Online`, `Needs
  * access` or `Unreachable`; every state that means "choosing it would fail"
@@ -309,21 +316,24 @@ export interface StationRowInput {
  * `Unreachable`, and a row still being checked keeps `Checking…`. The longer
  * reasons live on the Station page.
  */
-export function switchRowWord(label: string): string {
-  switch (label) {
+export function switchRowWord(status: StationRowStatus): SwitchRowWord {
+  const pending = status.label === CHECKING_LABEL;
+  switch (status.label) {
     case 'Recovering':
     case "Can't connect":
     case 'Failed to start':
     case 'Not running':
-      return 'Unreachable';
+      return { word: 'Unreachable', pending };
     // Something answered, but not as a Station this page may read: this app
     // is not admitted there, which is a matter of access.
     case 'Not confirmed':
-      return 'Needs access';
+      return { word: 'Needs access', pending };
     default:
-      return label;
+      return { word: status.label, pending };
   }
 }
+
+const CHECKING_LABEL = 'Checking…';
 
 function join(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' · ');
@@ -406,7 +416,7 @@ export function describeStationRow({
       ),
     };
   }
-  if (probeable) return { label: 'Checking…', detail: lastConnected };
+  if (probeable) return { label: CHECKING_LABEL, detail: lastConnected };
   // Not probeable from here (a broker route, or plain HTTP from an HTTPS
   // page): the last thing this device saw is all there is, so say how old it is.
   if (connection.lastError) {

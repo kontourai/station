@@ -155,7 +155,6 @@ function StationMenuSurface({
   const { probeFor, now } = useStationProbes(connections, activeConnectionId);
   // Read once per opening: the order must not shuffle under the pointer.
   const [recent] = useState(readRecentStations);
-  const headingId = useId();
 
   const active = connections.find(
     (connection) => connection.id === activeConnectionId,
@@ -327,7 +326,7 @@ function StationMenuSurface({
         )}
         {others.length > 0 && (
           <div className="station-switcher__scope">
-            <span id={headingId}>Switch to</span>
+            <span>Switch to</span>
             <span>
               {deviceAccessLine ? 'on this phone' : 'on this device'} ·{' '}
               {others.length}
@@ -348,18 +347,14 @@ function StationMenuSurface({
         )}
         <div role="menu" aria-label="Choose Station">
           {visible.length > 0 && (
-            <div
-              role="group"
-              className="station-switcher__profiles"
-              aria-labelledby={headingId}
-            >
+            <div role="none" className="station-switcher__profiles">
               {visible.map((connection) => {
                 // Greyed out while its last check says choosing it would
                 // fail; the open menu checks again, so it comes back once it
                 // answers.
                 const unavailable = notReady(connection);
                 const probed = probeFor(connection)?.reachability;
-                const word = switchRowWord(rowStatus(connection).label);
+                const { word, pending } = switchRowWord(rowStatus(connection));
                 // A fresh probe outranks a saved network failure it may have
                 // outlived, but not a refusal: an anonymous handshake
                 // answering says nothing about whether this device is still
@@ -401,7 +396,7 @@ function StationMenuSurface({
                       {name}
                     </span>
                     <span
-                      className={`station-switcher__word${word === 'Checking…' ? ' station-switcher__word--muted' : ''}`}
+                      className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
                     >
                       {word}
                     </span>

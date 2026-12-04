@@ -362,7 +362,7 @@
 }
 
 .app-toolbar__conn-state--danger {
-  color: var(--error-text);
+  color: var(--k-negative);
 }
 
 /* The chip's own rhythm: dot, name, state word, chevron. #1552 D1: the same

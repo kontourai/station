@@ -2796,9 +2796,9 @@ function stationSwitcherScreens(): Screen[] {
         await expect(
           menu.getByRole('menuitem', { name: 'Laptop, Unreachable' }),
         ).toBeVisible();
-        await expect(menu.getByRole('menuitem', { name: /^Forget/ })).toHaveCount(
-          0,
-        );
+        await expect(
+          menu.getByRole('menuitem', { name: /^Forget/ }),
+        ).toHaveCount(0);
         await expect(
           menu.getByRole('menuitem', { name: 'Manage Station' }),
         ).toBeVisible();
