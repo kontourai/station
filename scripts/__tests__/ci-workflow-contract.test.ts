@@ -18,9 +18,11 @@ import {
   readWorkflowDocuments,
 } from '../actionlint-gate.mjs';
 import {
+  FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PLAN_BUDGET_MS,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksShardCount,
 } from '../lib/fast-checks-shards.mjs';
 import { readPnpmLockfile } from '../lib/pnpm-lockfile.mjs';
 import {
@@ -2248,6 +2250,33 @@ describe('CI verification workflow contracts', () => {
     // Literal beside the derived value: a change to the constant must be a
     // deliberate edit here too.
     expect(FAST_CHECKS_SHARD_COUNT).toBe(4);
+    // #5829: the matrix follows the planned count, so the planner's ceiling
+    // is the matrix ceiling; the required status contexts name no shard.
+    expect(FAST_CHECKS_MAX_SHARD_COUNT).toBe(16);
+    expect(fastChecksShardCount(2758)).toBe(7);
+    expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
+    // #5829: every ordinary-PR leg 1-16 maps into the five shared slots, so
+    // each of the five rows names all sixteen legs and the PR source bound
+    // stays five. `queue: max` holds an extra leg as pending; GitHub bounds
+    // that at 100 pending jobs per group and cancels any additional job when
+    // the queue is full. One run keeps four legs in flight, the concurrency the integration reserve was
+    // measured against.
+    const shardGroup = String(shard.concurrency?.group);
+    for (let leg = 1; leg <= 16; leg++)
+      expect(
+        shardGroup.match(
+          new RegExp(`matrix\\.shard == ${leg} && 'ci-pr-shards-[a-z]+'`, 'g'),
+        ),
+        `leg ${leg}`,
+      ).toHaveLength(5);
+    expect(shardGroup).not.toContain('matrix.shard == 17');
+    expect(shard.concurrency?.queue).toBe('max');
+    expect(shard.concurrency?.['cancel-in-progress']).toBe(false);
+    expect(
+      (shard.strategy as { 'max-parallel'?: number } | undefined)?.[
+        'max-parallel'
+      ],
+    ).toBe(4);
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,

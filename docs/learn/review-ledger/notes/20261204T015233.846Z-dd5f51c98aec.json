@@ -1,0 +1,11 @@
+{
+  "revision": "08caee20ba6068d8dbf5b831365a5a9ec06c38de",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read for shard-count and fast-checks claims against the one-word development.md edit (zero to four planned shards became zero to sixteen, #5829); the page makes no such claim, so its prose stays accurate.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Read for shard-count and fast-checks claims against the one-word development.md edit (zero to four planned shards became zero to sixteen, #5829); the page makes no such claim, so its prose stays accurate.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Read for shard-count and fast-checks claims against the one-word development.md edit (zero to four planned shards became zero to sixteen, #5829); the page makes no such claim, so its prose stays accurate.","inputs":["packages/shared/README.md","docs/guides/development.md"]}
+  ]
+}
