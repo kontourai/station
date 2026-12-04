@@ -2826,6 +2826,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       path: refreshTimingPath,
       contentType: 'application/json',
     });
+    expect(refreshClock.fixedDateNow).toBe(historyUpdatedAt);
     await measuredClick.dispose();
     historyRefresh.failTasks = true;
     let releaseTaskResponse = () => {};
