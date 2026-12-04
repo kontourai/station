@@ -2534,7 +2534,17 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
   }, testInfo) => {
     await page.setViewportSize(viewport);
     const historyUpdatedAt = Date.parse('2026-12-04T12:00:00.000Z');
-    await page.clock.setFixedTime(historyUpdatedAt);
+    await page.addInitScript((epoch) => {
+      const nativeDate = Date;
+      const now = () => epoch;
+      globalThis.Date = new Proxy(nativeDate, {
+        apply: () => new nativeDate(epoch).toString(),
+        construct: (target, args, newTarget) =>
+          Reflect.construct(target, args.length ? args : [epoch], newTarget),
+        get: (target, property, receiver) =>
+          property === 'now' ? now : Reflect.get(target, property, receiver),
+      });
+    }, historyUpdatedAt);
     await installJourneyProfile(page);
     const historyRefresh: HomeHistoryRefresh = {
       rowTitle: 'History session 1',
@@ -2551,7 +2561,6 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       sessions: 1000,
       historyUpdatedAt,
     };
-    let historyCorpus: unknown[] = [];
     if (historyAge === 'mixed') {
       historyWorkload.agedSessions = 996;
       historyWorkload.oldestAgeDays = 90;
@@ -2576,7 +2585,9 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
                 response.request().timing().startTime >= (await clickTime()))
             );
           });
-          expect(await response.json()).toMatchObject({ success: true });
+          const payload: unknown = await response.json();
+          expect(payload).toMatchObject({ success: true });
+          return { endpoint, payload };
         }),
       );
     const initialReads = waitForRefreshReads();
@@ -2595,7 +2606,6 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         const sessions = (await (await response).json()).data;
         expect(sessions).toHaveLength(1000);
         expect(Date.parse(sessions[0].updatedAt)).toBe(historyUpdatedAt);
-        historyCorpus = sessions;
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
@@ -2635,9 +2645,8 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         }
       },
     );
-    await initialReads;
-    await testInfo.attach('home-history-corpus', {
-      body: Buffer.from(JSON.stringify(historyCorpus)),
+    await testInfo.attach('home-initial-authority-corpus', {
+      body: Buffer.from(JSON.stringify(await initialReads)),
       contentType: 'application/json',
     });
     const composer = page
@@ -2718,6 +2727,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       createdAt: '2026-07-12T00:00:00Z',
       updatedAt: '2026-07-13T00:00:00Z',
     };
+    const refreshedAuthority: { endpoint: string; payload: unknown }[] = [];
     await profileJourney(
       page,
       testInfo,
@@ -2728,7 +2738,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
           measuredClick.evaluate((observation) => observation.clickedAt),
         );
         await refresh.click();
-        await refreshedReads;
+        refreshedAuthority.push(...(await refreshedReads));
         await expect(
           recentWork.getByText(freshTitle, { exact: true }),
         ).toBeVisible();
@@ -2745,6 +2755,10 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await expect(refresh).toBeFocused();
       },
     );
+    await testInfo.attach('home-refreshed-authority-corpus', {
+      body: Buffer.from(JSON.stringify(refreshedAuthority)),
+      contentType: 'application/json',
+    });
     await measuredClick.dispose();
     historyRefresh.failTasks = true;
     let releaseTaskResponse = () => {};
