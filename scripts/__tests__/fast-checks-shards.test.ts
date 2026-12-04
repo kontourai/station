@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
   digestText,
-  FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PART_JOBS,
   FAST_CHECKS_PLAN_KIND,
   FAST_CHECKS_RECEIPT_KIND,
@@ -149,7 +148,7 @@ describe('fast-checks adaptive shard count', () => {
     for (let fileCount = 0; fileCount <= 6400; fileCount += 1) {
       const count = fastChecksShardCount(fileCount);
       expect(count).toBeGreaterThanOrEqual(1);
-      expect(count).toBeLessThanOrEqual(FAST_CHECKS_MAX_SHARD_COUNT);
+      expect(count).toBeLessThanOrEqual(16);
       if (fileCount > 1600) expect(fileCount / count).toBeLessThanOrEqual(400);
     }
   });
@@ -489,16 +488,13 @@ describe('fast-checks aggregate verdict', () => {
     expect(findings).toContain('shard 1/4 has two receipts for attempt 1');
   });
 
-  test.each([5, 7, FAST_CHECKS_MAX_SHARD_COUNT])(
+  test.each([5, 7, 16])(
     'passes a %i-way plan when every shard ran its slice',
     (shardCount) => {
       const groups = [
         {
           resourceGroup: 'ordinary',
-          files: Array.from(
-            { length: FAST_CHECKS_MAX_SHARD_COUNT },
-            (_, i) => `a/f${i}.test.ts`,
-          ),
+          files: Array.from({ length: 16 }, (_, i) => `a/f${i}.test.ts`),
         },
       ];
       const { findings, notes } = verify({
@@ -511,7 +507,7 @@ describe('fast-checks aggregate verdict', () => {
 
   test('fails a plan split more ways than the maximum', () => {
     const subject = plan(SEVEN_FILES.groups, {
-      shardCount: FAST_CHECKS_MAX_SHARD_COUNT,
+      shardCount: 16,
     });
     const planText = `${JSON.stringify(subject, null, 2)}\n`;
     expect(
@@ -519,13 +515,11 @@ describe('fast-checks aggregate verdict', () => {
         needs: successNeeds,
         planText,
         receipts: receiptsFor(subject, planText),
-        shardCount: FAST_CHECKS_MAX_SHARD_COUNT + 1,
+        shardCount: 17,
         runId: RUN_ID,
         headSha: HEAD,
       }).findings,
-    ).toContain(
-      `plan exceeds the maximum ${FAST_CHECKS_MAX_SHARD_COUNT} shards`,
-    );
+    ).toContain('plan exceeds the maximum 16 shards');
   });
 
   test('fails a plan split a different number of ways than required', () => {

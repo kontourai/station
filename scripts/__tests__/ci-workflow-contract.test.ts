@@ -2255,14 +2255,27 @@ describe('CI verification workflow contracts', () => {
     expect(FAST_CHECKS_MAX_SHARD_COUNT).toBe(16);
     expect(fastChecksShardCount(2758)).toBe(7);
     expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
-    // Only legs 1-4 may take a shared PR slot: every row's last arm names
-    // shard 4, so a fifth or later leg falls to the per-run group instead of
-    // queueing behind its siblings in one slot.
+    // #5829: every ordinary-PR leg 1-16 maps into the five shared slots, so
+    // each of the five rows names all sixteen legs and the PR source bound
+    // stays five. The queue holds an extra leg; it never cancels one. One run
+    // keeps four legs in flight, the concurrency the integration reserve was
+    // measured against.
     const shardGroup = String(shard.concurrency?.group);
-    expect(shardGroup.match(/'ci-pr-shards-[a-z]+'\)/g)).toHaveLength(5);
+    for (let leg = 1; leg <= 16; leg++)
+      expect(
+        shardGroup.match(
+          new RegExp(`matrix\\.shard == ${leg} && 'ci-pr-shards-[a-z]+'`, 'g'),
+        ),
+        `leg ${leg}`,
+      ).toHaveLength(5);
+    expect(shardGroup).not.toContain('matrix.shard == 17');
+    expect(shard.concurrency?.queue).toBe('max');
+    expect(shard.concurrency?.['cancel-in-progress']).toBe(false);
     expect(
-      shardGroup.match(/matrix\.shard == 4 && 'ci-pr-shards-[a-z]+'\)/g),
-    ).toHaveLength(5);
+      (shard.strategy as { 'max-parallel'?: number } | undefined)?.[
+        'max-parallel'
+      ],
+    ).toBe(4);
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,

@@ -1091,7 +1091,10 @@ buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
 7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
 last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
 PR's shards never share a bucket and every plan's first shard spreads across all
-five; larger plans retain every shard. The release-bot PR (head
+five; a larger plan's legs 5 to 16 continue the same ring through those five
+buckets, so PR source shard work stays within the five shared slots whatever
+the plan size, and a queued leg waits (`queue: max`, never cancelled). The
+release-bot PR (head
 `changeset-release/main` from this repository, opened by
 `station-automation[bot]`) is re-pushed whenever a main push changes what it
 releases, and also on a conflict, unreadable state, a dirty checkout or a probe
@@ -3575,8 +3578,16 @@ saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
 on four shards (about 689 files each) overran the twenty-minute shard budget
 five times with no failed test, while the 1,571-file plan on four shards
-(about 393 each) peaked at 15.6 minutes. Shards above the fourth run in
-per-run concurrency groups outside the five shared PR slots. Hosted runs must
+(about 393 each) peaked at 15.6 minutes. The 400-file target holds from 1,601
+to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
+Every shard of an ordinary PR still takes one of the five shared PR slots, and
+one run has at most four shard legs in flight (`max-parallel: 4`) on every
+event, so a larger plan runs in waves: sixteen legs are four waves, each a
+twenty-minute budget plus setup. Four waves leave the merge queue's
+120-minute response window no margin once the plan job and about eight
+minutes of setup per wave are counted, so a plan of up to twelve legs (three
+waves, 4,800 files) is the largest that fits with room; the 2,758-file plan
+takes two waves. Hosted runs must
 establish the actual savings. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.

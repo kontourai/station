@@ -341,9 +341,11 @@ One merge-group build peaked at seven concurrent jobs when measured on
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
 inside the twelve-runner reserve; the reserve stays a planning bound. PR source
 computation is bounded separately at nine slots (five shard, three statics and
-one for the release-bot PR; see [testing](testing.md)). Only the first four legs
-of a PR's plan take a shard slot; the rare plan above 1,600 files runs its extra
-legs, up to sixteen in all, in per-run groups outside the pool (#5829). Eleven merge-group jobs,
+one for the release-bot PR; see [testing](testing.md)). Every leg of a PR's
+plan takes one of the five shard slots, including the legs 5 to 16 of a plan
+above 1,600 files (#5829), and any one run, merge-group candidates included,
+has at most four shard legs in flight (`max-parallel: 4`), so two candidates
+stay at eight shard jobs. Eleven merge-group jobs,
 the Free qualification peak of four and those nine already total 24 before unbounded per-PR
 lanes, so the PR slots bound how many PR source jobs can wait for a runner
 ahead of a merge-group job, not a share of the twenty. GitHub has no priority
