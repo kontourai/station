@@ -6979,7 +6979,19 @@ answers `detection: { status: 'unobserved', reason: 'timed_out' }` with an empty
 `data` list and releases its turn, even when a read it was waiting on is stuck.
 The saved engine configuration is read by one check at a time: a check that
 arrives while that read is still pending waits on it and never starts another, so
-repeated retries against a stalled disk leave one read pending. A check whose
+repeated retries against a stalled disk leave one read pending. A check that stops
+waiting (its deadline passed or its caller left) holds nothing on the read. The
+read has a lifetime of its own, four times the check's two-second budget: a check
+that arrives after that, while the read is still pending, retires it and starts a
+fresh one, so a read that never settles does not end the recheck for the life of
+the process. Retiring aborts the read's signal, which reaches the home-schema wait,
+the configuration file read and the registry lookup. At most two retired reads may
+stay unsettled; with two outstanding, a check past the ceiling starts no new read
+and answers `detection: { status: 'unobserved', reason: 'failed', cause:
+'settings_unreadable' }` with an empty `data` list. A reader that does not know
+`cause` treats the reply as an ordinary `failed`; Home says Station couldn’t read
+its engine settings and to restart Station if this keeps happening. A retired read
+that settles makes room for the next check. A check whose
 configuration cannot be read (a malformed or unreadable file) answers `reason:
 'failed'`, not `timed_out`; `timed_out` means the deadline passed. A request
 whose caller has gone while it is still queued never reads the `PATH` or

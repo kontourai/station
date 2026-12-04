@@ -1082,7 +1082,11 @@ re-check itself reports, not the status Station kept for up to a minute, so an
 engine installed a moment ago is not reported missing from before the install.
 When no look could be made (it ran out of time, including waiting behind another check, failed, could not read the path again in full, was already running, or
 the host is older and reports none), the card says Station couldn’t check this
-install and offers Try again; it never says the engine was not found. The standard install hint offers a copyable command.
+install and offers Try again; it never says the engine was not found. When Station
+itself cannot read its saved engine settings (an earlier read has been stuck past
+its ceiling, and two such reads are still pending), the card says Station couldn’t
+read its engine settings and to restart Station if this keeps happening, and still
+offers Try again; a single stalled read mends itself on a later Check again. The standard install hint offers a copyable command.
 
 A supported installer, including the ones for Claude Code and Codex on their
 engine pages, can run in a reviewed terminal after the person confirms the exact

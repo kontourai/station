@@ -6459,7 +6459,10 @@ the root `@kontourai/station-sdk` entry. `src/queries.ts` is an internal barrel;
 detection? }`. `detection` is what the host's one look for engines saw during
 the re-check: `{ status: 'observed', observedAt, engines }` lists only the
 engines whose lookup completed in a look that began after the re-check, and
-`{ status: 'unobserved', reason }` (`timed_out`, `failed` or `earlier_scan`)
+`{ status: 'unobserved', reason, cause? }` (`timed_out`, `failed` or `earlier_scan`;
+`cause: 'settings_unreadable'` accompanies a `failed` the host's own settings read
+produced while earlier reads stay stuck, and a reader that ignores it sees a plain
+`failed`)
 says no look could be made (`failed` includes a `PATH` that could not be read again, or on Windows read in only one of its two parts; `timed_out` includes waiting behind another check too long, and then `entries` is empty). A host that does not report a look sends no
 `detection`; treat that as unobserved. `useApplyEngineObservation(apiBase)`
 returns a function that puts observed engines in the cache
