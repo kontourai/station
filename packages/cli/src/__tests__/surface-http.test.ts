@@ -943,7 +943,9 @@ describe('CLI surface commands over HTTP', () => {
           `--api-base=${apiBase}`,
           '--data={"id":"acp-demo","status":"ready"}',
         ]),
-      ).rejects.toThrow(/Nothing was saved/);
+      ).rejects.toThrow(
+        /none was given.*station acp connections update acp-demo/,
+      );
       expect(
         state.connectionUpdates.filter(
           (update) => update.path === '/acp/connections/acp-demo',
