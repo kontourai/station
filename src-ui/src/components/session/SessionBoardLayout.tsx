@@ -44,7 +44,7 @@ export function SessionBoardLayout({
     <>
       {availability && !availability.hasBuilderRun ? (
         <div className="session-board-layout__notice">
-          <StatusPill tone="neutral">No Builder runs</StatusPill>
+          <StatusPill tone="neutral">Waiting for a Builder run</StatusPill>
           <Button
             variant="secondary"
             size="sm"
