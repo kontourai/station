@@ -97,7 +97,7 @@ describe('the manager panels on a page', () => {
     expect(
       screen.queryByRole('region', { name: 'Manage access to this Station' }),
     ).toBeNull();
-    expect(screen.queryByText('Connect another device')).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
     expect(screen.queryByText('Paired devices')).toBeNull();
     // The same panel in the dialog still carries them.
     render(
@@ -110,7 +110,9 @@ describe('the manager panels on a page', () => {
         />
       </ConnectionsProvider>,
     );
-    expect(await screen.findByText('Connect another device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connect a device to this Station'),
+    ).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 

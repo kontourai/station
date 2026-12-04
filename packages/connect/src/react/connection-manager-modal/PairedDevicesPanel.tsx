@@ -574,7 +574,7 @@ export function PairedDevicesPanel({
             }
             className="station-connect-btn station-connect-btn--primary"
           >
-            Approve another device
+            Connect a device
           </button>
           <button
             type="button"

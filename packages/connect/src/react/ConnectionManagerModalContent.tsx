@@ -1276,7 +1276,7 @@ export function ConnectionManagerModalContent({
     >
       <div
         ref={dialogRef}
-        className="station-connect-modal-panel"
+        className={`station-connect-modal-panel${panel === 'pair-host' ? ' station-connect-modal-panel--sheet' : ''}`}
         role="dialog"
         tabIndex={-1}
         aria-modal="true"

@@ -39,7 +39,7 @@ export function getConnectionManagerTitle(
     case 'pair-code':
       return 'Enter a pairing code';
     case 'pair-host':
-      return 'Pair a Device';
+      return 'Connect a phone or computer';
     case 'devices':
       return 'Paired Devices';
     case 'discover':

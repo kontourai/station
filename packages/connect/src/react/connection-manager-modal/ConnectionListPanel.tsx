@@ -1012,7 +1012,7 @@ export function ConnectionListPanel({
             className="station-connect-footer__group"
             aria-label="Manage access to this Station"
           >
-            <h3>Connect another device to this Station</h3>
+            <h3>Connect a device to this Station</h3>
             {pairingRefusal != null ? (
               <div id="connection-list-pairing-refusal">{pairingRefusal}</div>
             ) : (
@@ -1036,7 +1036,7 @@ export function ConnectionListPanel({
                 }
                 className="station-connect-btn station-connect-btn--primary"
               >
-                Connect another device
+                Connect a device
               </button>
             )}
             <button

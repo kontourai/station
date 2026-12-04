@@ -3234,8 +3234,8 @@ export function HostDevicePairingPanel({
           style={{ display: 'grid', gap: 8 }}
         >
           <p>
-            Open Station on your computer and choose <strong>Pair phone</strong>
-            .
+            Open Station on your computer and choose{' '}
+            <strong>Connect a device</strong>.
           </p>
           <details>
             <summary>Running Station from a terminal?</summary>
@@ -3294,6 +3294,9 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
+      <small style={{ color: 'var(--text-secondary, #999)' }}>
+        New devices appear in Devices with access once approved.
+      </small>
       <button
         type="button"
         onClick={async () => {
@@ -3306,7 +3309,7 @@ export function HostDevicePairingPanel({
         }}
         style={secondaryBtnStyle}
       >
-        Back
+        Done
       </button>
     </div>
   );

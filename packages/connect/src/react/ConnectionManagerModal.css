@@ -839,6 +839,11 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Connect a phone or computer is a full-height sheet on a phone. */
+  .station-connect-modal-panel--sheet {
+    height: 100%;
+  }
+
   /* Android audit: every touch target holds the 44px floor on mobile,
      including the inline endpoint-verify affordance that is compact on
      pointer devices. */
