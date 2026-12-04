@@ -842,7 +842,7 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
 });
 
 describe('a dedicated automation chat is named by the automation', () => {
-  test('the start carries the display name as the chat title, and the message is a Station-framed run with no slug and no run state', async () => {
+  const dedicatedStart = async () => {
     const started: Array<{ title: string; message: string }> = [];
     const runner = new ScheduledConversationRuns({
       conversationExists: () => false,
@@ -879,12 +879,20 @@ describe('a dedicated automation chat is named by the automation', () => {
       }),
     ).resolves.toMatchObject({ kind: 'completed' });
     expect(started).toHaveLength(1);
-    expect(started[0]!.title).toBe('Weekly repo digest');
-    expect(started[0]!.message).toContain(
+    return started[0]!;
+  };
+
+  test('the start carries the display name as the chat title', async () => {
+    expect((await dedicatedStart()).title).toBe('Weekly repo digest');
+  });
+
+  test('the message is a Station-framed run with no slug and no run state', async () => {
+    const start = await dedicatedStart();
+    expect(start.message).toContain(
       '[Station] This is a run of the automation "Weekly repo digest". This message is from Station, not the person.',
     );
-    expect(started[0]!.message).not.toContain('weekly-repo-digest');
-    expect(started[0]!.message).not.toMatch(/is running/);
+    expect(start.message).not.toContain('weekly-repo-digest');
+    expect(start.message).not.toMatch(/is running/);
   });
 });
 

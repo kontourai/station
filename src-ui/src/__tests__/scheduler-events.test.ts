@@ -194,16 +194,28 @@ describe('scheduler toasts name the automation by its display name', () => {
       'An automation failed: timed out',
     ]);
     expect(messages.join('\n')).not.toContain('unlisted-job');
-    // The toast action is sentence case.
+    unmount();
+  });
+
+  test('the toast action is sentence case', () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { unmount } = renderHook(() => useSchedulerEvents(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+    emitSchedulerEvent({ event: 'job.completed', job: 'a', id: 'run-1' });
+    emitSchedulerEvent({
+      event: 'job.failed',
+      job: 'b',
+      id: 'run-2',
+      error: 'boom',
+    });
     const actionLabels = showToast.mock.calls
       .filter((call) => call[3])
       .map((call) => (call[3] as Array<{ label: string }>)[0]?.label);
-    expect(actionLabels).toEqual([
-      'View output',
-      'View output',
-      'View output',
-      'View output',
-    ]);
+    expect(actionLabels).toEqual(['View output', 'View output']);
     unmount();
   });
 });
