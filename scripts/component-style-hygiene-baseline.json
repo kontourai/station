@@ -2652,6 +2652,9 @@
     "src-ui/src/views/settings/StationRoutesSection.tsx": {
       "retired-button:variant=\"link\"": 5,
       "state-badge:Badge": 2
+    },
+    "src-ui/src/components/resource-hub/ResourceStatusBadge.tsx": {
+      "state-badge:Badge": 1
     }
   }
 }
