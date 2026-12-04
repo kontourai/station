@@ -5281,6 +5281,29 @@ for (const destination of ['inbox', 'another chat'] as const) {
     await mockChatShell(page);
     const sessionId = 'station:1760000000000';
     const conversationId = 'draft-send-conversation';
+    await page.route(
+      '**/agents/station/conversations/delegated-review/messages',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: [
+                  {
+                    role: 'user',
+                    parts: [{ type: 'text', text: 'Review this task.' }],
+                  },
+                  {
+                    role: 'assistant',
+                    parts: [
+                      { type: 'text', text: 'Delegated review is ready.' },
+                    ],
+                  },
+                ],
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await mockRuntimeConversation(page, {
       id: conversationId,
       agentSlug: 'station',
