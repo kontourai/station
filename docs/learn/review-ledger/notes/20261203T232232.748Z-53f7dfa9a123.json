@@ -1,7 +1,0 @@
-{
-  "revision": "81af2c443f9192ca2c25e3beada74bf96e1e5734",
-
-  "notes": [
-    {"path":"docs/guides/theming.md","note":"Rewrote the Density bullet (body size now --st-body, Compact 12.5px body and 11.5px meta, rhythm roles follow data-density, touch floor unchanged), added the Station roles section and the CanvasText note, and updated the Components paragraph for StatusChip, Tag, Count and the four-variant Button. Checked each claim against tokens.css, index.css, density-tokens.browser.test.tsx and color-theme-contrast.test.ts.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md","src-ui/src/index.css","src-ui/src/lib/accent-contrast.ts","src-ui/src/tokens.css"]}
-  ]
-}
