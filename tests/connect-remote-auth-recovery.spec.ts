@@ -7,6 +7,10 @@ import type {
 } from '@kontourai/station-contracts/environment-security';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  openStationDetailsDialog,
+  openStationsDialog,
+} from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = 'env-e2e-stable-301';
@@ -62,7 +66,7 @@ async function openConnections(page: Page) {
     exact: true,
   });
   const controlThisStation = page.getByRole('button', {
-    name: /Control this Station from another device/,
+    name: /Connect a device/,
   });
   // `/connections` is a resolver, not a page: it redirects to whichever
   // section needs attention, else Models (`views/ConnectionsHub.tsx:14-21`).
@@ -566,10 +570,7 @@ for (const fixture of [
       return profiles.find((profile) => profile.id === activeId)?.url;
     }, activeBeforeSetup);
     expect(controllerUrl).toBe(new URL(page.url()).origin);
-    await page.getByTestId('app-toolbar-connection').click();
-    await page
-      .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-      .click();
+    await openStationsDialog(page);
     const setupDialog = page.getByRole('dialog');
     await setupDialog
       .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -614,8 +615,7 @@ for (const fixture of [
       .getByRole('button', { name: 'Done', exact: true })
       .click();
     // This keeper recovers a previously held credential, not a new receiver grant.
-    await page.getByTestId('app-toolbar-connection').click();
-    await page.getByRole('menuitem', { name: /^Station details/ }).click();
+    await openStationDetailsDialog(page);
     const stationDetails = page.getByRole('dialog', {
       name: 'Station details',
       exact: true,
@@ -632,10 +632,7 @@ for (const fixture of [
     await stationDetails
       .getByRole('button', { name: 'Close Station details', exact: true })
       .click();
-    await page.getByTestId('app-toolbar-connection').click();
-    await page
-      .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-      .click();
+    await openStationsDialog(page);
     const connectionsCard = page.getByRole('dialog');
     await (await openConnectionActionsMenu(connectionsCard, FIRST_ENDPOINT))
       .getByRole('menuitem', { name: 'Check reachability', exact: true })

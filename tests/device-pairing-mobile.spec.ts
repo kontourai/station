@@ -18,6 +18,10 @@ import {
   stationRootForLiveHome,
   stopStation,
 } from './helpers/live-station-task';
+import {
+  openStationsDialog,
+  STATION_CHIP_NAME,
+} from './helpers/station-chrome';
 
 let isolatedStation: LiveStation | undefined;
 let isolatedCredential: string | undefined;
@@ -67,12 +71,11 @@ async function openConnections(page: Page): Promise<Locator> {
   // the setup reminder can render first, and All connections opens Models.
   const stationSwitcher = page
     .getByTestId('app-toolbar-connection')
-    .and(page.getByRole('button', { name: /^Choose Station/ }));
-  await stationSwitcher.click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
+    .and(page.getByRole('button', { name: STATION_CHIP_NAME }));
+  await expect(stationSwitcher).toBeVisible({
+    timeout: CONNECTION_ENTRY_TIMEOUT_MS,
+  });
+  await openStationsDialog(page);
 
   const dialog = page.getByRole('dialog');
   await expect(
@@ -194,7 +197,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   ).toHaveCount(0);
   for (const name of [
     'Connect a Station',
-    'Connect another device',
+    'Connect a device',
     'Scan a QR code',
     'Enter a pairing code',
   ]) {
@@ -356,7 +359,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
       .click();
   }
   await hostConnections
-    .getByRole('button', { name: 'Approve another device' })
+    .getByRole('button', { name: 'Connect a device' })
     .click();
 
   await phone.goto(baseURL);

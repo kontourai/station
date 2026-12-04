@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 
 async function seedUnreachable(page: Page) {
   let handshakeRequests = 0;
@@ -116,10 +117,9 @@ async function seedUnreachableLoopback(page: Page) {
  * the indicator is where the real retry moved to.
  */
 /**
- * archive#3311 made the connection control self-describing: its accessible
- * name now carries the state and the connection identity ("Manage Stations —
- * Connected · <name>"), so the locators below match by prefix. The bare
- * "Manage Stations" string is still the control's `title` (archive#3297).
+ * The connection control's accessible name is the Station's name, then the
+ * state word while it is not connected, then "Station menu"; the locators
+ * below match by that suffix.
  */
 test('an unreachable connection is carried by the indicator, not a banner', async ({
   page,
@@ -128,7 +128,7 @@ test('an unreachable connection is carried by the indicator, not a banner', asyn
   await page.goto('/');
 
   const indicator = page.getByRole('button', {
-    name: /^Manage Stations/,
+    name: STATION_CHIP_NAME,
   });
   await expect(indicator.getByLabel('error')).toBeVisible();
   // The whole point of the change: no paragraph of prose with an address in it.
@@ -147,7 +147,7 @@ test('the indicator still offers a real retry, not only navigation', async ({
   await page.clock.install();
   await page.goto('/');
 
-  const indicator = page.getByRole('button', { name: /^Manage Stations/ });
+  const indicator = page.getByRole('button', { name: STATION_CHIP_NAME });
   await expect(indicator.getByLabel('error')).toBeVisible();
 
   // Freeze page timers once the failure shows, so the automatic retry ladder

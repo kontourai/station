@@ -3,7 +3,7 @@
  *
  * Opens the app, seeds localStorage with a connection, verifies:
  *  - the connection chip appears in the header
- *  - its chooser opens the manager through Manage Stations
+ *  - the Stations dialog opens (the Station menu's Manage Station opens the Station page)
  *  - approving a Device grant saves its connection without switching
  *  - switching active connection updates the chip label
  *  - editing a connection works
@@ -30,6 +30,7 @@ import {
 } from '../src-server/services/ssh/device-pairing-service';
 import { requireE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { openStationsDialog } from './helpers/station-chrome';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 /**
@@ -51,15 +52,7 @@ async function openConnectionActionsMenu(scope: Locator, name: string) {
 }
 
 async function openStationManager(page: Page) {
-  await page.getByTestId('app-toolbar-connection').click();
-  const chooser = page.getByRole('menu', {
-    name: 'Choose Station',
-    exact: true,
-  });
-  await expect(chooser).toBeVisible();
-  await chooser
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   await expect(
     page
       .getByRole('dialog')

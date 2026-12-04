@@ -39,6 +39,7 @@ import {
 import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { setVisualViewport } from './helpers/visual-viewport';
 
@@ -6166,7 +6167,7 @@ async function queueSendForRetry(
     await page.route(health, (route) => route.abort());
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
-    page.getByRole('button', { name: /^Choose Station — Connected/ }),
+    page.getByRole('button', { name: STATION_CHIP_NAME }),
   ).toHaveCount(0, { timeout: 30_000 });
   if (options.maximize) await expandMobileDock(page);
   await closeRunSetup(page);

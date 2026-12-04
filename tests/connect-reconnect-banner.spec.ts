@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { openStationDetailsDialog } from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -149,8 +150,7 @@ async function installTransport(
 }
 
 async function openStationDetails(page: Page) {
-  await page.getByTestId('app-toolbar-connection').click();
-  await page.getByRole('menuitem', { name: /^Station details/ }).click();
+  await openStationDetailsDialog(page);
   const details = page.getByRole('dialog', {
     name: 'Station details',
     exact: true,
@@ -195,7 +195,7 @@ test.describe('compatibility-aware reconnect', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
     await expect(
-      page.getByRole('button', { name: /^Choose Station — Connected/ }),
+      page.getByRole('button', { name: /Station menu$/ }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -248,10 +248,7 @@ test.describe('compatibility-aware reconnect', () => {
       .click();
     state.healthy = true;
     await connection.click();
-    await expect(connection).toHaveAttribute(
-      'aria-label',
-      /Choose Station — Connected/,
-    );
+    await expect(connection).toHaveAttribute('aria-label', /Station menu$/);
   });
 
   test('selects another saved healthy Station after connection failure on mobile', async ({
@@ -378,7 +375,7 @@ test.describe('compatibility-aware reconnect', () => {
     );
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
       'aria-label',
-      /Choose Station — Connected/,
+      /Station menu$/,
     );
     await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
     expect(recoveredStatusRequests).toBeGreaterThanOrEqual(2);
@@ -455,14 +452,9 @@ test.describe('compatibility-aware reconnect', () => {
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
             );
-            await toolbar.tap();
-            await page
-              .getByRole('menuitem', { name: /^Station details/ })
-              .tap();
+            await openStationDetailsDialog(page);
             const details = page.getByRole('dialog', {
               name: 'Station details',
             });
@@ -1226,12 +1218,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await chooser
                 .getByRole('button', {
-                  name: /^Control this Station from another device/,
+                  name: 'Connect a device',
                 })
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Pair a Device',
+                  name: 'Connect a phone or computer',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -1267,9 +1259,7 @@ test.describe('compatibility-aware reconnect', () => {
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
             );
             const db = page.locator('#section-vector-database');
             const directory = db.getByRole('textbox', {
@@ -1414,9 +1404,7 @@ test.describe('compatibility-aware reconnect', () => {
               page.getByTestId('app-toolbar-connection'),
             ).toHaveAttribute(
               'aria-label',
-              identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
             );
             const engineSearch = page.getByPlaceholder('Search engines…');
             const initialRow = page.getByRole('button', {
@@ -1691,9 +1679,7 @@ test.describe('compatibility-aware reconnect', () => {
               page.getByTestId('app-toolbar-connection'),
             ).toHaveAttribute(
               'aria-label',
-              identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
             );
             const delegation = page.getByText(
               'Advanced: delegate to another Station',
@@ -1783,14 +1769,9 @@ test.describe('compatibility-aware reconnect', () => {
             });
             await expect(toolbar).toHaveAttribute(
               'aria-label',
-              identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+              identityMismatch ? /Needs re-pairing/ : /Station menu$/,
             );
-            await toolbar.tap();
-            await page
-              .getByRole('menuitem', { name: /^Station details/ })
-              .tap();
+            await openStationDetailsDialog(page);
             if (identityMismatch) {
               const remove = details.getByRole('button', {
                 name: 'Remove connection',
@@ -2106,12 +2087,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await stations
                 .getByRole('button', {
-                  name: 'Connect another device',
+                  name: 'Connect a device',
                   exact: true,
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Pair a Device',
+                name: 'Connect a phone or computer',
               });
               await expect(invite).toBeVisible();
               await invite
@@ -2150,10 +2131,7 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             if (identityMismatch) {
-              await toolbar.tap();
-              await page
-                .getByRole('menuitem', { name: /^Station details/ })
-                .tap();
+              await openStationDetailsDialog(page);
               await page.clock.install();
               await details
                 .getByRole('button', { name: 'Remove connection', exact: true })

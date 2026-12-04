@@ -321,9 +321,7 @@ async function main() {
         );
         if (!configured) return false;
         if (!navigated) {
-          if (
-            !(await driver.findElement('button[aria-label^="Choose Station"]'))
-          )
+          if (!(await driver.findElement('button[aria-label$="Station menu"]')))
             return false;
           console.log(
             `NEARBY_NATIVE_LOCAL_CONNECTED ${JSON.stringify({ elapsedMs: performance.now() - bootstrapStarted })}`,
@@ -524,12 +522,15 @@ async function main() {
     );
     const chooseStation = await driver.findElement('button.app-toolbar__conn');
     assert.ok(chooseStation);
-    await driver.clickElement(chooseStation);
-    const manageStations = await waitForElement(
-      driver,
-      'button[aria-label="Manage Stations"]',
-    );
-    await driver.clickElement(manageStations);
+    // The chip's menu opens the Station page; the Stations dialog is reached
+    // by the app event the connection banners use.
+    await driver.execute(() => {
+      window.dispatchEvent(
+        new CustomEvent('station:open-connections-modal', {
+          detail: { mode: 'list' },
+        }),
+      );
+    });
     const savedDetails = await waitForElement(
       driver,
       `button[aria-label="View details for ${paired.name}"]`,

@@ -83,6 +83,10 @@ import {
 } from './helpers/room-gallery-fixtures';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
+import {
+  openStationDetailsDialog,
+  openStationsDialog,
+} from './helpers/station-chrome';
 
 /**
  * Build gallery — an at-a-glance contact sheet of what the current build looks
@@ -305,14 +309,12 @@ async function assertGalleryConnectionChrome(page: Page): Promise<void> {
   await expect(chip).toHaveClass(/app-toolbar__conn--compact/);
   // The accessible name contains the visible saved name (WCAG 2.5.3).
   const visible = GALLERY_CONNECTION_NAME;
-  const named = `Choose Station — Connected · ${visible}`;
+  const named = `${visible}, Station menu`;
   await expect(chip).toHaveAttribute('aria-label', named);
   await expect(chip).toHaveAttribute('title', named);
   await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(visible);
-  // Compact still means the separate state and name spans do not render; the
-  // single short label replaces them.
+  // A connected Station shows no state word: the dot, the name, a chevron.
   await expect(chip.locator('.app-toolbar__conn-state')).toHaveCount(0);
-  await expect(chip.locator('.app-toolbar__conn-name')).toHaveCount(0);
   // The gallery is a browser E2E instance, never a supervised desktop
   // sidecar — and a sidecar's "App only" is news, so it would have kept the
   // full chip. Pinning its absence is also the premise for the compact form.
@@ -2692,68 +2694,29 @@ function inventoryDrilldownScreens(): Screen[] {
 }
 
 /**
- * The Station switcher with a desktop's worth of saved Stations: the active
- * one, two that answer and two whose connections are refused, at 390 and 1440
- * in both themes, plus the inline forget confirmation. Every extra Station is
- * routed here. The switcher calls a Station Online only when its public
- * handshake answers as a Station, so the two that answer serve the gallery's
- * handshake on that path; an empty 200 there reads as "Not confirmed".
- * (Playwright adds the CORS headers a cross-origin read needs to a fulfilled
- * response that has none.) Extra profiles join the gallery's own seed only on
- * this screen's URL, and only once, since init scripts outlive the screen.
+ * The Station menu with a desktop's worth of saved Stations: the active one,
+ * two that answer and two whose connections are refused, at 390 and 1440 in
+ * both themes. Every extra Station is routed here. The menu calls a Station
+ * Online only when its public handshake answers as a Station, so the two that
+ * answer serve the gallery's handshake on that path; an empty 200 there reads
+ * as "Needs access". (Playwright adds the CORS headers a cross-origin read
+ * needs to a fulfilled response that has none.) Extra profiles join the
+ * gallery's own seed only on this screen's URL, and only once, since init
+ * scripts outlive the screen.
  */
 function stationSwitcherScreens(): Screen[] {
   const online = 'https://online.gallery.test';
   const offline = 'https://offline.gallery.test';
   const shots = [DESKTOP, MOBILE].flatMap((viewport) =>
-    (['dark', 'light'] as const).map((theme) => ({
-      viewport,
-      theme,
-      armed: false,
-      forgotten: undefined as 'keyboard' | 'pointer' | undefined,
-      extra: false,
-    })),
+    (['dark', 'light'] as const).map((theme) => ({ viewport, theme })),
   );
-  shots.push({
-    viewport: DESKTOP,
-    theme: 'dark',
-    armed: true,
-    forgotten: undefined,
-    extra: false,
-  });
-  // Forgetting a Station never closes the menu: from exactly five Stations
-  // the filter field unmounts with focus on it; from six it stays. One
-  // screen each for the keyboard, the pointer and the six-Station case.
-  shots.push(
-    {
-      viewport: DESKTOP,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'keyboard',
-      extra: false,
-    },
-    {
-      viewport: MOBILE,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'pointer',
-      extra: false,
-    },
-    {
-      viewport: DESKTOP,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'keyboard',
-      extra: true,
-    },
-  );
-  return shots.map(({ viewport, theme, armed, forgotten, extra }): Screen => {
+  return shots.map(({ viewport, theme }): Screen => {
     const device = viewport === MOBILE ? 'mobile' : 'desktop';
-    const name = `station-switcher${armed ? '-forget' : ''}${forgotten ? `-after-${forgotten}${extra ? '-six' : ''}` : ''}-${theme}-${device}`;
+    const name = `station-switcher-${theme}-${device}`;
     let cleanups: (() => Promise<void>)[] = [];
     return {
       name,
-      title: `Station switcher${armed ? ' — forget' : ''}${forgotten ? ` — after forgetting by ${forgotten}${extra ? ' from six' : ' from five'}` : ''}, ${theme} (${device})`,
+      title: `Station menu, ${theme} (${device})`,
       path: '/?gallery=station-switcher',
       viewport,
       beforeGoto: async (page) => {
@@ -2811,9 +2774,6 @@ function stationSwitcherScreens(): Screen[] {
               ['media', 'Media server', online],
               ['laptop', 'Laptop', offline],
               ['dev', 'Old dev instance', `${offline}/dev`],
-              ...(extra
-                ? ([['spare', 'Spare box', `${online}/spare`]] as const)
-                : []),
             ],
           },
         );
@@ -2828,61 +2788,29 @@ function stationSwitcherScreens(): Screen[] {
         await expect(
           page.getByRole('searchbox', { name: 'Find a Station' }),
         ).toBeFocused();
+        // One state word per row, no health sentence, and no Forget: that
+        // moved to the Station page.
         await expect(
-          menu.getByRole('menuitemradio', { name: 'Media server — Online' }),
+          menu.getByRole('menuitem', { name: 'Media server, Online' }),
         ).toBeVisible();
         await expect(
-          menu.getByRole('menuitem', { name: 'Forget 2 unreachable' }),
+          menu.getByRole('menuitem', { name: 'Laptop, Unreachable' }),
         ).toBeVisible();
-        // A Station that would fail if chosen is drawn greyed out. Its row is
-        // `aria-disabled`, not `disabled`, so the shared disabled-row style
-        // does not reach it and only its own rule keeps it apart from a row
-        // that can be chosen.
+        await expect(menu.getByRole('menuitem', { name: /^Forget/ })).toHaveCount(
+          0,
+        );
+        await expect(
+          menu.getByRole('menuitem', { name: 'Manage Station' }),
+        ).toBeVisible();
+        // A Station that would fail if chosen is drawn greyed out, apart from
+        // a row that can be chosen.
         const rowColour = (name: RegExp) =>
           menu
-            .getByRole('menuitemradio', { name })
+            .getByRole('menuitem', { name })
             .evaluate((row) => getComputedStyle(row).color);
-        expect(await rowColour(/^Laptop — Unreachable/)).not.toBe(
-          await rowColour(/^Media server — Online/),
+        expect(await rowColour(/^Laptop, Unreachable/)).not.toBe(
+          await rowColour(/^Media server, Online/),
         );
-        if (armed) {
-          await menu
-            .getByRole('menuitemradio', { name: /^Old dev instance/ })
-            .press('Delete');
-          const confirm = menu.getByRole('menuitem', {
-            name: 'Forget Old dev instance',
-          });
-          await expect(confirm).toBeFocused();
-          if (forgotten) {
-            if (forgotten === 'keyboard') await confirm.press('Enter');
-            else await confirm.click();
-            await expect(
-              menu.getByRole('menuitemradio', { name: /^Old dev instance/ }),
-            ).toHaveCount(0);
-            // The menu stays open and focus sits on a visible item inside it,
-            // not on a removed element or <body>. Asserted after a settle
-            // tick: a menu that closes on focus loss does so asynchronously.
-            await page.waitForTimeout(300);
-            await expect(menu).toBeVisible();
-            const focus = await page.evaluate(() => {
-              const active = document.activeElement;
-              const box = active?.getBoundingClientRect();
-              return {
-                inMenu: Boolean(
-                  active?.closest('.app-toolbar__station-switcher'),
-                ),
-                visible: Boolean(box && box.width > 0 && box.height > 0),
-              };
-            });
-            expect(focus.inMenu).toBe(true);
-            expect(focus.visible).toBe(true);
-            expect(
-              await page
-                .getByRole('searchbox', { name: 'Find a Station' })
-                .count(),
-            ).toBe(extra ? 1 : 0);
-          }
-        }
       },
       cleanup: async () => {
         for (const cleanup of cleanups.splice(0)) await cleanup();
@@ -6982,10 +6910,7 @@ const SCREENS: Screen[] = [
           },
         );
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-            .click();
+          await openStationsDialog(page);
           const dialog = page.getByRole('dialog');
           await dialog
             .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -7052,10 +6977,7 @@ const SCREENS: Screen[] = [
             }),
         );
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-            .click();
+          await openStationsDialog(page);
           const dialog = page.getByRole('dialog');
           await dialog
             .getByRole('button', {
@@ -7818,10 +7740,7 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: /^Station details/ })
-            .click();
+          await openStationDetailsDialog(page);
           const details = page.getByRole('dialog', {
             name: 'Station details',
             exact: true,
