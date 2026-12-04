@@ -404,6 +404,8 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
+  // The recheck read's ceiling cannot bound a synchronous wait on the home
+  // schema lock taken inside this call (#5842).
   await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();

@@ -16,7 +16,8 @@ const temp = trackTempDirs();
  * never settles is retired after a ceiling, a fresh read replaces it, and only
  * so many retired reads may stay pending. Every case goes through the real
  * route; the held read is the dependency (the loader, or the file read the real
- * loader makes), and the clock is the system time, moved by the test.
+ * loader makes), and time is faked: the test moves the monotonic clock the
+ * read's age is measured on, and can move the wall clock separately.
  */
 vi.mock('../../../providers/auth/cli-auth.js', async (importOriginal) => ({
   ...(await importOriginal<
@@ -58,11 +59,11 @@ const REAL_IO_BUDGET_MS = 400;
 const REAL_IO_CEILING_MS = REAL_IO_BUDGET_MS * 4;
 const START = new Date('2026-12-04T00:00:00Z').getTime();
 
-let now = START;
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  // Both clocks are the test's: the read's age is on the monotonic one, the
+  // wall clock is what an operator or time sync can move under it.
+  vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(START);
-  now = START;
   fileReads.hold = false;
   fileReads.signals.length = 0;
 });
@@ -70,9 +71,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Time passes on both clocks. */
 function later(ms: number) {
-  now += ms;
-  vi.setSystemTime(now);
+  vi.advanceTimersByTime(ms);
 }
 
 function recheckApp(configLoader: unknown, budgetMs = BUDGET_MS) {
@@ -181,6 +182,22 @@ describe('POST /registry/recheck shared configuration read', () => {
     // The retired read was told to stop; the fresh one was not.
     expect(reads[0]?.signal?.aborted).toBe(true);
     expect(reads[1]?.signal?.aborted).toBe(false);
+  });
+
+  test('a wall clock moved back does not stretch the ceiling: the read is retired by elapsed time, and a fresh observation follows with the first read still held', async () => {
+    const { loader, reads } = scriptedLoader(['hold']);
+    const { check, engineDiscovery } = recheckApp(loader);
+    expect((await check()).detection).toMatchObject({ reason: 'timed_out' });
+
+    // An hour back on the wall clock, then more than the ceiling of real time.
+    vi.setSystemTime(START - 60 * 60 * 1000);
+    later(CEILING_MS + 1);
+    expect(Date.now()).toBeLessThan(START);
+
+    expect((await check()).detection).toMatchObject({ status: 'observed' });
+    expect(reads).toHaveLength(2);
+    expect(reads[0]?.signal?.aborted).toBe(true);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
   });
 
   test('with two retired reads still pending no third read starts: the reply is unobserved/failed with its own cause, and a settled retired read makes room again', async () => {

@@ -26,7 +26,10 @@ export type InstallCheck =
   | 'looking'
   | 'not-found'
   | 'could-not-check'
-  /** Like `could-not-check`, and asking again will not help until a restart. */
+  /**
+   * Like `could-not-check`, and asking again will not help until one of the
+   * stuck reads settles; a restart clears them all.
+   */
   | 'settings-unreadable';
 
 type Checks = Readonly<Record<string, InstallCheck | undefined>>;

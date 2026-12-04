@@ -517,8 +517,9 @@ export type ACPEngineDetection =
       status: 'unobserved';
       reason: 'timed_out' | 'failed' | 'earlier_scan';
       /**
-       * Why a `failed` look will not mend by asking again: the host's saved
-       * settings could not be read and earlier reads are still stuck. A
+       * Why a `failed` look will not mend by asking again right away: the
+       * host's saved settings could not be read and two earlier reads are
+       * still stuck (one settling makes room again). A
        * reader that does not know it treats the reply as an ordinary `failed`.
        */
       cause?: 'settings_unreadable';

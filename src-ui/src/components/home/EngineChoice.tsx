@@ -198,7 +198,8 @@ function NativeCard({
         />
       ) : check === 'settings-unreadable' ? (
         // The host could not read its own settings: nothing says the program
-        // is missing, and looking again will not mend it until a restart.
+        // is missing, and looking again will not mend it until a stuck read
+        // settles (a restart clears them all).
         <div className="engine-choice__action">
           <p id={noInstallId} className="engine-choice__line" role="status">
             {SETTINGS_UNREADABLE_LINE}

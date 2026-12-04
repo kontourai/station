@@ -885,9 +885,10 @@ export function createACPRoutes(
     detection: {
       status: 'unobserved' as const,
       reason,
-      // Why a `failed` look will not mend on its own: Station's saved settings
-      // cannot be read, and earlier reads are still stuck. Older readers of
-      // the reply see an ordinary `failed`.
+      // Why a `failed` look will not mend by asking again right away: Station's
+      // saved settings cannot be read, and two retired reads are still stuck
+      // (one settling makes room again). Older readers of the reply see an
+      // ordinary `failed`.
       ...(cause ? { cause } : {}),
     },
   });

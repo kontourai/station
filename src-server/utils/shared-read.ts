@@ -41,9 +41,12 @@ export function createExpiringSharedRead<T>(options: {
   start: (signal: AbortSignal) => Promise<T>;
   ceilingMs: number;
   maxRetired: number;
+  /** Milliseconds on a monotonic clock; defaults to `performance.now()`. */
   now?: () => number;
 }) {
-  const now = options.now ?? (() => Date.now());
+  // A read's age is measured on a monotonic clock: a wall clock moved back
+  // would otherwise stretch the ceiling by the size of the adjustment.
+  const now = options.now ?? (() => performance.now());
   let current: Run<T> | undefined;
   const retired = new Set<Run<T>>();
 
