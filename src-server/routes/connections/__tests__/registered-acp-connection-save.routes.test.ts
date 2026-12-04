@@ -1,16 +1,10 @@
 import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
@@ -34,13 +28,10 @@ const { createLogger } = await import('../../../utils/logger.js');
 
 const DEFAULT_ID = 'registered-acp-fixture';
 const OTHER_ID = 'other-acp-engine';
-const homes: string[] = [];
+const makeTempHome = trackTempDirs();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const home of homes.splice(0)) {
-    rmSync(home, { recursive: true, force: true });
-  }
 });
 
 /**
@@ -61,8 +52,7 @@ async function acpFixture(
 ) {
   const ID = options.id ?? DEFAULT_ID;
   const registered = options.registered ?? true;
-  const home = mkdtempSync(join(tmpdir(), 'station-registered-acp-'));
-  homes.push(home);
+  const home = makeTempHome('station-registered-acp-');
   const configLoader = new ConfigLoader({ projectHomeDir: home });
   await loadOrCreateAgentRegistry(configLoader);
   const acpRecord = (id: string, name: string) => ({
