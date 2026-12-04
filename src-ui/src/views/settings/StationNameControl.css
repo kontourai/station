@@ -14,6 +14,13 @@
   gap: var(--k-space-2);
 }
 
+/* "Get help" is a 44px touch box on a phone; centre its text in that box so it
+   sits on the badge's line instead of above it. */
+.station-name-control__managed .button--link {
+  display: inline-flex;
+  align-items: center;
+}
+
 .station-name-control__managed:empty {
   display: none;
 }

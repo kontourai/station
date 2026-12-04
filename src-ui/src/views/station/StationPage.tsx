@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   PageEyebrowTrail,
   PageHeaderScope,
@@ -9,6 +9,7 @@ import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { StationSection } from '../../types';
 import { StationDevices } from './StationDevices';
+import { StationIdentityLine } from './StationIdentityLine';
 import { StationOtherStations } from './StationOtherStations';
 import { StationOverview } from './StationOverview';
 import { StationPeople } from './StationPeople';
@@ -42,6 +43,7 @@ export function StationPage({ section }: { section: StationSection }) {
   const { navigate } = useNavigation();
   const isMobile = useIsMobile();
   const name = useThisStationName() ?? 'This Station';
+  const [renaming, setRenaming] = useState(false);
   const eyebrow = useMemo(
     () =>
       section === 'overview' ? undefined : (
@@ -53,17 +55,33 @@ export function StationPage({ section }: { section: StationSection }) {
       ),
     [section, navigate],
   );
+  // The overview's subtitle is the identity line (state, how it is reached,
+  // Rename), like every other page's subtitle; the editor Rename opens is in
+  // the body. Memoised: the header store compares the node by identity.
+  const identity = useMemo(
+    () => (
+      <StationIdentityLine
+        renaming={renaming}
+        onRename={() => setRenaming(true)}
+      />
+    ),
+    [renaming],
+  );
   usePageHeader({
     eyebrow,
     title: section === 'overview' ? name : stationSectionLabel(section),
     subtitle:
-      section === 'overview' ? undefined : sectionSubtitle(section, name),
+      section === 'overview' ? identity : sectionSubtitle(section, name),
   });
   return (
     <PageHeaderScope>
       <div className={`station-page station-page--${section}`}>
         {section === 'overview' ? (
-          <StationOverview phone={isMobile} />
+          <StationOverview
+            phone={isMobile}
+            renaming={renaming}
+            onRenameDone={() => setRenaming(false)}
+          />
         ) : section === 'devices' ? (
           <StationDevices />
         ) : section === 'people' ? (

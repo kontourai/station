@@ -73,7 +73,11 @@ export function StationNameControl({
       <Field
         label="Station name"
         htmlFor="station-name-input"
-        hint="Every device sees this name for this Station. Only this Station’s local operator can change it."
+        hint={
+          locked
+            ? `Set by ${managed?.organization ?? 'your organization'}’s policy.`
+            : 'Every device sees this name for this Station. Only this Station’s local operator can change it.'
+        }
       >
         <Input
           id="station-name-input"
@@ -86,16 +90,19 @@ export function StationNameControl({
         />
       </Field>
       <div className="station-name-control__actions">
-        <Button
-          type="submit"
-          size="sm"
-          variant="primary"
-          disabled={invalid || unchanged || locked}
-          pending={update.isPending}
-          pendingLabel="Saving…"
-        >
-          Save name
-        </Button>
+        {/* A locked name cannot be saved, so the button is not offered. */}
+        {!locked && (
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            disabled={invalid || unchanged}
+            pending={update.isPending}
+            pendingLabel="Saving…"
+          >
+            Save name
+          </Button>
+        )}
         {onDone && (
           <Button type="button" size="sm" onClick={onDone}>
             Cancel

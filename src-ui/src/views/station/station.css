@@ -16,17 +16,6 @@
   min-width: 0;
 }
 
-.station-identity {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.station-identity__line {
-  margin: 0;
-  color: var(--k-text-muted);
-}
-
 .station-overview__columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));

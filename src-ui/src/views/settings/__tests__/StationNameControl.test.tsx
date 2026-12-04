@@ -143,8 +143,54 @@ it('is disabled, with the policy’s badge, when a managed policy locks the name
     'disabled',
     true,
   );
-  expect(screen.getByRole('button', { name: 'Save name' })).toHaveProperty(
+});
+
+it('C5: under a lock says whose policy set the name, and offers no Save name', () => {
+  state.provenance = {
+    stationName: {
+      source: 'managed',
+      locked: true,
+      organization: 'Example Corp',
+      supportUrl: 'https://help.example.test/station',
+    },
+  };
+  renderControl();
+  expect(screen.getByText('Set by Example Corp’s policy.')).toBeTruthy();
+  expect(
+    screen.queryByText(/Only this Station’s local operator can change it/),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull();
+  expect(screen.getByLabelText('Station name')).toHaveProperty(
     'disabled',
     true,
   );
+});
+
+it('C5: a managed default that is not locked keeps the editor and its own hint', () => {
+  state.provenance = {
+    stationName: {
+      source: 'managed',
+      locked: false,
+      organization: 'Example Corp',
+      supportUrl: null,
+    },
+  };
+  renderControl();
+  expect(screen.getByRole('button', { name: 'Save name' })).toBeTruthy();
+  expect(screen.queryByText(/^Set by /)).toBeNull();
+});
+
+it('C5: Cancel stays available under a lock, so the editor can be closed', () => {
+  state.provenance = {
+    stationName: {
+      source: 'managed',
+      locked: true,
+      organization: 'Example Corp',
+      supportUrl: null,
+    },
+  };
+  const done = vi.fn();
+  renderControl(done);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(done).toHaveBeenCalled();
 });

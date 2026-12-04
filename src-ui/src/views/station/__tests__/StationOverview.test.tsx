@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => {
@@ -90,12 +91,37 @@ vi.mock('../../settings/StationNameControl', () => ({
   ),
 }));
 
+import { StationIdentityLine } from '../StationIdentityLine';
 import { StationOverview } from '../StationOverview';
+
+/**
+ * The overview and the identity line the page publishes as its header's
+ * subtitle, wired the way the Station page wires them: the line's Rename opens
+ * the editor in the body.
+ */
+function Page({ phone }: { phone: boolean }) {
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <>
+      <p className="page__subtitle" data-testid="subtitle">
+        <StationIdentityLine
+          renaming={renaming}
+          onRename={() => setRenaming(true)}
+        />
+      </p>
+      <StationOverview
+        phone={phone}
+        renaming={renaming}
+        onRenameDone={() => setRenaming(false)}
+      />
+    </>
+  );
+}
 
 function renderOverview(phone = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <StationOverview phone={phone} />
+      <Page phone={phone} />
     </QueryClientProvider>,
   );
 }
@@ -201,7 +227,7 @@ describe('the Station page overview', () => {
     state.statusError = true;
     rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <StationOverview phone={false} />
+        <Page phone={false} />
       </QueryClientProvider>,
     );
     expect(screen.getByText('Can’t connect')).toBeTruthy();
@@ -226,6 +252,22 @@ describe('the Station page overview', () => {
       expect(line.textContent).not.toContain('http');
     });
 
+    it('C2: the identity line is the page header’s subtitle, and the Rename editor stays in the body', () => {
+      renderOverview();
+      const subtitle = screen.getByTestId('subtitle');
+      expect(subtitle.textContent).toContain('The Station you are using now.');
+      expect(
+        within(subtitle).getByRole('button', { name: 'Rename' }),
+      ).toBeTruthy();
+      expect(
+        document.querySelector('.station-overview')?.textContent,
+      ).not.toContain('The Station you are using now.');
+      fireEvent.click(within(subtitle).getByRole('button', { name: 'Rename' }));
+      const editor = screen.getByTestId('name-editor');
+      expect(subtitle.contains(editor)).toBe(false);
+      expect(editor.closest('.station-overview')).not.toBeNull();
+    });
+
     it('keeps Rename inside the same sentence, as a link-styled button', () => {
       renderOverview();
       const line = screen
@@ -236,6 +278,24 @@ describe('the Station page overview', () => {
   });
 
   describe('the details', () => {
+    it('C1: on a phone shows the same Details group, after "On this device"', async () => {
+      renderOverview(true);
+      await screen.findByText('0.2.0');
+      const device = screen.getByRole('region', { name: /^On this device/ });
+      const details = screen.getByRole('region', { name: /^Details/ });
+      expect(
+        device.compareDocumentPosition(details) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const group = screen.getByRole('region', { name: /^Details/ });
+      expect(
+        within(group).getByText('https://studio.example.test'),
+      ).toBeTruthy();
+      expect(within(group).getByText('0.2.0')).toBeTruthy();
+      expect(within(group).getByText('abc1234 · stable')).toBeTruthy();
+      expect(within(group).getByText(/^Checked /)).toBeTruthy();
+    });
+
     it('lists the address, version, build and health in one card', () => {
       renderOverview();
       return screen.findByText('0.2.0').then(() => {
