@@ -835,6 +835,109 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeVisible();
   });
 
+  for (const newerDraft of [false, true]) {
+    test(`a delayed desktop continuation ${newerDraft ? 'preserves a newer same-URL New chat draft' : 'completes cold chat focus'}`, async ({
+      page,
+    }) => {
+      await mockTaskFirstHome(page);
+      const now = Date.now();
+      await page.clock.setFixedTime(now);
+      const initialLayouts = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/projects/station/layouts',
+      );
+      await page.goto('/');
+      expect(await (await initialLayouts).finished()).toBeNull();
+      const continuation = page
+        .getByRole('region', { name: 'Continue', exact: true })
+        .getByRole('button', {
+          name: /^Worker task · task first home\b/,
+        });
+      await expect(continuation).toBeVisible();
+      await page.clock.setFixedTime(now + 61_000);
+      let releaseLayouts!: () => void;
+      const layoutsReleased = new Promise<void>((resolve) => {
+        releaseLayouts = resolve;
+      });
+      await page.route('**/api/projects/station/layouts', async (route) => {
+        await layoutsReleased;
+        await route.fulfill(
+          json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
+        );
+      });
+      try {
+        const layoutsRequested = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === '/api/projects/station/layouts',
+        );
+        await continuation.click();
+        await layoutsRequested;
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe('task-first-home');
+        expect(new URL(page.url()).pathname).toBe('/');
+        if (!newerDraft) {
+          releaseLayouts();
+          await expect
+            .poll(() => new URL(page.url()).pathname)
+            .toBe('/projects/station/layouts/coding');
+          await expect(
+            page
+              .getByRole('region', { name: 'Chat', exact: true })
+              .getByRole('button', {
+                name: /^Worker task · task first home\b/,
+              }),
+          ).toHaveAttribute('aria-current', 'true');
+          return;
+        }
+        const focusedUrl = page.url();
+        await page
+          .getByRole('region', { name: 'Dock', exact: true })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click();
+        const draft = page
+          .getByRole('region', { name: 'New chat', exact: true })
+          .getByRole('form', { name: 'Start work' });
+        await expect(draft).toBeVisible();
+        await expect(page).toHaveURL(focusedUrl);
+        const input = draft.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await input.fill('Keep this newer draft');
+        const layoutsReceived = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+            '/api/projects/station/layouts',
+        );
+        releaseLayouts();
+        const response = await layoutsReceived;
+        expect(await response.finished()).toBeNull();
+        expect(await response.json()).toEqual({
+          success: true,
+          data: [{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }],
+        });
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+        });
+        await expect(page).toHaveURL(focusedUrl);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('Keep this newer draft');
+        await input.press('End');
+        await input.pressSequentially(' and keep typing');
+        await expect(input).toHaveValue(
+          'Keep this newer draft and keep typing',
+        );
+      } finally {
+        releaseLayouts();
+      }
+    });
+  }
+
   test('desktop prioritizes continuation, guided actions, concrete identity, and customization deep links', async ({
     page,
   }) => {
