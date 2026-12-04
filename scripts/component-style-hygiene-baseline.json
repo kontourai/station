@@ -127,7 +127,8 @@
       "legacy-token:--warning-text": 1
     },
     "src-ui/src/components/AgentReadinessCell.tsx": {
-      "bespoke-action:{className ?? 'agent-readiness__action'}": 2
+      "bespoke-action:{className ?? 'agent-readiness__action'}": 2,
+      "state-badge:StatusBadge": 1
     },
     "src-ui/src/components/Checkbox.css": {
       "legacy-token:--border-primary": 1,
@@ -382,7 +383,8 @@
       "legacy-token:--text-sm": 3,
       "legacy-token:--text-muted": 5,
       "legacy-token:--text-lg": 1,
-      "legacy-token:--text-base": 2
+      "legacy-token:--text-base": 2,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/attention/AttentionHistoryItem.tsx": {
       "bespoke-action:\"notification-history__action\"": 2,
@@ -509,7 +511,8 @@
       "legacy-token:--font-mono": 3,
       "legacy-token:--space-8": 3,
       "legacy-token:--warning-text": 2,
-      "legacy-token:--success-text": 2
+      "legacy-token:--success-text": 2,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat-dock/CommandLauncher.tsx": {
       "bespoke-dialog:div": 1,
@@ -548,7 +551,8 @@
       "legacy-token:--bg-primary": 1,
       "legacy-token:--warning-text": 1,
       "legacy-token:--success-text": 1,
-      "legacy-token:--shadow-lg": 1
+      "legacy-token:--shadow-lg": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
       "bespoke-action:\"session-context-card__action\"": 1
@@ -562,7 +566,8 @@
       "legacy-token:--text-primary": 1,
       "legacy-token:--text-muted": 1,
       "legacy-token:--warning-text": 1,
-      "legacy-token:--success-text": 1
+      "legacy-token:--success-text": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
       "legacy-token:--text-muted": 1,
@@ -584,7 +589,8 @@
       "legacy-token:--text-md": 1,
       "legacy-token:--border-primary": 1,
       "legacy-token:--text-secondary": 1,
-      "legacy-token:--error-text": 1
+      "legacy-token:--error-text": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "bespoke-action:\"background-tasks-sheet__action\"": 1,
@@ -641,7 +647,8 @@
       "legacy-token:--radius-md": 3,
       "legacy-token:--bg-secondary": 2,
       "legacy-token:--text-primary": 2,
-      "legacy-token:--accent-primary": 2
+      "legacy-token:--accent-primary": 2,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat/ConversationTimeline.css": {
       "legacy-token:--border-primary": 2,
@@ -845,7 +852,8 @@
       "legacy-token:--warning-primary": 1,
       "legacy-token:--warning-bg": 1,
       "legacy-token:--shadow-lg": 2,
-      "legacy-token:--success-text": 1
+      "legacy-token:--success-text": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/chat/message-bubble/MessageDeliveryNote.tsx": {
       "bespoke-action:\"message-delivery__action\"": 4
@@ -904,7 +912,8 @@
       "legacy-token:--bg-primary": 1,
       "legacy-token:--border-primary": 1,
       "legacy-token:--font-mono": 1,
-      "legacy-token:--error-text": 1
+      "legacy-token:--error-text": 1,
+      "legacy-token:--status-error": 2
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
       "legacy-token:--border-primary": 15,
@@ -933,7 +942,8 @@
       "legacy-token:--text-2xl": 1,
       "legacy-token:--bg-tertiary": 1,
       "legacy-token:--warning-text": 3,
-      "legacy-token:--success-text": 3
+      "legacy-token:--success-text": 3,
+      "legacy-token:--status-error": 2
     },
     "src-ui/src/components/coding-layout/CodingTerminalPanel.tsx": {
       "alert-with-action:div": 1
@@ -1064,7 +1074,8 @@
     },
     "src-ui/src/components/drafts/DiscardDraftButton.css": {
       "legacy-token:--space-1": 1,
-      "legacy-token:--text-xs": 1
+      "legacy-token:--text-xs": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/editor-controls.css": {
       "legacy-token:--space-8": 1,
@@ -1170,7 +1181,8 @@
       "bespoke-action:{`home-view__action${className ? ` ${className}` : ''}`}": 1
     },
     "src-ui/src/components/home/HomeStartComposer.tsx": {
-      "alert-with-action:p": 1
+      "alert-with-action:p": 1,
+      "retired-button:variant=\"link\"": 2
     },
     "src-ui/src/components/host-action/HostAction.css": {
       "legacy-token:--space-2": 1,
@@ -1211,7 +1223,8 @@
       "legacy-token:--bg-primary": 1,
       "legacy-token:--text-xs": 1,
       "legacy-token:--warning-text": 1,
-      "legacy-token:--success-text": 1
+      "legacy-token:--success-text": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/components/inbox-row/WorkGroupLabel.css": {
       "legacy-token:--font-sans": 1,
@@ -1487,7 +1500,8 @@
       "legacy-token:--border-primary": 1,
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--text-primary": 1,
-      "legacy-token:--text-muted": 1
+      "legacy-token:--text-muted": 1,
+      "legacy-token:--status-error": 2
     },
     "src-ui/src/components/session/ModelPickerDialogFrame.tsx": {
       "bespoke-dialog:div": 1
@@ -1582,7 +1596,8 @@
     "src-ui/src/components/voice/VoiceOrb.css": {
       "legacy-token:--bg-tertiary": 1,
       "legacy-token:--text-xl": 1,
-      "legacy-token:--text-muted": 1
+      "legacy-token:--text-muted": 1,
+      "legacy-token:--health-error": 2
     },
     "src-ui/src/components/voice/VoicePill.css": {
       "legacy-token:--bg-secondary": 2,
@@ -1590,7 +1605,9 @@
       "legacy-token:--text-primary": 2,
       "legacy-token:--text-md": 1,
       "legacy-token:--text-xs": 1,
-      "legacy-token:--error-fill": 1
+      "legacy-token:--error-fill": 1,
+      "legacy-token:--health-success": 4,
+      "legacy-token:--health-warning": 1
     },
     "src-ui/src/float-over-chat/FloatOverChat.css": {
       "legacy-token:--bg-secondary": 3,
@@ -1679,7 +1696,9 @@
       "legacy-token:--error-bg": 4,
       "legacy-token:--error-border": 3,
       "legacy-token:--error-fill": 1,
-      "legacy-token:--error-dark": 1
+      "legacy-token:--error-dark": 1,
+      "legacy-token:--status-error": 4,
+      "legacy-token:--health-warning": 1
     },
     "src-ui/src/live-surface/LiveSurfaceCanvas.css": {
       "legacy-token:--space-2": 6,
@@ -1831,7 +1850,10 @@
       "legacy-token:--text-base": 1,
       "legacy-token:--success-text": 7,
       "legacy-token:--error-text": 5,
-      "legacy-token:--warning-text": 3
+      "legacy-token:--warning-text": 3,
+      "legacy-token:--health-success": 2,
+      "legacy-token:--health-warning": 2,
+      "legacy-token:--health-error": 2
     },
     "src-ui/src/views/PluginManagementView.css": {
       "legacy-token:--bg-secondary": 2,
@@ -1908,7 +1930,8 @@
       "legacy-token:--space-3": 1,
       "legacy-token:--text-xs": 1,
       "legacy-token:--success-text": 2,
-      "legacy-token:--warning-text": 2
+      "legacy-token:--warning-text": 2,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/views/ProjectSettingsView.tsx": {
       "bespoke-action:\"editor-btn editor-btn--primary\"": 1,
@@ -1962,7 +1985,8 @@
       "legacy-token:--bg-primary": 1,
       "legacy-token:--bg-elevated": 1,
       "legacy-token:--warning-text": 1,
-      "legacy-token:--success-text": 1
+      "legacy-token:--success-text": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/views/SettingsView.css": {
       "legacy-token:--border-primary": 18,
@@ -2024,7 +2048,8 @@
       "legacy-token:--bg-primary": 6,
       "legacy-token:--text-primary": 4,
       "legacy-token:--border-primary": 13,
-      "legacy-token:--bg-secondary": 4
+      "legacy-token:--bg-secondary": 4,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/views/activity/ActivityRowMenu.css": {
       "legacy-token:--radius-md": 1,
@@ -2236,7 +2261,9 @@
       "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1
     },
     "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "bespoke-action:\"knowledge-section__action-btn\"": 3
+      "bespoke-action:\"knowledge-section__action-btn\"": 3,
+      "retired-button:variant=\"link\"": 2,
+      "retired-button:variant=\"danger-outline\"": 1
     },
     "src-ui/src/views/project-settings/LayoutsSection.tsx": {
       "bespoke-action:\"knowledge-section__action-btn\"": 3
@@ -2573,7 +2600,8 @@
       "legacy-token:--radius-2": 2,
       "legacy-token:--text-secondary": 1,
       "legacy-token:--text-primary": 1,
-      "legacy-token:--success-border": 1
+      "legacy-token:--success-border": 1,
+      "legacy-token:--status-error": 1
     },
     "src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx": {
       "alert-with-action:div": 1
@@ -2596,6 +2624,37 @@
     },
     "src-ui/src/views/settings/DeviceHostsPanel.css": {
       "legacy-token:--error-text": 2
+    },
+    "src-ui/src/components/ManagedEngineNotice.tsx": {
+      "state-badge:Badge": 3
+    },
+    "src-ui/src/components/chat-start/StartComposer.tsx": {
+      "retired-button:variant=\"link\"": 1
+    },
+    "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx": {
+      "retired-button:variant=\"link\"": 1
+    },
+    "src-ui/src/components/flow/flow-events.css": {
+      "legacy-token:--status-error": 2
+    },
+    "src-ui/src/components/home/FoundEngines.tsx": {
+      "retired-button:variant=\"link\"": 1
+    },
+    "src-ui/src/views/SettingsView.tsx": {
+      "retired-button:variant=\"link\"": 1
+    },
+    "src-ui/src/views/connections-hub/IntegrationStatusSection.tsx": {
+      "state-badge:Badge": 1
+    },
+    "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": {
+      "retired-button:variant=\"danger-outline\"": 4
+    },
+    "src-ui/src/views/settings/StationRoutesSection.tsx": {
+      "retired-button:variant=\"link\"": 5,
+      "state-badge:Badge": 2
+    },
+    "src-ui/src/components/resource-hub/ResourceStatusBadge.tsx": {
+      "state-badge:Badge": 1
     }
   }
 }

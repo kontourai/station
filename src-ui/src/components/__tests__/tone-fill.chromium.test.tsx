@@ -21,7 +21,7 @@ const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 if (chromiumRequired() && !chromiumAvailable)
   throw new Error('Chromium is required for this run and is not installed');
 
-const CSS = ['../../index.css', '../PageCallout.css', '../StatusPill.css']
+const CSS = ['../../index.css', '../PageCallout.css', '../StatusChip.css']
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 

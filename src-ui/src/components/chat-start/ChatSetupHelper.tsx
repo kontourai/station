@@ -52,7 +52,7 @@ export function ChatSetupHelper({
     <section className="chat-start__setup" aria-label="Set up an engine">
       <div className="chat-start__recent-heading">
         <h4>Connect an engine or model to start chatting</h4>
-        <Button variant="link" pending={busy} onClick={onCheck}>
+        <Button variant="ghost" tone="link" pending={busy} onClick={onCheck}>
           Check again
         </Button>
       </div>
@@ -84,7 +84,8 @@ export function ChatSetupHelper({
                 />
                 {agent.slug === 'station' && (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     disabled={busy}
                     onClick={() => setChoosingStationEngine(true)}
                   >
@@ -116,7 +117,8 @@ export function ChatSetupHelper({
                           {item.installGuide.links?.map((link) => (
                             <Button
                               key={link}
-                              variant="link"
+                              variant="ghost"
+                              tone="link"
                               onClick={() => void openExternalLink(link)}
                             >
                               Open installation guide
@@ -127,7 +129,11 @@ export function ChatSetupHelper({
                     </div>
                   ))}
                   {canSignIn && (
-                    <Button variant="link" onClick={() => onSetup(agent)}>
+                    <Button
+                      variant="ghost"
+                      tone="link"
+                      onClick={() => onSetup(agent)}
+                    >
                       Sign in or manage accounts
                     </Button>
                   )}

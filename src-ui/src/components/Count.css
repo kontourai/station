@@ -1,0 +1,33 @@
+/* A number beside a label: unread, waiting, how many. Attention takes the
+   warning tone, so a count that needs you reads the same as a chip that does.
+   Quiet is a row's own count: a faint numeral, no fill. */
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 calc(var(--k-space-1) * 1.25);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-neutral-soft);
+  color: var(--st-neutral-ink);
+  font-size: var(--st-label);
+  font-weight: var(--st-w-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.count-pill--attention {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
+}
+
+.count-pill--quiet {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--st-text-faint);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-regular);
+}

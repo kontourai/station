@@ -9,7 +9,6 @@ import {
   usePluginsQuery,
   useRegistryItemsQuery,
 } from '@kontourai/station-sdk';
-import { Badge } from '@kontourai/ui/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -23,6 +22,7 @@ import {
   StationExtensionsAccess,
   useStationExtensionsAccess,
 } from '../../components/registry/StationExtensionsAccess';
+import { StatusChip } from '../../components/StatusChip';
 import {
   describeReadFailure,
   Empty,
@@ -532,7 +532,7 @@ function DiscoverCard({
         <div className="discover__card-actions">
           {added ? (
             <>
-              <Badge value="Added" tone="active" />
+              <StatusChip tone="active">Added</StatusChip>
               <Button
                 variant="secondary"
                 size="sm"

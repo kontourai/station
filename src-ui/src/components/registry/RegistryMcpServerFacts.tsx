@@ -1,4 +1,5 @@
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
+import { StatusChip } from '../StatusChip';
 import {
   MCP_AUTH_MODE_LABELS,
   MCP_QUALIFICATION_LABELS,
@@ -24,10 +25,9 @@ export function McpQualificationBadge({
   listing: McpServerListing;
 }) {
   return (
-    <Badge
-      value={MCP_QUALIFICATION_LABELS[listing.qualification.state]}
-      tone={QUALIFICATION_TONES[listing.qualification.state]}
-    />
+    <StatusChip tone={QUALIFICATION_TONES[listing.qualification.state]}>
+      {MCP_QUALIFICATION_LABELS[listing.qualification.state]}
+    </StatusChip>
   );
 }
 
@@ -44,19 +44,18 @@ export function RegistryMcpServerFacts({
     <div className="registry-mcp" data-testid="registry-mcp-facts">
       <div className="page__meta-row">
         <McpQualificationBadge listing={listing} />
-        <Badge value={MCP_AUTH_MODE_LABELS[listing.authMode]} tone="neutral" />
+        <StatusChip tone="neutral">
+          {MCP_AUTH_MODE_LABELS[listing.authMode]}
+        </StatusChip>
         {listing.launchStage && (
-          <Badge
-            value={
-              listing.launchStage === 'developer-preview'
-                ? 'Developer Preview'
-                : 'Preview'
-            }
-            tone="caution"
-          />
+          <StatusChip tone="caution">
+            {listing.launchStage === 'developer-preview'
+              ? 'Developer Preview'
+              : 'Preview'}
+          </StatusChip>
         )}
         {listing.contentTrust === 'untrusted' && (
-          <Badge value="Untrusted content" tone="caution" />
+          <StatusChip tone="caution">Untrusted content</StatusChip>
         )}
       </div>
       {listing.contentTrust === 'untrusted' && (

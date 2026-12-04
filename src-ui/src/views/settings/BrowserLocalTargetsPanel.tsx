@@ -90,7 +90,7 @@ export function BrowserLocalTargetsPanel({
               </span>
               <Button
                 size="sm"
-                variant="danger-outline"
+                variant="danger"
                 pending={remove.isPending && remove.variables === target.id}
                 onClick={() => remove.mutate(target.id)}
               >

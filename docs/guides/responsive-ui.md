@@ -403,8 +403,8 @@ button's accessible name states the exact count.
 each visible control's center and the right gutter with a long Station name
 and the capped badge, including widths on either side of the tight-gap rule.
 
-Shared tooltips use Station's 12px label size. Secondary metadata such as
-message timestamps may use 11px.
+Shared tooltips use the 12px meta size (`--st-meta`), which Compact density
+keeps. Secondary metadata such as message timestamps may use 11px.
 
 ### Action rows
 

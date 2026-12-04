@@ -301,7 +301,7 @@ function showApprovalToast(
   };
   const toastDecision = (
     option: InputRequestDecisionOption,
-    variant: 'primary' | 'secondary' | 'danger' | 'danger-outline',
+    variant: 'primary' | 'secondary' | 'danger',
   ) => ({
     label: option.label,
     variant,
@@ -341,7 +341,7 @@ function showApprovalToast(
           // Review (open the card), which stands in for Allow once.
           ...approvalDecisionBody(undefined)
             .options.filter((option) => option.effect === 'deny')
-            .map((option) => toastDecision(option, 'danger-outline')),
+            .map((option) => toastDecision(option, 'danger')),
           {
             label: 'Review',
             variant: 'primary' as const,
@@ -357,9 +357,7 @@ function showApprovalToast(
       : [
           // Deny, Allow once, then the menu: the order and tones of the
           // card's and the sheet's ActionRow (secondary, primary, overflow).
-          ...(layout.deny
-            ? [toastDecision(layout.deny, 'danger-outline')]
-            : []),
+          ...(layout.deny ? [toastDecision(layout.deny, 'danger')] : []),
           ...(layout.once ? [toastDecision(layout.once, 'primary')] : []),
           ...layout.sessionGrants.map((option) => ({
             ...toastDecision(option, 'secondary'),

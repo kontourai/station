@@ -230,12 +230,17 @@ hardcoded offsets to satisfy a blanket “no inline styles” slogan.
 
 Map a status value to a tone with the helpers in
 [station-tones.ts](../../src-ui/src/components/kontour/station-tones.ts) and
-render it with `StatusBadge` or `Badge` from `@kontourai/ui/react`; both take a
-`tone` and always show the label. Station restyles the positive, caution,
-negative and active `.tone-*` classes with AA-checked pairs. A custom status
-style uses `--k-positive`, `--k-caution`, `--k-negative`, `--k-active` or
-`--k-neutral`, with the matching `-soft` token as a tinted fill (there is no
-neutral soft fill), and always carries a text label: color only reinforces it.
+render it with `StatusChip` (`components/StatusChip`): a dot, a soft fill and the
+tone's ink, which always shows the label. A kind or scope is a `Tag` and a number a
+`Count` (`quiet` for a row's own count, `attention` for one that needs the person). The kit's `StatusBadge` and `Badge` are uppercase mono tags that Station
+does not use for state in the shell (panes, which import published packages only,
+still do). The chip reads the five state tones of the role layer, `--st-success`,
+`--st-warning`, `--st-danger`, `--st-info` and `--st-neutral`, each with `-ink`,
+`-soft` and `-line` partners; they derive from `--k-positive`, `--k-caution`,
+`--k-negative`, `--k-active` and `--k-neutral`, so colour themes recolour them.
+Station still restyles the positive, caution, negative and active `.tone-*` classes
+with AA-checked pairs for markup that has not moved. A custom status style uses
+the `--st-*` tones and always carries a text label: color only reinforces it.
 Check `node_modules/@kontourai/ui/tokens/tokens.css` before using a token that
 is not listed here. Existing components also use the older Station variables
 in `src-ui/src/index.css` (`--text-primary`, `--bg-secondary` and similar);

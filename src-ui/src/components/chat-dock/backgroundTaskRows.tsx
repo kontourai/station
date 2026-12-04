@@ -17,7 +17,7 @@ import {
   cacheInclusiveTotalTokens,
   foldUsageEvents,
 } from '@kontourai/station-shared/usage-fold';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import type {
   BackgroundTaskEntry,
@@ -41,6 +41,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
+import { StatusChip } from '../StatusChip';
 
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 
@@ -113,11 +114,12 @@ export function WorkStatusPill({
   label: string;
 }) {
   const pill = (
-    <Badge
-      value={label}
+    <StatusChip
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
       className={`work-status-pill work-status-pill--${status}`}
-    />
+    >
+      {label}
+    </StatusChip>
   );
   // Finished, but its reply stopped short: the warning mark every surface
   // gives it, beside the word.

@@ -6,12 +6,12 @@ import {
   useSessionGoalMutation,
   useSessionGoalQuery,
 } from '@kontourai/station-sdk/session-goals';
-import { Badge } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
 
 /**
@@ -107,7 +107,7 @@ function GoalSurface({
               ? 'Engine-owned'
               : 'Station-owned'}
             {' · '}
-            <Badge value={data.goal?.status ?? 'No goal'} />
+            <StatusChip>{data.goal?.status ?? 'No goal'}</StatusChip>
           </p>
           {data.goal && (
             <>

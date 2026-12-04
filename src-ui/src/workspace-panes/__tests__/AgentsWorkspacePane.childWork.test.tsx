@@ -1030,7 +1030,7 @@ test('section counts name what they count, and a tool card and a subagent row sa
     // Running: the tool card carries the shared pill in the active tone...
     const running = pill('Running');
     expect(running).toHaveLength(1);
-    expect(running[0]?.classList.contains('tone-active')).toBe(true);
+    expect(running[0]?.classList.contains('status-pill--active')).toBe(true);
     // ...and the subagent row the same word in its status column.
     const subagent = [...container.querySelectorAll('.child-work-row')].find(
       (node) =>
@@ -1042,7 +1042,7 @@ test('section counts name what they count, and a tool card and a subagent row sa
     expect(status?.firstChild?.textContent).toBe('Running');
     // A finished tool reads in sentence case, in the success tone.
     const [completed] = pill('Completed');
-    expect(completed?.classList.contains('tone-positive')).toBe(true);
+    expect(completed?.classList.contains('status-pill--positive')).toBe(true);
   } finally {
     activeChatsStore.removeChat(OTHER_CHAT);
   }

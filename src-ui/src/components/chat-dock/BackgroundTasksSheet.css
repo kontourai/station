@@ -308,23 +308,13 @@
   font-size: var(--k-text-sm);
 }
 
-.work-status-pill.work-status-pill {
-  /* Doubled class: beats the published `.badge` rule (mono, upper case)
-     whatever order the stylesheets load in. Sentence case, like every other
-     status word in a row. */
+.work-status-pill {
+  /* Truncates beside the row's own words instead of wrapping. */
   flex: 0 1 auto;
   min-width: 0;
   max-width: 45%;
   overflow: hidden;
-  padding: 1px var(--k-space-2);
-  border-radius: var(--radius-pill);
-  font-family: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  line-height: 1.35;
   text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
 }
 
 .work-status-mark {
@@ -339,15 +329,15 @@
   color: var(--k-caution);
 }
 
-.work-status-mark > .work-status-pill.work-status-pill {
+.work-status-mark > .work-status-pill {
   max-width: 100%;
 }
 
 /* A missing result and an unconfirmed stop are observations of an ABSENCE:
    dashed, so neither reads as a solid outcome. */
-.work-status-pill--unresolved.work-status-pill,
-.work-status-pill--stopped-unconfirmed.work-status-pill {
-  border-style: dashed;
+.work-status-pill--unresolved,
+.work-status-pill--stopped-unconfirmed {
+  border: 1px dashed var(--st-line-strong);
   background: transparent;
 }
 
