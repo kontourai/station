@@ -138,6 +138,11 @@ export function NotificationHistory({
       isCurrent: () => currentScope.current === scope,
       refresh: () => Promise.all([refetchAttention(), refetchNotifications()]),
     });
+    // The Undo notice sits below the bell's own layer (a passive notice never
+    // covers an open dialog), so an open bell, or its phone sheet and overlay,
+    // would cover the one Undo the row was just given. Close the bell: the
+    // person sees the notice and reaches its Undo, as on the Notifications page.
+    onClose();
   };
   // archive#1780: the row the attention projection correctly dropped lands
   // in "Recent activity" below. It is annotated here, never filtered again.
