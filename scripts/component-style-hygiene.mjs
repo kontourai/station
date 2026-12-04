@@ -71,88 +71,170 @@ function unwrapExpression(node) {
   return current;
 }
 
+const OTHER_DECLARATION = Object.freeze({ other: true });
+
+/** The identifiers a binding name (a name or a destructuring pattern) declares. */
+function boundNames(name, out = []) {
+  if (ts.isIdentifier(name)) out.push(name.text);
+  else
+    for (const element of name.elements)
+      if (ts.isBindingElement(element)) boundNames(element.name, out);
+  return out;
+}
+
 /**
- * The local names a file gives the components these rules are about, so a
- * renamed import (`import { Badge as Marker }`), a namespace import
- * (`Kit.Badge`, `UI.Button`) and a one-hop alias (`const Action = Button`,
- * written at the top level or inside a function) are read as what they are. A
- * name the file does not import is still matched by its own spelling, as
- * before. `badge` maps a local name to the kit component.
+ * The declaration of `name` that `scope` itself introduces: an import, a
+ * variable, a function or class, or a parameter. Anything that is not an
+ * import or a plain `const X = ...` is `OTHER_DECLARATION`, which still hides
+ * an outer binding of the same name.
  */
-function componentBindings(ast) {
-  const badge = new Map();
-  const button = new Set();
-  const kitNamespaces = new Set();
-  // Namespace imports of a module that owns a Button (see BUTTON_MODULE).
-  const namespaces = new Set();
-  const aliases = [];
-  for (const statement of ast.statements) {
-    if (!ts.isImportDeclaration(statement)) continue;
-    const kit =
-      ts.isStringLiteral(statement.moduleSpecifier) &&
-      KIT_MODULE.test(statement.moduleSpecifier.text);
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings) continue;
-    if (ts.isNamespaceImport(bindings)) {
-      if (BUTTON_MODULE.test(statement.moduleSpecifier.text))
-        namespaces.add(bindings.name.text);
-      if (kit) kitNamespaces.add(bindings.name.text);
-      continue;
+function declarationIn(scope, name) {
+  const fromList = (list) => {
+    for (const declaration of list.declarations) {
+      if (ts.isIdentifier(declaration.name)) {
+        if (declaration.name.text === name) return declaration;
+      } else if (boundNames(declaration.name).includes(name))
+        return OTHER_DECLARATION;
     }
-    for (const element of bindings.elements) {
-      const imported = (element.propertyName ?? element.name).text;
-      if (kit && KIT_STATE_BADGE.test(imported))
-        badge.set(element.name.text, imported);
-      if (BUTTON_TAG.test(imported)) button.add(element.name.text);
-    }
-  }
-  const collectAliases = (node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer
-    ) {
-      const target = unwrapExpression(node.initializer);
-      if (
-        ts.isIdentifier(target) ||
-        (ts.isPropertyAccessExpression(target) &&
-          ts.isIdentifier(target.expression))
-      )
-        aliases.push([node.name.text, target.getText(ast)]);
-    }
-    ts.forEachChild(node, collectAliases);
+    return undefined;
   };
-  collectAliases(ast);
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const [name, target] of aliases) {
-      const [namespace, member] = target.split('.');
-      const kitName =
-        badge.get(target) ??
-        (member !== undefined &&
-        kitNamespaces.has(namespace) &&
-        KIT_STATE_BADGE.test(member)
-          ? member
-          : undefined) ??
-        (KIT_STATE_BADGE.test(target) ? target : undefined);
-      if (kitName && !badge.has(name)) {
-        badge.set(name, kitName);
-        changed = true;
-      }
-      if (
-        (button.has(target) ||
-          BUTTON_TAG.test(target) ||
-          (member !== undefined &&
-            namespaces.has(namespace) &&
-            BUTTON_TAG.test(member))) &&
-        !button.has(name)
-      ) {
-        button.add(name);
-        changed = true;
+  const fromStatements = (statements) => {
+    for (const statement of statements) {
+      if (ts.isVariableStatement(statement)) {
+        const found = fromList(statement.declarationList);
+        if (found) return found;
+      } else if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement)) &&
+        statement.name?.text === name
+      )
+        return OTHER_DECLARATION;
+      else if (ts.isImportDeclaration(statement)) {
+        const clause = statement.importClause;
+        if (clause?.name?.text === name) return OTHER_DECLARATION;
+        const bindings = clause?.namedBindings;
+        if (!bindings) continue;
+        if (ts.isNamespaceImport(bindings)) {
+          if (bindings.name.text === name) return bindings;
+        } else
+          for (const element of bindings.elements)
+            if (element.name.text === name) return element;
       }
     }
-  }
-  return { badge, button, kitNamespaces, namespaces };
+    return undefined;
+  };
+  if (
+    ts.isSourceFile(scope) ||
+    ts.isBlock(scope) ||
+    ts.isModuleBlock(scope) ||
+    ts.isCaseClause(scope) ||
+    ts.isDefaultClause(scope)
+  )
+    return fromStatements(scope.statements);
+  if (ts.isFunctionLike(scope))
+    return scope.parameters.some((parameter) =>
+      boundNames(parameter.name).includes(name),
+    )
+      ? OTHER_DECLARATION
+      : undefined;
+  if (
+    (ts.isForStatement(scope) ||
+      ts.isForInStatement(scope) ||
+      ts.isForOfStatement(scope)) &&
+    scope.initializer &&
+    ts.isVariableDeclarationList(scope.initializer)
+  )
+    return fromList(scope.initializer);
+  if (ts.isCatchClause(scope) && scope.variableDeclaration)
+    return fromList({ declarations: [scope.variableDeclaration] });
+  return undefined;
+}
+
+/**
+ * Reads what a JSX tag is, in the scope it is written in, so a renamed import
+ * (`import { Badge as Marker }`), a namespace import (`Kit.Badge`, `UI.Button`)
+ * and an alias (`const Action = Button`, `const Action = UI . Button`, at the
+ * top level or inside a function) are read as what they are. A name resolves
+ * through the nearest enclosing declaration of it, so an alias in one function
+ * does not reach a same-named parameter or variable in another, and an inner
+ * declaration hides an outer one. A name the file does not declare is still
+ * matched by its own spelling, as before. Namespace and member names come from
+ * the syntax tree, so spacing never matters.
+ */
+function createResolver() {
+  const spelled = (name) => ({
+    badge: KIT_STATE_BADGE.test(name) ? name : undefined,
+    button: BUTTON_TAG.test(name),
+    namespace: undefined,
+  });
+  const resolveName = (name, from, seen = new Set()) => {
+    for (let scope = from; scope; scope = scope.parent) {
+      const found = declarationIn(scope, name);
+      if (!found) continue;
+      if (ts.isNamespaceImport(found)) {
+        const module = found.parent.parent.moduleSpecifier.text;
+        return {
+          ...spelled(name),
+          namespace: {
+            button: BUTTON_MODULE.test(module),
+            kit: KIT_MODULE.test(module),
+          },
+        };
+      }
+      if (ts.isImportSpecifier(found)) {
+        const imported = (found.propertyName ?? found.name).text;
+        const kit = KIT_MODULE.test(
+          found.parent.parent.parent.moduleSpecifier.text,
+        );
+        const own = spelled(name);
+        return {
+          badge: kit && KIT_STATE_BADGE.test(imported) ? imported : own.badge,
+          button: BUTTON_TAG.test(imported) || own.button,
+          namespace: undefined,
+        };
+      }
+      if (ts.isVariableDeclaration(found) && found.initializer) {
+        if (seen.has(found)) return spelled(name);
+        seen.add(found);
+        const target = unwrapExpression(found.initializer);
+        if (ts.isIdentifier(target))
+          return resolveName(target.text, found, seen);
+        if (
+          ts.isPropertyAccessExpression(target) &&
+          ts.isIdentifier(target.expression) &&
+          ts.isIdentifier(target.name)
+        )
+          return resolveMember(
+            target.expression.text,
+            target.name.text,
+            found,
+            seen,
+          );
+      }
+      return spelled(name);
+    }
+    return spelled(name);
+  };
+  const resolveMember = (namespace, member, from, seen = new Set()) => {
+    const owner = resolveName(namespace, from, seen).namespace;
+    return {
+      badge: owner?.kit && KIT_STATE_BADGE.test(member) ? member : undefined,
+      button: Boolean(owner?.button && BUTTON_TAG.test(member)),
+      namespace: undefined,
+    };
+  };
+  /** What the tag of a JSX element names, resolved where the element is. */
+  return (opening) => {
+    const tag = opening.tagName;
+    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening);
+    if (
+      ts.isPropertyAccessExpression(tag) &&
+      ts.isIdentifier(tag.expression) &&
+      ts.isIdentifier(tag.name)
+    )
+      return resolveMember(tag.expression.text, tag.name.text, opening);
+    return { badge: undefined, button: false, namespace: undefined };
+  };
 }
 
 /**
@@ -240,29 +322,7 @@ export function inspectComponentStyle(file, source) {
     true,
     ts.ScriptKind.TSX,
   );
-  const bindings = componentBindings(ast);
-  /** The kit component a tag names (`Badge` or `StatusBadge`), by any local name. */
-  const kitBadge = (tag) => {
-    const named = bindings.badge.get(tag);
-    if (named) return named;
-    const [namespace, member, ...more] = tag.split('.');
-    if (more.length === 0 && member !== undefined)
-      return bindings.kitNamespaces.has(namespace) &&
-        KIT_STATE_BADGE.test(member)
-        ? member
-        : undefined;
-    return KIT_STATE_BADGE.test(tag) ? tag : undefined;
-  };
-  const isButton = (tag) => {
-    if (bindings.button.has(tag) || BUTTON_TAG.test(tag)) return true;
-    const [namespace, member, ...more] = tag.split('.');
-    return (
-      more.length === 0 &&
-      member !== undefined &&
-      bindings.namespaces.has(namespace) &&
-      BUTTON_TAG.test(member)
-    );
-  };
+  const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
     // A hand-rolled error surface with its own retry/recovery action is the
@@ -296,12 +356,13 @@ export function inspectComponentStyle(file, source) {
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
-      const badgeName = kitBadge(tag);
+      const resolved = resolveTag(node);
+      const badgeName = resolved.badge;
       if (badgeName && file.startsWith('src-ui/')) {
         // The key names the kit component, not the local alias.
         findings.push({ kind: 'state-badge', key: badgeName });
       }
-      if (isButton(tag)) {
+      if (resolved.button) {
         for (const attribute of node.attributes.properties) {
           if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
           const name = attribute.name.getText(ast);

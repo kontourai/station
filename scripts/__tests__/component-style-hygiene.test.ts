@@ -249,6 +249,62 @@ export function Row() {
       { kind: 'retired-button', key: 'variant="danger-outline"' },
       { kind: 'retired-button', key: 'variant="success"' },
     ]);
+    // An alias is read from the syntax tree, so spacing around the dot does not
+    // hide it, and a kit namespace alias reads the same way.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components/Button';
+import * as Kit from '@kontourai/ui/react';
+const Action = UI . Button;
+const Marker = Kit
+  .Badge;
+const row = <><Action variant="link" /><Marker value="x" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'state-badge', key: 'Badge' },
+    ]);
+    // An alias belongs to the scope that declares it: the same name as a
+    // parameter, a local or a callback parameter elsewhere is not the Button,
+    // and an inner declaration hides an outer alias.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row() {
+  const Edit = Button;
+  return <Edit size="sm" />;
+}
+export function Other({ Edit }: { Edit: Component }) {
+  return <Edit size="lg" variant="link" />;
+}
+export function Third(Edit: Component) {
+  return <Edit size="lg" />;
+}
+export function Fourth() {
+  const Edit = Local;
+  return <Edit variant="link" />;
+}
+export function Fifth() {
+  return items.map((Edit) => <Edit size="lg" />);
+}`,
+      ),
+    ).toEqual([]);
+    // An outer alias still reaches an inner function that does not redeclare it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+const Edit = Button;
+export function Row() {
+  return items.map((item) => <Edit key={item} size="lg" />);
+}
+export function Shadow(Edit: Component) {
+  return <Edit size="lg" />;
+}`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
     // Only an expression that can supply the prop value counts: the guard of
     // `&&`, a comparison and a conditional's condition never become it.
     expect(
