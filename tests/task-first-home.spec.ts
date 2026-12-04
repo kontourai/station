@@ -2533,6 +2533,8 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
+    const historyUpdatedAt = Date.parse('2026-12-04T12:00:00.000Z');
+    await page.clock.setFixedTime(historyUpdatedAt);
     await installJourneyProfile(page);
     const historyRefresh: HomeHistoryRefresh = {
       rowTitle: 'History session 1',
@@ -2541,10 +2543,15 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await mockTaskFirstHome(page, {
       historyCount: 1000,
       historyAge,
+      historyUpdatedAt,
       historyRefresh,
     });
     const profileSuffix = historyAge === 'mixed' ? '-mixed-age' : '';
-    const historyWorkload: Record<string, number> = { sessions: 1000 };
+    const historyWorkload: Record<string, number> = {
+      sessions: 1000,
+      historyUpdatedAt,
+    };
+    let historyCorpus: unknown[] = [];
     if (historyAge === 'mixed') {
       historyWorkload.agedSessions = 996;
       historyWorkload.oldestAgeDays = 90;
@@ -2587,6 +2594,8 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
         await page.goto('/');
         const sessions = (await (await response).json()).data;
         expect(sessions).toHaveLength(1000);
+        expect(Date.parse(sessions[0].updatedAt)).toBe(historyUpdatedAt);
+        historyCorpus = sessions;
         await expect(
           page.getByRole('form', { name: 'Start work' }),
         ).toBeVisible();
@@ -2627,6 +2636,10 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       },
     );
     await initialReads;
+    await testInfo.attach('home-history-corpus', {
+      body: Buffer.from(JSON.stringify(historyCorpus)),
+      contentType: 'application/json',
+    });
     const composer = page
       .getByRole('form', { name: 'Start work' })
       .getByRole('textbox', { name: 'What would you like done?' });
