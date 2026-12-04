@@ -1,4 +1,5 @@
 import {
+  type ConnectionFailureReason,
   type ConnectionIndicatorState,
   ConnectionStatusDot,
   type SavedConnection,
@@ -19,7 +20,8 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useStationProbes } from '../../hooks/useStationProbes';
-import { useThisDeviceAccessLevel } from '../../hooks/useThisDeviceAccess';
+import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
+import { copyToClipboard } from '../../lib/clipboard';
 import { reachPhrase } from '../../lib/stationReach';
 import {
   ago,
@@ -36,6 +38,8 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_PATH } from '../../views/station/station-sections';
 import { InlineLink } from '../InlineLink';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
+import { useStationConditions } from '../notifications/StationConditions';
+import { openStationDetails } from '../notifications/stationDetailsEvents';
 import './HeaderMenu.css';
 
 /** Below this many Stations a filter field is more clutter than help. */
@@ -76,6 +80,8 @@ type StationMenuProps = {
   activeStatusLabel: string;
   /** When the active Station's health was last checked (epoch ms). */
   activeCheckedAt?: number | null;
+  /** Why the active Station failed; offers Copy diagnostics under Retry. */
+  activeReason?: ConnectionFailureReason | null;
   onSelect: (connection: SavedConnection) => Promise<void>;
   onClose: () => void;
   /** Opens the Station page. */
@@ -96,7 +102,8 @@ type StationMenuProps = {
  *
  * On a phone the menu asks the Station what this device may do. A phone that
  * is itself a paired device says so under the name and offers no Connect a
- * device, since a paired device cannot invite another.
+ * device, since a paired device cannot invite another. Until the Station has
+ * answered, the phone offers no Connect a device either.
  */
 export function StationSwitcherMenu(props: StationMenuProps) {
   return useIsMobile() ? (
@@ -108,14 +115,13 @@ export function StationSwitcherMenu(props: StationMenuProps) {
 
 /** The level is read from the Station's own answer about this device's credential. */
 function PhoneStationMenu(props: StationMenuProps) {
-  const level = useThisDeviceAccessLevel(true);
-  // "Full access" already says access.
-  const phrase = level?.replace(/ access$/i, '');
+  const { level, canInvite } = useThisDeviceAccess(true);
   return (
     <StationMenuSurface
       {...props}
-      deviceAccessLine={phrase ? `This phone has ${phrase} access` : undefined}
-      onConnectDevice={phrase ? undefined : props.onConnectDevice}
+      // A label frame takes every level as the Devices page words it.
+      deviceAccessLine={level ? `This phone’s access: ${level}` : undefined}
+      onConnectDevice={canInvite ? props.onConnectDevice : undefined}
     />
   );
 }
@@ -127,6 +133,7 @@ function StationMenuSurface({
   activeStatus,
   activeStatusLabel,
   activeCheckedAt = null,
+  activeReason,
   onSelect,
   onClose,
   onManage,
@@ -137,10 +144,12 @@ function StationMenuSurface({
 }: StationMenuProps & {
   /**
    * What a phone that is itself a device says under the name, in place of how
-   * the Station is reached ("This phone has Standard access").
+   * the Station is reached ("This phone’s access: Standard").
    */
   deviceAccessLine?: string;
 }) {
+  const conditions = useStationConditions();
+  const retryRef = useRef<HTMLButtonElement>(null);
   // #4519: under the managed limit "Connect a device" is disabled, and the
   // policy's sentence and Get help link show below it, as on every other
   // pairing entry point.
@@ -195,11 +204,16 @@ function StationMenuSurface({
       window.removeEventListener('resize', onClose);
     };
   }, [onClose]);
-  // Declared after `useMenuFocus`, so this wins its first-item focus: the
+  // Declared after `useMenuFocus`, so this wins its first-item focus: Retry
+  // while the Station in use has failed, since it leads the menu; else the
   // filter when there is one, else the previous Station, so the switcher
   // shortcut followed by Enter flips back. A touch screen gets the row, not
   // the filter, so opening the switcher does not raise the keyboard.
   useEffect(() => {
+    if (retryRef.current) {
+      retryRef.current.focus();
+      return;
+    }
     const coarse = window.matchMedia?.('(pointer: coarse)').matches === true;
     if (filterRef.current && !coarse) {
       filterRef.current.focus();
@@ -246,11 +260,12 @@ function StationMenuSurface({
   };
 
   const onFilterKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const rows =
-      menuRef.current?.querySelectorAll<HTMLElement>('[data-station-row]');
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      rows?.[0]?.focus();
+      // The first row that can be chosen; with none, focus stays here.
+      menuRef.current
+        ?.querySelector<HTMLElement>('[data-station-row]:not(:disabled)')
+        ?.focus();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = visible.find((connection) => !notReady(connection));
@@ -270,15 +285,40 @@ function StationMenuSurface({
   const activeName =
     activeDisplayName || active?.name || active?.url || 'This Station';
   const how = reachPhrase(active);
-  const stateLine =
-    deviceAccessLine ??
-    [
-      activeStatusLabel,
-      how,
-      activeCheckedAt !== null && `checked ${ago(activeCheckedAt, now)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  // A phone that is itself a device says its access; when it cannot connect
+  // the line still leads with that, the one thing the header must say.
+  const stateLine = deviceAccessLine
+    ? activeStatus === 'connected'
+      ? deviceAccessLine
+      : `${activeStatusLabel} · ${deviceAccessLine}`
+    : [
+        activeStatusLabel,
+        how,
+        activeCheckedAt !== null && `checked ${ago(activeCheckedAt, now)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  const copyDiagnostics = async () => {
+    const copied = await copyToClipboard(
+      JSON.stringify(
+        {
+          status: activeStatus,
+          reason: activeReason,
+          checkedAt:
+            activeCheckedAt === null
+              ? null
+              : new Date(activeCheckedAt).toISOString(),
+        },
+        null,
+        2,
+      ),
+    );
+    if (copied) {
+      toastStore.upsert({ message: 'Connection diagnostics copied.' });
+    } else {
+      showError('Could not copy connection diagnostics.');
+    }
+  };
 
   return createPortal(
     <>
@@ -316,21 +356,44 @@ function StationMenuSurface({
           <span className="station-switcher__state">{stateLine}</span>
         </div>
         {activeStatus === 'error' && onRetry && (
+          <>
+            <button
+              ref={retryRef}
+              type="button"
+              className="menu-row station-switcher__retry"
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+            {activeReason && (
+              <button
+                type="button"
+                className="menu-row"
+                onClick={() => void copyDiagnostics()}
+              >
+                Copy diagnostics
+              </button>
+            )}
+          </>
+        )}
+        {conditions.length > 0 && (
           <button
             type="button"
-            className="menu-row station-switcher__retry"
-            onClick={onRetry}
+            className="menu-row station-switcher__notices"
+            onClick={() => {
+              onClose();
+              openStationDetails();
+            }}
           >
-            Retry
+            {conditions.length === 1
+              ? 'Review 1 Station notice'
+              : `Review ${conditions.length} Station notices`}
           </button>
         )}
         {others.length > 0 && (
           <div className="station-switcher__scope">
             <span>Switch to</span>
-            <span>
-              {deviceAccessLine ? 'on this phone' : 'on this device'} ·{' '}
-              {others.length}
-            </span>
+            <span>on this device · {others.length}</span>
           </div>
         )}
         {showFilter && (

@@ -348,12 +348,12 @@ export function HeaderActions({
       connected: 'Connected',
       connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Pair',
+      'needs-credential': 'Needs access',
       // Unreachable in practice — `connectionIndicatorActionLabel` never
       // returns null for these two — kept only so this map stays total over
       // `ConnectionIndicatorState` rather than an unsafe cast.
       'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Needs re-pairing',
+      'needs-repair': 'Station changed',
       busy: 'Station is busy',
     }[connState];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
@@ -361,7 +361,8 @@ export function HeaderActions({
   const isIdle = connState === 'idle';
   // #4402: the seeded "Default" connection reads as the machine's name.
   const connIdentity = isIdle ? undefined : activeStationName;
-  // This is the user's saved connection label, not verified server identity.
+  // The Station's reported name, else this browser's saved label until it
+  // answers (`useActiveStationName`).
   const connDisplayLabel = connIdentity
     ? connIdentity
     : activeConnection?.injectedSource === 'managed-loopback'
@@ -483,6 +484,7 @@ export function HeaderActions({
             activeStatus: connState,
             activeStatusLabel: connStateLabel,
             activeCheckedAt: connCheckedAt,
+            activeReason: connReason,
             activeDisplayName: connIdentity,
             onSelect: async (connection) => {
               await setActiveConnection(connection.id);

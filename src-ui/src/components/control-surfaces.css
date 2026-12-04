@@ -1959,20 +1959,25 @@
 
 .app-toolbar__station-switcher {
   position: fixed;
-  z-index: var(--layer-navigation);
+  /* Opened from the toolbar, so it outranks the notification column while it
+     is open; the dismiss backdrop stays one layer below navigation. */
+  z-index: var(--layer-toolbar-menu);
   width: min(300px, calc(100vw - 24px));
 }
 .station-switcher__filter {
   box-sizing: border-box;
-  width: 100%;
+  /* On the rows' dot-and-text column, at the rows' size. */
+  width: auto;
   min-height: 36px;
-  margin-bottom: var(--k-space-1);
+  margin: 0 var(--k-space-3) var(--k-space-1);
   padding: 0 var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-control);
   background: var(--k-bg);
   color: var(--k-text);
   font: inherit;
+  /* The rows' size; a phone keeps 16px (index.css) so iOS does not zoom. */
+  font-size: var(--k-text-sm);
 }
 .station-switcher__profiles {
   max-height: min(52vh, calc(100dvh - 180px));

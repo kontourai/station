@@ -411,7 +411,7 @@ describe('HeaderActions — self-describing connection surface', () => {
   // The one invariant that keeps this component's visible wording and
   // @kontourai/station-connect's control names from drifting apart: whatever
   // the chip shows must appear in the name a screen reader announces
-  // (WCAG 2.5.3). It is also the reason `needs-credential` shows "Pair" —
+  // (WCAG 2.5.3). It is also the reason `needs-credential` shows "Needs access" —
   // connectionIndicatorActionLabel's own word — rather than a fifth phrase
   // invented here.
   // `connected` is deliberately absent: since #1536 F its single-Station form
@@ -420,11 +420,11 @@ describe('HeaderActions — self-describing connection surface', () => {
   test.each([
     ['connecting', null, 'Reconnecting…'],
     ['error', 'unreachable', 'Reconnecting…'],
-    ['error', 'authentication-failed', 'Pair'],
+    ['error', 'authentication-failed', 'Needs access'],
     // archive#4512: an identity mismatch is a host that answered, not one
     // that stopped answering — it gets its own remedy word, not the generic
     // "Can't connect" a genuinely unreachable host produces.
-    ['error', 'identity-mismatch', 'Needs re-pairing'],
+    ['error', 'identity-mismatch', 'Station changed'],
     // station#2327: a Station answering slowly is not an unreachable one.
     ['error', 'busy', 'Station is busy'],
   ] as const)(
@@ -442,6 +442,18 @@ describe('HeaderActions — self-describing connection surface', () => {
       expect(button!.getAttribute('aria-label')).toContain(visible);
     },
   );
+
+  // The chip says a state, never a verb: it opens the menu, it does not pair.
+  test('a refused credential reads "Needs access", never "Pair"', () => {
+    connectionStatus = 'error';
+    connectionReason = 'authentication-failed';
+    const button = renderConnButton();
+    expect(button.textContent).toContain('Needs access');
+    expect(button.textContent).not.toContain('Pair');
+    expect(button.getAttribute('aria-label')).toBe(
+      'Default, Needs access, Station menu',
+    );
+  });
 
   // station#2327: the header hands the coordinator's streak to the
   // indicator, so a Station that has stayed busy for about a minute stops
@@ -510,11 +522,15 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     );
     // And the accessible name carries the visible word.
     expect(
-      screen.getByRole('button', { name: 'Default, Pair, Station menu' }),
+      screen.getByRole('button', {
+        name: 'Default, Needs access, Station menu',
+      }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Default, Pair, Station menu' }).title,
-    ).toBe('Default, Pair, Station menu');
+      screen.getByRole('button', {
+        name: 'Default, Needs access, Station menu',
+      }).title,
+    ).toBe('Default, Needs access, Station menu');
   });
 
   test('does not claim a credential problem for an ordinary reconnect', () => {
@@ -524,7 +540,9 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connecting',
     );
-    expect(screen.queryByRole('button', { name: /, Pair, / })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /, Needs access, / }),
+    ).toBeNull();
   });
 
   test('re-probes on tap for a recoverable failure, and never for a blocked credential', () => {
@@ -538,7 +556,7 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     cleanup();
     connectionReason = 'authentication-failed';
     renderHeader();
-    fireEvent.click(screen.getByRole('button', { name: /, Pair, / }));
+    fireEvent.click(screen.getByRole('button', { name: /, Needs access, / }));
     expect(recheck).not.toHaveBeenCalled();
   });
 });
@@ -583,7 +601,7 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     connectionReason = 'identity-mismatch';
     const button = renderConnButton();
     expect(button.textContent).toContain('Awaiting approval');
-    expect(button.textContent).not.toContain('Needs re-pairing');
+    expect(button.textContent).not.toContain('Station changed');
   });
 
   test('re-probes on tap: a pending request can genuinely resolve on a check', () => {
@@ -602,12 +620,12 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     // (unresolved) authentication failure takes back over.
     pendingApprovalRecord = null;
     renderHeader();
-    const button = screen.getByRole('button', { name: /, Pair, / });
+    const button = screen.getByRole('button', { name: /, Needs access, / });
     expect(button.textContent).not.toContain('Awaiting approval');
     expect(button.className).not.toContain(
       'app-toolbar__conn--awaiting-approval',
     );
-    expect(button.textContent).toContain('Pair');
+    expect(button.textContent).toContain('Needs access');
     expect(button.className).toContain('app-toolbar__conn--needs-credential');
   });
 });
@@ -629,10 +647,10 @@ describe('HeaderActions — an identity mismatch is distinguished from a dead ho
     recheck.mockClear();
   });
 
-  test('shows Needs re-pairing and a distinct dot state', () => {
+  test('shows Station changed and a distinct dot state', () => {
     const button = renderConnButton();
     expect(button.className).toContain('app-toolbar__conn--needs-repair');
-    expect(button.textContent).toContain('Needs re-pairing');
+    expect(button.textContent).toContain('Station changed');
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'needs-repair',
     );
@@ -642,7 +660,7 @@ describe('HeaderActions — an identity mismatch is distinguished from a dead ho
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
-        name: /Needs re-pairing, Station menu$/,
+        name: /Station changed, Station menu$/,
       }),
     );
     expect(recheck).not.toHaveBeenCalled();
@@ -738,8 +756,8 @@ describe('HeaderActions — connection state precedence', () => {
     connectionStatus = 'error';
     connectionReason = 'authentication-failed';
     renderHeader();
-    const button = screen.getByRole('button', { name: /, Pair, / });
-    expect(button.textContent).toContain('Pair');
+    const button = screen.getByRole('button', { name: /, Needs access, / });
+    expect(button.textContent).toContain('Needs access');
     expect(button.textContent).not.toContain('No Station');
     expect(button.className).toContain('app-toolbar__conn--needs-credential');
   });

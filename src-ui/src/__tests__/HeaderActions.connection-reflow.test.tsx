@@ -46,7 +46,7 @@ import {
  * Root cause: `.app-toolbar__conn-state` (`components/chat/chat.css`) was
  * `white-space: nowrap` with no reserved width, and the visible label text
  * differs in length across connection states ("Connected" vs "Reconnecting"
- * vs "Can't connect" vs "No Station" vs "Pair" — `HeaderActions.tsx`'s own
+ * vs "Can't connect" vs "No Station" vs "Needs access" — `HeaderActions.tsx`'s own
  * `connStateLabel`). `.app-toolbar__conn-name` (the identity chip, which
  * would otherwise be a second variable-width sibling) is hidden entirely
  * under the shell's mobile breakpoint (`index.css`, archive#3766).
@@ -181,7 +181,7 @@ vi.mock('../components/header/OverflowMenu', () => ({
  * Every label-bearing chip state, not just the original three — archive#4512
  * review widened this after `needs-repair` and `awaiting-approval`
  * shipped two labels LONGER than any this guard previously reproduced
- * ("Needs re-pairing" ≈97px, "Awaiting approval" ≈102px vs "Can't connect"
+ * ("Station changed", "Awaiting approval" ≈102px vs "Can't connect"
  * ≈81px), and a straight revert of the reserved-width bump these two
  * required stayed green here: nothing exercised the strings it was sized
  * for.
@@ -417,7 +417,7 @@ describe.skipIf(!chromiumAvailable)(
 
     test('the trailing control holds its position across every label-bearing state on a desktop-width toolbar', async () => {
       // Every visibly different label this chip can show — including the two
-      // widest, "Needs re-pairing" and "Awaiting approval" — must not move any
+      // widest, "Station changed" and "Awaiting approval" — must not move any
       // sibling control.
       //
       // #1536 F removed `connected` from this list, and that is a trade, not

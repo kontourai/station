@@ -187,8 +187,10 @@ export function connectionIndicatorLabel(
 export function connectionIndicatorActionLabel(
   state: ConnectionIndicatorState,
 ): string | null {
-  if (state === 'needs-credential') return 'Pair';
+  // A state, never a verb: the chip opens a menu, it does not start pairing.
+  if (state === 'needs-credential') return 'Needs access';
   if (state === 'awaiting-approval') return 'Awaiting approval';
-  if (state === 'needs-repair') return 'Needs re-pairing';
+  // The address now answers as a different Station.
+  if (state === 'needs-repair') return 'Station changed';
   return null;
 }

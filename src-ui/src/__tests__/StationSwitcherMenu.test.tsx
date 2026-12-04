@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import type { SavedConnection } from '@kontourai/station-connect';
+import {
+  DEVICE_PAIRING_SCOPE,
+  PAIRING_SCOPE_PRESETS,
+  PAIRING_SCOPES,
+} from '@kontourai/station-contracts';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -10,7 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { StationSwitcherMenu } from '../components/header/StationSwitcherMenu';
 
 // #4519: the managed limit, set per test.
@@ -20,24 +26,50 @@ const managed = vi.hoisted(() => ({
 vi.mock('../hooks/useManagedRemoteClientsRefusal', () => ({
   useManagedRemoteClientsLimit: () => managed.limit,
 }));
-// What this phone's own credential grants, set per test.
+// What the Station answers about this phone's own credential, set per test.
+// The real hook runs over it, so a read that has not come back is a read that
+// has not come back.
+type Grant =
+  | { kind: 'operator' }
+  | { kind: 'device'; deviceId: string; grantedScopes: string[] };
 const access = vi.hoisted(() => ({
-  level: undefined as string | undefined,
+  grant: undefined as Grant | undefined,
+  /** Hold the answer until `release` is called. */
+  hold: false,
+  release: undefined as (() => void) | undefined,
   asked: 0,
 }));
-vi.mock('../hooks/useThisDeviceAccess', () => ({
-  useThisDeviceAccessLevel: () => {
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://one.example.test',
+    authorityKey: 'test-authority',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('@kontourai/station-sdk/authority-observation', () => ({
+  getAuthorityObservation: () => {
     access.asked += 1;
-    return access.level;
+    const answer = { grant: access.grant };
+    if (!access.hold) return Promise.resolve(answer);
+    return new Promise((resolve) => {
+      access.release = () => resolve(answer);
+    });
   },
 }));
+// What Copy diagnostics puts on the clipboard.
+const clipboard = vi.hoisted(() => ({ copy: vi.fn(async () => true) }));
+vi.mock('../lib/clipboard', () => ({ copyToClipboard: clipboard.copy }));
 // The "See all on the Station page" link navigates in place.
 const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigation.navigate }),
 }));
 
+import { OPEN_STATION_DETAILS_EVENT } from '../components/notifications/stationDetailsEvents';
+import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import { navigationStore } from '../contexts/navigation-store';
+import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import {
   forgetStationProbe,
@@ -142,11 +174,17 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   window.localStorage.clear();
   navigation.navigate.mockClear();
-  access.level = undefined;
+  access.grant = undefined;
+  access.hold = false;
+  access.release = undefined;
   access.asked = 0;
+  clipboard.copy.mockClear();
+  clipboard.copy.mockResolvedValue(true);
+  bannerStore.reset();
 });
 afterEach(() => {
   cleanup();
+  bannerStore.reset();
   unregister.splice(0).forEach((remove) => remove());
   for (const connection of [station, laptop, ...extras])
     forgetStationProbe(connection.url);
@@ -186,17 +224,19 @@ function openMenu(
   const close = vi.fn();
   const manage = vi.fn();
   render(
-    <StationSwitcherMenu
-      anchor={anchor}
-      connections={connections}
-      activeConnectionId="one"
-      activeStatus="connected"
-      activeStatusLabel="Connected"
-      onSelect={select}
-      onClose={close}
-      onManage={manage}
-      {...props}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <StationSwitcherMenu
+        anchor={anchor}
+        connections={connections}
+        activeConnectionId="one"
+        activeStatus="connected"
+        activeStatusLabel="Connected"
+        onSelect={select}
+        onClose={close}
+        onManage={manage}
+        {...props}
+      />
+    </QueryClientProvider>,
   );
   unregister.push(() => anchor.remove());
   return { select, close, manage };
@@ -393,7 +433,7 @@ test('offers Connect a device and Manage Station, and nothing else beside the St
   expect(manage).toHaveBeenCalledOnce();
 });
 
-test('what moved to the Station page is not in the menu: Forget, Details, Copy diagnostics and the Stations dialog', async () => {
+test('what moved to the Station page is not in the menu: Forget, Details and the Stations dialog', async () => {
   const down = {
     ...laptop,
     lastError: { reason: 'unreachable' as const, at: Date.now() },
@@ -408,7 +448,6 @@ test('what moved to the Station page is not in the menu: Forget, Details, Copy d
     /^Forget/,
     /^Details/,
     /Station details/,
-    'Copy diagnostics',
     'Manage Stations',
     'Pair phone',
     'Connect another device',
@@ -441,6 +480,146 @@ test('a connected Station offers no Retry', () => {
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 
+test('opening on a failed Station focuses Retry first, even beside a filter', () => {
+  openMenu([station, laptop, ...extras], {
+    activeStatus: 'error',
+    activeStatusLabel: "Can't connect",
+    onRetry: vi.fn(),
+  });
+  expect(
+    screen.getByRole('searchbox', { name: 'Find a Station' }),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Retry' }),
+  );
+});
+
+test('a touch screen opening on a failed Station also starts on Retry', () => {
+  stubCoarsePointer();
+  recordStationUse('two');
+  recordStationUse('one');
+  openMenu([station, laptop], {
+    activeStatus: 'error',
+    activeStatusLabel: "Can't connect",
+    onRetry: vi.fn(),
+  });
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Retry' }),
+  );
+});
+
+describe('Copy diagnostics', () => {
+  const failed = {
+    activeStatus: 'error',
+    activeStatusLabel: "Can't connect",
+    onRetry: vi.fn(),
+    activeReason: 'unreachable',
+    activeCheckedAt: Date.UTC(2026, 11, 4, 12, 0, 0),
+  } satisfies Partial<MenuProps>;
+
+  test('sits directly under Retry while the Station cannot connect', () => {
+    openMenu([station, laptop], failed);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    const copy = screen.getByRole('button', { name: 'Copy diagnostics' });
+    expect(retry.nextElementSibling).toBe(copy);
+  });
+
+  test('is absent while connected, and with no reason to copy', () => {
+    openMenu([station, laptop], { activeReason: 'unreachable' });
+    expect(
+      screen.queryByRole('button', { name: 'Copy diagnostics' }),
+    ).toBeNull();
+    cleanup();
+    openMenu([station, laptop], { ...failed, activeReason: null });
+    expect(
+      screen.queryByRole('button', { name: 'Copy diagnostics' }),
+    ).toBeNull();
+  });
+
+  test('copies the status, reason and check time, and says so', async () => {
+    const toast = vi.spyOn(toastStore, 'upsert');
+    try {
+      openMenu([station, laptop], failed);
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Copy diagnostics' }),
+        );
+      });
+      expect(clipboard.copy).toHaveBeenCalledOnce();
+      expect(
+        JSON.parse((clipboard.copy.mock.calls[0] as unknown as string[])[0]),
+      ).toEqual({
+        status: 'error',
+        reason: 'unreachable',
+        checkedAt: '2026-12-04T12:00:00.000Z',
+      });
+      expect(toast).toHaveBeenCalledWith({
+        message: 'Connection diagnostics copied.',
+      });
+    } finally {
+      toast.mockRestore();
+    }
+  });
+
+  test('says when the clipboard refused', async () => {
+    clipboard.copy.mockResolvedValue(false);
+    const toast = vi.spyOn(toastStore, 'show');
+    try {
+      openMenu([station, laptop], failed);
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Copy diagnostics' }),
+        );
+      });
+      expect(toast.mock.calls[0][0]).toBe(
+        'Could not copy connection diagnostics.',
+      );
+    } finally {
+      toast.mockRestore();
+    }
+  });
+});
+
+describe('Station notices', () => {
+  const present = (id: string) =>
+    bannerStore.present({
+      id,
+      priority: 80,
+      tone: 'warning',
+      message: 'A notice.',
+    });
+
+  test('two notices read "Review 2 Station notices", and opening them closes the menu and opens the Station details', () => {
+    present(BANNER_IDS.offline);
+    present(BANNER_IDS.credential);
+    const { close } = openMenu();
+    const opened = vi.fn();
+    window.addEventListener(OPEN_STATION_DETAILS_EVENT, opened);
+    try {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review 2 Station notices' }),
+      );
+    } finally {
+      window.removeEventListener(OPEN_STATION_DETAILS_EVENT, opened);
+    }
+    expect(close).toHaveBeenCalledOnce();
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
+  test('one notice is singular', () => {
+    present(BANNER_IDS.offline);
+    openMenu();
+    expect(
+      screen.getByRole('button', { name: 'Review 1 Station notice' }),
+    ).toBeTruthy();
+  });
+
+  test('with none there is no row', () => {
+    openMenu();
+    expect(screen.queryByRole('button', { name: /Station notice/ })).toBeNull();
+  });
+});
+
 const stubPhone = () =>
   vi.stubGlobal(
     'matchMedia',
@@ -452,15 +631,22 @@ const stubPhone = () =>
       }) as unknown as MediaQueryList,
   );
 
-test('a phone that is itself a device says what it may do, in place of how it is reached, and offers no Connect a device', () => {
+const deviceGrant = (scopes: readonly string[]): Grant => ({
+  kind: 'device',
+  deviceId: 'this-phone',
+  grantedScopes: [...scopes],
+});
+
+test('a phone that is itself a device says its access in place of how it is reached, and offers no Connect a device', async () => {
   stubPhone();
-  access.level = 'Standard';
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  await screen.findByText('This phone’s access: Standard');
   expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
-    'This phone has Standard access',
+    'This phone’s access: Standard',
   );
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
-    'Switch toon this phone · 1',
+    'Switch toon this device · 1',
   );
   expect(
     screen.queryByRole('menuitem', { name: 'Connect a device' }),
@@ -468,29 +654,69 @@ test('a phone that is itself a device says what it may do, in place of how it is
   expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
 });
 
-test('a level whose name already ends in access is not doubled', () => {
+test('the access line takes a level as the Devices page words it, with no regex artefact', async () => {
   stubPhone();
-  access.level = 'Full access';
+  access.grant = deviceGrant([DEVICE_PAIRING_SCOPE]);
   openMenu();
-  expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
-    'This phone has Full access',
-  );
-});
-
-test('a phone that is not a paired device keeps the Station line and Connect a device', () => {
-  stubPhone();
-  access.level = undefined;
-  openMenu([station, laptop], { onConnectDevice: vi.fn() });
-  expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
-    'Connected · at one.example.test',
-  );
   expect(
-    screen.getByRole('menuitem', { name: 'Connect a device' }),
+    await screen.findByText(
+      'This phone’s access: Standard + device management',
+    ),
+  ).toBeTruthy();
+  cleanup();
+  access.grant = deviceGrant(PAIRING_SCOPES);
+  openMenu();
+  expect(
+    await screen.findByText('This phone’s access: Full access'),
   ).toBeTruthy();
 });
 
+test('a paired phone that cannot connect still says so, then its access', async () => {
+  stubPhone();
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
+  openMenu([station, laptop], {
+    activeStatus: 'error',
+    activeStatusLabel: "Can't connect",
+    onRetry: vi.fn(),
+  });
+  expect(
+    await screen.findByText("Can't connect · This phone’s access: Standard"),
+  ).toBeTruthy();
+});
+
+test('a phone the Station says is its operator keeps the Station line and Connect a device', async () => {
+  stubPhone();
+  access.grant = { kind: 'operator' };
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  expect(
+    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeTruthy();
+  expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
+    'Connected · at one.example.test',
+  );
+});
+
+test('a phone offers no Connect a device while the Station has not said what it may do', async () => {
+  stubPhone();
+  access.hold = true;
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  // The read is under way and held: nothing is confirmed yet.
+  await vi.waitFor(() => expect(access.asked).toBeGreaterThan(0));
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+  expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
+  // It then answers that this is a device: the invitation never appeared.
+  await act(async () => access.release?.());
+  await screen.findByText('This phone’s access: Standard');
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+});
+
 test('a desktop never asks what this device may do', () => {
-  access.level = 'Standard';
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   expect(access.asked).toBe(0);
   expect(
@@ -684,6 +910,40 @@ test('arrow keys step between Stations, beside a filter that sits outside the me
   laptopRow.focus();
   fireEvent.keyDown(laptopRow, { key: 'ArrowDown' });
   expect(document.activeElement).toBe(row(/^Build box/));
+});
+
+test('ArrowDown in the filter moves to the first row that can be chosen', () => {
+  const stopped: SavedConnection = {
+    ...named('build-stopped', 'Build stopped'),
+    injected: true,
+    injectedStatus: 'stopped',
+  };
+  const ready = named('build-ready', 'Build ready');
+  recordStationUse('build-ready');
+  recordStationUse('build-stopped');
+  recordStationUse('one');
+  openMenu([station, laptop, ...extras, stopped, ready]);
+  const filter = screen.getByRole('searchbox', { name: 'Find a Station' });
+  fireEvent.change(filter, { target: { value: 'build' } });
+  const [first] =
+    document.querySelectorAll<HTMLButtonElement>('[data-station-row]');
+  expect(first.disabled).toBe(true);
+  fireEvent.keyDown(filter, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(row('Build ready, Checking…'));
+});
+
+test('ArrowDown in the filter stays there when no match can be chosen', () => {
+  const stopped: SavedConnection = {
+    ...named('local', 'Local Station'),
+    injected: true,
+    injectedStatus: 'stopped',
+  };
+  openMenu([station, laptop, ...extras, stopped]);
+  const filter = screen.getByRole('searchbox', { name: 'Find a Station' });
+  fireEvent.change(filter, { target: { value: 'local' } });
+  expect(stationRows()).toEqual(['Local Station']);
+  fireEvent.keyDown(filter, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(filter);
 });
 
 test('Escape closes the menu', () => {

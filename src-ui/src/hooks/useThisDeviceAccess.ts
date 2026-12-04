@@ -30,13 +30,24 @@ export function useThisDeviceGrant(enabled = true) {
 
 /**
  * What this device's own credential grants, in the words the Devices page
- * uses ("Standard", "Read-only"). `undefined` for the operator credential
- * (which is no device), until the Station has answered, and while `enabled`
- * is false.
+ * uses ("Standard", "Read-only"), and whether the Station confirmed this
+ * browser may invite another device.
+ *
+ * `level` is `undefined` for the operator credential (which is no device),
+ * until the Station has answered, and while `enabled` is false. `canInvite` is
+ * true only once the Station has answered that this is the operator
+ * credential: an unanswered question is not an invitation.
  */
-export function useThisDeviceAccessLevel(enabled: boolean): string | undefined {
+export function useThisDeviceAccess(enabled: boolean): {
+  level: string | undefined;
+  canInvite: boolean;
+} {
   const grant = useThisDeviceGrant(enabled);
-  return grant?.kind === 'device'
-    ? describeDeviceScope(grant.grantedScopes.join(' '))
-    : undefined;
+  return {
+    level:
+      grant?.kind === 'device'
+        ? describeDeviceScope(grant.grantedScopes.join(' '))
+        : undefined,
+    canInvite: grant?.kind === 'operator',
+  };
 }
