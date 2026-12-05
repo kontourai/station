@@ -150,9 +150,3 @@ export const INSTALL_WORDS: WriteWords = {
   notDone: 'Not installed',
   whether: 'whether it was installed',
 };
-
-export const IMPORT_WORDS: WriteWords = {
-  done: 'Imported',
-  notDone: 'Not imported',
-  whether: 'whether it was imported',
-};
