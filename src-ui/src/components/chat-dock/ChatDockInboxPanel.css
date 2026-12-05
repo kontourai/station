@@ -33,27 +33,20 @@
    the transcript grows into the space the panel is leaving rather than into a
    hole. Width is a layout property, which the motion grammar restricts during
    DIRECT MANIPULATION — this is a bounded exit, not a drag, and the reflow is
-   the point of it. `min-width`/`flex` are reset here because the base rule's
-   240px floor and `flex-basis` would otherwise pin the width the keyframes
-   are animating. Reduced motion never reaches this class at all: the hook
+   the point of it. Reduced motion never reaches this class at all: the hook
    unmounts synchronously instead (useExitTransition), so there is no
    invisible panel left holding a column. */
 .chat-dock-inbox--exiting {
-  flex: 0 0 auto;
-  min-width: 0;
   pointer-events: none;
   animation: chat-dock-inbox-exit var(--motion-base) var(--ease-standard)
     forwards;
 }
 
 @keyframes chat-dock-inbox-exit {
-  from {
-    width: var(--chat-dock-inbox-width);
-    opacity: 1;
-    transform: translateX(0);
-  }
   to {
-    width: 0;
+    flex-basis: 0;
+    min-width: 0;
+    margin-right: 0;
     opacity: 0;
     transform: translateX(-8px);
   }
@@ -336,8 +329,7 @@
    it, so neither list rows nor the transcript run across the valley.
    `useFoldSplit` on `.chat-dock__workspace` writes the lengths. The panel's
    own width bounds yield to the crease, like SplitPaneLayout's list. */
-.chat-dock__workspace[data-fold-split="vertical"]
-  > .chat-dock-inbox:not(.chat-dock-inbox--exiting) {
+.chat-dock__workspace[data-fold-split="vertical"] > .chat-dock-inbox {
   --chat-dock-inbox-width: var(--fold-split-start);
   flex: 0 0 var(--fold-split-start);
   min-width: 0;
