@@ -611,16 +611,10 @@ describe('station-control fork_conversation', () => {
   // #5865: a side chat is a fork recorded with `relation: 'side-chat'`,
   // offered behind the Side chats preview. The real registry decides here.
   test('the Side chats preview gates a side chat at the real route, and the parent’s Agent can read the side chat once it has run', async () => {
-    const {
-      personFork,
-      forksOf,
-      callTool,
-      store,
-      startSession,
-      project1,
-      ...s
-    } = await setup({ realFeaturePreviews: true });
-    const previews = s.featurePreviews!;
+    const { personFork, forksOf, callTool, store, project1, featurePreviews } =
+      await setup({ realFeaturePreviews: true });
+    if (!featurePreviews) throw new Error('The real registry was not built.');
+    const previews = featurePreviews;
     expect(previews.list()).toContainEqual(
       expect.objectContaining({
         id: 'side-chats',
