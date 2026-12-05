@@ -614,7 +614,7 @@ function ChatInboxCardBody({
           <div>
             <dt>Folder</dt>
             <dd>
-              <bdi>{item.cwdLabel}</bdi>
+              <bdi title={item.cwdPath}>{item.cwdLabel}</bdi>
             </dd>
           </div>
         )}

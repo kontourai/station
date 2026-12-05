@@ -887,7 +887,7 @@ export function InboxRow({
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&

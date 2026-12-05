@@ -39,6 +39,7 @@ import {
 } from '../../utils/session-state';
 import {
   sessionCwdLabel,
+  sessionCwdPath,
   sessionProjectLabel,
   sessionRecency,
   sessionTitle,
@@ -99,8 +100,10 @@ export interface HomeWorkItem {
    * per engine; `provider` remains the current execution's engine.
    */
   executionProviders?: readonly EngineId[];
-  /** Compact display-only working-directory hint for orchestration rows. */
+  /** The folder's name (or "Chat workspace"), display-only, for orchestration rows. */
   cwdLabel?: string;
+  /** The folder's full path, for hover text only. */
+  cwdPath?: string;
   /**
    * archive#4054: copied verbatim from the server's watchdog projection.
    * Home intentionally does not compare `lastEventAt` with the current time:
@@ -415,6 +418,7 @@ function buildSessionWorkItem(
     provider: session.provider,
   });
   const cwdLabel = sessionCwdLabel(session);
+  const cwdPath = sessionCwdPath(session);
   const lifecycleLabel = orchestrationLifecycleLabel(session);
   // archive#1783: the serving Station's own observation, read off the
   // summary's required decoration (ADR 0012) and never recomputed here.
@@ -508,6 +512,7 @@ function buildSessionWorkItem(
   if (clientOriginSender(session.turnOrigin?.latest))
     item.receivedAgentMessage = true;
   if (cwdLabel) item.cwdLabel = cwdLabel;
+  if (cwdLabel && cwdPath) item.cwdPath = cwdPath;
   if (isTerminalLifecycle(lifecycleLabel)) {
     const terminalAt = Date.parse(session.lifecycleChangedAt ?? '');
     if (Number.isFinite(terminalAt)) item.terminalAt = terminalAt;
