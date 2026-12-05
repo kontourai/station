@@ -27,7 +27,8 @@
   height: auto;
   padding: 0;
   background: none;
-  color: var(--st-text-faint);
+  /* Muted, not faint: the faint ink fails 4.5:1 on a selected row's tint. */
+  color: var(--st-text-muted);
   font-size: var(--st-meta);
   font-weight: var(--st-w-regular);
 }

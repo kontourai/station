@@ -1468,7 +1468,10 @@ export function SplitPaneLayout({
                 // The row's name is its name. Icons (initials, brand marks),
                 // badges and the subtitle used to concatenate into it
                 // ("RPSLOW refactor… Delegated task · Running · 1m ago");
-                // badge and subtitle are its description instead.
+                // badge and subtitle are its description instead. Both are
+                // aria-hidden so the row's own text is its name alone (axe's
+                // label-in-name check reads visible text); aria-describedby
+                // still reads hidden targets, so the description is unchanged.
                 const nameId = `${rowIdPrefix}-${i}-name`;
                 const badgeId = `${rowIdPrefix}-${i}-badge`;
                 const subtitleId = `${rowIdPrefix}-${i}-subtitle`;
@@ -1527,6 +1530,7 @@ export function SplitPaneLayout({
                           <span
                             id={badgeId}
                             className="split-pane__item-name-badge"
+                            aria-hidden="true"
                           >
                             {item.badge}
                           </span>
@@ -1536,6 +1540,7 @@ export function SplitPaneLayout({
                         <div
                           id={subtitleId}
                           className="split-pane__item-subtitle"
+                          aria-hidden="true"
                         >
                           {item.subtitle}
                         </div>
