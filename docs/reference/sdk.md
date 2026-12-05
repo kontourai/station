@@ -2454,6 +2454,31 @@ with that status rather than reporting an older host. The answers that mean
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
 
+### `readMilestones` and `streamMilestones`
+
+`@kontourai/station-sdk/client` reads the
+[milestone feed](api.md#milestone-feed) (#5868) as a person, the feed behind
+`station milestones`:
+
+- `readMilestones(apiBase, { after?, limit?, waitMs?, projectSlug? }, options?)`
+  returns one `MilestonePage` (`{ milestones, cursor, missed? }`). `waitMs`
+  holds the request open for at most 50 seconds; give the request a longer
+  deadline (`options.timeoutMs`).
+- `streamMilestones(apiBase, { after?, projectSlug? }, { onMilestone, onMissed?, onError?, onRefused? }, options?)`
+  follows the feed and returns `{ close(), completed }`. It resumes from the
+  last frame it received after a drop, and after a `missed` close it carries
+  on from the earliest milestone still held. `onError` reports an attempt that
+  will be retried. `onRefused` reports a refusal that will not change; the
+  stream has then stopped.
+
+Both parse each milestone with `parseMilestone` from
+`@kontourai/station-contracts/milestone-feed`, so a field that contract does
+not name is dropped. A route refusal is a `StationHttpError` with its status
+and `code`, plus `previewId` and `settingsPath` for `feature_preview_disabled`.
+A `404` with no code is a Station that predates the feed and throws
+`MilestoneFeedUnsupportedError`. A refused stream leaves its body unread, so
+`streamMilestones` asks the poll route once for the reason before it reports.
+
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 
 Dispatches one delegated task. The mutation variable is backwards

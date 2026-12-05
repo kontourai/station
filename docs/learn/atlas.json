@@ -60,6 +60,7 @@
         "TurnDeduplicator",
         "SessionMessageDelivery",
         "SessionDigest",
+        "MilestoneFeed",
         "CoordinatorWakeDelivery",
         "WorkClaimStore",
         "AdoptionLedger",

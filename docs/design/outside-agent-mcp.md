@@ -970,7 +970,10 @@ excluded because their app-read routes allocate/release capabilities.
 supports the grant boundary. Knowledge, personal boards, jobs, notifications,
 browser/device controls, work claims, HTML replies, Task memory and pull-request
 declarations are excluded in v1 where they require additional ownership,
-Session bindings or authority. Tools requiring bound assurance, operator roles,
+Session bindings or authority. The milestone feed (`list_milestones`,
+[API](../reference/api.md#milestone-feed)) is the service this surface will
+expose when this design admits notifications; until then it is not in the
+catalog. Tools requiring bound assurance, operator roles,
 person approval or credential storage remain excluded at both levels.
 
 The grant gate runs before invoking the tool callback and again at the server

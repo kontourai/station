@@ -7463,6 +7463,56 @@ See the
 [activity and digest route](../../src-server/routes/orchestration/session-project-activity.ts)
 and the [wait route](../../src-server/routes/orchestration/session-agent-control.ts).
 
+### Milestone Feed
+
+`GET /api/orchestration/milestones?after=&limit=&waitMs=&projectSlug=` and
+`GET /api/orchestration/milestones/stream?after=&projectSlug=` are the feed
+behind `station milestones` and the SDK's `readMilestones` and
+`streamMilestones` (#5868). Agent-only
+`GET /api/orchestration/session-activity/milestones?after=&limit=&waitMs=`
+backs Station Control's `list_milestones`.
+
+The feed is one bounded, in-memory list of the moments a follower of several
+chats waits for. It is not a log: nothing is written to disk, it holds the
+newest 1,000 milestones, and a restart empties it. A milestone is
+`{seq, kind, sessionId, conversationId?, projectId?, turnId?, requestId?, pullRequest?: {ref}, runId?, occurredAt}`
+with `kind` one of `turn.finished`, `turn.failed`, `person.needed`,
+`pull-request.feedback-waiting`, `run.finished` and `run.failed`. It never
+carries message text, a title, a description, tool output, a file path or a
+person's name. `seq` is the milestone's own time in milliseconds, not a count.
+
+A page is `{milestones, cursor, missed?}`, oldest first; pass `cursor` back as
+`after`. `limit` defaults to 100 (1–500). `waitMs` (0–50,000, default 0) holds
+the request open until a milestone the reader may see arrives. `missed` is
+`{reason: 'restarted' | 'behind', earliestSeq?}`: Station restarted, or the
+reader's cursor is older than what the feed holds; the page then starts from
+the earliest milestone still held. The stream writes `milestone` frames whose
+`id` is a cursor (send it back as `Last-Event-ID`). A stream that fell behind
+is written one `missed` frame, whose `id` is where to resume, and is closed.
+Each stream holds a cursor and nothing else, so a slow reader costs Station no
+memory.
+
+Every milestone is decided when it is read. A person receives a chat's
+milestones while they own the Session and hold its Project's `view` action
+(the [person Session read](#person-session-reads) rule). An agent receives
+them under the Station Control scope rule with the owner's `view` action, and
+never for a Session that runs `host`. A milestone the reader may not see is
+left out with no error, count or gap. `projectSlug` narrows a person's read to
+one Project; one they may not view is `404` `project_not_found`.
+
+Both families inherit `orchestration:read`. The person leaves refuse every
+internal request with `403` `person_credential_required`; the agent leaf
+refuses a request with no verified caller with
+`station_control_caller_required`. A reader may hold four polls or streams at
+once and Station 128 in all; past either, `429` `milestone_readers_capacity`.
+Other refusals are `400` `milestone_cursor_invalid`,
+`milestone_limit_out_of_range` and `milestone_wait_out_of_range`. While the
+`milestone-feed` Feature Preview is off, every leaf answers `404`
+`feature_preview_disabled` with `previewId` and `settingsPath`, nothing is
+published, and what the feed held is dropped. The handshake advertises no
+capability flag for the feed: every refusal of these routes carries a `code`,
+so a client reads a `404` with none as a Station that predates it.
+
 ### Station Control Work Claims
 
 `POST /api/orchestration/work-claims` with `{workItemRef?, paths?, note?,

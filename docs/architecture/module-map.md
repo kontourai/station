@@ -40,6 +40,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 | [StationOrchestrationInstructions](#stationorchestrationinstructions) | Compose the Station tool guidance an Agent receives from the tools its session is actually offered. | `src-server/runtime/agents/station-orchestration-instructions.ts` |
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
+| [MilestoneFeed](#milestonefeed) | Hold a bounded, in-memory list of the moments a follower of several chats waits for, and decide what each reader may see when it reads. | `src-server/services/orchestration/milestone-feed.ts` |
 | [DestinationRegistry](#destinationregistry) | Project one immutable destination inventory into routing, navigation, commands, and badges. | `src-ui/src/app-shell/destination-registry.ts` |
 | [Keyboard shortcuts](#keyboard-shortcuts) | Register actions, resolve local bindings, and dispatch only under current input and modal conditions. | `src-ui/src/contexts/KeyboardShortcutsContext.tsx` |
 | [ColorThemes](#colorthemes) | Resolve a stored named palette and put it in force before first paint without changing Station's default. | `src-ui/src/lib/color-theme-catalog.ts` |
@@ -2107,6 +2108,40 @@ and remote targets over real events, and the
 pin the bounds. Their presence is not an executed receipt against a real engine.
 See [agent configuration](../guides/self-configuring-agent.md#project-activity)
 for the tool-level behavior.
+
+## MilestoneFeed
+
+A follower of several chats (a script, a bot, an agent coordinating others)
+should not have to poll each one to learn that a turn ended or that a person is
+needed. [MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts)
+holds the newest 1,000 such moments in memory and nothing on disk. One
+subscriber to the orchestration event channel fills it
+(`observeMilestones`); pull request feedback and the scheduler call in through
+the same `record`. A milestone is ids and times only, as the
+[contract](../../packages/contracts/src/milestone-feed.ts) states it.
+
+The feed decides nothing about access. Its
+[routes](../../src-server/routes/orchestration/milestone-feed.ts) pass each
+read a rule (`admitter`), and every milestone is decided when it is read: a
+person by the owner read and their Project `view` rule, an agent by the
+Station Control scope rule, never for a Session that runs `host`. A position
+is the milestone's own time, not a count, and the cursor of a page that found
+nothing is the feed's clock, so a milestone the reader may not see leaves no
+gap to count. A cursor from before a restart, or older than what the feed
+holds, reads `missed`. A stream holds a cursor and no queue.
+
+The whole feed sits behind the `milestone-feed` Feature Preview: the routes
+select it on every request and every pass of a stream, the source selects it
+at every moment and drops what was held while it is off, and a session's
+Station Control server lists `list_milestones` only while it is on. Evidence:
+the [feed tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
+pin the bound, `missed`, the ids-only shape and the no-gap property; the
+[route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
+drive an account principal, the stream and the SDK over HTTP; the
+[mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+drives a person, an agent and the CLI over real session records. None of them
+is an executed receipt against a real engine. Automation rule actions and
+scheduled runs with no chat publish no run milestone.
 
 ## CoordinatorWakeDelivery
 
