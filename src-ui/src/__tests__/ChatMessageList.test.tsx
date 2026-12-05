@@ -759,13 +759,26 @@ describe('ChatMessageList', () => {
   });
 
   test('consumes a routed message anchor and reveals its transcript row', () => {
-    const previousHash = window.location.hash;
+    const previousUrl = window.location.href;
+    const previousScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    const layout = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('role') === 'log' ? 400 : 0;
+      });
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: scrollIntoView,
     });
-    window.location.hash = 'station-message=returned-anchor';
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '#station-message=returned-anchor',
+    );
     try {
       render(
         <ChatMessageList
@@ -788,8 +801,23 @@ describe('ChatMessageList', () => {
         />,
       );
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts).toEqual([
+        screen
+          .getByText('the search destination')
+          .closest('[data-chat-message-key]'),
+      ]);
     } finally {
-      window.location.hash = previousHash;
+      window.history.replaceState(window.history.state, '', previousUrl);
+      layout.mockRestore();
+      if (previousScrollIntoView) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'scrollIntoView',
+          previousScrollIntoView,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
     }
   });
 
