@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-05T12:04:00Z | nightly-desktop | 0.2.0-nightly.20261205.1 | `2f76fc6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
+| 2026-12-05T12:04:00Z | nightly-android | 0.2.0-nightly.20261205.1 | `2f76fc6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
+| 2026-12-05T11:20:36Z | nightly-npm | 0.12.0-nightly.20261205.47513169652 | `2f76fc6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
 | 2026-12-05T03:31:44Z | nightly-desktop | 0.2.0-nightly.20261205 | `097691d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
 | 2026-12-05T03:31:44Z | nightly-android | 0.2.0-nightly.20261205 | `097691d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
 | 2026-12-05T02:47:12Z | nightly-npm | 0.12.0-nightly.20261205.47468889093 | `097691d` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
@@ -609,6 +612,81 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-05T12:04:00Z · nightly-desktop · 0.2.0-nightly.20261205.1
+
+- Ship SHA: `2f76fc67a397c32777023f4615728b67f34c0adb`
+- Artifact built at: `2026-12-05T11:16:56.019Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47513169652)
+
+### Changelog
+
+Commits since `097691d` ([full sha](https://github.com/kontourai/station/commit/097691dd5f2616d9c1510729678ea60d724cae6e)):
+
+**Features**
+
+- [#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link
+- [#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths
+
+**Fixes**
+
+- [#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump
+
+**Other**
+
+- [#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster
+- [#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply
+
+## 2026-12-05T12:04:00Z · nightly-android · 0.2.0-nightly.20261205.1
+
+- Ship SHA: `2f76fc67a397c32777023f4615728b67f34c0adb`
+- Artifact built at: `2026-12-05T11:16:17.200Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47513169652)
+
+### Changelog
+
+Commits since `097691d` ([full sha](https://github.com/kontourai/station/commit/097691dd5f2616d9c1510729678ea60d724cae6e)):
+
+**Features**
+
+- [#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link
+- [#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths
+
+**Fixes**
+
+- [#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump
+
+**Other**
+
+- [#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster
+- [#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply
+
+## 2026-12-05T11:20:36Z · nightly-npm · 0.12.0-nightly.20261205.47513169652
+
+- Ship SHA: `2f76fc67a397c32777023f4615728b67f34c0adb`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261205.47513169652 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `097691d` ([full sha](https://github.com/kontourai/station/commit/097691dd5f2616d9c1510729678ea60d724cae6e)):
+
+**Features**
+
+- [#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link
+- [#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths
+
+**Fixes**
+
+- [#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump
+
+**Other**
+
+- [#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster
+- [#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply
 
 ## 2026-12-05T03:31:44Z · nightly-desktop · 0.2.0-nightly.20261205
 
