@@ -98,7 +98,25 @@ the same node and captures a new return-focus target. The approval sheet uses
 this lifecycle so dismissal cannot reset an in-flight answer.
 
 Give the surface an accessible name. Do not add a second document Escape
-listener, backdrop handler, focus trap or mount-time input focus. On a phone,
+listener, backdrop handler, focus trap or mount-time input focus.
+
+A dialog, a confirmation or a phone sheet opens through `Dialog` or
+`ResponsiveDialogSurface`, never a hand-built overlay: the command launcher, the
+delegation dialog, the share picker, the knowledge document viewer, the layout
+picker, the request and learning-source inspectors and the Active work phone
+sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
+owns its own header (Active work) adds `responsive-sheet` to its overlay class.
+The keyboard contract is one helper, `handleSurfaceKey` in
+[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts)
+(Escape dismisses, Tab wraps over `tabStops`, a key something nearer already
+handled is left alone), with the same `captureReturnFocus` and
+`restoreReturnFocus` walk. The shell surface and the SDK's `useDialogFocusTrap`
+(`AutoSelectModal`, `AuthStatusBadge`) both call it, so the shell and the
+package cannot drift. A popover or menu closes on Escape through
+`useMenuFocus`: the newest open menu closes first, and a key a nearer surface
+marked handled is not closed twice. Package stylesheets take their stacking
+from the `--layer-*` tokens, with a literal fallback for a host that lacks them
+(`layer-tokens.test.ts` scans the SDK too). On a phone,
 automatic input focus should follow an explicit request to type, rather than
 summoning the keyboard when a person opened a chooser. `dismissible={false}`
 suppresses the shared dismissal paths; the feature still owns a meaningful
@@ -484,6 +502,14 @@ component and element, never by line. A recorded row that shrinks only prints
 a note; `--record` lowers the baseline and refuses to raise it or add a row.
 `--report` lists every row over the cap with its labels. A baseline entry
 with a `reason` is one the scan misreads; one without is a row still to fold.
+
+The same script holds **one filled button per route view**. In a file under
+`views/` or `pages/` (not a dialog), the most one component can return may hold
+a single `variant="primary"` button or `--primary` class, an `ActionRow`
+`primary` slot included. The arms of a ternary and early returns are
+alternatives, a `Dialog` or `ConfirmModal` inside the file is its own surface,
+and the other actions are secondary or sit in the overflow. Views already over
+it are in the baseline's `primaryViews` (file: count) and may not grow.
 
 The scan reads source structure, not layout. It does not see actions assembled
 from an array or split across components, anchors styled as buttons, whether
