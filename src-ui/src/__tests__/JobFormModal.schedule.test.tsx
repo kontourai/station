@@ -520,6 +520,24 @@ describe('JobFormModal schedule compatibility', () => {
     expect(addMutate).toHaveBeenCalledTimes(1);
   });
 
+  test('pressing Create again on an unchanged form after a timeout sends the same request key', async () => {
+    mutationState.refetch = () => Promise.resolve({ isError: true });
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<JobFormModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Daily briefing' },
+    });
+    submitNew('Summarize my day');
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    const firstKey = addMutate.mock.calls[0]![0].requestKey;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+    await vi.waitFor(() => expect(addMutate).toHaveBeenCalledTimes(2));
+    expect(addMutate.mock.calls[1]![0].requestKey).toBe(firstKey);
+  });
+
   test('editing the form after a timed-out create is a new submission with its own key', async () => {
     mutationState.refetch = () => Promise.resolve({ isError: true });
     addMutate.mockImplementation((_: unknown, options: any) =>
