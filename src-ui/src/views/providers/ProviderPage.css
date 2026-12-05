@@ -66,6 +66,13 @@
   white-space: normal;
 }
 
+/* Technical detail keeps the closer toggle-to-body gap it always had, tighter
+   than the shared disclosure's. Both classes, so it wins whichever
+   stylesheet loads first. */
+.page-disclosure.provider-page__technical {
+  gap: var(--k-space-2);
+}
+
 /* The inline key fix: the field takes the line, the button follows it and
    wraps below on a phone. */
 .provider-key-fix {

@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -430,7 +431,24 @@ test.each([
       expect(history.closest('details')).toBeNull();
       fireEvent.click(history);
       expect(history.getAttribute('aria-expanded')).toBe('true');
-      fireEvent.click(screen.getByText('View observations'));
+      // The table folds behind the same toggle, never a native summary.
+      const historyRegion = document.getElementById(
+        history.getAttribute('aria-controls') ?? '',
+      ) as HTMLElement;
+      const observations = within(historyRegion).getByRole('button', {
+        name: 'View observations',
+      });
+      expect(observations.getAttribute('aria-expanded')).toBe('false');
+      expect(observations.className).toContain('disclosure-toggle');
+      expect(historyRegion.querySelector('summary, details')).toBeNull();
+      fireEvent.click(observations);
+      expect(observations.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        document
+          .getElementById(observations.getAttribute('aria-controls') ?? '')
+          ?.querySelector('table'),
+      ).toBeTruthy();
+      expect(historyRegion.querySelector('summary, details')).toBeNull();
       expect((await screen.findByRole('table')).textContent).toContain('90%');
       expect(screen.getByRole('table').textContent).toContain('Not reported');
       expect(screen.getByRole('table').textContent).not.toContain('50%');

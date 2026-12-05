@@ -21,8 +21,11 @@ export function NativeEngineInstall({
   engineName,
   onChecked,
   addStep = false,
+  pageLevel = false,
 }: {
   engineId: string;
+  /** On the engine's own page: its folded output is a page disclosure. */
+  pageLevel?: boolean;
   /** Named where the page's own title does not already say which engine. */
   engineName?: string;
   /** Re-read the connections once Station has looked for the program again. */
@@ -91,6 +94,7 @@ export function NativeEngineInstall({
       onFinished={look}
       lookup={{ looking, couldNotCheck, settingsUnreadable, checkAgain: look }}
       named={addStep}
+      pageLevel={pageLevel}
       fallback={
         addStep ? (
           <InstallItYourself

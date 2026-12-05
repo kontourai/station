@@ -981,6 +981,7 @@ function AllowanceHistory({
 }) {
   const [selected, setSelected] = useState('');
   const [tableOpen, setTableOpen] = useState(false);
+  const tableId = useId();
   const [visibleCount, setVisibleCount] = useState(50);
   const points = history.observations.filter(
     (point) => Date.parse(point.fetchedAt) >= now - days * 86400000,
@@ -1090,10 +1091,19 @@ function AllowanceHistory({
               </span>
             </div>
           </figure>
-          <details onToggle={(event) => setTableOpen(event.currentTarget.open)}>
-            <summary>View observations</summary>
+          <div className="engine-account-card__history">
+            <DisclosureToggle
+              expanded={tableOpen}
+              onToggle={() => setTableOpen((value) => !value)}
+              controls={tableId}
+            >
+              View observations
+            </DisclosureToggle>
             {tableOpen && (
-              <div className="engine-account-overview__history-table">
+              <div
+                id={tableId}
+                className="engine-account-overview__history-table"
+              >
                 <table>
                   <caption>
                     Last {history.retentionDays} days at capture. Gaps are
@@ -1136,7 +1146,7 @@ function AllowanceHistory({
                 )}
               </div>
             )}
-          </details>
+          </div>
         </>
       )}
       <small>Hourly snapshots · captured on page refresh</small>

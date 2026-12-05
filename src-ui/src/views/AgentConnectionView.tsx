@@ -925,26 +925,6 @@ export function AgentConnectionView({
                   }
                 />
               )}
-              {(form.type === 'claude' || form.type === 'codex') &&
-              !form.config.proxyConnectionId ? (
-                <NativeEngineInstall
-                  engineId={connectionEngineId(form) ?? form.type}
-                  onChecked={() => void refetchRuntimes()}
-                />
-              ) : null}
-              {selectedAcpConnection?.installerId ? (
-                <EngineInstallTerminal
-                  id={selectedAcpConnection.installerId}
-                  installNeeded={
-                    selectedAcpConnection.installerDetected !== true &&
-                    selectedAcpConnection.status !== 'available'
-                  }
-                  engineOn={engineOn}
-                  onFinished={() => {
-                    void refetchRuntimes();
-                  }}
-                />
-              ) : null}
               {selectedAcpConnectionId ? (
                 <EngineStationTools
                   variant="section"
@@ -959,6 +939,30 @@ export function AgentConnectionView({
                   engineOn={engineOn}
                 />
               )}
+              {/* The page's disclosures sit together at the end of the column:
+                  the installer's output, then Advanced. */}
+              {(form.type === 'claude' || form.type === 'codex') &&
+              !form.config.proxyConnectionId ? (
+                <NativeEngineInstall
+                  pageLevel
+                  engineId={connectionEngineId(form) ?? form.type}
+                  onChecked={() => void refetchRuntimes()}
+                />
+              ) : null}
+              {selectedAcpConnection?.installerId ? (
+                <EngineInstallTerminal
+                  pageLevel
+                  id={selectedAcpConnection.installerId}
+                  installNeeded={
+                    selectedAcpConnection.installerDetected !== true &&
+                    selectedAcpConnection.status !== 'available'
+                  }
+                  engineOn={engineOn}
+                  onFinished={() => {
+                    void refetchRuntimes();
+                  }}
+                />
+              ) : null}
               <div className="page-disclosure">
                 <DisclosureToggle
                   expanded={advancedOpen}

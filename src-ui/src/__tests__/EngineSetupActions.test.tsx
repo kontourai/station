@@ -730,6 +730,44 @@ test('a folded heading is the caption’s size and colour', async () => {
   );
 });
 
+test('on an engine page the folded heading is one of the page’s disclosures, and Home’s keeps the caption look', async () => {
+  serve({ completedTerminal: true });
+  const page = mount(
+    <EngineInstallTerminal
+      pageLevel
+      id="antigravity"
+      installNeeded={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  const toggle = await screen.findByRole('button', {
+    name: 'What the installer printed',
+  });
+  // The toggle is a direct child of the page disclosure, which is what gives
+  // it the page's size and its 44px phone target.
+  expect(toggle.parentElement?.classList.contains('page-disclosure')).toBe(
+    true,
+  );
+  expect(
+    toggle.parentElement?.classList.contains('engine-install-output'),
+  ).toBe(true);
+  expect(toggle.className).not.toContain('engine-install-output__toggle');
+  page.unmount();
+
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      installNeeded={false}
+      onFinished={vi.fn()}
+    />,
+  );
+  const home = await screen.findByRole('button', {
+    name: 'What the installer printed',
+  });
+  expect(home.parentElement?.classList.contains('page-disclosure')).toBe(false);
+  expect(home.className).toContain('engine-install-output__toggle');
+});
+
 test('after a good install, output that was not kept shows nothing at all', async () => {
   serve({ completedTerminal: true, output: 'unavailable' });
   const view = mount(

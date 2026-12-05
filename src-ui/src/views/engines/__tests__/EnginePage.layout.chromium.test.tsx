@@ -30,6 +30,8 @@ const CSS = [
   '../EngineAbout.css',
   '../../../components/DisclosureToggle.css',
   '../../../components/engine-sign-in/EngineSignInPanel.css',
+  '../../../components/engine-install/EngineInstallTerminal.css',
+  '../../providers/ProviderPage.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -54,7 +56,9 @@ const MARKUP = `
       <section class="page-section" id="about">
         <div class="page-section__body"><div class="engine-about"><p class="page-section__title engine-about__title"><button type="button" class="disclosure-toggle" aria-expanded="false" id="about-toggle"><span class="disclosure-toggle__label">About Cursor · 4 of 6 features · 2 safety notes</span></button></p></div></div>
       </section>
+      <div class="engine-install-output page-disclosure" id="installer"><button type="button" class="disclosure-toggle" aria-expanded="false" id="installer-toggle"><span class="disclosure-toggle__label">What the installer printed</span></button></div>
       <div class="page-disclosure" id="advanced"><button type="button" class="disclosure-toggle" aria-expanded="false" id="summary"><span class="disclosure-toggle__label">Advanced</span></button></div>
+      <div class="page-disclosure provider-page__technical" id="technical"><button type="button" class="disclosure-toggle" aria-expanded="true" id="technical-toggle"><span class="disclosure-toggle__label">Technical detail</span></button><pre class="provider-page__raw" id="technical-body">Check: failed</pre></div>
     </div>
     <aside class="page-columns__aside" id="aside">
       <section class="page-section" id="details">
@@ -95,6 +99,15 @@ async function measure(width: number, height: number) {
         selectsStack: controls[1].top >= controls[0].bottom - 1,
         selectsShareARow: Math.abs(controls[1].top - controls[0].top) < 2,
         summaryHeight: box('#summary').height,
+        installerToggleHeight: box('#installer-toggle').height,
+        installerToggleSize: parseFloat(
+          getComputedStyle(
+            document.querySelector('#installer-toggle') as Element,
+          ).fontSize,
+        ),
+        // Provider's Technical detail keeps its own, closer toggle-to-body gap.
+        technicalGap:
+          box('#technical-body').top - box('#technical-toggle').bottom,
         aboutHeadingSize: parseFloat(
           getComputedStyle(document.querySelector('#about-toggle') as Element)
             .fontSize,
@@ -112,7 +125,8 @@ async function measure(width: number, height: number) {
         cardGaps: [
           box('#signin').top - box('#runs').bottom,
           box('#about').top - box('#signin').bottom,
-          box('#advanced').top - box('#about').bottom,
+          box('#installer').top - box('#about').bottom,
+          box('#advanced').top - box('#installer').bottom,
         ],
         signInCard: (() => {
           const style = getComputedStyle(
@@ -173,6 +187,17 @@ describe.skipIf(!chromiumAvailable)(
       expect(Number(desktop.advancedToggleWeight)).toBeGreaterThanOrEqual(600);
     });
 
+    test('the installer output toggle is the page-size disclosure, and Providers’ Technical detail keeps its 8px gap to the body at both widths', async () => {
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+      ] as const) {
+        const view = await measure(width, height);
+        expect(view.installerToggleSize).toBeGreaterThanOrEqual(14);
+        expect(view.technicalGap).toBe(8);
+      }
+    });
+
     test('at 390px the columns stack with Details under, the selects stack, nothing scrolls sideways and Advanced is a 44px target', async () => {
       const phone = await measure(390, 844);
       expect(phone.stacked).toBe(true);
@@ -180,6 +205,8 @@ describe.skipIf(!chromiumAvailable)(
       expect(phone.selectsStack).toBe(true);
       expect(phone.sidewaysScroll).toBe(false);
       expect(phone.summaryHeight).toBeGreaterThanOrEqual(44);
+      // "What the installer printed" is a page disclosure too: 44px, not 17.
+      expect(phone.installerToggleHeight).toBeGreaterThanOrEqual(44);
       // The cards start at the header's own edge, not 40px in.
       expect(phone.mainLeft).toBeLessThanOrEqual(16);
       expect(phone.labelSize).toBeGreaterThanOrEqual(12);

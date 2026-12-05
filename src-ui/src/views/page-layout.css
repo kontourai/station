@@ -1122,12 +1122,12 @@
   font-size: var(--k-text-md);
   font-weight: 600;
 }
+.page-disclosure > :not(.disclosure-toggle) {
+  margin-block: 0;
+}
 
 /* The reading width of a page that is one column of steps or choices (Add
    provider, Add engine). */
 .page-measure {
   max-inline-size: 44rem;
-}
-.page-disclosure > :not(.disclosure-toggle) {
-  margin-block: 0;
 }

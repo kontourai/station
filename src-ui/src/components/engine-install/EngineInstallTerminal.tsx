@@ -38,8 +38,14 @@ export function EngineInstallTerminal({
   onChooseAnother,
   named = false,
   fallback,
+  pageLevel = false,
 }: {
   id: string;
+  /**
+   * On an engine's own page: the folded "What the installer printed" is one of
+   * the page's disclosures, at their size and their 44px phone target.
+   */
+  pageLevel?: boolean;
   /**
    * The page's own title already names the engine: the offer is the primary
    * "Install on {host}", and the line that introduces it is not repeated.
@@ -88,6 +94,7 @@ export function EngineInstallTerminal({
       key={`${scope.apiBase}:${scope.authorityKey}:${id}`}
       id={id}
       named={named}
+      pageLevel={pageLevel}
       fallback={fallback}
       scope={scope}
       onFinished={onFinished}
@@ -130,9 +137,11 @@ function ScopedInstaller({
   onChooseAnother,
   named,
   fallback,
+  pageLevel,
 }: {
   id: string;
   named: boolean;
+  pageLevel: boolean;
   fallback: ReactNode | undefined;
   installNeeded: boolean;
   installedButFailing: boolean;
@@ -313,6 +322,7 @@ function ScopedInstaller({
             output={view.output}
             exitCode={terminal.exitCode}
             collapsed
+            pageLevel={pageLevel}
           />
         </>
       ) : !view.allowed && !terminal ? (
@@ -593,6 +603,7 @@ function InstallerOutput({
   output,
   exitCode,
   collapsed = false,
+  pageLevel = false,
 }: {
   terminal: {
     projectSlug: string;
@@ -604,6 +615,8 @@ function InstallerOutput({
   /** Named in the caption when the installer ended badly. */
   exitCode: number | null;
   collapsed?: boolean;
+  /** A page-level disclosure: its toggle is a direct child of `.page-disclosure`. */
+  pageLevel?: boolean;
 }) {
   const [open, setOpen] = useState(!collapsed);
   const label = 'What the installer printed';
@@ -622,10 +635,16 @@ function InstallerOutput({
         ? 'Earlier output wasn’t kept.'
         : null;
   return (
-    <div className="engine-install-output">
+    <div
+      className={
+        collapsed && pageLevel
+          ? 'engine-install-output page-disclosure'
+          : 'engine-install-output'
+      }
+    >
       {collapsed ? (
         <DisclosureToggle
-          className="engine-install-output__toggle"
+          {...(pageLevel ? {} : { className: 'engine-install-output__toggle' })}
           expanded={open}
           onToggle={() => setOpen((value) => !value)}
           controls="engine-install-output-pane"
