@@ -3273,7 +3273,9 @@ export function createGlobalConversationRoutes(
       stored &&
       (stored.id !== saved.id ||
         stored.userId !== saved.userId ||
-        stored.resourceId !== saved.resourceId ||
+        // The record is stored under the Agent's runtime key, as the fork
+        // wrote it: the built-in Agent's differs from its public identity.
+        stored.resourceId !== runtimeAgentKey(saved.resourceId) ||
         stored.metadata?.forkContextDigest !== saved.metadata.forkContextDigest)
     )
       throw new ConversationForkContextError(

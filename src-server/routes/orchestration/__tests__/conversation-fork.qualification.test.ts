@@ -132,6 +132,8 @@ describe('scripted fork delivery and canonical history qualification', () => {
     const memoryAdapters = new Map([
       [PARENT_AGENT, parentFiles],
       [agentId(provider), targetFiles],
+      // The built-in Agent's store, under its runtime key.
+      ['default', targetFiles],
     ]);
     const globalRoutes = createGlobalConversationRoutes(
       memoryAdapters,
@@ -1188,5 +1190,41 @@ describe('scripted fork delivery and canonical history qualification', () => {
     ).rejects.toThrow();
     expect(f.receiver.starts).toHaveLength(0);
     expect(f.store.readSessionByThread(PARENT)).toBeUndefined();
+  });
+
+  // The built-in Agent's records are stored under a runtime key that differs
+  // from its public identity; an unsent fork to it must still open.
+  test('an unsent fork to the built-in Agent opens as a saved fork, ready to continue', async () => {
+    const f = await fixture('codex', { sideChats: { enabled: true } });
+    for (const [key, relation] of [
+      ['to-built-in', undefined],
+      ['side-to-built-in', 'side-chat'],
+    ] as const) {
+      const made = await forkRequest(f, {
+        targetAgent: 'station',
+        idempotencyKey: key,
+        ...(relation ? { relation } : {}),
+      });
+      expect(made.status, await made.clone().text()).toBe(200);
+      const { data } = (await made.json()) as {
+        data: { conversationId: string };
+      };
+      const opened = await f.globalRoutes.request(
+        `/${encodeURIComponent(data.conversationId)}/open`,
+      );
+      expect(opened.status, await opened.clone().text()).toBe(200);
+      await expect(opened.json()).resolves.toMatchObject({
+        data: {
+          status: 'fork-ready',
+          conversation: { id: data.conversationId, agentSlug: 'station' },
+          transcript: { available: true, owner: 'fork-context' },
+          canContinue: true,
+        },
+      });
+      const lookup = await f.globalRoutes.request(
+        `/${encodeURIComponent(data.conversationId)}`,
+      );
+      expect(lookup.status).toBe(200);
+    }
   });
 });
