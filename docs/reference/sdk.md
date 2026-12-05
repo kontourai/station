@@ -2684,8 +2684,12 @@ Fetches the namespace's `KnowledgeDocumentMeta[]` matching `filters`, such as
 
 Requests the directory scan with optional extensions/include/exclude patterns
 and invalidates document, status and namespace queries. The result counts
-`indexed` (new files), `alreadyIndexed` (paths already in the namespace, left
-as they were) and `skipped` (empty, oversized or failed files). A completed file-store scan is not
+`indexed` (new files), `updated` (paths already in the namespace whose content
+changed, read again), `alreadyIndexed` (paths already there and unchanged, left
+as they were), `skipped` (empty, oversized or failed files), `ignored` (files
+and folders left out by a leading dot, a build folder or a `.gitignore`),
+`unreadableFolders` (folders left out because their `.gitignore` could not be
+trusted) and `limited` (the walk stopped at a file or entry cap). A completed file-store scan is not
 proof that every root is indexed for semantic search; indexing has separate
 owners described in the [Knowledge guide](../guides/knowledge.md).
 

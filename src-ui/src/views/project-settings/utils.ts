@@ -1,5 +1,6 @@
 import { isProjectChatApprovalPosture } from '@kontourai/station-contracts/project-chat-defaults';
 import type { ProjectConfig } from '../../contexts/ProjectsContext';
+import { plural } from '../../utils/plural';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import type { ProjectForm } from './types';
 
@@ -140,17 +141,52 @@ export function getKnowledgeTimeAgo(iso: string, now = Date.now()): string {
   return relativeTimeAgoFromIso(iso, now);
 }
 
-/** What a directory scan reported; an older server omits `alreadyIndexed`. */
+/**
+ * What a directory scan reported. An older Station sends only the first three
+ * counts, so every other one may be missing and is read as zero.
+ */
 export interface KnowledgeScanResult {
+  /** Files new to the project's knowledge. */
   indexed: number;
+  /** Files already there whose content changed, read again. */
+  updated?: number;
+  /** Files already there and unchanged. */
   alreadyIndexed?: number;
+  /** Files read and refused: empty, too large or unreadable. */
   skipped: number;
+  /** Files and folders left out by .gitignore, a leading dot or a build folder. */
+  ignored?: number;
+  /** Folders left out because their .gitignore could not be read. */
+  unreadableFolders?: number;
+  /** The scan stopped before it had looked at everything. */
+  limited?: boolean;
 }
 
-/** The result line after "Index directory", e.g. "Indexed 0 files, 3 already indexed, skipped 0". */
+/**
+ * What a scan did, in Station's words and exact counts, e.g. "Added 3 files,
+ * refreshed 2 that changed, 14 unchanged, skipped 1 (empty, too large or
+ * unreadable). Left out 6 files and folders (.gitignore, hidden and build
+ * folders)." It names no path, so nothing a scan met can leak through it.
+ */
 export function knowledgeScanResultText(result: KnowledgeScanResult): string {
-  const already = result.alreadyIndexed
-    ? `, ${result.alreadyIndexed} already indexed`
-    : '';
-  return `Indexed ${result.indexed} files${already}, skipped ${result.skipped}`;
+  const files = (count: number) => plural(count, 'file');
+  const parts = [`Added ${files(result.indexed)}`];
+  if (result.updated) parts.push(`refreshed ${result.updated} that changed`);
+  if (result.alreadyIndexed) parts.push(`${result.alreadyIndexed} unchanged`);
+  if (result.skipped)
+    parts.push(`skipped ${result.skipped} (empty, too large or unreadable)`);
+  const sentences = [`${parts.join(', ')}.`];
+  if (result.ignored)
+    sentences.push(
+      `Left out ${result.ignored} ${result.ignored === 1 ? 'file or folder' : 'files and folders'} (.gitignore, hidden and build folders).`,
+    );
+  if (result.unreadableFolders)
+    sentences.push(
+      `${plural(result.unreadableFolders, 'folder')} left out because its .gitignore could not be read.`,
+    );
+  if (result.limited)
+    sentences.push(
+      "Stopped at Station's limit before looking at everything, so the rest was not indexed.",
+    );
+  return sentences.join(' ');
 }

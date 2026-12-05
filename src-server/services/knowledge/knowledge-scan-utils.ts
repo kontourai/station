@@ -1,11 +1,12 @@
 import { type Dirent, existsSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import {
   extname,
   join,
   relative,
   resolve,
   resolve as resolvePath,
+  sep,
 } from 'node:path';
 import type {
   KnowledgeNamespaceConfig,
@@ -263,7 +264,8 @@ export function applyKnowledgeScanPatterns(
   if (!includePatterns?.length && !excludePatterns?.length) return files;
 
   return files.filter((filePath) => {
-    const relativePath = relative(basePath, filePath);
+    // Patterns are written with `/`, whatever separator this host uses.
+    const relativePath = relative(basePath, filePath).split(sep).join('/');
     if (
       includePatterns?.length &&
       !includePatterns.some((pattern) => globMatch(relativePath, pattern))
@@ -295,6 +297,149 @@ async function readScanDirectory(path: string): Promise<Dirent[]> {
 
 /** Most files one directory scan hands to the indexer. */
 const MAX_KNOWLEDGE_SCAN_FILES = 200;
+/**
+ * Most directory entries one scan looks at. A scan stops at its file cap, but
+ * a tree of many folders and few matching files would otherwise be walked end
+ * to end, so the walk is bounded by what it examines as well.
+ */
+const MAX_KNOWLEDGE_SCAN_ENTRIES = 20_000;
+/** Largest `.gitignore` the scan reads, and most rules it keeps from one. */
+const MAX_IGNORE_FILE_BYTES = 256 * 1024;
+const MAX_IGNORE_RULES_PER_FILE = 2_000;
+
+/** One `.gitignore` line, ready to test an entry's path against. */
+interface IgnoreRule {
+  negated: boolean;
+  directoryOnly: boolean;
+  matches(relativePath: string, name: string): boolean;
+}
+
+const GLOB_METACHARACTERS = /[*?[]/;
+
+/**
+ * The `.gitignore` language Station honours: blank lines and `#` comments,
+ * `!` to bring a path back, a trailing `/` for folders only, a leading or
+ * inner `/` to anchor a pattern to the file's own folder, and `*`, `?` and
+ * `**`. Character classes (`[abc]`) and escapes other than a leading `\#` or
+ * `\!` are not interpreted: such a pattern matches only itself, so it leaves
+ * out less than git would, never more. Case matters.
+ */
+function parseIgnoreRule(rawLine: string): IgnoreRule | null {
+  let line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+  // Trailing spaces are dropped unless escaped; leading ones are part of it.
+  line = line.replace(/(?<!\\)\s+$/, '');
+  if (line === '' || line.startsWith('#')) return null;
+  let negated = false;
+  if (line.startsWith('!')) {
+    negated = true;
+    line = line.slice(1);
+  } else if (line.startsWith('\\#') || line.startsWith('\\!')) {
+    line = line.slice(1);
+  }
+  const directoryOnly = line.endsWith('/');
+  if (directoryOnly) line = line.slice(0, -1);
+  if (line === '') return null;
+  const anchored = line.includes('/');
+  const body = line.startsWith('/') ? line.slice(1) : line;
+  if (body === '') return null;
+
+  if (!GLOB_METACHARACTERS.test(body)) {
+    return {
+      negated,
+      directoryOnly,
+      matches: anchored
+        ? (relativePath) => relativePath === body
+        : (_relativePath, name) => name === body,
+    };
+  }
+  // `*.log`, the commonest glob: a suffix of the entry's name.
+  if (
+    !anchored &&
+    body.startsWith('*') &&
+    !GLOB_METACHARACTERS.test(body.slice(1))
+  ) {
+    const suffix = body.slice(1);
+    return {
+      negated,
+      directoryOnly,
+      matches: (_relativePath, name) => name.endsWith(suffix),
+    };
+  }
+  const glob = anchored ? body : `**/${body}`;
+  // `globMatch` reads a leading `!` as negation, which a rule has already
+  // taken off; a path that really starts with one matches nothing here.
+  if (glob.startsWith('!')) {
+    return { negated, directoryOnly, matches: () => false };
+  }
+  return {
+    negated,
+    directoryOnly,
+    matches: (relativePath) => globMatch(relativePath, glob),
+  };
+}
+
+/**
+ * The rules of the `.gitignore` in `directory`, or `null` when it has none.
+ * `unreadable` says there is one that could not be trusted (a link, too large,
+ * or unreadable): the caller leaves the folder out rather than index files
+ * the file may have meant to exclude.
+ */
+async function readIgnoreRules(
+  directory: string,
+): Promise<{ rules: IgnoreRule[] } | { unreadable: true } | null> {
+  const path = join(directory, '.gitignore');
+  let info: Awaited<ReturnType<typeof lstat>>;
+  try {
+    info = await lstat(path);
+  } catch {
+    return null;
+  }
+  if (!info.isFile() || info.size > MAX_IGNORE_FILE_BYTES) {
+    return { unreadable: true };
+  }
+  try {
+    const rules: IgnoreRule[] = [];
+    for (const line of (await readFile(path, 'utf-8')).split('\n')) {
+      const rule = parseIgnoreRule(line);
+      if (!rule) continue;
+      if (rules.length >= MAX_IGNORE_RULES_PER_FILE)
+        return { unreadable: true };
+      rules.push(rule);
+    }
+    return { rules };
+  } catch (error) {
+    logger.debug('Failed to read a .gitignore during knowledge scan', {
+      error,
+    });
+    return { unreadable: true };
+  }
+}
+
+/** The `.gitignore` files in force for a folder, outermost first. */
+interface IgnoreLayer {
+  directory: string;
+  rules: IgnoreRule[];
+}
+
+/** Whether the layers leave `fullPath` out: the last rule that matches wins. */
+function isIgnoredByLayers(
+  layers: readonly IgnoreLayer[],
+  fullPath: string,
+  name: string,
+  isDirectory: boolean,
+): boolean {
+  let ignored = false;
+  for (const layer of layers) {
+    const relativePath = relative(layer.directory, fullPath)
+      .split(sep)
+      .join('/');
+    for (const rule of layer.rules) {
+      if (rule.directoryOnly && !isDirectory) continue;
+      if (rule.matches(relativePath, name)) ignored = !rule.negated;
+    }
+  }
+  return ignored;
+}
 
 /**
  * Walks `dirPath` for files to index: regular files with an allowed extension
@@ -311,36 +456,89 @@ const MAX_KNOWLEDGE_SCAN_FILES = 200;
  * directory the operator asked to scan. `readdir` reports the entry's own
  * type without resolving it, so nothing is read through a link. This matches
  * the project file tree, which skips links for the same reason.
+ *
+ * Left out, and counted in `ignored`: folders whose name starts with a dot,
+ * the fixed list of build and dependency folders, and every path a
+ * `.gitignore` inside the scanned folder covers. Only `.gitignore` files at or
+ * below the scanned folder apply: Station does not read a parent repository's,
+ * `.git/info/exclude` or a global ignore file. Entries are visited in name
+ * order, so the files a capped scan reaches are the same each time.
+ *
+ * `limited` says the walk stopped at a cap (files, or entries examined)
+ * before it had seen everything. `unreadable` counts folders left out because
+ * their `.gitignore` could not be trusted.
  */
 export async function collectKnowledgeFiles(
   dirPath: string,
   allowedExtensions: Set<string>,
   accept: (filePath: string) => boolean = () => true,
   maxFiles = MAX_KNOWLEDGE_SCAN_FILES,
-): Promise<string[]> {
-  const results: string[] = [];
-  const isWanted = (entry: Dirent, fullPath: string): boolean =>
-    entry.isFile() &&
-    allowedExtensions.has(extname(entry.name).toLowerCase()) &&
-    accept(fullPath);
+  maxEntries = MAX_KNOWLEDGE_SCAN_ENTRIES,
+): Promise<{
+  files: string[];
+  ignored: number;
+  unreadable: number;
+  limited: boolean;
+}> {
+  const files: string[] = [];
+  let ignored = 0;
+  let unreadable = 0;
+  let examined = 0;
+  let limited = false;
+  const isWantedFile = (entry: Dirent): boolean =>
+    entry.isFile() && allowedExtensions.has(extname(entry.name).toLowerCase());
 
-  const walk = async (currentPath: string, depth: number): Promise<void> => {
-    if (depth > 8 || results.length >= maxFiles) return;
+  const walk = async (
+    currentPath: string,
+    depth: number,
+    layers: readonly IgnoreLayer[],
+  ): Promise<void> => {
+    if (depth > 8) return;
+    const entries = (await readScanDirectory(currentPath)).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    let inForce = layers;
+    if (entries.some((entry) => entry.name === '.gitignore')) {
+      const read = await readIgnoreRules(currentPath);
+      if (read && 'unreadable' in read) {
+        unreadable += 1;
+        return;
+      }
+      if (read)
+        inForce = [...layers, { directory: currentPath, rules: read.rules }];
+    }
 
-    for (const entry of await readScanDirectory(currentPath)) {
-      if (results.length >= maxFiles) break;
+    for (const entry of entries) {
+      if (files.length >= maxFiles || examined >= maxEntries) {
+        limited = true;
+        return;
+      }
+      examined += 1;
       if (entry.isSymbolicLink()) continue;
       const fullPath = join(currentPath, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) await walk(fullPath, depth + 1);
-      } else if (isWanted(entry, fullPath)) {
-        results.push(fullPath);
+        if (
+          entry.name.startsWith('.') ||
+          SKIP_DIRS.has(entry.name) ||
+          isIgnoredByLayers(inForce, fullPath, entry.name, true)
+        ) {
+          ignored += 1;
+          continue;
+        }
+        await walk(fullPath, depth + 1, inForce);
+        if (limited) return;
+      } else if (isWantedFile(entry)) {
+        if (isIgnoredByLayers(inForce, fullPath, entry.name, false)) {
+          ignored += 1;
+        } else if (accept(fullPath)) {
+          files.push(fullPath);
+        }
       }
     }
   };
 
-  await walk(dirPath, 0);
-  return results;
+  await walk(dirPath, 0, []);
+  return { files, ignored, unreadable, limited };
 }
 
 export { DEFAULT_EXTENSIONS };

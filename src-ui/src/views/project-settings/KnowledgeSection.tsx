@@ -64,7 +64,7 @@ function KnowledgeStoreSubsection({ slug }: { slug: string }) {
       {hasPreIndexKnowledge && (
         <div className="knowledge-section__migrate">
           <p className="knowledge-section__migrate-copy">
-            This project has existing knowledge from before knowledge stores.{' '}
+            {`This project has ${plural(docs.length, 'document')} in its own knowledge folder. `}
             {MIGRATE_GUARANTEE_TEXT}
           </p>
           <Button

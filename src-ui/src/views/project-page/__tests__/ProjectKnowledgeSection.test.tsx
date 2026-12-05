@@ -20,6 +20,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: rulesFailure,
     refetch: refetchRules,
   }),
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
   useKnowledgeDocContentQuery: () => ({ data: undefined, isLoading: false }),
   useKnowledgeDeleteMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useKnowledgeBulkDeleteMutation: () => ({ mutate: vi.fn(), isPending: false }),

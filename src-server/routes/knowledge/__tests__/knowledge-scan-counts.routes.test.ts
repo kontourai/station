@@ -37,7 +37,29 @@ function vectorStore() {
   };
 }
 
-type ScanResult = { indexed: number; alreadyIndexed: number; skipped: number };
+type ScanResult = {
+  indexed: number;
+  updated: number;
+  alreadyIndexed: number;
+  skipped: number;
+  ignored: number;
+  unreadableFolders: number;
+  limited: boolean;
+};
+
+/** A scan's counts, every one named: a count a scan leaves out is zero. */
+function counts(partial: Partial<ScanResult>): ScanResult {
+  return {
+    indexed: 0,
+    updated: 0,
+    alreadyIndexed: 0,
+    skipped: 0,
+    ignored: 0,
+    unreadableFolders: 0,
+    limited: false,
+    ...partial,
+  };
+}
 
 // A Project created the way the app creates one, on the real file store (which
 // refuses a stale revision), with the knowledge routes mounted where the
@@ -90,9 +112,9 @@ async function station(workingDirectory?: string) {
     ).data;
   const listed = async () =>
     (
-      await readJson<{ data: Array<{ path: string; chunkCount: number }> }>(
-        await request(''),
-      )
+      await readJson<{
+        data: Array<{ id: string; path: string; chunkCount: number }>;
+      }>(await request(''))
     ).data;
   const namespaceIds = async () =>
     (
@@ -100,7 +122,13 @@ async function station(workingDirectory?: string) {
         await request('/namespaces'),
       )
     ).data.map((namespace) => namespace.id);
-  return { scan, status, listed, namespaceIds };
+  const documentContent = async (docId: string) =>
+    (
+      await readJson<{ data: { content: string } }>(
+        await request(`/${encodeURIComponent(docId)}/content`),
+      )
+    ).data.content;
+  return { scan, status, listed, namespaceIds, documentContent };
 }
 
 function workspace() {
@@ -119,11 +147,7 @@ test('Index directory reports the same files the status header and document list
   const s = await station(workspace());
   const scanned = await s.scan();
   expect(scanned.status).toBe(200);
-  expect(scanned.body.data).toEqual({
-    indexed: 3,
-    alreadyIndexed: 0,
-    skipped: 0,
-  });
+  expect(scanned.body.data).toEqual(counts({ indexed: 3 }));
   const status = await s.status();
   const listed = await s.listed();
   expect(status.documentCount).toBe(3);
@@ -143,11 +167,7 @@ test('indexing again reports the files as already indexed, not skipped', async (
   expect((await s.scan()).body.data?.indexed).toBe(3);
   const again = await s.scan();
   expect(again.status).toBe(200);
-  expect(again.body.data).toEqual({
-    indexed: 0,
-    alreadyIndexed: 3,
-    skipped: 0,
-  });
+  expect(again.body.data).toEqual(counts({ alreadyIndexed: 3 }));
   expect((await s.status()).documentCount).toBe(3);
 });
 
@@ -168,10 +188,104 @@ test('a scan with nothing to index registers no namespace', async () => {
   const s = await station(join(home, 'no-such-directory'));
   const scanned = await s.scan();
   expect(scanned.status).toBe(200);
-  expect(scanned.body.data).toEqual({
-    indexed: 0,
-    alreadyIndexed: 0,
-    skipped: 0,
-  });
+  expect(scanned.body.data).toEqual(counts({}));
   expect(await s.namespaceIds()).not.toContain('code');
+});
+
+test('rescanning re-reads a file that changed and leaves the others as they were', async () => {
+  const workingDirectory = workspace();
+  const s = await station(workingDirectory);
+  await s.scan();
+  const before = await s.listed();
+  const notes = before.find((doc) => doc.path === 'notes.md')!;
+
+  writeFileSync(
+    join(workingDirectory, 'notes.md'),
+    '# Notes\n\nHello, and this was edited after it was indexed.\n',
+  );
+  const again = await s.scan();
+
+  expect(again.body.data).toEqual(counts({ updated: 1, alreadyIndexed: 2 }));
+  const after = await s.listed();
+  // The same document, read again: its id does not change and nothing is added.
+  expect(after.map((doc) => doc.id).sort()).toEqual(
+    before.map((doc) => doc.id).sort(),
+  );
+  expect(await s.documentContent(notes.id)).toContain('this was edited');
+  expect((await s.status()).documentCount).toBe(3);
+
+  // Nothing changed since, so the next scan reads nothing again.
+  expect((await s.scan()).body.data).toEqual(counts({ alreadyIndexed: 3 }));
+});
+
+test('a scan follows .gitignore, skips dot-directories and says how many it left out', async () => {
+  const workingDirectory = workspace();
+  // A folder and a file the project's own .gitignore names, a hidden folder
+  // that holds configuration, and a nested .gitignore with its own rule that
+  // a later `!` brings one file back from.
+  mkdirSync(join(workingDirectory, 'generated'), { recursive: true });
+  writeFileSync(join(workingDirectory, 'generated', 'out.md'), '# generated\n');
+  writeFileSync(join(workingDirectory, 'scratch.md'), '# scratch\n');
+  mkdirSync(join(workingDirectory, '.secrets'), { recursive: true });
+  writeFileSync(join(workingDirectory, '.secrets', 'keys.md'), '# keys\n');
+  mkdirSync(join(workingDirectory, 'docs'), { recursive: true });
+  writeFileSync(join(workingDirectory, 'docs', 'guide.md'), '# guide\n');
+  writeFileSync(join(workingDirectory, 'docs', 'draft.md'), '# draft\n');
+  writeFileSync(join(workingDirectory, 'docs', 'draft-keep.md'), '# keep\n');
+  writeFileSync(
+    join(workingDirectory, '.gitignore'),
+    '# build output\ngenerated/\n/scratch.md\n',
+  );
+  writeFileSync(
+    join(workingDirectory, 'docs', '.gitignore'),
+    'draft*.md\n!draft-keep.md\n',
+  );
+  const s = await station(workingDirectory);
+
+  const scanned = await s.scan();
+
+  expect((await s.listed()).map((doc) => doc.path).sort()).toEqual(
+    [
+      'README.md',
+      'notes.md',
+      join('docs', 'draft-keep.md'),
+      join('docs', 'guide.md'),
+      join('src', 'index.ts'),
+    ].sort(),
+  );
+  // generated/, scratch.md, .secrets/ and docs/draft.md.
+  expect(scanned.body.data).toEqual(counts({ indexed: 5, ignored: 4 }));
+});
+
+test('a scan does not climb out of the folder to read a parent .gitignore', async () => {
+  const outer = join(home, 'outer');
+  mkdirSync(outer, { recursive: true });
+  writeFileSync(join(outer, '.gitignore'), '*.md\n');
+  const workingDirectory = join(outer, 'workspace');
+  mkdirSync(workingDirectory, { recursive: true });
+  writeFileSync(join(workingDirectory, 'a.md'), '# a\n');
+  const s = await station(workingDirectory);
+
+  expect((await s.scan()).body.data).toEqual(counts({ indexed: 1 }));
+});
+
+test('a .gitignore Station cannot trust leaves its folder out, and says so', async () => {
+  const workingDirectory = workspace();
+  mkdirSync(join(workingDirectory, 'docs'), { recursive: true });
+  writeFileSync(join(workingDirectory, 'docs', 'guide.md'), '# guide\n');
+  // Larger than the scan reads: Station would be guessing which files it names.
+  writeFileSync(
+    join(workingDirectory, 'docs', '.gitignore'),
+    `${'*.log\n'.repeat(60_000)}`,
+  );
+  const s = await station(workingDirectory);
+
+  const scanned = await s.scan();
+
+  expect(scanned.body.data).toEqual(
+    counts({ indexed: 3, unreadableFolders: 1 }),
+  );
+  expect((await s.listed()).map((doc) => doc.path)).not.toContain(
+    join('docs', 'guide.md'),
+  );
 });

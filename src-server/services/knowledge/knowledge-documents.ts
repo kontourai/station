@@ -68,6 +68,15 @@ function contentHash(content: string): string {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
+/**
+ * The hash a document's `contentHash` records for `content` as it would be
+ * uploaded: of the body, with any front matter taken off. A directory scan
+ * compares it with the stored one to tell a changed file from an unchanged one.
+ */
+export function knowledgeBodyHash(content: string): string {
+  return contentHash(parseKnowledgeFrontmatter(content).body);
+}
+
 async function replaceDerivedVectors(
   vectorDb: IVectorDbProvider,
   input: {

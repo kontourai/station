@@ -10,7 +10,10 @@ import type {
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { createLogger } from '../../utils/logger.js';
 import type { ProjectWorkspacePathOptions } from '../projects/project-workspace-path.js';
-import { KnowledgeDocumentExistsError } from './knowledge-documents.js';
+import {
+  KnowledgeDocumentExistsError,
+  knowledgeBodyHash,
+} from './knowledge-documents.js';
 import {
   applyKnowledgeScanPatterns,
   collectKnowledgeFiles,
@@ -135,6 +138,27 @@ export async function buildKnowledgeDirectoryTree({
   );
 }
 
+/** What one directory scan did, in counts Station can say in its own words. */
+export interface KnowledgeScanCounts {
+  /** Files new to the namespace. */
+  indexed: number;
+  /** Files already in the namespace whose content changed, read again. */
+  updated: number;
+  /** Files already in the namespace and unchanged, left as they were. */
+  alreadyIndexed: number;
+  /** Files read and refused: empty, too large or unreadable. */
+  skipped: number;
+  /**
+   * Files and folders the walk left out: names starting with a dot, build and
+   * dependency folders, and what a `.gitignore` in the scanned folder covers.
+   */
+  ignored: number;
+  /** Folders left out because their `.gitignore` could not be trusted. */
+  unreadableFolders: number;
+  /** The walk stopped at a cap before it had looked at everything. */
+  limited: boolean;
+}
+
 export async function scanKnowledgeDirectories({
   projectSlug,
   namespace = 'code',
@@ -144,6 +168,8 @@ export async function scanKnowledgeDirectories({
   storageAdapter,
   getNamespaceConfig,
   uploadDocument,
+  listDocuments,
+  updateDocument,
   prepareNamespace,
   workspacePathOptions,
 }: {
@@ -170,9 +196,30 @@ export async function scanKnowledgeDirectories({
     source: 'directory-scan',
     namespace: string,
   ): Promise<unknown>;
+  /** The documents the namespace already holds, to tell edited files from unchanged ones. */
+  listDocuments(
+    projectSlug: string,
+    namespace: string,
+  ): Promise<KnowledgeDocumentMeta[]>;
+  /** Re-reads one document the namespace holds with new content. */
+  updateDocument(
+    projectSlug: string,
+    docId: string,
+    updates: { content: string },
+    namespace: string,
+  ): Promise<unknown>;
   /** Runs once, before the first write, and only when there is a file to write. */
   prepareNamespace?(): Promise<void>;
-}): Promise<{ indexed: number; alreadyIndexed: number; skipped: number }> {
+}): Promise<KnowledgeScanCounts> {
+  const counts: KnowledgeScanCounts = {
+    indexed: 0,
+    updated: 0,
+    alreadyIndexed: 0,
+    skipped: 0,
+    ignored: 0,
+    unreadableFolders: 0,
+    limited: false,
+  };
   const scanPath = await resolveKnowledgeScanPath(
     projectSlug,
     namespace,
@@ -180,8 +227,7 @@ export async function scanKnowledgeDirectories({
     getNamespaceConfig,
     workspacePathOptions,
   );
-  if (!scanPath || !existsSync(scanPath))
-    return { indexed: 0, alreadyIndexed: 0, skipped: 0 };
+  if (!scanPath || !existsSync(scanPath)) return counts;
 
   const allowedExtensions = extensions
     ? new Set(
@@ -190,7 +236,7 @@ export async function scanKnowledgeDirectories({
     : DEFAULT_EXTENSIONS;
   // The patterns are applied inside the walk, so the walk's file cap counts
   // files this scan will index rather than files the patterns then discard.
-  const files = await collectKnowledgeFiles(
+  const walk = await collectKnowledgeFiles(
     scanPath,
     allowedExtensions,
     (filePath) =>
@@ -201,28 +247,48 @@ export async function scanKnowledgeDirectories({
         excludePatterns,
       ).length > 0,
   );
+  counts.ignored = walk.ignored;
+  counts.unreadableFolders = walk.unreadable;
+  counts.limited = walk.limited;
+  const files = walk.files;
 
   if (files.length > 0) await prepareNamespace?.();
 
-  const counts = { indexed: 0, alreadyIndexed: 0, skipped: 0 };
+  const held = new Map(
+    files.length > 0
+      ? (await listDocuments(projectSlug, namespace)).map((document) => [
+          document.path || document.filename,
+          document,
+        ])
+      : [],
+  );
   for (const filePath of files) {
-    const outcome = await indexScannedFile(filePath, scanPath, (path, text) =>
-      uploadDocument(projectSlug, path, text, 'directory-scan', namespace),
-    );
+    const path = relative(scanPath, filePath);
+    const outcome = await indexScannedFile(filePath, held.get(path), {
+      upload: (content) =>
+        uploadDocument(projectSlug, path, content, 'directory-scan', namespace),
+      update: (docId, content) =>
+        updateDocument(projectSlug, docId, { content }, namespace),
+    });
     counts[outcome] += 1;
   }
   return counts;
 }
 
 /**
- * One file of a directory scan. A path already in the namespace is left as it
- * is: a scan adds files, it does not re-read or update ones it indexed before.
+ * One file of a directory scan. A path the namespace does not hold is added.
+ * One it holds is read again only when its content changed since it was
+ * indexed: its stored hash is compared with the file's, so an unchanged file
+ * costs a read and no embedding.
  */
 async function indexScannedFile(
   filePath: string,
-  scanPath: string,
-  upload: (relativePath: string, content: string) => Promise<unknown>,
-): Promise<'indexed' | 'alreadyIndexed' | 'skipped'> {
+  held: KnowledgeDocumentMeta | undefined,
+  writes: {
+    upload: (content: string) => Promise<unknown>;
+    update: (docId: string, content: string) => Promise<unknown>;
+  },
+): Promise<'indexed' | 'updated' | 'alreadyIndexed' | 'skipped'> {
   try {
     // Size first: an empty or oversized file is skipped without its bytes
     // ever being read into memory. `lstat`, so a file swapped for a link
@@ -236,9 +302,16 @@ async function indexScannedFile(
       content.length > MAX_SCANNED_DOCUMENT_CHARACTERS
     )
       return 'skipped';
-    await upload(relative(scanPath, filePath), content);
+    if (held) {
+      if (held.contentHash === knowledgeBodyHash(content))
+        return 'alreadyIndexed';
+      await writes.update(held.id, content);
+      return 'updated';
+    }
+    await writes.upload(content);
     return 'indexed';
   } catch (error) {
+    // Added by another request since the namespace was read: nothing to do.
     if (error instanceof KnowledgeDocumentExistsError) return 'alreadyIndexed';
     logger.debug('Failed to index file during directory scan', { error });
     return 'skipped';

@@ -112,21 +112,35 @@ RAG namespaces for the user's message and adds the best-matching chunks
 (at most four, above a minimum score) to the turn's context. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
-adds new files only: a path already in the namespace is reported as already
-indexed and is not re-read, so an edited file keeps its earlier content until
-it is removed and indexed again.
+adds files new to the namespace and reads again a file whose content changed
+since it was indexed (its stored hash is compared with the file's, so an
+unchanged file costs a read and no embedding). The result counts files added,
+refreshed, unchanged and skipped, and what the walk left out, in exact numbers.
+A file removed from the folder stays in the namespace until it is removed there.
 
 Because indexed files reach that Project's chat turns, check what a scan
-picks up. "Index directory" does not read `.gitignore`. It skips only the
-directories `.git`, `node_modules`, `dist`, `build`, `.cache`, `__pycache__`,
-`target` and `.next`, and picks files by extension, including configuration
-types such as `.json`, `.yaml`, `.yml` and `.toml`, which can hold secrets. A
-scan takes at most 200 files and goes at most eight directories deep. It skips
-empty files, files over 500,000 characters, and symbolic links, which it never
-follows. To narrow it, use the exclude patterns in the scan dialog under the
-Project's Files & connections; the button in Project settings › Project
-knowledge scans with no patterns. The scan API and `useKnowledgeScanMutation`
-accept `includePatterns` and `excludePatterns` too.
+picks up. "Index directory" follows the `.gitignore` files at and below the
+scanned folder, in git's order (the last matching rule wins, a deeper file
+overrides a shallower one, `!` brings a path back unless a folder above it is
+left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
+folders only, a leading or inner `/` to anchor, and `*`, `?` and `**`;
+character classes (`[abc]`) are not interpreted, so such a rule matches only
+itself and leaves out less than git would. It does not read a parent
+repository's `.gitignore`, `.git/info/exclude` or a global ignore file. A
+`.gitignore` that is a symbolic link, over 256 KB or with over 2,000 rules is
+not trusted, and its folder is left out and counted. The scan also skips every
+folder whose name starts with a dot and the directories `node_modules`, `dist`,
+`build`, `.cache`, `__pycache__` and `target`, and picks files by extension,
+including configuration types such as `.json`, `.yaml`, `.yml` and `.toml`,
+which can hold secrets that no `.gitignore` names. A scan takes at most 200
+files, looks at most 20,000 directory entries and goes at most eight
+directories deep, visiting entries in name order; when it stops at a limit the
+result says so, and files after the limit are not indexed until the include
+patterns choose them. It skips empty files, files over 500,000 characters, and
+symbolic links, which it never follows. To narrow it, use the exclude patterns
+in the scan dialog under the Project's Files & connections; the button in
+Project settings › Project knowledge scans with no patterns. The scan API and
+`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).

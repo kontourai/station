@@ -296,9 +296,11 @@ describe('knowledge-filesystem helpers', () => {
       } as any,
       getNamespaceConfig: () => undefined,
       uploadDocument,
+      listDocuments: async () => [],
+      updateDocument: async () => ({}),
     });
 
-    expect(result).toEqual({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
     expect(uploadDocument).toHaveBeenCalledWith(
       'test',
       'src/keep.ts',
@@ -331,6 +333,8 @@ describe('knowledge-filesystem helpers', () => {
         uploaded.push(filename);
         return {};
       },
+      listDocuments: async () => [],
+      updateDocument: async () => ({}),
     });
     return { result, uploaded: uploaded.sort() };
   }
@@ -354,7 +358,11 @@ describe('knowledge-filesystem helpers', () => {
       '*-keep.md',
     ]);
 
-    expect(result).toEqual({ indexed: 150, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({
+      indexed: 150,
+      alreadyIndexed: 0,
+      skipped: 0,
+    });
     expect(uploaded).toEqual(included);
   });
 
@@ -374,7 +382,11 @@ describe('knowledge-filesystem helpers', () => {
 
     const { result, uploaded } = await scanWorkspace(workingDirectory);
 
-    expect(result).toEqual({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({
+      indexed: 1,
+      alreadyIndexed: 0,
+      skipped: 0,
+    });
     expect(uploaded).toEqual(['inside.md']);
   });
 });

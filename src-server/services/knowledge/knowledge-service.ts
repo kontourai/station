@@ -23,6 +23,7 @@ import {
 } from './knowledge-documents.js';
 import {
   buildKnowledgeDirectoryTree,
+  type KnowledgeScanCounts,
   listKnowledgeDocuments,
   scanKnowledgeDirectories,
 } from './knowledge-filesystem.js';
@@ -363,7 +364,7 @@ export class KnowledgeService {
     includePatterns?: string[],
     excludePatterns?: string[],
     explicitNamespace?: string,
-  ): Promise<{ indexed: number; alreadyIndexed: number; skipped: number }> {
+  ): Promise<KnowledgeScanCounts> {
     const namespace = explicitNamespace ?? DEFAULT_SCAN_NAMESPACE.id;
     const registerDefault =
       !explicitNamespace &&
@@ -392,6 +393,10 @@ export class KnowledgeService {
         targetNamespace,
       ) =>
         this.uploadDocument(slug, filename, content, source, targetNamespace),
+      listDocuments: (slug, targetNamespace) =>
+        this.listDocuments(slug, targetNamespace),
+      updateDocument: (slug, docId, updates, targetNamespace) =>
+        this.updateDocument(slug, docId, updates, targetNamespace),
       ...(registerDefault
         ? {
             prepareNamespace: () =>
