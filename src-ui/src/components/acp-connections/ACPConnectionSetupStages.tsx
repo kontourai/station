@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import type { ACPConnectionRegistryEntry } from '../../hooks/useACPConnections';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { ActionRow, type OverflowAction } from '../ActionRow';
 import { Button } from '../Button';
 import { DetailHeader } from '../DetailHeader';
@@ -230,6 +231,7 @@ export function ACPConnectionConfirmStage({
    */
   installed: boolean;
 }) {
+  const host = useDevicePresentation()?.hostName || 'this computer';
   // A public listing is confirmed by its exact command line; the server
   // refuses the add when the listing no longer matches it.
   const listing =
@@ -239,8 +241,7 @@ export function ACPConnectionConfirmStage({
     return (
       <div className="acp-add-dialog__confirm">
         <p className="acp-add-dialog__confirm-lead">
-          <strong>{entry.name}</strong> is not installed on the computer Station
-          runs on.
+          <strong>{entry.name}</strong> is not installed on {host}.
         </p>
         <p className="acp-add-dialog__confirm-note">
           Install it, then choose Check again. You can connect it once Station
@@ -257,7 +258,7 @@ export function ACPConnectionConfirmStage({
       </p>
       <ul className="acp-add-dialog__confirm-list">
         <li>
-          Saves a connection to {entry.name} on the computer Station runs on.
+          Saves a connection to {entry.name} on {host}.
         </li>
         <li>
           Adds an agent named {entry.name} to your Agents list once the engine

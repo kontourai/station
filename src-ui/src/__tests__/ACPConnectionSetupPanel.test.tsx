@@ -148,7 +148,7 @@ describe('ACPConnectionSetupPanel', () => {
       />,
     );
 
-    expect(screen.getByText(/is not installed on the computer/)).toBeTruthy();
+    expect(screen.getByText(/is not installed on this computer/)).toBeTruthy();
     expect(screen.getByText('npm i -g kiro-cli')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Check again for Kiro CLI' }),

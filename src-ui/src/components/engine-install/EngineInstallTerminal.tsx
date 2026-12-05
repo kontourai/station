@@ -511,7 +511,7 @@ function InstallFailureNotice({
 
 /** The computer an installer ran on, by its own name; never the viewer's device. */
 function hostLabel(presentation: ReturnType<typeof useDevicePresentation>) {
-  return presentation?.hostName || 'the Station computer';
+  return presentation?.hostName || 'this computer';
 }
 
 /**

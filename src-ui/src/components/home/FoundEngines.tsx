@@ -289,7 +289,7 @@ export function FoundEngines({
       ) : found.error ? (
         <ErrorState
           variant="compact"
-          title="Station could not look for engines"
+          title="Station couldn't look for engines"
           description="Try again, or open Customize."
           action={<Button onClick={found.refetch}>Retry</Button>}
         />
@@ -318,7 +318,7 @@ export function FoundEngines({
                   onSuccess: () => found.refetch(),
                   onError: (error) =>
                     setAddError(
-                      `${row.name} could not be added. ${describeEngineSetupFailure(error)}`,
+                      `${row.name} couldn't be added. ${describeEngineSetupFailure(error, found.hostName)}`,
                     ),
                   onSettled: () => setAddingId(null),
                 });

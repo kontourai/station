@@ -477,7 +477,7 @@ function ScopedEngineSignInPanel({
                     <small>
                       {paired && presentation
                         ? hostActionCopy('connection-sign-in', presentation)
-                        : 'This sign-in runs a command on the computer Station runs on, which this device is not allowed to do.'}
+                        : `This sign-in runs a command on ${presentation?.hostName || 'this computer'}, which this device is not allowed to do.`}
                     </small>
                   )}
                   {method.termsNotice && (

@@ -233,7 +233,7 @@ describe('the three engine cards', () => {
     // The shared host instruction, with the command and Copy, on each card.
     expect(
       screen.getAllByText(
-        /Install it on Studio Mac, the computer Station runs on/,
+        /Install it on Studio Mac\. Engines run there/,
       ),
     ).toHaveLength(2);
     expect(
@@ -261,7 +261,7 @@ describe('the three engine cards', () => {
       );
       expect(
         within(card).getByText(
-          /Install it on Studio Mac, the computer Station runs on/,
+          /Install it on Studio Mac\. Engines run there/,
         ),
       ).toBeTruthy();
     }

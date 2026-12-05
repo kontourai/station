@@ -637,7 +637,7 @@ describe('Home — what Station found', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(
-      'Kiro CLI could not be added. Open it in Customize › Engines to see what it needs.',
+      "Kiro CLI couldn't be added. Open it in Customize › Engines to see what it needs.",
     );
     expect(alert.textContent).not.toContain('Try again in a moment');
     expect(alert.querySelector('.empty')).toBeTruthy();
@@ -935,7 +935,7 @@ describe('Home — Change default', () => {
     // default cannot start: the sentence must still not say so.
     sdk.connectionsErrorKeepsRows = false;
     render(<Harness />);
-    expect(screen.getByText('Station could not look for engines')).toBeTruthy();
+    expect(screen.getByText("Station couldn't look for engines")).toBeTruthy();
     expect(screen.queryByTestId('home-found-default')).toBeNull();
     expect(document.body.textContent).not.toContain("can't start right now");
   });

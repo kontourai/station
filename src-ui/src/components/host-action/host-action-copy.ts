@@ -139,7 +139,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     reach: 'host-hands',
     host: 'Install it on this computer:',
     paired: (hostName) =>
-      `Install it on ${hostName}, the computer Station runs on. Engines run there, not on this device.`,
+      `Install it on ${hostName}. Engines run there, not on this device.`,
   },
   'engine-recheck-not-permitted': {
     // Re-checking runs the host user's login shell, so it needs the operate
@@ -171,7 +171,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     // the question a person types one into a phone with.
     host: '',
     paired: (hostName) =>
-      `The key is saved on ${hostName}, the computer Station runs on, and never sent back to this device.`,
+      `The key is saved on ${hostName} and never sent back to this device.`,
   },
   'engine-sign-in': {
     // The engine signs in on the host and keeps its credentials there;
@@ -179,7 +179,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     reach: 'remote-safe',
     host: 'The engine keeps its own sign-in on this computer.',
     paired: (hostName) =>
-      `Signing in here signs the engine in on ${hostName}, the computer Station runs on. The engine keeps its sign-in there.`,
+      `Signing in here signs the engine in on ${hostName}. The engine keeps its sign-in there.`,
   },
   'engine-sign-in-terminal': {
     reach: 'remote-safe',

@@ -89,7 +89,7 @@ export function useAgentEnable({
       onReady(materialized, true);
     } catch (error) {
       onFeedback(
-        `Could not enable ${engineLabel}. ${describeEngineSetupFailure(error)}`,
+        `Station couldn't turn on ${engineLabel}. ${describeEngineSetupFailure(error)}`,
       );
     } finally {
       inFlightRef.current = false;
