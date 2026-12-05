@@ -11,8 +11,10 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
+import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
@@ -238,6 +240,82 @@ function fulfillGalleryStationIdentity(route: Route): Promise<void> {
   });
 }
 
+/**
+ * The `externalEngines` rows of a fresh host that has neither Claude Code nor
+ * Codex: the shape `buildExternalEngineReadiness` publishes after a completed
+ * lookup found each program missing (`detected: false`, reason
+ * `missing_prerequisites`), carrying the install recipe for the platform the
+ * runner's Station reports. The Gallery renders in a Linux container, so that
+ * is the product's own Linux recipe. The screenshot runner's synthetic status
+ * (`STATION_E2E_SYSTEM_STATUS_READY=1`) leaves the field out, which Home reads
+ * as "Station can't offer this install here" (#5862).
+ */
+function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
+  return NATIVE_ENGINE_INSTALLS.map(({ id, name, install }) => {
+    if (!install.linux)
+      throw new Error(`${name} has no Linux install recipe to photograph.`);
+    return {
+      engineId: id,
+      name,
+      detected: false,
+      ready: false,
+      source: null,
+      reason: 'missing_prerequisites',
+      install: install.linux,
+    };
+  });
+}
+
+/**
+ * `GET /api/environments/ssh/sessions` for a Station with no SSH computers:
+ * the authorized empty inventory. Home reads it for its remote-work badge, and
+ * the runner's host refuses the read, which Home answers with "Ask the Station
+ * operator for access to remote work." A scene that photographs a refusal or an
+ * unavailable computer registers its own handler after this one.
+ */
+function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  return route.fulfill({
+    json: {
+      success: true,
+      data: { environments: [], unavailable: [], authenticationRequired: [] },
+    },
+  });
+}
+
+/**
+ * `GET /acp/registry/{claude,codex}/install-terminal` for the operator of a
+ * host with nothing installed: the setup read Home's engine cards make before
+ * they enable Install. `allowed` and no terminal means the operator may start
+ * the installer and none has run. GET only: starting or stopping an install is
+ * a journey the Gallery does not stage.
+ */
+function fulfillGalleryEngineInstallSetup(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  const id = new URL(route.request().url()).pathname.split('/').at(-2);
+  const engine = NATIVE_ENGINE_INSTALLS.find((entry) => entry.id === id);
+  const recipe = engine?.install.linux;
+  if (!engine || !recipe?.command) return route.fallback();
+  return route.fulfill({
+    json: {
+      success: true,
+      data: {
+        name: engine.name,
+        command: recipe.command,
+        ...(recipe.docsUrl ? { docsUrl: recipe.docsUrl } : {}),
+        allowed: true,
+        canStop: false,
+        terminal: null,
+      },
+    },
+  });
+}
+
+/** Whether the page that sent this request is showing Home (the `/` route). */
+function galleryRequestIsFromHome(route: Route): boolean {
+  return new URL(route.request().frame().page().url()).pathname === '/';
+}
+
 async function fulfillGallerySystemStatus(route: Route): Promise<void> {
   const response = await route.fetch();
   const status = await response.json();
@@ -247,6 +325,14 @@ async function fulfillGallerySystemStatus(route: Route): Promise<void> {
     response,
     json: {
       ...status,
+      // Only the page the person reads engines on (Home, at `/`, including the
+      // screens that open over it) gets the fresh host's rows: the Engines and
+      // Customize screens keep listing what the runner's host reports. A
+      // status that reports its engines (a scene's own fixture) stays
+      // authoritative.
+      ...(!status.externalEngines && galleryRequestIsFromHome(route)
+        ? { externalEngines: galleryFreshEngineRows() }
+        : {}),
       devicePresentation: {
         ...status.devicePresentation,
         hostName: 'Gallery host',
@@ -365,6 +451,34 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
   await assertFirstRunEngineChoice(page);
   await expect(page.getByText(/^Runs on /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(0);
+  // A healthy fresh host offers both installs to its operator: the engine rows
+  // carry the recipes and the setup reads answered. A disabled button or "can't
+  // offer this install" would photograph the host's refusal, not Home.
+  const choice = page.getByTestId('home-engine-choice');
+  for (const name of ['Install Claude Code', 'Install Codex'])
+    await expect(choice.getByRole('button', { name, exact: true })).toBeEnabled(
+      {
+        timeout: 15_000,
+      },
+    );
+  await expect(choice.getByText(/can.t offer this install/)).toHaveCount(0);
+  // Home's remote-work read has finished (a finished fetch is a resource
+  // timing entry) and was not refused.
+  await page.waitForFunction(
+    () =>
+      performance
+        .getEntriesByType('resource')
+        .some((entry) =>
+          new URL(entry.name).pathname.endsWith(
+            '/api/environments/ssh/sessions',
+          ),
+        ),
+    undefined,
+    { timeout: 15_000 },
+  );
+  await expect(
+    page.getByText('Ask the Station operator for access to remote work.'),
+  ).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -863,6 +977,7 @@ function firstRunHomeSettleHooks(): {
             'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
         },
         clis: {},
+        externalEngines: galleryFreshEngineRows(),
       },
     });
   const emptyList = (route: Route) =>
@@ -9211,6 +9326,16 @@ test('build gallery — capture key screens', async ({ page }) => {
   await page.route('**/api/system/identity', fulfillGalleryStationIdentity);
   await page.route('**/api/system/status', fulfillGallerySystemStatus);
   await page.route('**/api/tool-library/access', fulfillGalleryToolAccess);
+  // Home's remote-work read and its engine cards' setup reads (#5862), which a
+  // healthy Station answers and this runner's host refuses or does not model.
+  await page.route(
+    '**/api/environments/ssh/sessions',
+    fulfillGalleryRemoteSessions,
+  );
+  await page.route(
+    /\/acp\/registry\/(claude|codex)\/install-terminal(\?|$)/,
+    fulfillGalleryEngineInstallSetup,
+  );
 
   // station#531: a fresh temp-home seeds this same built-in vector connection,
   // but gives it `<run-specific-home>/vectordb`. Seed the established
