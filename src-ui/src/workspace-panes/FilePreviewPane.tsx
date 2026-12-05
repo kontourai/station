@@ -60,6 +60,7 @@ import {
 import { PaneHeadSlotsContext, usePaneHeadSlots } from './PaneHeadSlots';
 import { useResolvedWorkspacePaneCatalog } from './resolvedWorkspacePaneCatalog';
 import { workspacePaneDirectRoute } from './workspacePaneDirectRoute';
+import '../components/Segmented.css';
 import './FilePreviewPane.css';
 
 const MAX_RENDERED_LINES = 2_000;
@@ -780,12 +781,13 @@ function MarkdownPreviewToolbar({
 }) {
   return (
     <div className="workspace-file-preview__toolbar">
-      <fieldset className="workspace-file-preview__segmented">
+      <fieldset className="segmented workspace-file-preview__segmented">
         <legend className="workspace-file-preview__visually-hidden">
           Markdown preview mode
         </legend>
         <button
           type="button"
+          className="segmented__option"
           aria-pressed={mode === 'rendered'}
           disabled={forcedSource}
           onClick={() => updateMode('rendered')}
@@ -794,6 +796,7 @@ function MarkdownPreviewToolbar({
         </button>
         <button
           type="button"
+          className="segmented__option"
           aria-pressed={mode === 'source'}
           onClick={() => updateMode('source')}
         >
@@ -1354,12 +1357,13 @@ export function FilePreviewPane({
 
   const headSlots = usePaneHeadSlots();
   const segmented = textual ? (
-    <fieldset className="workspace-file-preview__segmented">
+    <fieldset className="segmented workspace-file-preview__segmented">
       <legend className="workspace-file-preview__visually-hidden">
         Preview view
       </legend>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'file'}
         title="The file as it is now"
         onClick={() => setViewFor({ path: state.path, view: 'file' })}
@@ -1368,6 +1372,7 @@ export function FilePreviewPane({
       </button>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'changes'}
         aria-label={
           changedLines > 0

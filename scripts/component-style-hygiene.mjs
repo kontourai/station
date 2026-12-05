@@ -47,6 +47,8 @@ const REMEDIES = Object.freeze({
     'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
   'retired-button':
     'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
+  'raw-select':
+    'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
 });
@@ -356,6 +358,12 @@ export function inspectComponentStyle(file, source) {
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
+      // A form choice is a Select; a native element brings the OS chevron and
+      // its own height. Only the lowercase tag is the native element: a
+      // component called Select is the shared owner.
+      if (tag === 'select') {
+        findings.push({ kind: 'raw-select', key: tag });
+      }
       const resolved = resolveTag(node);
       const badgeName = resolved.badge;
       if (badgeName && file.startsWith('src-ui/')) {
@@ -485,7 +493,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {

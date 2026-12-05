@@ -5132,15 +5132,15 @@ button.tool-call__line:hover {
 :where(select) {
   box-sizing: border-box;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--st-control-h);
   max-width: 100%;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background-color: var(--k-panel);
-  color: var(--k-text);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background-color: var(--st-surface);
+  color: var(--st-text);
   font-family: inherit;
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   cursor: pointer;
 }
 
@@ -5158,35 +5158,50 @@ button.tool-call__line:hover {
   --dock-bottom-clearance: 0px;
 }
 
-/* Shared value-picker treatment. Callers own labels, menus and authority. */
+/* Shared value-picker treatment: the one select trigger. Callers own labels,
+   menus and authority. The control height, the 6px control radius and the
+   strong line are the same as an input's. */
 .choice-trigger {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--k-space-2);
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--st-control-h);
   max-width: 100%;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  padding: 0 var(--k-space-3);
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background: var(--st-surface);
+  color: var(--st-text);
   font-family: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 500;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
   cursor: pointer;
 }
 
 button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .choice-trigger[aria-expanded="true"] {
-  background: var(--bg-hover);
-  border-color: var(--accent-primary);
+  background: var(--st-hover);
+}
+
+.choice-trigger:focus-visible {
+  box-shadow: var(--st-focus-ring);
 }
 
 .choice-trigger:disabled,
 .choice-trigger[aria-disabled="true"] {
-  color: var(--text-secondary);
+  color: var(--st-text-muted);
   cursor: default;
+}
+
+/* The picker chip: the same trigger at 28px with a line border, for a
+   composer's tool row or a toolbar. A phone keeps the 44px floor
+   (control-surfaces.css). */
+.choice-trigger--chip {
+  min-height: max(var(--st-picker-h), var(--touch-target-min, 0px));
+  padding-inline: var(--k-space-2);
+  border-color: var(--st-line);
+  background: transparent;
 }
 
 .choice-caret {
@@ -5195,7 +5210,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   height: 14px;
   flex: none;
   margin-left: auto;
-  color: var(--text-secondary);
+  color: var(--st-text-faint);
 }
 
 /* `.choice-trigger`'s coarse-pointer 44px floor lives in

@@ -34,7 +34,6 @@
 }
 
 .choice-trigger.composer-choice {
-  min-height: 44px;
   gap: var(--k-space-2);
   padding-inline: var(--k-space-2);
   font-size: var(--k-text-sm);

@@ -1,6 +1,9 @@
 {
   "version": 1,
   "files": {
+    "packages/basis-pane/src/SessionInventory.tsx": {
+      "raw-select:select": 1
+    },
     "packages/sdk/src/components/AuthStatusBadge.css": {
       "legacy-token:--text-secondary": 3,
       "legacy-token:--bg-secondary": 1,
@@ -196,6 +199,9 @@
     "src-ui/src/components/EnginePicker.tsx": {
       "bespoke-dialog:div": 1
     },
+    "src-ui/src/components/EnvironmentPicker.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/GuidedConnect.css": {
       "legacy-token:--bg-primary": 1,
       "legacy-token:--text-primary": 2,
@@ -246,6 +252,9 @@
     },
     "src-ui/src/components/ManagedEngineNotice.tsx": {
       "state-badge:Badge": 3
+    },
+    "src-ui/src/components/ModelRuntimeOptionFields.tsx": {
+      "raw-select:select": 2
     },
     "src-ui/src/components/PageCallout.css": {
       "legacy-token:--space-3": 1,
@@ -465,10 +474,14 @@
     },
     "src-ui/src/components/chat-dock/DelegationLauncher.tsx": {
       "bespoke-dialog:form": 1,
-      "alert-with-action:div": 5
+      "alert-with-action:div": 5,
+      "raw-select:select": 3
     },
     "src-ui/src/components/chat-dock/ImportedConversationPane.css": {
       "legacy-token:--text-muted": 1
+    },
+    "src-ui/src/components/chat-dock/InboxScopeFilter.tsx": {
+      "raw-select:select": 2
     },
     "src-ui/src/components/chat-dock/SessionContextCard.css": {
       "legacy-token:--border-primary": 3,
@@ -534,6 +547,9 @@
     "src-ui/src/components/chat-start/StartComposer.tsx": {
       "retired-button:variant=\"link\"": 1
     },
+    "src-ui/src/components/chat-start/StartMenus.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/chat/ApprovalSheetProvider.tsx": {
       "alert-with-action:div": 1
     },
@@ -551,6 +567,9 @@
     },
     "src-ui/src/components/chat/ChatMessageList.tsx": {
       "bespoke-action:\"button button--secondary session-history-controls__more\"": 1
+    },
+    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
+      "raw-select:select": 2
     },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "bespoke-action:\"button button--secondary\"": 2,
@@ -582,7 +601,8 @@
     },
     "src-ui/src/components/chat/ConversationTimeline.tsx": {
       "bespoke-action:\"button button--secondary\"": 3,
-      "bespoke-action:\"button button--primary\"": 1
+      "bespoke-action:\"button button--primary\"": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/components/chat/EphemeralMessage.tsx": {
       "bespoke-action:\"ephemeral-message__action\"": 2
@@ -615,7 +635,8 @@
       "legacy-token:--error-text": 1
     },
     "src-ui/src/components/chat/QueuedMessages.tsx": {
-      "bespoke-action:\"queued-message__btn queued-message__btn--danger\"": 2
+      "bespoke-action:\"queued-message__btn queued-message__btn--danger\"": 2,
+      "raw-select:select": 1
     },
     "src-ui/src/components/chat/ReplayCaptureControls.tsx": {
       "bespoke-action:\"button button--secondary\"": 4
@@ -631,7 +652,8 @@
     },
     "src-ui/src/components/chat/ReplayTransport.tsx": {
       "bespoke-action:\"button button--secondary\"": 7,
-      "bespoke-action:\"button button--primary\"": 1
+      "bespoke-action:\"button button--primary\"": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/components/chat/SessionSummaryCard.tsx": {
       "alert-with-action:div": 1
@@ -654,6 +676,9 @@
       "legacy-token:--bg-primary": 2,
       "legacy-token:--font-mono": 1,
       "legacy-token:--error-text": 1
+    },
+    "src-ui/src/components/chat/TaskProposalCard.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/components/chat/ToolCallBatch.css": {
       "legacy-token:--text-muted": 1,
@@ -680,6 +705,9 @@
     },
     "src-ui/src/components/chat/TurnProvenanceCard.css": {
       "legacy-token:--font-mono": 1
+    },
+    "src-ui/src/components/chat/UIBlockRenderer.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/components/chat/UnconfirmedDiscardConfirm.css": {
       "legacy-token:--text-primary": 2,
@@ -1034,6 +1062,9 @@
     "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx": {
       "retired-button:variant=\"link\"": 1
     },
+    "src-ui/src/components/engine-sign-in/EngineHostAuthSection.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx": {
       "alert-with-action:p": 1
     },
@@ -1196,6 +1227,15 @@
       "legacy-token:--accent-primary": 1,
       "legacy-token:--error-text": 1
     },
+    "src-ui/src/components/modals/RepositoryProviderPicker.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/components/modals/SkillRunModal.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/components/monitoring/AnalyticsSourceSetup.tsx": {
+      "raw-select:select": 4
+    },
     "src-ui/src/components/monitoring/InsightsDashboard.css": {
       "legacy-token:--text-primary": 3,
       "legacy-token:--border-primary": 5,
@@ -1211,6 +1251,9 @@
       "legacy-token:--text-muted": 1,
       "legacy-token:--warning-text": 1,
       "legacy-token:--success-text": 1
+    },
+    "src-ui/src/components/monitoring/PersonalInsights.tsx": {
+      "raw-select:select": 6
     },
     "src-ui/src/components/notifications/NotificationContainer.css": {
       "legacy-token:--accent-primary": 8,
@@ -1241,6 +1284,9 @@
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--border-primary": 1,
       "legacy-token:--bg-tertiary": 1
+    },
+    "src-ui/src/components/people/ProjectRolePicker.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/components/plugins/PluginProposalSummary.css": {
       "legacy-token:--text-muted": 1,
@@ -1328,8 +1374,12 @@
       "legacy-token:--error-text": 1,
       "legacy-token:--warning-text": 1
     },
+    "src-ui/src/components/registry/KitCatalog.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/registry/MarketplaceSources.tsx": {
-      "alert-with-action:p": 1
+      "alert-with-action:p": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
       "legacy-token:--border-primary": 1,
@@ -1346,6 +1396,9 @@
     "src-ui/src/components/resource-hub/ResourceStatusBadge.tsx": {
       "state-badge:Badge": 1
     },
+    "src-ui/src/components/review/IndependentReviewRunModal.tsx": {
+      "raw-select:select": 3
+    },
     "src-ui/src/components/review/review-detail.css": {
       "legacy-token:--accent-primary": 2,
       "legacy-token:--border-primary": 5,
@@ -1356,6 +1409,12 @@
       "legacy-token:--text-secondary": 2,
       "legacy-token:--error-text": 2,
       "legacy-token:--bg-primary": 1
+    },
+    "src-ui/src/components/scheduler/JobFormModal.tsx": {
+      "raw-select:select": 4
+    },
+    "src-ui/src/components/scheduler/ScheduleModeEditor.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/components/session-detail/SessionDetail.css": {
       "legacy-token:--space-2": 2,
@@ -1387,8 +1446,12 @@
     "src-ui/src/components/session/SessionModelPicker.css": {
       "legacy-token:--shadow-lg": 1
     },
+    "src-ui/src/components/skill-experiences/SkillExperienceForm.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/skill-experiences/SkillExperiencePanel.tsx": {
-      "alert-with-action:p": 2
+      "alert-with-action:p": 2,
+      "raw-select:select": 1
     },
     "src-ui/src/components/skill-experiences/SkillExperiencePicker.tsx": {
       "alert-with-action:p": 1
@@ -1422,6 +1485,12 @@
       "legacy-token:--error-text": 2,
       "legacy-token:--text-muted": 1
     },
+    "src-ui/src/components/trust/TrustPanel.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/components/usage-stats/StationUsagePanel.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/components/usage-stats/UsageRollupPanel.css": {
       "legacy-token:--text-muted": 1,
       "legacy-token:--warning-text": 1,
@@ -1429,6 +1498,9 @@
       "legacy-token:--text-primary": 1,
       "legacy-token:--border-primary": 2,
       "legacy-token:--accent-primary": 2
+    },
+    "src-ui/src/components/usage-stats/UsageRollupPanel.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/components/usage-stats/UsageStatsPanel.css": {
       "legacy-token:--text-primary": 3,
@@ -1579,6 +1651,9 @@
       "legacy-token:--border-secondary": 1,
       "legacy-token:--accent-primary": 1
     },
+    "src-ui/src/views/AgentConnectionView.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/BoardView.css": {
       "legacy-token:--space-4": 2,
       "legacy-token:--space-2": 1,
@@ -1595,7 +1670,8 @@
     "src-ui/src/views/EngineAccountOverview.tsx": {
       "alert-with-action:div": 2,
       "alert-with-action:section": 1,
-      "alert-with-action:p": 4
+      "alert-with-action:p": 4,
+      "raw-select:select": 2
     },
     "src-ui/src/views/EngineAddFlow.css": {
       "legacy-token:--space-12": 1,
@@ -1745,6 +1821,9 @@
       "legacy-token:--warning-text": 2,
       "legacy-token:--status-error": 1
     },
+    "src-ui/src/views/ProjectSettingsView.tsx": {
+      "raw-select:select": 2
+    },
     "src-ui/src/views/ProviderSettingsView.tsx": {
       "bespoke-action:\"editor-btn editor-btn--danger\"": 1,
       "bespoke-action:\"editor-btn editor-btn--primary\"": 1
@@ -1798,7 +1877,8 @@
       "legacy-token:--radius-md": 1
     },
     "src-ui/src/views/SettingsView.tsx": {
-      "retired-button:variant=\"link\"": 1
+      "retired-button:variant=\"link\"": 1,
+      "raw-select:select": 3
     },
     "src-ui/src/views/SkillsView.tsx": {
       "bespoke-action:\"split-pane__add-btn split-pane__add-btn--secondary\"": 2
@@ -1844,6 +1924,24 @@
       "legacy-token:--bg-secondary": 4,
       "legacy-token:--status-error": 1
     },
+    "src-ui/src/views/agent-editor/AgentEditorApprovalDefault.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/agent-editor/AgentEditorCredentialProfile.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/agent-editor/AgentEditorModelSection.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/agent-editor/AgentEditorProjectOwnership.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/agent-editor/AgentToolApproval.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/agent-editor/AgentToolLibrary.tsx": {
       "alert-with-action:p": 1
     },
@@ -1872,7 +1970,8 @@
       "state-badge:Badge": 1
     },
     "src-ui/src/views/connections-hub/RelayOperatorPanel.tsx": {
-      "alert-with-action:div": 1
+      "alert-with-action:div": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": {
       "retired-button:variant=\"danger-outline\"": 4
@@ -1888,6 +1987,15 @@
       "legacy-token:--bg-tertiary": 1,
       "legacy-token:--bg-primary": 1,
       "legacy-token:--font-mono": 1
+    },
+    "src-ui/src/views/developer/CompanionProductTrends.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/developer/LogsTab.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/developer/SystemPerformance.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/developer/SystemTab.css": {
       "legacy-token:--space-3": 5,
@@ -1935,10 +2043,27 @@
     },
     "src-ui/src/views/integrations/IntegrationEditorPanel.tsx": {
       "bespoke-action:\"editor-btn editor-btn--danger\"": 1,
-      "bespoke-action:\"editor-btn editor-btn--primary\"": 2
+      "bespoke-action:\"editor-btn editor-btn--primary\"": 2,
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/integrations/IntegrationTrustSection.tsx": {
+      "raw-select:select": 3
+    },
+    "src-ui/src/views/integrations/OAuthClientSection.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/integrations/SecretBindingPicker.tsx": {
-      "alert-with-action:div": 1
+      "alert-with-action:div": 1,
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/integrations/SecretBindingsSection.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/integrations/TelemetryDestinationGrants.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/learning-review/LearningReviewPanel.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/learning-review/LearningSourceDialog.css": {
       "legacy-token:--space-4": 2,
@@ -1951,9 +2076,18 @@
       "legacy-token:--space-2": 2,
       "legacy-token:--text-secondary": 1
     },
+    "src-ui/src/views/monitoring/ContextDiagnostics.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/monitoring/MonitoringHeader.tsx": {
       "bespoke-action:\"button button--secondary\"": 1,
       "alert-with-action:span": 1
+    },
+    "src-ui/src/views/monitoring/ToolLatencyPanel.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/native-relay/NativeRelayMemberShell.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/page-layout.css": {
       "legacy-token:--font-sans": 3,
@@ -1978,6 +2112,12 @@
       "legacy-token:--text-md": 1,
       "legacy-token:--text-on-accent": 2,
       "legacy-token:--bg-selected": 1
+    },
+    "src-ui/src/views/personal-board/BoardSectionEditor.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/personal-board/BoardSetup.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
       "alert-with-action:p": 1
@@ -2008,6 +2148,9 @@
       "legacy-token:--text-muted": 3,
       "legacy-token:--font-mono": 1
     },
+    "src-ui/src/views/plugin-management/PluginSettingFieldRow.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/plugin-management/RemovePluginModal.tsx": {
       "bespoke-action:\"plugins__confirm-cancel\"": 1,
       "bespoke-action:\"plugins__confirm-delete\"": 1
@@ -2036,32 +2179,68 @@
     },
     "src-ui/src/views/project-page/ProjectRoom.tsx": {
       "alert-with-action:div": 1,
-      "alert-with-action:p": 1
+      "alert-with-action:p": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/views/project-page/ProjectTasksSection.tsx": {
       "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1
+    },
+    "src-ui/src/views/project-settings/AgentsSection.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
       "retired-button:variant=\"link\"": 2,
       "retired-button:variant=\"danger-outline\"": 1
     },
+    "src-ui/src/views/project-settings/ProjectAgentsPanel.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/project-settings/ProjectDocumentImport.tsx": {
+      "raw-select:select": 2
+    },
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx": {
-      "alert-with-action:div": 3
+      "alert-with-action:div": 3,
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/project-settings/ProjectModelsSection.tsx": {
+      "raw-select:select": 2
     },
     "src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx": {
       "alert-with-action:p": 1
     },
+    "src-ui/src/views/project-settings/ProjectS3Sources.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/project-settings/ProjectWorkingConfiguration.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/project-settings/ProjectWorkspaceSelection.tsx": {
-      "alert-with-action:p": 1
+      "alert-with-action:p": 1,
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/project-settings/PullRequestWatchSection.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/project-settings/ResourcesSection.tsx": {
       "bespoke-action:\"editor-btn editor-btn--primary\"": 1
+    },
+    "src-ui/src/views/project-settings/RoomCoordinatorSection.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
+      "raw-select:select": 6
     },
     "src-ui/src/views/settings/AccentColorPicker.css": {
       "legacy-token:--text-secondary": 2,
       "legacy-token:--text-primary": 2,
       "legacy-token:--border-primary": 2,
       "legacy-token:--text-muted": 1
+    },
+    "src-ui/src/views/settings/AccountPreferencesSection.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/settings/AgentDefaultsSection.tsx": {
+      "raw-select:select": 2
     },
     "src-ui/src/views/settings/AnswerSharesSection.css": {
       "legacy-token:--text-secondary": 2,
@@ -2071,8 +2250,20 @@
     "src-ui/src/views/settings/AnswerSharesSection.tsx": {
       "bespoke-action:\"button button--danger\"": 1
     },
+    "src-ui/src/views/settings/ApprovalGuardianEditor.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/BrowserDevicesSection.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/DelegationGrantSettings.tsx": {
+      "raw-select:select": 4
+    },
     "src-ui/src/views/settings/DeviceHostsPanel.css": {
       "legacy-token:--error-text": 2
+    },
+    "src-ui/src/views/settings/DistributionProfileField.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "legacy-token:--text-secondary": 1,
@@ -2097,6 +2288,21 @@
       "bespoke-action:\"button button--primary button--small\"": 1,
       "bespoke-action:\"button button--primary\"": 1
     },
+    "src-ui/src/views/settings/MemoryErasurePreview.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/NotificationDeliverySettings.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/settings/NotificationSoundSettings.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/PeopleSection.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/PersonalTokens.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/settings/PluginVisibilitySection.css": {
       "legacy-token:--text-secondary": 2,
       "legacy-token:--border-primary": 1,
@@ -2114,8 +2320,20 @@
       "retired-button:variant=\"link\"": 5,
       "state-badge:Badge": 2
     },
+    "src-ui/src/views/settings/SystemSection.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/settings/TelemetryDelivery.tsx": {
       "alert-with-action:p": 1
+    },
+    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
+      "raw-select:select": 2
+    },
+    "src-ui/src/views/settings/registry-row.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/views/share/SharedAnswerBoundary.tsx": {
       "alert-with-action:section": 1
@@ -2131,17 +2349,25 @@
       "legacy-token:--accent-primary": 2,
       "legacy-token:--accent-hover": 1
     },
+    "src-ui/src/views/task-workspace/TaskLearningPanel.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx": {
       "alert-with-action:div": 1
     },
     "src-ui/src/views/task-workspace/TaskOutputsSection.tsx": {
-      "alert-with-action:div": 1
+      "alert-with-action:div": 1,
+      "raw-select:select": 1
     },
     "src-ui/src/views/task-workspace/TaskRelationships.tsx": {
-      "alert-with-action:p": 5
+      "alert-with-action:p": 5,
+      "raw-select:select": 1
     },
     "src-ui/src/views/task-workspace/TaskRoomPage.tsx": {
       "alert-with-action:p": 1
+    },
+    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/workspace-panes/BasisWorkspacePane.tsx": {
       "bespoke-action:\"button button--secondary button--small\"": 1
@@ -2194,6 +2420,9 @@
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--text-primary": 1
     },
+    "src-ui/src/workspace-panes/PluginDraftPreviewPane.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx": {
       "alert-with-action:p": 1
     },
@@ -2219,6 +2448,9 @@
       "legacy-token:--warning-text": 8,
       "legacy-token:--success-text": 5,
       "legacy-token:--bg-tertiary": 2
+    },
+    "src-ui/src/workspace-panes/SpatialBoardControls.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/workspace-panes/SpatialBoardWorkspacePane.css": {
       "legacy-token:--bg-secondary": 1,
@@ -2277,6 +2509,9 @@
       "legacy-token:--text-lg": 1,
       "legacy-token:--bg-secondary": 1
     },
+    "src-ui/src/workspace-panes/WorkspacePaneHostActions.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css": {
       "legacy-token:--text-tertiary": 2,
       "legacy-token:--space-1": 1,
@@ -2296,6 +2531,12 @@
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--space-1": 1,
       "legacy-token:--radius-pill": 1
+    },
+    "src-ui/src/workspace-panes/browser-pane/BrowserConsoleDrawer.tsx": {
+      "raw-select:select": 1
+    },
+    "src-ui/src/workspace-panes/browser-pane/BrowserNetworkDrawer.tsx": {
+      "raw-select:select": 1
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserPageDialog.css": {
       "legacy-token:--bg-primary": 2,
@@ -2326,6 +2567,9 @@
       "legacy-token:--accent-danger": 1,
       "legacy-token:--radius-sm": 1
     },
+    "src-ui/src/workspace-panes/device/DeviceFoldControls.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/workspace-panes/device/DeviceSetupWizard.css": {
       "legacy-token:--text-secondary": 1,
       "legacy-token:--status-error": 1,
@@ -2337,6 +2581,9 @@
     "src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx": {
       "alert-with-action:div": 1
     },
+    "src-ui/src/workspace-panes/device/DeviceShares.tsx": {
+      "raw-select:select": 1
+    },
     "src-ui/src/workspace-panes/device/DeviceToolsDrawer.css": {
       "legacy-token:--bg-primary": 1,
       "legacy-token:--border-primary": 3,
@@ -2346,6 +2593,9 @@
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--radius-md": 1,
       "legacy-token:--font-mono": 1
+    },
+    "src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx": {
+      "raw-select:select": 2
     }
   }
 }

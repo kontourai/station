@@ -63,7 +63,7 @@ export function ComposerChoice({
             }
           : onClick
       }
-      className={`choice-trigger composer-choice ${className}`}
+      className={`choice-trigger choice-trigger--chip composer-choice ${className}`}
     >
       {icon && (
         <span className="composer-choice__icon" aria-hidden="true">

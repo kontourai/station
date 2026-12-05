@@ -189,6 +189,27 @@ describe('component and style policy', () => {
       ).toEqual([]);
     }
   });
+  it('flags a native select, and nothing the shared Select or a trigger renders', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><select value={v} onChange={set}><option>a</option></select><select /></>',
+      ),
+    ).toEqual([
+      { kind: 'raw-select', key: 'select' },
+      { kind: 'raw-select', key: 'select' },
+    ]);
+    for (const source of [
+      '<Select value={v} onChange={set} options={options} />',
+      '<Kit.Select value={v} />',
+      '<button type="button" className="choice-trigger">Model</button>',
+      'const note = "<select>";',
+    ]) {
+      expect(
+        inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
+      ).toEqual([]);
+    }
+  });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';
     expect(

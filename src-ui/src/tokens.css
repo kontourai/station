@@ -197,6 +197,7 @@
   --st-control-h: 32px; /* buttons, inputs, selects, segmented controls */
   --st-control-h-sm: 26px; /* an action inside a row */
   --st-chip-h: 22px;
+  --st-picker-h: 28px; /* the picker chip in a composer or toolbar */
   /* The touch floor. Density never changes it. */
   --st-touch: 44px;
 

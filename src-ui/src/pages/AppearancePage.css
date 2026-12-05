@@ -50,54 +50,10 @@
   gap: var(--k-space-1);
 }
 
-.appearance-mode__options {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  background: var(--k-bg);
-}
-
+/* The segmented recipe is components/Segmented.css; Mode only widens its
+   options so three short words do not crowd. */
 .appearance-mode__option {
-  position: relative;
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
   min-width: 4.5rem;
-  min-height: 32px;
-  box-sizing: border-box;
-  padding: var(--k-space-1) var(--k-space-3);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-align: center;
-  cursor: pointer;
-}
-
-/* 44px touch targets on every pointer without growing the drawn control:
-   the hit area extends past the visible edge (the shared Toggle does the
-   same). */
-.appearance-mode__option::before,
-.appearance-choice::before {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
-}
-
-/* Measured from inside the 1px border, so one more pixel each way. */
-.appearance-choice::before {
-  inset: -7px -1px;
-}
-
-.appearance-mode__option:hover {
-  color: var(--k-text);
-}
-
-.appearance-mode__option.is-selected {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-weight: 600;
 }
 
 /* ── Theme gallery ── */

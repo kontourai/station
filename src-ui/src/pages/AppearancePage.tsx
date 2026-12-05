@@ -48,6 +48,7 @@ import { resolveDensity, resolveMotion } from '../lib/display-preferences';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
+import '../components/Segmented.css';
 import './AppearancePage.css';
 import '../views/page-layout.css';
 
@@ -177,14 +178,14 @@ function ModeControl({
   return (
     <div className="appearance-mode">
       <div
-        className="appearance-mode__options"
+        className="segmented"
         role="radiogroup"
         aria-label="Mode"
       >
         {MODE_OPTIONS.map(({ value, label }) => (
           <label
             key={value}
-            className={`appearance-mode__option${preference === value ? ' is-selected' : ''}`}
+            className={`segmented__option appearance-mode__option${preference === value ? ' is-selected' : ''}`}
           >
             <input
               type="radio"
@@ -226,14 +227,14 @@ function SegmentedChoice<T extends string>({
   return (
     <div className="appearance-mode">
       <div
-        className="appearance-mode__options"
+        className="segmented"
         role="radiogroup"
         aria-label={label}
       >
         {options.map((option) => (
           <label
             key={option.value}
-            className={`appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
+            className={`segmented__option appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
           >
             <input
               type="radio"
